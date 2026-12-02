@@ -132,4 +132,39 @@ PR178的18提交及396b合并为双方共同祖先。PR172 a0a9c78c、PR173 da1c
 | 0066_ainuoke_business_source_evidence.sql | 92ad16f4befe4cfcb908b911b3cf78f8cb232605cd3a4d62de4f01d87eeb6c82 |
 | 0067_ainuoke_source_event_kind.sql | 22c34624a46723d0f5d2ba03ced77a32f10964807dbfe3e609581753a39bd570 |
 
-阶段结果：npm ci使用原lockfile成功；Typecheck、完整Lint、server:build、Server显式前端build通过。存储/同步/附件API与客户端组合91/91、四套订单/物料实际Chrome43/43、1440/390实际附件专项3/3；Supervisor19/19，备份10通过/1跳过（Windows缺zstd，不能写11全部通过）。新增双重导入fixture9/9在Linux通过。首次修复后的实际118b精确守卫40个UI路径PASS；完整新守卫/根套件仍在执行，最终提交后再核对冻结文档。原产品构建source为191018227253b059dc7ef802dbca5a2cea86b51e，其后仅工程守卫/测试/文档/CI，最终还需比对产品blob。
+阶段结果：npm ci使用原lockfile成功；Typecheck、完整Lint、server:build、Server显式前端build通过。存储/同步/附件API与客户端组合91/91、四套订单/物料实际Chrome43/43、1440/390实际附件专项3/3；Supervisor19/19，备份Windows10通过/1跳过（实际为POSIX进程组测试，前checkpoint误写zstd原因，此处更正；Linux已补齐11/11）。新增双重导入fixture9/9在Linux通过。首次修复后的实际118b精确守卫40个UI路径PASS；完整新守卫/根套件仍在执行，最终提交后再核对冻结文档。原产品构建source为191018227253b059dc7ef802dbca5a2cea86b51e，其后仅工程守卫/测试/文档/CI，最终还需比对产品blob。
+
+## 最终本地工程结果（2026-12-02）
+
+| 检查 | 实际结果与范围 |
+|---|---|
+| Git祖先/保全 | main118b、Staging459、PR178 c04、PR176 220、PR172 a0a、PR173 da1均为候选祖先；原66 worktree的HEAD/branch/status与3个dirty文件hash无变化 |
+| PR178保留 | 核心工作台/样式/摘要/来源组件与双方一致；Staging独有物料反馈/重读/不回退保留；实际Chrome断言见下 |
+| PR184保留 | 三个附件client/controller/persistence blob与main精确相同；唯一编辑器冲突保留attachmentMutationNeedsReconciliation(error)，报价历史说明按Staging精简 |
+| SQL0061–0067 | 原始Git SQL、index和实际工作文件SHA256一致；migration-runner/migrate不改，未建0068、未访问实库ledger |
+| npm依赖 | npm ci --ignore-scripts --no-audit --no-fund成功，package/package-lock未修改；Linux镜像依赖lockfile另逐字比对相同 |
+| npm run typecheck / npm run lint | 通过；守卫变更后再次完整Lint通过 |
+| npm run server:build / npm run build | 通过；显式Server/session/writable/snapshot构建source19101822；后续产品目录blob逐项无差异，最终SHA构建结果以交付回执为准 |
+| npm test | Linux实际1044/1044，零skip/cancel；守卫/测试代码与34f5c349一致，最终仅文档冻结不改变产品行为 |
+| npm run test:release-baseline | 最终冻结清单下Linux191/191，零skip/cancel；包含新增9项与原有全部断言 |
+| check:release-baseline -- --base-sha 118b7fa99763ca9af4ae0817bda2c094a3176f09 | 最终冻结清单PASS，40个UI路径，13页面，68能力；原能力/部署状态未升格 |
+| 存储/Worker/来源/附件API及客户端组合 | 91/91；真实一次性PG16，涵盖storage-v2/storage-selection、resilience/stop/health/handoff/automatic-runner、source-deleted-upgrade、closing-commands、quote-attachments及客户端/collector/diagnostics |
+| 订单/物料真实Chrome | 43/43；order-workbench、order-saved-sources、material-history、compact-business-pages四套实际构建/HTTP/角色/宽度/重读断言 |
+| 报价附件真实Chrome | 3/3；1440/390的279KB PRJ、明确拒绝、部分批次、未知写入、提交后读取失败、保留草稿、下载字节与hash及保存；自有PG/内存对象/profile均清理 |
+| Supervisor Python | 19/19 |
+| 备份Python | Linux11/11；Windows10通过1项POSIX进程组skip，不冒称Windows全通过；此前checkpoint误写zstd原因已在后续更正 |
+| 默认/zstd实际合成归档恢复 | PASS；3表1111行，全部恢复快照相等；损坏截断被拒绝。不是147表真实Staging备份验收 |
+
+以上套件存在重叠，不能相加宣称独立测试总数。所有断言使用合成来源和自有隔离环境，无真实艾诺科请求/DB/业务写入。原66工作树不安装依赖、不编辑或清理。最后静态审查确认：server生产代码与Staging459一致，main附件客户端保留；191到最终候选产品目录无变更；main/459全部历史证据对象原样保留。
+
+### 失败、环境差异与未验证事项
+
+- 初次真实发布守卫失败、fixture ENOENT均保留原日志，随后修复并实际执行9项新断言、191项完整回归，不删失败或断言。
+- 第一次Linux驱动把未变更的旧UI记录从Windows复制为不同换行，使隔离clone错误地判定额外路径变化；该次check=1不记通过。最终驱动从34f5c349精确checkout，只覆盖待绑定manifest，check=0/release=0。无源仓库Git或换行配置改动。
+- Windows原root长时间未结束，且工作输入随后前向变化，已按唯一私密日志命令识别其自有进程树停止；不记Windows PASS。Linux完整root1044实际完成，保留两边原日志。
+- 未执行完整Hosted source/team-access/baseline流水线；PR创建后才会启动，其最终状态以真实GitHub为准。本地绿不替代main审查。
+- 本轮未复核真实数据库ledger/当前备份/Worker运行；只读公开构建仍459。另一个已提交任务bd8e99ef的selected_source_invalid暂停记录继续有效为已知限制，不在本轮恢复。
+- 至本地收口尚未执行最终推送，最终远端完整SHA、PR链接和CI状态由实际交付结果确认；同分支只建唯一PR，传输不确定只核实、不反复push。
+- 原摘要归档保留旧文件末尾空行；git diff --check相对main会报告三处已继承/逐字归档的EOF空行，本轮不改写原件来消除此提示。新工程脚本/测试无空白错误。
+
+等待用户审查普通合并，不创建A代码/0068，不部署、不操作Worker/自动清理/Production。M须用户批准普通merge后才产生；未来A从该真实main M独立分支进入main PR并另行授权Staging验收。
