@@ -1,5 +1,6 @@
 import type { QuoteEditorData as Quote } from "../model/quote-editor-data";
 import type { QuoteAttachmentController, AttachmentSnapshot } from "../model/quote-attachment-controller";
+import { attachmentMutationNeedsReconciliation } from "../model/quote-attachment-controller";
 import { advanceAttachmentRecord } from "./quote-attachment-draft";
 import { quoteServerEditorAdapter, type EditableServerQuoteRecord, type QuoteServerEditorAdapter } from "./quote-server-editor-adapter";
 import { editableRecord } from "./quote-server-editor-adapter";
@@ -18,10 +19,10 @@ export function createQuoteEditorPersistence(initial: EditableServerQuoteRecord,
   let record = structuredClone(initial);
   let busy = false;
   let blocked = false;
-  const exclusive = async <T>(action: () => Promise<T>): Promise<T> => {
+  const exclusive = async <T>(action: () => Promise<T>, shouldBlock: (error: unknown) => boolean = () => true): Promise<T> => {
     if (busy || blocked) throw new Error("Server 写入正在进行或结果待核对，请显式重新读取");
     busy = true;
-    try { return await action(); } catch (error) { blocked = true; throw error; } finally { busy = false; }
+    try { return await action(); } catch (error) { if (shouldBlock(error)) blocked = true; throw error; } finally { busy = false; }
   };
   return {
     getVersion: () => record.expectedVersion,
@@ -83,7 +84,7 @@ export function createQuoteEditorPersistence(initial: EditableServerQuoteRecord,
     },
     coordinate(controller: QuoteAttachmentController): QuoteAttachmentController {
       return { ...controller,
-        upload: (...args) => exclusive(() => controller.upload(...args)),
+        upload: (...args) => exclusive(() => controller.upload(...args), attachmentMutationNeedsReconciliation),
         rename: (...args) => exclusive(() => controller.rename(...args)),
         unlink: (...args) => exclusive(() => controller.unlink(...args)),
         style: (...args) => exclusive(() => controller.style(...args)),

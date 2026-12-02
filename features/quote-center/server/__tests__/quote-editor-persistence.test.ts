@@ -9,9 +9,12 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { assertRuntimeBuildIdentity } from "../../../../server/build-identity";
 import type { QuoteAttachmentController } from "../../model/quote-attachment-controller";
+import { createServerQuoteAttachmentController } from "../../model/quote-attachment-controller";
+import { createQuoteAttachmentClient, QuoteAttachmentServerError } from "../quote-attachment-client";
+import { mergeAttachmentMirror } from "../quote-attachment-draft";
 import { quoteServerClient } from "../quote-server-client";
 import { quoteSnapshotFromBrowser } from "../../../../server/quotes/model";
-import { getDefaultRevision } from "../../model/quote-view-model";
+import { createQuoteDraft, getDefaultRevision } from "../../model/quote-view-model";
 import { applyCostSyncDecisions, createCostSyncCandidates } from "../../model/price-version-cost-sync";
 import { confirmedCommercialTermsServerClient } from "../../../confirmed-commercial-terms/client";
 
@@ -241,4 +244,37 @@ test("successful cost-sync advances version and adopts the authoritative Server 
   const saved = await persistence.save(draft);
   assert.equal(saved.expectedVersion, 8); assert.equal(persistence.getVersion(), 8);
   assert.deepEqual(persistence.getBaseline(), response);
+});
+
+for (const completed of [0, 1]) test(`known upload rejection after ${completed} commits preserves draft, mirrors and confirmed CAS; explicit save remains usable`, async () => {
+  const quote = createQuoteDraft("rejected-attachment", "QT-REJECTED", "2026-12-02");
+  let draft = structuredClone(quote);
+  getDefaultRevision(draft).baseInfo.styleName = "Unsaved name survives rejection";
+  const persistence = createQuoteEditorPersistence({ quote, expectedVersion: 7 }, {
+    async load() { throw new Error("must not reload"); },
+    async save(next, version) { assert.equal(version, 7 + completed); return { quote: next, expectedVersion: version + 1 }; },
+  });
+  let calls = 0;
+  const rows: import("../quote-attachment-client").ServerAttachment[] = [];
+  const client = { list: async () => rows, upload: async () => {
+    calls++;
+    if (calls > completed) throw new QuoteAttachmentServerError(415, "unsupported_attachment_type");
+    const row = { id: "00000000-0000-4000-8000-000000000001", kind: "file" as const, name: "first.prj", originalName: "first.prj",
+      size: 1, mimeType: "application/octet-stream", sha256: "a".repeat(64), createdAt: "2026-12-02", createdBy: "test", position: 0, isStyleImage: false };
+    rows.push(row);
+    return { attachment: row, version: 8, replayed: false };
+  } } as unknown as ReturnType<typeof createQuoteAttachmentClient>;
+  const revisionId = quote.defaultRevisionId;
+  const controller = persistence.coordinate(createServerQuoteAttachmentController({ quoteId: quote.id, revisionId,
+    getVersion: persistence.getVersion, client, isSharedWithHistorical: () => false,
+    onCommitted: snapshot => { persistence.acceptAttachment(snapshot); draft = mergeAttachmentMirror(draft, revisionId, snapshot); } }));
+  await assert.rejects(controller.upload(getDefaultRevision(draft), Array.from({ length: completed + 1 }, () => new File(["x"], "test.prj")), "file", "", () => undefined));
+  assert.equal(calls, completed + 1, "no automatic retry");
+  assert.equal(persistence.getVersion(), 7 + completed);
+  assert.equal(getDefaultRevision(persistence.getBaseline()).fileAttachmentIds.length, completed);
+  assert.notEqual(getDefaultRevision(persistence.getBaseline()).baseInfo.styleName, getDefaultRevision(draft).baseInfo.styleName);
+  assert.equal(getDefaultRevision(draft).baseInfo.styleName, "Unsaved name survives rejection");
+  await persistence.save(draft);
+  assert.equal(persistence.getVersion(), 8 + completed);
+  assert.equal(calls, completed + 1);
 });

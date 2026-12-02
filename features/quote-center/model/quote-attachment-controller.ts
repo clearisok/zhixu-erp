@@ -6,7 +6,7 @@ import {
 } from "./quote-attachments";
 import { saveQuoteAttachments } from "./quote-attachment-upload";
 import { indexedDbAttachmentRepository } from "../repository/indexeddb-attachment-repository";
-import { quoteAttachmentClient, type ServerAttachment } from "../server/quote-attachment-client";
+import { quoteAttachmentClient, QuoteAttachmentServerError, type ServerAttachment } from "../server/quote-attachment-client";
 
 export type AttachmentSnapshot = { revision: QuoteRevision; attachments: AttachmentViewModel[]; version?: number };
 export type QuoteAttachmentController = {
@@ -68,12 +68,38 @@ function view(item: ServerAttachment): AttachmentViewModel {
     kind: item.kind, createdAt: item.createdAt, createdBy: item.createdBy };
 }
 
+// Only these exact errors are proven to precede any upload metadata/object write
+// by routes.ts/readBinaryBody/validateUpload. Auth, conflict and 5xx stay blocked.
+const uploadRejections: Record<string, { status: number; message: string }> = {
+  unsupported_attachment_type: { status: 415, message: "文件类型不受支持，请检查文件后重新选择" },
+  invalid_image_signature: { status: 415, message: "图片内容与格式不符，请检查图片" },
+  attachment_size_out_of_bounds: { status: 413, message: "文件为空或超过上传大小限制" },
+  payload_too_large: { status: 413, message: "文件超过上传大小限制" },
+  invalid_attachment_name: { status: 400, message: "文件名无效，请修改文件名后重新选择" },
+  invalid_attachment_kind: { status: 400, message: "附件分类无效，请核对上传入口" },
+  invalid_upload_token: { status: 400, message: "上传请求无效，请核对后重新选择文件" },
+};
+
 export class PartialAttachmentBatchError extends Error {
-  constructor(readonly completed: number, cause: unknown) {
-    super(`已确认完成 ${completed} 个附件；后续操作结果可能已提交，批次不具备原子回滚。请核对 Server 当前状态。`);
+  readonly needsReconciliation: boolean;
+  constructor(readonly completed: number, cause: unknown, readonly phase: "upload" | "refresh" = "upload") {
+    const rejection = phase === "upload" && cause instanceof QuoteAttachmentServerError
+      && Object.hasOwn(uploadRejections, cause.code) && uploadRejections[cause.code].status === cause.status
+      ? uploadRejections[cause.code] : undefined;
+    const diagnostic = cause instanceof QuoteAttachmentServerError ? `（${cause.code}，HTTP ${cause.status}）` : "";
+    super(rejection
+      ? `${completed ? `已上传 ${completed} 个附件；当前文件未上传` : "附件未上传"}：${rejection.message}${diagnostic}。`
+      : phase === "refresh"
+        ? `已确认上传 ${completed + 1} 个附件，但附件列表读取未完成${diagnostic}；已停止后续上传，请核对 Server 当前状态。`
+        : `已确认完成 ${completed} 个附件；后续操作结果可能已提交${diagnostic}，批次不具备原子回滚。请核对 Server 当前状态。`);
     this.name = "PartialAttachmentBatchError";
     this.cause = cause;
+    this.needsReconciliation = !rejection;
   }
+}
+
+export function attachmentMutationNeedsReconciliation(error: unknown): boolean {
+  return !(error instanceof PartialAttachmentBatchError) || error.needsReconciliation;
 }
 
 export function createServerQuoteAttachmentController(options: {
@@ -111,13 +137,15 @@ export function createServerQuoteAttachmentController(options: {
       // Each File receives one token before its request. Never mint another token for a network retry.
       for (const file of files) {
         const uploadToken = token();
+        let phase: "upload" | "refresh" = "upload";
         try {
           const result = await client.upload(options.quoteId, options.revisionId, latestVersion, file, kind, uploadToken);
+          phase = "refresh";
           const snapshot = await commit(current, result.version);
           current = snapshot.revision;
           onProgress(snapshot);
           completed += 1;
-        } catch (error) { throw new PartialAttachmentBatchError(completed, error); }
+        } catch (error) { throw new PartialAttachmentBatchError(completed, error, phase); }
       }
       return completed;
     },

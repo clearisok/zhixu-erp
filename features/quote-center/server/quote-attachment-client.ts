@@ -88,7 +88,11 @@ export function createQuoteAttachmentClient(options: { baseUrl?: string; fetchIm
     },
     async upload(quoteId: string, revisionId: string, expectedVersion: number, file: File, kind: AttachmentKind, token: string) {
       const url = `${scope(quoteId, revisionId)}?${new URLSearchParams({ name: file.name, kind })}`;
-      return await (await request(url, { method: "POST", headers: { "Content-Type": file.type, "X-Zhixu-Request": "1", "X-Quote-Version": String(expectedVersion), "Idempotency-Key": token }, body: file })).json() as { attachment: ServerAttachment; version: number; replayed: boolean };
+      // OS MIME mappings are optional (e.g. a .prj File has an empty type).
+      // Generic documents already have this supported Server representation;
+      // image MIME/signature checks remain unchanged.
+      const contentType = file.type || (kind === "file" ? "application/octet-stream" : "");
+      return await (await request(url, { method: "POST", headers: { "Content-Type": contentType, "X-Zhixu-Request": "1", "X-Quote-Version": String(expectedVersion), "Idempotency-Key": token }, body: file })).json() as { attachment: ServerAttachment; version: number; replayed: boolean };
     },
     rename(quoteId: string, revisionId: string, attachmentId: string, expectedVersion: number, name: string) {
       return json<{ result: { id: string; name: string }; version: number }>(`${scope(quoteId, revisionId)}/${encodeURIComponent(attachmentId)}`, "PATCH", { expectedVersion, name });

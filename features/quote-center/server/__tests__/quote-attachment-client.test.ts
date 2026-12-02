@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createQuoteAttachmentClient, QuoteAttachmentServerError, QuoteAttachmentTransportError } from "../quote-attachment-client";
-import { createServerQuoteAttachmentController, PartialAttachmentBatchError } from "../../model/quote-attachment-controller";
+import { attachmentMutationNeedsReconciliation, createServerQuoteAttachmentController, PartialAttachmentBatchError } from "../../model/quote-attachment-controller";
 import { createQuoteDraft, getDefaultRevision } from "../../model/quote-view-model";
 import { advanceAttachmentRecord, mergeAttachmentMirror } from "../quote-attachment-draft";
 
@@ -149,5 +149,40 @@ test("409 leaves an unrelated dirty Quote draft unchanged and never reloads impl
   await assert.rejects(controller.style(revision, null), (error: unknown) => error instanceof QuoteAttachmentServerError && error.code === "quote_version_conflict");
   assert.equal(revision.baseInfo.styleName, "unsaved");
   assert.equal(committed, 0);
+  assert.equal(reads, 0);
+});
+
+test("only proven upload-phase validation errors are safe to correct; unknown/auth/conflicts and post-commit reads block", () => {
+  for (const [status, code] of [[415, "unsupported_attachment_type"], [415, "invalid_image_signature"],
+    [413, "attachment_size_out_of_bounds"], [413, "payload_too_large"], [400, "invalid_attachment_name"],
+    [400, "invalid_attachment_kind"], [400, "invalid_upload_token"]] as const) {
+    const error = new QuoteAttachmentServerError(status, code);
+    assert.equal(attachmentMutationNeedsReconciliation(new PartialAttachmentBatchError(0, error)), false);
+    assert.equal(attachmentMutationNeedsReconciliation(new PartialAttachmentBatchError(2, error)), false);
+    const afterCommit = new PartialAttachmentBatchError(0, error, "refresh");
+    assert.equal(attachmentMutationNeedsReconciliation(afterCommit), true);
+    assert.match(afterCommit.message, /已确认上传 1 个附件.*列表读取未完成/u);
+  }
+  for (const error of [new QuoteAttachmentTransportError(), new SyntaxError("invalid JSON"),
+    ...[[401, "authentication_required"], [403, "permission_denied"], [409, "quote_version_conflict"],
+      [409, "upload_token_reused"], [503, "attachment_commit_ambiguous_check_status"],
+      [503, "unsupported_attachment_type"], [413, "attachment_request_failed"], [400, "constructor"]].map(([status, code]) =>
+        new QuoteAttachmentServerError(Number(status), String(code)))]) {
+    assert.equal(attachmentMutationNeedsReconciliation(new PartialAttachmentBatchError(0, error)), true);
+    assert.equal(attachmentMutationNeedsReconciliation(error), true);
+  }
+});
+
+test("an explicit upload validation rejection exposes its cause instead of claiming an unknown commit", async () => {
+  const revision = getDefaultRevision(createQuoteDraft("quote-1", "QT-1", "2026-12-02"));
+  let reads = 0;
+  const fake = { list: async () => { reads++; return []; }, upload: async () => {
+    throw new QuoteAttachmentServerError(415, "unsupported_attachment_type");
+  } } as unknown as ReturnType<typeof createQuoteAttachmentClient>;
+  const controller = createServerQuoteAttachmentController({ quoteId, revisionId, getVersion: () => 1,
+    isSharedWithHistorical: () => false, client: fake, onCommitted: () => assert.fail("nothing committed") });
+  await assert.rejects(controller.upload(revision, [new File(["x"], "test.invalid")], "file", "", () => undefined),
+    (error: unknown) => error instanceof PartialAttachmentBatchError && error.completed === 0
+      && /unsupported_attachment_type/u.test(error.message) && !/可能已提交/u.test(error.message));
   assert.equal(reads, 0);
 });

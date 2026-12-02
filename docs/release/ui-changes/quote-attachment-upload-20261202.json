@@ -1,0 +1,19 @@
+{
+  "baselineSha": "396b03c443f2170255ea4927e05d5889bdcb4b96",
+  "level": "V1",
+  "paths": [
+    "features/quote-center/server/quote-attachment-client.ts",
+    "features/quote-center/model/quote-attachment-controller.ts",
+    "features/quote-center/server/quote-editor-persistence.ts",
+    "features/quote-center/components/quote-editor.tsx"
+  ],
+  "pages": [
+    "quote-new",
+    "quote-detail"
+  ],
+  "visibleDifference": "Restore existing attachment upload and draft edit behavior for a known pre-write validation rejection; show its actual cause and distinguish an acknowledged upload whose list read failed. Existing page layout, controls, styling and reconciliation flow retained. Unknown/auth/conflict/5xx outcomes still block.",
+  "evidence": [
+    "docs/tasks/active/quote-attachment-upload-fix-20261202.md",
+    "docs/features/ATTACHMENTS.md"
+  ]
+}

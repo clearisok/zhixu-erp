@@ -34,6 +34,7 @@ import { runD099ListAcceptance } from "./d099-list-acceptance.mjs";
 import { runD099ImageMemory } from "./d099-image-memory.mjs";
 import { runDirectCreation } from "./direct-creation-ui.mjs";
 import { runSecondAcceptance } from "./pr91-second-acceptance-ui.mjs";
+import { runAttachmentUploadAcceptance } from "./attachment-upload-acceptance.mjs";
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const caseSignal = new AsyncLocalStorage();
@@ -231,6 +232,12 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       const trustedPermissions = await evaluate("fetch('/api/v1/auth/permissions').then(r=>r.json()).then(b=>b.permissions)");
       assert.ok(trustedPermissions.includes("quote.view"), `Synthetic ${name} must have trusted quote.view: ${JSON.stringify(trustedPermissions)}`);
     };
+    if (process.env.ZHIXU_ATTACHMENT_UPLOAD_ACCEPTANCE === '1') {
+      await navigate('/quote-center'); await hasText('忘记密码？请联系系统管理员');
+      await input('input[name=username]','synthetic-ui-admin'); await input('input[name=password]','disposable-ui-password'); await click('登录织序'); await hasText('暂无 Server 报价');
+      await runAttachmentUploadAcceptance({ t, command, sessionId, evaluate, navigate, hasText, labelInput, click, until, isolated, temp, requests });
+      return;
+    }
     if (process.env.ZHIXU_PR91_SECOND_ACCEPTANCE === '1') {
       await navigate('/quote-center'); await hasText('忘记密码？请联系系统管理员');
       await input('input[name=username]','synthetic-ui-admin'); await input('input[name=password]','disposable-ui-password'); await click('登录织序'); await hasText('暂无 Server 报价');
@@ -1404,6 +1411,8 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
     await phase("Manufacturing schemes and responsive acceptance",async t=>{
     await runSecondAcceptance({ t:{test:(name,run)=>check(t,name,run),diagnostic:t.diagnostic.bind(t)}, pool, requests, navigate, hasText, labelInput, click, action, evaluate, command, sessionId, sleep, until, isolated, loginAs });
     });
+    await loginAs('admin');
+    await runAttachmentUploadAcceptance({ t, command, sessionId, evaluate, navigate, hasText, labelInput, click, until, isolated, temp, requests });
   } finally {
     let browserStopped=false,browserStopError;
     try { await stopOwnedChromium(browser, { gracefulClose: closeBrowser }); browserStopped=true; }
