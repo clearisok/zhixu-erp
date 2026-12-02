@@ -13,3 +13,5 @@ PR172/173/176相关代码尚未正式进入main；本次是其进入main的统�
 运行边界：本轮只重读公开build-info，没有操作Staging数据库、配置、Worker或Production。其他任务最新已提交记录bd8e99ef说明来源selected_source_invalid暂停/Worker停止，未在本轮实机核验。来源暂停恢复与后续部署是独立门禁，不因Git整合解除。没有执行migration或清理，没有更改storage_cleanup_enabled，没有创建0068。
 
 最终基线M尚不存在；须本候选通过审查、用户批准并普通merge后生成。未来A从该精确main M独立分支，A PR指向main，经另行授权先在Staging验收；本轮不开始A。
+
+**REMOTE PENDING（本地工程PASS）**：852a2d5f的最终构建及精确main守卫通过后，官方安全工具实际单次push失败，Git读/push传输exit128，LOCAL_PASS_REMOTE_UNVERIFIED/NETWORK_DEGRADED；独立GitHub查同名分支422未找到。未创建PR、未启动新PR CI，原因只确认Git通道传输失败，TLS/代理/客户端具体根因未确定。当前文档收口只保留现场和用户一次性恢复路径，不再自动重push。下一步用户在正常PowerShell执行精确HEAD恢复命令，之后核实远端并建立唯一Draft PR。

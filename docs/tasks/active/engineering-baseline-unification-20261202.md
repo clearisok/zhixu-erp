@@ -168,3 +168,11 @@ PR178的18提交及396b合并为双方共同祖先。PR172 a0a9c78c、PR173 da1c
 - 原摘要归档保留旧文件末尾空行；git diff --check相对main会报告三处已继承/逐字归档的EOF空行，本轮不改写原件来消除此提示。新工程脚本/测试无空白错误。
 
 等待用户审查普通合并，不创建A代码/0068，不部署、不操作Worker/自动清理/Production。M须用户批准普通merge后才产生；未来A从该真实main M独立分支进入main PR并另行授权Staging验收。
+
+## 最终交付阻塞（REMOTE PENDING）
+
+产品候选852a2d5f038a0f12d917ed31528e1508208fd684已重新完成精确SHA前端build（build-info=session/server/writable/snapshot）与实际118b的发布守卫，工作区clean。之后通过scripts/git-delivery.ps1指定该完整SHA和独立分支并显式Execute，只实际push一次。回执为LOCAL_PASS_REMOTE_UNVERIFIED，pushes=1，pushCategory=uncertain_transport，push exit128，约2.579秒；preflight Git读也exit128，独立API读取成功。工具进入NETWORK_DEGRADED，根因仅确认Git通道传输失败，未证实TLS/代理/客户端具体原因。
+
+随后独立GitHub connector对chore/engineering-baseline-unification读取返回422 No commit found；提交没有被证明送达，新分支/PR没有建立。不能以本地通过冒称PR已创建或Hosted CI已通过。查重同分支PR为空。完整脱敏PR正文已准备，64个Staging提交和全部验收结果齐备。
+
+按AGENTS.md GitHub网络恢复规则停止自动重复push，不改认证、代理、TLS/共享配置，不用GitHub文件API伪造交付。这次仅文档checkpoint记录阻塞，产品目录/迁移/测试/守卫代码与852a2d5f相同。用户在正常PowerShell执行最终回复的一条安全恢复命令（精确最终HEAD）后，先核实远端完整SHA和已有PR再创建唯一Draft PR。实际main和Staging未修改，最终M尚未产生。
