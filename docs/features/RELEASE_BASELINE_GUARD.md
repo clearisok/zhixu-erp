@@ -284,6 +284,24 @@ Every fixture still owns independent real files; the existing real-Git cases ret
 
 ## Imported post-base documents after an exact main integration (2026-10-28)
 
+### Repeated exact-main integrations (2026-12-02)
+
+An imported source may itself contain an earlier exact-main import of a document
+path absent from both main snapshots. The original witness remains immutable.
+Validation follows that nested witness only inside the exact Git-loaded source
+manifest, with its own actual two-parent merge, exact former main parent, common
+baseline, source leaf, original predecessor checkpoints and blobs. A current
+caller-owned record or an ordinary commit cannot supply an old source witness.
+Every traversed parent manifest must still retain every original evidence object.
+
+The existing 256-merge, 8-parent, 64MiB parent-manifest and 256-level bounds remain;
+nested contexts share the merge/byte budgets, reject oversized parents before
+object reads, and cache only by exact base/head/evidence identity. No history ID,
+hash, migration, capability, screenshot or required PR-base check is relaxed.
+The successive-import fixture includes missing parent/leaf/witness/blob, changed
+root/baseline, forged parent and oversized-parent rejection cases. See
+[the unified baseline task](../tasks/active/engineering-baseline-unification-20261202.md).
+
 A document first frozen on the independent source branch after its original base cannot prove its old commits descend from newly advanced main. A restricted historical context now uses only the identical full baseline recorded in the actual Git manifests of both exact merge parents M/S, with that base an ancestor of each. H must be the real two-parent M/S integration, preserve all parent records and explicitly import the exact same-path source leaf. Every old ordinary revision still proves its own immediate-parent checkpoint, complete lineage and original blobs in that historical base; all visited old records must also exist unchanged in S. A later integration cannot repair a source manifest that deleted an earlier record. Only exact frozen historical roots gain root eligibility; current arbitrary roots do not.
 
 A later ordinary U remains based on current M and must have frozen H and the complete old chain in its own direct parent. Traversal continues through the imported chain rather than stopping at H. Active cycles, per-context memoization, 256-node/depth, 64MiB parent-manifest budgets, real merge contribution checks, original screenshot/approval and immutable evidence checks remain. No historical ID/hash is rewritten. See the real-Git regression and dated integration task; a checkpoint witness cannot be declared retroactively in an earlier commit parent.

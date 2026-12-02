@@ -6609,6 +6609,51 @@
       "sha256": "f827f5948ae6df99ca2d2d462bd2fc4d22ebe4a3e5e6e9efe9997d52b9a65709",
       "supersedes": "issue174-v2-storage-contract-20261125",
       "changeReason": "在实际main合并PR178后的独立Staging双亲集成中保留线上220的当前文档及完整历史；记录当前精确字节和真实合并见证，不改既有决定/业务规则，不提升历史能力或人工验收状态。"
+    },
+    {
+      "id": "engineering-baseline-20261202-pr178-staging-20261128-issue174-storage-design-v1-1-20261124",
+      "kind": "document",
+      "path": "docs/features/Issue174-同步存储架构整改与数据库容量治理实施方案.md",
+      "recordedAtSha": "191018227253b059dc7ef802dbca5a2cea86b51e",
+      "sha256": "fb6dc024b013cf6a8bb183ba3bf74f864088e6f9923612378d0d4aafed5f6a18",
+      "supersedes": "pr178-staging-20261128-issue174-storage-design-v1-1-20261124",
+      "changeReason": "Preserve the unchanged Staging document through the real merge of exact main 118b7fa9 and independent deployed 459005ad; establish the current PR-base integration witness without revising historical facts."
+    },
+    {
+      "id": "engineering-baseline-20261202-pr178-staging-20261128-issue174-simplified-business-20261124",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "191018227253b059dc7ef802dbca5a2cea86b51e",
+      "sha256": "31910483dad7e2a573933de974d6177d2e6fdb7c15d0a373a183bd9c0746135c",
+      "supersedes": "pr178-staging-20261128-issue174-simplified-business-20261124",
+      "changeReason": "Preserve the unchanged Staging document through the real merge of exact main 118b7fa9 and independent deployed 459005ad; establish the current PR-base integration witness without revising historical facts."
+    },
+    {
+      "id": "engineering-baseline-20261202-pr178-staging-20261128-issue174-simplified-v2-20261124",
+      "kind": "document",
+      "path": "docs/features/Issue174-精简整改决策方案-v2.md",
+      "recordedAtSha": "191018227253b059dc7ef802dbca5a2cea86b51e",
+      "sha256": "150fbb1320df9ecacb732fabe407f400ce86bca4defdfd9ea1031e808ea4730f",
+      "supersedes": "pr178-staging-20261128-issue174-simplified-v2-20261124",
+      "changeReason": "Preserve the unchanged Staging document through the real merge of exact main 118b7fa9 and independent deployed 459005ad; establish the current PR-base integration witness without revising historical facts."
+    },
+    {
+      "id": "engineering-baseline-20261202-pr178-staging-20261128-issue174-v2-implementation-decisions-20261125",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "191018227253b059dc7ef802dbca5a2cea86b51e",
+      "sha256": "d60de03ea1f35d5a23e8ee8edbf4978c08ce5150ce9873b7eb28029e85d51c37",
+      "supersedes": "pr178-staging-20261128-issue174-v2-implementation-decisions-20261125",
+      "changeReason": "Preserve the unchanged Staging document through the real merge of exact main 118b7fa9 and independent deployed 459005ad; establish the current PR-base integration witness without revising historical facts."
+    },
+    {
+      "id": "engineering-baseline-20261202-pr178-staging-20261128-issue174-v2-storage-contract-20261125",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "191018227253b059dc7ef802dbca5a2cea86b51e",
+      "sha256": "f827f5948ae6df99ca2d2d462bd2fc4d22ebe4a3e5e6e9efe9997d52b9a65709",
+      "supersedes": "pr178-staging-20261128-issue174-v2-storage-contract-20261125",
+      "changeReason": "Preserve the unchanged Staging document through the real merge of exact main 118b7fa9 and independent deployed 459005ad; establish the current PR-base integration witness without revising historical facts."
     }
   ],
   "pages": [

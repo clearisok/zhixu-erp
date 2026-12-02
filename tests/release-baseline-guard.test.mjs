@@ -896,6 +896,70 @@ test('advanced main imports a valid post-base chain and later revisions still pr
   });
 });
 
+test('two successive exact-main integrations retain a post-base document chain without rewriting its old witnesses', async t => {
+  const s = advancedPostBaseDocument(t), { f, git, commit } = s;
+  const firstManifest = structuredClone(f.manifest);
+  s.save(); const importedHead = commit('freeze first real import before a second main advance', [manifestPath]);
+  const importedLeaves = firstManifest.evidence.filter(row => row.id.startsWith('post-base-import-witness-'));
+  git(['switch', '-q', 'main']);
+  Object.assign(f.manifest, structuredClone(s.baseManifest));
+  f.manifest.baselineSha = s.actualBase;
+  for (const file of ['docs/CURRENT_STATE.md', 'docs/AI_HANDOFF.md', 'docs/PROJECT_INDEX.md']) f.write(file, `# Exact previous integration ${s.actualBase}\n`);
+  s.save(); const actualBase = commit('advance independent main and its exact baseline snapshot', [manifestPath,
+    'docs/CURRENT_STATE.md', 'docs/AI_HANDOFF.md', 'docs/PROJECT_INDEX.md']);
+  const previousManifest = structuredClone(f.manifest);
+  git(['merge', '--no-ff', '--no-commit', importedHead], [0, 1]);
+  Object.assign(f.manifest, structuredClone(firstManifest)); f.manifest.baselineSha = actualBase;
+  for (const file of ['docs/CURRENT_STATE.md', 'docs/AI_HANDOFF.md', 'docs/PROJECT_INDEX.md']) f.write(file, `# Exact current integration ${actualBase}\n`);
+  s.save(); const integration = commit('second exact-main merge preserves frozen first import', [manifestPath,
+    'docs/CURRENT_STATE.md', 'docs/AI_HANDOFF.md', 'docs/PROJECT_INDEX.md']);
+  const witnesses = importedLeaves.map((old, index) => ({ ...old, id: 'second-import-witness-' + index,
+    recordedAtSha: integration, supersedes: old.id, changeReason: 'Second genuine exact-main integration; original source history remains immutable' }));
+  f.manifest.evidence.push(...witnesses);
+  const options = { ...s.options, expectedBaseSha: actualBase, historyBaseSha: actualBase, previousManifest, checkedHead: integration };
+  assert.deepEqual(f.check(options), []);
+  const encode = value => Buffer.from(JSON.stringify(value));
+  for (const mode of ['missing-inner-parent', 'changed-inner-baseline', 'missing-inner-leaf', 'missing-middle-witness', 'changed-inner-root', 'missing-original-blob', 'forged-inner-parent']) {
+    await t.test(mode, () => {
+      let changed = options;
+      changed = { ...changed, readBlob: (sha, file) => {
+        const bytes = options.readBlob(sha, file);
+        if (mode === 'missing-original-blob' && sha === s.side.recordedAtSha && file === s.side.path) return null;
+        if (file !== manifestPath) return bytes;
+        if (mode === 'missing-inner-parent' && sha === s.sourceHead) return null;
+        if (mode === 'changed-inner-baseline' && sha === s.sourceHead) {
+          const body = JSON.parse(bytes); body.baselineSha = actualBase; return encode(body);
+        }
+        if (mode === 'missing-inner-leaf' && sha === s.sourceHead) {
+          const body = JSON.parse(bytes); body.evidence = body.evidence.filter(row => row.id !== s.revised.id); return encode(body);
+        }
+        if (mode === 'missing-middle-witness' && sha === importedHead) {
+          const body = JSON.parse(bytes); body.evidence = body.evidence.filter(row => row.id !== s.witness.id); return encode(body);
+        }
+        if (mode === 'changed-inner-root' && sha === s.anchorHead) {
+          const body = JSON.parse(bytes); body.evidence.find(row => row.id === s.side.id).sha256 = '0'.repeat(64); return encode(body);
+        }
+        return bytes;
+      } };
+      if (mode === 'forged-inner-parent') changed.readCommitParents = sha => sha === s.integrationSha ? [s.sourceHead, s.base] : options.readCommitParents(sha);
+      const errors = f.check(changed);
+      assert.ok(errors.some(row => ['EVIDENCE_REVISION_ANCHOR', 'EVIDENCE_BLOB', 'EVIDENCE_INTEGRATION_HISTORY'].includes(row.code)), JSON.stringify(errors));
+    });
+  }
+  await t.test('nested parent limits reject before looking up attacker-supplied objects', () => {
+    const parents = Array.from({ length: 9 }, (_, index) => (index + 1).toString(16).padStart(40, '0'));
+    const identities = new Set(parents), reads = [];
+    const errors = f.check({ ...options,
+      readCommitParents: sha => sha === s.integrationSha ? parents : options.readCommitParents(sha),
+      hasCommit: sha => { if (identities.has(sha)) reads.push(sha); return options.hasCommit(sha); },
+      isAncestor: (a, b) => { if (identities.has(a) || identities.has(b)) reads.push(a + b); return options.isAncestor(a, b); },
+      readBlob: (sha, file) => { if (identities.has(sha)) reads.push(sha); return options.readBlob(sha, file); },
+    });
+    has(errors, 'EVIDENCE_INTEGRATION_LIMIT'); assert.deepEqual(reads, []);
+  });
+  assert.deepEqual(f.check(options), []);
+});
+
 test('advanced main imports an exact frozen post-base root without inventing a prior revision', t => {
   const s = advancedPostBaseDocument(t, true), { f } = s;
   assert.deepEqual(f.check(s.options), []);

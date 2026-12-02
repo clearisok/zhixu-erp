@@ -36,6 +36,16 @@ PR178的18提交及396b合并为双方共同祖先。PR172 a0a9c78c、PR173 da1c
 
 尚在执行；实际结果前向追加。测试只能使用合成来源、一次性本地PostgreSQL/内存对象及独立浏览器；不得请求真实艾诺科或访问用户浏览器存储。缺工具、未进入断言、跳过或失败必须单独标识。旧CI不冒充本次结果。
 
+### 发布守卫的真实阻塞与最小兼容修复
+
+首次精确118b守卫失败，不记PASS：旧Issue174两个新文档路径先经过5180818a（main396b+旧候选）的真实导入，再经过本次19101822（main118b+Staging459）。原守卫只证明一层导入，其内部imports=false使第二次真实集成无法继续验证旧线性checkpoint。另有七份历史UI影响记录仍锚定旧main，以及新影响记录误用了不存在的settings页面ID。
+
+不能通过删记录、改旧hash/边、跳过精确main或放宽守卫解决。新增有界的嵌套见证验证：每层只能使用该精确source的Git清单中已冻结的见证；验证本层真实双父merge、精确旧main、共同base、独立source、原leaf和所有父清单、原checkpoint/blob。共享原256 merge/8 parent/64MiB预算，额外限制256层并按base/head/ID缓存及防循环。新增真实Git两次导入正例与缺父/缺leaf/缺中间见证/改根hash/改base/缺blob/伪父/超限负例，原断言全部保留。此修改只修复本任务所遇到的工程历史验证，不开发A或更改业务行为。
+
+七份UI记录原件逐字保留于本任务归档；现役记录仅前向更新为精确118b和本PR实际变化路径，原级别/批准引用保留。新记录删除错误的页面ID，未删除任何守卫。CI原完整步骤保持，补入已有shared-content/storage-v2/storage-selection测试，避免统一后的存储依赖漏跑。
+
+初次新增fixture在切换其自有临时分支后缺少状态文档，报ENOENT；已明确创建其自有合成摘要，未修改生产代码或删断言。Windows整套root运行未结束时不记通过；另用本机已有Linux测试镜像、完全相同lockfile、只读Git对象及自有clone执行工程门禁，测试日志分别保留。
+
 ## 后续路线
 
 本候选经评审批准并普通merge进main后才形成M；A从精确M新建独立分支，A PR指向main。A的开发、数据库迁移、Staging验证部署及最终合并各遵循其授权。当前Staging源暂停根因未在本次核实；不得借基线整合恢复。
@@ -109,3 +119,17 @@ PR178的18提交及396b合并为双方共同祖先。PR172 a0a9c78c、PR173 da1c
 | 5180818a76b2764b69802ed54e54739af4c6a614 | chore(staging): integrate actual PR178 main merge with preserved deployed source |
 | 9632d911451a695ddac98762707078085ea103b4 | docs(staging): bind preserved document lineage to actual main integration |
 | 459005ad4a7a1be2297fbf2b9fddfaea3443de34 | docs(staging): close actual main engineering gates before release |
+
+## 原始 SQL checksum（与459和PR176逐字节一致）
+
+| Migration | SHA256（Git原始SQL字节） |
+|---|---|
+| 0061_ainuoke_storage_v2.sql | fbc223e7139eb3099bc91af3f1d021f1a953728fcc8e5c293e6623b71fd10089 |
+| 0062_ainuoke_storage_maintenance.sql | e07f9e8506557210b59e0a8a9a80263c4275b2d74820a1be465d04e08af19f42 |
+| 0063_ainuoke_history_epoch.sql | 7b4f093d18fda700143abe83d90512457d6433a03e3af25eedbcc0559434435f |
+| 0064_ainuoke_shared_row_identity.sql | a45224bf3968062d71725e781266cc6049d2ec7b1609cbda693246e676a55ac3 |
+| 0065_ainuoke_directory_commit_evidence.sql | 80e86e18a44bbb51acc252606163679dfd2f0100bbe388cad4a76927d3e0597a |
+| 0066_ainuoke_business_source_evidence.sql | 92ad16f4befe4cfcb908b911b3cf78f8cb232605cd3a4d62de4f01d87eeb6c82 |
+| 0067_ainuoke_source_event_kind.sql | 22c34624a46723d0f5d2ba03ced77a32f10964807dbfe3e609581753a39bd570 |
+
+阶段结果：npm ci使用原lockfile成功；Typecheck、完整Lint、server:build、Server显式前端build通过。存储/同步/附件API与客户端组合91/91、四套订单/物料实际Chrome43/43、1440/390实际附件专项3/3；Supervisor19/19，备份10通过/1跳过（Windows缺zstd，不能写11全部通过）。新增双重导入fixture9/9在Linux通过。首次修复后的实际118b精确守卫40个UI路径PASS；完整新守卫/根套件仍在执行，最终提交后再核对冻结文档。原产品构建source为191018227253b059dc7ef802dbca5a2cea86b51e，其后仅工程守卫/测试/文档/CI，最终还需比对产品blob。

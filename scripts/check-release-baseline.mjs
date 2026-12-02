@@ -126,13 +126,13 @@ export function validateBaseline({ root, manifest, expectedBaseSha, changedPaths
       // A later ordinary revision cannot borrow an earlier revision's valid
       // checkpoint when its own immediate-parent witness is absent or invalid.
       if (needsOwnCheckpoint(current)) return committedDocumentAnchor(current, context)
-        || context.imports && Boolean(importedDocumentAnchor(current));
+        || context.imports && Boolean(importedDocumentAnchor(current, context));
       const parents = parentsOf(current);
       const next = new Set(visited).add(current.id);
       return parents.length > 0 && parents.every(id => visit(revisions.get(id), next));
     };
     if (needsOwnCheckpoint(item)) return committedDocumentAnchor(item, context)
-      || context.imports && Boolean(importedDocumentAnchor(item));
+      || context.imports && Boolean(importedDocumentAnchor(item, context));
     const parents = parentsOf(item);
     return parents.length > 0 ? parents.every(id => visit(revisions.get(id), new Set([item.id])))
       : !context.paths.has(item.path) && isAncestor(context.base, item.recordedAtSha) && isAncestor(item.recordedAtSha, context.head);
@@ -220,7 +220,7 @@ export function validateBaseline({ root, manifest, expectedBaseSha, changedPaths
       lineageNodes.add(current.id);
       if (!same(history.ids.get(current.id), current) || !fullSha(current.recordedAtSha)) return 0;
       if (!isAncestor(currentContext.base, current.recordedAtSha)) {
-        const imported = currentContext.imports && importedDocumentAnchor(current);
+        const imported = currentContext.imports && importedDocumentAnchor(current, currentContext);
         if (!imported) return 0;
         currentContext = imported;
       }
@@ -292,25 +292,58 @@ export function validateBaseline({ root, manifest, expectedBaseSha, changedPaths
     return false;
   };
   const importedAnchors = new Map();
-  function importedDocumentAnchor(item) {
-    if (importedAnchors.has(item.id)) return importedAnchors.get(item.id);
-    importedAnchors.set(item.id, null); // Active recursion/cycles fail closed.
-    for (const witness of candidates.values()) {
+  const contextualIntegrations = new Map();
+  function contextualIntegration(witness, context) {
+    if (context === actualAnchor) return integrations.get(witness.recordedAtSha);
+    // A nested witness must already be frozen in the exact imported source.
+    // Current caller-owned evidence cannot invent a merge in that old history.
+    if (!context.sourceIds || !same(context.sourceIds.get(witness.id), witness)) return null;
+    const key = `${context.base}:${context.head}:${witness.recordedAtSha}`;
+    if (contextualIntegrations.has(key)) return contextualIntegrations.get(key);
+    if (integrations.size + contextualIntegrations.size >= integrationMergeLimit) {
+      historyFailure('EVIDENCE_INTEGRATION_LIMIT', 'nested_merge_count'); return null;
+    }
+    contextualIntegrations.set(key, null);
+    const sha = witness.recordedAtSha;
+    if (!fullSha(sha) || !hasCommit(sha) || sha === context.base
+      || !isAncestor(context.base, sha) || !isAncestor(sha, context.head)) return null;
+    let parents;
+    try { parents = readCommitParents(sha); } catch { return null; }
+    if (Array.isArray(parents) && parents.length > integrationParentLimit) {
+      historyFailure('EVIDENCE_INTEGRATION_LIMIT', 'parent_count'); return null;
+    }
+    if (!Array.isArray(parents) || parents.length !== 2 || new Set(parents).size !== 2
+      || !parents.includes(context.base) || parents.some(parent => !fullSha(parent) || !hasCommit(parent)
+        || parent === sha || !isAncestor(parent, sha))) return null;
+    const value = { parents, valid: retainParentHistory(parents, 'EVIDENCE_INTEGRATION', sha) };
+    contextualIntegrations.set(key, value);
+    return value;
+  }
+  function importedDocumentAnchor(item, anchor = actualAnchor) {
+    const key = `${anchor.base}:${anchor.head}:${item.id}`;
+    if (importedAnchors.has(key)) return importedAnchors.get(key);
+    importedAnchors.set(key, null); // Active recursion/cycles fail closed per exact source context.
+    if (anchor.sourceIds && !same(anchor.sourceIds.get(item.id), item)) return null;
+    if ((anchor.importDepth ?? 0) >= documentAnchorDepthLimit) {
+      historyFailure('EVIDENCE_INTEGRATION_LIMIT', 'import_depth'); return null;
+    }
+    for (const witness of anchor.sourceIds?.values() ?? candidates.values()) {
       if (witness.kind !== 'document' || witness.path !== item.path || witness.mergeOf !== undefined
         || !nonempty(witness.supersedes) || witness.id !== item.id && !reachesRevision(witness, item.id)) continue;
-      const integration = integrations.get(witness.recordedAtSha);
-      if (!integration?.valid || integration.parents.length !== 2 || !integration.parents.includes(historyBaseSha)) continue;
-      const source = integration.parents.find(sha => sha !== historyBaseSha);
-      if (isAncestor(historyBaseSha, source) || isAncestor(source, historyBaseSha)
-        || !isAncestor(witness.recordedAtSha, checkedHead)) continue;
-      const mainHistory = parentManifest(historyBaseSha), sourceHistory = parentManifest(source), oldBase = sourceHistory.baselineSha;
+      const integration = contextualIntegration(witness, anchor);
+      if (!integration?.valid || integration.parents.length !== 2 || !integration.parents.includes(anchor.base)) continue;
+      const source = integration.parents.find(sha => sha !== anchor.base);
+      if (isAncestor(anchor.base, source) || isAncestor(source, anchor.base)
+        || !isAncestor(witness.recordedAtSha, anchor.head)) continue;
+      const mainHistory = parentManifest(anchor.base), sourceHistory = parentManifest(source), oldBase = sourceHistory.baselineSha;
       if (!mainHistory.valid || mainHistory.changed.length || mainHistory.limit || !sourceHistory.valid || sourceHistory.changed.length || sourceHistory.limit
         || !fullSha(oldBase) || mainHistory.baselineSha !== oldBase || !hasCommit(oldBase)
-        || !isAncestor(oldBase, historyBaseSha) || !isAncestor(oldBase, source)) continue;
+        || !isAncestor(oldBase, anchor.base) || !isAncestor(oldBase, source)) continue;
       const oldHistory = parentManifest(oldBase);
       if (!oldHistory.valid || oldHistory.changed.length || oldHistory.limit) continue;
       const context = { base: oldBase, head: source, ids: oldHistory.ids,
-        paths: new Set([...oldHistory.ids.values()].filter(row => row.kind === 'document').map(row => row.path)), imports: false, sourceIds: sourceHistory.ids };
+        paths: new Set([...oldHistory.ids.values()].filter(row => row.kind === 'document').map(row => row.path)),
+        imports: true, sourceIds: sourceHistory.ids, importDepth: (anchor.importDepth ?? 0) + 1 };
       const predecessor = revisions.get(witness.supersedes);
       // H may only import the exact source leaf. Older revisions still prove
       // their own original immediate-parent checkpoints in the shared old base.
@@ -319,7 +352,7 @@ export function validateBaseline({ root, manifest, expectedBaseSha, changedPaths
       const imported = witness.id === item.id ? predecessor : item;
       if (!same(sourceHistory.ids.get(imported.id), imported) || !isAncestor(imported.recordedAtSha, source)
         || !anchoredRevision(imported, context)) continue;
-      importedAnchors.set(item.id, context); return context;
+      importedAnchors.set(key, context); return context;
     }
     return null;
   }

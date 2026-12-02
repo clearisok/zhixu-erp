@@ -50,8 +50,7 @@
     "quote-settings",
     "order-detail",
     "material",
-    "navigation",
-    "settings"
+    "navigation"
   ],
   "visibleDifference": "Preserve the existing approved Staging UI remediation, source-history epoch and order material feedback/re-read/no-fallback behavior while retaining main PR184 attachment rejection/unknown protection. No new layout, data authority, permissions or source activation.",
   "evidence": [
