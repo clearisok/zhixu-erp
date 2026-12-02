@@ -1,5 +1,7 @@
 # Issue183 报价附件上传修复
 
+当前：PR184待评审；专项修复/必要本地门禁通过，额外完整报价套件与main有相同3个叶失败，详见Gate3。不合并或部署。
+
 2026-12-02，用户聊天原话：“上传附件后出现错误，测试并解决”；补充：“prj格式 279KB 一个文件”。这是Codex转录用户决定，授权对此缺陷复现、修复与测试，不扩展为新的合并、真实上传或部署批准。原截图为D2074，运行459005ad，提示已确认0个/可能已提交和Server写入需核对。
 
 ## Baseline与边界
@@ -22,7 +24,7 @@
 - 原API空MIME测试：预期失败，真实415；修复后API6项均通过，279KB .prj下载字节一致。该批其余客户端/持久化29通过1失败为新测试错误沿用了含既有附件的fixture；改为明确的空报价fixture，不改变断言或产品逻辑。
 - 修正fixture后客户端+持久化24/24通过，包括0/1已提交后拒绝仍能明确保存、草稿/mirror/CAS保留；所有未知/鉴权/409/错误阶段继续阻断。
 - Typecheck通过。完整Lint、正式Build、根测试、release182/精确基线守卫及实际Chromium1440/390回归仍进行中；不预写成功。
-- 新浏览器回归加入原正式quote-server-ui默认套件，覆盖真实279KB .prj、空文件拒绝、部分批次、网络未知、201后GET失败、用户显式重读、字节/SHA及Browser隔离。专用本地环境变量仅独立运行该组；默认CI保留所有旧检查并增加该组。
+- 新浏览器回归加入原正式quote-server-ui默认套件，覆盖真实279KB .prj、空文件拒绝、部分批次、网络未知、201后GET失败、用户显式重读、字节/SHA及Browser隔离。专用本地环境变量仅独立运行该组；完整套件默认保留旧检查并增加该组；Hosted工作流接线在Gate3补充，不能将两者混称。
 
 下一步完成必要工程、实际隔离浏览器及截图、精确远端交付和PR评审；不合并或部署，不清真实缓存、对象、历史或备份。数据/权限/历史共享/业务规则未改变，无需新数据库或业务决定。
 
@@ -48,3 +50,15 @@ Gate1产品checkpoint **7aaa99530287db46b141c6fa648439c4d7528d10**，官方git-d
 最终截图见[隔离实际页面及限制](../../release/evidence/attachment-upload-20261202/README.md)，旧阶段摘要[逐字归档](../completed/2026-12-02-attachment-upload-gate1/CURRENT_STATE.md)。必要产品feature与4路径V1影响已同步，不新增业务/架构决定或改冻结能力标签。最终结果提交还需再验精确HEAD守卫，按原官方一次交付核实远端后创建到main的PR，链接和远端实际结果回填[Issue183](https://github.com/clearisok/zhixu-erp/issues/183)，不能以本地工程PASS代替远端交付或部署。
 
 当前Staging仍既有459005ad；本修复未合并、未部署，无真实附件清理/重传/改名、数据库变更或新Worker操作。等待代码与用户评审，不关闭Issue。
+
+## Gate3 完整报价UI与main对照、自动回归接线
+
+PR **https://github.com/clearisok/zhixu-erp/pull/184** 已创建，目标main。39995a40a288b19cff11f2ee4b825375934ba4cd再次精确4路径守卫PASS，官方一次push且远端精确核实；Issue183仅进入Review并保持开放。后续本阶段只改CI接线及结果文档，产品仍为7aaa。
+
+额外实际运行原正式报价UI完整套件：候选80项/73通过/7失败（291976.682ms）。失败包括**三个叶场景与其父测试**，不能将其报告为整套通过：币种更改准备请求被拒、默认列实际多出confirmedGarment、1280表格1104px大于1021px容器；新增两宽附件场景在同一完整运行中仍通过。
+
+为区分本PR回归，另从精确actual main **396b03c443f2170255ea4927e05d5889bdcb4b96** 用git archive导出完全未修改的源码，沿用同一锁定Windows依赖/Server构建开关/Chrome环境，独立构建attachment-baseline-396b并使用全新测试PG/profile完整跑原套件。结果78项/71通过/7失败（272507.1714ms），**逐名称比对完全相同三个叶失败**。候选仅增加两个附件宽度并通过，未新增失败；各阶段有依赖，不能据此声称三个独立产品Bug或详细根因已定位。没有修改币种/列宽/价格业务规则，没有删掉旧断言。main与候选失败原日志及owned清理结果均保留于ignored outputs。
+
+检查真实workflow后发现，原team-access/source工作流并未调用完整quote-server-ui；此前“默认CI增加该组”的说法需区分套件和Hosted接线。本阶段在first-team-access.yml现有Server Build/Chrome之后新增独立附件回归step，显式ZHIXU_ATTACHMENT_UPLOAD_ACCEPTANCE='1'运行同一正式报价套件的目标组，约35秒；完整suite仍保留原全部测试并默认包含新组。使用js-yaml比较修改前后，去掉新增step后全部原workflow语义完全一致；不改权限、job预算、其它测试、部署或自动合并。新step对应的实际命令/流程此前已真实通过3/3，未把完整套件的既有失败藏成通过。
+
+最终提交继续做精确HEAD守卫并按官方一次push核实远端，更新原PR184及Issue183，不创建重复PR。Hosted CI按最终HEAD实际状态记录，旧39995上的baseline成功不冒充新提交全绿。新CI尚未跑完则明确运行中。旧Gate2共享摘要可由[不可变39995文档](https://github.com/clearisok/zhixu-erp/blob/39995a40a288b19cff11f2ee4b825375934ba4cd/docs/CURRENT_STATE.md)恢复；所有历史结果、日期、限制与冻结证据保留。

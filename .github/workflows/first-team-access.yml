@@ -59,3 +59,8 @@ jobs:
           npm run test:server-auth-frontend
           npm run test:animated-login-ui
           npx --no-install tsx --test server/integration/compact-business-pages.integration.test.mjs
+      - name: Quote attachment upload and uncertain outcome recovery
+        env:
+          CHROME_PATH: google-chrome
+          ZHIXU_ATTACHMENT_UPLOAD_ACCEPTANCE: '1'
+        run: npm run test:quote-server-ui
