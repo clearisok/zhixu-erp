@@ -1,5 +1,9 @@
 # Quote Center 附件模块
 
+## 2026-12-02 空MIME文件兼容与明确拒绝恢复
+
+Issue183：浏览器对.prj等普通文件可能不给出File.type，Server文件上传客户端使用既有application/octet-stream表示未知文件类型，文件字节不变，图片MIME/签名和100MiB服务器约束保持。upload请求仅在原验证器/读体明确返回已知status+code、证明尚未写入时允许修正文件后人工再操作；已确认批次前缀、镜像、版本及其它草稿保留。201后列表读取失败单独说明已上传并阻止盲重试；auth/409/5xx/未知结果继续原核对保护，不自动刷新、重传或回退IndexedDB。历史共享rename等规则不变。[任务/精确验证](../tasks/active/quote-attachment-upload-fix-20261202.md)。
+
 ## Purpose
 
 2026-10-08 Server 版本工作流增量：新 Revision 经原 repository transaction 继承 metadata 关系、顺序及 style 标记，可信服务逐条关联审计；不复制 binary。历史共享 rename 继续禁用，新版本 unlink 不改变旧历史关系或删除存储对象。页面版本命令/aggregate/附件共用写锁与最新 expectedVersion；修复 portal 确认表单向外冒泡触发 aggregate save。实际 Chromium14/14 包含两类型继承、当前解绑后继续保存、旧历史不变和原下载 bytes/SHA；disposable command 测试包含关系/关联审计失败全回滚。不是实际 COS/生产部署验收。

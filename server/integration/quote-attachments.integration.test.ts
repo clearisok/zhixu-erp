@@ -14,6 +14,7 @@ import { createQuoteService, createTrustedQuoteService } from "../quotes/service
 import { initializeServer } from "../startup.js";
 import { quoteSnapshotFromBrowser } from "../quotes/model.js";
 import { createAttachmentService } from "../attachments/service.js";
+import { createQuoteAttachmentClient } from "../../features/quote-center/server/quote-attachment-client.js";
 import { MemoryAttachmentStorage } from "../attachments/storage.js";
 import { startDisposablePostgres } from "./postgres-container.js";
 import { createSyntheticQuoteFixture } from "./quote-fixture.js";
@@ -276,5 +277,19 @@ test("Q4A attachment foundation uses disposable PostgreSQL and fake object stora
     const status = (await pool.query("SELECT lifecycle,storage_key FROM quote_attachments WHERE id=$1::uuid", [attachment.id])).rows[0];
     assert.equal(status.lifecycle, "pending_cleanup");
     assert.ok(storage.objects.has(status.storage_key));
+
+    // File.type can be empty for valid documents on a user's operating system.
+    // Exercise the real HTTP/client/storage boundary, not an always-success mock.
+    const client = createQuoteAttachmentClient({ baseUrl: base, fetchImpl: (url, init) => fetch(url, {
+      ...init, headers: { ...init?.headers, Cookie: editorCookie, Origin: origin },
+    }) });
+    const currentVersion = (await createQuoteService(pool).getById(quoteId))!.version;
+    const expectedBytes = Buffer.alloc(279 * 1024, 0x50);
+    const document = new File([expectedBytes], "排料资料.prj");
+    assert.equal(document.type, "");
+    const saved = await client.upload(quoteId, revisionId, currentVersion, document, "file", token(10));
+    assert.equal(saved.version, currentVersion + 1);
+    assert.equal(saved.attachment.mimeType, "application/octet-stream");
+    assert.deepEqual(Buffer.from(await (await client.download(quoteId, revisionId, saved.attachment.id)).arrayBuffer()), expectedBytes);
   });
 });
