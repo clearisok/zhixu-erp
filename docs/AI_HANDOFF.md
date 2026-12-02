@@ -1,9 +1,11 @@
-# 接力：Issue183附件修复等待评审
+# 当前：统一工程基线整合，等待 PR 审查
 
-2026-12-02；main基线 **396b03c443f2170255ea4927e05d5889bdcb4b96**；独立分支fix/quote-attachment-upload-reconcile，产品7aaa99530287db46b141c6fa648439c4d7528d10已官方精确送达。后续driver/文档/截图与7aaa产品相同。[PR184](https://github.com/clearisok/zhixu-erp/pull/184)已创建，最终HEAD守卫/官方交付/Hosted检查实际结果见[Issue183](https://github.com/clearisok/zhixu-erp/issues/183)，不要重复创建PR；[完整任务](tasks/active/quote-attachment-upload-fix-20261202.md)。
+2026-12-02；本次远端 main 精确基线 **118b7fa99763ca9af4ae0817bda2c094a3176f09**，公开 Staging 构建 **459005ad4a7a1be2297fbf2b9fddfaea3443de34**。独立分支 `chore/engineering-baseline-unification` 从 main/clean 建立；普通 merge 保留双方完整祖先。原 66 个 worktree 和三处 dirty 修改保全；未开发 A。
 
-修复.prj空MIME及明确拒绝误锁草稿。最终Typecheck/完整Lint/server build/正式Server前端Build、API/客户端30、根1033、release182及4路径守卫通过；实际Chrome1440/390全目标流程3/3及owned清理PASS。构建和截图源码7aaa，driver r2只修复新增测试错误的按钮disabled假设，改为真实点击且无PUT/版本变化；原全部CI检查保留。失败日志、原生依赖缺失、Docker EOF及错误authority环境与最终通过分别记，不冒称首次通过。
+用户在本会话明确批准方案 B 的代码整合、测试、推送及创建指向 main 的 PR，禁止合并 PR、部署、实库 migration、Worker 恢复或清理。[任务、64 个提交、冲突处理及测试证据](tasks/active/engineering-baseline-unification-20261202.md)。当前候选尚未验收，后续结果前向补充，不能沿用历史 CI 宣称本候选通过。
 
-真实D2074只读2图片0文件，无原失败HTTP日志；线上415原因是与精确用户场景一致的推断，隔离API可确定复现。Staging既有459005ad未更新；本次无合并/部署/真实附件操作/DB或权限变更授权。下一步用户/代码评审；Issue保持开放，禁止代用户批准或自动合并部署。前阶段接力[归档](tasks/completed/2026-12-02-attachment-upload-gate1/AI_HANDOFF.md)。
+PR178 已进入双方祖先；PR184 已进 main，本候选保留其附件明确拒绝/未知结果区分。Staging 的 PR172/173/176、存储 v2、0061–0067、物料反馈/重读及 UI 整改完整进入本次审查提案，原 PR 状态不变。合并源概要[逐字归档](tasks/completed/2026-12-02-before-engineering-baseline)。Issue174 本地536eeaf0的4个收尾文档提交、部署后35fbcc76及PR184发布记录bd8e99ef未被本次冒充已合入；原分支保持。
 
-Gate3补充：完整报价UI候选80/73通过/7失败，未改main396b独立构建对照78/71通过/7失败，逐名称完全相同三个叶失败（币种准备、默认列、1280表格）及父测试；两个新增附件宽度在完整跑中通过。不要声称全套全绿、不要顺手改业务或删断言。仅新增team-access独立附件回归step，原全部workflow语义/权限/预算不变并经YAML对照；默认完整suite本来未进入Hosted CI。最终CI以PR当前HEAD为准，不借用旧HEAD检查。详见任务Gate3，Issue183 Review/开放，等待用户评审，不合并/部署。
+公开 build-info 仍是459；另一个任务bd8e99ef记录 Worker stopped/RECOVERY_BLOCKED、selected_source_invalid，最后心跳为2026-11-30。该记录不是本轮实机复核；本任务未连接实库或恢复。自动清理配置未操作，不能用应用健康代替Worker健康。原备份/fault/旧库与全部业务数据保留。
+
+下一步：仅完成本候选隔离工程验证、证据冻结、代码审查和独立PR；最终基线M须用户批准并普通合并到main后才能确定。未经后续批准不开始v2.1 A、不部署。
