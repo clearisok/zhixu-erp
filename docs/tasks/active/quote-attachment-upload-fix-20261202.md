@@ -25,3 +25,26 @@
 - 新浏览器回归加入原正式quote-server-ui默认套件，覆盖真实279KB .prj、空文件拒绝、部分批次、网络未知、201后GET失败、用户显式重读、字节/SHA及Browser隔离。专用本地环境变量仅独立运行该组；默认CI保留所有旧检查并增加该组。
 
 下一步完成必要工程、实际隔离浏览器及截图、精确远端交付和PR评审；不合并或部署，不清真实缓存、对象、历史或备份。数据/权限/历史共享/业务规则未改变，无需新数据库或业务决定。
+
+## Gate2 最终本地工程与浏览器结果（2026-12-02）
+
+Gate1产品checkpoint **7aaa99530287db46b141c6fa648439c4d7528d10**，官方git-delivery一次push，EXACT_HEAD_VERIFIED/DELIVERED_VERIFIED、NETWORK NORMAL。后续仅测试driver/记录/截图调整，四份产品文件、server/attachments及其它生产代码没有变化；运行构建仍明确绑定7aaa，不伪装为后续文档HEAD。
+
+| 检查 | 精确结果 |
+| --- | --- |
+| Typecheck、完整Lint、server:build | 7aaa通过；Windows完整Lint及受影响文件Lint也通过，最终driver r2单文件Lint通过 |
+| 正式前端Build | Windows Server authority、build attachment-fix-7aaa-windows，7aaa完整生产Build成功 |
+| 客户端/写锁/API | 最终完整30/30，包括合成279KB空MIME .prj真实API上传、下载全部字节相等；0/1前缀后明确拒绝的草稿/镜像/CAS、未知/权限/并发/历史保护均保留 |
+| 根测试 | 7aaa默认Browser测试环境，完整1033/1033，176303.756115ms；仅限制执行并发2，不过滤测试 |
+| 实际main源码守卫 | 7aaa相对396b03c443f2170255ea4927e05d5889bdcb4b96，精确4个UI/交互路径PASS，13页/68能力历史不变 |
+| 发布门禁 | 182/182，160785.931559ms |
+| 实际Chromium | 正式构建+真实API/临时PG/memory storage，1440和390两宽及父测试3/3，35238.8632ms；实际上传、字节/SHA、明确拒绝后保存、部分前缀、网络未知、201后GET失败不重传、原显式重读和Browser隔离通过 |
+| 清理 | 浏览器profile、测试PG及Memory storage按原owned fixture清理PASS；真实环境0业务测试写入 |
+
+首次UI测试已真实走完成功上传、空文件拒绝和部分批次，停在一条错误的新增假设：原保存按钮并未原生disabled，而是在点击时按既有Server错误保护拒绝写入。没有为测试修改按钮；改为实际点击并核对无PUT、版本不变、草稿仍在的业务断言；显式重读等待原错误真正消失，防止将旧文档误当新读取。最终两宽完整通过，未删除任何旧CI检查或降低业务断言。新组默认加入原正式quote-server-ui套件末尾；专用环境变量仅用于本地最小充分运行。
+
+环境失败也完整保留：旧Linux测试镜像缺rolldown等原生依赖，首次Build失败；在任务专用镜像按原lock执行npm ci补齐，镜像解包及两次并行容器出现Docker EOF/502，不能记构建或测试通过。未重启/更改共享Docker配置、服务器或网络。最终前端改用既有Windows锁定依赖正常Build，实际Chrome也在Windows完成。Linux工程初轮误带Server构建变量跑Browser根套件，1031通过/2失败为明确的authority环境冲突；恢复该套件原默认环境后完整1033通过，Docker运行限制2CPU/2GiB与测试并发2只约束任务容器，不改项目断言/业务资源规则。原失败日志留在ignored outputs/attachment-upload，非提交证据不上传。
+
+最终截图见[隔离实际页面及限制](../../release/evidence/attachment-upload-20261202/README.md)，旧阶段摘要[逐字归档](../completed/2026-12-02-attachment-upload-gate1/CURRENT_STATE.md)。必要产品feature与4路径V1影响已同步，不新增业务/架构决定或改冻结能力标签。最终结果提交还需再验精确HEAD守卫，按原官方一次交付核实远端后创建到main的PR，链接和远端实际结果回填[Issue183](https://github.com/clearisok/zhixu-erp/issues/183)，不能以本地工程PASS代替远端交付或部署。
+
+当前Staging仍既有459005ad；本修复未合并、未部署，无真实附件清理/重传/改名、数据库变更或新Worker操作。等待代码与用户评审，不关闭Issue。

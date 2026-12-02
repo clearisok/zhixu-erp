@@ -1,7 +1,7 @@
-# 接力：Issue183 .prj上传修复
+# 接力：Issue183附件修复等待评审
 
-2026-12-02，main基线 **396b03c443f2170255ea4927e05d5889bdcb4b96**；分支fix/quote-attachment-upload-reconcile起点同SHA clean。用户授权测试修复单个279KB .prj上传错误，不推定合并/部署。复现/范围/精确测试边界见[任务](tasks/active/quote-attachment-upload-fix-20261202.md)。
+2026-12-02；main基线 **396b03c443f2170255ea4927e05d5889bdcb4b96**；独立分支fix/quote-attachment-upload-reconcile，产品7aaa99530287db46b141c6fa648439c4d7528d10已官方精确送达。后续driver/文档/截图与7aaa产品相同。最终HEAD守卫/官方交付/PR实际结果见[Issue183](https://github.com/clearisok/zhixu-erp/issues/183)，不要重复创建PR；[完整任务](tasks/active/quote-attachment-upload-fix-20261202.md)。
 
-空File.type→空Content-Type→真实API415已隔离复现。修复只为file空MIME提供application/octet-stream；精确upload前校验拒绝释放上传锁且保留草稿/mirror/CAS，其他错误和201后GET失败仍阻断。server/schema/权限/真实数据/Browser存储不改。客户端+持久化24、API6、Typecheck各通过；Lint/build/根与发布门禁/实际1440及390浏览器待完成，不预写PASS。新的回归在原正式quote-server-ui默认套件末尾运行，专用本地模式可单独验收。
+修复.prj空MIME及明确拒绝误锁草稿。最终Typecheck/完整Lint/server build/正式Server前端Build、API/客户端30、根1033、release182及4路径守卫通过；实际Chrome1440/390全目标流程3/3及owned清理PASS。构建和截图源码7aaa，driver r2只修复新增测试错误的按钮disabled假设，改为真实点击且无PUT/版本变化；原全部CI检查保留。失败日志、原生依赖缺失、Docker EOF及错误authority环境与最终通过分别记，不冒称首次通过。
 
-真实D2074只读version4、2图片0文件；无该次上传响应日志，415线上解释保留为推断。SSH别名本轮不可解析，未改共享/服务器配置。Staging仍既有459005ad，原178工作树不动。下一步本checkpoint后Linux实际源码验证/构建、隔离浏览器及截图、官方一次交付核实远端后PR。旧接力[归档](tasks/completed/2026-12-02-before-attachment-upload-fix/AI_HANDOFF.md)。
+真实D2074只读2图片0文件，无原失败HTTP日志；线上415原因是与精确用户场景一致的推断，隔离API可确定复现。Staging既有459005ad未更新；本次无合并/部署/真实附件操作/DB或权限变更授权。下一步用户/代码评审；Issue保持开放，禁止代用户批准或自动合并部署。前阶段接力[归档](tasks/completed/2026-12-02-attachment-upload-gate1/AI_HANDOFF.md)。

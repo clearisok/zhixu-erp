@@ -61,10 +61,19 @@ export async function runAttachmentUploadAcceptance({ t, command, sessionId, eva
     try {
       await upload([prj]); await hasText('Server 写入需核对'); await idle(); await assertDraft('UNKNOWN-RETAINS-DRAFT');
       assert.equal(uploads(), 5); assert.equal((await read()).version, 6);
-      assert.equal(await evaluate(`[...document.querySelectorAll('button')].find(n=>n.textContent.trim()==='保存草稿').disabled`), true);
+      const aggregateWrites = () => requests.filter(r => r.method === 'PUT' && r.path === `/api/v1/quotes/${id}`).length;
+      const writesBefore = aggregateWrites();
+      await click('保存草稿'); await assertDraft('UNKNOWN-RETAINS-DRAFT');
+      assert.equal((await read()).version, 6);
+      assert.equal(aggregateWrites(), writesBefore, 'explicit save cannot send an aggregate mutation while upload outcome is unknown');
     } finally { await command('Fetch.disable', {}, sessionId); }
     // Existing explicit discard/re-read, never an automatic POST retry.
-    await click('重试'); await hasText('Server 报价 · v6'); await filesTab();
+    const reread = async expected => {
+      await click('重试');
+      await until(() => evaluate(`document.readyState==='complete' && !document.body.innerText.includes('Server 写入需核对')`), 'explicit Server re-read settled');
+      await hasText(`Server 报价 · v${expected}`); await filesTab();
+    };
+    await reread(6);
     await labelInput('款式名称', 'ACKNOWLEDGED-UPLOAD-DRAFT');
     await command('Fetch.enable', { patterns: [{ urlPattern: `*/api/v1/quotes/${id}/revisions/*/attachments`, requestStage: 'Request' }] }, sessionId);
     try {
@@ -73,7 +82,7 @@ export async function runAttachmentUploadAcceptance({ t, command, sessionId, eva
       assert.equal((await read()).quote.revisions[0].fileAttachmentIds.length, 3);
       assert.equal(uploads(), 6, 'acknowledged upload is never automatically repeated after its list read fails');
     } finally { await command('Fetch.disable', {}, sessionId); }
-    await click('重试'); await hasText('Server 报价 · v7'); await filesTab(); await hasText(`synthetic-pattern-${width}.prj`);
+    await reread(7); await hasText(`synthetic-pattern-${width}.prj`);
     await noBlock(); await isolated();
     assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true, 'no page overflow');
   });
