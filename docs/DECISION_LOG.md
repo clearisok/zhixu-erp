@@ -1,5 +1,12 @@
 # 决策日志
 
+### D202 Junto迁移阶段A最小适配授权（不部署）
+
+- 日期：2026-12-03；状态：Active / 阶段A。Codex转录本会话用户决定：“现在立即开始阶段A，不要重新编写迁移方案，不要重复之前已经完成的调研。”[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)记录原授权边界；此前M0–M6压缩为准入/适配、隔离演练、正式切换三个阶段。
+- 仅只读服务器准入、本地最小适配、独立分支及PR。默认先Tailscale，不以公网Tunnel、额外Access/监控/硬件升级阻塞；TLS、全量业务/权限/备份可恢复、唯一writer与安全回滚仍必须满足。
+- 复用五服务与现有业务版本，新增窄的Junto origin、tailnet接口绑定及精确PG16.15镜像校验；不改应用业务/SQL/依赖。公网域名加入allowlist不等于发布授权。
+- 阶段B的Junto依赖安装/容器/最新完整配对及隔离恢复与阶段C写入冻结/切换分别审批。本条不恢复Worker、不启用cleanup或艾诺科同步、不删除旧数据/备份/fault、不操作Production，不自动合并PR。详[短任务](tasks/active/junto-stage-a-20261203.md)。
+
 ### D201 Issue174 v2第一、第二阶段实施授权
 
 - 日期：2026-11-24；状态：**Active / 实施中**。Codex转录[用户本次聊天授权](https://github.com/clearisok/zhixu-erp/issues/174#issuecomment-7127626591)：“批准 Issue #174 精简整改方案 v2，以选择性迁移、建立新的来源历史起点作为最终实施方向。”“直接实施 v2 第一阶段和第二阶段，不再重新调研、制定方案或逐阶段征求我的批准。”D200/v2中的待审批执行边界由本条窄替代，历史文本保留。

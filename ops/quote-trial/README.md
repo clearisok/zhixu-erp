@@ -1,5 +1,41 @@
 # Quote trial operations
 
+## Junto phase A: candidate only (2026-12-03, Issue189)
+
+No deployment, container creation, restore, source write freeze, DNS or Tunnel
+change is authorized by this phase. The current application source remains
+`190e452deae52f264474308458f83a41d5fe2d6e`; ops changes are reviewed independently.
+
+For the separately approved Junto rehearsal, `TRIAL_ACCESS_PROFILE=tailscale`
+requires a new `zhixu-quote-trial-junto-*` project, `TRIAL_LOCAL_OBJECTS=true`,
+`TRIAL_BIND_HOST=100.125.216.46`, and an exact browser origin
+`TRIAL_PUBLIC_HTTPS_ORIGIN=https://100.125.216.46:<TRIAL_PORT>`.
+This legacy variable names the browser origin; it does not publish public DNS.
+The internal TLS readiness origin remains `https://localhost:<TRIAL_PORT>`.
+The gateway certificate must cover localhost, objects-tls and the tailnet IP;
+the browser and service clients must trust its reviewed CA. Never disable TLS.
+Only the gateway gets this tailnet binding; app/PG/objects remain unpublished.
+
+Tailnet mode requires a full `sha256:` application image ID and the existing
+PG16.15 content ID in `TRIAL_DATABASE_IMAGE` (exported as `JUNTO_DATABASE_IMAGE`
+by trial.mjs). Load and independently verify the frozen images first; no pull,
+version upgrade or mutable tag substitution. The default local and public
+profiles remain loopback-only. The public profile also recognizes the exact
+`https://junto.weaveops.top` origin, but enables no DNS or Tunnel by itself.
+
+Site metadata is compiled, not repaired by runtime environment overrides. If a
+new-domain image is needed, build the frozen application source with existing
+`Dockerfile.server` args `NEXT_PUBLIC_SITE_URL=<exact HTTPS browser origin>` and
+`NEXT_PUBLIC_SITE_ENV=staging`, preserving session/server/writable/snapshot flags.
+Record the resulting new build/image identity; do not relabel the old image.
+The existing image can be reused for initial private acceptance with its dated
+old social-image metadata recorded as a limitation. Business API URLs remain
+same-origin. No application, layout, dependency or migration change is needed.
+
+Stage B still needs explicit approval and a latest complete DB/object/role pair,
+not the old 15-object restore point. Worker stays stopped and cleanup stays false.
+See [the short phase checkpoint](../../docs/tasks/active/junto-stage-a-20261203.md).
+
 ## Read-only 50426 cutover preview (2026-10-28)
 
 `cutover-preview.mjs` prepares the concrete target review required by D-147;

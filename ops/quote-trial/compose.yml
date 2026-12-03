@@ -2,7 +2,7 @@
 name: ${TRIAL_PROJECT:?explicit isolated project required}
 services:
   database:
-    image: postgres:16-alpine
+    image: ${TRIAL_DATABASE_IMAGE:-postgres:16-alpine}
     environment:
       POSTGRES_DB: quote_trial
       POSTGRES_USER: quote_trial
@@ -58,7 +58,7 @@ services:
     image: ${TRIAL_IMAGE:?}
     user: "1000:1000"
     command: ["node", "/trial/tls-gateway.mjs"]
-    ports: ["127.0.0.1:${TRIAL_PORT:?new loopback port required}:8443"]
+    ports: ["${TRIAL_BIND_HOST:-127.0.0.1}:${TRIAL_PORT:?explicit reviewed port required}:8443"]
     environment:
       TRIAL_PROXY_HOST: app
       TRIAL_HTTPS_ORIGIN: ${TRIAL_HTTPS_ORIGIN:?}
