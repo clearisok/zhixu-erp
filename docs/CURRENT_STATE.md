@@ -1,13 +1,11 @@
-# 当前：Junto阶段A适配候选，尚未部署
+# 当前：Junto阶段B隔离恢复中
 
-2026-12-03；工程基线为实际远端main **190e452deae52f264474308458f83a41d5fe2d6e**，独立`chore/junto-staging-adaptation`从clean开始。[Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [本阶段恢复点](tasks/active/junto-stage-a-20261203.md)。旧合并路线/历史日期与结果保留于[原摘要](tasks/completed/2026-12-03-before-junto-stage-a)，既有PR188发布事实以同日已交付记录为准。
+2026-12-03，正式工程main **ab855176ee8721ed7e3e049a69850866b9be9269**。PR190 head26d185ab三项CI通过后已普通合并；此运维文档分支从main/clean开始。[阶段B实际检查点](tasks/active/junto-stage-b-20261203.md) / [Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [此前摘要](tasks/completed/2026-12-03-before-junto-stage-b)。
 
-本阶段为用户批准的Junto迁移最小适配，不是v2.1功能A。新增明确tailscale访问模型，网关仅绑定既有Junto tailnet IP，内部PG/对象/app无发布端口；PG16.15、app精确镜像与五服务所有权及TLS门禁保留。未来junto公网域名只加入精确allowlist，不配置DNS/Tunnel。原local/staging默认行为保持。
+用户已批准Junto隔离建设/恢复演练，另批准源端最多10分钟备份维护。源端备份已在69.4秒完成，应用/网关恢复healthy；147表、643单、9报价、16份附件完整配对的60文件在异机逐项大小/SHA256一致。原Staging仍是唯一正式业务数据源。
 
-应用源码/布局/依赖/migration未改，构建metadata沿现有公开参数；没有安装、Junto容器、数据恢复、来源请求、旧端写入冻结、Worker或Production操作。Worker停止、selected_source_invalid、cleanup=false与全部旧库/备份/fault保留。正常部署与本地工程结果分开，不宣称Junto已可用。
+Junto Docker29.10.1/Compose5.8.1已安装，服务active；SMART passed/关键告警0/介质错误0，资源暂足够。应用/PG16.15/MinIO固定镜像已核验，不升级运行时或业务代码；Worker不创建、不恢复，cleanup=false。
 
-Junto既有SSH/Tailscale通道已成功；12线程、available约6.39GB/457GB；Docker/Compose未安装、sudo -n需交互，SSD SMART未验证。最新完整数据恢复点仍须在阶段B取得：同日调查643单/9报价/16附件与15对象旧配对分开，不将历史备份冒充当前完整性。
+隔离r2项目已恢复147表逻辑数据与序列，权限门禁拦下一处public schema owner差异，保留失败后仅修复metadata重验；入口未开。重复恢复、Storage实读、真实API/UI与合成写入尚待完成。不能把源码CI、备份完整或单一health作为阶段B验收通过。
 
-工程检查通过：Typecheck/Lint/build，root1045/1045、发布191/191、运维37/37；仅ops探测最终增量已再验37/37。用户正准备最小受控sudo，尚未验证就绪。
-
-下一步：提交唯一PR供评审，用户单独批准阶段B安装/隔离五服务/最新配对及恢复验收；阶段C正式冻结/切换仍另批。新旧绝不双写，不自动合并或使用不完整旧备份。具体工程、CI及远端状态见任务记录，不用健康接口替代业务/恢复验收。
+旧空库、旧服务器、所有数据库/备份/fault保留；不操作Production，不修改Issue174/PR176，不改DNS/Tunnel。阶段C正式冻结/切换未批准，演练数据不得直接作为最终切换源；源端后续业务写入需要未来最终一致性备份覆盖。

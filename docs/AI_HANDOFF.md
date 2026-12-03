@@ -1,11 +1,9 @@
-# Junto阶段A：本地候选，等待评审与阶段B授权
+# Junto阶段B当前恢复点
 
-2026-12-03；实际远端main基线 **190e452deae52f264474308458f83a41d5fe2d6e**。独立`chore/junto-staging-adaptation`，起点clean，其他worktree保留。[Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [短接力、授权、测试和准入](tasks/active/junto-stage-a-20261203.md)。[原main三摘要逐字归档](tasks/completed/2026-12-03-before-junto-stage-a)。
+2026-12-03；实际main **ab855176ee8721ed7e3e049a69850866b9be9269**，PR190三CI通过后已Ready/普通合并。独立`chore/junto-staging-rehearsal`从该SHA/clean开始；旧worktree不改。[阶段B授权/实测与未完成项](tasks/active/junto-stage-b-20261203.md)；[此前摘要原件](tasks/completed/2026-12-03-before-junto-stage-b)。
 
-用户仅批准Junto阶段A只读准入、本地最小适配及独立PR，不合并、不部署、不创建Junto容器、不恢复/复制业务数据、不冻结旧端、不改DNS/Tunnel。阶段B/C分别审批；不是v2.1订单隔离开发。Worker停止、cleanup=false、旧库/备份/fault和Production边界不变。
+阶段B已批准，源端最长10分钟备份维护另获批准并已完成：16:47:49–16:48:59，69.4秒，原服务已healthy。新配对20261203T084749Z-79434948：147表、643单、9报价、16附件，60文件逐hash异机核验通过。Junto Docker/Compose/SMART已通过。
 
-SSH沿既有公钥/Tailscale已成功；12线程，available约6.39GB内存/457GB磁盘。Docker/Compose未安装，sudo -n需交互；SMART工具无，SSD健康未验证。不要向用户索要密码/私钥，不扩大sudo权限；后续需要人工安装或受控特权执行方式。
+隔离r2项目使用postgres维护/quote_trial普通角色，第一遍147表行/序列已通过；public schema owner应保留pg_database_owner，权限门禁已拦截差异，应用未开。保留现场，不重导覆盖；继续交互sudo修复这一项元数据并完整重验。重复恢复、Storage、API/UI与合成写入尚待完成，不能宣布阶段B通过。
 
-候选仅改trial/Compose的精确Junto HTTPS与tailnet绑定、原PG16.15内容ID校验及测试/文档；应用/依赖/SQL未改。构建metadata使用既有同SHA构建参数，复用旧image的社交图旧域名须记录。未来恢复必须取得最新完整配对；同日现有16附件不能用15对象旧恢复点替代。工程/远端交付结果见任务末尾；未完成项不得写成已通过。
-
-阶段A工程：Typecheck/Lint/build、root1045/1045、发布191/191、运维37/37已通过；最终tailnet宿主机探测修正后运维再次全通过。root/发布验证7a78，最终源码守卫与远端/PR状态见GitHub及任务记录。用户准备最小受控sudo，未核实配置就绪；下一步仅评审与阶段B单独审批。
+Worker保持停止、cleanup=false，不做来源请求、不清理旧数据、不改DNS/Tunnel、不做正式切换或Production操作；阶段C另批。当前用户受约束测试CA信任尚待回执，绝不关闭TLS验证。证据只在私密存储，任务仅记脱敏摘要。
