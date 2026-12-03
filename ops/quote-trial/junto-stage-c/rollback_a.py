@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from common import ROOT, SOURCE_PROJECT, TARGET_PROJECT, hostname, inspect, load_plan, require, run, sha, sql, elapsed
+from common import ROOT, SOURCE_PROJECT, TARGET_PROJECT, hostname, inspect, load_plan, require, run, sha, sql, elapsed, wait_healthy
 from source_hold import CHAIN, LAN, record, pinned
 
 
@@ -42,12 +42,14 @@ def main():
         # Unchanged containers/volumes only; no pg_restore or old-backup overwrite.
         for key in ('database','objects','objects-tls'):
             run(['docker','start',plan['sourceIds'][key]])
+        wait_healthy(SOURCE_PROJECT,['database'],timeout=60)
         if (ROOT/'pg_hba.before').exists():
             hba='/var/lib/postgresql/data/pg_hba.conf'
             run(['docker','exec','-i','-u','0',plan['sourceIds']['database'],'sh','-c',
                  'cat > '+hba+'.rollback && chown postgres:postgres '+hba+'.rollback && chmod 600 '+hba+'.rollback && mv '+hba+'.rollback '+hba],(ROOT/'pg_hba.before').read_bytes())
             sql(SOURCE_PROJECT,'SELECT pg_reload_conf();')
         for key in ('app','gateway'):run(['docker','start',plan['sourceIds'][key]])
+        wait_healthy(SOURCE_PROJECT,['app','gateway','database','objects','objects-tls'],timeout=70)
         record(s,'ROLLBACK_INTERNAL_STARTED_REVALIDATE_HEALTH')
     else:
         require(s['phase']=='ROLLBACK_INTERNAL_STARTED_REVALIDATE_HEALTH','rollback_internal_not_prepared')

@@ -195,6 +195,14 @@ class DockerIdentity(unittest.TestCase):
         with patch.object(c,'run') as run:
             with self.assertRaisesRegex(RuntimeError,'unapproved_project'):c.inspect('production')
             run.assert_not_called()
+    def test_wait_for_real_health(self):
+        starting={'database':{'State':{'Running':True,'Health':{'Status':'starting'}}}}
+        ready={'database':{'State':{'Running':True,'Health':{'Status':'healthy'}}}}
+        with patch.object(c,'inspect',side_effect=[starting,ready]),patch.object(c.time,'sleep') as sleep:
+            c.wait_healthy(c.TARGET_PROJECT,['database']);sleep.assert_called_once()
+    def test_health_timeout(self):
+        with patch.object(c.time,'monotonic',side_effect=[0,61]):
+            with self.assertRaisesRegex(RuntimeError,'timeout'):c.wait_healthy(c.TARGET_PROJECT,['database'])
 
 
 class PostStartup(unittest.TestCase):

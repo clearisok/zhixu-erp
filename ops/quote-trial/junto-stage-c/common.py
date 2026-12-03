@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 
 SOURCE_PROJECT = 'zhixu-quote-trial-i174-v2b'
 TARGET_PROJECT = 'zhixu-quote-trial-junto-c20261203'
@@ -67,6 +68,17 @@ def sql(project, query, timeout=300, role='postgres'):
     return run(['docker', 'exec', '-i', project + '-database-1', 'psql', '-XqAt',
                 '-v', 'ON_ERROR_STOP=1', '-U', role, '-d', 'quote_trial'],
                query.encode(), timeout).decode()
+
+
+def wait_healthy(project, services, timeout=60):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        rows = inspect(project)
+        if all(k in rows and rows[k]['State']['Running']
+               and rows[k]['State'].get('Health', {}).get('Status') == 'healthy' for k in services):
+            return
+        time.sleep(1)
+    raise RuntimeError('health_wait_timeout_keep_entry_closed')
 
 
 def private_write(path, value):
