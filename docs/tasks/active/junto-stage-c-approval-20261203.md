@@ -2,7 +2,7 @@
 
 2026-12-03；Refs [Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。**当前仅准备，未执行冻结、最终备份、正式恢复或切换。** 本轮从`chore/junto-staging-rehearsal` / `bd8274ff9e94dac6fcd08d8ea3c2b8fe201ad3c1` / clean继续，不修改其他worktree、业务源码或migration。阶段B已由用户接受，其结果直接复用，不重做演练。
 
-Codex转录用户本会话决定：“先切 Tailscale 内网，公网及 LAN 域名另批（推荐）”。这只是入口选择，不是阶段C执行批准。原Staging仍唯一正式writer；Worker停止、cleanup=false、Production不在范围内。
+Codex转录用户本会话决定：“先切 Tailscale 内网，公网及 LAN 域名另批（推荐）”。用户进一步明确本次不依赖Cloudflare、不修改DNS、不读取Cloudflare API、不提供Token/密钥，Cloudflare配置标为NOT REQUIRED；原端通过维护隔离阻止写入。正式切换前仍须单独批准。原Staging仍唯一正式writer；Worker停止、cleanup=false、Production不在范围内。
 
 ## 1. 冻结基线与实机核实
 
@@ -267,7 +267,7 @@ release再验证目标cold，CAS核对cron未被并发修改后才恢复原cron/
 | PASS（本轮只读） | main/运行镜像未变、源与演练隔离、端口/正式目标空闲、两端时钟同步、源定时任务/恢复风险识别；8项枚举引用/索引/FK检查全0 |
 | PASS（本地） | 新准备脚本语法、离线身份/manifest/时钟/入口守卫断言；具体计数及本地checkpoint以交付记录为准 |
 | UNKNOWN / 前置待完成 | 源端受控root认证、iptables实机围栏兼容性/负例、完整冻结及正式新配对/新恢复/实际单writer切换，均未执行 |
-| UNKNOWN（非内网切换阻塞） | Cloudflare控制面映射/共享Tunnel范围；本次不改路由，公网/LAN域名另批 |
+| **NOT REQUIRED** | Cloudflare Tunnel配置/API权限/Token/DNS调整，本次均不需要；不再请求路由清单或密钥。公网/LAN域名另批，原端通过维护围栏/冷停禁写 |
 | 未验证 / 后续 | 新写后的逆向完整迁移未演练、M5新目标备份策略及异机恢复；不能标为已完成 |
 | FAIL | 当前没有新增实测业务失败；不能用此行掩盖上述UNKNOWN或阶段B已知PNG/出运限制 |
 
@@ -289,3 +289,5 @@ Typecheck/Lint/Build及无变化业务套件沿用阶段A/B既有证据；本轮
 源码发布守卫已在checkpoint `94262d6acef499d8412f9972de434c3cd95d5e8a` 对核实main执行通过：13页面/68能力/0 UI改动。其后只增加原端回滚健康等待及2项断言，55项离线检查已通过；不把该源码门禁当实机冻结/切换证据。
 
 最终补充：入口admission/abort回执及原端hold状态先fsync文件和目录再变更入口，防止仅停留在页缓存；新增持久回执断言，离线55/55通过。没有在服务器执行这些候选。
+
+用户最终入口澄清已纳入：Cloudflare配置为NOT REQUIRED，不是BLOCKED；不需要Cloudflare API或任何密钥。工具代码checkpoint `033520ae6bc82cec86ed9ca1dfeab24d0b11c93a` 对main ab855的发布源码守卫再次PASS（13页面/68能力/0 UI改动）。此后的增量仅为本入口决定的文档收口，未修改脚本或运行环境。

@@ -11,3 +11,5 @@ C候选脚本及Runbook已准备：精确任务冻结、排空、保持维护的
 Worker保持停止、cleanup=false，两端selected_source_invalid/排队5/running0/unknown0/无lease；不登录或采集艾诺科。T0是待发生的本地冻结基准，T1/T2未发生；追平另批，MISSING只预警且不能覆盖人工数据。旧服务器/全部库/历史备份/fault、失败及演练资产继续保全，无删除/退役，Production未触碰。
 
 下一步仅评审C具体执行授权及维护窗口；公开路由、Worker恢复、自动清理和新功能A不在范围内。新写后的逆向迁移需另批新目标，不能仅DNS回切。代码/文档在本地chore/junto-staging-rehearsal收口；NETWORK_DEGRADED，不重复push，远端交付待核实，未建新PR，不改Issue174/PR176。
+
+用户最终确认：本次只用Tailscale内部HTTPS；Cloudflare Tunnel配置/API/Token/DNS调整均为**NOT REQUIRED**，不再作为阻塞或请求密钥。原端通过维护隔离禁写；仍须另批阶段C正式执行。脚本033520ae的最终源码守卫PASS（13页面/68能力/0 UI改动），离线55/55；本次后续仅文档澄清。

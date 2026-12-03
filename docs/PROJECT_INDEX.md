@@ -9,3 +9,5 @@
 5. [C之前摘要逐字原件](tasks/completed/2026-12-03-before-junto-stage-c-approval)、[B中间原件](tasks/completed/2026-12-03-before-junto-stage-b-acceptance)、[A之前原件](tasks/completed/2026-12-03-before-junto-stage-a)、[整合双侧历史](tasks/completed/2026-12-02-before-engineering-baseline)。
 
 当前只允许只读核实/本地审批材料；正式源冻结/最终配对/全新目标/唯一writer开放待C授权。用户选择Tailscale首入口，公网及LAN域名另批；不使用含测试记录的B库切换。旧库/全部备份/fault保留、cleanup=false、不操作Production。NETWORK_DEGRADED与本地交付分开记录。
+
+用户最终确认：本次只用Tailscale内部HTTPS；Cloudflare Tunnel配置/API/Token/DNS调整均为**NOT REQUIRED**，不再作为阻塞或请求密钥。原端通过维护隔离禁写；仍须另批阶段C正式执行。脚本033520ae的最终源码守卫PASS（13页面/68能力/0 UI改动），离线55/55；本次后续仅文档澄清。

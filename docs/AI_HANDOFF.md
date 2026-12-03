@@ -17,3 +17,5 @@ main重新核实ab855176ee8721ed7e3e049a69850866b9be9269，业务仍190e452deae5
 本地审批候选checkpoint `94262d6acef499d8412f9972de434c3cd95d5e8a`；源码守卫13页面/68能力/0 UI改动PASS。后续增加回滚时等待PG/app真正healthy，离线55/55、Node语法、diff检查PASS；最终commit以git/交付报告为准。未执行服务器变更。
 
 最终补充持久状态fsync与对应断言；55项全部通过。6117703d为健康等待检查点，最新本地HEAD另见git；不重复push。
+
+用户最终确认：本次只用Tailscale内部HTTPS；Cloudflare Tunnel配置/API/Token/DNS调整均为**NOT REQUIRED**，不再作为阻塞或请求密钥。原端通过维护隔离禁写；仍须另批阶段C正式执行。脚本033520ae的最终源码守卫PASS（13页面/68能力/0 UI改动），离线55/55；本次后续仅文档澄清。
