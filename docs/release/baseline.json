@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "118b7fa99763ca9af4ae0817bda2c094a3176f09",
-  "verifiedAt": "2026-12-02",
+  "baselineSha": "190e452deae52f264474308458f83a41d5fe2d6e",
+  "verifiedAt": "2026-12-03",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -6663,6 +6663,15 @@
       "sha256": "9eddac34bc61fed167ef63e239aad4baee478283d90496cc0f5a6c01322d974a",
       "supersedes": "release-imported-post-base-contract-20261028",
       "changeReason": "Document exact-source nested import verification with original immutable history, actual Git-parent proofs and unchanged strict bounds; no UI/capability/activation promotion."
+    },
+    {
+      "id": "junto-stage-a-decisions-20261203",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "eefea70a1832a457ea379069e97877982b6016d4",
+      "sha256": "75768589a5b894c4f8b21638e4449a980579ebbbea08469cb3e671761a3cae2b",
+      "supersedes": "engineering-baseline-20261202-pr178-staging-20261128-issue174-v2-implementation-decisions-20261125",
+      "changeReason": "Append user-approved Junto phase A local ops and read-only admission scope. Preserve every earlier decision, hash, screenshot, runtime and deployment boundary; no UI, source activation or target deployment acceptance."
     }
   ],
   "pages": [
