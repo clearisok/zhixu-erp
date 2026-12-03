@@ -1,17 +1,11 @@
-# 当前：统一工程基线候选，尚未合并或部署
+# 当前：正式统一main已部署Staging，Worker仍暂停
 
-2026-12-02；实际 main 基线 **118b7fa99763ca9af4ae0817bda2c094a3176f09**，实际 Staging 公开构建 **459005ad4a7a1be2297fbf2b9fddfaea3443de34**。用户已批准方案B的工程整合与PR交付，未批准本PR合并、部署、A开发或任何线上操作。[任务及结果](tasks/active/engineering-baseline-unification-20261202.md)。
+2026-12-03；PR188由用户明确批准普通合并，实际远端main **190e452deae52f264474308458f83a41d5fe2d6e**。Staging实际公网build-info、app/gateway/objects-tls镜像revision均为该SHA，build staging-main-190e452d。PR184附件修复、原工作台/物料反馈/重读/不回退、存储v2、0061–0067及PR172/173/176代码随完整历史正式进入main；原PR状态不擅改。[本轮门禁及结果](tasks/active/pr188-staging-release-20261203.md)。
 
-独立 `chore/engineering-baseline-unification` 从main/clean创建，正常merge实际Staging SHA，保留main独有4个、Staging独有64个提交及双方完整历史。不使用squash/rebase/cherry-pick；原66工作树及dirty内容保留。候选保留PR178工作台、Staging物料错误/重读/不回退提示、存储v2、共享正文/版本复用、0061–0067、来源证据/日志、Worker及备份恢复；同时保留PR184附件PRJ兼容、明确拒绝与未知结果和草稿保护。5个冲突逐项融合，不整文件选边。
+本轮独立chore/pr188-staging-release，只记录发布事实，不改产品代码。新鲜配对备份及异机隔离恢复先于应用切换；原数据库/对象容器和全部卷不变，全部业务行/业务序列/权限/来源引用保全，643订单、9报价、15附件。66份实际SQL至0067与ledger逐一checksum匹配，无pending、无migration执行、无0068。旧库/历史备份和fault继续保留。
 
-PR172/173/176相关代码尚未正式进入main；本次是其进入main的统一评审提案，三PR保持Open/Draft，Issue174保持Open。PR184已合并的状态未操作。历史测试/截图/部署保留原日期与source SHA，不当作本候选验证。旧双侧摘要[逐字保留](tasks/completed/2026-12-02-before-engineering-baseline)。
+main精确typecheck/lint/build、root1044、附件30通过；原精确PR head三CI SUCCESS且main tree相同。正常TLS管理员登录、12核心API+3订单物料读取、5页面、15原文件下载hash通过。完整浏览器烟测未全部通过：成衣出货读取原配置disabled返回garment_read_not_connected/503；原损坏PNG缩略图503仍在。原失败与证据保留，不改测试预期或宣布全量业务验收通过；线上未上传或改业务数据。185–187旧报价问题仍独立。
 
-本地工程：root1044/1044、release191/191、存储/同步/附件组合91/91、订单/物料真实Chrome43/43、1440/390附件专项3/3、Supervisor19/19、备份Linux11/11均通过；默认/zstd合成归档3表1111行完整恢复相等、截断拒绝。Typecheck、完整Lint、server:build、显式Server前端build及实际main118b的40路径发布守卫通过。SQL0061–0067原始/工作文件SHA256、原迁移执行器、双方祖先、原66工作树/3处dirty哈希均一致。root与release等有重叠，不虚构独立总数。
+Worker保持stopped，selected_source_invalid/queued5/unknown0，原历史failed394及最后心跳保留；新main operator仅准备/配对，不创建或启动。原9恢复Gate仅admin_not_paused=false，其余8项true，自动清理false，cron未改。应用健康不代表Worker运行，本次不恢复来源同步。
 
-真实merge19101822、工程守卫修复34f5c349；后续仅文档/前向证据绑定。现有守卫补齐真实两次main导入的新文档历史校验，仍验证每层实际父提交/源清单/旧blob和全部原限制；没有降门禁。最终远端SHA、唯一PR和Hosted CI须读取真实GitHub，不把本地PASS当远端送达或审查通过。
-
-运行边界：本轮只重读公开build-info，没有操作Staging数据库、配置、Worker或Production。其他任务最新已提交记录bd8e99ef说明来源selected_source_invalid暂停/Worker停止，未在本轮实机核验。来源暂停恢复与后续部署是独立门禁，不因Git整合解除。没有执行migration或清理，没有更改storage_cleanup_enabled，没有创建0068。
-
-最终基线M尚不存在；须本候选通过审查、用户批准并普通merge后生成。未来A从该精确main M独立分支，A PR指向main，经另行授权先在Staging验收；本轮不开始A。
-
-**REMOTE PENDING（本地工程PASS）**：852a2d5f的最终构建及精确main守卫通过后，官方安全工具实际单次push失败，Git读/push传输exit128，LOCAL_PASS_REMOTE_UNVERIFIED/NETWORK_DEGRADED；独立GitHub查同名分支422未找到。未创建PR、未启动新PR CI，原因只确认Git通道传输失败，TLS/代理/客户端具体根因未确定。当前文档收口只保留现场和用户一次性恢复路径，不再自动重push。下一步用户在正常PowerShell执行精确HEAD恢复命令，之后核实远端并建立唯一Draft PR。
+正式统一基线M已形成；下一阶段A应从精确main190e新分支实施并按独立授权验收，本轮未开始A。Production没有操作。成衣来源启用、PNG及权限/告警后续事项不在本任务扩修复。[旧状态完整归档](tasks/completed/2026-12-03-before-pr188-staging-release)。
