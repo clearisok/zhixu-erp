@@ -662,3 +662,13 @@ TLS/file/CAM review. No historical source/freeze/import Gate is required.
 Formal multi-user production still requires target HTTPS/auth/RBAC, real storage
 permissions/mount evidence and operator backup practice; this disposable run does
 not claim Linux/cloud production deployment ready.
+
+## Junto stage C approval candidate (2026-12-03)
+
+Stage B has been accepted. The [Stage C runbook](../../docs/tasks/active/junto-stage-c-approval-20261203.md)
+and [prepared helpers](junto-stage-c) describe a new isolated final target,
+held paired backup, exact-data acceptance and a Tailscale-only single-writer
+handoff. They have NOT been installed or run against either server. Stage C
+execution requires separate approval; do not invoke the old backup `run()` for
+the final freeze, since its `finally` resumes the old entry. Do not promote the
+rehearsal database containing synthetic records, start a Worker, or alter DNS.

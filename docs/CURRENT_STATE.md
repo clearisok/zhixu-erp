@@ -1,13 +1,13 @@
-# 当前：Junto阶段B隔离恢复演练完成
+# 当前：Junto阶段C审批包待评审
 
-2026-12-03；main **ab855176ee8721ed7e3e049a69850866b9be9269**，PR190三CI通过/普通合并。[实测与限制](tasks/active/junto-stage-b-20261203.md)、[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)、[前一检查点原件](tasks/completed/2026-12-03-before-junto-stage-b-acceptance)。原Staging仍是唯一正式业务数据源，阶段C尚未授权。
+2026-12-03；main **ab855176ee8721ed7e3e049a69850866b9be9269**已核实，业务镜像按批准沿用190e。[阶段C执行清单、验收/冻结脚本及回滚](tasks/active/junto-stage-c-approval-20261203.md)、[阶段B证据](tasks/active/junto-stage-b-20261203.md)、[旧摘要原件](tasks/completed/2026-12-03-before-junto-stage-c-approval)、[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。
 
-源端69.4秒备份维护已完成且服务恢复。新完整配对147表/643单/9报价/16附件，60文件三端大小/hash一致；Junto主库和独立重复恢复库逐表行/5序列及全部角色ACL、170函数、233触发器、1120约束、306索引一致。66项迁移含0061–0067原始Git blob、实际冻结镜像与ledger一致，无0068/新迁移。16对象恢复及浏览器登录下载全部hash通过。
+阶段B已由用户接受：完整配对147表/643单/16原附件，主及独立重复恢复、66迁移/5序列/角色ACL、Storage/下载hash、业务页面与PRJ桌面手机合成验收有效。Junto演练库含2报价/6附件测试记录，不能作为正式目标。原坏PNG缩略图503、未启用出运来源和旧社交metadata限制保留。
 
-Junto Docker29.10.1/Compose5.8.1正常、SMART PASS；五服务healthy，仅Tailscale HTTPS18443发布。运维main ab855，应用沿用190e业务镜像，不冒称新构建。API/登录/8核心页面与桌面手机PRJ上传拒绝/未知结果/下载通过；2报价/6附件为新合成演练记录，原业务不覆盖。136表完全不变；其余变化仅测试追加、认证/启动元数据，完整差异分类见任务。
+本轮只读确认源五服务精确ID未变且healthy，源仍唯一正式writer；Junto B健康，正式C目录/project/卷和Tailscale18444端口尚未占用。两端时钟同步；源root需窗口前交互认证。Cloudflare控制面route未知，本次不改Tunnel/DNS；用户明确首次仅Tailscale，公网及LAN域名另批。
 
-已知限制：原损坏PNG缩略图503仍保留；出运来源读取原Staging/Junto均未启用，非迁移回退；社交图metadata仍为原域名。未执行真实艾诺科登录/同步、正式关账或生产执行写入，不能把页面/API读取验收称为这些实业务已执行。
+C候选脚本及Runbook已准备：精确任务冻结、排空、保持维护的最新完整配对、全新独立目标恢复/147表及引用/附件验证、双机单writer交接、55分钟后禁止GO/60分钟终止、未开放时恢复原精确容器。原备份finally自动resume已识别并绕开，不改旧policy或回执。仅离线和SELECT验证，尚未实机执行冻结/恢复/负例/切换；不将准备完成称为正式迁移通过。
 
-Worker保持停止；两端selected_source_invalid、排队5/running0/unknown0/无租约、cleanup=false。旧空项目、重复恢复库、源库/全部备份/fault保留，不操作Production、不改DNS/Tunnel或Issue174/PR176。正式切换须另批源端冻结/最新配对/新目标恢复/唯一writer开放，不能直接拿含测试记录的演练库切换。
+Worker保持停止、cleanup=false，两端selected_source_invalid/排队5/running0/unknown0/无lease；不登录或采集艾诺科。T0是待发生的本地冻结基准，T1/T2未发生；追平另批，MISSING只预警且不能覆盖人工数据。旧服务器/全部库/历史备份/fault、失败及演练资产继续保全，无删除/退役，Production未触碰。
 
-本地文档分支chore/junto-staging-rehearsal；首次push失败且远端分支不存在，本轮NETWORK_DEGRADED，不重复push；最终本地commit/门禁及远端待交付分别记录。业务演练完成不代表文档已远端送达或正式切换获批。
+下一步仅评审C具体执行授权及维护窗口；公开路由、Worker恢复、自动清理和新功能A不在范围内。新写后的逆向迁移需另批新目标，不能仅DNS回切。代码/文档在本地chore/junto-staging-rehearsal收口；NETWORK_DEGRADED，不重复push，远端交付待核实，未建新PR，不改Issue174/PR176。

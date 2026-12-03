@@ -1,13 +1,15 @@
-# Junto阶段B当前恢复点
+# Junto阶段C：审批包已准备，尚未切换
 
-2026-12-03 17:48；main **ab855176ee8721ed7e3e049a69850866b9be9269**，PR190三CI通过后已普通合并。独立分支`chore/junto-staging-rehearsal`；阶段开始main/clean，第一检查点d689e834；旧worktree未改。[阶段B结果](tasks/active/junto-stage-b-20261203.md)、[中间检查点原件](tasks/completed/2026-12-03-before-junto-stage-b-acceptance)。
+2026-12-03；分支`chore/junto-staging-rehearsal`，本轮开始HEAD `bd8274ff9e94dac6fcd08d8ea3c2b8fe201ad3c1` / clean。[阶段C Runbook及命令](tasks/active/junto-stage-c-approval-20261203.md)、[阶段B实测](tasks/active/junto-stage-b-20261203.md)、[此前摘要逐字原件](tasks/completed/2026-12-03-before-junto-stage-c-approval)。
 
-阶段B恢复及实机演练已完成：新配对20261203T084749Z-79434948，147表/643单/9报价/16原附件；60文件异机hash一致。主库及独立重复恢复库均147表/5序列、完整角色ACL/函数/触发器/约束/索引一致；66项migration含0061–0067，Git blob/冻结镜像/ledger一致，没有执行migration。
+用户正式接受阶段B，本轮只允许只读核实、准备脚本和审批材料；另已确认“先切Tailscale内网，公网及LAN域名另批”。这不是C执行批准。源Staging仍唯一正式writer；没有冻结/最终备份/新目标恢复/切换/上传安装脚本/运行配置变化。
 
-Junto五服务healthy，唯一发布口为Tailscale HTTPS 18443。应用复用190e业务镜像，运维源码main ab855。真实浏览器12核心API/3订单物料API/8页面、16原附件登录下载hash、桌面/手机合成PRJ全链通过。新增2演练报价/6附件只在Junto，不能作为正式切换数据源。坏PNG与未启用出运来源仍为已知源端同样限制，未改原件或扩展来源启用。
+main重新核实ab855176ee8721ed7e3e049a69850866b9be9269，业务仍190e452deae52f264474308458f83a41d5fe2d6e固定镜像。源五服务精确ID不变/healthy；Junto B五服务healthy，643单/11报价/22附件含2报价6附件合成数据。源最后盘点147表/5序列/66迁移/643单/9报价/16原附件。B库不得晋升正式目标。
 
-不要重跑restore-r2-continuation.py等恢复脚本：已结束，原脚本不是可重复初始化工具；最终成功回执及失败现场保留。用户现已独立配置NOPASSWD，sudo -n UID0/Docker ps/systemctl三项通过，本任务没有写sudoers。
+候选C project zhixu-quote-trial-junto-c20261203，100.125.216.46:18444及/data/weaveops-stagec-20261203均尚未创建/占用。两端NTP同步。源sudo -n无root，执行窗口前须交互认证；Juntosudo可用。Cloudflare云端route未知，不改共享Tunnel；原LAN及精确定时维护已识别，最终用origin围栏/冷停阻止旧写入。
 
-源端仍唯一正式writer且五服务healthy；新旧均selected_source_invalid/排队5/running0/unknown0/无租约/cleanup=false，Junto无Worker。下一步阶段C另批新一致配对、全量恢复到新正式目标及单writer切换；不操作Production/DNS/Tunnel，不删除旧库/备份/fault，不恢复同步。
+本轮新增ops/quote-trial/junto-stage-c准备脚本：绕开原备份run/finally自动resume，复用其pinned备份方法；新空目标恢复、全数据/JSON引用/API和附件hash门禁；双机新鲜证明、55分钟GO截止、持久abort intent与入口互斥、A回滚不覆盖原库。只是离线验证候选，实际冻结/恢复/围栏负例尚未执行。新写或入口回执不确定必须另批反向完整迁移，不能只切DNS。
 
-交付：本阶段首次安全push发生传输失败，NETWORK_DEGRADED，独立API查分支404；不重试push。保存本地最终commit/测试，远端文档交付待核实，不创建未送达PR。Issue189可追加脱敏实测；不改Issue174/PR176。具体本地commit与测试以最终交付报告及git为准。
+枚举JSON引用闭包8项已在B库只读全部0，T0附加baseline两查询EXPLAIN通过，未调用艾诺科。T0/T1/T2仍未发生；本地快照不声称上游最新，追平和Worker恢复另批。Worker停止、cleanup=false、selected_source_invalid/排队5/unknown0/无lease保持，全部旧库/备份/fault保留，Production未触碰。
+
+阶段B首次push失败后NETWORK_DEGRADED继续，不重复push或创建未送达PR。保存本地checkpoint/离线断言结果；远端文档交付单独待核实，Issue189保持Open，不改Issue174/PR176。完成本次审批包后等待用户明确C执行授权。
