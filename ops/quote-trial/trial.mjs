@@ -35,7 +35,7 @@ export function validateTrial(values) {
   if(values.TRIAL_TLS_CA_FILE&&!isAbsolute(values.TRIAL_TLS_CA_FILE))throw Error('absolute_file_required');
   if(values.TRIAL_READY_TIMEOUT_MS!==undefined&&(!/^\d+$/.test(values.TRIAL_READY_TIMEOUT_MS)||Number(values.TRIAL_READY_TIMEOUT_MS)<1000||Number(values.TRIAL_READY_TIMEOUT_MS)>120000))throw Error('readiness_timeout_invalid');
   const localObjects=validateLocalObjectConfig(values);
-  return {project:values.TRIAL_PROJECT,image:values.TRIAL_IMAGE,databaseImage,commit:values.TRIAL_COMMIT,buildId:values.TRIAL_BUILD_ID,buildTime:values.TRIAL_BUILD_TIME,origin:origin.origin,browserOrigin,accessProfile,bindHost,port,localObjects};
+  return {project:values.TRIAL_PROJECT,image:values.TRIAL_IMAGE,databaseImage,commit:values.TRIAL_COMMIT,buildId:values.TRIAL_BUILD_ID,buildTime:values.TRIAL_BUILD_TIME,origin:origin.origin,browserOrigin,probeOrigin:accessProfile==='tailscale'?browserOrigin:origin.origin,accessProfile,bindHost,port,localObjects};
 }
 export function readTrialConfig(path) {
   const values={};for(const line of readFileSync(path,'utf8').split(/\r?\n/)) {
@@ -167,7 +167,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
         docker(action==='start'?['up','-d','app','gateway']:['restart','app','gateway']);
         console.log(JSON.stringify({project:safe.project,operation:action,result:'COMMAND_SUBMITTED'}));
         const ca=readFileSync(values.TRIAL_TLS_CA_FILE||values.TRIAL_TLS_CERT_FILE);
-        await waitReady({inspect,expected,safe,timeoutMs:Number(values.TRIAL_READY_TIMEOUT_MS||90000),probe:(path,timeoutMs)=>probeJson(`${safe.origin}${path}`,ca,{timeoutMs}),
+        await waitReady({inspect,expected,safe,timeoutMs:Number(values.TRIAL_READY_TIMEOUT_MS||90000),probe:(path,timeoutMs)=>probeJson(`${safe.probeOrigin}${path}`,ca,{timeoutMs}),
           ...(safe.localObjects?{storageProbe:async()=>{try{docker(['exec','-T','app','node','/trial/local-object-control.mjs','check'],10000);}catch{throw Error('local_object_storage_not_ready');}}}:{})});
       }
       console.log(JSON.stringify({project:safe.project,operation:action,result:action==='init'?'PASS':'READY',...(action==='init'?{}:{readiness:'PASS'})}));

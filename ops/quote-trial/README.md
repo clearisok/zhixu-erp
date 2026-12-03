@@ -12,6 +12,8 @@ requires a new `zhixu-quote-trial-junto-*` project, `TRIAL_LOCAL_OBJECTS=true`,
 `TRIAL_PUBLIC_HTTPS_ORIGIN=https://100.125.216.46:<TRIAL_PORT>`.
 This legacy variable names the browser origin; it does not publish public DNS.
 The internal TLS readiness origin remains `https://localhost:<TRIAL_PORT>`.
+The host-side readiness request uses the tailnet browser origin because the
+published socket is bound only to that IP; container health still uses localhost.
 The gateway certificate must cover localhost, objects-tls and the tailnet IP;
 the browser and service clients must trust its reviewed CA. Never disable TLS.
 Only the gateway gets this tailnet binding; app/PG/objects remain unpublished.

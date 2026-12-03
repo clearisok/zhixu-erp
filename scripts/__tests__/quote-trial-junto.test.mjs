@@ -13,6 +13,7 @@ test('Junto tailnet profile pins the five-service target, origin, bind and exist
   assert.equal(safe.bindHost,JUNTO_TAILSCALE_IP);
   assert.equal(safe.origin,values.TRIAL_HTTPS_ORIGIN);
   assert.equal(safe.browserOrigin,values.TRIAL_PUBLIC_HTTPS_ORIGIN);
+  assert.equal(safe.probeOrigin,values.TRIAL_PUBLIC_HTTPS_ORIGIN);
   assert.equal(safe.databaseImage,JUNTO_DATABASE_IMAGE);
   assert.equal(safe.localObjects,true);
 });
@@ -30,6 +31,8 @@ test('existing local and public profiles remain loopback-only; Junto public host
   for(const profile of ['local','staging'])assert.throws(()=>validateTrial({...values,TRIAL_ACCESS_PROFILE:profile,...(profile==='local'?{TRIAL_PUBLIC_HTTPS_ORIGIN:undefined}:{TRIAL_PUBLIC_HTTPS_ORIGIN:'https://junto.weaveops.top'})}),/loopback_binding_required/);
   const publicValues={...values,TRIAL_ACCESS_PROFILE:'staging',TRIAL_BIND_HOST:'127.0.0.1',TRIAL_PUBLIC_HTTPS_ORIGIN:'https://junto.weaveops.top'};
   assert.equal(validateTrial(publicValues).browserOrigin,'https://junto.weaveops.top');
+  assert.equal(validateTrial(publicValues).probeOrigin,values.TRIAL_HTTPS_ORIGIN);
+  assert.equal(validateTrial({...publicValues,TRIAL_ACCESS_PROFILE:'local',TRIAL_PUBLIC_HTTPS_ORIGIN:undefined}).probeOrigin,values.TRIAL_HTTPS_ORIGIN);
   for(const origin of ['https://junto.weaveops.top/','https://JUNTO.weaveops.top','http://junto.weaveops.top','https://junto.weaveops.top:443','https://junto.weaveops.top/path','https://junto.weaveops.top?x=1','https://other.weaveops.top'])assert.throws(()=>validateTrial({...publicValues,TRIAL_PUBLIC_HTTPS_ORIGIN:origin}),/exact_staging_origin_required/);
 });
 
