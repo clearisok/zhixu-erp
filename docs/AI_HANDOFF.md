@@ -1,6 +1,6 @@
 # 接力：PR188已合并，main已部署Staging，Worker保持暂停
 
-2026-12-03；本轮用户明确批准只合并PR188并部署Staging。PR188普通merge **190e452deae52f264474308458f83a41d5fe2d6e**，远端main及实际公网build-info/三个应用镜像消费者revision均为同一SHA。未合并其他PR，未操作Production，未开发A。
+2026-12-03；本轮用户明确批准只合并PR188并部署Staging。PR188普通merge **190e452deae52f264474308458f83a41d5fe2d6e**，远端main及实际公网build-info/三个应用镜像消费者revision均为同一SHA。本次仅对PR188调用merge接口；GitHub随后按已包含的祖先将172/173/176标记Merged（见任务末尾），Issue174仍Open。未操作Production，未开发A。
 
 [任务与完整门禁/限制](tasks/active/pr188-staging-release-20261203.md)。起点独立chore/pr188-staging-release/main190e/clean，checkpoint37d16eda记录合并、新鲜备份与异机恢复；本分支后续仅脱敏交付文档，部署目标一直是main190e，不是文档HEAD。[旧三摘要逐字保全](tasks/completed/2026-12-03-before-pr188-staging-release)。
 

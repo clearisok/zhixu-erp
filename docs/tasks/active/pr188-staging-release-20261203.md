@@ -6,7 +6,7 @@
 
 独立分支 `chore/pr188-staging-release`，从实际合并 main **190e452deae52f264474308458f83a41d5fe2d6e** 创建，起点 clean。既有集成工作树和其他工作树保持原状。
 
-远端复核：PR188 Open/Draft，head **d3df06ce466626c067eb064212779a51f414d8f7**，base main **118b7fa99763ca9af4ae0817bda2c094a3176f09**；mergeable=true，source/baseline/team-access 三 CI 全部 SUCCESS，无 Review 或未解决线程。确认 Production 工作流仅 workflow_dispatch 后，按本次授权转 Ready，并带 expected_head_sha 普通合并。PR188 已 Merged，远端 main 精确为190e452d；真实双亲118b与d3df，tree与d3df完全相同（15ac35ad25d14942ed160557e5e2bd92f2a38871）。原 PR172/173/176 等未改状态。
+远端复核：PR188 Open/Draft，head **d3df06ce466626c067eb064212779a51f414d8f7**，base main **118b7fa99763ca9af4ae0817bda2c094a3176f09**；mergeable=true，source/baseline/team-access 三 CI 全部 SUCCESS，无 Review 或未解决线程。确认 Production 工作流仅 workflow_dispatch 后，按本次授权转 Ready，并带 expected_head_sha 普通合并。PR188 已 Merged，远端 main 精确为190e452d；真实双亲118b与d3df，tree与d3df完全相同（15ac35ad25d14942ed160557e5e2bd92f2a38871）。本次仅调用PR188合并接口；相关PR最终实际状态见下文核实。
 
 PR184附件修复、PR178及Staging前端、Storage v2和0061–0067由完整双亲祖先及相同tree保全；完整64提交与五项冲突见[工程整合记录](engineering-baseline-unification-20261202.md)。正式基线M现在已是上述main，不再是未合并候选。
 
@@ -73,3 +73,10 @@ UTC **05:54:32.153181**发布完成（北京时间 **13:54:32**），首次应�
 正式统一工程基线M已形成，Staging应用实际运行与main精确相同；Storage v2和全部历史migration/引用保留，数据库兼容，无新migration。发布与恢复门禁完成；功能验收为核心通过、完整烟测有上述既有两项限制，不能宣称全面业务验收PASS。
 
 A可从精确M/main190e独立建立开发分支，技术整合前置已解除；仍须对应A阶段明确实施授权，本任务未开始A。Worker恢复/来源修复、成衣读取启用、坏PNG、Production均不在本轮授权范围。回退只在兼容性和当前写入保护核实后恢复旧应用镜像/配置与**同一当前数据库**；不自动恢复旧库。
+
+
+## GitHub连带状态与文档交付核实
+
+PR188实际merged_at=2026-12-03T05:27:20Z。最终只读REST核实：PR172、173、176均于05:27:22Z转为closed/merged，分别记录既有祖先merge SHA 0c5065d98cd107e3625263b98fb56b736f41c0d3、6d7dbc9c089f9dfa6c0ac72aa3edbd37aa13da85、db785a7ceac5d78d574284adbd911d532345d436。与完整祖先随188进入main后的GitHub连带识别一致；本次没有分别调用这三项merge/close接口，也不伪称它们仍Open或擅自改回。Issue174实测仍Open；PR184原已合并状态保持。
+
+脱敏交付文档checkpoint530e074f77eed104e3278e0734f88cc989aab1e9已官方单次push并精确核实DELIVERED_VERIFIED；通道本次NORMAL，未改共享代理/认证，仅沿已验证成功的本进程Git proxy空值覆盖。该文档版本精确main发布守卫PASS（0UI路径、13页/68能力），Linux发布测试191/191、失败/取消/跳过0，179981.209874ms。随后仅追加上述实际GitHub状态澄清，不改源码、测试、SQL或任何部署状态。最终文档分支chore/pr188-staging-release，不自动合入main或再次部署；实际应用代码始终main190e。
