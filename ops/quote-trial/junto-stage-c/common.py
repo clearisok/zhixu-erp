@@ -87,6 +87,12 @@ def private_write(path, value):
     with path.open('x', encoding='utf8') as f:
         os.chmod(path, 0o600)
         f.write(json.dumps(value, indent=2) + '\n')
+        f.flush(); os.fsync(f.fileno())
+    # Admission/abort receipts must be durable before changing a live entry.
+    if os.name != 'nt':
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try: os.fsync(directory)
+        finally: os.close(directory)
 
 
 def load_plan(path, execute=None):

@@ -32,11 +32,16 @@ def record(s, phase):
     s['phase'] = phase
     s['updatedAt'] = dt.datetime.now(dt.timezone.utc).isoformat()
     p = ROOT / 'hold.next'
-    p.write_text(json.dumps(s, indent=2)); os.chmod(p, 0o600)
+    with p.open('w') as f:
+        os.chmod(p, 0o600); f.write(json.dumps(s, indent=2)); f.flush(); os.fsync(f.fileno())
     os.replace(p, ROOT / 'hold.json')
+    directory=os.open(ROOT,os.O_RDONLY|os.O_DIRECTORY)
+    try:os.fsync(directory)
+    finally:os.close(directory)
     with (ROOT / 'hold-history.jsonl').open('a') as f:
         os.chmod(f.name, 0o600)
         f.write(json.dumps({'phase': phase, 'at': s['updatedAt']}) + '\n')
+        f.flush(); os.fsync(f.fileno())
 
 
 def pinned(p):

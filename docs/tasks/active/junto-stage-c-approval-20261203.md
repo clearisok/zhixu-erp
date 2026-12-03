@@ -282,8 +282,10 @@ release再验证目标cold，CAS核对cron未被并发修改后才恢复原cron/
 本地新私密证据目录已去除继承权限，仅当前Windows账户及SYSTEM完全控制。计划/原始catalog/任务与附件ID/配置/凭据均不提交。原B阶段push传输失败后NETWORK_DEGRADED持续；本轮不再次push，不创建未送达PR。本地工程结果与远端交付分别记录；Issue189保持Open，不改Issue174/PR176。
 
 
-本轮实际离线结果：`python ops/quote-trial/junto-stage-c/test_stage_c.py` **54/54 PASS**，无失败/跳过；覆盖计划/镜像/卷/端口身份、备份篡改/越界、时钟55/60/90门禁、入口曾启动/不确定回执、认证例外与业务/权限/队列变化拒绝。`node --check .../verify-api.mjs`与`git diff --check` PASS。源端T0额外baseline两查询已在READ ONLY事务中EXPLAIN通过；B库8项枚举JSON闭包/索引/FK检查全0。没有执行容器变更或恢复负例，不冒称实机冻结测试通过。
+本轮实际离线结果：`python ops/quote-trial/junto-stage-c/test_stage_c.py` **55/55 PASS**，无失败/跳过；覆盖计划/镜像/卷/端口身份、备份篡改/越界、时钟55/60/90门禁、入口曾启动/不确定回执、认证例外与业务/权限/队列变化拒绝。`node --check .../verify-api.mjs`与`git diff --check` PASS。源端T0额外baseline两查询已在READ ONLY事务中EXPLAIN通过；B库8项枚举JSON闭包/索引/FK检查全0。没有执行容器变更或恢复负例，不冒称实机冻结测试通过。
 
 Typecheck/Lint/Build及无变化业务套件沿用阶段A/B既有证据；本轮只增加运维候选及文档，未改应用/历史SQL/lockfile。Git发布源码守卫结果随后单独记录，不用其替代真实迁移验收。
 
-源码发布守卫已在checkpoint `94262d6acef499d8412f9972de434c3cd95d5e8a` 对核实main执行通过：13页面/68能力/0 UI改动。其后只增加原端回滚健康等待及2项断言，54项离线检查已通过；不把该源码门禁当实机冻结/切换证据。
+源码发布守卫已在checkpoint `94262d6acef499d8412f9972de434c3cd95d5e8a` 对核实main执行通过：13页面/68能力/0 UI改动。其后只增加原端回滚健康等待及2项断言，55项离线检查已通过；不把该源码门禁当实机冻结/切换证据。
+
+最终补充：入口admission/abort回执及原端hold状态先fsync文件和目录再变更入口，防止仅停留在页缓存；新增持久回执断言，离线55/55通过。没有在服务器执行这些候选。

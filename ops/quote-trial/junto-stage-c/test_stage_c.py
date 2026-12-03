@@ -61,6 +61,10 @@ class Guards(unittest.TestCase):
             c.private_write(self.root/'receipt.json',{'n':1})
             with self.assertRaises(FileExistsError):c.private_write(self.root/'receipt.json',{'n':2})
             self.assertEqual(json.loads((self.root/'receipt.json').read_text()),{'n':1})
+    def test_receipt_fsynced_before_return(self):
+        with patch.object(c,'ROOT',self.root),patch.object(c.os,'fsync') as fsync:
+            c.private_write(self.root/'durable.json',{'state':'synthetic-receipt'})
+            self.assertGreaterEqual(fsync.call_count,1)
 
 
 class Window(unittest.TestCase):
