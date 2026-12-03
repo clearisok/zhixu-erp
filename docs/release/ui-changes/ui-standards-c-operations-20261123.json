@@ -1,0 +1,33 @@
+{
+  "baselineSha": "118b7fa99763ca9af4ae0817bda2c094a3176f09",
+  "level": "V3",
+  "paths": [
+    "features/ainuoke-material-progress/order-material-summary.tsx",
+    "features/closing-center/components/server-closing-adjustment-page.tsx",
+    "features/order-center/components/processing-batch-dialog.tsx",
+    "features/order-center/components/server-order-center-page.tsx",
+    "features/order-center/components/server-sales-order-detail-page.tsx",
+    "features/order-center/components/server-source-catalog.tsx",
+    "features/production-scheduling/components/server-production-scheduling-page.tsx",
+    "features/style-progress/components/material-control-tower-read-only.tsx",
+    "features/style-progress/components/material-progress-settings-page.tsx",
+    "features/ainuoke-material-progress/material-read-feedback.ts"
+  ],
+  "pages": [
+    "order-list",
+    "order-detail",
+    "material",
+    "material-progress-settings",
+    "navigation",
+    "closing-adjustment"
+  ],
+  "visibleDifference": "实际main集成的保全影响记录；原2026-11-23/24记录逐字保存在 docs/tasks/completed/2026-11-28-pr178-before-actual-main-integration/candidate-17aa/ui-changes/。保留既有整改范围及原批准，未追加设计范围。O01–O04、M02–M05、P02、C01：仅原报告明确显示/反馈问题，必要规则及后果保留。",
+  "evidence": [
+    "docs/tasks/active/ui-standards-c-operations-2026-11-23.md",
+    "docs/tasks/active/pr178-staging-integration-20261127.md"
+  ],
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/ui-standards-approval-2026-11-23.md"
+  }
+}

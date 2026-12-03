@@ -1,9 +1,17 @@
-# 当前：Issue183 .prj附件修复已完成本地验证，等待PR评审
+# 当前：统一工程基线候选，尚未合并或部署
 
-2026-12-02；实际main基线 **396b03c443f2170255ea4927e05d5889bdcb4b96**，独立分支fix/quote-attachment-upload-reconcile；起点clean，原178及Staging集成分支未改。[用户授权/复现/最终验证](tasks/active/quote-attachment-upload-fix-20261202.md)。用户单个279KB .prj场景已用合成文件隔离复现空MIME→415；真实Staging仅只读D2074 version4、2图片0文件，没有该次失败响应日志，不将隔离证据冒充真实网络日志。
+2026-12-02；实际 main 基线 **118b7fa99763ca9af4ae0817bda2c094a3176f09**，实际 Staging 公开构建 **459005ad4a7a1be2297fbf2b9fddfaea3443de34**。用户已批准方案B的工程整合与PR交付，未批准本PR合并、部署、A开发或任何线上操作。[任务及结果](tasks/active/engineering-baseline-unification-20261202.md)。
 
-产品checkpoint **7aaa99530287db46b141c6fa648439c4d7528d10**已精确远端交付。文件空MIME使用既有application/octet-stream；明确发生在写入前的精确校验拒绝允许人工修正，不再误锁全部草稿。已完成前缀/mirror/CAS保留；auth/409/5xx/网络及201后GET失败继续原核对保护，不自动重试、刷新或回退IndexedDB。服务器校验/权限/历史共享/数据库及业务规则未改。
+独立 `chore/engineering-baseline-unification` 从main/clean创建，正常merge实际Staging SHA，保留main独有4个、Staging独有64个提交及双方完整历史。不使用squash/rebase/cherry-pick；原66工作树及dirty内容保留。候选保留PR178工作台、Staging物料错误/重读/不回退提示、存储v2、共享正文/版本复用、0061–0067、来源证据/日志、Worker及备份恢复；同时保留PR184附件PRJ兼容、明确拒绝与未知结果和草稿保护。5个冲突逐项融合，不整文件选边。
 
-Typecheck、完整Lint、server:build、正式Server前端Build通过；最终API/客户端/持久化30、根1033、release182全部通过，实际main4路径守卫PASS；真实Chromium桌面1440/手机390的完整目标流程3/3通过及owned清理完成。截图为[隔离合成业务](release/evidence/attachment-upload-20261202/README.md)，构建仍7aaa；后续只driver/文档/截图，无产品代码变化。完整失败历史及环境修正保留在任务，不改旧冻结证据/能力状态。
+PR172/173/176相关代码尚未正式进入main；本次是其进入main的统一评审提案，三PR保持Open/Draft，Issue174保持Open。PR184已合并的状态未操作。历史测试/截图/部署保留原日期与source SHA，不当作本候选验证。旧双侧摘要[逐字保留](tasks/completed/2026-12-02-before-engineering-baseline)。
 
-[PR184](https://github.com/clearisok/zhixu-erp/pull/184)已创建，Issue183处于Review且开放。补充完整报价UI候选73/80通过，未改main同样71/78通过，完全相同3个叶场景及父测试失败；新增两宽附件在完整套件中均通过，没有修改范围外币种/列表逻辑。Hosted原来不跑完整报价UI，本阶段只新增独立附件CI step，全部原步骤/权限/预算不变。最终HEAD/Hosted检查以PR实际为准，不预写CI全绿或部署。Staging仍既有459005ad，本次不合并或部署、不改真实附件/报价/DB/清理/调度；等待用户评审。上一阶段摘要[逐字归档](tasks/completed/2026-12-02-attachment-upload-gate1/CURRENT_STATE.md)。
+本地工程：root1044/1044、release191/191、存储/同步/附件组合91/91、订单/物料真实Chrome43/43、1440/390附件专项3/3、Supervisor19/19、备份Linux11/11均通过；默认/zstd合成归档3表1111行完整恢复相等、截断拒绝。Typecheck、完整Lint、server:build、显式Server前端build及实际main118b的40路径发布守卫通过。SQL0061–0067原始/工作文件SHA256、原迁移执行器、双方祖先、原66工作树/3处dirty哈希均一致。root与release等有重叠，不虚构独立总数。
+
+真实merge19101822、工程守卫修复34f5c349；后续仅文档/前向证据绑定。现有守卫补齐真实两次main导入的新文档历史校验，仍验证每层实际父提交/源清单/旧blob和全部原限制；没有降门禁。最终远端SHA、唯一PR和Hosted CI须读取真实GitHub，不把本地PASS当远端送达或审查通过。
+
+运行边界：本轮只重读公开build-info，没有操作Staging数据库、配置、Worker或Production。其他任务最新已提交记录bd8e99ef说明来源selected_source_invalid暂停/Worker停止，未在本轮实机核验。来源暂停恢复与后续部署是独立门禁，不因Git整合解除。没有执行migration或清理，没有更改storage_cleanup_enabled，没有创建0068。
+
+最终基线M尚不存在；须本候选通过审查、用户批准并普通merge后生成。未来A从该精确main M独立分支，A PR指向main，经另行授权先在Staging验收；本轮不开始A。
+
+**REMOTE PENDING（本地工程PASS）**：852a2d5f的最终构建及精确main守卫通过后，官方安全工具实际单次push失败，Git读/push传输exit128，LOCAL_PASS_REMOTE_UNVERIFIED/NETWORK_DEGRADED；独立GitHub查同名分支422未找到。未创建PR、未启动新PR CI，原因只确认Git通道传输失败，TLS/代理/客户端具体根因未确定。当前文档收口只保留现场和用户一次性恢复路径，不再自动重push。下一步用户在正常PowerShell执行精确HEAD恢复命令，之后核实远端并建立唯一Draft PR。
