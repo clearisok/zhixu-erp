@@ -1,5 +1,7 @@
 # Junto C：用户已批准改走直接维护迁移
 
+最新2026-12-04 13:02北京时间：首个安装窗口因Windows PowerShell5参数引号丢失、Python语法错误在安装前退出；用户明确再次批准打开修正窗口，修正后的同PS5实际SSH无sudo传递检查通过。受限operator已安装，visudo PASS，12个root保护文件；sudo -k -n status实际0，通用root/Docker和额外参数均实际1。当前正通过sudo -n固定动作执行重新停写及最新配对，不重复认证。不可将准备或安装当作迁移完成；完成后必须revoke。后续实际阶段结果以新回执覆盖。
+
 2026-12-04新增授权：用户批准一次性认证安装Stage C受限NOPASSWD operator，安装后统一sudo -n，禁止再次开密码窗口。准备固定7个动作、root所有脚本/依赖/计划、哈希校验、操作日志、24h有效期、精确sudoers及revoke；82项离线断言和源visudo候选解析PASS。此checkpoint尚未安装授权、未重新冻结，源健康。原“等待corrected probe窗口”被本授权替代。安装及正反例实际通过后直接续已批准维护；缺权限停止对应操作，不重开窗口。
 
 2026-12-04最新覆盖：D203用户明确取消同桥围栏前置，批准源停写/新完整配对/全新正式目标恢复/验收/唯一writer切换，且已确认使用方知晓，可立即维护。[直接维护执行记录](tasks/active/junto-stage-c-direct-20261204.md)。本轮开始791218588c03455332c05f79f4b8e96e2bdad0e8/clean，原摘要逐字归档[此处](tasks/completed/2026-12-04-before-direct-maintenance)。下文防火墙失败是保留历史，不再作为本路线阻断。首次维护03:50Z因探针缺-i失败，03:55:45Z已安全恢复原五服务/LAN，未形成最终配对或创建目标；修复后77/77及实际stdin/目标Compose检查通过，等待标题含corrected probe的新sudo认证。当前源正常、未冻结，以后续实际成功冻结时间为准；不恢复Worker/不改cleanup/不改DNS/不覆盖B/不操作Production。

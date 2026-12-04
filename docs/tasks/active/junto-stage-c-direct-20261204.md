@@ -23,3 +23,5 @@ Worker/5条待处理/历史fault保留，cleanup=false，艾诺科追平另批�
 ## 一次性受限sudo授权准备
 
 用户随后明确批准一次认证安装受限operator，验证后直接续正式C，不重复审批；后续仅sudo -n。旧缓存失效、root operator退出的实测保留。授权只含status、freeze-backup-seal、proof、handoff、rollback-prepare、rollback-release、revoke；无shell/Docker/参数透传。root所有安装路径及工具/运行依赖/计划逐文件固定哈希；隔离Python导入，保全root日志，24小时到期拒绝业务动作，完成后撤销本任务精确sudoers。备份原模块和recovery gate必须执行root保护副本，不能root导入用户可写模块。安装不触发业务冻结。准备82/82断言，源端visudo候选解析PASS；正式安装和实际允许/拒绝验证待执行，不冒充迁移完成。
+
+首个窗口已认证，但PS5 native argv丢弃Python引号，05:56?不采用猜测时间；实际journal为04:56:24Z/北京时间12:56:24，root会话随语法错误立即结束，未创建授权。用户确认窗口消失未看错误；修正成不含嵌套引号的字节表达式，在同PS5+真实SSH（无sudo、无动作）实际收到预期root_required。用户再次明确批准窗口，05:02:02Z/北京时间13:02:02安装成功，visudo PASS/12个root保护文件/24h有效；sudo -k -n status=0、通用true/Docker及额外参数均=1。后续只用sudo -n，安装窗口不再作为持久root通道。当前已提交固定freeze-backup-seal操作，等待实际配对回执；不以“开始”冒称成功。

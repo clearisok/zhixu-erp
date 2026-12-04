@@ -101,5 +101,14 @@ if __name__ == '__main__':
     try:
         require(len(sys.argv) == 2, 'expected_manifest_argument_required'); install(sys.argv[1])
     except Exception as e:
-        print(json.dumps({'state': 'INSTALL_STOP_NO_MAINTENANCE', 'code': str(e) if isinstance(e, RuntimeError) else type(e).__name__}))
+        failure = {'state': 'INSTALL_STOP_NO_MAINTENANCE',
+                   'code': str(e) if isinstance(e, RuntimeError) else type(e).__name__}
+        if os.geteuid() == 0:
+            # Exclusive, fixed diagnostic output only; no raw traceback/secrets.
+            try:
+                receipt = Path('/var/tmp/weaveops-stagec-install-failure.json')
+                with receipt.open('x') as f: json.dump(failure, f)
+                os.chmod(receipt, 0o600); os.chown(receipt, 1000, 1000)
+            except OSError: pass
+        print(json.dumps(failure))
         raise SystemExit(1)
