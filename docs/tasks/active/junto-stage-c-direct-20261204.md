@@ -24,4 +24,20 @@ Worker/5条待处理/历史fault保留，cleanup=false，艾诺科追平另批�
 
 用户随后明确批准一次认证安装受限operator，验证后直接续正式C，不重复审批；后续仅sudo -n。旧缓存失效、root operator退出的实测保留。授权只含status、freeze-backup-seal、proof、handoff、rollback-prepare、rollback-release、revoke；无shell/Docker/参数透传。root所有安装路径及工具/运行依赖/计划逐文件固定哈希；隔离Python导入，保全root日志，24小时到期拒绝业务动作，完成后撤销本任务精确sudoers。备份原模块和recovery gate必须执行root保护副本，不能root导入用户可写模块。安装不触发业务冻结。准备82/82断言，源端visudo候选解析PASS；正式安装和实际允许/拒绝验证待执行，不冒充迁移完成。
 
-首个窗口已认证，但PS5 native argv丢弃Python引号，05:56?不采用猜测时间；实际journal为04:56:24Z/北京时间12:56:24，root会话随语法错误立即结束，未创建授权。用户确认窗口消失未看错误；修正成不含嵌套引号的字节表达式，在同PS5+真实SSH（无sudo、无动作）实际收到预期root_required。用户再次明确批准窗口，05:02:02Z/北京时间13:02:02安装成功，visudo PASS/12个root保护文件/24h有效；sudo -k -n status=0、通用true/Docker及额外参数均=1。后续只用sudo -n，安装窗口不再作为持久root通道。当前已提交固定freeze-backup-seal操作，等待实际配对回执；不以“开始”冒称成功。
+首个窗口已认证，但PS5 native argv丢弃Python引号；实际journal为04:56:24Z/北京时间12:56:24，root会话随语法错误立即结束，未创建授权。用户确认窗口消失未看错误；修正成不含嵌套引号的字节表达式，在同PS5+真实SSH（无sudo、无动作）实际收到预期root_required。用户再次明确批准窗口，05:02:02Z/北京时间13:02:02安装成功，visudo PASS/12个root保护文件/24h有效；sudo -k -n status=0、通用true/Docker及额外参数均=1。后续只用sudo -n，安装窗口不再作为持久root通道。该时点提交固定freeze-backup-seal操作，结果见下文，不以“开始”冒称成功。
+
+## 第二次维护失败与已恢复事实
+
+2026-12-04 05:02:48.067059Z/北京时间13:02:48固定动作开始，停写门禁通过，随后backup_held返回Stop，未形成database-snapshot/database.dump/manifest。05:06:07Z新鲜Junto正式目录/容器/卷全部不存在且持久abort intent的真实证明后，rollback-prepare成功；05:06:58Z再次新鲜证明后release，05:07:00.060224Z原入口恢复。没有覆盖任何数据库、没有正式恢复或切换。旧五服务/LAN最终均healthy、gatewayTls/upstream ready。
+
+实际权限证据：id jackson为UID/GID1000、groups 1000/27/100/983，getent docker显示jackson，socket root:docker 0660。实际采样sudo启动的wrapper为EUID/GID0、supplementary groups[0]。安装版backup_held仅setgid/setuid，没有initgroups；上次退出的备份PID没有保存groups，不冒充直接采样过该旧子进程。相同Linux降权机制真机负例Docker读exit1；恢复socket所属组后exit0，均无业务写入。普通jackson验证原Backup.validate及no_clients在冻结时通过，支持问题在降权传递而非账号缺组。未添加Docker组成员或扩大任何sudo规则。
+
+用户随后要求先恢复、定位、修复和实际身份预检，全部通过前不得再次停写，不重装sudo、不弹认证窗口。已确认原五服务和LAN healthy，应用角色defaultReadOnly=off且保有原订单/报价写权限；5条相关cron无HOLD标记、两个timer active/enabled。healthcheck.service结果exit1（05:12:42Z）原因未核实，不能宣称所有监控正常。源643单/9报价/16附件，complete46837/failed394/queued5，unknown/running0；两端Worker停止、selected_source_invalid保留、cleanup=false。
+
+只读依赖预检使用真实普通jackson UID/GID1000、groups含983：schema-only pg_dump流弃至/dev/null exit0，不生成正式业务备份。临时启动原只读helper并明确UID/GID1000，完整盘点1bucket/16对象/18,673,274bytes，与所有DB可用附件引用恰好一致，无版本/分片；finally停止原helper。源DB1,156,430,871bytes、可用893,949,644,800bytes，保守包预算3,525,312,435bytes足够。失败inventory及空object-bundle在其既有私密bundle内隔离，标记INCOMPLETE_NOT_A_RECOVERY_POINT，未删除；没有dump或正式manifest。
+
+本地修复候选：从系统账户数据库initgroups后setgid/setuid，校准HOME/cwd并保留安全错误码；status候选提供同一真实降权进程的Docker/schema/MinIO只读预检；重试仅接受已恢复原端、已明确标记且没有dump/manifest的不完整产物，逐次保全原控制记录/globals，创建新导出目录，不初始化业务库/对象。86项离线断言通过；源码/测试仍未写入源端root保护目录。
+
+现有7个NOPASSWD动作不包含root包代码/driver/installed.json哈希清单的原子修复。此项需要合法root文件写入通道；普通status或Docker读取能力不等于修复权限。未修改sudoers、未重新安装、未再次认证，未借Docker宿主挂载或改owner绕过。修复后源端真实降权子进程预检仍待验证，因此STOP，不再维护。授权保持原24h期限，迁移验收未完成不冒称已撤销。NETWORK_DEGRADED继续保存本地checkpoint，不重复push。
+
+候选复检：Windows86/86、Junto普通用户隔离候选86/86；首个Linux运行缺少catalog-proof.sql fixture的失败保留，复制同版SQL fixture后通过，没有改断言规避。Python语法/diff检查PASS。修复未安装到源端。仅使用既有公钥的root只读SSH（BatchMode/PasswordPrompts0）被publickey拒绝，没有新增身份或改SSH。下一步缺的是固定哈希root包写入/清单更新通道，不是新的迁移审批，也不能靠sudo status自行授予。

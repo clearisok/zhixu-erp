@@ -118,9 +118,14 @@ def execute(action, conf):
         phase = json.loads((ROOT / 'hold.json').read_text()).get('phase') if (ROOT / 'hold.json').exists() else 'ABSENT'
         last = [json.loads(p.read_text()) for p in sorted(BASE.glob('result-*.json'))]
         last = [p for p in last if p['action'] != 'status']
+        preflight = None
+        if phase == 'ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL':
+            preflight = json.loads(call(tool('backup_held.py', '--plan', str(plan), '--execute', ack,
+                                            '--identity-preflight'), timeout=120))
         return {'state': 'SUDO_OPERATOR_READY', 'euid': os.geteuid(), 'host': 'weaveops-server',
                 'planSha256': ack, 'expiresAt': conf['expiresAt'], 'sourcePhase': phase,
-                'protectedFiles': len(conf['files']), 'lastResult': last[-1] if last else None}
+                'protectedFiles': len(conf['files']), 'lastResult': last[-1] if last else None,
+                'actualDroppedIdentityPreflight': preflight}
     if action == 'revoke':
         require(SUDOERS.read_text() == conf['sudoers'], 'sudoers_changed_do_not_remove')
         require(subprocess.run(['/usr/sbin/visudo', '-c'], capture_output=True, env=SAFE_ENV).returncode == 0,

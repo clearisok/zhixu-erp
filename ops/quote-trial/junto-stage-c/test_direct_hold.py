@@ -1,5 +1,8 @@
 """Direct maintenance safety guards, without network or database access."""
 import unittest
+import json
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 import direct_hold as d
 
@@ -39,6 +42,40 @@ class DirectMaintenance(unittest.TestCase):
         with patch.object(d,'state',return_value={'phase':'ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL'}),patch.object(d,'pinned',return_value={'app':{'State':{'Running':False}}}),patch.object(d,'run') as run:
             with self.assertRaisesRegex(RuntimeError,'source_not_healthy'):d.rearm({})
             run.assert_not_called()
+
+    def test_rearm_preserves_quarantined_attempt_and_prior_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);bundle=root/'bundle';bundle.mkdir()
+            incomplete=bundle/'incomplete-attempt2-20261204T050248Z';incomplete.mkdir()
+            (incomplete/'quarantine.json').write_text(json.dumps({'state':'INCOMPLETE_NOT_A_RECOVERY_POINT'}))
+            (incomplete/'inventory.json').write_bytes(b'preserved inventory')
+            (root/'attempt-1-aborted').mkdir();(root/'attempt-1-aborted/evidence').write_bytes(b'prior evidence')
+            (root/'hold.json').write_bytes(b'old journal');(root/'database-globals.private.sql').write_bytes(b'role evidence')
+            row={'State':{'Running':True,'Health':{'Status':'healthy'}},'NetworkSettings':{'Networks':{'source':{'IPAddress':'10.1.0.2'}}}}
+            helper={'State':{'Running':True},'HostConfig':{'RestartPolicy':{'Name':'no'}},
+                    'NetworkSettings':{'Networks':{d.SOURCE_PROJECT+'_default':{'IPAddress':'10.1.0.3'}}}}
+            with patch.object(d,'ROOT',root),patch.object(d,'state',return_value={'phase':'ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL','helperId':'helper'}), \
+                 patch.object(d,'pinned',return_value={'app':row}),patch.object(d.os,'chown',create=True), \
+                 patch.object(d,'record') as record,patch.object(d,'run',side_effect=[b'helper',json.dumps([helper]).encode()]) as run:
+                d.rearm({'sourceIds':{}})
+            self.assertEqual((root/'attempt-1-aborted/evidence').read_bytes(),b'prior evidence')
+            self.assertEqual((root/'attempt-2-aborted/bundle'/incomplete.name/'inventory.json').read_bytes(),b'preserved inventory')
+            self.assertEqual((root/'attempt-2-aborted/database-globals.private.sql').read_bytes(),b'role evidence')
+            self.assertFalse((root/'database-globals.private.sql').exists())
+            self.assertEqual(list((bundle/'object-bundle').iterdir()),[])
+            self.assertEqual(record.call_args.args[0]['previousAttemptPreserved'],'attempt-2-aborted')
+            self.assertEqual([x.args[0][:2] for x in run.call_args_list],[['docker','start'],['docker','inspect']])
+
+    def test_unknown_partial_pair_is_never_moved(self):
+        for name in ('database.dump','manifest.json','unknown.partial'):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
+                root=Path(folder);(root/'bundle').mkdir();(root/'bundle'/name).write_bytes(b'do not overwrite')
+                row={'State':{'Running':True,'Health':{'Status':'healthy'}}}
+                with patch.object(d,'ROOT',root),patch.object(d,'state',return_value={'phase':'ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL'}), \
+                     patch.object(d,'pinned',return_value={'app':row}),patch.object(d,'run') as run:
+                    with self.assertRaises(RuntimeError):d.rearm({'sourceIds':{}})
+                    run.assert_not_called()
+                self.assertEqual((root/'bundle'/name).read_bytes(),b'do not overwrite')
 
 
 if __name__=='__main__':unittest.main()

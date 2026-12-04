@@ -11,18 +11,34 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import pwd
+import re
 import shutil
 import sys
 
 from common import ROOT, SOURCE_POLICY, SOURCE_PROJECT, APP_SOURCE, elapsed, hostname, load_plan, private_write, require, run, sha, sql
 
 
+def drop_backup_identity(policy):
+    account = pwd.getpwnam('jackson')
+    require(account.pw_uid == policy['uid'] == 1000 and account.pw_gid == 1000,
+            'backup_account_changed')
+    os.initgroups(account.pw_name, account.pw_gid)
+    os.setgid(account.pw_gid); os.setuid(account.pw_uid); os.umask(0o077)
+    os.chdir(ROOT / 'bundle')
+    os.environ['HOME'] = account.pw_dir
+
+
 def main():
     p = argparse.ArgumentParser(); p.add_argument('--plan', required=True); p.add_argument('--execute', required=True)
+    p.add_argument('--identity-preflight', action='store_true')
     a = p.parse_args(); plan = load_plan(a.plan, a.execute)
     require(hostname() == 'weaveops-server' and os.getuid() == 0, 'source_root_operator_required')
     s = json.loads((ROOT / 'hold.json').read_text())
-    require(s['phase'] == 'FROZEN' and elapsed(s['maintenanceStartedAt']) < 15 * 60, 'not_fresh_frozen')
+    if a.identity_preflight:
+        require(s['phase'] == 'ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL', 'preflight_requires_restored_source')
+    else:
+        require(s['phase'] == 'FROZEN' and elapsed(s['maintenanceStartedAt']) < 15 * 60, 'not_fresh_frozen')
     require(sha(SOURCE_POLICY) == plan['sourcePolicySha256'], 'policy_changed')
     policy = json.loads(SOURCE_POLICY.read_text())
     require(policy['uid'] == 1000, 'source_uid_changed')
@@ -45,8 +61,28 @@ def main():
     spec = importlib.util.spec_from_file_location('held_backup_pinned', pinned_module)
     module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
     catalog_query = Path(__file__).with_name('catalog-proof.sql').read_text()
-    os.setgid(1000); os.setuid(1000); os.umask(0o077)
+    inventory_probe = Path(__file__).with_name('full-object-inventory.mjs').read_bytes()
+    # sudo starts with root's supplementary groups. Merely changing uid/gid
+    # loses jackson's existing Docker membership and makes the held backup fail.
+    # Restore ONLY that account's actual groups, never grant a new membership.
+    drop_backup_identity(policy)
     b = module.Backup(policy); bundle = ROOT / 'bundle'
+    if a.identity_preflight:
+        require(os.stat('/var/run/docker.sock').st_gid in os.getgroups(), 'existing_docker_group_not_preserved')
+        b.validate(require_running=True)
+        require(os.access(bundle, os.W_OK), 'bundle_not_writable')
+        module.execute(['docker', 'exec', b.db, 'pg_dump', '-U', 'quote_trial', '-d', 'quote_trial',
+                        '--schema-only', '--format=custom', '--no-owner'], output=__import__('subprocess').DEVNULL,
+                       timeout=60)
+        result = json.loads(run(['docker', 'exec', '-i', '--user', '1000:1000',
+            policy['services']['app']['id'], 'node', '--input-type=module', '-'], inventory_probe, timeout=60))
+        require(result['allObjectsExactlyReferenced'] is True, 'minio_inventory_not_exact')
+        print(json.dumps({'state': 'ACTUAL_DROPPED_IDENTITY_PREFLIGHT_PASS', 'uid': os.getuid(),
+              'gid': os.getgid(), 'groups': os.getgroups(), 'dockerRead': True, 'databaseSchemaExport': True,
+              'minioObjects': len(result['objects']), 'minioAllObjectsReferenced': True,
+              'bundleWritable': True, 'sourceRequests': 0, 'businessWrites': 0,
+              'formalBackupCreated': False, 'servicesStopped': False}))
+        return
     require(not (bundle / 'database.dump').exists(), 'existing_pair_do_not_overwrite')
     lock = open(b.root / '.backup.lock', 'a')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -115,4 +151,5 @@ if __name__ == '__main__':
     try:
         main()
     except Exception as e:
-        print(json.dumps({'state': 'STOP_KEEP_HOLD', 'code': type(e).__name__})); raise SystemExit(1)
+        code = str(e) if isinstance(e, RuntimeError) and re.fullmatch('[A-Za-z0-9_]{1,120}', str(e)) else type(e).__name__
+        print(json.dumps({'state': 'STOP_KEEP_HOLD', 'code': code})); raise SystemExit(1)

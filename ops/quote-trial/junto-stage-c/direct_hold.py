@@ -57,16 +57,37 @@ def rearm(plan):
     old=state();require(old['phase']=='ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL','previous_attempt_not_restored')
     rows=pinned(plan);require(all(x['State']['Running'] and x['State'].get('Health',{}).get('Status')=='healthy' for x in rows.values()),'source_not_healthy')
     require(not (ROOT/'bundle/database.dump').exists() and not (ROOT/'bundle/manifest.json').exists(),'existing_pair_requires_separate_reconciliation')
-    require(set(x.name for x in (ROOT/'bundle').iterdir())=={'object-bundle'} and not any((ROOT/'bundle/object-bundle').iterdir()),'partial_bundle_requires_separate_reconciliation')
-    archive=ROOT/'attempt-1-aborted';archive.mkdir(mode=0o700,exist_ok=False)
+    bundle=ROOT/'bundle';names={x.name for x in bundle.iterdir()}
+    if names=={'object-bundle'}:
+        require(not any((bundle/'object-bundle').iterdir()),'partial_bundle_requires_separate_reconciliation')
+    else:
+        # Only explicitly marked incomplete output is eligible for preservation.
+        # Complete or unknown pairs still require separate human reconciliation.
+        require(names and all(x.is_dir() and not x.is_symlink() and x.name.startswith('incomplete-attempt')
+            and (x/'quarantine.json').is_file()
+            and not (x/'quarantine.json').is_symlink()
+            and not any(p.is_symlink() for p in x.rglob('*'))
+            and json.loads((x/'quarantine.json').read_text()).get('state')=='INCOMPLETE_NOT_A_RECOVERY_POINT'
+            and not any(p.name in ('database.dump','manifest.json') for p in x.rglob('*'))
+            for x in bundle.iterdir()),'partial_bundle_requires_separate_reconciliation')
+    attempt=1
+    while (ROOT/('attempt-'+str(attempt)+'-aborted')).exists():attempt+=1
+    archive=ROOT/('attempt-'+str(attempt)+'-aborted');archive.mkdir(mode=0o700,exist_ok=False)
     for name in ('hold.json','hold-history.jsonl','crontab.before','crontab.held','pg_hba.before'):
         source=ROOT/name
         if source.exists():shutil.copyfile(source,archive/name);os.chmod(archive/name,0o600)
+    # Keep partial files and globals, then create only a fresh export directory.
+    # This is NOT database or storage initialization.
+    os.rename(bundle,archive/'bundle')
+    globals_file=ROOT/'database-globals.private.sql'
+    if globals_file.exists():os.rename(globals_file,archive/globals_file.name)
+    bundle.mkdir(mode=0o700);os.chown(bundle,1000,1000)
+    (bundle/'object-bundle').mkdir(mode=0o700);os.chown(bundle/'object-bundle',1000,1000)
     run(['docker','start',old['helperId']])
     helper=json.loads(run(['docker','inspect',old['helperId']]))[0]
     require(helper['State']['Running'] and helper['HostConfig']['RestartPolicy']['Name']=='no','helper_not_ready')
     record({'plan':plan,'helperId':old['helperId'],'helperIp':helper['NetworkSettings']['Networks'][SOURCE_PROJECT+'_default']['IPAddress'],
-        'sourceIds':plan['sourceIds'],'previousAttemptPreserved':'attempt-1-aborted',
+        'sourceIds':plan['sourceIds'],'previousAttemptPreserved':archive.name,
         'sourceNetworkIPs':{k:[n['IPAddress'] for n in row['NetworkSettings']['Networks'].values() if n['IPAddress']] for k,row in rows.items()}},'PREPARED')
 
 
