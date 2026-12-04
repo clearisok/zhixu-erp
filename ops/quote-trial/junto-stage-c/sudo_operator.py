@@ -15,9 +15,13 @@ import stat
 import subprocess
 import sys
 import time
+from contextlib import nullcontext
 
 BASE = Path('/var/lib/weaveops-stagec-20261204')
 TOOLS = BASE / 'tools'
+GENERATION = Path(__file__).resolve().parent.parent if os.environ.get('STAGEC_ENTRY_LOCKED') == '1' else BASE
+ENTRY_LOCKED = os.environ.get('STAGEC_ENTRY_LOCKED') == '1'
+if ENTRY_LOCKED: TOOLS = GENERATION / 'tools'
 ROOT = Path('/data/weaveops-stagec-20261203')
 WRAPPER = Path('/usr/local/sbin/weaveops-stagec-operator')
 SUDOERS = Path('/etc/sudoers.d/weaveops-stagec-20261204')
@@ -25,7 +29,7 @@ ACTIONS = ('status', 'freeze-backup-seal', 'proof', 'handoff',
            'rollback-prepare', 'rollback-release', 'revoke')
 SAFE_ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'HOME': '/root',
             'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1',
-            'STAGEC_PINNED_RUNTIME': str(BASE / 'runtime')}
+            'STAGEC_PINNED_RUNTIME': str(GENERATION / 'runtime')}
 
 
 def require(ok, code):
@@ -110,6 +114,28 @@ def tool(name, *args):
     return ['/usr/bin/python3', '-I', '-B', '-c', bootstrap, str(TOOLS / name), *args]
 
 
+def health_diagnostic():
+    """Fixed read-only unit, bounded raw evidence root-private; no arbitrary unit."""
+    unit = 'zhixu-staging-healthcheck.service'
+    meta = subprocess.run(['/usr/bin/systemctl','show',unit,'-p','Result','-p','ExecMainStatus',
+        '-p','ActiveState','-p','ExecMainExitTimestamp'],capture_output=True,env=SAFE_ENV,timeout=15)
+    journal = subprocess.run(['/usr/bin/journalctl','-u',unit,'-n','80','--no-pager','-o','cat'],
+        capture_output=True,env=SAFE_ENV,timeout=15)
+    evidence = BASE / ('health-diagnostic-'+str(time.time_ns())+'.private.log')
+    evidence.write_bytes(meta.stdout+b'\n'+journal.stdout);os.chmod(evidence,0o600)
+    raw=journal.stdout.decode(errors='replace')
+    categories=[label for label in ('local health','public HTTPS health','PostgreSQL not ready',
+        'cloudflared inactive','backup timer inactive','no PostgreSQL backup found','health=',
+        'memory available','unable to read public TLS certificate')
+        if any(label in line and any(tag in line.lower() for tag in ('fail','error','unhealthy'))
+               for line in raw.splitlines())]
+    # Do not echo raw journal, endpoints, env or business data to the caller.
+    return {'unit':unit,'metadata':meta.stdout.decode(errors='replace').splitlines(),
+            'journalCaptured':journal.returncode==0,'privateEvidence':evidence.name,
+            'observedFailureCategories':categories,'legacyComposeDirectory':'/opt/zhixu/staging',
+            'serviceRestarted':False}
+
+
 def execute(action, conf):
     plan = TOOLS / 'plan.private.json'; ack = conf['planSha256']
     def direct(a, *extra):
@@ -122,10 +148,11 @@ def execute(action, conf):
         if phase == 'ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL':
             preflight = json.loads(call(tool('backup_held.py', '--plan', str(plan), '--execute', ack,
                                             '--identity-preflight'), timeout=120))
+        diagnostic = health_diagnostic()
         return {'state': 'SUDO_OPERATOR_READY', 'euid': os.geteuid(), 'host': 'weaveops-server',
                 'planSha256': ack, 'expiresAt': conf['expiresAt'], 'sourcePhase': phase,
                 'protectedFiles': len(conf['files']), 'lastResult': last[-1] if last else None,
-                'actualDroppedIdentityPreflight': preflight}
+                'actualDroppedIdentityPreflight': preflight, 'healthcheckDiagnostic': diagnostic}
     if action == 'revoke':
         require(SUDOERS.read_text() == conf['sudoers'], 'sudoers_changed_do_not_remove')
         require(subprocess.run(['/usr/sbin/visudo', '-c'], capture_output=True, env=SAFE_ENV).returncode == 0,
@@ -186,20 +213,20 @@ def main():
     action = validate_args(sys.argv[1:])
     require(os.geteuid() == 0, 'root_required')
     os.umask(0o077); os.environ.clear(); os.environ.update(SAFE_ENV)
-    for path in (Path('/var'), Path('/var/lib'), BASE, TOOLS, BASE / 'runtime', WRAPPER, BASE / 'installed.json'):
+    for path in (Path('/var'), Path('/var/lib'), BASE, GENERATION, TOOLS, GENERATION / 'runtime', WRAPPER, GENERATION / 'installed.json'):
         protected(path)
     require(subprocess.check_output(['/usr/bin/hostname'], env=SAFE_ENV).strip() == b'weaveops-server', 'wrong_host')
-    conf = json.loads((BASE / 'installed.json').read_text())
+    conf = json.loads((GENERATION / 'installed.json').read_text())
     require(action == 'revoke' or dt.datetime.now(dt.timezone.utc) < dt.datetime.fromisoformat(conf['expiresAt']), 'grant_expired')
     for name, expected in conf['files'].items():
-        path = BASE / name; protected(path); require(digest(path) == expected, 'installed_file_changed')
+        path = GENERATION / name; protected(path); require(digest(path) == expected, 'installed_file_changed')
     require(digest(WRAPPER) == conf['wrapperSha256'], 'wrapper_changed')
     if ROOT.exists():
         protected(ROOT)
         for name in ('hold.json', 'hold-history.jsonl', 'pg_hba.before', 'crontab.before', 'crontab.held'):
             if (ROOT / name).exists(): protected(ROOT / name)
-    with (BASE / 'operation.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with (nullcontext() if ENTRY_LOCKED else (BASE / 'operation.lock').open('a')) as lock:
+        if not ENTRY_LOCKED: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         receipt = {'action': action, 'startedAt': now(), 'sudoUid': os.environ.get('SUDO_UID', 'sanitized'),
                    'state': 'STARTED'}
         log(receipt)

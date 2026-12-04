@@ -41,3 +41,8 @@ Worker/5条待处理/历史fault保留，cleanup=false，艾诺科追平另批�
 现有7个NOPASSWD动作不包含root包代码/driver/installed.json哈希清单的原子修复。此项需要合法root文件写入通道；普通status或Docker读取能力不等于修复权限。未修改sudoers、未重新安装、未再次认证，未借Docker宿主挂载或改owner绕过。修复后源端真实降权子进程预检仍待验证，因此STOP，不再维护。授权保持原24h期限，迁移验收未完成不冒称已撤销。NETWORK_DEGRADED继续保存本地checkpoint，不重复push。
 
 候选复检：Windows86/86、Junto普通用户隔离候选86/86；首个Linux运行缺少catalog-proof.sql fixture的失败保留，复制同版SQL fixture后通过，没有改断言规避。Python语法/diff检查PASS。修复未安装到源端。仅使用既有公钥的root只读SSH（BatchMode/PasswordPrompts0）被publickey拒绝，没有新增身份或改SSH。下一步缺的是固定哈希root包写入/清单更新通道，不是新的迁移审批，也不能靠sudo status自行授予。
+
+
+## 签名更新器准备 Gate（最新用户授权，未安装）
+
+基于243bc896，固定root entry/verifier/public key不进入更新白名单；RSA3072/SHA256签名完整12文件包，计划与两个备份运行依赖固定原哈希。序号/前代摘要防重放，原子active指针、共享操作锁、更新健康预检失败恢复前代，pending/validated持久标记处理进程中断，旧代及审计保留；临时sudo仅原7动作加精确update apply，无任意参数/shell/Docker。私钥只在Windows受限目录，不上传Git或服务器。安装不冻结，不改应用/业务库。Windows/Linux各103/103断言（含真实签名正反例、越界/篡改/依赖缺失/重放、失败与中断恢复）；首轮Windows路径分隔符失败已修正实际生成逻辑，未削弱断言。源端非root验证实际签名/SHA/12文件/不可变依赖/visudo候选通过；同PS5真实SSH无sudo传输检查返回预期root_required。下一步仅已批准一次认证，安装后仍必须真实降权导出预检/权限正反例通过，才可再次维护。
