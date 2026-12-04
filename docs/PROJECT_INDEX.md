@@ -2,6 +2,8 @@
 
 2026-12-04；阶段B已接受，C当前NO GO，未正式冻结或切换。不得根据旧Runbook启动维护。
 
+工程基线main **ab855176ee8721ed7e3e049a69850866b9be9269**（此前已核实，本轮未重新获取）；业务镜像仍复用190e452deae52f264474308458f83a41d5fe2d6e，不随本地运维文档自动升级。
+
 1. [root/iptables/同桥真实负例报告](tasks/active/junto-stage-c-root-firewall-preflight-20261204.md)、[当前状态](CURRENT_STATE.md)、[接力](AI_HANDOFF.md)、[原C审批候选（保留历史，停止执行）](tasks/active/junto-stage-c-approval-20261203.md)、[候选工具](../ops/quote-trial/junto-stage-c)。
 2. [阶段B已接受恢复](tasks/active/junto-stage-b-20261203.md)、[阶段A](tasks/active/junto-stage-a-20261203.md)、[运维入口](../ops/quote-trial/README.md)、[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)、[监督/恢复契约](ops/ainuoke-catalog-sync-supervisor.md)。
 3. [存储v2](tasks/active/issue174-storage-implementation.md)、[附件](features/ATTACHMENTS.md)、[工程整合](tasks/active/engineering-baseline-unification-20261202.md)、[PR178](tasks/active/pr178-staging-integration-20261127.md)、[PR184](tasks/active/quote-attachment-upload-fix-20261202.md)。

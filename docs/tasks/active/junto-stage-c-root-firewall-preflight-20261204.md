@@ -95,4 +95,6 @@ ip netns delete <本任务随机名称>
 
 本地checkpoint以Git最终HEAD为准，NETWORK_DEGRADED继续，不重复push；本地工程通过与远端交付分开。旧摘要逐字归档：[2026-12-04-before-source-firewall-preflight](../completed/2026-12-04-before-source-firewall-preflight)。不改Issue174/PR176或其他已有worktree。
 
+首个本地checkpoint `8ac81ac13611efadd57c106f0d0303d2b78071dc` 的发布源码守卫报告 `STATE_BASELINE_DRIFT: docs/PROJECT_INDEX.md`（13页面/68能力/0 UI变化）：新入口漏写完整main基线。已补回同一已核实基线，保留首次失败，不修改守卫或测试预期；修正后的复检以最终实测回执为准。
+
 后续先评审**同桥路径最小修复**：受控启用/验证桥过滤能力，或独立围栏设计。不能仅凭加载br_netfilter就宣称完成，仍须同桥负例、真实Docker路径及SSH验证。任何主机模块/sysctl/正式规则变更均需用户另外批准；本轮不执行。补齐真实探测生产器、部分失败与回滚复核后，再提交C维护窗口建议；正式冻结/备份/恢复/唯一writer切换仍需独立批准。
