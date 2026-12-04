@@ -1,3 +1,5 @@
+> 最新实测：一次性签名安装已成功，visudo PASS；源端真实降权UID/GID1000、groups27/100/983/1000，Docker/schema/MinIO16只读预检PASS。坏签名拒绝，合法同内容sequence2更新免密码成功；任意root/Docker/额外参数拒绝，jackson不可写entry/verifier/key。旧healthcheck唯一失败为根分区使用率90%，根可用23.96GB、data可用893.95GB；未清理或改阈值。第三次维护15:51:59Z开始，T0 15:52:47Z，15:54:22Z完整配对及旧端冷停PASS，16对象，包209018880bytes/SHA78f5dec07d14aa26ec0c72c4b7cb2325df01edecb0561d61f64b71c6c7849ff2。当前传输中，正式目标尚未创建/开放；不得把准备或备份成功称为切换完成。后续禁止再次交互认证；只用既有sudo -n。
+
 > 2026-12-04最新恢复点：243bc896基础的签名更新器候选准备完成，Windows/Linux各103断言通过；源端非特权验签/完整白名单/不可变依赖/visudo候选PASS。新代码尚未root安装；原五服务/LAN正常、Worker停止/queued5/cleanup=false，无正式备份、目标或切换。用户已明确批准准备完毕后一次认证安装及门禁通过后续C；后续只用sudo -n。旧停止点与认证限制是历史，以下保留背景。
 
 # Junto Stage C：旧端已恢复，root修复写入通道缺失

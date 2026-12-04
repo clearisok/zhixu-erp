@@ -46,3 +46,10 @@ Worker/5条待处理/历史fault保留，cleanup=false，艾诺科追平另批�
 ## 签名更新器准备 Gate（最新用户授权，未安装）
 
 基于243bc896，固定root entry/verifier/public key不进入更新白名单；RSA3072/SHA256签名完整12文件包，计划与两个备份运行依赖固定原哈希。序号/前代摘要防重放，原子active指针、共享操作锁、更新健康预检失败恢复前代，pending/validated持久标记处理进程中断，旧代及审计保留；临时sudo仅原7动作加精确update apply，无任意参数/shell/Docker。私钥只在Windows受限目录，不上传Git或服务器。安装不冻结，不改应用/业务库。Windows/Linux各103/103断言（含真实签名正反例、越界/篡改/依赖缺失/重放、失败与中断恢复）；首轮Windows路径分隔符失败已修正实际生成逻辑，未削弱断言。源端非root验证实际签名/SHA/12文件/不可变依赖/visudo候选通过；同PS5真实SSH无sudo传输检查返回预期root_required。下一步仅已批准一次认证，安装后仍必须真实降权导出预检/权限正反例通过，才可再次维护。
+
+
+## 签名安装与第三次正式维护（进行中）
+
+一次窗口安装成功；15:48:10Z新entry status通过，真实initgroups得到UID/GID1000/groups27,100,983,1000，Docker/schema/完整16对象只读盘点PASS，无业务写入。sudo -k -n status通过；原7动作外只增精确签名update apply。无效签名exit1/signature_rejected；合法同内容sequence2更新exit0，前后无需认证；通用true、Docker ps、额外参数exit1，jackson不能写entry/verifier/key。原到期时间未延长，迁移完成后同一精确sudoers撤销两类授权。旧健康脚本exit1唯一实际失败为disk / usage=90%，根仍可用23.96GB、data893.95GB；未删资产或改监控。
+
+第三次维护15:51:59.100311Z开始，T0为15:52:47.301954Z（北京时间23:52:47，代表织序本地冻结，并非上游艾诺科最新）。15:54:22.982240Z完整配对及旧端五服务/helper/LAN冷停证明PASS；16对象。配对manifest SHA7193eb2e005407554b83a9519d5941f76d6878aacdecba6897d58087b7fcf281；组合manifest SHAe1bc693a35475648ac8da74eee603a44eb01e2708e375561983ad7a1497c1f87；包209018880bytes/SHA78f5dec07d14aa26ec0c72c4b7cb2325df01edecb0561d61f64b71c6c7849ff2。旧端未恢复，当前传输，正式目标未创建，验收/切换仍待执行。
