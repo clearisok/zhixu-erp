@@ -93,7 +93,7 @@ def restore(plan, supplied, manifest_sha):
  ALTER FUNCTION public.hold_ainuoke_attribution_evidence() OWNER TO ainuoke_storage_maintenance;
  ALTER ROLE quote_trial IN DATABASE quote_trial SET enable_presorted_aggregate=off;""")
     # Create stopped entry/app identities; never publish/start the gateway here.
-    run(compose + ['create', '--no-deps', '--pull', 'never', 'app', 'gateway'], timeout=120)
+    run(compose + ['up', '--no-start', '--no-deps', '--pull', 'never', 'app', 'gateway'], timeout=120)
     require(elapsed(manifest['maintenanceStartedAt']) < 45 * 60, 'restore_budget_no_go')
     trial('objects-init')
     object_result = json.loads(trial('objects-restore', '--bundle-dir=' + str(ROOT / 'bundle/object-bundle')))

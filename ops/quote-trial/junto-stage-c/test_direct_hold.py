@@ -10,6 +10,7 @@ class DirectMaintenance(unittest.TestCase):
             self.assertTrue(d.denied_probe({})['rejected'])
             args=run.call_args_list[1].args[0]
             self.assertIn('--rm',args);self.assertIn('--read-only',args)
+            self.assertIn('-i',args)
             self.assertEqual(args[args.index('--entrypoint')+1],'node')
             self.assertEqual(args[-2:],['--input-type=module','-'])
         with patch.object(d,'run',side_effect=[b'',b'{"rejected":false}']):
@@ -30,6 +31,14 @@ class DirectMaintenance(unittest.TestCase):
         with patch.object(d,'inspect',return_value=rows),patch.object(d,'sql') as sql:
             with self.assertRaisesRegex(RuntimeError,'business_entry_running'):d.frozen_checks({})
             sql.assert_not_called()
+    def test_cannot_rearm_unrestored_source(self):
+        with patch.object(d,'state',return_value={'phase':'ARMING_HOLD'}),patch.object(d,'pinned') as pinned:
+            with self.assertRaisesRegex(RuntimeError,'previous_attempt_not_restored'):d.rearm({})
+            pinned.assert_not_called()
+    def test_rearm_requires_healthy_original_services(self):
+        with patch.object(d,'state',return_value={'phase':'ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL'}),patch.object(d,'pinned',return_value={'app':{'State':{'Running':False}}}),patch.object(d,'run') as run:
+            with self.assertRaisesRegex(RuntimeError,'source_not_healthy'):d.rearm({})
+            run.assert_not_called()
 
 
 if __name__=='__main__':unittest.main()

@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
+import shutil
 
 from common import ROOT,SOURCE_PROJECT,APP_IMAGE,hostname,load_plan,require,run,sha,sql,inspect,elapsed
 from source_hold import prepare,pinned,record,state,check_no_work,seal,LAN,UNITS
@@ -41,12 +42,32 @@ catch(e){if(e.code!=='28000')throw Error('unexpected_connection_failure');consol
 finally{await c.end().catch(()=>{});}"""
     name='weaveops-stagec-denied-probe-20261204'
     require(not run(['docker','ps','-aq','--filter','name=^/'+name+'$']).strip(),'probe_already_exists')
-    result=json.loads(run(['docker','run','--rm','--name',name,'--network',SOURCE_PROJECT+'_default',
+    result=json.loads(run(['docker','run','--rm','-i','--name',name,'--network',SOURCE_PROJECT+'_default',
         '--read-only','--env-file',str(ROOT/'export.env'),
         '--entrypoint','node',APP_IMAGE,'--input-type=module','-'],code.encode(),timeout=30))
     require(result.get('rejected') is True and result.get('code')=='28000','application_credentials_not_denied')
     require(not run(['docker','ps','-aq','--filter','name=^/'+name+'$']).strip(),'probe_cleanup_incomplete')
     return result
+
+
+def rearm(plan):
+    """New maintenance attempt ONLY after a proven restoration of the source.
+    Preserve the aborted journal; never repeat DB/object initialization.
+    """
+    old=state();require(old['phase']=='ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL','previous_attempt_not_restored')
+    rows=pinned(plan);require(all(x['State']['Running'] and x['State'].get('Health',{}).get('Status')=='healthy' for x in rows.values()),'source_not_healthy')
+    require(not (ROOT/'bundle/database.dump').exists() and not (ROOT/'bundle/manifest.json').exists(),'existing_pair_requires_separate_reconciliation')
+    require(set(x.name for x in (ROOT/'bundle').iterdir())=={'object-bundle'} and not any((ROOT/'bundle/object-bundle').iterdir()),'partial_bundle_requires_separate_reconciliation')
+    archive=ROOT/'attempt-1-aborted';archive.mkdir(mode=0o700,exist_ok=False)
+    for name in ('hold.json','hold-history.jsonl','crontab.before','crontab.held','pg_hba.before'):
+        source=ROOT/name
+        if source.exists():shutil.copyfile(source,archive/name);os.chmod(archive/name,0o600)
+    run(['docker','start',old['helperId']])
+    helper=json.loads(run(['docker','inspect',old['helperId']]))[0]
+    require(helper['State']['Running'] and helper['HostConfig']['RestartPolicy']['Name']=='no','helper_not_ready')
+    record({'plan':plan,'helperId':old['helperId'],'helperIp':helper['NetworkSettings']['Networks'][SOURCE_PROJECT+'_default']['IPAddress'],
+        'sourceIds':plan['sourceIds'],'previousAttemptPreserved':'attempt-1-aborted',
+        'sourceNetworkIPs':{k:[n['IPAddress'] for n in row['NetworkSettings']['Networks'].values() if n['IPAddress']] for k,row in rows.items()}},'PREPARED')
 
 
 def freeze(plan):
@@ -118,11 +139,12 @@ def proof(plan):
 
 def main():
     global PLAN_PATH
-    parser=argparse.ArgumentParser();parser.add_argument('action',choices=['prepare','freeze','proof','seal','handoff'])
+    parser=argparse.ArgumentParser();parser.add_argument('action',choices=['prepare','rearm','freeze','proof','seal','handoff'])
     parser.add_argument('--plan',required=True);parser.add_argument('--execute',required=True);parser.add_argument('--target-proof')
     a=parser.parse_args();PLAN_PATH=Path(a.plan);plan=load_plan(a.plan,a.execute)
     require(hostname()=='weaveops-server' and os.getuid()==0,'source_root_required');os.umask(0o077)
     if a.action=='prepare':prepare(plan)
+    elif a.action=='rearm':rearm(plan)
     elif a.action=='freeze':freeze(plan)
     elif a.action=='seal':
         s=state();frozen_checks(s);before=json.loads((ROOT/'bundle/full-object-inventory.before.json').read_text())

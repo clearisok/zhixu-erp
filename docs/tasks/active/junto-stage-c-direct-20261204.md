@@ -11,3 +11,11 @@ main本轮远端重新核实ab855176ee8721ed7e3e049a69850866b9be9269；业务固
 本地准备验证：75个Python离线测试通过，JS语法与diff检查通过。尚未将准备称为正式迁移成功；实际维护/备份/恢复/入口时间与结果在后续checkpoint填写。运行时回执、原始数据、密钥配置只保存受限目录，不进入Git。NETWORK_DEGRADED不重复push；本次用户明确不要求先推送或部署旧防火墙改造。
 
 Worker/5条待处理/历史fault保留，cleanup=false，艾诺科追平另批；Cloudflare NOT REQUIRED，Production不在范围。60分钟仍未完成必要验收必须在开放新入口前终止并恢复旧端；不得跳过完整性门禁赶时间。新入口可能有写入后只修复Junto或另批反向完整迁移。
+
+## 首次维护尝试及安全恢复（2026-12-04）
+
+03:50:10Z操作队列进入维护；停止业务入口及设置HBA后，数据库负例探针因docker run缺少-i导致输入程序未执行，返回空stdout，JSONDecodeError；没有把冻结记为成功，没有最终dump/manifest，没有创建Junto正式目标。失败日志和四个根操作回执均保存私密目录，不修改或删除原失败。
+
+03:54:12Z按已批准的“新端从未开放时恢复旧端”路径，先取得Junto无正式目录/容器/卷、持久中止意图的新鲜证明，再恢复原HBA与精确容器；03:55:45Z第二次新鲜证明后恢复旧入口及任务。五服务/LAN均healthy，gatewayTls/upstream ready，未恢复旧数据库备份，Worker未启动。源继续作为唯一writer。该维护尝试已结束，不能将03:50作为后续成功冻结时间。
+
+修正探针-i并增加断言，77项离线测试通过；在相同固定业务镜像、network none的一次性容器中实际验证stdin程序执行成功（0业务写入）。为从恢复后的操作检查点继续，rearm仅接受ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL、原五服务healthy且从未形成配对；逐文件保全旧hold/HBA/cron历史，再复用原helper，不初始化或覆盖业务库。修正后的root操作器需要新交互认证，旧会话已退出。Junto Compose帮助只读核实create不支持--no-deps，已改为up --no-start --no-deps，保证创建但不启动入口；不削弱Docker模型校验。
