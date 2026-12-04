@@ -10,7 +10,7 @@ from pathlib import Path
 import subprocess
 
 from common import ROOT, SOURCE_PROJECT, TARGET_PROJECT, hostname, inspect, load_plan, require, run, sha, sql, elapsed, wait_healthy
-from source_hold import CHAIN, LAN, record, pinned
+from source_hold import CHAIN, LAN, record, pinned, owned_firewall
 
 
 def proof(path, plan_path):
@@ -28,17 +28,25 @@ def main():
     proof(a.target_proof,a.plan)
     s=json.loads((ROOT/'hold.json').read_text())
     rows=pinned(plan)
+    owned=owned_firewall(s)
     if a.action=='prepare':
-        require(s['phase'] in ('PREPARED','ARMING_HOLD','FROZEN','SEALED','HANDOFF_COMMITTED'),'unknown_hold_state')
+        require(s['phase'] in ('PREPARED','ARMING_HOLD','FENCE_APPLYING','FENCE_INSTALLED_REQUIRES_LIVE_PROBES',
+            'FENCE_PARTIAL_REQUIRES_RECONCILIATION','FROZEN','SEALED','HANDOFF_COMMITTED'),'unknown_hold_state')
         # Stop the export helper; retained container/files preserve evidence.
         run(['docker','stop','--time','10',s['helperId']],timeout=20)
         # Firewall remains in place. Allow ONLY original internal proxy/app
         # sources so they can become healthy before restoring public entry.
-        existing=subprocess.run(['iptables','-S',CHAIN],capture_output=True).returncode==0
+        existing=owned['chainPresent']
         if existing:
+            s['firewall']['rollbackHooks']=owned['hooks']
             for key in ('app','gateway','objects-tls'):
-                for n in rows[key]['NetworkSettings']['Networks'].values():
-                    if n['IPAddress']:run(['iptables','-I',CHAIN,'1','-s',n['IPAddress'],'-j','RETURN'])
+                addresses=s.get('sourceNetworkIPs',{}).get(key)
+                require(addresses,'original_container_ips_required_for_rollback')
+                for address in addresses:
+                    s['firewall']['rollbackIntent']=['-I',CHAIN,'1','-s',address,'-j','RETURN'];record(s,s['phase'])
+                    run(['iptables',*s['firewall']['rollbackIntent']])
+                    s['firewall']['rollbackChainRules']=run(['iptables','-S',CHAIN]).decode()
+                    s['firewall']['rollbackIntent']=None;record(s,s['phase'])
         # Unchanged containers/volumes only; no pg_restore or old-backup overwrite.
         for key in ('database','objects','objects-tls'):
             run(['docker','start',plan['sourceIds'][key]])
@@ -64,9 +72,7 @@ def main():
             if u.endswith('.timer'):
                 if v['enabled']=='enabled':run(['systemctl','enable',u])
                 if v['active']=='active':run(['systemctl','start',u])
-        for parent in ('OUTPUT','DOCKER-USER'):
-            if subprocess.run(['iptables','-C',parent,'-j',CHAIN],capture_output=True).returncode==0:
-                run(['iptables','-D',parent,'-j',CHAIN])
+        for parent in owned['hooks']:run(['iptables','-D',parent,'-j',CHAIN])
         # Do not flush/delete the unrelated firewall, volumes, DB or history.
         run(['docker','start',plan['lanId']])
         record(s,'ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL')

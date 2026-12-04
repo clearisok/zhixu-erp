@@ -1,15 +1,17 @@
-# 当前：Junto阶段C审批包待评审
+# 当前：Junto C同桥围栏阻断，尚未切换
 
-2026-12-03；main **ab855176ee8721ed7e3e049a69850866b9be9269**已核实，业务镜像按批准沿用190e。[阶段C执行清单、验收/冻结脚本及回滚](tasks/active/junto-stage-c-approval-20261203.md)、[阶段B证据](tasks/active/junto-stage-b-20261203.md)、[旧摘要原件](tasks/completed/2026-12-03-before-junto-stage-c-approval)、[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。
+2026-12-04；本轮开始 `chore/junto-staging-rehearsal` / `be43fbdd8d4dc47d5127e35930c8075b29928969` / clean。仅源root认证、只读环境核实、临时Namespace负例及本地候选补强；没有正式冻结/备份/恢复/切换。
 
-阶段B已由用户接受：完整配对147表/643单/16原附件，主及独立重复恢复、66迁移/5序列/角色ACL、Storage/下载hash、业务页面与PRJ桌面手机合成验收有效。Junto演练库含2报价/6附件测试记录，不能作为正式目标。原坏PNG缩略图503、未启用出运来源和旧社交metadata限制保留。
+[本轮实测及命令](tasks/active/junto-stage-c-root-firewall-preflight-20261204.md)、[原C候选（现NO GO）](tasks/active/junto-stage-c-approval-20261203.md)、[阶段B已接受结果](tasks/active/junto-stage-b-20261203.md)、[旧摘要逐字原件](tasks/completed/2026-12-04-before-source-firewall-preflight)、[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。
 
-本轮只读确认源五服务精确ID未变且healthy，源仍唯一正式writer；Junto B健康，正式C目录/project/卷和Tailscale18444端口尚未占用。两端时钟同步；源root需窗口前交互认证。Cloudflare控制面route未知，本次不改Tunnel/DNS；用户明确首次仅Tailscale，公网及LAN域名另批。
+ROOT_AUTH PASS：weaveops-server/root/UID0，用户在独立PowerShell交互sudo -s认证；未读取/保存密码，未改sudoers，后续仍不能假定无需认证。iptables v1.8.11(nf_tables)、内核7.0.0-34-generic；OUTPUT/DOCKER-USER/FORWARD/NAT可读，任务链不存在。ip_forward=1但bridge-nf-call-iptables sysctl不存在。
 
-C候选脚本及Runbook已准备：精确任务冻结、排空、保持维护的最新完整配对、全新独立目标恢复/147表及引用/附件验证、双机单writer交接、55分钟后禁止GO/60分钟终止、未开放时恢复原精确容器。原备份finally自动resume已识别并绕开，不改旧policy或回执。仅离线和SELECT验证，尚未实机执行冻结/恢复/负例/切换；不将准备完成称为正式迁移通过。
+IPTABLES_COMPATIBILITY FAIL、NETWORK_NEGATIVE_TEST FAIL：路由OUTPUT及DOCKER-USER NEW到五目标全拒绝，helper/tls/ESTABLISHED/RELATED放行；同bridge五目标全部仍echo成功。47/48断言通过不是围栏PASS。第一轮计数器测量误判保留，第二轮仅规范化时间戳/策略计数器后主机配置完全一致；自有Namespace及临时脚本目录均清除，原五服务同ID/healthy/restart=no，无主机规则插入。
 
-Worker保持停止、cleanup=false，两端selected_source_invalid/排队5/running0/unknown0/无lease；不登录或采集艾诺科。T0是待发生的本地冻结基准，T1/T2未发生；追平另批，MISSING只预警且不能覆盖人工数据。旧服务器/全部库/历史备份/fault、失败及演练资产继续保全，无删除/退役，Production未触碰。
+TAILSCALE_SSH PASS：最后新SSH走tailscale0/table52，返回路由核实；ROLLBACK_READINESS UNKNOWN：隔离撤销精确通过，但真实冻结/部分失败/回滚未执行。冻结候选增加IPv6/同桥前提/restart检查、持久逐命令intent、精确所有权撤销；verify_gate缺真实OUTPUT/Docker-forward负例回执即NO GO。真实探测生产器仍缺，禁止手工填字段绕过。
 
-下一步仅评审C具体执行授权及维护窗口；公开路由、Worker恢复、自动清理和新功能A不在范围内。新写后的逆向迁移需另批新目标，不能仅DNS回切。代码/文档在本地chore/junto-staging-rehearsal收口；NETWORK_DEGRADED，不重复push，远端交付待核实，未建新PR，不改Issue174/PR176。
+本地离线70/70（新增15、既有55）、Python解析PASS；最终commit/源码守卫结果另见Git及交付报告。远端NETWORK_DEGRADED不重复push，不创建未送达PR，不修改Issue174/PR176；不改其他worktree。只读主机测试不表示最后所有候选脚本字节均已部署。
 
-用户最终确认：本次只用Tailscale内部HTTPS；Cloudflare Tunnel配置/API/Token/DNS调整均为**NOT REQUIRED**，不再作为阻塞或请求密钥。原端通过维护隔离禁写；仍须另批阶段C正式执行。脚本033520ae的最终源码守卫PASS（13页面/68能力/0 UI改动），离线55/55；本次后续仅文档澄清。
+阶段B验收保留，源仍唯一正式writer；Worker停止、cleanup=false不变，不调用艾诺科、不操作Production、不删旧库/备份/fault。业务仍190e452deae52f264474308458f83a41d5fe2d6e；main此前核实ab855176ee8721ed7e3e049a69850866b9be9269，本轮未重新远端审计。Cloudflare NOT REQUIRED，首入口Tailscale。正式C和艾诺科恢复分别待批准。
+
+下一步先评审同桥围栏最小修复及真实探测/回滚验证；模块/sysctl/主机规则修改另批。必要门禁未通过，不提交正式维护窗口建议。

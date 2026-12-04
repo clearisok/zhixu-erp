@@ -1,5 +1,7 @@
 # Junto阶段C：正式切换执行及审批包
 
+> **2026-12-04 执行状态：NO GO。** [root/围栏真实预检](junto-stage-c-root-firewall-preflight-20261204.md)发现同bridge五目标均绕过当前DOCKER-USER围栏，bridge过滤sysctl不存在；真实冻结探测生产器及现场回滚仍未验证。下文保留2026-12-03候选历史，不可作为当前维护执行指令。先修复并复核上述门禁，再另批正式C窗口；本轮没有冻结或切换。
+
 2026-12-03；Refs [Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。**当前仅准备，未执行冻结、最终备份、正式恢复或切换。** 本轮从`chore/junto-staging-rehearsal` / `bd8274ff9e94dac6fcd08d8ea3c2b8fe201ad3c1` / clean继续，不修改其他worktree、业务源码或migration。阶段B已由用户接受，其结果直接复用，不重做演练。
 
 Codex转录用户本会话决定：“先切 Tailscale 内网，公网及 LAN 域名另批（推荐）”。用户进一步明确本次不依赖Cloudflare、不修改DNS、不读取Cloudflare API、不提供Token/密钥，Cloudflare配置标为NOT REQUIRED；原端通过维护隔离阻止写入。正式切换前仍须单独批准。原Staging仍唯一正式writer；Worker停止、cleanup=false、Production不在范围内。

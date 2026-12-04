@@ -16,6 +16,7 @@ from urllib.parse import quote
 
 from common import (ROOT, SOURCE_PROJECT, SOURCE_POLICY, APP_IMAGE, inspect, hostname,
                     load_plan, private_write, require, run, sha, sql, elapsed)
+from fence_rules import rules as firewall_rules, digest as firewall_digest
 
 CHAIN = 'WO_C_20261203'
 HELPER = 'weaveops-c-export-20261203'
@@ -48,9 +49,75 @@ def pinned(p):
     rows = inspect(SOURCE_PROJECT)
     require(set(rows) == set(p['sourceIds']), 'source_service_set_changed')
     require(all(rows[k]['Id'] == v for k, v in p['sourceIds'].items()), 'source_container_changed')
+    require(all(x['HostConfig']['RestartPolicy']['Name']=='no' for x in rows.values()), 'source_restart_policy_changed')
     require(sha(SOURCE_POLICY) == p['sourcePolicySha256'], 'source_policy_changed')
     require(json.loads(run(['docker', 'inspect', LAN]))[0]['Id'] == p['lanId'], 'lan_changed')
     return rows
+
+
+def network_preconditions(rows):
+    """READ ONLY; invoked BEFORE any scheduler, service, HBA or firewall change.
+    Routed tests alone do not establish same-bridge Docker filtering support.
+    """
+    for row in rows.values():
+        for n in row['NetworkSettings']['Networks'].values():
+            require(not n.get('GlobalIPv6Address') and not (n.get('IPAMConfig') or {}).get('IPv6Address'),
+                    'ipv6_fence_requires_review')
+        for bindings in (row['HostConfig'].get('PortBindings') or {}).values():
+            require(not any(':' in b['HostIp'] for b in bindings or []), 'ipv6_host_binding_requires_review')
+    networks={n for row in rows.values() for n in row['NetworkSettings']['Networks']}
+    for name in networks:
+        value=json.loads(run(['docker','network','inspect',name]))[0]
+        require(value.get('EnableIPv6') is False, 'ipv6_network_requires_review')
+        require(not any(':' in c.get('Subnet','') or ':' in c.get('Gateway','')
+                        for c in value.get('IPAM',{}).get('Config',[]) or []), 'ipv6_ipam_requires_review')
+    require(run(['sysctl','-n','net.ipv4.ip_forward']).strip()==b'1', 'ip_forward_not_enabled')
+    bridge=subprocess.run(['sysctl','-n','net.bridge.bridge-nf-call-iptables'],capture_output=True)
+    require(bridge.returncode==0 and bridge.stdout.strip()==b'1', 'same_bridge_filtering_unavailable_no_freeze')
+    for parent in ['OUTPUT','DOCKER-USER']:run(['iptables','-S',parent])
+    existing=subprocess.run(['iptables','-S',CHAIN],capture_output=True)
+    require(existing.returncode!=0, 'existing_fence_requires_ownership_reconciliation')
+
+
+def apply_firewall(s,commands):
+    s['firewall']={'commands':commands,'rulesSha256':firewall_digest(commands),
+                   'completed':0,'intent':None,'chainPreviouslyAbsent':True,'chainCreationAcknowledged':False}
+    record(s,'FENCE_APPLYING')
+    try:
+        for index,command in enumerate(commands):
+            s['firewall']['intent']=index;record(s,'FENCE_APPLYING')
+            run(['iptables','-w','5',*command])
+            if index==0:s['firewall']['chainCreationAcknowledged']=True
+            s['firewall']['completed']=index+1;s['firewall']['intent']=None;record(s,'FENCE_APPLYING')
+        s['firewall']['chainRules']=run(['iptables','-S',CHAIN]).decode()
+        record(s,'FENCE_INSTALLED_REQUIRES_LIVE_PROBES')
+    except Exception:
+        # Never guess whether a timed-out netlink command took effect. Keep the
+        # attempted index and inspect actual owned rules before any rollback.
+        record(s,'FENCE_PARTIAL_REQUIRES_RECONCILIATION');raise
+
+
+def owned_firewall(s):
+    from fence_rules import ownership,canonical
+    f=s.get('firewall')
+    if f is None:
+        require(subprocess.run(['iptables','-S',CHAIN],capture_output=True).returncode!=0,
+                'unjournaled_fence_do_not_touch')
+        return {'chainPresent':False,'hooks':[]}
+    require(f['chainPreviouslyAbsent'] is True and firewall_digest(f['commands'])==f['rulesSha256'],
+            'firewall_journal_changed')
+    require(f.get('rollbackIntent') is None, 'pending_rollback_requires_manual_reconciliation')
+    chain=subprocess.run(['iptables','-S',CHAIN],capture_output=True,text=True)
+    require(chain.returncode!=0 or f.get('chainCreationAcknowledged') is True,
+            'unacknowledged_chain_creation_requires_manual_reconciliation')
+    parents={p:run(['iptables','-S',p]).decode() for p in ['OUTPUT','DOCKER-USER']}
+    if f.get('rollbackChainRules') is not None:
+        require(chain.returncode==0 and chain.stdout==f['rollbackChainRules'],'rollback_chain_changed')
+        for parent,text in parents.items():
+            found=[r for r in canonical(text) if '-j' in r and r[r.index('-j')+1]==CHAIN]
+            require(found==([['-A',parent,'-j',CHAIN]] if parent in f['rollbackHooks'] else []),'rollback_hook_changed')
+        return {'chainPresent':True,'hooks':f['rollbackHooks']}
+    return ownership(f['commands'],f['completed'],f['intent'],chain.stdout if chain.returncode==0 else '',parents)
 
 
 def check_no_work():
@@ -98,13 +165,14 @@ def prepare(p):
     helper = json.loads(run(['docker', 'inspect', HELPER]))[0]
     ip = helper['NetworkSettings']['Networks'][SOURCE_PROJECT + '_default']['IPAddress']
     require(ip and not helper['HostConfig'].get('PortBindings'), 'unsafe_export_helper')
-    record({'plan': p, 'helperId': helper['Id'], 'helperIp': ip, 'sourceIds': p['sourceIds']}, 'PREPARED')
+    record({'plan': p, 'helperId': helper['Id'], 'helperIp': ip, 'sourceIds': p['sourceIds'],
+            'sourceNetworkIPs':{k:[n['IPAddress'] for n in row['NetworkSettings']['Networks'].values() if n['IPAddress']]
+                                for k,row in rows.items()}}, 'PREPARED')
 
 
 def freeze(p):
     s = state(); require(s['phase'] == 'PREPARED', 'not_prepared'); rows = pinned(p)
-    require(not any(n.get('GlobalIPv6Address') for row in rows.values()
-                    for n in row['NetworkSettings']['Networks'].values()), 'ipv6_fence_requires_review')
+    network_preconditions(rows)
     require(check_no_work(), 'inflight_or_source_unknown_before_freeze')
     # Preserve exact scheduler state. Never stop global cron/docker/other projects.
     cron = subprocess.run(['crontab', '-u', 'jackson', '-l'], capture_output=True, check=True).stdout
@@ -130,19 +198,9 @@ def freeze(p):
             run(['systemctl', 'disable', u])
     # NEW flows into this project only. Existing transfers may drain; no global
     # firewall default policy or SSH/Tailscale rule is changed.
-    run(['iptables', '-N', CHAIN])
-    run(['iptables', '-A', CHAIN, '-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'RETURN'])
-    run(['iptables', '-A', CHAIN, '-s', s['helperIp'], '-j', 'RETURN'])
     tls_ip = rows['objects-tls']['NetworkSettings']['Networks'][SOURCE_PROJECT + '_default']['IPAddress']
-    run(['iptables', '-A', CHAIN, '-s', tls_ip, '-j', 'RETURN'])
-    for row in rows.values():
-        for network in row['NetworkSettings']['Networks'].values():
-            if network['IPAddress']:
-                run(['iptables', '-A', CHAIN, '-d', network['IPAddress'], '-m', 'conntrack',
-                     '--ctstate', 'NEW', '-j', 'REJECT'])
-    run(['iptables', '-A', CHAIN, '-j', 'RETURN'])
-    for chain in ('OUTPUT', 'DOCKER-USER'):
-        run(['iptables', '-I', chain, '1', '-j', CHAIN])
+    addresses=[n['IPAddress'] for row in rows.values() for n in row['NetworkSettings']['Networks'].values() if n['IPAddress']]
+    apply_firewall(s,firewall_rules(addresses,s['helperIp'],tls_ip))
     # Do not force a live transaction/upload through the drain deadline.
     end = time.monotonic() + 120
     quiet = 0

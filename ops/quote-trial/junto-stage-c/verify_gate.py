@@ -11,6 +11,10 @@ from common import ROOT, SOURCE_PROJECT, TARGET_PROJECT, REHEARSAL_PROJECT, host
 def source_cold(plan):
     require(hostname() == 'weaveops-server', 'wrong_host')
     state = json.loads((ROOT / 'hold.json').read_text())
+    # An existing hook is not proof that the packet path is filtered. The live
+    # forward probe producer is not implemented by this preflight-only task.
+    require(state.get('liveNetworkProbe',{}).get('state')=='LIVE_OUTPUT_AND_DOCKER_FORWARD_NEGATIVE_PASS',
+            'live_output_and_docker_forward_probe_missing_no_go')
     require(state['phase'] in ('SEALED', 'HANDOFF_COMMITTED'), 'source_not_sealed')
     rows = inspect(SOURCE_PROJECT)
     require(set(rows) == set(plan['sourceIds']) and all(rows[k]['Id'] == v for k, v in plan['sourceIds'].items()), 'source_identity_changed')
@@ -28,6 +32,9 @@ def source_cold(plan):
         require(p.stdout.strip() in ('inactive', 'failed', 'unknown'), 'maintenance_task_running')
     for chain in ('OUTPUT', 'DOCKER-USER'):
         run(['iptables', '-C', chain, '-j', 'WO_C_20261203'])
+    from source_hold import owned_firewall
+    owned=owned_firewall(state)
+    require(set(owned['hooks'])=={'OUTPUT','DOCKER-USER'},'owned_firewall_incomplete')
     return {'state': 'SOURCE_COLD_SEAL_PASS', 'sourceProject': SOURCE_PROJECT,
             'sourceIds': plan['sourceIds'], 'phase': state['phase'],
             'maintenanceStartedAt': state['maintenanceStartedAt'], 't0': state['t0'],

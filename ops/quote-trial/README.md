@@ -665,6 +665,12 @@ not claim Linux/cloud production deployment ready.
 
 ## Junto stage C approval candidate (2026-12-03)
 
+**2026-12-04 NO GO:** the [source root/firewall preflight](../../docs/tasks/active/junto-stage-c-root-firewall-preflight-20261204.md)
+found same-bridge traffic bypassing the candidate fence. The isolated test tools
+were temporarily run and removed; no host firewall or service was changed.
+Prepared freeze/rollback helpers remain LOCAL ONLY and are not execution-ready.
+Live OUTPUT/Docker-forward probe production and field rollback remain pending.
+
 Stage B has been accepted. The [Stage C runbook](../../docs/tasks/active/junto-stage-c-approval-20261203.md)
 and [prepared helpers](junto-stage-c) describe a new isolated final target,
 held paired backup, exact-data acceptance and a Tailscale-only single-writer
