@@ -1,6 +1,6 @@
 # Junto C：用户已批准改走直接维护迁移
 
-2026-12-04最新覆盖：D203用户明确取消同桥围栏前置，批准源停写/新完整配对/全新正式目标恢复/验收/唯一writer切换，且已确认使用方知晓，可立即维护。[直接维护执行记录](tasks/active/junto-stage-c-direct-20261204.md)。本轮开始791218588c03455332c05f79f4b8e96e2bdad0e8/clean，原摘要逐字归档[此处](tasks/completed/2026-12-04-before-direct-maintenance)。下文防火墙失败是保留历史，不再作为本路线阻断。维护尚未开始，以实际停服务时间为准；不恢复Worker/不改cleanup/不改DNS/不覆盖B/不操作Production。
+2026-12-04最新覆盖：D203用户明确取消同桥围栏前置，批准源停写/新完整配对/全新正式目标恢复/验收/唯一writer切换，且已确认使用方知晓，可立即维护。[直接维护执行记录](tasks/active/junto-stage-c-direct-20261204.md)。本轮开始791218588c03455332c05f79f4b8e96e2bdad0e8/clean，原摘要逐字归档[此处](tasks/completed/2026-12-04-before-direct-maintenance)。下文防火墙失败是保留历史，不再作为本路线阻断。首次维护03:50Z因探针缺-i失败，03:55:45Z已安全恢复原五服务/LAN，未形成最终配对或创建目标；修复后77/77及实际stdin/目标Compose检查通过，等待标题含corrected probe的新sudo认证。当前源正常、未冻结，以后续实际成功冻结时间为准；不恢复Worker/不改cleanup/不改DNS/不覆盖B/不操作Production。
 
 2026-12-04；本轮开始 `chore/junto-staging-rehearsal` / `be43fbdd8d4dc47d5127e35930c8075b29928969` / clean。仅源root认证、只读环境核实、临时Namespace负例及本地候选补强；没有正式冻结/备份/恢复/切换。
 
