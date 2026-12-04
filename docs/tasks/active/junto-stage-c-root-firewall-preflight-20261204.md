@@ -97,4 +97,8 @@ ip netns delete <本任务随机名称>
 
 首个本地checkpoint `8ac81ac13611efadd57c106f0d0303d2b78071dc` 的发布源码守卫报告 `STATE_BASELINE_DRIFT: docs/PROJECT_INDEX.md`（13页面/68能力/0 UI变化）：新入口漏写完整main基线。已补回同一已核实基线，保留首次失败，不修改守卫或测试预期；修正后的复检以最终实测回执为准。
 
+最终复检：`cf681f7bc9e50aaa475aec7b1f3b4d8f08b796b2` 在固定离线测试镜像中运行 `npm run check:release-baseline -- --base-sha ab855176ee8721ed7e3e049a69850866b9be9269` **PASS**（13页面/68能力/0 UI变化），`npm run test:release-baseline` **191通过/0失败/0跳过**，组合退出0。新Python测试初跑有1个mock目标名称错误，修正测试夹具后70/70，不修改业务预期；没有跳过任何断言。旧摘要3个归档Git blob与原提交逐一相同，scope检查仅docs/ops，无私密JSON/env/备份进入提交，diff检查PASS。随后仅追加本段结果和接力，未再次修改候选代码。实机同桥FAIL与真实回滚UNKNOWN不因这些离线检查转为PASS。
+
+进展已回链[Issue189预检评论](https://github.com/clearisok/zhixu-erp/issues/189#issuecomment-7398238901)；评论送达与分支送达分别核实，未push本地代码。
+
 后续先评审**同桥路径最小修复**：受控启用/验证桥过滤能力，或独立围栏设计。不能仅凭加载br_netfilter就宣称完成，仍须同桥负例、真实Docker路径及SSH验证。任何主机模块/sysctl/正式规则变更均需用户另外批准；本轮不执行。补齐真实探测生产器、部分失败与回滚复核后，再提交C维护窗口建议；正式冻结/备份/恢复/唯一writer切换仍需独立批准。
