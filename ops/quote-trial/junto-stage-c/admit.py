@@ -30,7 +30,7 @@ def main():
     require(not (ROOT / 'abort-intent.json').exists(), 'target_admission_permanently_aborted')
     src = json.loads(Path(a.source_proof).read_text()); acc = json.loads(Path(a.acceptance).read_text())
     fresh(src)
-    require(src['state'] == 'SOURCE_COLD_SEAL_PASS' and src['phase'] == 'HANDOFF_COMMITTED'
+    require(src['state'] == 'SOURCE_COLD_SEAL_PASS' and src.get('protectionMode')=='direct-maintenance-v1' and src['phase'] == 'HANDOFF_COMMITTED'
             and src['planSha256'] == sha(a.plan), 'source_commit_required')
     require(acc['state'] == 'ALL_REQUIRED_ACCEPTANCE_PASS' and acc['planSha256'] == sha(a.plan)
             and acc['targetProject'] == TARGET_PROJECT and acc['businessWrites'] == 0

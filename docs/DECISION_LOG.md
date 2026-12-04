@@ -1,5 +1,11 @@
 # 决策日志
 
+### D203 Junto正式迁移改用直接维护停写（用户批准）
+
+- 2026-12-04；Active。Codex转录本会话用户决定：“之前的 iptables / nftables 同桥过滤开发不再作为正式迁移的前置条件。”“允许Codex在正式维护窗口内：冻结原Staging业务写入、停止旧端写入服务、获取最终完整配对备份、恢复到Junto全新正式目标、完成数据验收、将Junto设为唯一业务写入端。”使用方已确认通知，可立即维护约30–60分钟。
+- 复用阶段B与190e固定业务镜像；独立新正式卷，不晋升或覆盖B演练。停App/Gateway/LAN及精确维护任务，restart=no，排空，HBA仅允许固定只读备份helper TCP，验证原凭据从非helper来源拒绝；Unix socket只供受控备份/维护操作员。不变更业务ACL，不以default_transaction_read_only独自保护。全对象盘点必须与完整配对覆盖集合相同，保留完整冷MinIO副本及角色恢复信息。
+- 冻结/配对失败且新端未开放时可恢复原精确容器；新入口一旦可能接受业务写入，不得简单旧库回切。旧数据/备份/fault和防火墙失败报告保留。Worker始终停止、cleanup=false；不请求艾诺科、不改DNS/Cloudflare、不操作Production。此决定窄替代C候选的网络围栏前置，不改变数据完整性门禁。
+
 ### D202 Junto迁移阶段A最小适配授权（不部署）
 
 - 日期：2026-12-03；状态：Active / 阶段A。Codex转录本会话用户决定：“现在立即开始阶段A，不要重新编写迁移方案，不要重复之前已经完成的调研。”[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)记录原授权边界；此前M0–M6压缩为准入/适配、隔离演练、正式切换三个阶段。

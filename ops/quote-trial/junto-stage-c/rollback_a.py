@@ -74,6 +74,9 @@ def main():
                 if v['active']=='active':run(['systemctl','start',u])
         for parent in owned['hooks']:run(['iptables','-D',parent,'-j',CHAIN])
         # Do not flush/delete the unrelated firewall, volumes, DB or history.
+        if s.get('protectionMode')=='direct-maintenance-v1':
+            require(s.get('lanRestartBefore') in ('no','unless-stopped','always','on-failure'),'original_lan_restart_policy_required')
+            run(['docker','update','--restart='+s['lanRestartBefore'],plan['lanId']])
         run(['docker','start',plan['lanId']])
         record(s,'ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL')
     print(json.dumps({'state':s['phase'],'workerResumed':False,'databaseRestoredOverExisting':False}))
