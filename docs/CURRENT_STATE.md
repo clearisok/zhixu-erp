@@ -1,13 +1,15 @@
-> 2026-12-04最新恢复点：243bc896基础的签名更新器候选准备完成，Windows/Linux各103断言通过；源端非特权验签/完整白名单/不可变依赖/visudo候选PASS。新代码尚未root安装；原五服务/LAN正常、Worker停止/queued5/cleanup=false，无正式备份、目标或切换。用户已明确批准准备完毕后一次认证安装及门禁通过后续C；后续只用sudo -n。旧停止点与认证限制是历史，以下保留背景。
+# 当前：Junto正式Staging已成为唯一业务写入端
 
-# 当前：原Staging正常；Stage C停在root修复权限门禁
+2026-12-05；Refs [Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。按用户已批准的直接维护路线执行完成；阶段B未重做，演练数据未覆盖。工程main此前核实ab855176ee8721ed7e3e049a69850866b9be9269；业务固定190e452deae52f264474308458f83a41d5fe2d6e，运行应用镜像sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6。本地运维提交不等于升级业务应用。
 
-2026-12-04；工程main此前核实ab855176ee8721ed7e3e049a69850866b9be9269，业务固定190e452deae52f264474308458f83a41d5fe2d6e，不随本地运维候选升级。阶段B已接受；本次未重复A/B。
+北京时间12月4日23:51:59进入维护，23:52:47确认T0本地冻结；12月5日00:05:07开放Junto正式Gateway，00:05:41外部HTTPS校验通过（T1），维护约13分43秒。[正式入口](https://100.125.216.46:18444)仅绑定Tailscale；证书/主机名、登录、未认证401、权限/用户管理及核心API实测PASS。正式五服务healthy；643单/9报价/16附件，147表/5序列/66迁移，全部行摘要/序列/ACL/约束/索引与源一致，8类引用闭包失败0。16附件全量下载大小/SHA通过；未执行migration、未创建0068、未插入合成业务数据。应用启动/登录只允许明确列出的认证元数据变化，业务/来源表与账号/权限不变量保持。
 
-最新维护13:02:48–13:07:00北京时间因备份降权丢失Docker补充组而安全中止。原五服务/LAN healthy、gateway TLS/upstream ready，应用角色正常读写权限，原cron/timer恢复。healthcheck.service历史/最近exit1原因尚未核实，不把监控全部标PASS。源仍唯一writer，643单/9报价/16附件，queued5、unknown/running0；Worker停止、selected_source_invalid保留、cleanup=false。Junto正式目标未创建，演练保持原状，无最终备份或正式切换。
+两端Worker停止，5 queued/0 unknown/0 running，394历史失败及46837完成记录保留，selected_source_invalid不变、cleanup=false。统一业务角色60权限/0成员，jackson与staging.admin两个管理员保持active/admin。六岗位预设保留，岗位隔离/六账号登录本阶段不适用，不冒称测试通过。艾诺科未采集/发布，T2待独立批准，不将T0当上游最新状态。
 
-受限sudo已安装并真实允许/拒绝验证通过，固定7动作/12个root保护文件，有效至2026-12-05 13:02:02北京时间；旧限制由最新一次性签名更新安装授权窄替代；准备测试后仅开一次窗口。现有白名单无法更新自身root脚本及哈希清单，固定operator修复缺少合法root写入通道，因此不得再次停写。普通jackson只读schema导出/MinIO16对象/空间预检通过；不完整产物已隔离保全，不能作为正式备份。
+最新T0完整配对209018880bytes已异机复制并核对SHA，在全新正式卷实际恢复验收通过；旧五服务、LAN及导出helper冷停/restart=no，5条相关cron保持HOLD、维护任务停止；旧库/卷/所有备份/fault及不完整失败产物完整保全。B演练数据库/对象保留，仅关闭app/gateway入口。恢复配置补充包也已异机校验；它不是T1之后的新数据库快照。
 
-本地initgroups、实际降权只读预检、保全失败检查点的最小候选已完成，86项离线断言通过，源端未安装该修复，修复后真实身份验收待验证。[执行记录](tasks/active/junto-stage-c-direct-20261204.md)、[接力](AI_HANDOFF.md)、[原摘要逐字归档](tasks/completed/2026-12-04-before-sudo-group-repair)。旧围栏失败记录保留，不再作为迁移前置。
+一次性签名operator安装、真实initgroups/Docker/schema/MinIO身份预检、签名正反例及sudo拒绝边界均PASS；Windows/Linux各103断言。迁移后00:07:08已撤销本任务operator和update的精确临时sudo授权，visudo PASS，两个sudo -n入口实测拒绝；root审计/旧代码代保留，私钥未上传。旧healthcheck.service exit1定位为根分区90%阈值（仍有约23.96GB，数据分区约893.95GB空闲），未清理资产或改阈值。
 
-不操作Production、DNS/Cloudflare，不覆盖B，不删旧库/备份/fault，不请求艾诺科。NETWORK_DEGRADED保留本地checkpoint，不重复push。
+后续：M5 24–48小时观察未完成，切换后新业务写入的下一份完整配对/异机恢复仍须持续落实，当前不得冒称已完成post-T1备份。艾诺科全量差异追平另批。新入口已可能写入，禁止简单回切旧库。Production/DNS/Cloudflare未修改，不恢复Worker/cleanup，不删除旧资产。NETWORK_DEGRADED仅本地运维提交，不重复push，不改Issue174/PR176，不关闭Issue189。
+
+证据：[C执行记录](tasks/active/junto-stage-c-direct-20261204.md)、[当前接力](AI_HANDOFF.md)、[此前摘要原字节](tasks/completed/2026-12-05-before-junto-formal-cutover-summary)。

@@ -53,3 +53,20 @@ Worker/5条待处理/历史fault保留，cleanup=false，艾诺科追平另批�
 一次窗口安装成功；15:48:10Z新entry status通过，真实initgroups得到UID/GID1000/groups27,100,983,1000，Docker/schema/完整16对象只读盘点PASS，无业务写入。sudo -k -n status通过；原7动作外只增精确签名update apply。无效签名exit1/signature_rejected；合法同内容sequence2更新exit0，前后无需认证；通用true、Docker ps、额外参数exit1，jackson不能写entry/verifier/key。原到期时间未延长，迁移完成后同一精确sudoers撤销两类授权。旧健康脚本exit1唯一实际失败为disk / usage=90%，根仍可用23.96GB、data893.95GB；未删资产或改监控。
 
 第三次维护15:51:59.100311Z开始，T0为15:52:47.301954Z（北京时间23:52:47，代表织序本地冻结，并非上游艾诺科最新）。15:54:22.982240Z完整配对及旧端五服务/helper/LAN冷停证明PASS；16对象。配对manifest SHA7193eb2e005407554b83a9519d5941f76d6878aacdecba6897d58087b7fcf281；组合manifest SHAe1bc693a35475648ac8da74eee603a44eb01e2708e375561983ad7a1497c1f87；包209018880bytes/SHA78f5dec07d14aa26ec0c72c4b7cb2325df01edecb0561d61f64b71c6c7849ff2。旧端未恢复，当前传输，正式目标未创建，验收/切换仍待执行。
+
+
+## 第三次维护正式完成（2026-12-05北京时间）
+
+最终源包209018880bytes在本机及Junto独立SHA校验相同；解包先检查路径/文件类型，拒绝绝对路径、父级、链接和设备，93项条目/组合manifest/配对manifest均通过。新正式target为zhixu-quote-trial-junto-c20261203，独立PG和MinIO卷；未覆盖B的643单/11报价/22附件演练库。恢复未执行migration、未创建0068、未启动Worker。16:00Z开始正式恢复，随后147表全行摘要/5序列/完整catalog所有权ACL/约束/索引/66ledger及实际固定镜像SQL checksum一致；8类JSON/引用/索引约束失败全0。保护的原16附件均在最新配对中，完整对象恢复和16个鉴权下载大小/SHA全部通过。
+
+14个真实只读API（含用户/角色管理、订单、报价、生产排单、关账、日志/来源本地catalog）与8个HTML页面入口200，登录及未认证401/session安全属性通过。启动及GET后重新比较全业务/来源表、业务序列与账号/角色不变量；只放行明确认证表、登录时间和认证序列例外，没有真实业务合成写入，不冒称完整浏览器像素/业务人工操作验收。统一业务操作角色60权限/0成员，两个既有管理员active/admin实测，六岗位预设由全行不变量保留；岗位隔离验收现阶段不适用。
+
+必要验收ALL_REQUIRED_ACCEPTANCE_PASS于16:03:29.050785Z形成。随后仅关闭B app/gateway且原restart=no、库和对象保留，取得新鲜TARGET_NEVER_ADMITTED_PASS；旧源16:05:06.107495Z提交HANDOFF_COMMITTED冷停证明。16:05:07Z新Gateway开放前先持久ADMISSION_POSSIBLE，禁止此后简单恢复旧库。16:05:41.783747Z（北京时间12月5日00:05:41）从Windows经Tailscale实际HTTPS证书链/主机名验证、build190e、登录、401及13个API/页面读通过，记为T1；从23:51:59维护开始约13分43秒。正式五服务随后全部healthy，只Gateway在100.125.216.46:18444绑定，DB/app/对象不直接暴露端口。
+
+当前643单/9报价/16附件，complete46837/failed394/queued5，unknown/running0；selected_source_invalid与cleanup=false不变，未采集/发布艾诺科，T2未发生，不能将T0当上游最新状态或保证重建T0–T2的每次中间修改。ERP迁移完成与来源追平分开，后者另批。
+
+16:07:08.368268Z再次源端冷停证明PASS，旧五服务、LAN及helper均停/restart=no，5条cron HOLD；旧卷/库/全部备份/fault/失败产物及root审计保留。16:07:08.531631Z精确临时sudoers撤销/visudo PASS，随后operator status及update apply的sudo -k -n均exit1拒绝；未遗留本次免密root入口，未扩大通用Docker或root权限。
+
+目标恢复配置补充包51200bytes/SHAe20fafff0bfc2f00b42bee6d66195ae86331dc94bfaaed329d74e23f2115c4db已在Junto和本机受限目录核对，包含新正式配置/密钥恢复材料，绝不提交Git；明确只是T0完整配对的目标配置补充，不是post-T1数据库新备份。原T0完整对已在全新独立正式目标实际恢复验证。
+
+M5仍待24–48h观察、后续新业务写入后的新完整配对/异机复制/独立恢复；不能把刚切换成功称为长期观察通过，也未新增复杂监控平台或自动同步。M6旧资产完整保留、不删除/退役。旧健康服务唯一失败disk / usage=90%，根空闲23.96GB、data893.95GB；未清理、改阈值或掩盖历史FAIL。Production、DNS、Cloudflare未改，无防火墙开发/配置，Issue174/PR176不变，Issue189保持Open。准备源码及最终文档仅本地checkpoint，NETWORK_DEGRADED不重复push；GitHub评论送达不等于运维源码已推送。
