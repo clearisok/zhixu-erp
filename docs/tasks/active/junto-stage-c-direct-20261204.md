@@ -19,3 +19,7 @@ Worker/5条待处理/历史fault保留，cleanup=false，艾诺科追平另批�
 03:54:12Z按已批准的“新端从未开放时恢复旧端”路径，先取得Junto无正式目录/容器/卷、持久中止意图的新鲜证明，再恢复原HBA与精确容器；03:55:45Z第二次新鲜证明后恢复旧入口及任务。五服务/LAN均healthy，gatewayTls/upstream ready，未恢复旧数据库备份，Worker未启动。源继续作为唯一writer。该维护尝试已结束，不能将03:50作为后续成功冻结时间。
 
 修正探针-i并增加断言，77项离线测试通过；在相同固定业务镜像、network none的一次性容器中实际验证stdin程序执行成功（0业务写入）。为从恢复后的操作检查点继续，rearm仅接受ABORTED_OLD_ENTRY_RESTORED_VERIFY_EXTERNAL、原五服务healthy且从未形成配对；逐文件保全旧hold/HBA/cron历史，再复用原helper，不初始化或覆盖业务库。修正后的root操作器需要新交互认证，旧会话已退出。Junto Compose帮助只读核实create不支持--no-deps，已改为up --no-start --no-deps，保证创建但不启动入口；不削弱Docker模型校验。
+
+## 一次性受限sudo授权准备
+
+用户随后明确批准一次认证安装受限operator，验证后直接续正式C，不重复审批；后续仅sudo -n。旧缓存失效、root operator退出的实测保留。授权只含status、freeze-backup-seal、proof、handoff、rollback-prepare、rollback-release、revoke；无shell/Docker/参数透传。root所有安装路径及工具/运行依赖/计划逐文件固定哈希；隔离Python导入，保全root日志，24小时到期拒绝业务动作，完成后撤销本任务精确sudoers。备份原模块和recovery gate必须执行root保护副本，不能root导入用户可写模块。安装不触发业务冻结。准备82/82断言，源端visudo候选解析PASS；正式安装和实际允许/拒绝验证待执行，不冒充迁移完成。

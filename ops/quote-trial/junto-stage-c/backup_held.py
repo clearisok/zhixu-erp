@@ -29,8 +29,20 @@ def main():
     old_hba = (ROOT / 'pg_hba.before').read_bytes()
     module_file = Path('/data/issue174-phase3-20261126b/runtime/paired-backup.py')
     require(str(module_file) in policy['files'] and sha(module_file) == policy['files'][str(module_file)], 'unpinned_backup_module')
-    sys.path.insert(0, str(module_file.parent))
-    spec = importlib.util.spec_from_file_location('held_backup_pinned', module_file)
+    # The temporary sudo wrapper executes only its root-owned, hash-pinned copy.
+    # Existing manually authenticated operation retains the original path.
+    runtime = Path(os.environ.get('STAGEC_PINNED_RUNTIME', str(module_file.parent)))
+    pinned_module = runtime / module_file.name
+    require(sha(pinned_module) == policy['files'][str(module_file)], 'backup_copy_changed')
+    if runtime != module_file.parent:
+        for name in ('paired-backup.py', 'ainuoke_recovery_gate.py'):
+            f = runtime / name
+            st = f.lstat()
+            require(not f.is_symlink() and st.st_uid == 0 and st.st_mode & 0o022 == 0,
+                    'runtime_copy_not_root_protected')
+            require(sha(f) == policy['files'][str(module_file.parent / name)], 'runtime_copy_changed')
+    sys.path.insert(0, str(runtime))
+    spec = importlib.util.spec_from_file_location('held_backup_pinned', pinned_module)
     module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
     catalog_query = Path(__file__).with_name('catalog-proof.sql').read_text()
     os.setgid(1000); os.setuid(1000); os.umask(0o077)
