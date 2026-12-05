@@ -47,6 +47,12 @@ def storage_gates(storage):
     return errors
 
 
+def bounded_inventory(script):
+    # A host-side docker CLI timeout does not kill daemon-owned exec children.
+    # Bound this read-only Node process inside the application container too.
+    return b'const m5Deadline=setTimeout(()=>process.exit(124),25000);m5Deadline.unref();\n'+script
+
+
 def gates(rows,conf,db):
     errors=[]
     if set(rows)!=set(conf['services']):errors.append('SERVICE_SET_CHANGED')
@@ -70,6 +76,8 @@ def gates(rows,conf,db):
 
 
 SQL="""BEGIN READ ONLY;
+SET LOCAL statement_timeout='20s';
+SET LOCAL lock_timeout='3s';
 SELECT jsonb_build_object('orders',(SELECT count(*) FROM sales_orders),
  'quotes',(SELECT count(*) FROM quote_center_quotes),'attachments',(SELECT count(*) FROM quote_attachments),
  'unfinishedAttachments',(SELECT count(*) FROM quote_attachments WHERE lifecycle<>'available'),
@@ -121,7 +129,7 @@ def collect(conf,root):
         last_inventory=previous.get('lastInventoryAt') if previous else None
         due=not last_inventory or (at-dt.datetime.fromisoformat(last_inventory)).total_seconds()>=300
         if due:
-            inventory=json.loads(call(['docker','exec','-i','--user','1000:1000',conf['services']['app']['id'],'node','--input-type=module','-'],Path(conf['inventoryScript']).read_bytes(),30))
+            inventory=json.loads(call(['docker','exec','-i','--user','1000:1000',conf['services']['app']['id'],'node','--input-type=module','-'],bounded_inventory(Path(conf['inventoryScript']).read_bytes()),35))
             save(root/('inventory-'+at.strftime('%Y%m%dT%H%M%SZ')+'.private.json'),inventory)
             result['storage']={'objects':len(inventory['objects']),'bytes':sum(x['bytes'] for x in inventory['objects']),
                 'allObjectsReferenced':inventory['allObjectsExactlyReferenced'],'multipart':inventory['multipart'],'versioning':inventory['versioning']}

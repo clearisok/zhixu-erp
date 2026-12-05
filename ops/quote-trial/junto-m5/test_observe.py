@@ -33,5 +33,14 @@ class ObservationTests(unittest.TestCase):
         self.assertIn('MULTIPART_UPLOAD_REQUIRES_REVIEW',m.storage_gates({'allObjectsReferenced':True,'multipart':1,'versioning':False}))
     def test_verified_storage_receipt(self):
         self.assertEqual(m.storage_gates({'allObjectsReferenced':True,'multipart':0,'versioning':False}),[])
+    def test_inventory_has_in_container_deadline_and_preserves_script(self):
+        script=b'console.log("test-only");'
+        wrapped=m.bounded_inventory(script)
+        self.assertTrue(wrapped.endswith(script));self.assertIn(b'process.exit(124),25000',wrapped)
+        self.assertIn(b'm5Deadline.unref()',wrapped)
+    def test_pg_probe_is_read_only_and_bounded_inside_postgres(self):
+        self.assertIn('BEGIN READ ONLY;',m.SQL)
+        self.assertIn("SET LOCAL statement_timeout='20s'",m.SQL)
+        self.assertIn("SET LOCAL lock_timeout='3s'",m.SQL)
 
 if __name__=='__main__':unittest.main()
