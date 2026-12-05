@@ -8,10 +8,11 @@ import { previewAdditions, hasCompleteEmptyColorEvidence, type AdditionBundle } 
 import {normalizeAinuokeSalesContractNo} from '../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.js';
 import {validateCatalogCheckpointPage,type CatalogPage} from './catalog-checkpoints.js';
 import {CatalogConsistencyError} from './catalog-consistency.js';
+import {LEGACY_AINUOKE_PAGE_SIZE,reportPageCount,reportPageRows} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
 
 /** Fixed engineering budget, not human authorization or a scheduler lease. */
 export const SELECTED_SOURCE_LIMITS = Object.freeze({contracts:2,logins:1,reportRequests:80,httpAttempts:81,
-  pageSize:50,pagesPerReport:20,rowsPerReport:1000,sourceRows:4000,responseBytes:4*1024*1024,
+  pageSize:LEGACY_AINUOKE_PAGE_SIZE,pagesPerReport:20,rowsPerReport:1000,sourceRows:4000,responseBytes:4*1024*1024,
   workerBytes:32*1024*1024,timeoutMs:180000});
 /** Separate protocol: an explicit bound-order scope, with the SAME aggregate
  * request/row/time budget. Existing two-contract v1 permits stay unchanged. */
@@ -138,12 +139,12 @@ export async function validateSelectedSourceOnce(input:unknown,config:CollectorC
       const maximumRows=extendedDirectory?1400:1000,maximumPages=extendedDirectory?28:20;
       if(!Array.isArray(group)||group.length<1||group.length>maximumPages)throw new SourceError('selected_source_page_limit');
       const first=object(group[0]),total=first.total;
-      if(!Number.isSafeInteger(total)||Number(total)<0||Number(total)>maximumRows||group.length!==Math.max(1,Math.ceil(Number(total)/50)))
+      if(!Number.isSafeInteger(total)||Number(total)<0||Number(total)>maximumRows||group.length!==reportPageCount(Number(total),checked.limits.pageSize))
         throw new SourceError('selected_source_page_limit');
       for(const [i,raw] of group.entries()) {
         const p=object(raw);
-        if(p.page!==i+1||p.pageSize!==50||p.total!==total||!Array.isArray(p.rows)
-          ||p.rows.length!==Math.min(50,Math.max(0,Number(total)-i*50)))throw new SourceError('selected_source_paging_invalid');
+        if(p.page!==i+1||p.pageSize!==checked.limits.pageSize||p.total!==total||!Array.isArray(p.rows)
+          ||p.rows.length!==reportPageRows(Number(total),i+1,checked.limits.pageSize))throw new SourceError('selected_source_paging_invalid');
         pageCount++;rowCount+=p.rows.length;
       }
     }

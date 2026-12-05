@@ -1,0 +1,11 @@
+{
+  "version": "ainuoke-pagination.v2",
+  "targetPageSize": 500,
+  "legacyPageSize": 50,
+  "directoryMaxRows": 1400,
+  "reportMaxRows": 1000,
+  "reportRequestLimit": 80,
+  "sourceRowLimit": 4000,
+  "timeoutMs": 180000,
+  "verificationPasses": 2
+}

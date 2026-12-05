@@ -1,3 +1,4 @@
+import {AINUOKE_PAGE_SIZE} from "../../ainuoke-api/model/ainuoke-pagination.js";
 import type { AinuokeDetailReportKey, AinuokeReportQuery, AinuokeReportSnapshot } from "../../ainuoke-api/model/ainuoke-api.ts";
 import type { BasicSettingsState } from "../../basic-settings/model/basic-settings.ts";
 import type { OperationLog, OperationLogActor, OperationLogDraft } from "../../operation-logs/model/operation-log.ts";
@@ -319,9 +320,9 @@ export async function runAinuokeUnifiedPreview(input: {
     input.dependencies.ainuoke.load(),
     input.dependencies.orders.list(),
     input.dependencies.styleProgress.loadAll(),
-    input.dependencies.reports.readAllReportPages(input.userId, "sales_contracts", { pageSize: 50, maxPages: 100, query }),
-    input.dependencies.reports.readAllReportPages(input.userId, "sales_contract_color_sizes", { pageSize: 50, maxPages: 100, query }),
-    input.dependencies.reports.readAllReportPages(input.userId, "material_purchase_statistics", { pageSize: 50, maxPages: 100, query }),
+    input.dependencies.reports.readAllReportPages(input.userId, "sales_contracts", { pageSize: AINUOKE_PAGE_SIZE, maxPages: 100, query }),
+    input.dependencies.reports.readAllReportPages(input.userId, "sales_contract_color_sizes", { pageSize: AINUOKE_PAGE_SIZE, maxPages: 100, query }),
+    input.dependencies.reports.readAllReportPages(input.userId, "material_purchase_statistics", { pageSize: AINUOKE_PAGE_SIZE, maxPages: 100, query }),
   ]);
   const timestamp = input.timestamp ?? new Date().toISOString();
   const contract = buildAinuokeContractApiPreview({

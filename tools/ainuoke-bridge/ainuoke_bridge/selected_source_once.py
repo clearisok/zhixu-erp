@@ -11,10 +11,11 @@ from hashlib import sha256
 from time import monotonic
 from .ainuoke_client import AinuokeClient, AuthExpiredError, InvalidCredentialError, NetworkAinuokeError, UpstreamSchemaError
 from .server_source import ProtectedTransport, collect, validate_input, identity, MAX_BYTES
+from .pagination import LEGACY_PAGE_SIZE, POLICY, page_count
 
 MODES = ("selected-bindings", "selected-materials", "bound-materials", "catalog-discovery", "catalog-contracts")
 LIMITS = {"contracts": 2, "logins": 1, "reportRequests": 80, "httpAttempts": 81,
-          "pageSize": 50, "pagesPerReport": 20, "rowsPerReport": 1000,
+          "pageSize": LEGACY_PAGE_SIZE, "pagesPerReport": 20, "rowsPerReport": 1000,
           "sourceRows": 4000, "responseBytes": 4*1024*1024, "workerBytes": MAX_BYTES, "timeoutMs": 180000}
 CATALOG_LIMITS = {**LIMITS, "contracts": 0, "reportRequests": 56, "httpAttempts": 57,
                   "pagesPerReport": 28, "rowsPerReport": 1400}
@@ -100,7 +101,7 @@ class BudgetTransport:
 
 
 class BudgetClient:
-    def __init__(self, sdk, transport, selected, mode, material_report=None, session_owner=None):
+    def __init__(self, sdk, transport, selected, mode, material_report=None, session_owner=None, page_size=LEGACY_PAGE_SIZE):
         self.sdk, self.transport, self.selected, self.mode = sdk, transport, set(selected), mode
         self.lookup = {}
         self.material_report = material_report
@@ -110,6 +111,7 @@ class BudgetClient:
         self.session_owner = session_owner
         self.login_called = False
         self.credentials = None
+        self.page_size = page_size
 
     def login(self, username, password):
         # The common collector cannot start an unbounded second login. The
@@ -128,7 +130,7 @@ class BudgetClient:
     def read_report(self, definition, *, jwt_token, page, page_size, query_context):
         report = str(definition.report_id)
         detail = "none" if self.mode == "catalog-discovery" else "6087105" if self.mode == "selected-bindings" else "6087050"
-        if not 1 <= page <= (self.directory_row_limit // 50 if report == "6086103" else LIMITS["pagesPerReport"]) or page_size != 50:
+        if not 1 <= page <= page_count(self.directory_row_limit if report == "6086103" else POLICY['reportMaxRows'], self.page_size) or page_size != self.page_size:
             raise Refused("selected_source_page_limit")
         if report == "6086103":
             allowed = definition.key == "order_discovery" and query_context == {}

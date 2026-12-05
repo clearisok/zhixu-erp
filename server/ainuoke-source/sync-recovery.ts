@@ -6,6 +6,7 @@ import {sourceActor} from './service.js';
 import {hash, SourceError, sourceKeyValid} from './contract.js';
 import {retryableCapture,validateRequestDiagnostics,type RequestDiagnostic} from './sync-diagnostics.js';
 import {reconcileInterruptedAudit} from './sync-audit.js';
+import {LEGACY_AINUOKE_PAGE_SIZE,reportPageCount} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
 
 type Identity=Pick<TrustedIdentity,'internalUserId'|'userId'>;
 
@@ -33,7 +34,7 @@ export async function resumeTransientCatalogBackoff(pool:Pool,identity:Identity,
     ||JSON.stringify(d.changedFields)!=='["hsid"]'||!Array.isArray(old.requests)||old.requests.length===0
     ||old.requests.some((r:RequestDiagnostic)=>r.outcome!=='complete')){await c.query('COMMIT');return null;}
    let trace:RequestDiagnostic[];try{trace=validateRequestDiagnostics(old.requests);}catch{await c.query('COMMIT');return null;}
-   const pages=Math.max(1,Math.ceil(d.beforeRows/50)),directory=trace.filter(r=>r.reportId===6086103);
+   const pages=reportPageCount(d.beforeRows,LEGACY_AINUOKE_PAGE_SIZE),directory=trace.filter(r=>r.reportId===6086103);
    if(directory.length!==pages*2||Array.from({length:pages},(_,i)=>i+1).some(page=>directory.filter(r=>r.page===page).length!==2)){
     await c.query('COMMIT');return null;
    }

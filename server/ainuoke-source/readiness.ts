@@ -1,3 +1,4 @@
+import {AINUOKE_PAGE_SIZE} from "../../features/ainuoke-api/model/ainuoke-pagination.js";
 import { pathToFileURL } from "node:url";
 import { APPROVED_HTTP_POLICY, accountFingerprint, collectWithPython, parseCollectorConfig, readPrivateCollectorConfig, type CollectorConfig } from "./collector.js";
 import { hash, SourceError } from "./contract.js";
@@ -18,7 +19,7 @@ export function validateProbeSummary(input: unknown) {
     if (r.status === "not-probed") {
       if (index === 0 || r.returnedRows !== null || r.totalRows !== null || r.complete !== false) return invalid();
     } else if (r.status !== "readable" || !Number.isSafeInteger(r.totalRows) || r.totalRows! < 0
-      || !Number.isSafeInteger(r.returnedRows) || r.returnedRows !== Math.min(50, r.totalRows!)
+      || !Number.isSafeInteger(r.returnedRows) || r.returnedRows !== Math.min(AINUOKE_PAGE_SIZE, r.totalRows!)
       || r.complete !== (r.returnedRows === r.totalRows)) return invalid();
     return { reportId: r.reportId, status: r.status, returnedRows: r.returnedRows, totalRows: r.totalRows, complete: r.complete };
   });

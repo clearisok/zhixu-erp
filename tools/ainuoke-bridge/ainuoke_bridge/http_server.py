@@ -1,4 +1,5 @@
 from __future__ import annotations
+from .pagination import PAGE_SIZE
 
 from dataclasses import dataclass, field
 from http.cookies import SimpleCookie
@@ -97,10 +98,10 @@ class BridgeApplication:
                 report_key = request.path[len(prefix) : -len(suffix)]
                 try:
                     page = parse_non_negative_integer(request.body.get("page", 1))
-                    page_size = parse_non_negative_integer(request.body.get("pageSize", 100))
+                    page_size = parse_non_negative_integer(request.body.get("pageSize", PAGE_SIZE))
                 except ValueError:
                     raise ValueError("invalid_paging") from None
-                if page < 1 or page_size < 1 or page_size > 500:
+                if page < 1 or page_size < 1 or page_size > PAGE_SIZE:
                     raise ValueError("invalid_paging")
                 query = request.body.get("query", {})
                 if not isinstance(query, Mapping):

@@ -1,4 +1,5 @@
 "use client";
+import {AINUOKE_PAGE_SIZE} from "../model/ainuoke-pagination.js";
 
 import { useEffect, useState } from "react";
 import { AlertBanner, AppShell, Button, Card, PageContainer, PageHeader, StatusTag, Toast } from "@/components/foundation";
@@ -126,12 +127,12 @@ function AinuokeAccountSettingsForUser({ currentUser, allowed, readAllowed }: { 
       const snapshot = reportKey === "garment_color_size_details"
         ? await ainuokeBridgeClient.readReport(currentUser.id, reportKey, {
             page: 1,
-            pageSize: 50,
+            pageSize: AINUOKE_PAGE_SIZE,
             query: { salesContractNo: salesContractNo.trim() },
           })
         : await ainuokeBridgeClient.readReport(currentUser.id, reportKey, {
             page: 1,
-            pageSize: 50,
+            pageSize: AINUOKE_PAGE_SIZE,
             query: { insideOrderNo: insideOrderNo.trim() },
           });
       const fields = snapshot.rows[0] ? Object.keys(snapshot.rows[0].values).sort() : [];

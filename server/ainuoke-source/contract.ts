@@ -4,8 +4,9 @@ import type { AinuokeOrderDiscoveryQuery, AinuokeReportSnapshot } from "../../fe
 import { normalizeAinuokeSalesContractNo, normalizeAinuokeInsideOrderNo } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.js";
 import { projectMaterialProgress } from "../../features/ainuoke-material-progress/projection.js";
 import type { VisibleMaterialOrder } from "../../features/ainuoke-material-progress/read-service.js";
+import type {CaptureFailure} from '../../features/ainuoke-api/model/ainuoke-capture-failure.js';
 export class SourceError extends Error {
-    constructor(readonly code: string) { super(code); this.name = "SourceError"; }
+    constructor(readonly code: string,readonly failure?:CaptureFailure,options?:ErrorOptions) { super(code,options); this.name = "SourceError"; }
 }
 export const sourceKeyValid = (key: string) => /^[a-z][a-z0-9_-]{2,63}$/u.test(key);
 /** Same identity normalization as the existing Discovery adapter; never rewrites raw values. */

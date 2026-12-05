@@ -1,3 +1,4 @@
+import {AINUOKE_PAGE_SIZE} from "../model/ainuoke-pagination.js";
 import type {
   AinuokeAccountView,
   AinuokeDetailReportKey,
@@ -67,12 +68,12 @@ export function createAinuokeBridgeClient(options: { baseUrl?: string; fetchImpl
 
   const readReport = <K extends AinuokeDetailReportKey>(userId: string, reportKey: K, input: { page?: number; pageSize?: number; query: AinuokeDetailReportQueryByKey[K] }) => request<AinuokeReportSnapshot<AinuokeDetailReportQueryByKey[K]>>(userId, `/v1/ainuoke/reports/${reportKey}/query`, {
     method: "POST",
-    body: JSON.stringify({ page: input.page ?? 1, pageSize: input.pageSize ?? 100, query: input.query }),
+    body: JSON.stringify({ page: input.page ?? 1, pageSize: input.pageSize ?? AINUOKE_PAGE_SIZE, query: input.query }),
   });
 
   const readOrderDiscoveryPage = (userId: string, input: { page?: number; pageSize?: number } = {}) => request<AinuokeReportSnapshot<AinuokeOrderDiscoveryQuery>>(userId, "/v1/ainuoke/reports/order_discovery/query", {
     method: "POST",
-    body: JSON.stringify({ page: input.page ?? 1, pageSize: input.pageSize ?? 50, query: {} }),
+    body: JSON.stringify({ page: input.page ?? 1, pageSize: input.pageSize ?? AINUOKE_PAGE_SIZE, query: {} }),
   });
 
   const readGarmentColorSizePage = (userId: string, input: { page?: number; pageSize?: number; salesContractNo: string }) => readReport(
@@ -83,7 +84,7 @@ export function createAinuokeBridgeClient(options: { baseUrl?: string; fetchImpl
 
   const readAllReportPages = async <K extends AinuokeDetailReportKey>(userId: string, reportKey: K, input: { pageSize?: number; maxPages?: number; query: AinuokeDetailReportQueryByKey[K] }) => {
     const snapshots: AinuokeReportSnapshot<AinuokeDetailReportQueryByKey[K]>[] = [];
-    const pageSize = input.pageSize ?? 50;
+    const pageSize = input.pageSize ?? AINUOKE_PAGE_SIZE;
     const maxPages = input.maxPages ?? 100;
     const queryKind = AINUOKE_REPORT_CATALOG[reportKey].queryKind;
     const queryKey = queryKind === "sales_contract" ? "salesContractNo" : "insideOrderNo";
@@ -141,7 +142,7 @@ export function createAinuokeBridgeClient(options: { baseUrl?: string; fetchImpl
     readOrderDiscoveryPage,
     async readAllOrderDiscoveryPages(userId: string, input: { pageSize?: number; maxPages?: number } = {}) {
       const snapshots: AinuokeReportSnapshot<AinuokeOrderDiscoveryQuery>[] = [];
-      const pageSize = input.pageSize ?? 50;
+      const pageSize = input.pageSize ?? AINUOKE_PAGE_SIZE;
       const maxPages = input.maxPages ?? 100;
       let expectedTotal: number | null = null;
       let readCount = 0;

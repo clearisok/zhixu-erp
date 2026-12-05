@@ -1,11 +1,11 @@
 # 当前工程入口
 
-2026-12-03；Junto阶段A的实际远端main基线 **190e452deae52f264474308458f83a41d5fe2d6e**。仅本地适配候选，未部署，不恢复Worker，不开发v2.1订单隔离。
+2026-12-06；本次核实main **ab855176ee8721ed7e3e049a69850866b9be9269**。当前任务：艾诺科可靠性修复（工程/隔离验证，禁止真实部署和恢复）。
 
-1. [当前状态](CURRENT_STATE.md)、[接力](AI_HANDOFF.md)、[Junto阶段A任务/准入与工程结果](tasks/active/junto-stage-a-20261203.md)、[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。
-2. [运维入口与Junto约束](../ops/quote-trial/README.md)、[存储v2](tasks/active/issue174-storage-implementation.md)、[监督/恢复契约](ops/ainuoke-catalog-sync-supervisor.md)、[附件](features/ATTACHMENTS.md)。
-3. [完整历史整合](tasks/active/engineering-baseline-unification-20261202.md)、[PR178保全](tasks/active/pr178-staging-integration-20261127.md)、[PR184修复](tasks/active/quote-attachment-upload-fix-20261202.md)。
-4. [业务规则](BUSINESS_RULES.md)、[决定](DECISION_LOG.md)、[发布守卫](features/RELEASE_BASELINE_GUARD.md)、[Git交付](tasks/active/git-delivery-resilience.md)、[产品流程](product-management/WORKFLOW.md)。
-5. [此次开始前main摘要原件](tasks/completed/2026-12-03-before-junto-stage-a)、[此前历史双侧摘要](tasks/completed/2026-12-02-before-engineering-baseline)。
+1. [当前状态](CURRENT_STATE.md)、[接力](AI_HANDOFF.md)、[统一计划与检查点](tasks/active/ainuoke-reliability-20261206.md)、[Issue193](https://github.com/clearisok/zhixu-erp/issues/193)。
+2. [来源](features/AINUOKE_SERVER_SOURCE.md)、[IT物料](features/AINUOKE_IT_MATERIAL_SOURCE.md)、[同步审计](features/AINUOKE_SYNC_AUDIT.md)、[业务规则](BUSINESS_RULES.md)、[决定](DECISION_LOG.md)。
+3. [发布守卫](features/RELEASE_BASELINE_GUARD.md)、[Git交付](tasks/active/git-delivery-resilience.md)、[产品流程](product-management/WORKFLOW.md)。
+4. [Junto阶段A及旧部署恢复事实](tasks/active/junto-stage-a-20261203.md)、[监督恢复](ops/ainuoke-catalog-sync-supervisor.md)、[存储整改](tasks/active/issue174-storage-implementation.md)。
+5. [此次开始前main摘要原件](tasks/completed/2026-12-06-before-ainuoke-reliability)、[历史整合](tasks/active/engineering-baseline-unification-20261202.md)。
 
-阶段B隔离恢复与阶段C正式迁移分别等待批准；原Staging、旧库、全部备份/fault保留，cleanup=false，不操作Production。不把Junto的硬件基本信息或本地CI当作恢复/业务验收。
+本任务不修改Junto/Production，不部署、不恢复Worker或启用cleanup，不改原业务映射/计算/调度，不删除历史。实时接口验证只在独立会话和明确只读范围内执行。

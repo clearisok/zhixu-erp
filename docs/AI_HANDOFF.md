@@ -1,11 +1,11 @@
-# Junto阶段A：本地候选，等待评审与阶段B授权
+# 艾诺科可靠性修复：阶段1
 
-2026-12-03；实际远端main基线 **190e452deae52f264474308458f83a41d5fe2d6e**。独立`chore/junto-staging-adaptation`，起点clean，其他worktree保留。[Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [短接力、授权、测试和准入](tasks/active/junto-stage-a-20261203.md)。[原main三摘要逐字归档](tasks/completed/2026-12-03-before-junto-stage-a)。
+2026-12-06；本次成功fetch的main基线 **ab855176ee8721ed7e3e049a69850866b9be9269**，branch `fix/ainuoke-sync-reliability`，起点clean detached。Refs [Issue193](https://github.com/clearisok/zhixu-erp/issues/193)。
 
-用户仅批准Junto阶段A只读准入、本地最小适配及独立PR，不合并、不部署、不创建Junto容器、不恢复/复制业务数据、不冻结旧端、不改DNS/Tunnel。阶段B/C分别审批；不是v2.1订单隔离开发。Worker停止、cleanup=false、旧库/备份/fault和Production边界不变。
+用户已明确批准第0–7节工程、隔离测试及独立会话的实时只读验证；不访问Production、不修改Junto、不部署、不恢复Worker、不启用清理、不删除历史或自动修正真实库。两次selected_source_invalid原始异常仍未知。
 
-SSH沿既有公钥/Tailscale已成功；12线程，available约6.39GB内存/457GB磁盘。Docker/Compose未安装，sudo -n需交互；SMART工具无，SSD健康未验证。不要向用户索要密码/私钥，不扩大sudo权限；后续需要人工安装或受控特权执行方式。
+[统一计划及阶段结果](tasks/active/ainuoke-reliability-20261206.md)。阶段1集中500目标/50历史的统一分页配置、算术、断点代际及调用参数。Python214/214、Node定向4/4通过；Typecheck/Lint及阶段提交结果见任务末尾。完整采集证据、隔离、受控错误与审计工具仍在后续阶段，不宣称已修复全部可靠性或已实测支持500。
 
-候选仅改trial/Compose的精确Junto HTTPS与tailnet绑定、原PG16.15内容ID校验及测试/文档；应用/依赖/SQL未改。构建metadata使用既有同SHA构建参数，复用旧image的社交图旧域名须记录。未来恢复必须取得最新完整配对；同日现有16附件不能用15对象旧恢复点替代。工程/远端交付结果见任务末尾；未完成项不得写成已通过。
+已请求独立会话配置路径，尚未发实时艾诺科请求。当前Junto应用只读声明190e452d、healthy；历史部署状态按原时点保留。下一步实现完整性双读/身份依据、单合同采集隔离和故障证据；每个Gate独立commit。
 
-阶段A工程：Typecheck/Lint/build、root1045/1045、发布191/191、运维37/37已通过；最终tailnet宿主机探测修正后运维再次全通过。root/发布验证7a78，最终源码守卫与远端/PR状态见GitHub及任务记录。用户准备最小受控sudo，未核实配置就绪；下一步仅评审与阶段B单独审批。
+[旧main摘要逐字保全](tasks/completed/2026-12-06-before-ainuoke-reliability)。原#189部署工作及#192性能工作不由本任务改写。

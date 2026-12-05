@@ -1,0 +1,20 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V1",
+  "paths": [
+    "features/ainuoke-api/client/ainuoke-bridge-client.ts",
+    "features/ainuoke-api/components/ainuoke-account-settings-page.tsx",
+    "features/ainuoke-sync/service/ainuoke-unified-sync.ts",
+    "features/ainuoke-api/model/ainuoke-pagination.ts"
+  ],
+  "pages": [
+    "material",
+    "order-list",
+    "order-detail",
+    "quote-settings"
+  ],
+  "visibleDifference": "User-authorized D203 pagination and integrity plumbing: shared target size for Bridge diagnostics, initialization and sync callers; existing layout/markup/styles retained. Backend rollout and real source validation remain separately gated.",
+  "evidence": [
+    "docs/tasks/active/ainuoke-reliability-20261206.md"
+  ]
+}
