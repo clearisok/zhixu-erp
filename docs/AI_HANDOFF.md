@@ -1,13 +1,12 @@
-# Junto C当前恢复点：已切换，禁止旧库简单回滚
+# Junto M5当前接力
 
-2026-12-05；branch chore/junto-staging-rehearsal；本阶段起点243bc896a133901c592fd257578e8804acef4622/clean。准备239454e3、冻结配对检查点2c8eb77e；最终文档收口见Git HEAD。NETWORK_DEGRADED，均为LOCAL ENGINEERING，不重复push或假报远端源码已送达。
+2026-12-05；branch chore/junto-staging-rehearsal；起点ca3b9b53fe53a4c3f3be42058be3f2cdf86bfcb3/clean。当前本Phase commit见Git HEAD；不升级业务190e452d。[M5详细记录](tasks/active/junto-m5-20261205.md)、[C执行](tasks/active/junto-stage-c-direct-20261204.md)、[M5前摘要原字节](tasks/completed/2026-12-05-before-junto-m5)。
 
-- 工程main此前核实ab855176ee8721ed7e3e049a69850866b9be9269；业务镜像仍190e452deae52f264474308458f83a41d5fe2d6e，不随运维HEAD升级。正式project zhixu-quote-trial-junto-c20261203，HTTPS仅100.125.216.46:18444；五服务healthy。
-- 北京时间12月4日23:51:59维护，23:52:47 T0；12月5日00:05:07入口可能写入，00:05:41 T1外部证书/登录/API通过。已有admission持久回执，禁止自动旧端恢复；故障优先修复Junto，反向完整迁移须另批。
-- 全新正式恢复147表/5序列/66 migration，全行/序列/catalog/ACL/checksum一致，8类引用失败0；643单/9报价/16附件。14 API、8页面入口及16附件下载SHA通过，外部HTTPS登录/401/13项读验收通过。不是完整浏览器像素或新业务写入验收；无合成数据/新migration。
-- 完整源配对manifest SHA7193eb2e005407554b83a9519d5941f76d6878aacdecba6897d58087b7fcf281；包209018880bytes/SHA78f5dec07d14aa26ec0c72c4b7cb2325df01edecb0561d61f64b71c6c7849ff2，源/本机/Junto相同；全新正式目标实际恢复已验证。目标配置补充包SHAe20fafff0bfc2f00b42bee6d66195ae86331dc94bfaaed329d74e23f2115c4db已异机核对，不是post-T1数据库备份。
-- 旧源五服务/LAN/helper均停/restart=no，5条cron HOLD，数据/卷/备份/fault完整保留。演练B的库和对象未覆盖，只关闭app/gateway入口。两端Worker停止，queued5/unknown0/running0，selected_source_invalid与cleanup=false保持；未请求/发布艾诺科。T2独立另批。
-- initgroups实际UID/GID1000/groups27,100,983,1000，Docker/schema/MinIO16预检通过；签名更新合法sequence2免密成功、坏签名拒绝、通用root/Docker及额外参数拒绝。Windows/Linux各103测试；只开了一次最终安装认证窗口。00:07:08临时sudo已撤销，operator/update两个入口均sudo -n拒绝；无需再认证或继续源端维护。验证器/公钥/审计root保留，私钥仅本机。
-- healthcheck.service失败已定位旧根分区使用率90%，没有改阈值/清理资产；数据分区空间充足。M5 24–48h观察及后续新业务写入完整备份/异机恢复未完成，不能标全部长期验收通过；M6旧资产继续保全。
+- 正式project zhixu-quote-trial-junto-c20261203，仅HTTPS 100.125.216.46:18444。五服务healthy/RestartCount0；旧五服务/LAN/helper冷停restart=no，旧sudo已撤销，不再认证。新旧不能双写，禁止简单回旧库；不覆盖B演练。
+- 新48h连续窗口从2026-12-05T05:17:23.473204Z开始，北京时间12月5日13:17:23；24h为12月6日13:17:23，48h为12月7日13:17:23。此前约13h只有点检/有限日志，不能倒填连续观察。Junto systemd weaveops-m5-observer-20261205.service；证据/data/weaveops-m5-20261205/observation。旧端普通jackson观察进程/home/jackson/weaveops-m5-20261205，不改旧服务/定时器。每分钟采样、每5分钟S3元数据；小时heartbeat junto-m5只报变化/故障/完成。分钟记录不等于分钟用户推送。
+- 05:08:58Z全147表/5seq与T0比较，仅4张认证表有变化，全部非认证业务/来源表未变；643单/9报价/16附件。05:31Z新窗口15样本全部PASS，TLS实证校验、16对象18,673,274bytes，全引用对应、multipart0；不把对象元数据当正文SHA或备份。两端Worker停止，queued5/unknown0/running0，46837完成/394失败/selected_source_invalid/cleanup=false保留。
+- 最新仍只有T0配对包SHA78f5dec07d14aa26ec0c72c4b7cb2325df01edecb0561d61f64b71c6c7849ff2。现有已验证工具要求App/Gateway维护；本轮已async请求预计3–5min、最长10min新维护批准，尚未收到答复。批准前不得停Junto/创建最终配对。新异机恢复依赖新完整包，不冒用T0或配置补充包作为post-T1备份。
+- 人工桌面/手机业务验收未完成；已请求安全测试记录/执行人，未授权真实写入不测试。六岗位隔离本阶段不适用。艾诺科只准备全量临时区差异追平方案，不采集/登录/发布、不启动Worker；当前tick心跳/全局故障仍存在，不冒称已实现订单完全隔离。
+- 本轮fetch成功：origin/main ab855176ee8721ed7e3e049a69850866b9be9269；origin任务分支be43fbdd8d4dc47d5127e35930c8075b29928969，起点领先14/落后0。尚未push新Phase；提交前扫描所有未交付blob并执行release-baseline守卫。首次检查因缺typescript/React未进断言；npm ci按lockfile恢复648依赖，待最终重跑结果。不得force/rebase/覆盖远端；失败单次转REMOTE PENDING。
 
-[详细执行记录](tasks/active/junto-stage-c-direct-20261204.md)、[前一摘要原字节](tasks/completed/2026-12-05-before-junto-formal-cutover-summary)。Production、DNS/Cloudflare、Issue174/PR176不动；不启动Worker，不启用cleanup，不回退/覆盖演练或旧数据库。Issue189保持Open等待用户最终确认。
+Production/DNS/Cloudflare/Issue174/PR176不动；旧资产全部保全，cleanup=false；Issue189保持Open。24h阶段报告，48h最终七项结果后暂停本heartbeat、只停止自己的观察进程。未达到时长/备份/人工门禁不得宣布长期全部通过。

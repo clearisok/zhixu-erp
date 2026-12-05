@@ -1,15 +1,13 @@
-# 当前：Junto正式Staging已成为唯一业务写入端
+# 当前：Junto唯一写入端，M5长期验收进行中
 
-2026-12-05；Refs [Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。按用户已批准的直接维护路线执行完成；阶段B未重做，演练数据未覆盖。工程main此前核实ab855176ee8721ed7e3e049a69850866b9be9269；业务固定190e452deae52f264474308458f83a41d5fe2d6e，运行应用镜像sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6。本地运维提交不等于升级业务应用。
+2026-12-05；Refs [Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。工程main本轮fetch仍ab855176ee8721ed7e3e049a69850866b9be9269；业务固定190e452deae52f264474308458f83a41d5fe2d6e、镜像sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6。正式project zhixu-quote-trial-junto-c20261203，仅[Tailscale HTTPS](https://100.125.216.46:18444)；五服务healthy/零重启。旧端五服务/LAN/helper冷停restart=no；B演练保留，不允许简单旧库回滚或双写。C恢复及验收历史完整保留，见[C记录](tasks/active/junto-stage-c-direct-20261204.md)。
 
-北京时间12月4日23:51:59进入维护，23:52:47确认T0本地冻结；12月5日00:05:07开放Junto正式Gateway，00:05:41外部HTTPS校验通过（T1），维护约13分43秒。[正式入口](https://100.125.216.46:18444)仅绑定Tailscale；证书/主机名、登录、未认证401、权限/用户管理及核心API实测PASS。正式五服务healthy；643单/9报价/16附件，147表/5序列/66迁移，全部行摘要/序列/ACL/约束/索引与源一致，8类引用闭包失败0。16附件全量下载大小/SHA通过；未执行migration、未创建0068、未插入合成业务数据。应用启动/登录只允许明确列出的认证元数据变化，业务/来源表与账号/权限不变量保持。
+M5连续采样窗口：北京时间12月5日13:17:23至12月7日13:17:23，12月6日同刻达到24h；此前点检不倒填连续覆盖。双端每分钟只读采样，正式端另核实PG/锁/事务/资源/IO/日志/TLS/Tailscale，每5分钟对象清单；小时heartbeat汇总，异常/缺口显式记录，不自动修复业务。05:31Z首15个样本全部PASS，不能提前宣布24–48h通过。
 
-两端Worker停止，5 queued/0 unknown/0 running，394历史失败及46837完成记录保留，selected_source_invalid不变、cleanup=false。统一业务角色60权限/0成员，jackson与staging.admin两个管理员保持active/admin。六岗位预设保留，岗位隔离/六账号登录本阶段不适用，不冒称测试通过。艾诺科未采集/发布，T2待独立批准，不将T0当上游最新状态。
+新实测643订单/9报价/16附件；147表/5序列与T0比较仅认证表变化，全部业务/来源表未变。两端Worker停止，queued5/unknown0/running0、complete46837/failed394、selected_source_invalid、cleanup=false均保持。用户/角色及实际人工桌面/手机验收仍按独立证据进行，不把C自动API检查冒充人工签收。六岗位隔离现阶段不适用，统一业务权限政策不变。
 
-最新T0完整配对209018880bytes已异机复制并核对SHA，在全新正式卷实际恢复验收通过；旧五服务、LAN及导出helper冷停/restart=no，5条相关cron保持HOLD、维护任务停止；旧库/卷/所有备份/fault及不完整失败产物完整保全。B演练数据库/对象保留，仅关闭app/gateway入口。恢复配置补充包也已异机校验；它不是T1之后的新数据库快照。
+仍只有T0完整配对SHA78f5dec07d14aa26ec0c72c4b7cb2325df01edecb0561d61f64b71c6c7849ff2；未冒称post-T1新备份。已验证现有工具需短暂维护App/Gateway，本轮已请求预计3–5分钟、最长10分钟批准；答复前不停Junto、不生成最终备份。新包须异机复制/全SHA与独立新卷恢复验证，不能覆盖正式库、演练或旧源。人工写入只用经批准安全记录，目前待用户指定。艾诺科追平只做方案，T2尚无，不调用上游。
 
-一次性签名operator安装、真实initgroups/Docker/schema/MinIO身份预检、签名正反例及sudo拒绝边界均PASS；Windows/Linux各103断言。迁移后00:07:08已撤销本任务operator和update的精确临时sudo授权，visudo PASS，两个sudo -n入口实测拒绝；root审计/旧代码代保留，私钥未上传。旧healthcheck.service exit1定位为根分区90%阈值（仍有约23.96GB，数据分区约893.95GB空闲），未清理资产或改阈值。
+本Phase起点ca3b9b53/clean；远端分支be43fbdd为祖先、起点领先14/落后0，本轮读取成功但新提交尚待守卫/扫描及精确推送核验。旧NETWORK_DEGRADED历史保留，不能因一次fetch成功保证后续网络。初次release检查缺依赖未进断言，按lockfile恢复依赖后重跑，结果见[M5记录](tasks/active/junto-m5-20261205.md)。
 
-后续：M5 24–48小时观察未完成，切换后新业务写入的下一份完整配对/异机恢复仍须持续落实，当前不得冒称已完成post-T1备份。艾诺科全量差异追平另批。新入口已可能写入，禁止简单回切旧库。Production/DNS/Cloudflare未修改，不恢复Worker/cleanup，不删除旧资产。NETWORK_DEGRADED仅本地运维提交，不重复push，不改Issue174/PR176，不关闭Issue189。
-
-证据：[C执行记录](tasks/active/junto-stage-c-direct-20261204.md)、[当前接力](AI_HANDOFF.md)、[此前摘要原字节](tasks/completed/2026-12-05-before-junto-formal-cutover-summary)。
+Production/DNS/Cloudflare不动；不升级镜像、不恢复Worker/cleanup、不删旧库/备份/fault、不改Issue174/PR176、不关闭Issue189。源端临时sudo已撤销；旧根分区90%风险未清理。恢复点、人工验收、完整观察时长仍待完成。[当前接力](AI_HANDOFF.md)、[M5前摘要原字节](tasks/completed/2026-12-05-before-junto-m5)。
