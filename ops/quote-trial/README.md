@@ -16,13 +16,17 @@ executor, adds the actual bound public-origin recovery probe and full inventory
 comparison, preserves current role/ACL recovery material, and excludes its own
 monitor's PG queries during separately approved maintenance. `check` is
 read-only; `backup` requires a fresh root-protected exact-policy approval receipt
-recorded only after explicit user approval. No such approval has been recorded
-at this checkpoint. File integrity, service recovery and certain cleanup must
+recorded only after explicit user approval. The initial unapproved checkpoint was superseded by the user's explicit
+ten-minute approval: one new complete pair finished at06:09:34Z after about97
+seconds, and the same services resumed. That single-use receipt cannot
+authorize another maintenance window. File integrity, service recovery and certain cleanup must
 all pass before a new pair is eligible for off-host copy; independent restore is
 a separate required gate. An uncertain timeout is failure, not a new restore point.
 
 The new48h sampling window begins2026-12-05T05:17:23.473204Z. No completed
-24–48h or post-cutover backup acceptance is claimed. Do not promote the
+24–48h acceptance is claimed. The new package SHA is
+`9660524d38acc06be9b5a65631abd315355fc2420bd137ad9aba5e28118347b0`;
+independent restore evidence is recorded in the live checkpoint. Do not promote the
 synthetic rehearsal, change the application image, resume sources or revert to
 the old database. Production/DNS/Cloudflare remain outside scope.
 

@@ -6,6 +6,7 @@ probe. A failed partial SQL restore is retained and cannot be overwritten.
 import argparse
 import datetime as dt
 import hashlib
+import ipaddress
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -19,6 +20,7 @@ PROJECT='zhixu-quote-trial-m5r-20261205'
 FORMAL='zhixu-quote-trial-junto-c20261203'
 ROOT=Path('/home/jackson/weaveops-m5-restore-20261205')
 ARCHIVE_SHA='9660524d38acc06be9b5a65631abd315355fc2420bd137ad9aba5e28118347b0'
+SUBNET='10.253.240.192/28'
 APP='sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6'
 PG='sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea'
 S3='sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20'
@@ -49,7 +51,7 @@ def isolate(rendered,root,policy):
     for name,v in value['volumes'].items():
         require(not v.get('external'),'external_volume_forbidden')
         v['name']=PROJECT+'_'+name
-    value['networks']={'default':{'name':PROJECT+'_default','internal':True}}
+    value['networks']={'default':{'name':PROJECT+'_default','internal':True,'enable_ipv6':False,'ipam':{'config':[{'subnet':SUBNET}]}}}
     expected={'app':APP,'gateway':APP,'objects-tls':APP,'database':PG,'objects':S3}
     for name,s in value['services'].items():
         require(not s.get('network_mode') and not s.get('privileged') and not s.get('container_name'),'unsafe_service_configuration')
@@ -89,6 +91,29 @@ def post_auth_snapshot(expected,after):
         else:require(n==v,'business_sequence_changed')
 
 
+def network_safe(row):
+    require(not row['HostConfig'].get('PortBindings'),'public_port_or_external_network')
+    expected=PROJECT+'_default';networks=set(row['NetworkSettings']['Networks'])
+    if row['Config']['Labels']['com.docker.compose.service']=='gateway' and not row['State']['Running']:
+        require(row['HostConfig']['NetworkMode']==expected and networks in (set(),{expected}),'unused_gateway_network_changed')
+    else:require(networks=={expected},'public_port_or_external_network')
+
+
+def allocation_safe(networks,routes):
+    candidate=ipaddress.ip_network(SUBNET)
+    for value in networks:
+        for config in value.get('IPAM',{}).get('Config',[]) or []:
+            if config.get('Subnet'):
+                existing=ipaddress.ip_network(config['Subnet'],strict=False)
+                require(existing.version!=4 or not candidate.overlaps(existing),'restore_subnet_overlaps_existing_network')
+    for row in routes:
+        destination=row.get('dst','default')
+        if destination=='default':continue
+        existing=ipaddress.ip_network(destination,strict=False)
+        if existing.version==4 and existing.prefixlen:
+            require(not candidate.overlaps(existing),'restore_subnet_overlaps_host_route')
+
+
 def save(name,value):
     path=ROOT/name;tmp=path.with_suffix('.next');tmp.write_text(json.dumps(value,indent=2));os.chmod(tmp,0o600);os.replace(tmp,path)
 
@@ -96,7 +121,10 @@ def save(name,value):
 def run(args,data=None,timeout=120,stdin=None):
     p=subprocess.run(args,input=data,stdin=stdin,capture_output=True,timeout=timeout)
     if p.returncode:
-        if ROOT.exists():save('last-command-failure.private.json',{'at':dt.datetime.now(dt.timezone.utc).isoformat(),'command':Path(args[0]).name,'exitCode':p.returncode})
+        if ROOT.exists():
+            stamp=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+            evidence=ROOT/('command-failure-'+stamp+'.private.log');evidence.write_bytes(p.stdout+b'\nSTDERR\n'+p.stderr);os.chmod(evidence,0o600)
+            save('last-command-failure.private.json',{'at':dt.datetime.now(dt.timezone.utc).isoformat(),'command':Path(args[0]).name,'exitCode':p.returncode,'evidence':evidence.name})
         raise RuntimeError('command_failed:'+Path(args[0]).name)
     return p.stdout
 
@@ -161,6 +189,15 @@ def main():
         run(['docker','run','--rm','--network','none','--user','0:0','--mount','type=volume,src='+PROJECT+'_objects,dst=/out','--entrypoint','node',APP,'-e',"const fs=require('fs');if(fs.readdirSync('/out').length)throw Error('nonempty');fs.chownSync('/out',1001,0);fs.chmodSync('/out',0o700)"])
         mark('SECRETS_READY')
     if before('DATABASE_STARTED'):
+        ids=run(['docker','network','ls','-q']).decode().split()
+        networks=json.loads(run(['docker','network','inspect',*ids]))
+        own=[n for n in networks if n['Name']==PROJECT+'_default']
+        if own:
+            require(len(own)==1 and own[0]['Internal'] and own[0]['Labels'].get('com.docker.compose.project')==PROJECT and [c.get('Subnet') for c in own[0]['IPAM']['Config']]==[SUBNET],'existing_restore_network_changed')
+        routes=json.loads(run(['ip','-j','route','show','table','all']))
+        own_bridge='br-'+own[0]['Id'][:12] if own else None
+        allocation_safe([n for n in networks if n not in own],[r for r in routes if r.get('dev')!=own_bridge])
+        save('network-allocation.private.json',{'subnet':SUBNET,'internal':True,'overlapCheck':'PASS','existingNetworksChanged':False,'daemonConfigurationChanged':False})
         run(compose+['up','-d','--wait','--pull','never','database']);mark('DATABASE_STARTED')
     if before('ROLES_READY'):
         require(json.loads(sql("SELECT json_build_object('tables',(SELECT count(*) FROM pg_tables WHERE schemaname='public'),'bootstrap',(SELECT rolname FROM pg_roles WHERE oid=10));"))=={'tables':0,'bootstrap':'postgres'},'new_empty_database_required')
@@ -188,9 +225,14 @@ def main():
         run(compose+['up','-d','--wait','--pull','never','objects','objects-tls'])
         run(compose+['run','--rm','--no-deps','-T','--pull','never','app','node','/trial/local-object-control.mjs','init','--execute'])
         objects=json.loads(run(compose+['run','--rm','--no-deps','-T','--pull','never','app','node','/trial/object-bundle.mjs','restore','--execute'],timeout=240))
-        require(objects['integrity']=='PASS' and objects['bundleReadOnly'] is True and objects['referencedObjects']==b['objects'],'object_restore_not_verified');save('objects-proof.private.json',objects);mark('OBJECTS_VERIFIED')
+        require(objects['integrity']=='PASS' and objects['bundleReadOnly'] is True and objects['referencedObjects']==b['objects'],'object_restore_not_verified')
+        inventory=json.loads(run(compose+['run','--rm','--no-deps','-T','--pull','never','app','node','--input-type=module','-'],b'const m5Deadline=setTimeout(()=>process.exit(124),25000);m5Deadline.unref();\n'+(recovery/'full-object-inventory.mjs').read_bytes(),45))
+        original=json.loads((bundle/'full-object-inventory.private.json').read_bytes())
+        def content_inventory(v):return [{k:x[k] for k in ('bucket','key','bytes','etag')} for x in v['objects']]
+        require(inventory['buckets']==original['buckets'] and content_inventory(inventory)==content_inventory(original) and inventory['allObjectsExactlyReferenced'] is True and inventory['multipart']==0 and inventory['versioning'] is False,'full_storage_inventory_mismatch')
+        objects['allBucketObjectKeysBytesEtagsExact']=True;save('objects-proof.private.json',objects);mark('OBJECTS_VERIFIED')
     if before('APP_VERIFIED'):
-        run(compose+['create','--no-deps','--pull','never','gateway'])
+        run(compose+['create','--no-recreate','--pull','never','gateway'])
         run(compose+['up','-d','--wait','--pull','never','app'])
         attachments=json.loads(sql("SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY id),'[]'::jsonb) FROM (SELECT DISTINCT ON(a.id) a.id::text,r.quote_id,r.revision_id,a.byte_size::text bytes,a.sha256 FROM quote_attachments a JOIN quote_revision_attachments r ON r.attachment_id=a.id WHERE a.lifecycle='available' ORDER BY a.id,r.revision_id) x;"));require(len(attachments)==b['objects'],'unlinked_attachment_requires_review')
         payload={'login':json.loads(Path(a.login_file).read_bytes()),'orders':expected['sales_orders']['count'],'attachments':attachments}
@@ -200,12 +242,11 @@ def main():
         auth=json.loads(sql("SELECT jsonb_build_object('users',(SELECT jsonb_agg(to_jsonb(u)-'last_login_at' ORDER BY id) FROM app_users u),'roles',(SELECT jsonb_agg(to_jsonb(r)-'updated_at' ORDER BY id) FROM app_roles r));"));require(auth==json.loads((ROOT/'auth-before.private.json').read_bytes()),'account_password_or_permissions_changed')
         controls=json.loads(sql("SELECT jsonb_build_object('cleanup',(SELECT count(*) FROM ainuoke_sync_controls WHERE storage_cleanup_enabled),'unknown',(SELECT count(*) FROM ainuoke_sync_jobs WHERE status='unknown'),'running',(SELECT count(*) FROM ainuoke_sync_jobs WHERE status='running'),'queued',(SELECT count(*) FROM ainuoke_sync_jobs WHERE status='queued'));"));require(controls=={'cleanup':0,'unknown':0,'running':0,'queued':5},'sync_or_cleanup_changed')
         ids=run(['docker','ps','-aq','--filter','label=com.docker.compose.project='+PROJECT]).decode().split();rows=json.loads(run(['docker','inspect',*ids]));require(len(rows)==5,'unexpected_isolated_service')
-        for row in rows:
-            require(not row['HostConfig'].get('PortBindings') and set(row['NetworkSettings']['Networks'])=={PROJECT+'_default'},'public_port_or_external_network')
+        for row in rows:network_safe(row)
         net=json.loads(run(['docker','network','inspect',PROJECT+'_default']))[0];require(net['Internal'] is True,'restore_network_not_internal')
         gateway=next(x for x in rows if x['Config']['Labels']['com.docker.compose.service']=='gateway');require(not gateway['State']['Running'],'gateway_must_stay_stopped')
         save('api-proof.private.json',probe);mark('APP_VERIFIED')
-    result={'state':'OTHER_HOST_PAIRED_RESTORE_VERIFIED','at':dt.datetime.now(dt.timezone.utc).isoformat(),'project':PROJECT,'archiveSha256':ARCHIVE_SHA,'pairedManifestSha256':meta['pairedManifestSha256'],'tables':147,'sequences':5,'migrationChecksums':66,'objects':b['objects'],'allRowsExactBeforeStartup':True,'businessRowsExactAfterReads':True,'aclAndCatalogExact':True,'apiAndAuthenticatedDownloads':True,'publicPorts':0,'networkInternal':True,'workerStarted':False,'cleanup':False,'upstreamRequests':0,'businessWrites':0,'authenticationWrites':'isolated login/session only','oldSourceTouched':False}
+    result={'state':'OTHER_HOST_PAIRED_RESTORE_VERIFIED','at':dt.datetime.now(dt.timezone.utc).isoformat(),'project':PROJECT,'archiveSha256':ARCHIVE_SHA,'pairedManifestSha256':meta['pairedManifestSha256'],'tables':147,'sequences':5,'migrationChecksums':66,'objects':b['objects'],'allRowsExactBeforeStartup':True,'businessRowsExactAfterReads':True,'aclAndCatalogExact':True,'apiAndAuthenticatedDownloads':True,'publicPorts':0,'networkInternal':True,'workerStarted':False,'cleanup':False,'upstreamRequests':0,'formalBusinessWrites':0,'newBusinessMutationTests':0,'isolatedRestoreDDLAndCopy':True,'authenticationWrites':'isolated login/session only','oldSourceProjectTouched':False}
     save('restore-result.private.json',result);print(json.dumps(result))
 
 
