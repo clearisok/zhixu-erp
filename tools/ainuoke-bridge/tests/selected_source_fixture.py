@@ -45,7 +45,8 @@ class FakeSelectedTransport:
                          "CYNum": 118, "cydh": f"SYN-SHIP-{i}-{j}", "cyrq": "2026-10-03",
                          "OutStoreNum": 118, "ckdh": f"SYN-OUT-{i}-{j}", "ckrq": "2026-10-04"}
                         for j in range(total)]
-        rows = rows[(page-1)*50:page*50]
+        size = body['sqlCdtn']['pageSize']
+        rows = rows[(page-1)*size:page*size]
         payload = {"reObj": {"isOk": True}, "dataList": json.dumps({"rows": rows}, ensure_ascii=False),
                    "dataCount": total, "pageIndex": 0, "pageSize": 0}
         if self.mutate:

@@ -1,4 +1,4 @@
-import {AINUOKE_PAGE_SIZE} from "../../ainuoke-api/model/ainuoke-pagination.js";
+import {AINUOKE_PAGE_SIZE} from "../../ainuoke-api/model/ainuoke-pagination.ts";
 import type { AinuokeDetailReportKey, AinuokeReportQuery, AinuokeReportSnapshot } from "../../ainuoke-api/model/ainuoke-api.ts";
 import type { BasicSettingsState } from "../../basic-settings/model/basic-settings.ts";
 import type { OperationLog, OperationLogActor, OperationLogDraft } from "../../operation-logs/model/operation-log.ts";

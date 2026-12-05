@@ -1,5 +1,5 @@
 "use client";
-import {AINUOKE_PAGE_SIZE} from "../model/ainuoke-pagination.js";
+import {AINUOKE_PAGE_SIZE} from "../model/ainuoke-pagination.ts";
 
 import { useEffect, useState } from "react";
 import { AlertBanner, AppShell, Button, Card, PageContainer, PageHeader, StatusTag, Toast } from "@/components/foundation";

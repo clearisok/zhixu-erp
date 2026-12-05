@@ -73,14 +73,15 @@ test("6087050 repeated upstream id 使用两个不同 source identity", () => {
   assert.equal(source.metadata.sourceIdentityCollisions, 0);
 });
 
-test("相同 source row 重叠分页只去重，不制造 identity collision", () => {
+test("相同内容保留出现次数，局部 trace occurrence 不是业务ID", () => {
   const pages = fixture();
   pages[1].rows.push(structuredClone(pages[0].rows[0]));
   pages[1].total = 4;
   pages[0].total = 4;
   const source = adaptAinuokeMaterialApiSnapshots(pages);
-  assert.equal(source.rows.length, 3);
-  assert.equal(source.metadata.duplicateSourceRowsPrevented, 1);
+  assert.equal(source.rows.length, 4);
+  assert.equal(source.metadata.duplicateSourceRowsPrevented, 0);
+  assert.equal(new Set(source.rows.map(r=>r.trace.sourceRowIdentity)).size,4);
   assert.equal(source.metadata.sourceIdentityCollisions, 0);
 });
 

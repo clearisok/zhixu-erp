@@ -1,4 +1,4 @@
-# 艾诺科可靠性修复：阶段1
+# 艾诺科可靠性修复：阶段2开发中
 
 2026-12-06；本次成功fetch的main基线 **ab855176ee8721ed7e3e049a69850866b9be9269**，branch `fix/ainuoke-sync-reliability`，起点clean detached。Refs [Issue193](https://github.com/clearisok/zhixu-erp/issues/193)。
 
@@ -11,3 +11,6 @@
 [旧main摘要逐字保全](tasks/completed/2026-12-06-before-ainuoke-reliability)。原#189部署工作及#192性能工作不由本任务改写。
 
 阶段1内容已提交/安全push：`d2ac5328a8afe47f9b20d83ba09ff562269ede93`，远端精确核实。当前只补冻结文档前向版本；后续继续阶段2，最终Gate/PR尚未完成。
+
+
+阶段2检查点见任务末尾和[可靠性协议](features/AINUOKE_SYNC_RELIABILITY.md)。新增v2读取/独立校验/Worker隔离、0068受控证据及隔离重放、只读审计/导出。Python229、Node17、新v2+合成PG5通过；旧catalogue测试夹具仍待迁移，全量根回归尚未完成。不得部署；继续手动/历史入口、诊断失败/重试等测试及最终交付。无新真实艾诺科请求、无Junto修改。

@@ -4,7 +4,7 @@ import type {CaptureFailure,CaptureFailureScope} from '../../features/ainuoke-ap
 
 const sourceCodes=new Set(['invalid_credential','auth_expired','source_account_mismatch','source_scope_mismatch',
  'selected_source_scope_mismatch','selected_source_query_refused','selected_source_row_scope_mismatch',
- 'catalog_identity_changed','catalog_identity_or_scope_changed','source_secret_field','selected_source_secret_reflection']);
+ 'source_auth_evidence_conflict','catalog_identity_changed','catalog_identity_or_scope_changed','catalog_identity_ambiguous','source_tls_untrusted','source_secret_field','selected_source_secret_reflection']);
 export const sourceWideFailure=(code:string)=>sourceCodes.has(code);
 const safeType=(value:unknown)=>typeof value==='string'&&/^[A-Za-z_][A-Za-z0-9_.]{0,95}$/.test(value)?value:'UnknownError';
 export function redactFailureValue(value:unknown,secrets:readonly string[]=[],depth=0):unknown{

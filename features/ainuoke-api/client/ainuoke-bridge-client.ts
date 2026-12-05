@@ -1,4 +1,4 @@
-import {AINUOKE_PAGE_SIZE} from "../model/ainuoke-pagination.js";
+import {AINUOKE_PAGE_SIZE} from "../model/ainuoke-pagination.ts";
 import type {
   AinuokeAccountView,
   AinuokeDetailReportKey,

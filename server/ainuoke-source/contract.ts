@@ -101,6 +101,6 @@ export async function validateBundle(input: unknown, targets: VisibleMaterialOrd
         return { bundle, rows, contentHash: hash(bundle), capturedAt: new Date(now).toISOString() };
     }
     catch (error) {
-        throw error instanceof SourceError ? error : new SourceError("source_invalid");
+        throw error instanceof SourceError ? error : new SourceError("source_invalid",undefined,{cause:error});
     }
 }

@@ -1,3 +1,4 @@
+import {captureFailure} from './capture-failure.js';
 import {withSyncAudit,auditPublished,commitWithSyncAudit,pinSyncCall,currentSyncAudit} from './sync-audit.js';
 import {effectiveSyncDeliverySql} from './sync-dates.js';
 import { DEFAULT_SYNC_POLICY, syncSchedule, syncScheduleLabel } from './sync-schedule.js';
@@ -51,7 +52,7 @@ function onlyCatalogBusinessChanged(b:AdditionDiscoveryBundle):boolean {
  }
  return changed;
 }
-export async function previewCatalog(input:unknown,now=Date.now()) {
+export async function previewCatalog(input:unknown,now=Date.now(),policy?:{reliable:boolean}) {
  inspect(input);
  if(!input||typeof input!=='object'||Buffer.byteLength(JSON.stringify(input))>32*1024*1024)throw new SourceError('catalog_invalid');
  const b=structuredClone(input) as AdditionDiscoveryBundle;
@@ -61,6 +62,15 @@ export async function previewCatalog(input:unknown,now=Date.now()) {
  if(before.total>1400||after.total>1400)throw new SourceError('catalog_row_limit_exceeded');
  if(before.snapshotHash!==after.snapshotHash||discoveryContentHash(b.discoveryBefore)!==discoveryContentHash(b.discoveryAfter)){
   const change=catalogChangeEvidence(b);
+  const identityFields=new Set(['id','BillNo','InsideOrderNo','PermissionScope','TenantID','tenantId']);
+  const byBill=new Map(b.discoveryAfter.flatMap(p=>p.rows).map(r=>[r.values.BillNo,r.values.id]));
+  const rebound=b.discoveryBefore.flatMap(p=>p.rows).some(r=>byBill.has(r.values.BillNo)&&byBill.get(r.values.BillNo)!==r.values.id);
+  const sourceUnsafe=change.diagnostic.scopeChanged||change.diagnostic.identityChanges>0||rebound||change.diagnostic.changedFields.some(k=>identityFields.has(k));
+  if(policy?.reliable&&!sourceUnsafe){
+   const code=change.additionsOnly?'catalog_additions_observed':'catalog_business_content_changed';
+   const error=new CatalogConsistencyError(code,change.diagnostic,change.differences);
+   throw new SourceError(code,captureFailure(error,{scope:'BATCH',ruleId:'DIRECTORY.CONCURRENT_BUSINESS_CHANGE',retryable:true,actual:change.diagnostic,expected:'stable complete directory pair'}),{cause:error});
+  }
   throw new CatalogConsistencyError(change.additionsOnly?'catalog_additions_observed':onlyCatalogBusinessChanged(b)?'catalog_business_content_changed':change.nonIdentityOnly?'catalog_non_identity_content_changed':'catalog_identity_or_scope_changed',change.diagnostic,change.differences);
  }
  const raw=new Map(b.discoveryAfter.flatMap(p=>p.rows).map(r=>[String(r.values.id).trim(),r.values]));

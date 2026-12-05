@@ -1,3 +1,4 @@
+import {captureFailure} from './capture-failure.js';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {randomUUID} from 'node:crypto';
 import type {Pool,PoolClient} from 'pg';
@@ -32,6 +33,7 @@ export function pinSyncCall<T extends unknown[]>(args:T):T{
 }
 const safeCode=(e:unknown)=>e&&typeof e==='object'&&'code' in e&&typeof e.code==='string'&&/^[a-z0-9_]{1,100}$/.test(e.code)?e.code:'sync_result_unknown';
 const safeRequest=(d:RequestDiagnostic)=>({kind:d.kind,reportId:d.reportId,page:d.page,elapsedMs:d.elapsedMs,outcome:d.outcome,httpStatus:d.httpStatus,
+ ...(d.pageSize!==undefined?{pageSize:d.pageSize}:{}),
  ...(d.startedAt?{startedAt:d.startedAt}:{}),...(d.finishedAt?{finishedAt:d.finishedAt}:{}),
  ...(d.responseIsOk!==undefined?{responseIsOk:d.responseIsOk}:{}),...(d.receivedRows!==undefined?{receivedRows:d.receivedRows}:{}),
  ...(d.loginEvidence?{authenticationHint:d.loginEvidence.serverHint}:{}),
@@ -282,7 +284,12 @@ export async function auditPublished(db:DB,sourceKey:string,publication:string|s
 export async function commitWithSyncAudit(client:PoolClient){
  const ctx=context.getStore();
  const xid=ctx?(await client.query('SELECT txid_current()::text AS id')).rows[0].id:null;
- await client.query('COMMIT');
+ try{await client.query('COMMIT');}catch(cause){
+  const sqlState=cause&&typeof cause==='object'&&'code'in cause?String(cause.code):'';
+  if(/^[0-9A-Z]{5}$/.test(sqlState)&&!sqlState.startsWith('08'))throw cause;
+  const fault=captureFailure(cause,{scope:'SOURCE',ruleId:'PUBLICATION.COMMIT_ACK',code:'sync_result_unknown',retryable:false});
+  throw new SourceError('sync_result_unknown',fault,{cause});
+ }
  if(ctx)await client.query(`UPDATE ainuoke_sync_audit_tables SET status='success',write_completed_at=clock_timestamp()
   WHERE batch_id=$1 AND transaction_id=$2 AND status='write_pending'`,[ctx.id,xid]).catch(()=>undefined);
 }

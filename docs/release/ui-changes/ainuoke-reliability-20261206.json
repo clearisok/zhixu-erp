@@ -6,7 +6,11 @@
     "features/ainuoke-api/components/ainuoke-account-settings-page.tsx",
     "features/ainuoke-sync/service/ainuoke-unified-sync.ts",
     "features/ainuoke-api/model/ainuoke-pagination.ts",
-    "features/ainuoke-api/model/ainuoke-capture-failure.ts"
+    "features/ainuoke-api/model/ainuoke-capture-failure.ts",
+    "features/style-progress/source/ainuoke-it-material-adapter.ts",
+    "features/style-progress/source/ainuoke-material-api-adapter.ts",
+    "features/style-progress/service/ainuoke-material-api-commit.ts",
+    "features/ainuoke-material-progress/projection.ts"
   ],
   "pages": [
     "material",

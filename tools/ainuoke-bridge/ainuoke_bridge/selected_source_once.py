@@ -112,6 +112,8 @@ class BudgetClient:
         self.login_called = False
         self.credentials = None
         self.page_size = page_size
+        self.last_page = None
+        self.received_rows = 0
 
     def login(self, username, password):
         # The common collector cannot start an unbounded second login. The
@@ -162,8 +164,15 @@ class BudgetClient:
             self.secrets.update((session.jwt_token, session.session_id))
             self.transport.renewals = 1
             result = self.sdk.read_report(definition, jwt_token=session.jwt_token, page=page, page_size=page_size, query_context=query_context)
+        except UpstreamSchemaError as error:
+            evidence = getattr(error, 'business_evidence', None)
+            if isinstance(evidence, dict) and isinstance(evidence.get('rows'), list):
+                self.received_rows += len(evidence['rows'])
+            raise
         # The enclosing collector retains its original session object. Use the
         # owner's current token for subsequent pages after a bounded renewal.
+        self.last_page = result
+        self.received_rows += len(result.rows)
         if result.total > (self.directory_row_limit if report == "6086103" else LIMITS["rowsPerReport"]):
             raise Refused("selected_source_row_limit")
         if report == "6087051":

@@ -15,6 +15,9 @@ def main():
             if len(line) > 32*1024*1024 or not line.endswith(b'\n'):
                 raise ValueError('invalid_input')
             data = json.loads(line)
+            policy = data.pop('capturePolicy', None)
+            if policy not in (None, 'integrity-v2'):
+                raise ValueError('invalid_capture_policy')
             progress = data.pop('catalogProgress', False)
             audit_progress = data.pop('auditProgress', False)
             targets = data.pop('recapturePages', [])
@@ -49,7 +52,14 @@ def main():
                 reject_secret_values(page, [data['password'], owner.session.jwt_token] if owner.session else [data['password']])
                 sys.stdout.write(json.dumps({'schemaVersion':'ainuoke-recapture-page.v1','page':page}, ensure_ascii=False)+'\n')
                 sys.stdout.flush()
-            capture = collect_selected(data, diagnostics=events, session_owner=owner,
+            if policy == 'integrity-v2':
+                from .reliable_capture import collect_reliable
+                collect = collect_reliable
+                if resume or targets:
+                    raise ValueError('checkpoint_pagination_policy_changed')
+            else:
+                collect = collect_selected
+            capture = collect(data, diagnostics=events, session_owner=owner,
                                        catalog_progress=page_saved if progress else None, catalog_resume=resume,
                                        request_progress=request_saved if audit_progress else None,
                                        recapture_pages=targets, recapture_progress=recapture_saved if targets else None)

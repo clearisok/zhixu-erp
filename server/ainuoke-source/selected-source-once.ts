@@ -195,7 +195,7 @@ export async function validateSelectedSourceOnce(input:unknown,config:CollectorC
     return {result:'complete' as const,mode:checked.request.mode,metrics,bundle:validated.bundle,validated};
   } catch(error) {
     if(error instanceof CatalogConsistencyError)throw new CatalogConsistencyError(error.code,error.catalogChange,error.differences,targetedEvidence);
-    throw error instanceof SourceError?error:new SourceError('selected_source_invalid');
+    throw error instanceof SourceError?error:new SourceError('selected_source_invalid',undefined,{cause:error});
   }
 }
 

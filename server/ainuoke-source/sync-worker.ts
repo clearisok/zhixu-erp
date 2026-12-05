@@ -1,3 +1,6 @@
+import {captureFailure,sourceWideFailure} from './capture-failure.js';
+import {retainCaptureProtocol,recordJobFailure} from './failure-evidence.js';
+import type {CaptureFailure} from '../../features/ainuoke-api/model/ainuoke-capture-failure.js';
 import {syncTier} from './sync-schedule.js';
 import {withSyncAudit,auditAcquired,auditCaptureFailure,auditPublished,auditPublicationFailure,commitWithSyncAudit,auditRequestHandler,auditMetrics} from './sync-audit.js';
 import { randomUUID } from 'node:crypto';
@@ -21,7 +24,7 @@ import { saveCatalogEvidence } from './catalog-evidence.js';
 import { saveSharedPages, supportsSharedContent, businessDigest,type PackedPages } from './shared-content.js';
 import {saveManualColorEvidence} from './manual-source-evidence.js';
 import {CatalogConsistencyError,type CatalogChangeDiagnostic} from './catalog-consistency.js';
-import {retainCatalogDifferences,recapturePagesFor,loadRecapturePages,recapturePageHandler,appendCatalogDiagnostic} from './catalog-diagnostics.js';
+import {retainCatalogDifferences,recapturePagesFor,recapturePageHandler,appendCatalogDiagnostic} from './catalog-diagnostics.js';
 import { CatalogDiagnosticValidationError, collectCatalogDiagnostic, validateCatalogDiagnostic, diagnosticSummary, finishCaptureAttempt, retryDelayMs, retryableCapture, type RequestDiagnostic } from './sync-diagnostics.js';
 
 type Identity = Pick<TrustedIdentity,'internalUserId'|'userId'>;
@@ -126,7 +129,7 @@ async function publishContract(pool:Pool,identity:Identity,config:CollectorConfi
     await commitWithSyncAudit(c);return result;
   }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
 }
-async function failJob(pool:Pool,job:SyncJob,code:string,unknown=false,options:{diagnostics?:RequestDiagnostic[]|null;catalogChange?:CatalogChangeDiagnostic;recapturePages?:number[];diagnosticsPersisted?:boolean;retry?:boolean;pauseCapture?:boolean;now?:number}={}) {
+async function failJob(pool:Pool,job:SyncJob,code:string,unknown=false,options:{diagnostics?:RequestDiagnostic[]|null;catalogChange?:CatalogChangeDiagnostic;recapturePages?:number[];diagnosticsPersisted?:boolean;retry?:boolean;pauseCapture?:boolean;fault?:CaptureFailure;now?:number}={}) {
   const c=await pool.connect();try {
     await c.query('BEGIN');
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['ainuoke-sync-queue:'+job.source_key]);
@@ -135,10 +138,12 @@ async function failJob(pool:Pool,job:SyncJob,code:string,unknown=false,options:{
     // job and its business publications share one transaction.
     const state=(await c.query('SELECT status,result FROM ainuoke_sync_jobs WHERE id=$1 FOR UPDATE',[job.id])).rows[0];
     if(state?.status==='complete'){await c.query('COMMIT');return state;}
-    const failure={code,...(options.catalogChange?{catalogChange:options.catalogChange}:{}),
+    const fault=options.fault??captureFailure(new SourceError(code),{scope:unknown?'SOURCE':'CONTRACT',ruleId:unknown?'PUBLICATION.COMMIT_UNKNOWN':'CONTRACT.FAILURE',contract:job.sales_contract_no});
+    const failure={code,failure:fault,...(options.catalogChange?{catalogChange:options.catalogChange}:{}),
      ...(options.recapturePages?.length?{recapturePages:options.recapturePages}:{}),
      ...(options.diagnosticsPersisted!==undefined?{diagnosticsPersisted:options.diagnosticsPersisted}:{})};
     await c.query("UPDATE ainuoke_sync_jobs SET status=$2,finished_at=now(),result=$3::jsonb WHERE id=$1 AND status='running'",[job.id,unknown?'unknown':'failed',JSON.stringify(failure)]);
+    await recordJobFailure(c,job,fault,unknown||!!options.pauseCapture);
     const now=options.now??Date.now(),transport=diagnosticSummary(options.diagnostics??null);
     const summary=options.catalogChange?{...(transport??{}),catalogChange:options.catalogChange}:transport;
     await c.query(`INSERT INTO ainuoke_contract_sync_state(source_key,source_id,last_error_code,last_attempt_at,last_diagnostic) VALUES($1,$2,$3,$4,$5::jsonb)
@@ -146,7 +151,7 @@ async function failJob(pool:Pool,job:SyncJob,code:string,unknown=false,options:{
     const targets=(await boundOrders(c)).filter(o=>o.salesContractNo===job.sales_contract_no);
     for(const target of targets)await c.query(`INSERT INTO ainuoke_material_order_heads(source_key,sales_order_id,last_error_code) VALUES($1,$2,$3)
       ON CONFLICT(source_key,sales_order_id) DO UPDATE SET last_error_code=excluded.last_error_code,last_attempt_at=now()`,[job.source_key,target.id,code]);
-    if(unknown||options.pauseCapture||['invalid_credential','auth_expired','source_account_mismatch'].includes(code))await c.query('UPDATE ainuoke_sync_controls SET paused_reason=$2 WHERE source_key=$1',[job.source_key,code]);
+    if(unknown||options.pauseCapture||sourceWideFailure(code))await c.query('UPDATE ainuoke_sync_controls SET paused_reason=$2 WHERE source_key=$1',[job.source_key,code]);
     let retry:null|{jobId:string;at:string;attempt:number}=null;
     const delay=retryDelayMs(job.attempt_number);
     if(!unknown&&options.retry&&delay!==null){
@@ -156,6 +161,7 @@ async function failJob(pool:Pool,job:SyncJob,code:string,unknown=false,options:{
         [child,job.source_key,job.source_id,job.sales_contract_no,job.kind,job.requested_by,job.id,job.root_job_id??job.id,job.attempt_number+1,at,new Date(now)]);
       if(inserted.rowCount)retry={jobId:child,at:at.toISOString(),attempt:job.attempt_number+1};
     }
+    if(!retry&&!unknown&&fault.scope!=='SOURCE')await c.query('UPDATE ainuoke_contract_sync_state SET quarantined_job_id=$3 WHERE source_key=$1 AND source_id=$2',[job.source_key,job.source_id,job.id]);
     await c.query('COMMIT');return {status:unknown?'unknown':'failed',result:failure,retry};
   }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
 }
@@ -216,16 +222,19 @@ export async function runSyncTick(pool:Pool,identity:Identity,raw:CollectorConfi
       VALUES($1,$2,$3,$4,'catalog-contracts',$5::uuid[],'running',$6)`,[attemptId,config.sourceKey,accountFingerprint(config),identity.internalUserId,jobs.map(j=>j.id),new Date(startedAt)]);
     await pool.query('UPDATE ainuoke_sync_jobs SET capture_attempt_id=$2 WHERE id=ANY($1::uuid[]) AND status=\'running\'',[jobs.map(j=>j.id),attemptId]);
     let captured:Captured;
-    let diagnostics:RequestDiagnostic[]|null=null,metrics:unknown=null;
+    let diagnostics:RequestDiagnostic[]|null=null,metrics:unknown=null,rawCapture:unknown;
+    let evidenceSaved=false;
     const retryCount=Math.max(...jobs.map(j=>j.attempt_number-1));
     let recapturePages:number[]=[];
-    const captureOptions:CatalogCollectionOptions={onRequest:auditRequestHandler(pool),onRecapturePage:recapturePageHandler(pool,retryCount,now)};
+    const captureOptions:CatalogCollectionOptions={capturePolicy:'integrity-v2',onRequest:auditRequestHandler(pool),onRecapturePage:recapturePageHandler(pool,retryCount,now)};
     try {
-      recapturePages=await loadRecapturePages(pool,config.sourceKey,accountFingerprint(config),jobs.flatMap(j=>j.retry_of?[j.retry_of]:[]));
+      // v1 page indexes are evidence only; a v2 retry always restarts whole reports.
+      recapturePages=[];
       captureOptions.recapturePages=recapturePages;
       let response;
       if(options.collect){
         const raw=await options.collect(config,request,captureOptions);
+        rawCapture=raw;
         if(raw&&typeof raw==='object'&&'schemaVersion' in raw&&['ainuoke-request-diagnostics.v1','ainuoke-session-diagnostics.v1'].includes(String(raw.schemaVersion))){
           const checked=await validateCatalogDiagnostic(raw,config,request,now(),[],recapturePages);response=checked.capture;diagnostics=checked.diagnostics;
         }else response=await validateSelectedSourceOnce(raw,config,request,now(),false,[],recapturePages);
@@ -233,10 +242,12 @@ export async function runSyncTick(pool:Pool,identity:Identity,raw:CollectorConfi
          const payload=raw&&typeof raw==='object'&&'capture' in raw?raw.capture:raw;
          for(const p of (payload as {recapture?:unknown[]}).recapture??[])await captureOptions.onRecapturePage!(p);
         }
-      }else {const checked=await collectCatalogDiagnostic(config,request,now(),captureOptions);response=checked.capture;diagnostics=checked.diagnostics;}
-      metrics=response.metrics;await auditMetrics(pool,metrics);
+      }else {const checked=await collectCatalogDiagnostic(config,request,now(),{...captureOptions,onCapture:async raw=>{rawCapture=raw;}});response=checked.capture;diagnostics=checked.diagnostics;}
       if(response.result!=='complete')throw new SourceError(response.code);
+      if(!('integrity' in response)||response.integrity!==true)throw new SourceError('capture_integrity_unproven');
+      metrics=response.metrics;await auditMetrics(pool,metrics);
       if(response.mode!=='catalog-contracts')throw new SourceError('selected_source_invalid');captured=response;
+      await retainCaptureProtocol(pool,attemptId,config,rawCapture,Object.values(captured.contracts).some(c=>'code'in c));evidenceSaved=true;
       // These writes precede every business transaction. Failure here is known
       // not submitted, never an unknown publication or an orphan running job.
       if(recapturePages.length)await appendCatalogDiagnostic(pool,'decision',retryCount,'full_stable_capture_validated',{
@@ -248,6 +259,7 @@ export async function runSyncTick(pool:Pool,identity:Identity,raw:CollectorConfi
       }
       await finishCaptureAttempt(pool,attemptId,null,diagnostics,metrics,now());
     }catch(e){
+      if(rawCapture&&!evidenceSaved){try{await retainCaptureProtocol(pool,attemptId,config,rawCapture,true);evidenceSaved=true;}catch(cause){e=cause;}}
       if(e instanceof CatalogDiagnosticValidationError)diagnostics=e.diagnostics;
       const change=e instanceof CatalogDiagnosticValidationError||e instanceof CatalogConsistencyError?e:undefined;
       const mutable=e instanceof SourceError&&e.code==='catalog_business_content_changed';
@@ -257,19 +269,21 @@ export async function runSyncTick(pool:Pool,identity:Identity,raw:CollectorConfi
       await auditCaptureFailure(pool,code,diagnostics);
       await finishCaptureAttempt(pool,attemptId,code,diagnostics,metrics,now());
       const results=[];
-      const retry=diagnosticsPersisted!==false&&retryableCapture(code,diagnostics);
+      const fault=captureFailure(e,{scope:'BATCH',ruleId:'CAPTURE.VALIDATION',retryable:retryableCapture(code,diagnostics)},[config.password,config.username]);
+      const retry=diagnosticsPersisted!==false&&fault.retryable;
+      const pause=fault.scope==='SOURCE'||diagnosticsPersisted===false||['sync_audit_progress_failed','catalog_diagnostic_write_failed','failure_evidence_write_failed'].includes(code);
       // Refusing a retry child is insufficient: the next tick could claim a new
       // contract or a new scheduled slot. Unsafe captures require explicit recovery.
       for(const job of jobs)results.push({id:job.id,...await failJob(pool,job,code,false,{diagnostics,retry,
-        catalogChange:change?.catalogChange,recapturePages:change?recapturePagesFor(change.differences):undefined,diagnosticsPersisted,pauseCapture:!retry,now:now()})});
+        catalogChange:change?.catalogChange,recapturePages:change?recapturePagesFor(change.differences):undefined,diagnosticsPersisted,pauseCapture:pause,fault,now:now()})});
       return {status:'failed' as const,retryScheduled:results.some(r=>r.retry),jobs:results};
     }
     const results=[];
     for(const job of jobs) {
       const single=captured.contracts[job.sales_contract_no];
-      if(!single||'code' in single){await auditPublicationFailure(pool,job.sales_contract_no,single?.code??'source_contract_missing');results.push({id:job.id,...await failJob(pool,job,single?.code??'source_contract_missing')});continue;}
+      if(!single||'code' in single){const fault=single&&'failure'in single?single.failure as CaptureFailure:undefined;await auditPublicationFailure(pool,job.sales_contract_no,single?.code??'source_contract_missing');results.push({id:job.id,...await failJob(pool,job,single?.code??'source_contract_missing',false,{fault,retry:fault?.retryable,now:now()})});continue;}
       try{results.push({id:job.id,status:'complete',result:await publishContract(pool,identity,config,job,{...single,directory:captured.directory},now(),options.adoptNewOrders)});}
-      catch(e){const code=e instanceof SourceError||e instanceof HttpError?e.code:'sync_publish_failed';await auditPublicationFailure(pool,job.sales_contract_no,code);const result=await failJob(pool,job,code,!(e instanceof SourceError)&&!(e instanceof HttpError));results.push({id:job.id,...result});}
+      catch(e){const code=e instanceof SourceError||e instanceof HttpError?e.code:'sync_publish_failed';await auditPublicationFailure(pool,job.sales_contract_no,code);const fault=captureFailure(e,{scope:'CONTRACT',ruleId:'PUBLICATION.TRANSACTION',contract:job.sales_contract_no},[config.password,config.username]);const result=await failJob(pool,job,code,fault.ruleId==='PUBLICATION.COMMIT_ACK',{fault,pauseCapture:fault.scope==='SOURCE'});results.push({id:job.id,...result});}
     }
     return {status:'processed' as const,jobs:results};
     });

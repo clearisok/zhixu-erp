@@ -18,11 +18,12 @@ import {runSyncTick} from '../ainuoke-source/sync-worker.js';
 import {validateSelectedSourceOnce} from '../ainuoke-source/selected-source-once.js';
 import {accountFingerprint} from '../ainuoke-source/collector.js';
 import {createPersistedMaterialPorts} from '../ainuoke-source/reader.js';
-import {selectedConfig,selectedContracts,selectedWorkerFixture} from './selected-source-fixture.js';
+import {selectedConfig,selectedContracts,selectedWorkerFixture,reliableWorkerFixture} from './selected-source-fixture.js';
 
 /** Synthetic SDK transport and owned tmpfs DB only. No credential/env discovery. */
 export async function startCatalogFixture(staticDirectory=resolve('dist/client'),options:{contracts?:string[];workerFixture?:typeof selectedWorkerFixture;beforeBind?:(pool:pg.Pool)=>Promise<void>}={}){
- const contracts=options.contracts??selectedContracts,workerFixture=options.workerFixture??selectedWorkerFixture;
+ const contracts=options.contracts??selectedContracts;
+ const workerFixture:typeof selectedWorkerFixture=options.workerFixture??((mode,mutation='',selection=selectedContracts,total=Math.max(3,contracts.length),materialReport,recapturePages)=>mode==='catalog-contracts'||mode==='catalog-discovery'?reliableWorkerFixture(mode,mutation,selection,total,materialReport):selectedWorkerFixture(mode,mutation,selection,total,materialReport,recapturePages));
  const db=await startDisposablePostgres(),pool=new pg.Pool({connectionString:await db.createDatabase('catalogue_ui')});
  const server=createServer(),origins:string[]=[],errors:unknown[]=[];
  const close=async()=>{server.closeAllConnections();if(server.listening)await new Promise<void>(r=>server.close(()=>r()));await pool.end();await db.stop();};

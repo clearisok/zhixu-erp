@@ -31,3 +31,22 @@ with patch('ainuoke_bridge.selected_source_once.ProtectedTransport', return_valu
   assert.ok(child.status===0||child.status===1,child.error?.message??child.stderr);
   return JSON.parse(child.stdout);
 }
+
+/** Modern protocol fixture: real SDK/reader, synthetic HTTP only. */
+export function reliableWorkerFixture(mode:'catalog-discovery'|'catalog-contracts',mutation='',contracts=selectedContracts,total=Math.max(3,contracts.length),materialReport?:'6087051'):unknown {
+ const script=`
+import sys,json
+sys.path.insert(0,'tests')
+from selected_source_fixture import FakeSelectedTransport, mutate_rows
+from ainuoke_bridge.reliable_capture import collect_reliable
+def change(report,page,payload):
+    ${mutation||'pass'}
+events=[]
+capture=collect_reliable(json.load(sys.stdin),transport=FakeSelectedTransport(change,total=${total}),diagnostics=events)
+sys.stdout.write(json.dumps({'schemaVersion':'ainuoke-request-diagnostics.v1','capture':capture,'requests':events},ensure_ascii=False))
+`;
+ const {sourceKey:ignoredSource,operatorUsername:ignoredActor,...config}=selectedConfig;void ignoredSource;void ignoredActor;
+ const child=spawnSync(process.platform==='win32'?'python':'python3',['-c',script],{cwd:resolve('tools/ainuoke-bridge'),windowsHide:true,encoding:'utf8',timeout:15000,maxBuffer:32*1024*1024,
+  input:JSON.stringify({...config,mode,contracts,...(materialReport?{materialReport}:{})}),env:{...process.env,PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1'}});
+ assert.equal(child.status,0,child.error?.message??child.stderr);return JSON.parse(child.stdout);
+}

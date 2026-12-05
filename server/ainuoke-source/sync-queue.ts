@@ -1,3 +1,4 @@
+import {AINUOKE_PAGE_SIZE,AINUOKE_PAGINATION} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { TrustedIdentity } from '../auth/session.js';
@@ -84,6 +85,8 @@ export async function requestContractSync(pool: Pool, identity: Identity, input:
     const entry = (await c.query('SELECT sales_contract_no,visible,source_lifecycle_state FROM ainuoke_catalog_entries WHERE source_key=$1 AND source_id=$2 FOR SHARE', [input.sourceKey,input.sourceId])).rows[0];
     if (!entry) throw new SourceError('sync_contract_not_available');
     // A previously visible contract can still be requested; upstream visibility is rechecked.
+    const quarantine=(await c.query('SELECT quarantined_job_id FROM ainuoke_contract_sync_state WHERE source_key=$1 AND source_id=$2',[input.sourceKey,input.sourceId])).rows[0];
+    if(quarantine?.quarantined_job_id)throw new SourceError('sync_contract_quarantined');
     const existing = (await c.query("SELECT id::text,status,kind FROM ainuoke_sync_jobs WHERE source_key=$1 AND source_id=$2 AND status IN ('queued','running','unknown') FOR UPDATE", [input.sourceKey,input.sourceId])).rows[0];
     if (existing?.status === 'unknown') throw new SourceError('sync_result_unknown');
     if(entry.source_lifecycle_state==='source_deleted')throw new SourceError('source_contract_deleted');
@@ -101,14 +104,14 @@ export async function enqueueAutomaticSync(pool: Pool, identity: Identity, sourc
   return tx(pool, async c => {
     await lockSource(c,sourceKey); const actor = await sourceActor(c,identity,true), settings = await control(c,sourceKey);
     if (String(settings.operator_id) !== actor.internalUserId) throw new SourceError('sync_operator_changed');
-    const rows = (await c.query(`SELECT e.source_id,e.sales_contract_no,e.contract_date,${effectiveSyncDeliverySql()} AS delivery_date,s.last_success_at,s.last_automatic_attempt_at,
+    const rows = (await c.query(`SELECT e.source_id,e.sales_contract_no,e.contract_date,${effectiveSyncDeliverySql()} AS delivery_date,s.last_success_at,s.last_automatic_attempt_at,s.quarantined_job_id,
       EXISTS(SELECT 1 FROM ainuoke_sync_jobs j WHERE j.source_key=e.source_key AND j.source_id=e.source_id AND j.status IN ('queued','running','unknown')) AS pending
       FROM ainuoke_catalog_entries e LEFT JOIN ainuoke_contract_sync_state s USING(source_key,source_id)
       WHERE e.source_key=$1 AND e.visible=true AND e.source_lifecycle_state='present' ORDER BY e.sales_contract_no LIMIT 1401`, [sourceKey])).rows;
     if (rows.length > 1400) throw new SourceError('sync_catalog_capacity_exceeded');
     let queued = 0;
     for (const row of rows) {
-      if(row.pending)continue;
+      if(row.pending||row.quarantined_job_id)continue;
       const schedule = syncSchedule({deliveryDate:row.delivery_date,contractDate:row.contract_date,now,lastSuccessAt:iso(row.last_success_at),lastAutomaticAttemptAt:iso(row.last_automatic_attempt_at)},settings.policy);
       if (!schedule.due) continue;
       const result = await c.query(`INSERT INTO ainuoke_sync_jobs(id,source_key,source_id,sales_contract_no,kind,status,requested_by,scheduled_slot,requested_at)
@@ -129,8 +132,11 @@ export async function claimSyncJobs(pool: Pool, identity: Identity, sourceKey: s
     if (String(settings.operator_id) !== actor.internalUserId) throw new SourceError('sync_operator_changed');
     const rows = (await c.query(`SELECT j.*,j.requested_by::text,e.contract_date,${effectiveSyncDeliverySql()} AS delivery_date,
       CASE WHEN o.evidence->>'schemaVersion'='ainuoke-contract-observation.v3' THEN
-       jsonb_array_length(o.evidence#>'{materials,manifest}')+jsonb_array_length(o.evidence#>'{colors,manifest}')
-      ELSE coalesce(jsonb_array_length(o.evidence->'materials'),12)+coalesce(jsonb_array_length(coalesce(o.evidence->'colors',o.evidence#>'{addition,colors}')->j.sales_contract_no),1) END AS detail_pages
+       (SELECT coalesce(sum(greatest(1,ceil((p#>>'{metadata,total}')::numeric/${AINUOKE_PAGE_SIZE}))),2) FROM jsonb_array_elements((o.evidence#>'{materials,manifest}')||(o.evidence#>'{colors,manifest}')) p WHERE p#>>'{metadata,page}'='1')
+      ELSE coalesce(jsonb_array_length(o.evidence->'materials'),12)+coalesce(jsonb_array_length(coalesce(o.evidence->'colors',o.evidence#>'{addition,colors}')->j.sales_contract_no),1) END AS detail_pages,
+      CASE WHEN o.evidence->>'schemaVersion'='ainuoke-contract-observation.v3' THEN
+       (SELECT coalesce(sum(jsonb_array_length(p->'ordinals')),0) FROM jsonb_array_elements((o.evidence#>'{materials,manifest}')||(o.evidence#>'{colors,manifest}')) p)
+      ELSE NULL END AS detail_rows
       FROM ainuoke_sync_jobs j JOIN ainuoke_catalog_entries e USING(source_key,source_id)
       LEFT JOIN ainuoke_contract_sync_state s USING(source_key,source_id)
       LEFT JOIN ainuoke_contract_observations o ON o.id=s.observation_id
@@ -141,7 +147,7 @@ export async function claimSyncJobs(pool: Pool, identity: Identity, sourceKey: s
     const rank=(row:typeof rows[number])=>row.kind==='manual'?0:['frequent','date-review'].includes(syncSchedule({deliveryDate:row.delivery_date,contractDate:row.contract_date,now,lastSuccessAt:null,lastAutomaticAttemptAt:null},settings.policy).tier)?1:2;
     rows.sort((a,b)=>rank(a)-rank(b)||new Date(a.requested_at).getTime()-new Date(b.requested_at).getTime()||a.id.localeCompare(b.id));
     const directoryRows=Number((await c.query('SELECT count(*)::int AS n FROM ainuoke_catalog_entries WHERE source_key=$1 AND visible=true',[sourceKey])).rows[0].n);
-    const selected=boundedSyncBatch(rows,maximum,directoryRows);
+    const selected=boundedSyncBatch(rows,maximum,directoryRows,{pageSize:AINUOKE_PAGE_SIZE,verificationPasses:AINUOKE_PAGINATION.verificationPasses});
     for (const job of selected) {
       const lifecycle=(await c.query('SELECT source_lifecycle_state FROM ainuoke_catalog_entries WHERE source_key=$1 AND source_id=$2 FOR SHARE',[sourceKey,job.source_id])).rows[0];
       if(lifecycle?.source_lifecycle_state==='source_deleted'){

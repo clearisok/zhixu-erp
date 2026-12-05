@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "ainuoke-integrity-audit.v1",
+  "sourceFingerprint": "REPLACE_WITH_VERIFIED_ACCOUNT_FINGERPRINT",
+  "maxRows": 10000,
+  "jobs": [
+    {"contract": "PI2610-189", "reportKey": "material_contract_statistics", "query": {"salesContractNo": "PI2610-189"}},
+    {"contract": "PI2610-192", "reportKey": "material_contract_statistics", "query": {"salesContractNo": "PI2610-192"}},
+    {"contract": "PI2605-009", "reportKey": "material_contract_statistics", "query": {"salesContractNo": "PI2605-009"}},
+    {"contract": "PI2606-057", "reportKey": "material_contract_statistics", "query": {"salesContractNo": "PI2606-057"}},
+    {"contract": "PI2606-119", "reportKey": "material_contract_statistics", "query": {"salesContractNo": "PI2606-119"}},
+    {"contract": "PI2607-271", "reportKey": "material_contract_statistics", "query": {"salesContractNo": "PI2607-271"}},
+    {"contract": "PI2609-089", "reportKey": "material_contract_statistics", "query": {"salesContractNo": "PI2609-089"}}
+  ]
+}

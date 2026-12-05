@@ -115,20 +115,22 @@ export function adaptItMaterialSnapshots(input: AinuokeReportSnapshot[]): Ainuok
   for (const pages of groups.values()) complete(pages);
   const sourceIdentities = new Map<string, string>();
   const rows: MaterialSourceRow[] = [];
-  let duplicates = 0;
+  const occurrences = new Map<string,number>();
   for (const page of main) for (const row of page.rows) {
     const canonical = JSON.stringify(Object.entries(row.values).sort(([a], [b]) => a.localeCompare(b)));
     if (sourceIdentities.has(row.sourceRowIdentity)) {
       if (sourceIdentities.get(row.sourceRowIdentity) !== canonical) throw new Error('it_material_identity_collision');
-      duplicates++; continue;
+      // Equal fingerprints describe equal content, not a proved duplicate business row.
     }
     sourceIdentities.set(row.sourceRowIdentity, canonical);
+    const occurrence=(occurrences.get(row.sourceRowIdentity)??0)+1;occurrences.set(row.sourceRowIdentity,occurrence);
+    const traceIdentity=occurrence===1?row.sourceRowIdentity:row.sourceRowIdentity+':occurrence:'+occurrence;
     const demand = id(row.values.id);
     if (!demand) throw new Error('it_material_demand_identity');
     const detailIdentities: NonNullable<MaterialSourceRow['detailIdentities']> = { demand };
     for (const flow of flows) { const value = id(row.values[references[flow]]); if (value) detailIdentities[flow] = value; }
     rows.push({ trace: { sourceKind: 'api', reportId: '6087051', sourceSchemaVersion: 'ainuoke-direct-read.v2',
-      sourceRowIdentity: row.sourceRowIdentity, snapshotHash: page.snapshotHash, fetchedAt: page.fetchedAt,
+      sourceRowIdentity: traceIdentity, snapshotHash: page.snapshotHash, fetchedAt: page.fetchedAt,
       queryContext: { insideOrderNo: '', salesContractNo: target } }, rawFields: { ...row.values } as Record<string, RawCellValue>,
       // 6087051 has no verified demand-unit field. A purchase unit cannot stand
       // in for demand, shipment or outbound units, even if a stray QtyUnit exists.
@@ -154,7 +156,7 @@ export function adaptItMaterialSnapshots(input: AinuokeReportSnapshot[]): Ainuok
     sourceSchemaVersion: 'ainuoke-direct-read.v2', fetchedAt: main.map(page => page.fetchedAt).sort().at(-1)!,
     query: { insideOrderNo: '', salesContractNo: target }, pages: main.map(page => ({ page: page.page, pageSize: page.pageSize,
       total: page.total, rowCount: page.rows.length, snapshotHash: page.snapshotHash })), reportedTotal: main[0].total,
-    sourceRowCount: rows.length, uniqueSourceIdentityCount: rows.length, duplicateSourceRowsPrevented: duplicates,
+    sourceRowCount: rows.length, uniqueSourceIdentityCount: sourceIdentities.size, duplicateSourceRowsPrevented: 0,
     sourceIdentityCollisions: 0, repeatedUpstreamIdGroups: [...new Set(rows.map(row => row.detailIdentities!.demand))]
       .filter(demand => rows.filter(row => row.detailIdentities!.demand === demand).length > 1).length } };
 }

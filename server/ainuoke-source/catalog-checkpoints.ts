@@ -7,6 +7,8 @@ import {AINUOKE_PAGE_SIZE,LEGACY_AINUOKE_PAGE_SIZE,paginationVersion,reportPageC
 export type CatalogPhase='before'|'after';
 export type CatalogPage=AinuokeReportSnapshot<AinuokeOrderDiscoveryQuery>;
 export type CatalogCollectionOptions={
+ capturePolicy?:'integrity-v2';
+ onCapture?:(raw:unknown)=>Promise<void>;
  recapturePages?:number[];
  onRecapturePage?:(page:unknown)=>Promise<void>;
  resumePages?:CatalogPage[];

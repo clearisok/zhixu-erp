@@ -7,7 +7,8 @@ from urllib.parse import quote
 from base64 import b64encode
 
 SOURCE_CODES = {'invalid_credential','auth_expired','source_account_mismatch','source_scope_mismatch',
-                'selected_source_scope_mismatch','selected_source_query_refused','selected_source_secret_reflection'}
+                'selected_source_scope_mismatch','selected_source_query_refused','selected_source_secret_reflection',
+                'catalog_identity_ambiguous','source_tls_untrusted'}
 
 
 def redact(value, secrets=(), depth=0):
@@ -39,9 +40,10 @@ class CaptureFault(Exception):
 
 def failure(error, *, scope='CONTRACT', rule_id='CAPTURE.UNKNOWN', code=None, secrets=(), **context):
     from .ainuoke_client import InvalidCredentialError, AuthExpiredError, NetworkAinuokeError
-    code = getattr(error, 'code', code) or ('invalid_credential' if isinstance(error, InvalidCredentialError)
-            else 'auth_expired' if isinstance(error, AuthExpiredError) else 'source_unavailable' if isinstance(error, NetworkAinuokeError)
-            else 'source_capture_validation_failed')
+    code = ('invalid_credential' if isinstance(error,InvalidCredentialError) else 'auth_expired' if isinstance(error,AuthExpiredError)
+            else 'source_tls_untrusted' if isinstance(error,NetworkAinuokeError) and getattr(error,'transport_category',None)=='tls_error'
+            else 'source_unavailable' if isinstance(error,NetworkAinuokeError)
+            else getattr(error,'code',code) or 'source_capture_validation_failed')
     retryable = getattr(error, 'retryable', isinstance(error, NetworkAinuokeError))
     chain, seen, current = [], set(), error
     while current is not None and len(chain) < 8 and id(current) not in seen:
@@ -55,8 +57,8 @@ def failure(error, *, scope='CONTRACT', rule_id='CAPTURE.UNKNOWN', code=None, se
         chain.append({'type': type(current).__name__, 'message': str(current), 'location': location})
         current = current.__cause__ or (None if current.__suppress_context__ else current.__context__)
     return redact({'schemaVersion':'ainuoke-sync-failure.v1','code':code,
-        'scope':'SOURCE' if code in SOURCE_CODES else getattr(error, 'scope', scope),
+        'scope':'SOURCE' if code in SOURCE_CODES else 'REQUEST' if isinstance(error,NetworkAinuokeError) else getattr(error, 'scope', scope),
         'retryable':bool(retryable and code not in SOURCE_CODES),'ruleId':getattr(error, 'rule_id', rule_id),
-        'originalType':type(error).__name__,'message':str(error),'exceptionChain':chain,
-        **({'actual':error.actual,'expected':error.expected} if isinstance(error,CaptureFault) else {}),
+        'originalType':type(error).__name__,'message':str(error) or code,'exceptionChain':chain,
+        **({'actual':error.actual,'expected':error.expected} if hasattr(error,'actual') else {}),
         'finishedAt':datetime.now(timezone.utc).isoformat(),**context},secrets)

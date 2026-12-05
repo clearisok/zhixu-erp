@@ -14,7 +14,7 @@ test('synthetic complete Source reuses canonical groups, Source/event dedup and 
   const view = project(complete());
   assert.equal(view.sourceStatus, 'ready');
   assert.equal(view.groups.length, 4); assert.equal(view.rows.length, 6);
-  assert.equal(view.factoryExcluded, 1); assert.equal(view.duplicateSourceRows, 1); assert.equal(view.duplicateEvents, 1);
+  assert.equal(view.factoryExcluded, 1); assert.equal(view.duplicateSourceRows, 1); assert.equal(view.duplicateEvents, 2);
   const cotton = view.groups.find(group => group.name === '合成棉布');
   assert.equal(cotton.rows.length, 3);
   assert.equal(new Set(cotton.rows.map(row => row.demand.materialColor)).size, 2);
@@ -139,7 +139,7 @@ test('conflicting units within one demand block aggregate, shortage and readines
 test('duplicate source rows and duplicate purchase events retain one purchase quantity with one unit', () => {
   const view=project(complete());const partial=view.rows.find(row=>row.purchased===40);
   assert.equal(partial.unit,'个');assert.equal(partial.unitStatus,'known');
-  assert.equal(partial.purchases.length,2);assert.equal(view.duplicateSourceRows,1);assert.equal(view.duplicateEvents,1);
+  assert.equal(partial.purchases.length,2);assert.equal(view.duplicateSourceRows,1);assert.equal(view.duplicateEvents,2);
 });
 test('two synthetic 356 source rows merge into one purchase event without double counting', () => {
   const pages=complete();const source=pages[0].rows.find(row=>row.values.GoodsNo==='SYNTHETIC-MAT-ready');
