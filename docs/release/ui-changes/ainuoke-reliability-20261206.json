@@ -5,7 +5,8 @@
     "features/ainuoke-api/client/ainuoke-bridge-client.ts",
     "features/ainuoke-api/components/ainuoke-account-settings-page.tsx",
     "features/ainuoke-sync/service/ainuoke-unified-sync.ts",
-    "features/ainuoke-api/model/ainuoke-pagination.ts"
+    "features/ainuoke-api/model/ainuoke-pagination.ts",
+    "features/ainuoke-api/model/ainuoke-capture-failure.ts"
   ],
   "pages": [
     "material",
