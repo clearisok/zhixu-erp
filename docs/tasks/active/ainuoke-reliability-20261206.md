@@ -35,3 +35,5 @@
 新增诊断基础类型保留REQUEST/REPORT/CONTRACT/BATCH/SOURCE、规则、实际/期望、原始异常类型及cause链，并对已知秘密/常见认证格式脱敏；这一步尚未替代运行中的采集或持久写入路径。
 
 阶段1最终编译补核：Typecheck、server:build、错误证据类型定向Lint均通过。编译曾发现诊断对象scope/ruleId重复属性（TS2783），已调整展开顺序，强来源错误仍不能降级，定向行为测试通过。完整性/隔离接线仍属于阶段2，阶段1不是可部署成品。
+
+阶段1内容commit `d2ac5328a8afe47f9b20d83ba09ff562269ede93` 已由正式git-delivery单次push并经GitHub独立API核实精确远端HEAD（DELIVERED_VERIFIED，NORMAL）。两份文档新增phase1前向证据，绑定该真实commit/blob；旧证据与截图hash不变。阶段1最后门禁结果随后追加，尚不宣称完整开发/实时验收完成。

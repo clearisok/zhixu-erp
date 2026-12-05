@@ -6672,6 +6672,26 @@
       "sha256": "75768589a5b894c4f8b21638e4449a980579ebbbea08469cb3e671761a3cae2b",
       "supersedes": "engineering-baseline-20261202-pr178-staging-20261128-issue174-v2-implementation-decisions-20261125",
       "changeReason": "Append user-approved Junto phase A local ops and read-only admission scope. Preserve every earlier decision, hash, screenshot, runtime and deployment boundary; no UI, source activation or target deployment acceptance."
+    },
+    {
+      "id": "ainuoke-reliability-source-20261206-phase1",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SERVER_SOURCE.md",
+      "recordedAtSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "renderedSourceSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "sha256": "246264fc63a80603990c4c9ce8a3cace1913213d65d414afaf9c3e21e0f83821",
+      "supersedes": "directory-recovery-source-20261110",
+      "changeReason": "Append user-authorized D203 reliability engineering scope and phase1 pagination policy. Preserve prior document blobs, decisions, screenshot hashes and deployment/source activation limits; no real deployment or runtime acceptance."
+    },
+    {
+      "id": "ainuoke-reliability-decisions-20261206-phase1",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "renderedSourceSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "sha256": "fc22a91fd811f25c358b11faa34ddeebfdec65a84cbb464e145d7baae4243647",
+      "supersedes": "junto-stage-a-decisions-20261203",
+      "changeReason": "Append user-authorized D203 reliability engineering scope and phase1 pagination policy. Preserve prior document blobs, decisions, screenshot hashes and deployment/source activation limits; no real deployment or runtime acceptance."
     }
   ],
   "pages": [
