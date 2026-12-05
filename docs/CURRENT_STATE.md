@@ -6,8 +6,8 @@ M5连续采样窗口：北京时间12月5日13:17:23至12月7日13:17:23，12月
 
 新实测643订单/9报价/16附件；147表/5序列与T0比较仅认证表变化，全部业务/来源表未变。两端Worker停止，queued5/unknown0/running0、complete46837/failed394、selected_source_invalid、cleanup=false均保持。用户/角色及实际人工桌面/手机验收仍按独立证据进行，不把C自动API检查冒充人工签收。六岗位隔离现阶段不适用，统一业务权限政策不变。
 
-仍只有T0完整配对SHA78f5dec07d14aa26ec0c72c4b7cb2325df01edecb0561d61f64b71c6c7849ff2；未冒称post-T1新备份。已验证现有工具需短暂维护App/Gateway，本轮已请求预计3–5分钟、最长10分钟批准；答复前不停Junto、不生成最终备份。新包须异机复制/全SHA与独立新卷恢复验证，不能覆盖正式库、演练或旧源。人工写入只用经批准安全记录，目前待用户指定。艾诺科追平只做方案，T2尚无，不调用上游。
+用户已批准本次最长10分钟备份维护，实际14:07:57–14:09:34完成post-T1新完整配对并恢复原服务，确定清理PASS；新包182937600bytes/SHA9660524d38acc06be9b5a65631abd315355fc2420bd137ad9aba5e28118347b0，Windows异机副本已核对。T0配对及所有旧资产保留，不覆盖。新包须异机复制/全SHA与独立新卷恢复验证，不能覆盖正式库、演练或旧源。用户确认没有指定安全记录，人工写入继续待验，不新增真实测试数据。艾诺科追平只做方案，T2尚无，不调用上游。
 
-本Phase起点ca3b9b53/clean；远端分支be43fbdd为祖先、起点领先14/落后0，本轮读取成功但新提交尚待守卫/扫描及精确推送核验。旧NETWORK_DEGRADED历史保留，不能因一次fetch成功保证后续网络。初次release检查缺依赖未进断言，lockfile恢复且前向绑定决策证据后，源码守卫PASS、Linux完整发布回归191/191 PASS/0跳过；最早Windows旧manifest运行失败保留，M5两平台最终各25及C各103通过。结果见[M5记录](tasks/active/junto-m5-20261205.md)。
+本Phase起点ca3b9b53/clean；远端分支be43fbdd为祖先、起点领先14/落后0，本轮读取成功但新提交尚待守卫/扫描及精确推送核验。旧NETWORK_DEGRADED历史保留，不能因一次fetch成功保证后续网络。初次release检查缺依赖未进断言，lockfile恢复且前向绑定决策证据后，源码守卫PASS、Linux完整发布回归191/191 PASS/0跳过；最早Windows旧manifest运行失败保留，M5两平台最终各37及C各103通过。结果见[M5记录](tasks/active/junto-m5-20261205.md)。
 
 Production/DNS/Cloudflare不动；不升级镜像、不恢复Worker/cleanup、不删旧库/备份/fault、不改Issue174/PR176、不关闭Issue189。源端临时sudo已撤销；旧根分区90%风险未清理。恢复点、人工验收、完整观察时长仍待完成。[当前接力](AI_HANDOFF.md)、[M5前摘要原字节](tasks/completed/2026-12-05-before-junto-m5)。
