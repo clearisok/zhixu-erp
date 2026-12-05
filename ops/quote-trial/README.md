@@ -1,5 +1,35 @@
 # Quote trial operations
 
+## Current Junto M5 checkpoint (2026-12-05)
+
+Stage C completed on the approved direct-maintenance route. The old fence
+candidate and failures below are retained historical evidence, not current
+cutover prerequisites. The formal project is `zhixu-quote-trial-junto-c20261203`,
+fixed business source `190e452deae52f264474308458f83a41d5fe2d6e`, sole writer via
+Tailscale HTTPS port18444; old source remains cold and both Workers stopped.
+See [M5 live checkpoint](../../docs/tasks/active/junto-m5-20261205.md).
+
+`junto-m5/observe.py` records bounded read-only minute samples. It never
+restarts business services, changes SQL/config, clears faults or calls Ainuoke.
+`junto-m5/post_cutover_backup.py` reuses the hash-pinned existing paired-backup
+executor, adds the actual bound public-origin recovery probe and full inventory
+comparison, preserves current role/ACL recovery material, and excludes its own
+monitor's PG queries during separately approved maintenance. `check` is
+read-only; `backup` requires a fresh root-protected exact-policy approval receipt
+recorded only after explicit user approval. The initial unapproved checkpoint was superseded by the user's explicit
+ten-minute approval: one new complete pair finished at06:09:34Z after about97
+seconds, and the same services resumed. That single-use receipt cannot
+authorize another maintenance window. File integrity, service recovery and certain cleanup must
+all pass before a new pair is eligible for off-host copy; independent restore is
+a separate required gate. An uncertain timeout is failure, not a new restore point.
+
+The new48h sampling window begins2026-12-05T05:17:23.473204Z. No completed
+24–48h acceptance is claimed. The new package SHA is
+`9660524d38acc06be9b5a65631abd315355fc2420bd137ad9aba5e28118347b0`;
+independent restore evidence is recorded in the live checkpoint. Do not promote the
+synthetic rehearsal, change the application image, resume sources or revert to
+the old database. Production/DNS/Cloudflare remain outside scope.
+
 ## Junto phase A: candidate only (2026-12-03, Issue189)
 
 No deployment, container creation, restore, source write freeze, DNS or Tunnel
@@ -662,3 +692,19 @@ TLS/file/CAM review. No historical source/freeze/import Gate is required.
 Formal multi-user production still requires target HTTPS/auth/RBAC, real storage
 permissions/mount evidence and operator backup practice; this disposable run does
 not claim Linux/cloud production deployment ready.
+
+## Junto stage C approval candidate (2026-12-03)
+
+**2026-12-04 NO GO:** the [source root/firewall preflight](../../docs/tasks/active/junto-stage-c-root-firewall-preflight-20261204.md)
+found same-bridge traffic bypassing the candidate fence. The isolated test tools
+were temporarily run and removed; no host firewall or service was changed.
+Prepared freeze/rollback helpers remain LOCAL ONLY and are not execution-ready.
+Live OUTPUT/Docker-forward probe production and field rollback remain pending.
+
+Stage B has been accepted. The [Stage C runbook](../../docs/tasks/active/junto-stage-c-approval-20261203.md)
+and [prepared helpers](junto-stage-c) describe a new isolated final target,
+held paired backup, exact-data acceptance and a Tailscale-only single-writer
+handoff. They have NOT been installed or run against either server. Stage C
+execution requires separate approval; do not invoke the old backup `run()` for
+the final freeze, since its `finally` resumes the old entry. Do not promote the
+rehearsal database containing synthetic records, start a Worker, or alter DNS.
