@@ -1,13 +1,17 @@
-# 当前：Junto唯一写入端，M5长期验收进行中
+# 当前：Junto完成首日观察，48h及人工验收继续
 
-2026-12-05；Refs [Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。工程main本轮fetch仍ab855176ee8721ed7e3e049a69850866b9be9269；业务固定190e452deae52f264474308458f83a41d5fe2d6e、镜像sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6。正式project zhixu-quote-trial-junto-c20261203，仅[Tailscale HTTPS](https://100.125.216.46:18444)；五服务healthy/零重启。旧端五服务/LAN/helper冷停restart=no；B演练保留，不允许简单旧库回滚或双写。C恢复及验收历史完整保留，见[C记录](tasks/active/junto-stage-c-direct-20261204.md)。
+2026-12-06；Refs [Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [Draft PR191](https://github.com/clearisok/zhixu-erp/pull/191)。工程main当前PR base ab855176ee8721ed7e3e049a69850866b9be9269；业务固定190e452deae52f264474308458f83a41d5fe2d6e，镜像sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6。正式project zhixu-quote-trial-junto-c20261203，仅[Tailscale HTTPS](https://100.125.216.46:18444)。五服务当前healthy/零重启，旧五服务/LAN/helper持续冷停restart=no/StartedAt未变，不允许双写或简单旧库回滚。
 
-M5连续采样窗口：北京时间12月5日13:17:23至12月7日13:17:23，12月6日同刻达到24h；此前点检不倒填连续覆盖。双端每分钟只读采样，正式端另核实PG/锁/事务/资源/IO/日志/TLS/Tailscale，每5分钟对象清单；小时heartbeat汇总，异常/缺口显式记录，不自动修复业务。06:51Z共94样本93PASS/1已批准备份维护ATTENTION，旧端94PASS；异常记录保留、不重置窗口，不能提前宣布24–48h通过。
+原观察窗口2026-12-05T05:17:23.473204Z起，24h已满；48h终点仍为北京时间12月7日13:17:23。首日正式1439样本：1420 PASS、19 ATTENTION、0 UNKNOWN；旧端1440 PASS。19异常包括1次已批准维护样本、2次只读查询/schema错误和16次Tailscale self offline样本；Tailscale于12月6日03:24:35Z自行恢复，两种异常的调用者/网络根因尚未完全查明。最大157.33秒采样间隔归于已批准维护，统计和窗口不重置。不能把本日写成无异常全部通过。
 
-新实测643订单/9报价/16附件；147表/5序列与T0比较仅认证表变化，全部业务/来源表未变。两端Worker停止，queued5/unknown0/running0、complete46837/failed394、selected_source_invalid、cleanup=false均保持。用户/角色及实际人工桌面/手机验收仍按独立证据进行，不把C自动API检查冒充人工签收。六岗位隔离现阶段不适用，统一业务权限政策不变。
+643订单/9报价/16附件未变，16对象18,673,274bytes/引用对应/0multipart；数据库增长24,576bytes，147张用户表采样heap/index/total均未增加，残差归属待验证。仅认证4表计数变化，其他业务/来源表无采样写入变化；未将计数证明冒充全行哈希。连接最高7、等待锁0、死锁增量0、其他事务最长2秒；20次rollback和临时文件累计1.61GB保留实际统计，未精确逐次归因。
 
-用户已批准本次最长10分钟备份维护，实际14:07:57–14:09:34完成post-T1新完整配对并恢复原服务，确定清理PASS；新包182937600bytes/SHA9660524d38acc06be9b5a65631abd315355fc2420bd137ad9aba5e28118347b0，Windows异机副本已核对。T0配对及所有旧资产保留，不覆盖。新包Windows及另一物理主机SHA相同，06:51:32Z独立新4卷恢复通过：147表/5序列/66校验、ACL/索引/约束/引用、16对象SHA/认证下载、14API/8页面读取及业务摘要一致；随后仅新验证环境冷停保全，未覆盖正式库、演练或旧源。用户确认没有指定安全记录，人工写入继续待验，不新增真实测试数据。艾诺科追平只做方案，T2尚无，不调用上游。
+切换后新完整配对于12月5日06:07:57–06:09:34Z完成；包182,937,600bytes/SHA9660524d38acc06be9b5a65631abd315355fc2420bd137ad9aba5e28118347b0，三副本一致，独立异机恢复147表/5序列/66校验、角色ACL/索引/约束/引用、16对象SHA及认证下载、14API/8页面已通过，恢复容器冷停保全。T0及旧资产保留。没有重跑备份/恢复，也没有新的维护许可。备份后观察到认证写入，未观察到业务表新增；不能声称备份含其后全部会话变化。
 
-本Phase起点ca3b9b53/clean；远端分支be43fbdd为祖先、起点领先14/落后0，本轮读取成功但新提交尚待守卫/扫描及精确推送核验。旧NETWORK_DEGRADED历史保留，不能因一次fetch成功保证后续网络。初次release检查缺依赖未进断言，lockfile恢复且前向绑定决策证据后，源码守卫PASS、Linux完整发布回归191/191 PASS/0跳过；最早Windows旧manifest运行失败保留，M5两平台最终各42及C各103通过。结果见[M5记录](tasks/active/junto-m5-20261205.md)。
+人工桌面/手机及业务写入仍待用户，未指定安全记录，不新增真实测试数据；六岗位隔离现阶段不适用。两端Worker停止，queued5/unknown0/running0、complete46837/failed394、selected_source_invalid及cleanup=false保持；艾诺科只准备另批全量差异追平，T2未发生。当前实现并非所有订单故障已隔离、并非进程独立心跳。
 
-Production/DNS/Cloudflare不动；不升级镜像、不恢复Worker/cleanup、不删旧库/备份/fault、不改Issue174/PR176、不关闭Issue189。源端临时sudo已撤销；旧根分区90%风险未清理。新恢复点已验证；人工验收及完整观察时长仍待完成。[当前接力](AI_HANDOFF.md)、[M5前摘要原字节](tasks/completed/2026-12-05-before-junto-m5)。
+b9907a0ef3d5f5fbd62b0a11a28efad8bdc3c3fc已精确送达远端；PR191 Draft、Issue189 Open，未合并或关闭。本次24h仅文档Gate从该clean起点继续，测试/提交/远端状态以[详细记录](tasks/active/junto-m5-20261205.md)及Git为准；[更新前摘要](tasks/completed/2026-12-06-before-m5-24h-summary)原字节保留。既有Linux发布191/191、M5两平台42/42及C103/103按原检查点保留，早期失败不抹除。
+
+只读观察继续至48h；小时检查不宣称即时推送。Production/DNS/Cloudflare/Issue174/PR176不动；不升级镜像、不重启业务、不恢复Worker、不启用cleanup、不删除旧库/备份/fault。源端sudo已撤销；旧根分区高占用风险保留。48h最终七项报告后暂停原heartbeat并只停止自己的采样进程。[当前接力](AI_HANDOFF.md)。
+
+24h文档交付：源码守卫PASS；本次Windows完整发布回归尚在运行，结果未定。先保留本地checkpoint，不push、不记通过；下轮先收取已有进程终态，不重复启动。远端仍仅b9907a0e已核实，PR191 Draft。

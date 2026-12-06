@@ -1,12 +1,15 @@
-# Junto M5当前接力
+# Junto M5：24h阶段报告已完成，继续至48h
 
-2026-12-05；branch chore/junto-staging-rehearsal；起点ca3b9b53fe53a4c3f3be42058be3f2cdf86bfcb3/clean。Gate1为165376f4b03bc89dab1d2893673daf1120097215；当前本Phase最终commit见Git HEAD；不升级业务190e452d。[M5详细记录](tasks/active/junto-m5-20261205.md)、[C执行](tasks/active/junto-stage-c-direct-20261204.md)、[M5前摘要原字节](tasks/completed/2026-12-05-before-junto-m5)。
+2026-12-06；branch chore/junto-staging-rehearsal；本Gate起点 b9907a0ef3d5f5fbd62b0a11a28efad8bdc3c3fc / clean；新提交以Git HEAD为准。工程main经PR191当前base核实 ab855176ee8721ed7e3e049a69850866b9be9269；业务保持190e452deae52f264474308458f83a41d5fe2d6e。Refs [Issue189](https://github.com/clearisok/zhixu-erp/issues/189)、[Draft PR191](https://github.com/clearisok/zhixu-erp/pull/191)。[详细实测](tasks/active/junto-m5-20261205.md)、[本次更新前摘要原字节](tasks/completed/2026-12-06-before-m5-24h-summary)。
 
-- 正式project zhixu-quote-trial-junto-c20261203，仅HTTPS 100.125.216.46:18444。五服务healthy/RestartCount0；旧五服务/LAN/helper冷停restart=no，旧sudo已撤销，不再认证。新旧不能双写，禁止简单回旧库；不覆盖B演练。
-- 新48h连续窗口从2026-12-05T05:17:23.473204Z开始，北京时间12月5日13:17:23；24h为12月6日13:17:23，48h为12月7日13:17:23。此前约13h只有点检/有限日志，不能倒填连续观察。Junto systemd weaveops-m5-observer-20261205.service；证据/data/weaveops-m5-20261205/observation。旧端普通jackson观察进程/home/jackson/weaveops-m5-20261205，不改旧服务/定时器。每分钟采样、每5分钟S3元数据；小时heartbeat junto-m5只报变化/故障/完成。分钟记录不等于分钟用户推送。
-- 05:08:58Z全147表/5seq与T0比较，仅4张认证表有变化，全部非认证业务/来源表未变；643单/9报价/16附件。06:51Z新窗口94样本93PASS/1已批准维护ATTENTION，旧端94PASS，原样保留异常和缺口，TLS实证校验、16对象18,673,274bytes，全引用对应、multipart0；不把对象元数据当正文SHA或备份。两端Worker停止，queued5/unknown0/running0，46837完成/394失败/selected_source_invalid/cleanup=false保留。
-- 历史T0配对包SHA78f5dec07d14aa26ec0c72c4b7cb2325df01edecb0561d61f64b71c6c7849ff2。现有已验证工具要求App/Gateway维护；用户已明确批准本次最长10min，实际14:07:57–14:09:34完成新配对且同容器恢复/确定清理PASS。新包182937600bytes/SHA9660524d38acc06be9b5a65631abd315355fc2420bd137ad9aba5e28118347b0，manifest SHA9c1b56a963f325ff7dccf2e3d63fae7546b80c88fd777fa53ea4593f8deb1e5a；Windows及另一物理主机副本SHA已核对，06:51:32Z在全新隔离4卷恢复验证全部通过：147表/5序列/66迁移、ACL/索引/约束/引用、16对象SHA和认证下载、14API/8页面；业务/来源摘要及账号角色不变量一致。06:53Z仅本次新验证容器冷停、卷和证据保留。T0保留不覆盖。
-- 人工桌面/手机业务验收未完成；用户回复没有指定记录，禁止创建真实业务测试记录。六岗位隔离本阶段不适用。艾诺科只准备全量临时区差异追平方案，不采集/登录/发布、不启动Worker；当前tick心跳/全局故障仍存在，不冒称已实现订单完全隔离。
-- 本轮fetch成功：origin/main ab855176ee8721ed7e3e049a69850866b9be9269；origin任务分支be43fbdd8d4dc47d5127e35930c8075b29928969，起点领先14/落后0。尚未push新Phase；提交前扫描所有未交付blob并执行release-baseline守卫。首次检查因缺typescript/React未进断言；npm ci按lockfile恢复648依赖且lock哈希未变；决策证据以前向新ID绑定后源码守卫PASS，Linux完整发布回归191/191 PASS（0跳过）。最早Windows套件缓存修复前manifest报漂移，仍记失败，不冒称Windows全套通过。M5 Windows/Linux最终各42及旧C各103断言PASS，备份核心Linux11/11。不得force/rebase/覆盖远端；失败单次转REMOTE PENDING。
+- 原窗口2026-12-05T05:17:23.473204Z至12月7日同刻，24h已到；48h仍为北京时间12月7日13:17:23。首日正式1439样本：1420 PASS/19 ATTENTION/0 UNKNOWN；旧端1440 PASS。最大间隔157.33秒来自已批准97秒备份维护，保留缺口、不重置窗口。此前约13h仅点检，不能倒填连续覆盖。
+- 19个异常样本：1已批准维护、2数据库只读查询错误（captured_at缺列/source_key连接歧义，调用者未核实）、16次Tailscale self offline（12月6日03:08:35–03:23:35Z，03:24:35Z自行恢复）。连接超时迹象不等于已查明根因；异常和原始私密证据全部保留。当前五服务healthy/零重启、HTTPS证书/主机名验证通过、Tailscale在线。
+- 首日643单/9报价/16附件不变；DB1,058,987,031→1,059,011,607bytes（+24,576），147张用户表采样物理大小均未增；残差无法精确追溯归属。仅4张认证表写入计数变化，全部其他业务/来源表计数无变化；不等于重跑全库行哈希验收。等待锁0、死锁增量0、连接最高7、其他事务最高1且最长2秒；20次rollback及临时文件累计1,611,849,728bytes不能冒称逐次已归因。
+- 正式project zhixu-quote-trial-junto-c20261203，仅100.125.216.46:18444；旧五服务/LAN/helper冷停restart=no且StartedAt未变。两端Worker停止，queued5/unknown0/running0、complete46837/failed394、selected_source_invalid、cleanup=false保留。旧sudo已撤销，不再认证/安装，不请求艾诺科。
+- 新恢复点20261205T060757Z-8520cb55，182,937,600bytes/SHA9660524d38acc06be9b5a65631abd315355fc2420bd137ad9aba5e28118347b0；三副本核实，独立异机147表/5序列/66校验/ACL/索引/约束/引用、16对象SHA及认证下载、14API/8页面通过，恢复项目冷停保全。已消费维护许可不可复用，不重跑备份或恢复；T0和全部历史保留。
+- 人工桌面/手机及业务写入仍待验，用户未指定安全记录；不创建真实测试数据。六岗位隔离现阶段不适用。艾诺科只保留全量差异/合同隔离/有限重试/独立心跳方案，当前代码仍有全局保护和tick心跳限制，不采集/发布。
+- b9907a0e精确远端已送达，PR191保持Draft/Issue189 Open；本次文档增量送达以后续实际回执为准。只读监控继续，小时轮询不是即时用户推送。48h最终报告后暂停原heartbeat，只停止自己的观察进程，不碰业务容器。
 
-Production/DNS/Cloudflare/Issue174/PR176不动；旧资产全部保全，cleanup=false；Issue189保持Open。24h阶段报告，48h最终七项结果后暂停本heartbeat、只停止自己的观察进程。新配对与异机恢复已完成；时长/人工门禁未完成不得宣布长期全部通过。
+Production/DNS/Cloudflare/Issue174/PR176不动；不升级镜像、不恢复Worker/cleanup、不删旧资产、不简单旧库回切。完整48h、人工签收与上述未知归因未通过，不宣布全部验收完成。
+
+24h文档交付：源码守卫PASS；本次Windows完整发布回归尚在运行，结果未定。先保留本地checkpoint，不push、不记通过；下轮先收取已有进程终态，不重复启动。远端仍仅b9907a0e已核实，PR191 Draft。
