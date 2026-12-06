@@ -1,0 +1,15 @@
+BEGIN READ ONLY;
+SELECT jsonb_build_object(
+'database',(SELECT jsonb_build_object('owner',pg_get_userbyid(datdba),'acl',coalesce(datacl::text,'')) FROM pg_database WHERE datname=current_database()),
+'roles',(SELECT jsonb_agg(jsonb_build_object('name',rolname,'super',rolsuper,'inherit',rolinherit,'createRole',rolcreaterole,'createDb',rolcreatedb,'login',rolcanlogin,'replication',rolreplication,'bypassRls',rolbypassrls,'config',rolconfig) ORDER BY rolname) FROM pg_roles WHERE rolname !~ '^pg_'),
+'memberships',(SELECT coalesce(jsonb_agg(jsonb_build_object('role',pg_get_userbyid(roleid),'member',pg_get_userbyid(member),'admin',admin_option) ORDER BY roleid,member),'[]') FROM pg_auth_members WHERE pg_get_userbyid(roleid) !~ '^pg_' OR pg_get_userbyid(member) !~ '^pg_'),
+'schema',(SELECT jsonb_build_object('owner',pg_get_userbyid(nspowner),'acl',coalesce(nspacl::text,'')) FROM pg_namespace WHERE nspname='public'),
+'relations',(SELECT jsonb_agg(jsonb_build_object('name',c.relname,'kind',c.relkind,'owner',pg_get_userbyid(c.relowner),'acl',coalesce(c.relacl::text,'')) ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid WHERE n.nspname='public'),
+'functions',(SELECT jsonb_agg(jsonb_build_object('name',p.proname,'args',pg_get_function_identity_arguments(p.oid),'owner',pg_get_userbyid(p.proowner),'acl',coalesce(p.proacl::text,''),'securityDefiner',p.prosecdef,'config',p.proconfig,'bodyMd5',md5(p.prosrc)) ORDER BY p.proname,pg_get_function_identity_arguments(p.oid)) FROM pg_proc p JOIN pg_namespace n ON p.pronamespace=n.oid WHERE n.nspname='public'),
+'constraints',(SELECT jsonb_agg(jsonb_build_object('table',c.conrelid::regclass::text,'name',c.conname,'type',c.contype,'validated',c.convalidated,'def',pg_get_constraintdef(c.oid)) ORDER BY c.conrelid::regclass::text,c.conname) FROM pg_constraint c JOIN pg_namespace n ON c.connamespace=n.oid WHERE n.nspname='public'),
+'triggers',(SELECT jsonb_agg(jsonb_build_object('table',t.tgrelid::regclass::text,'name',t.tgname,'enabled',t.tgenabled,'def',pg_get_triggerdef(t.oid)) ORDER BY t.tgrelid::regclass::text,t.tgname) FROM pg_trigger t JOIN pg_class c ON t.tgrelid=c.oid JOIN pg_namespace n ON c.relnamespace=n.oid WHERE n.nspname='public' AND NOT t.tgisinternal),
+'indexes',(SELECT jsonb_agg(jsonb_build_object('table',tablename,'name',indexname,'def',indexdef) ORDER BY tablename,indexname) FROM pg_indexes WHERE schemaname='public'),
+'roleSettings',(SELECT coalesce(jsonb_agg(jsonb_build_object('role',pg_get_userbyid(setrole),'settings',setconfig) ORDER BY pg_get_userbyid(setrole)),'[]') FROM pg_db_role_setting WHERE setdatabase=(SELECT oid FROM pg_database WHERE datname=current_database())),
+'defaultAcls',(SELECT coalesce(jsonb_agg(jsonb_build_object('role',pg_get_userbyid(defaclrole),'schema',coalesce(n.nspname,''),'type',defaclobjtype,'acl',defaclacl::text) ORDER BY pg_get_userbyid(defaclrole),coalesce(n.nspname,''),defaclobjtype),'[]') FROM pg_default_acl d LEFT JOIN pg_namespace n ON d.defaclnamespace=n.oid)
+)::text;
+COMMIT;

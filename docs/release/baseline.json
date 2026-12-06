@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "190e452deae52f264474308458f83a41d5fe2d6e",
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
   "verifiedAt": "2026-12-03",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -6672,6 +6672,15 @@
       "sha256": "75768589a5b894c4f8b21638e4449a980579ebbbea08469cb3e671761a3cae2b",
       "supersedes": "engineering-baseline-20261202-pr178-staging-20261128-issue174-v2-implementation-decisions-20261125",
       "changeReason": "Append user-approved Junto phase A local ops and read-only admission scope. Preserve every earlier decision, hash, screenshot, runtime and deployment boundary; no UI, source activation or target deployment acceptance."
+    },
+    {
+      "id": "junto-stage-c-completed-decisions-20261205",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ca3b9b53fe53a4c3f3be42058be3f2cdf86bfcb3",
+      "sha256": "225b243dcaa106ee159edc9deb4b09f2d0fc33fbc4742e3b8c25abffbda82c00",
+      "supersedes": "junto-stage-a-decisions-20261203",
+      "changeReason": "Bind the already committed D203 direct-maintenance, restricted operator and completed cutover decisions. Preserve all prior evidence IDs, hashes and screenshots. M5 and post-cutover backup remain pending; no UI or business permission change."
     }
   ],
   "pages": [
