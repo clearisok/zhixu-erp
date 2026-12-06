@@ -12,4 +12,6 @@ IAB正式入口TLS正常，旧会话隔夜过期，切页401后回登录，已�
 
 第三次探针确认：101次capture为80组参数，101次chunk仅8组，100次物料正文为50组；不同capture的元信息和时效不能合并。完整响应hash与前次一致，详[重复证据](tasks/active/order-center-performance-20261206-repeat-proof.json)。五服务healthy/零重启、业务版本不变。
 
-Issue192自动加入Project，先前gh GraphQL Status更新连接超时，复读仍Idea；Issue评论明确Research授权与证据。不要重复失败GraphQL通道或把状态当批准。Git读远端成功与源码实际送达分别核实。脚本语法/只读实跑、JSON/原件/链接/manifest深比较、diff及指定main的release源码门禁已PASS（13页/68能力/0 UI变化）；release专项191测试运行中，结果及checkpoint在Phase D1收口记录补齐，不把未完成写成PASS。
+Issue192自动加入Project，先前gh GraphQL Status更新连接超时，复读仍Idea；Issue评论明确Research授权与证据。不要重复失败GraphQL通道或把状态当批准。脚本语法/只读实跑、JSON/原件/链接/manifest深比较与diff PASS；指定main的release源码门禁Windows及同提交Linux均PASS（13页/68能力/0 UI变化），Linux完整release专项191/191 PASS、0跳过、约193秒。[检查账本](tasks/active/order-center-performance-20261206-validation.json)保留首次Linux启动换行错误及Windows约30分钟后仅停止本任务重复worker的未完成结果；Windows20个responsive通过、release文件级终止1失败，不能写Windows全套PASS。
+
+诊断检查点d9d949ff0b70dab69ed82d8c9c0a116d03e67526已由统一git-delivery工具正常push1次并核实精确远端SHA，DELIVERED_VERIFIED。Git通道NORMAL与先前失败GraphQL分开。当前诊断工程门禁通过，应用优化未开工；仅以文档/证据/检查账本最终提交与独立PR收口，精确远端和PR在Issue192回链，不合并/部署。v1实施批准与用户重新登录仍待取得。

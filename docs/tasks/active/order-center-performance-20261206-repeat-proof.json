@@ -1,4 +1,22 @@
 {
+  "historicalBrowserResourceObservation": {
+    "observedOn": "2026-12-06 Asia/Shanghai",
+    "sampleKind": "existing authenticated page Resource Timing entry; not a freshly repeated scenario sample",
+    "method": "GET",
+    "path": "/api/v1/sales-orders",
+    "query": "?followupMode=active&limit=50&offset=0&sortBy=contractDate&sortDirection=desc",
+    "durationMs": 5644.600000008941,
+    "requestToFirstByteMs": 5595.29999999702,
+    "responseBodyMs": 42.1000000089407,
+    "decodedBytes": 49580,
+    "viewport": { "width": 1006, "height": 884, "dpr": 1 },
+    "scenarioSampleCount": { "freshEntry": 0, "navigationReturn": 0, "reload": 0 },
+    "frontendJsonParseMs": null,
+    "frontendAdapterMs": null,
+    "reactRenderMs": null,
+    "interactiveMs": null,
+    "temporaryProbeRestored": true
+  },
   "note": "Parameter values are hashed only inside the bounded diagnostic process; only distinct-set counts are retained. Different captures must retain separate metadata/authorization/integrity validation.",
   "probe": {
     "at": "2026-12-06T03:44:29.781Z",

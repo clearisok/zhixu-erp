@@ -118,6 +118,12 @@ EXPLAIN ANALYZE纯执行：COUNT74.417ms、列表78.489ms，planning各6.005/4.9
 
 诊断脚本 `scripts/performance/diagnose-order-center.mjs`由本机stdin流入已核实正式app容器的独立Node进程，不落盘生产。只import明确read函数，不import/start `server/index`，没有监听端口或上游HTTP；输出仅计时/SQL指纹/行数/哈希/聚合，不含订单正文/用户名/凭据。使用既有sudo做只读容器检查，未配置新sudo权限。脚本自有连接限制不等于修改应用pool。
 
-已通过：脚本语法与正式只读实跑；证据JSON不变量、历史三个摘要原件、相对链接/围栏、manifest仅更新baselineSha/verifiedAt的深比较、git diff --check；`npm run check:release-baseline -- --base-sha ab855176ee8721ed7e3e049a69850866b9be9269` PASS（13页面、68能力、0 UI输入变化、errors空）。`npm ci --ignore-scripts --offline --no-audit --no-fund`成功，锁文件未改。`npm run test:release-baseline`正在执行，未标PASS。无应用/TS/React变化，不以无关Typecheck/Lint/root/build代替本阶段检查。
+已通过：脚本语法与正式只读实跑；证据JSON不变量、历史三个摘要原件、相对链接/围栏、manifest仅更新baselineSha/verifiedAt的深比较、git diff --check；`npm run check:release-baseline -- --base-sha ab855176ee8721ed7e3e049a69850866b9be9269` Windows与本地隔离Linux均PASS（13页面、68能力、0 UI输入变化、errors空），Linux精确检查诊断提交d9d949ff。`npm ci --ignore-scripts --offline --no-audit --no-fund`成功，锁文件未改。无应用/TS/React变化，不以无关Typecheck/Lint/root/build代替本阶段检查。全部平台与结果见[检查账本](order-center-performance-20261206-validation.json)。
+
+`npm run test:release-baseline`在本机已有Node24.22.3 Linux镜像、完全断网/无端口的独立临时测试容器中对同一d9d949ff提交 **191/191 PASS，0失败/跳过/取消，192911.120367ms**。只读挂载源码Git objects与现有依赖，工作目录/临时文件独立；没有启动应用/数据库/Worker或连接Junto。首个Linux编排命令因PowerShell末尾CR导致npm脚本名错误、专项未启动，原失败保留，修正输入封装后只运行缺失的完整专项。
+
+Windows专项约1790423ms仍未自然完成；同提交Linux全套通过后，核对PID/父PID/命令/启动时刻，仅停止本任务重复测试worker。Windows报告20个responsive通过、release测试文件因进程终止计1失败，**不标Windows全套PASS，也不冒称某个断言已证实失败**；不跨任务清理临时目录。没有修改测试、超时、断言或截图哈希来消除失败。
 
 正式五服务复核healthy、RestartCount均0、启动时间及镜像ID见重复证据；本任务没有重启/升级或修改M5。未完成的浏览器样本与优化后结果保持未验证。先前Project GraphQL更新连接超时，复读仍Idea；Issue正文/评论明确用户已授权Research，状态不是授权。本任务不重复失败GraphQL更新、不改视图/字段/自动化。Git只读远端核实成功与其他通道健康分别记录；checkpoint送达必须以精确SHA验证为准。
+
+Phase D1诊断检查点：**d9d949ff0b70dab69ed82d8c9c0a116d03e67526**。11个精确允许文件独立stage/commit，无继承dirty；`scripts/git-delivery.ps1`先Dry Run得到READY_DRY_RUN，再正常Execute仅push1次、独立核实GitHub远端完整SHA完全一致，状态DELIVERED_VERIFIED。此Git通道NORMAL不代表先前GraphQL状态更新恢复。诊断工程门禁已通过（保留Windows未完成限制），后续仅文档/检查账本收口，未实施应用优化。最终提交及精确远端/独立PR回链Issue192，不合并/部署。

@@ -1,0 +1,74 @@
+{
+  "recordedOn": "2026-12-06 Asia/Shanghai",
+  "diagnosticCheckpoint": "d9d949ff0b70dab69ed82d8c9c0a116d03e67526",
+  "baseSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "scope": "Diagnosis, sanitized evidence and proposal only; no application/UI/SQL implementation.",
+  "checks": [
+    {
+      "command": "node --check scripts/performance/diagnose-order-center.mjs",
+      "status": "PASS"
+    },
+    {
+      "command": "stdin read-only diagnostic using exact 190e compiled repository/material readers",
+      "status": "PASS",
+      "notes": "Independent bounded Node processes; not production HTTP/auth/render instrumentation."
+    },
+    {
+      "command": "npm run check:release-baseline -- --base-sha ab855176ee8721ed7e3e049a69850866b9be9269",
+      "environment": "Windows worktree (during D1 changes)",
+      "status": "PASS",
+      "checkedHead": "ab855176ee8721ed7e3e049a69850866b9be9269",
+      "pages": 13,
+      "capabilities": 68,
+      "changedUiFiles": 0,
+      "errors": []
+    },
+    {
+      "command": "npm run check:release-baseline -- --base-sha ab855176ee8721ed7e3e049a69850866b9be9269",
+      "environment": "Local Docker Desktop Linux, existing node:24-bookworm, Node24.22.3",
+      "status": "PASS",
+      "checkedHead": "d9d949ff0b70dab69ed82d8c9c0a116d03e67526",
+      "pages": 13,
+      "capabilities": 68,
+      "changedUiFiles": 0,
+      "errors": []
+    },
+    {
+      "command": "npm run test:release-baseline",
+      "environment": "Local isolated Linux on exact d9d949ff; network none, no ports, read-only source objects/dependencies; own disposable test workspace/temp",
+      "status": "PASS",
+      "tests": 191,
+      "passed": 191,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "durationMs": 192911.120367
+    },
+    {
+      "command": "npm run test:release-baseline",
+      "environment": "Windows Node24.16.0",
+      "status": "INCOMPLETE_STOPPED",
+      "exitCode": 1,
+      "reportedTests": 21,
+      "reportedPass": 20,
+      "reportedFail": 1,
+      "durationMs": 1790422.7278,
+      "notes": "After same-commit full Linux PASS, stopped only verified own release test worker PID30760 (parent10296, exact command/start identity). 20 responsive tests passed; release test file worker termination is the reported file-level failure, not a claim of a specific assertion failure. No full Windows PASS. Did not clean unknown/shared temporary fixtures."
+    },
+    {
+      "command": "First local Linux orchestration attempt",
+      "status": "START_COMMAND_FAILED",
+      "notes": "Source guard passed; test never started because a PowerShell trailing CR became part of npm script name. Retained failure; fixed only stdin framing by ending with a shell comment, then ran full suite successfully."
+    },
+    {
+      "command": "Document links/fences, original summary preservation, evidence invariants, manifest unchanged except baselineSha/verifiedAt, git diff --check",
+      "status": "PASS"
+    }
+  ],
+  "notPerformed": [
+    "Typecheck/lint/application root/build (no application/TypeScript/React change)",
+    "15 authenticated page scenario baseline samples (expired session, waiting for user login)",
+    "Optimization implementation and before/after page comparison (v1 approval pending)",
+    "Production/staging deployment or database changes"
+  ]
+}
