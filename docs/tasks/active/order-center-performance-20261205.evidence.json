@@ -1,0 +1,2596 @@
+{
+  "scope": {
+    "issue": 192,
+    "main": "ab855176ee8721ed7e3e049a69850866b9be9269",
+    "productionBusiness": "190e452deae52f264474308458f83a41d5fe2d6e",
+    "notes": "Read-only direct repository/probe measurements are distinct from authenticated browser HTTP and page timing. No production changes or upstream HTTP."
+  },
+  "preflight": {
+    "at": "2026-12-05T09:21:25.891Z",
+    "connectionMs": 17.684815,
+    "appPoolMax": 10,
+    "plans": [
+      {
+        "kind": "count",
+        "explainMs": 6.565404000000001,
+        "plan": {
+          "node": "Aggregate",
+          "rows": 1,
+          "totalCost": 316.25,
+          "children": [
+            {
+              "node": "Nested Loop",
+              "join": "Anti",
+              "rows": 2,
+              "totalCost": 316.23,
+              "children": [
+                {
+                  "node": "Nested Loop",
+                  "join": "Left",
+                  "rows": 2,
+                  "totalCost": 315.67,
+                  "children": [
+                    {
+                      "node": "Nested Loop",
+                      "join": "Left",
+                      "rows": 2,
+                      "totalCost": 315.2,
+                      "children": [
+                        {
+                          "node": "Nested Loop",
+                          "join": "Left",
+                          "rows": 2,
+                          "totalCost": 281.92,
+                          "children": [
+                            {
+                              "node": "Nested Loop",
+                              "join": "Left",
+                              "rows": 2,
+                              "totalCost": 265.31,
+                              "children": [
+                                {
+                                  "node": "Nested Loop",
+                                  "join": "Inner",
+                                  "rows": 2,
+                                  "totalCost": 86.76,
+                                  "children": [
+                                    {
+                                      "node": "Hash Join",
+                                      "join": "Left",
+                                      "rows": 2,
+                                      "totalCost": 85.96,
+                                      "children": [
+                                        {
+                                          "node": "Hash Join",
+                                          "join": "Right",
+                                          "rows": 1020,
+                                          "totalCost": 49.36,
+                                          "children": [
+                                            {
+                                              "node": "Seq Scan",
+                                              "relation": "sales_order_attribution_heads",
+                                              "rows": 1020,
+                                              "totalCost": 20.2
+                                            },
+                                            {
+                                              "node": "Hash",
+                                              "rows": 643,
+                                              "totalCost": 18.43,
+                                              "children": [
+                                                {
+                                                  "node": "Seq Scan",
+                                                  "relation": "sales_orders",
+                                                  "rows": 643,
+                                                  "totalCost": 18.43
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "node": "Hash",
+                                          "rows": 850,
+                                          "totalCost": 18.5,
+                                          "children": [
+                                            {
+                                              "node": "Seq Scan",
+                                              "relation": "sales_order_attribution_members",
+                                              "rows": 850,
+                                              "totalCost": 18.5
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "node": "Index Scan",
+                                      "relation": "sales_orders",
+                                      "index": "sales_orders_pkey",
+                                      "rows": 1,
+                                      "totalCost": 0.4
+                                    }
+                                  ]
+                                },
+                                {
+                                  "node": "Limit",
+                                  "rows": 1,
+                                  "totalCost": 89.26,
+                                  "children": [
+                                    {
+                                      "node": "Sort",
+                                      "rows": 1,
+                                      "totalCost": 89.26,
+                                      "children": [
+                                        {
+                                          "node": "Nested Loop",
+                                          "join": "Inner",
+                                          "rows": 1,
+                                          "totalCost": 89.24,
+                                          "children": [
+                                            {
+                                              "node": "Nested Loop",
+                                              "join": "Inner",
+                                              "rows": 2,
+                                              "totalCost": 88.4,
+                                              "children": [
+                                                {
+                                                  "node": "Hash Join",
+                                                  "join": "Left",
+                                                  "rows": 2,
+                                                  "totalCost": 85.96,
+                                                  "children": [
+                                                    {
+                                                      "node": "Hash Join",
+                                                      "join": "Right",
+                                                      "rows": 1020,
+                                                      "totalCost": 49.36,
+                                                      "children": [
+                                                        {
+                                                          "node": "Seq Scan",
+                                                          "relation": "sales_order_attribution_heads",
+                                                          "rows": 1020,
+                                                          "totalCost": 20.2
+                                                        },
+                                                        {
+                                                          "node": "Hash",
+                                                          "rows": 643,
+                                                          "totalCost": 18.43,
+                                                          "children": [
+                                                            {
+                                                              "node": "Seq Scan",
+                                                              "relation": "sales_orders",
+                                                              "rows": 643,
+                                                              "totalCost": 18.43
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "node": "Hash",
+                                                      "rows": 850,
+                                                      "totalCost": 18.5,
+                                                      "children": [
+                                                        {
+                                                          "node": "Seq Scan",
+                                                          "relation": "sales_order_attribution_members",
+                                                          "rows": 850,
+                                                          "totalCost": 18.5
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "node": "Index Scan",
+                                                  "relation": "ainuoke_sales_order_contract_mirrors",
+                                                  "index": "ainuoke_sales_order_contract_mirrors_pkey",
+                                                  "rows": 1,
+                                                  "totalCost": 1.22
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "node": "Index Scan",
+                                              "relation": "sales_order_source_links",
+                                              "index": "sales_order_source_links_order_idx",
+                                              "rows": 1,
+                                              "totalCost": 0.4
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "node": "Index Scan",
+                              "relation": "ainuoke_sales_order_contract_mirrors",
+                              "index": "ainuoke_sales_order_contract_mirrors_pkey",
+                              "rows": 1,
+                              "totalCost": 8.29
+                            }
+                          ]
+                        },
+                        {
+                          "node": "Limit",
+                          "rows": 1,
+                          "totalCost": 16.62,
+                          "children": [
+                            {
+                              "node": "Sort",
+                              "rows": 1,
+                              "totalCost": 16.62,
+                              "children": [
+                                {
+                                  "node": "Index Scan",
+                                  "relation": "sales_order_source_links",
+                                  "index": "sales_order_source_links_order_idx",
+                                  "rows": 1,
+                                  "totalCost": 16.6,
+                                  "children": [
+                                    {
+                                      "node": "Index Scan",
+                                      "relation": "sales_order_source_links",
+                                      "index": "sales_order_source_links_order_idx",
+                                      "rows": 1,
+                                      "totalCost": 8.3
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "node": "Index Scan",
+                      "relation": "processing_order_batch_consumptions",
+                      "index": "processing_order_batch_consumptions_sales_order_id_key",
+                      "rows": 1,
+                      "totalCost": 0.24
+                    }
+                  ]
+                },
+                {
+                  "node": "Index Scan",
+                  "relation": "ainuoke_order_followups",
+                  "index": "ainuoke_order_followups_pkey",
+                  "rows": 1,
+                  "totalCost": 0.24
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "list",
+        "explainMs": 10.115043,
+        "plan": {
+          "node": "Limit",
+          "rows": 2,
+          "totalCost": 449.23,
+          "children": [
+            {
+              "node": "Result",
+              "rows": 2,
+              "totalCost": 449.23,
+              "children": [
+                {
+                  "node": "Sort",
+                  "rows": 2,
+                  "totalCost": 317.28,
+                  "children": [
+                    {
+                      "node": "Nested Loop",
+                      "join": "Anti",
+                      "rows": 2,
+                      "totalCost": 317.27,
+                      "children": [
+                        {
+                          "node": "Nested Loop",
+                          "join": "Left",
+                          "rows": 2,
+                          "totalCost": 316.62,
+                          "children": [
+                            {
+                              "node": "Nested Loop",
+                              "join": "Left",
+                              "rows": 2,
+                              "totalCost": 316.16,
+                              "children": [
+                                {
+                                  "node": "Nested Loop",
+                                  "join": "Left",
+                                  "rows": 2,
+                                  "totalCost": 315.67,
+                                  "children": [
+                                    {
+                                      "node": "Nested Loop",
+                                      "join": "Left",
+                                      "rows": 2,
+                                      "totalCost": 315.2,
+                                      "children": [
+                                        {
+                                          "node": "Nested Loop",
+                                          "join": "Left",
+                                          "rows": 2,
+                                          "totalCost": 281.92,
+                                          "children": [
+                                            {
+                                              "node": "Nested Loop",
+                                              "join": "Left",
+                                              "rows": 2,
+                                              "totalCost": 265.31,
+                                              "children": [
+                                                {
+                                                  "node": "Nested Loop",
+                                                  "join": "Inner",
+                                                  "rows": 2,
+                                                  "totalCost": 86.76,
+                                                  "children": [
+                                                    {
+                                                      "node": "Hash Join",
+                                                      "join": "Left",
+                                                      "rows": 2,
+                                                      "totalCost": 85.96,
+                                                      "children": [
+                                                        {
+                                                          "node": "Hash Join",
+                                                          "join": "Right",
+                                                          "rows": 1020,
+                                                          "totalCost": 49.36,
+                                                          "children": [
+                                                            {
+                                                              "node": "Seq Scan",
+                                                              "relation": "sales_order_attribution_heads",
+                                                              "rows": 1020,
+                                                              "totalCost": 20.2
+                                                            },
+                                                            {
+                                                              "node": "Hash",
+                                                              "rows": 643,
+                                                              "totalCost": 18.43,
+                                                              "children": [
+                                                                {
+                                                                  "node": "Seq Scan",
+                                                                  "relation": "sales_orders",
+                                                                  "rows": 643,
+                                                                  "totalCost": 18.43
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "node": "Hash",
+                                                          "rows": 850,
+                                                          "totalCost": 18.5,
+                                                          "children": [
+                                                            {
+                                                              "node": "Seq Scan",
+                                                              "relation": "sales_order_attribution_members",
+                                                              "rows": 850,
+                                                              "totalCost": 18.5
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "node": "Index Scan",
+                                                      "relation": "sales_orders",
+                                                      "index": "sales_orders_pkey",
+                                                      "rows": 1,
+                                                      "totalCost": 0.4
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "node": "Limit",
+                                                  "rows": 1,
+                                                  "totalCost": 89.26,
+                                                  "children": [
+                                                    {
+                                                      "node": "Sort",
+                                                      "rows": 1,
+                                                      "totalCost": 89.26,
+                                                      "children": [
+                                                        {
+                                                          "node": "Nested Loop",
+                                                          "join": "Inner",
+                                                          "rows": 1,
+                                                          "totalCost": 89.24,
+                                                          "children": [
+                                                            {
+                                                              "node": "Nested Loop",
+                                                              "join": "Inner",
+                                                              "rows": 2,
+                                                              "totalCost": 88.4,
+                                                              "children": [
+                                                                {
+                                                                  "node": "Hash Join",
+                                                                  "join": "Left",
+                                                                  "rows": 2,
+                                                                  "totalCost": 85.96,
+                                                                  "children": [
+                                                                    {
+                                                                      "node": "Hash Join",
+                                                                      "join": "Right",
+                                                                      "rows": 1020,
+                                                                      "totalCost": 49.36,
+                                                                      "children": [
+                                                                        {
+                                                                          "node": "Seq Scan",
+                                                                          "relation": "sales_order_attribution_heads",
+                                                                          "rows": 1020,
+                                                                          "totalCost": 20.2
+                                                                        },
+                                                                        {
+                                                                          "node": "Hash",
+                                                                          "rows": 643,
+                                                                          "totalCost": 18.43,
+                                                                          "children": [
+                                                                            {
+                                                                              "node": "Seq Scan",
+                                                                              "relation": "sales_orders",
+                                                                              "rows": 643,
+                                                                              "totalCost": 18.43
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "node": "Hash",
+                                                                      "rows": 850,
+                                                                      "totalCost": 18.5,
+                                                                      "children": [
+                                                                        {
+                                                                          "node": "Seq Scan",
+                                                                          "relation": "sales_order_attribution_members",
+                                                                          "rows": 850,
+                                                                          "totalCost": 18.5
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "node": "Index Scan",
+                                                                  "relation": "ainuoke_sales_order_contract_mirrors",
+                                                                  "index": "ainuoke_sales_order_contract_mirrors_pkey",
+                                                                  "rows": 1,
+                                                                  "totalCost": 1.22
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "node": "Index Scan",
+                                                              "relation": "sales_order_source_links",
+                                                              "index": "sales_order_source_links_order_idx",
+                                                              "rows": 1,
+                                                              "totalCost": 0.4
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "node": "Index Scan",
+                                              "relation": "ainuoke_sales_order_contract_mirrors",
+                                              "index": "ainuoke_sales_order_contract_mirrors_pkey",
+                                              "rows": 1,
+                                              "totalCost": 8.29
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "node": "Limit",
+                                          "rows": 1,
+                                          "totalCost": 16.62,
+                                          "children": [
+                                            {
+                                              "node": "Sort",
+                                              "rows": 1,
+                                              "totalCost": 16.62,
+                                              "children": [
+                                                {
+                                                  "node": "Index Scan",
+                                                  "relation": "sales_order_source_links",
+                                                  "index": "sales_order_source_links_order_idx",
+                                                  "rows": 1,
+                                                  "totalCost": 16.6,
+                                                  "children": [
+                                                    {
+                                                      "node": "Index Scan",
+                                                      "relation": "sales_order_source_links",
+                                                      "index": "sales_order_source_links_order_idx",
+                                                      "rows": 1,
+                                                      "totalCost": 8.3
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "node": "Index Scan",
+                                      "relation": "processing_order_batch_consumptions",
+                                      "index": "processing_order_batch_consumptions_sales_order_id_key",
+                                      "rows": 1,
+                                      "totalCost": 0.24
+                                    }
+                                  ]
+                                },
+                                {
+                                  "node": "Index Scan",
+                                  "relation": "processing_order_batches",
+                                  "index": "processing_order_batches_candidates",
+                                  "rows": 1,
+                                  "totalCost": 0.22
+                                }
+                              ]
+                            },
+                            {
+                              "node": "Index Scan",
+                              "relation": "sales_order_identity_profiles",
+                              "index": "sales_order_identity_profiles_pkey",
+                              "rows": 1,
+                              "totalCost": 0.23
+                            }
+                          ]
+                        },
+                        {
+                          "node": "Index Scan",
+                          "relation": "ainuoke_order_followups",
+                          "index": "ainuoke_order_followups_pkey",
+                          "rows": 1,
+                          "totalCost": 0.24
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "node": "Nested Loop",
+                  "join": "Inner",
+                  "rows": 1,
+                  "totalCost": 16.37,
+                  "children": [
+                    {
+                      "node": "Index Scan",
+                      "relation": "sales_order_commercial_heads",
+                      "index": "sales_order_commercial_heads_pkey",
+                      "rows": 1,
+                      "totalCost": 8.17
+                    },
+                    {
+                      "node": "Index Scan",
+                      "relation": "sales_order_business_source_snapshots",
+                      "index": "sales_order_business_source_snapshots_pkey",
+                      "rows": 1,
+                      "totalCost": 8.17
+                    }
+                  ]
+                },
+                {
+                  "node": "Aggregate",
+                  "rows": 1,
+                  "totalCost": 10.38,
+                  "children": [
+                    {
+                      "node": "Result",
+                      "rows": 1,
+                      "totalCost": 10.36,
+                      "children": [
+                        {
+                          "node": "Nested Loop",
+                          "join": "Inner",
+                          "rows": 1,
+                          "totalCost": 10.36,
+                          "children": [
+                            {
+                              "node": "Seq Scan",
+                              "relation": "ainuoke_source_profiles",
+                              "rows": 1,
+                              "totalCost": 1.01
+                            },
+                            {
+                              "node": "Index Scan",
+                              "relation": "ainuoke_catalog_entries",
+                              "index": "ainuoke_catalog_entries_source_key_sales_contract_no_key",
+                              "rows": 1,
+                              "totalCost": 9.34,
+                              "children": [
+                                {
+                                  "node": "Seq Scan",
+                                  "relation": "ainuoke_contract_lifecycle_events",
+                                  "rows": 2,
+                                  "totalCost": 1.02
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "node": "Aggregate",
+                  "rows": 1,
+                  "totalCost": 8.35,
+                  "children": [
+                    {
+                      "node": "Index Only Scan",
+                      "relation": "ainuoke_sales_order_color_mirrors",
+                      "index": "ainuoke_sales_order_color_order_idx",
+                      "rows": 3,
+                      "totalCost": 8.33
+                    }
+                  ]
+                },
+                {
+                  "node": "Aggregate",
+                  "rows": 1,
+                  "totalCost": 15.4,
+                  "children": [
+                    {
+                      "node": "Bitmap Heap Scan",
+                      "relation": "ainuoke_sales_order_color_mirrors",
+                      "rows": 1,
+                      "totalCost": 15.39,
+                      "children": [
+                        {
+                          "node": "Bitmap Index Scan",
+                          "index": "ainuoke_sales_order_color_order_idx",
+                          "rows": 3,
+                          "totalCost": 4.3
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "node": "Aggregate",
+                  "rows": 1,
+                  "totalCost": 15.42,
+                  "children": [
+                    {
+                      "node": "Bitmap Heap Scan",
+                      "relation": "ainuoke_sales_order_color_mirrors",
+                      "rows": 1,
+                      "totalCost": 15.4,
+                      "children": [
+                        {
+                          "node": "Bitmap Index Scan",
+                          "index": "ainuoke_sales_order_color_order_idx",
+                          "rows": 3,
+                          "totalCost": 4.3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "safety": {
+      "read_only": "on",
+      "timeout": "8s",
+      "version": "PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit"
+    },
+    "activity": [
+      {
+        "application_name": "order-perf-readonly-192",
+        "state": "active",
+        "wait_event_type": null,
+        "wait_event": null,
+        "sessions": 1,
+        "max_xact_seconds": 0
+      },
+      {
+        "application_name": "zhixu-server",
+        "state": "idle",
+        "wait_event_type": "Client",
+        "wait_event": "ClientRead",
+        "sessions": 1,
+        "max_xact_seconds": null
+      }
+    ],
+    "locks": {
+      "waiting": 0
+    },
+    "settings": [
+      {
+        "name": "jit",
+        "setting": "on"
+      },
+      {
+        "name": "max_connections",
+        "setting": "100"
+      },
+      {
+        "name": "shared_buffers",
+        "setting": "16384"
+      },
+      {
+        "name": "statement_timeout",
+        "setting": "8000"
+      },
+      {
+        "name": "track_io_timing",
+        "setting": "off"
+      },
+      {
+        "name": "work_mem",
+        "setting": "4096"
+      }
+    ],
+    "tables": [
+      {
+        "relname": "ainuoke_catalog_entries",
+        "estimated_rows": "643",
+        "bytes": "327680"
+      },
+      {
+        "relname": "ainuoke_contract_lifecycle_events",
+        "estimated_rows": "2",
+        "bytes": "81920"
+      },
+      {
+        "relname": "ainuoke_order_followups",
+        "estimated_rows": "-1",
+        "bytes": "16384"
+      },
+      {
+        "relname": "ainuoke_sales_order_color_mirrors",
+        "estimated_rows": "1773",
+        "bytes": "2785280"
+      },
+      {
+        "relname": "ainuoke_sales_order_contract_mirrors",
+        "estimated_rows": "643",
+        "bytes": "1581056"
+      },
+      {
+        "relname": "processing_order_batch_consumptions",
+        "estimated_rows": "-1",
+        "bytes": "16384"
+      },
+      {
+        "relname": "processing_order_batches",
+        "estimated_rows": "-1",
+        "bytes": "32768"
+      },
+      {
+        "relname": "sales_order_attribution_changes",
+        "estimated_rows": "-1",
+        "bytes": "24576"
+      },
+      {
+        "relname": "sales_order_attribution_heads",
+        "estimated_rows": "-1",
+        "bytes": "8192"
+      },
+      {
+        "relname": "sales_order_attribution_members",
+        "estimated_rows": "-1",
+        "bytes": "8192"
+      },
+      {
+        "relname": "sales_order_identity_profiles",
+        "estimated_rows": "-1",
+        "bytes": "16384"
+      },
+      {
+        "relname": "sales_order_source_links",
+        "estimated_rows": "643",
+        "bytes": "319488"
+      },
+      {
+        "relname": "sales_orders",
+        "estimated_rows": "643",
+        "bytes": "212992"
+      }
+    ],
+    "indexes": [
+      {
+        "tablename": "ainuoke_catalog_entries",
+        "indexname": "ainuoke_catalog_browse_idx",
+        "indexdef": "CREATE INDEX ainuoke_catalog_browse_idx ON public.ainuoke_catalog_entries USING btree (source_key, visible, sales_contract_no)"
+      },
+      {
+        "tablename": "ainuoke_catalog_entries",
+        "indexname": "ainuoke_catalog_entries_pkey",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_catalog_entries_pkey ON public.ainuoke_catalog_entries USING btree (source_key, source_id)"
+      },
+      {
+        "tablename": "ainuoke_catalog_entries",
+        "indexname": "ainuoke_catalog_entries_source_key_sales_contract_no_key",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_catalog_entries_source_key_sales_contract_no_key ON public.ainuoke_catalog_entries USING btree (source_key, sales_contract_no)"
+      },
+      {
+        "tablename": "ainuoke_contract_lifecycle_events",
+        "indexname": "ainuoke_contract_lifecycle_ev_source_key_source_id_confirme_key",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_contract_lifecycle_ev_source_key_source_id_confirme_key ON public.ainuoke_contract_lifecycle_events USING btree (source_key, source_id, confirmed_run_id)"
+      },
+      {
+        "tablename": "ainuoke_contract_lifecycle_events",
+        "indexname": "ainuoke_contract_lifecycle_eve_source_key_source_id_version_key",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_contract_lifecycle_eve_source_key_source_id_version_key ON public.ainuoke_contract_lifecycle_events USING btree (source_key, source_id, version)"
+      },
+      {
+        "tablename": "ainuoke_contract_lifecycle_events",
+        "indexname": "ainuoke_contract_lifecycle_events_pkey",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_contract_lifecycle_events_pkey ON public.ainuoke_contract_lifecycle_events USING btree (id)"
+      },
+      {
+        "tablename": "ainuoke_contract_lifecycle_events",
+        "indexname": "contract_lifecycle_contract",
+        "indexdef": "CREATE INDEX contract_lifecycle_contract ON public.ainuoke_contract_lifecycle_events USING btree (source_key, sales_contract_no, version DESC)"
+      },
+      {
+        "tablename": "ainuoke_order_followups",
+        "indexname": "ainuoke_order_followups_pkey",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_order_followups_pkey ON public.ainuoke_order_followups USING btree (sales_order_id)"
+      },
+      {
+        "tablename": "ainuoke_sales_order_color_mirrors",
+        "indexname": "ainuoke_sales_order_color_mir_sales_order_id_source_line_id_key",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_sales_order_color_mir_sales_order_id_source_line_id_key ON public.ainuoke_sales_order_color_mirrors USING btree (sales_order_id, source_line_identity)"
+      },
+      {
+        "tablename": "ainuoke_sales_order_color_mirrors",
+        "indexname": "ainuoke_sales_order_color_mirrors_pkey",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_sales_order_color_mirrors_pkey ON public.ainuoke_sales_order_color_mirrors USING btree (id)"
+      },
+      {
+        "tablename": "ainuoke_sales_order_color_mirrors",
+        "indexname": "ainuoke_sales_order_color_order_idx",
+        "indexdef": "CREATE INDEX ainuoke_sales_order_color_order_idx ON public.ainuoke_sales_order_color_mirrors USING btree (sales_order_id, color_name, source_line_identity)"
+      },
+      {
+        "tablename": "ainuoke_sales_order_contract_mirrors",
+        "indexname": "ainuoke_sales_order_contract_mirrors_pkey",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_sales_order_contract_mirrors_pkey ON public.ainuoke_sales_order_contract_mirrors USING btree (sales_order_id)"
+      },
+      {
+        "tablename": "ainuoke_sales_order_contract_mirrors",
+        "indexname": "ainuoke_sales_order_contract_mirrors_sales_contract_no_key",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_sales_order_contract_mirrors_sales_contract_no_key ON public.ainuoke_sales_order_contract_mirrors USING btree (sales_contract_no)"
+      },
+      {
+        "tablename": "ainuoke_sales_order_contract_mirrors",
+        "indexname": "ainuoke_sales_order_contract_mirrors_source_id_key",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_sales_order_contract_mirrors_source_id_key ON public.ainuoke_sales_order_contract_mirrors USING btree (source_id)"
+      },
+      {
+        "tablename": "ainuoke_sales_order_contract_mirrors",
+        "indexname": "ainuoke_sales_order_contract_mirrors_source_row_identity_key",
+        "indexdef": "CREATE UNIQUE INDEX ainuoke_sales_order_contract_mirrors_source_row_identity_key ON public.ainuoke_sales_order_contract_mirrors USING btree (source_row_identity)"
+      },
+      {
+        "tablename": "processing_order_batch_consumptions",
+        "indexname": "processing_order_batch_consumptions_pkey",
+        "indexdef": "CREATE UNIQUE INDEX processing_order_batch_consumptions_pkey ON public.processing_order_batch_consumptions USING btree (batch_id)"
+      },
+      {
+        "tablename": "processing_order_batch_consumptions",
+        "indexname": "processing_order_batch_consumptions_sales_order_id_key",
+        "indexdef": "CREATE UNIQUE INDEX processing_order_batch_consumptions_sales_order_id_key ON public.processing_order_batch_consumptions USING btree (sales_order_id)"
+      },
+      {
+        "tablename": "processing_order_batches",
+        "indexname": "processing_order_batches_candidates",
+        "indexdef": "CREATE INDEX processing_order_batches_candidates ON public.processing_order_batches USING btree (state, created_at, id)"
+      },
+      {
+        "tablename": "processing_order_batches",
+        "indexname": "processing_order_batches_pkey",
+        "indexdef": "CREATE UNIQUE INDEX processing_order_batches_pkey ON public.processing_order_batches USING btree (id)"
+      },
+      {
+        "tablename": "processing_order_batches",
+        "indexname": "processing_order_batches_quote",
+        "indexdef": "CREATE INDEX processing_order_batches_quote ON public.processing_order_batches USING btree (quote_id)"
+      },
+      {
+        "tablename": "sales_order_attribution_changes",
+        "indexname": "sales_order_attribution_changes_actor_id_request_id_key",
+        "indexdef": "CREATE UNIQUE INDEX sales_order_attribution_changes_actor_id_request_id_key ON public.sales_order_attribution_changes USING btree (actor_id, request_id)"
+      },
+      {
+        "tablename": "sales_order_attribution_changes",
+        "indexname": "sales_order_attribution_changes_pkey",
+        "indexdef": "CREATE UNIQUE INDEX sales_order_attribution_changes_pkey ON public.sales_order_attribution_changes USING btree (id)"
+      },
+      {
+        "tablename": "sales_order_attribution_heads",
+        "indexname": "sales_order_attribution_heads_pkey",
+        "indexdef": "CREATE UNIQUE INDEX sales_order_attribution_heads_pkey ON public.sales_order_attribution_heads USING btree (sales_order_id)"
+      },
+      {
+        "tablename": "sales_order_attribution_members",
+        "indexname": "sales_order_attribution_members_pkey",
+        "indexdef": "CREATE UNIQUE INDEX sales_order_attribution_members_pkey ON public.sales_order_attribution_members USING btree (change_id, sales_order_id)"
+      },
+      {
+        "tablename": "sales_order_identity_profiles",
+        "indexname": "sales_order_identity_profiles_pkey",
+        "indexdef": "CREATE UNIQUE INDEX sales_order_identity_profiles_pkey ON public.sales_order_identity_profiles USING btree (sales_order_id)"
+      },
+      {
+        "tablename": "sales_order_source_links",
+        "indexname": "sales_order_source_links_contract_uidx",
+        "indexdef": "CREATE UNIQUE INDEX sales_order_source_links_contract_uidx ON public.sales_order_source_links USING btree (source_system, source_entity_type, upper(btrim(sales_contract_no))) WHERE ((sales_contract_no IS NOT NULL) AND (btrim(sales_contract_no) <> ''::text))"
+      },
+      {
+        "tablename": "sales_order_source_links",
+        "indexname": "sales_order_source_links_order_idx",
+        "indexdef": "CREATE INDEX sales_order_source_links_order_idx ON public.sales_order_source_links USING btree (sales_order_id)"
+      },
+      {
+        "tablename": "sales_order_source_links",
+        "indexname": "sales_order_source_links_pkey",
+        "indexdef": "CREATE UNIQUE INDEX sales_order_source_links_pkey ON public.sales_order_source_links USING btree (id)"
+      },
+      {
+        "tablename": "sales_order_source_links",
+        "indexname": "sales_order_source_links_source_system_source_entity_type_e_key",
+        "indexdef": "CREATE UNIQUE INDEX sales_order_source_links_source_system_source_entity_type_e_key ON public.sales_order_source_links USING btree (source_system, source_entity_type, external_id)"
+      },
+      {
+        "tablename": "sales_orders",
+        "indexname": "sales_orders_order_no_normalized_uidx",
+        "indexdef": "CREATE UNIQUE INDEX sales_orders_order_no_normalized_uidx ON public.sales_orders USING btree (upper(btrim(order_no)))"
+      },
+      {
+        "tablename": "sales_orders",
+        "indexname": "sales_orders_pkey",
+        "indexdef": "CREATE UNIQUE INDEX sales_orders_pkey ON public.sales_orders USING btree (id)"
+      }
+    ],
+    "extensions": []
+  },
+  "databaseMeasurements": {
+    "at": "2026-12-05T09:22:22.139Z",
+    "analysis": [
+      {
+        "kind": "count",
+        "planningMs": 6.005,
+        "executionMs": 74.417,
+        "plan": {
+          "node": "Aggregate",
+          "estimated": 1,
+          "actual": 1,
+          "loops": 1,
+          "ms": 74.162,
+          "hit": 12249,
+          "read": 0,
+          "children": [
+            {
+              "node": "Nested Loop",
+              "estimated": 2,
+              "actual": 643,
+              "loops": 1,
+              "ms": 74.091,
+              "hit": 12249,
+              "read": 0,
+              "children": [
+                {
+                  "node": "Nested Loop",
+                  "estimated": 2,
+                  "actual": 643,
+                  "loops": 1,
+                  "ms": 73.666,
+                  "hit": 10963,
+                  "read": 0,
+                  "children": [
+                    {
+                      "node": "Nested Loop",
+                      "estimated": 2,
+                      "actual": 643,
+                      "loops": 1,
+                      "ms": 73.231,
+                      "hit": 9677,
+                      "read": 0,
+                      "children": [
+                        {
+                          "node": "Nested Loop",
+                          "estimated": 2,
+                          "actual": 643,
+                          "loops": 1,
+                          "ms": 71.083,
+                          "hit": 7748,
+                          "read": 0,
+                          "children": [
+                            {
+                              "node": "Nested Loop",
+                              "estimated": 2,
+                              "actual": 643,
+                              "loops": 1,
+                              "ms": 70.322,
+                              "hit": 5819,
+                              "read": 0,
+                              "children": [
+                                {
+                                  "node": "Nested Loop",
+                                  "estimated": 2,
+                                  "actual": 643,
+                                  "loops": 1,
+                                  "ms": 1.209,
+                                  "hit": 1941,
+                                  "read": 0,
+                                  "children": [
+                                    {
+                                      "node": "Hash Join",
+                                      "estimated": 2,
+                                      "actual": 643,
+                                      "loops": 1,
+                                      "ms": 0.397,
+                                      "hit": 12,
+                                      "read": 0,
+                                      "children": [
+                                        {
+                                          "node": "Hash Join",
+                                          "estimated": 1020,
+                                          "actual": 643,
+                                          "loops": 1,
+                                          "ms": 0.227,
+                                          "hit": 12,
+                                          "read": 0,
+                                          "children": [
+                                            {
+                                              "node": "Seq Scan",
+                                              "relation": "sales_order_attribution_heads",
+                                              "estimated": 1020,
+                                              "actual": 0,
+                                              "loops": 1,
+                                              "ms": 0.002,
+                                              "hit": 0,
+                                              "read": 0
+                                            },
+                                            {
+                                              "node": "Hash",
+                                              "estimated": 643,
+                                              "actual": 643,
+                                              "loops": 1,
+                                              "ms": 0.143,
+                                              "hit": 12,
+                                              "read": 0,
+                                              "children": [
+                                                {
+                                                  "node": "Seq Scan",
+                                                  "relation": "sales_orders",
+                                                  "estimated": 643,
+                                                  "actual": 643,
+                                                  "loops": 1,
+                                                  "ms": 0.068,
+                                                  "hit": 12,
+                                                  "read": 0
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "node": "Hash",
+                                          "estimated": 850,
+                                          "actual": 0,
+                                          "loops": 1,
+                                          "ms": 0.001,
+                                          "hit": 0,
+                                          "read": 0,
+                                          "children": [
+                                            {
+                                              "node": "Seq Scan",
+                                              "relation": "sales_order_attribution_members",
+                                              "estimated": 850,
+                                              "actual": 0,
+                                              "loops": 1,
+                                              "ms": 0.001,
+                                              "hit": 0,
+                                              "read": 0
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "node": "Index Scan",
+                                      "relation": "sales_orders",
+                                      "index": "sales_orders_pkey",
+                                      "estimated": 1,
+                                      "actual": 1,
+                                      "loops": 643,
+                                      "ms": 0.001,
+                                      "hit": 1929,
+                                      "read": 0
+                                    }
+                                  ]
+                                },
+                                {
+                                  "node": "Limit",
+                                  "estimated": 1,
+                                  "actual": 1,
+                                  "loops": 643,
+                                  "ms": 0.107,
+                                  "hit": 3878,
+                                  "read": 0,
+                                  "children": [
+                                    {
+                                      "node": "Sort",
+                                      "estimated": 1,
+                                      "actual": 1,
+                                      "loops": 643,
+                                      "ms": 0.107,
+                                      "hit": 3878,
+                                      "read": 0,
+                                      "children": [
+                                        {
+                                          "node": "Nested Loop",
+                                          "estimated": 1,
+                                          "actual": 1,
+                                          "loops": 643,
+                                          "ms": 0.105,
+                                          "hit": 3870,
+                                          "read": 0,
+                                          "children": [
+                                            {
+                                              "node": "Nested Loop",
+                                              "estimated": 2,
+                                              "actual": 1,
+                                              "loops": 643,
+                                              "ms": 0.104,
+                                              "hit": 1941,
+                                              "read": 0,
+                                              "children": [
+                                                {
+                                                  "node": "Hash Join",
+                                                  "estimated": 2,
+                                                  "actual": 1,
+                                                  "loops": 643,
+                                                  "ms": 0.1,
+                                                  "hit": 12,
+                                                  "read": 0,
+                                                  "children": [
+                                                    {
+                                                      "node": "Hash Join",
+                                                      "estimated": 1020,
+                                                      "actual": 643,
+                                                      "loops": 643,
+                                                      "ms": 0.04,
+                                                      "hit": 12,
+                                                      "read": 0,
+                                                      "children": [
+                                                        {
+                                                          "node": "Seq Scan",
+                                                          "relation": "sales_order_attribution_heads",
+                                                          "estimated": 1020,
+                                                          "actual": 0,
+                                                          "loops": 643,
+                                                          "ms": 0,
+                                                          "hit": 0,
+                                                          "read": 0
+                                                        },
+                                                        {
+                                                          "node": "Hash",
+                                                          "estimated": 643,
+                                                          "actual": 643,
+                                                          "loops": 1,
+                                                          "ms": 0.12,
+                                                          "hit": 12,
+                                                          "read": 0,
+                                                          "children": [
+                                                            {
+                                                              "node": "Seq Scan",
+                                                              "relation": "sales_orders",
+                                                              "estimated": 643,
+                                                              "actual": 643,
+                                                              "loops": 1,
+                                                              "ms": 0.045,
+                                                              "hit": 12,
+                                                              "read": 0
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "node": "Hash",
+                                                      "estimated": 850,
+                                                      "actual": 0,
+                                                      "loops": 1,
+                                                      "ms": 0.001,
+                                                      "hit": 0,
+                                                      "read": 0,
+                                                      "children": [
+                                                        {
+                                                          "node": "Seq Scan",
+                                                          "relation": "sales_order_attribution_members",
+                                                          "estimated": 850,
+                                                          "actual": 0,
+                                                          "loops": 1,
+                                                          "ms": 0,
+                                                          "hit": 0,
+                                                          "read": 0
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "node": "Index Scan",
+                                                  "relation": "ainuoke_sales_order_contract_mirrors",
+                                                  "index": "ainuoke_sales_order_contract_mirrors_pkey",
+                                                  "estimated": 1,
+                                                  "actual": 1,
+                                                  "loops": 643,
+                                                  "ms": 0.001,
+                                                  "hit": 1929,
+                                                  "read": 0
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "node": "Index Scan",
+                                              "relation": "sales_order_source_links",
+                                              "index": "sales_order_source_links_order_idx",
+                                              "estimated": 1,
+                                              "actual": 1,
+                                              "loops": 643,
+                                              "ms": 0.001,
+                                              "hit": 1929,
+                                              "read": 0
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "node": "Index Scan",
+                              "relation": "ainuoke_sales_order_contract_mirrors",
+                              "index": "ainuoke_sales_order_contract_mirrors_pkey",
+                              "estimated": 1,
+                              "actual": 1,
+                              "loops": 643,
+                              "ms": 0.001,
+                              "hit": 1929,
+                              "read": 0
+                            }
+                          ]
+                        },
+                        {
+                          "node": "Limit",
+                          "estimated": 1,
+                          "actual": 1,
+                          "loops": 643,
+                          "ms": 0.003,
+                          "hit": 1929,
+                          "read": 0,
+                          "children": [
+                            {
+                              "node": "Sort",
+                              "estimated": 1,
+                              "actual": 1,
+                              "loops": 643,
+                              "ms": 0.002,
+                              "hit": 1929,
+                              "read": 0,
+                              "children": [
+                                {
+                                  "node": "Index Scan",
+                                  "relation": "sales_order_source_links",
+                                  "index": "sales_order_source_links_order_idx",
+                                  "estimated": 1,
+                                  "actual": 1,
+                                  "loops": 643,
+                                  "ms": 0.001,
+                                  "hit": 1929,
+                                  "read": 0,
+                                  "children": [
+                                    {
+                                      "node": "Index Scan",
+                                      "relation": "sales_order_source_links",
+                                      "index": "sales_order_source_links_order_idx",
+                                      "estimated": 1,
+                                      "actual": 0,
+                                      "loops": 0,
+                                      "ms": 0,
+                                      "hit": 0,
+                                      "read": 0
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "node": "Index Scan",
+                      "relation": "processing_order_batch_consumptions",
+                      "index": "processing_order_batch_consumptions_sales_order_id_key",
+                      "estimated": 1,
+                      "actual": 0,
+                      "loops": 643,
+                      "ms": 0,
+                      "hit": 1286,
+                      "read": 0
+                    }
+                  ]
+                },
+                {
+                  "node": "Index Scan",
+                  "relation": "ainuoke_order_followups",
+                  "index": "ainuoke_order_followups_pkey",
+                  "estimated": 1,
+                  "actual": 0,
+                  "loops": 643,
+                  "ms": 0,
+                  "hit": 1286,
+                  "read": 0
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "list",
+        "planningMs": 4.997,
+        "executionMs": 78.489,
+        "plan": {
+          "node": "Limit",
+          "estimated": 2,
+          "actual": 50,
+          "loops": 1,
+          "ms": 78.072,
+          "hit": 14286,
+          "read": 0,
+          "children": [
+            {
+              "node": "Result",
+              "estimated": 2,
+              "actual": 50,
+              "loops": 1,
+              "ms": 78.065,
+              "hit": 14286,
+              "read": 0,
+              "children": [
+                {
+                  "node": "Sort",
+                  "estimated": 2,
+                  "actual": 50,
+                  "loops": 1,
+                  "ms": 76.712,
+                  "hit": 13533,
+                  "read": 0,
+                  "children": [
+                    {
+                      "node": "Nested Loop",
+                      "estimated": 2,
+                      "actual": 643,
+                      "loops": 1,
+                      "ms": 76.127,
+                      "hit": 13527,
+                      "read": 0,
+                      "children": [
+                        {
+                          "node": "Nested Loop",
+                          "estimated": 2,
+                          "actual": 643,
+                          "loops": 1,
+                          "ms": 74.555,
+                          "hit": 12241,
+                          "read": 0,
+                          "children": [
+                            {
+                              "node": "Nested Loop",
+                              "estimated": 2,
+                              "actual": 643,
+                              "loops": 1,
+                              "ms": 74.062,
+                              "hit": 10955,
+                              "read": 0,
+                              "children": [
+                                {
+                                  "node": "Nested Loop",
+                                  "estimated": 2,
+                                  "actual": 643,
+                                  "loops": 1,
+                                  "ms": 73.751,
+                                  "hit": 10955,
+                                  "read": 0,
+                                  "children": [
+                                    {
+                                      "node": "Nested Loop",
+                                      "estimated": 2,
+                                      "actual": 643,
+                                      "loops": 1,
+                                      "ms": 73.238,
+                                      "hit": 9669,
+                                      "read": 0,
+                                      "children": [
+                                        {
+                                          "node": "Nested Loop",
+                                          "estimated": 2,
+                                          "actual": 643,
+                                          "loops": 1,
+                                          "ms": 70.959,
+                                          "hit": 7740,
+                                          "read": 0,
+                                          "children": [
+                                            {
+                                              "node": "Nested Loop",
+                                              "estimated": 2,
+                                              "actual": 643,
+                                              "loops": 1,
+                                              "ms": 70.097,
+                                              "hit": 5811,
+                                              "read": 0,
+                                              "children": [
+                                                {
+                                                  "node": "Nested Loop",
+                                                  "estimated": 2,
+                                                  "actual": 643,
+                                                  "loops": 1,
+                                                  "ms": 1.385,
+                                                  "hit": 1941,
+                                                  "read": 0,
+                                                  "children": [
+                                                    {
+                                                      "node": "Hash Join",
+                                                      "estimated": 2,
+                                                      "actual": 643,
+                                                      "loops": 1,
+                                                      "ms": 0.418,
+                                                      "hit": 12,
+                                                      "read": 0,
+                                                      "children": [
+                                                        {
+                                                          "node": "Hash Join",
+                                                          "estimated": 1020,
+                                                          "actual": 643,
+                                                          "loops": 1,
+                                                          "ms": 0.227,
+                                                          "hit": 12,
+                                                          "read": 0,
+                                                          "children": [
+                                                            {
+                                                              "node": "Seq Scan",
+                                                              "relation": "sales_order_attribution_heads",
+                                                              "estimated": 1020,
+                                                              "actual": 0,
+                                                              "loops": 1,
+                                                              "ms": 0.001,
+                                                              "hit": 0,
+                                                              "read": 0
+                                                            },
+                                                            {
+                                                              "node": "Hash",
+                                                              "estimated": 643,
+                                                              "actual": 643,
+                                                              "loops": 1,
+                                                              "ms": 0.122,
+                                                              "hit": 12,
+                                                              "read": 0,
+                                                              "children": [
+                                                                {
+                                                                  "node": "Seq Scan",
+                                                                  "relation": "sales_orders",
+                                                                  "estimated": 643,
+                                                                  "actual": 643,
+                                                                  "loops": 1,
+                                                                  "ms": 0.046,
+                                                                  "hit": 12,
+                                                                  "read": 0
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "node": "Hash",
+                                                          "estimated": 850,
+                                                          "actual": 0,
+                                                          "loops": 1,
+                                                          "ms": 0.001,
+                                                          "hit": 0,
+                                                          "read": 0,
+                                                          "children": [
+                                                            {
+                                                              "node": "Seq Scan",
+                                                              "relation": "sales_order_attribution_members",
+                                                              "estimated": 850,
+                                                              "actual": 0,
+                                                              "loops": 1,
+                                                              "ms": 0.001,
+                                                              "hit": 0,
+                                                              "read": 0
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "node": "Index Scan",
+                                                      "relation": "sales_orders",
+                                                      "index": "sales_orders_pkey",
+                                                      "estimated": 1,
+                                                      "actual": 1,
+                                                      "loops": 643,
+                                                      "ms": 0.001,
+                                                      "hit": 1929,
+                                                      "read": 0
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "node": "Limit",
+                                                  "estimated": 1,
+                                                  "actual": 1,
+                                                  "loops": 643,
+                                                  "ms": 0.106,
+                                                  "hit": 3870,
+                                                  "read": 0,
+                                                  "children": [
+                                                    {
+                                                      "node": "Sort",
+                                                      "estimated": 1,
+                                                      "actual": 1,
+                                                      "loops": 643,
+                                                      "ms": 0.106,
+                                                      "hit": 3870,
+                                                      "read": 0,
+                                                      "children": [
+                                                        {
+                                                          "node": "Nested Loop",
+                                                          "estimated": 1,
+                                                          "actual": 1,
+                                                          "loops": 643,
+                                                          "ms": 0.105,
+                                                          "hit": 3870,
+                                                          "read": 0,
+                                                          "children": [
+                                                            {
+                                                              "node": "Nested Loop",
+                                                              "estimated": 2,
+                                                              "actual": 1,
+                                                              "loops": 643,
+                                                              "ms": 0.103,
+                                                              "hit": 1941,
+                                                              "read": 0,
+                                                              "children": [
+                                                                {
+                                                                  "node": "Hash Join",
+                                                                  "estimated": 2,
+                                                                  "actual": 1,
+                                                                  "loops": 643,
+                                                                  "ms": 0.099,
+                                                                  "hit": 12,
+                                                                  "read": 0,
+                                                                  "children": [
+                                                                    {
+                                                                      "node": "Hash Join",
+                                                                      "estimated": 1020,
+                                                                      "actual": 643,
+                                                                      "loops": 643,
+                                                                      "ms": 0.038,
+                                                                      "hit": 12,
+                                                                      "read": 0,
+                                                                      "children": [
+                                                                        {
+                                                                          "node": "Seq Scan",
+                                                                          "relation": "sales_order_attribution_heads",
+                                                                          "estimated": 1020,
+                                                                          "actual": 0,
+                                                                          "loops": 643,
+                                                                          "ms": 0,
+                                                                          "hit": 0,
+                                                                          "read": 0
+                                                                        },
+                                                                        {
+                                                                          "node": "Hash",
+                                                                          "estimated": 643,
+                                                                          "actual": 643,
+                                                                          "loops": 1,
+                                                                          "ms": 0.116,
+                                                                          "hit": 12,
+                                                                          "read": 0,
+                                                                          "children": [
+                                                                            {
+                                                                              "node": "Seq Scan",
+                                                                              "relation": "sales_orders",
+                                                                              "estimated": 643,
+                                                                              "actual": 643,
+                                                                              "loops": 1,
+                                                                              "ms": 0.044,
+                                                                              "hit": 12,
+                                                                              "read": 0
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "node": "Hash",
+                                                                      "estimated": 850,
+                                                                      "actual": 0,
+                                                                      "loops": 1,
+                                                                      "ms": 0.001,
+                                                                      "hit": 0,
+                                                                      "read": 0,
+                                                                      "children": [
+                                                                        {
+                                                                          "node": "Seq Scan",
+                                                                          "relation": "sales_order_attribution_members",
+                                                                          "estimated": 850,
+                                                                          "actual": 0,
+                                                                          "loops": 1,
+                                                                          "ms": 0,
+                                                                          "hit": 0,
+                                                                          "read": 0
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "node": "Index Scan",
+                                                                  "relation": "ainuoke_sales_order_contract_mirrors",
+                                                                  "index": "ainuoke_sales_order_contract_mirrors_pkey",
+                                                                  "estimated": 1,
+                                                                  "actual": 1,
+                                                                  "loops": 643,
+                                                                  "ms": 0.001,
+                                                                  "hit": 1929,
+                                                                  "read": 0
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "node": "Index Scan",
+                                                              "relation": "sales_order_source_links",
+                                                              "index": "sales_order_source_links_order_idx",
+                                                              "estimated": 1,
+                                                              "actual": 1,
+                                                              "loops": 643,
+                                                              "ms": 0.001,
+                                                              "hit": 1929,
+                                                              "read": 0
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "node": "Index Scan",
+                                              "relation": "ainuoke_sales_order_contract_mirrors",
+                                              "index": "ainuoke_sales_order_contract_mirrors_pkey",
+                                              "estimated": 1,
+                                              "actual": 1,
+                                              "loops": 643,
+                                              "ms": 0.001,
+                                              "hit": 1929,
+                                              "read": 0
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "node": "Limit",
+                                          "estimated": 1,
+                                          "actual": 1,
+                                          "loops": 643,
+                                          "ms": 0.003,
+                                          "hit": 1929,
+                                          "read": 0,
+                                          "children": [
+                                            {
+                                              "node": "Sort",
+                                              "estimated": 1,
+                                              "actual": 1,
+                                              "loops": 643,
+                                              "ms": 0.002,
+                                              "hit": 1929,
+                                              "read": 0,
+                                              "children": [
+                                                {
+                                                  "node": "Index Scan",
+                                                  "relation": "sales_order_source_links",
+                                                  "index": "sales_order_source_links_order_idx",
+                                                  "estimated": 1,
+                                                  "actual": 1,
+                                                  "loops": 643,
+                                                  "ms": 0.001,
+                                                  "hit": 1929,
+                                                  "read": 0,
+                                                  "children": [
+                                                    {
+                                                      "node": "Index Scan",
+                                                      "relation": "sales_order_source_links",
+                                                      "index": "sales_order_source_links_order_idx",
+                                                      "estimated": 1,
+                                                      "actual": 0,
+                                                      "loops": 0,
+                                                      "ms": 0,
+                                                      "hit": 0,
+                                                      "read": 0
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "node": "Index Scan",
+                                      "relation": "processing_order_batch_consumptions",
+                                      "index": "processing_order_batch_consumptions_sales_order_id_key",
+                                      "estimated": 1,
+                                      "actual": 0,
+                                      "loops": 643,
+                                      "ms": 0,
+                                      "hit": 1286,
+                                      "read": 0
+                                    }
+                                  ]
+                                },
+                                {
+                                  "node": "Index Scan",
+                                  "relation": "processing_order_batches",
+                                  "index": "processing_order_batches_candidates",
+                                  "estimated": 1,
+                                  "actual": 0,
+                                  "loops": 643,
+                                  "ms": 0,
+                                  "hit": 0,
+                                  "read": 0
+                                }
+                              ]
+                            },
+                            {
+                              "node": "Index Scan",
+                              "relation": "sales_order_identity_profiles",
+                              "index": "sales_order_identity_profiles_pkey",
+                              "estimated": 1,
+                              "actual": 0,
+                              "loops": 643,
+                              "ms": 0,
+                              "hit": 1286,
+                              "read": 0
+                            }
+                          ]
+                        },
+                        {
+                          "node": "Index Scan",
+                          "relation": "ainuoke_order_followups",
+                          "index": "ainuoke_order_followups_pkey",
+                          "estimated": 1,
+                          "actual": 0,
+                          "loops": 643,
+                          "ms": 0,
+                          "hit": 1286,
+                          "read": 0
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "node": "Nested Loop",
+                  "estimated": 1,
+                  "actual": 0,
+                  "loops": 50,
+                  "ms": 0.001,
+                  "hit": 100,
+                  "read": 0,
+                  "children": [
+                    {
+                      "node": "Index Scan",
+                      "relation": "sales_order_commercial_heads",
+                      "index": "sales_order_commercial_heads_pkey",
+                      "estimated": 1,
+                      "actual": 0,
+                      "loops": 50,
+                      "ms": 0.001,
+                      "hit": 100,
+                      "read": 0
+                    },
+                    {
+                      "node": "Index Scan",
+                      "relation": "sales_order_business_source_snapshots",
+                      "index": "sales_order_business_source_snapshots_pkey",
+                      "estimated": 1,
+                      "actual": 0,
+                      "loops": 0,
+                      "ms": 0,
+                      "hit": 0,
+                      "read": 0
+                    }
+                  ]
+                },
+                {
+                  "node": "Aggregate",
+                  "estimated": 1,
+                  "actual": 1,
+                  "loops": 50,
+                  "ms": 0.009,
+                  "hit": 201,
+                  "read": 0,
+                  "children": [
+                    {
+                      "node": "Result",
+                      "estimated": 1,
+                      "actual": 1,
+                      "loops": 50,
+                      "ms": 0.005,
+                      "hit": 201,
+                      "read": 0,
+                      "children": [
+                        {
+                          "node": "Nested Loop",
+                          "estimated": 1,
+                          "actual": 1,
+                          "loops": 50,
+                          "ms": 0.004,
+                          "hit": 201,
+                          "read": 0,
+                          "children": [
+                            {
+                              "node": "Seq Scan",
+                              "relation": "ainuoke_source_profiles",
+                              "estimated": 1,
+                              "actual": 1,
+                              "loops": 50,
+                              "ms": 0,
+                              "hit": 50,
+                              "read": 0
+                            },
+                            {
+                              "node": "Index Scan",
+                              "relation": "ainuoke_catalog_entries",
+                              "index": "ainuoke_catalog_entries_source_key_sales_contract_no_key",
+                              "estimated": 1,
+                              "actual": 1,
+                              "loops": 50,
+                              "ms": 0.003,
+                              "hit": 151,
+                              "read": 0,
+                              "children": [
+                                {
+                                  "node": "Seq Scan",
+                                  "relation": "ainuoke_contract_lifecycle_events",
+                                  "estimated": 2,
+                                  "actual": 2,
+                                  "loops": 1,
+                                  "ms": 0.003,
+                                  "hit": 1,
+                                  "read": 0
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "node": "Aggregate",
+                  "estimated": 1,
+                  "actual": 1,
+                  "loops": 50,
+                  "ms": 0.003,
+                  "hit": 104,
+                  "read": 0,
+                  "children": [
+                    {
+                      "node": "Index Only Scan",
+                      "relation": "ainuoke_sales_order_color_mirrors",
+                      "index": "ainuoke_sales_order_color_order_idx",
+                      "estimated": 3,
+                      "actual": 3,
+                      "loops": 50,
+                      "ms": 0.003,
+                      "hit": 104,
+                      "read": 0
+                    }
+                  ]
+                },
+                {
+                  "node": "Aggregate",
+                  "estimated": 1,
+                  "actual": 1,
+                  "loops": 50,
+                  "ms": 0.007,
+                  "hit": 174,
+                  "read": 0,
+                  "children": [
+                    {
+                      "node": "Bitmap Heap Scan",
+                      "relation": "ainuoke_sales_order_color_mirrors",
+                      "estimated": 1,
+                      "actual": 0,
+                      "loops": 50,
+                      "ms": 0.005,
+                      "hit": 174,
+                      "read": 0,
+                      "children": [
+                        {
+                          "node": "Bitmap Index Scan",
+                          "index": "ainuoke_sales_order_color_order_idx",
+                          "estimated": 3,
+                          "actual": 3,
+                          "loops": 50,
+                          "ms": 0.003,
+                          "hit": 103,
+                          "read": 0
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "node": "Aggregate",
+                  "estimated": 1,
+                  "actual": 1,
+                  "loops": 50,
+                  "ms": 0.005,
+                  "hit": 174,
+                  "read": 0,
+                  "children": [
+                    {
+                      "node": "Bitmap Heap Scan",
+                      "relation": "ainuoke_sales_order_color_mirrors",
+                      "estimated": 1,
+                      "actual": 0,
+                      "loops": 50,
+                      "ms": 0.004,
+                      "hit": 174,
+                      "read": 0,
+                      "children": [
+                        {
+                          "node": "Bitmap Index Scan",
+                          "index": "ainuoke_sales_order_color_order_idx",
+                          "estimated": 3,
+                          "actual": 3,
+                          "loops": 50,
+                          "ms": 0.003,
+                          "hit": 103,
+                          "read": 0
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "samples": [
+      {
+        "iteration": 1,
+        "total": 643,
+        "rows": 50,
+        "repoMs": 117.016028,
+        "queries": [
+          {
+            "kind": "capability",
+            "ms": 0.24221000000000004
+          },
+          {
+            "kind": "capability",
+            "ms": 0.13627400000001444
+          },
+          {
+            "kind": "count",
+            "ms": 54.27991499999996
+          },
+          {
+            "kind": "capability",
+            "ms": 0.1489609999999857
+          },
+          {
+            "kind": "capability",
+            "ms": 0.1246150000000057
+          },
+          {
+            "kind": "list",
+            "ms": 61.402016
+          }
+        ],
+        "mappingAndConstructionMs": 0.6820370000000366,
+        "serializeMs": 0.19117800000003626,
+        "bytes": 47991
+      },
+      {
+        "iteration": 2,
+        "total": 643,
+        "rows": 50,
+        "repoMs": 116.03029600000002,
+        "queries": [
+          {
+            "kind": "capability",
+            "ms": 0.1589089999999942
+          },
+          {
+            "kind": "capability",
+            "ms": 0.11870500000003403
+          },
+          {
+            "kind": "count",
+            "ms": 53.971041000000014
+          },
+          {
+            "kind": "capability",
+            "ms": 0.1244970000000194
+          },
+          {
+            "kind": "capability",
+            "ms": 0.11200300000001562
+          },
+          {
+            "kind": "list",
+            "ms": 61.22267999999997
+          }
+        ],
+        "mappingAndConstructionMs": 0.3224609999999757,
+        "serializeMs": 0.2290050000000292,
+        "bytes": 47991
+      },
+      {
+        "iteration": 3,
+        "total": 643,
+        "rows": 50,
+        "repoMs": 116.282285,
+        "queries": [
+          {
+            "kind": "capability",
+            "ms": 0.17179799999996703
+          },
+          {
+            "kind": "capability",
+            "ms": 0.107845999999995
+          },
+          {
+            "kind": "count",
+            "ms": 54.11895000000004
+          },
+          {
+            "kind": "capability",
+            "ms": 0.12310099999990598
+          },
+          {
+            "kind": "capability",
+            "ms": 0.10551700000007713
+          },
+          {
+            "kind": "list",
+            "ms": 61.29011300000002
+          }
+        ],
+        "mappingAndConstructionMs": 0.3649599999999964,
+        "serializeMs": 0.2456160000000409,
+        "bytes": 47991
+      },
+      {
+        "iteration": 4,
+        "total": 643,
+        "rows": 50,
+        "repoMs": 115.70024699999999,
+        "queries": [
+          {
+            "kind": "capability",
+            "ms": 0.1626170000000684
+          },
+          {
+            "kind": "capability",
+            "ms": 0.10647999999991953
+          },
+          {
+            "kind": "count",
+            "ms": 53.905648999999926
+          },
+          {
+            "kind": "capability",
+            "ms": 0.11162699999999859
+          },
+          {
+            "kind": "capability",
+            "ms": 0.10730899999998655
+          },
+          {
+            "kind": "list",
+            "ms": 61.01254200000005
+          }
+        ],
+        "mappingAndConstructionMs": 0.29402300000003834,
+        "serializeMs": 0.20275300000002972,
+        "bytes": 47991
+      },
+      {
+        "iteration": 5,
+        "total": 643,
+        "rows": 50,
+        "repoMs": 114.98003200000005,
+        "queries": [
+          {
+            "kind": "capability",
+            "ms": 0.1671600000000808
+          },
+          {
+            "kind": "capability",
+            "ms": 0.10755500000004758
+          },
+          {
+            "kind": "count",
+            "ms": 54.16925499999991
+          },
+          {
+            "kind": "capability",
+            "ms": 0.1314639999999372
+          },
+          {
+            "kind": "capability",
+            "ms": 0.10295900000005531
+          },
+          {
+            "kind": "list",
+            "ms": 60.03018300000008
+          }
+        ],
+        "mappingAndConstructionMs": 0.27145599999994374,
+        "serializeMs": 0.17281100000002425,
+        "bytes": 47991
+      }
+    ]
+  },
+  "materialProbe": {
+    "at": "2026-12-06T03:31:46.410Z",
+    "businessCommit": "190e452deae52f264474308458f83a41d5fe2d6e",
+    "diagnosticOnly": true,
+    "applicationPoolMax": 10,
+    "stages": [
+      {
+        "name": "baseList",
+        "ms": 129.94715300000001
+      },
+      {
+        "name": "configureMaterialRead",
+        "ms": 0.8382890000000032
+      },
+      {
+        "name": "materialPrepareBatch",
+        "ms": 3796.903453
+      },
+      {
+        "name": "attachAlerts",
+        "ms": 5604.999073
+      }
+    ],
+    "queryGroups": [
+      {
+        "stage": "setup",
+        "sqlId": "55e8630094cc3352",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 1.867367999999999,
+        "maxMs": 1.867367999999999
+      },
+      {
+        "stage": "setup",
+        "sqlId": "57d5c61c903be1e7",
+        "relation": "app_users",
+        "calls": 1,
+        "rows": 2,
+        "totalMs": 2.1506490000000014,
+        "maxMs": 2.1506490000000014
+      },
+      {
+        "stage": "setup",
+        "sqlId": "ff36aae5146e2085",
+        "relation": "app_user_roles",
+        "calls": 1,
+        "rows": 67,
+        "totalMs": 2.629158000000004,
+        "maxMs": 2.629158000000004
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "884b307eaf68c26c",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 0,
+        "totalMs": 0.27663499999999885,
+        "maxMs": 0.27663499999999885
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "282479058e8dba51",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.5197390000000013,
+        "maxMs": 0.5197390000000013
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "463d171f6ff76fa0",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.2615069999999946,
+        "maxMs": 0.2615069999999946
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "68d437ab8039bbe2",
+        "relation": "sales_orders",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 58.86179800000001,
+        "maxMs": 58.86179800000001
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "de7f663773c8fa11",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.19299899999998615,
+        "maxMs": 0.19299899999998615
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "a5f584ff1f1a5800",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.21330500000001962,
+        "maxMs": 0.21330500000001962
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "1f3509a71f8e7a68",
+        "relation": "sales_order_commercial_heads",
+        "calls": 1,
+        "rows": 50,
+        "totalMs": 67.61711,
+        "maxMs": 67.61711
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "79663c1d3b43ceaf",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 0,
+        "totalMs": 0.39596299999999474,
+        "maxMs": 0.39596299999999474
+      },
+      {
+        "stage": "configureMaterialRead",
+        "sqlId": "1b1299f7808ec340",
+        "relation": "ainuoke_source_profiles",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.2459350000000029,
+        "maxMs": 0.2459350000000029
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "884b307eaf68c26c",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 0,
+        "totalMs": 0.1717390000000023,
+        "maxMs": 0.1717390000000023
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "3672744875ef2ee3",
+        "relation": "app_users",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.34694600000000264,
+        "maxMs": 0.34694600000000264
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "ff36aae5146e2085",
+        "relation": "app_user_roles",
+        "calls": 1,
+        "rows": 67,
+        "totalMs": 0.6996139999999968,
+        "maxMs": 0.6996139999999968
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "282479058e8dba51",
+        "relation": "transaction_or_capability",
+        "calls": 2,
+        "rows": 2,
+        "totalMs": 0.48582199999998466,
+        "maxMs": 0.2889399999999682
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "31cf1623c6733096",
+        "relation": "information_schema",
+        "calls": 2,
+        "rows": 2,
+        "totalMs": 9.41567299999997,
+        "maxMs": 7.447789
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "0a95557634786600",
+        "relation": "processing_order_batch_consumptions",
+        "calls": 1,
+        "rows": 50,
+        "totalMs": 12.366692,
+        "maxMs": 12.366692
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "cf89d5ae8dc3a8c5",
+        "relation": "information_schema",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 2.469767000000047,
+        "maxMs": 2.469767000000047
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "341549ef071e5b19",
+        "relation": "ainuoke_source_profiles",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.3172270000000026,
+        "maxMs": 0.3172270000000026
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "dcd8d94aef84bd07",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.15202600000003486,
+        "maxMs": 0.15202600000003486
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "9736f1d99bff52d7",
+        "relation": "ainuoke_source_profiles",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 1.021257999999989,
+        "maxMs": 1.021257999999989
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "c814080625423440",
+        "relation": "ainuoke_material_order_heads",
+        "calls": 1,
+        "rows": 50,
+        "totalMs": 5.179222999999979,
+        "maxMs": 5.179222999999979
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "1b1299f7808ec340",
+        "relation": "ainuoke_source_profiles",
+        "calls": 101,
+        "rows": 101,
+        "totalMs": 39.03515399999844,
+        "maxMs": 4.204569999999876
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "392b19dcaef02792",
+        "relation": "ainuoke_catalog_capture_evidence",
+        "calls": 101,
+        "rows": 101,
+        "totalMs": 42.09495300000168,
+        "maxMs": 1.0860560000000987
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "60eef6c3011cc8b6",
+        "relation": "ainuoke_catalog_capture_evidence",
+        "calls": 88,
+        "rows": 88,
+        "totalMs": 32.452699000000905,
+        "maxMs": 0.5261450000000423
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "a0e6cebe0c29da3d",
+        "relation": "ainuoke_catalog_evidence_chunks",
+        "calls": 101,
+        "rows": 1313,
+        "totalMs": 535.6099079999999,
+        "maxMs": 7.481291000000056
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "0392df470995cd90",
+        "relation": "ainuoke_material_source_snapshots",
+        "calls": 1,
+        "rows": 50,
+        "totalMs": 2.8520410000000993,
+        "maxMs": 2.8520410000000993
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "7b8f951b4b5952d0",
+        "relation": "ainuoke_contract_contents",
+        "calls": 100,
+        "rows": 100,
+        "totalMs": 143.76758400000017,
+        "maxMs": 6.1598469999999
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "79663c1d3b43ceaf",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 0,
+        "totalMs": 0.24822199999971417,
+        "maxMs": 0.24822199999971417
+      }
+    ],
+    "connectionAcquisitions": [
+      18.672286000000014
+    ],
+    "profile": [
+      {
+        "function": "(anonymous)",
+        "file": "dist/server/features/ainuoke-api/source/ainuoke-order-discovery-adapter.js",
+        "line": 54,
+        "sampledMs": 881.276
+      },
+      {
+        "function": "canonical",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 20,
+        "sampledMs": 533.16
+      },
+      {
+        "function": "canonical",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 20,
+        "sampledMs": 472.883
+      },
+      {
+        "function": "(idle)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 321.511
+      },
+      {
+        "function": "(anonymous)",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 24,
+        "sampledMs": 277.914
+      },
+      {
+        "function": "(garbage collector)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 198.655
+      },
+      {
+        "function": "parseRow",
+        "file": "node_modules/pg/lib/result.js",
+        "line": 63,
+        "sampledMs": 177.35
+      },
+      {
+        "function": "update",
+        "file": "",
+        "line": 0,
+        "sampledMs": 173.674
+      },
+      {
+        "function": "canonical",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 20,
+        "sampledMs": 167.172
+      },
+      {
+        "function": "canonical",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 20,
+        "sampledMs": 159.296
+      },
+      {
+        "function": "structuredClone",
+        "file": "node:internal/worker/js_transferable",
+        "line": 112,
+        "sampledMs": 152.507
+      },
+      {
+        "function": "slice",
+        "file": "node:buffer",
+        "line": 640,
+        "sampledMs": 129.896
+      },
+      {
+        "function": "(program)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 92.915
+      },
+      {
+        "function": "(anonymous)",
+        "file": "dist/server/features/ainuoke-api/source/ainuoke-order-discovery-adapter.js",
+        "line": 54,
+        "sampledMs": 88.502
+      },
+      {
+        "function": "update",
+        "file": "node:internal/crypto/hash",
+        "line": 132,
+        "sampledMs": 84.435
+      },
+      {
+        "function": "canonical",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 20,
+        "sampledMs": 77.082
+      }
+    ],
+    "safety": {
+      "read_only": "on",
+      "statement_timeout": "8s",
+      "lock_timeout": "500ms"
+    },
+    "actorSource": "existing active database actor with current grants; not an HTTP session",
+    "serializeMs": 0.2348519999995915,
+    "rows": 50,
+    "total": 643,
+    "responseBytes": 49580,
+    "responseHash": "f2157ece5a70459b54ab3f6eec818dc207fdc3a0c224610af5688f328fe3188a",
+    "alertCounts": {
+      "material_source_stale": 48,
+      "order_source_deleted": 2,
+      "color_quantity_zero": 1
+    },
+    "pool": {
+      "total": 1,
+      "idle": 1,
+      "waiting": 0
+    }
+  }
+}

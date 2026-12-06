@@ -1,11 +1,15 @@
-# Junto阶段A：本地候选，等待评审与阶段B授权
+# 恢复点：Issue192订单中心性能，只读诊断Phase D1
 
-2026-12-03；实际远端main基线 **190e452deae52f264474308458f83a41d5fe2d6e**。独立`chore/junto-staging-adaptation`，起点clean，其他worktree保留。[Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [短接力、授权、测试和准入](tasks/active/junto-stage-a-20261203.md)。[原main三摘要逐字归档](tasks/completed/2026-12-03-before-junto-stage-a)。
+2026-12-06；main基线 **ab855176ee8721ed7e3e049a69850866b9be9269**，成功fetch，12月6日ls-remote同SHA；branch `chore/order-center-performance-diagnosis`，起点clean。[报告/方案v1/限制](tasks/active/order-center-performance-20261205.md)、[证据JSON](tasks/active/order-center-performance-20261205.evidence.json)、[Issue192](https://github.com/clearisok/zhixu-erp/issues/192)。本阶段只改诊断脚本/文档，不改应用/UI/SQL；旧摘要[原样保全](tasks/completed/2026-12-06-before-order-performance)。
 
-用户仅批准Junto阶段A只读准入、本地最小适配及独立PR，不合并、不部署、不创建Junto容器、不恢复/复制业务数据、不冻结旧端、不改DNS/Tunnel。阶段B/C分别审批；不是v2.1订单隔离开发。Worker停止、cleanup=false、旧库/备份/fault和Production边界不变。
+Junto正式构建已实读190e452deae52f264474308458f83a41d5fe2d6e、643订单/1773颜色。主要瓶颈为 `attachOrderAlerts`：独立只读探针5.60秒，prepare3.80秒/506查询，目录还原101次/1313分块行；CPU采样集中目录适配/canonical/hash/克隆。基础repository5次115–117ms，不能据此声称完整API或页面达标；已有浏览器订单API一条5.64秒。池/锁采样未发现等待，生产app内部pool acquire未直接埋点。
 
-SSH沿既有公钥/Tailscale已成功；12线程，available约6.39GB内存/457GB磁盘。Docker/Compose未安装，sudo -n需交互；SMART工具无，SSD健康未验证。不要向用户索要密码/私钥，不扩大sudo权限；后续需要人工安装或受控特权执行方式。
+IAB正式入口TLS正常，旧会话隔夜过期，切页401后回登录，已请用户自行登录；不索取密码/Cookie。三场景各5次、精确React/解析/转换与优化后对照待补。临时诊断fetch/Observer和Network/Performance采集已恢复/关闭，登录页留作handoff。Chrome附着network policy失败、CDP new-document方法不支持，均不是正式服务故障。
 
-候选仅改trial/Compose的精确Junto HTTPS与tailnet绑定、原PG16.15内容ID校验及测试/文档；应用/依赖/SQL未改。构建metadata使用既有同SHA构建参数，复用旧image的社交图旧域名须记录。未来恢复必须取得最新完整配对；同日现有16附件不能用15对象旧恢复点替代。工程/远端交付结果见任务末尾；未完成项不得写成已通过。
+方案v1具体范围已写报告：请求内/RR中按完整source/account/capture/content证据去重还原及目录适配、逐单授权/身份/hash/时效保持，前端15秒总超时/重试/加载中。未获得具体v1实施批准前不改实现；跨请求TTL/SWR、COUNT/LATERAL重写、索引/池配置暂不做。新环境、真实备份复制、合并/部署另批。
 
-阶段A工程：Typecheck/Lint/build、root1045/1045、发布191/191、运维37/37已通过；最终tailnet宿主机探测修正后运维再次全通过。root/发布验证7a78，最终源码守卫与远端/PR状态见GitHub及任务记录。用户准备最小受控sudo，未核实配置就绪；下一步仅评审与阶段B单独审批。
+本轮未动Worker/cleanup/艾诺科/正式服务/M5采样/Production/DNS/Cloudflare。#189/Draft PR191仍为独立迁移/M5工作；不引用本分支来宣布其观察完成。
+
+第三次探针确认：101次capture为80组参数，101次chunk仅8组，100次物料正文为50组；不同capture的元信息和时效不能合并。完整响应hash与前次一致，详[重复证据](tasks/active/order-center-performance-20261206-repeat-proof.json)。五服务healthy/零重启、业务版本不变。
+
+Issue192自动加入Project，先前gh GraphQL Status更新连接超时，复读仍Idea；Issue评论明确Research授权与证据。不要重复失败GraphQL通道或把状态当批准。Git读远端成功与源码实际送达分别核实。脚本语法/只读实跑、JSON/原件/链接/manifest深比较、diff及指定main的release源码门禁已PASS（13页/68能力/0 UI变化）；release专项191测试运行中，结果及checkpoint在Phase D1收口记录补齐，不把未完成写成PASS。

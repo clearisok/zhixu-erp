@@ -1,0 +1,493 @@
+{
+  "note": "Parameter values are hashed only inside the bounded diagnostic process; only distinct-set counts are retained. Different captures must retain separate metadata/authorization/integrity validation.",
+  "probe": {
+    "at": "2026-12-06T03:44:29.781Z",
+    "businessCommit": "190e452deae52f264474308458f83a41d5fe2d6e",
+    "diagnosticOnly": true,
+    "applicationPoolMax": 10,
+    "stages": [
+      {
+        "name": "baseList",
+        "ms": 130.93696899999998
+      },
+      {
+        "name": "configureMaterialRead",
+        "ms": 0.8710900000000095
+      },
+      {
+        "name": "materialPrepareBatch",
+        "ms": 3780.5707079999997
+      },
+      {
+        "name": "attachAlerts",
+        "ms": 5601.7015010000005
+      }
+    ],
+    "queryGroups": [
+      {
+        "stage": "setup",
+        "sqlId": "55e8630094cc3352",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 1.8379520000000014,
+        "maxMs": 1.8379520000000014,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "setup",
+        "sqlId": "57d5c61c903be1e7",
+        "relation": "app_users",
+        "calls": 1,
+        "rows": 2,
+        "totalMs": 2.151392999999999,
+        "maxMs": 2.151392999999999,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "setup",
+        "sqlId": "ff36aae5146e2085",
+        "relation": "app_user_roles",
+        "calls": 1,
+        "rows": 67,
+        "totalMs": 2.8761309999999867,
+        "maxMs": 2.8761309999999867,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "884b307eaf68c26c",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 0,
+        "totalMs": 0.2591469999999987,
+        "maxMs": 0.2591469999999987,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "282479058e8dba51",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.5155570000000012,
+        "maxMs": 0.5155570000000012,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "463d171f6ff76fa0",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.28943900000000156,
+        "maxMs": 0.28943900000000156,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "68d437ab8039bbe2",
+        "relation": "sales_orders",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 59.37314500000001,
+        "maxMs": 59.37314500000001,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "de7f663773c8fa11",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.21233799999998837,
+        "maxMs": 0.21233799999998837,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "a5f584ff1f1a5800",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.298971999999992,
+        "maxMs": 0.298971999999992,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "1f3509a71f8e7a68",
+        "relation": "sales_order_commercial_heads",
+        "calls": 1,
+        "rows": 50,
+        "totalMs": 67.48211400000002,
+        "maxMs": 67.48211400000002,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "baseList",
+        "sqlId": "79663c1d3b43ceaf",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 0,
+        "totalMs": 0.7367539999999906,
+        "maxMs": 0.7367539999999906,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "configureMaterialRead",
+        "sqlId": "1b1299f7808ec340",
+        "relation": "ainuoke_source_profiles",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.24978799999999524,
+        "maxMs": 0.24978799999999524,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "884b307eaf68c26c",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 0,
+        "totalMs": 0.17008799999996427,
+        "maxMs": 0.17008799999996427,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "3672744875ef2ee3",
+        "relation": "app_users",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.34064200000000255,
+        "maxMs": 0.34064200000000255,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "ff36aae5146e2085",
+        "relation": "app_user_roles",
+        "calls": 1,
+        "rows": 67,
+        "totalMs": 0.698284000000001,
+        "maxMs": 0.698284000000001,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "282479058e8dba51",
+        "relation": "transaction_or_capability",
+        "calls": 2,
+        "rows": 2,
+        "totalMs": 0.4718870000000379,
+        "maxMs": 0.27127300000000787,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "31cf1623c6733096",
+        "relation": "information_schema",
+        "calls": 2,
+        "rows": 2,
+        "totalMs": 9.479397000000006,
+        "maxMs": 7.505448999999999,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "0a95557634786600",
+        "relation": "processing_order_batch_consumptions",
+        "calls": 1,
+        "rows": 50,
+        "totalMs": 12.340974000000017,
+        "maxMs": 12.340974000000017,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "cf89d5ae8dc3a8c5",
+        "relation": "information_schema",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 2.486169000000018,
+        "maxMs": 2.486169000000018,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "341549ef071e5b19",
+        "relation": "ainuoke_source_profiles",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.3118220000000065,
+        "maxMs": 0.3118220000000065,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "dcd8d94aef84bd07",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 0.14710700000000543,
+        "maxMs": 0.14710700000000543,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "9736f1d99bff52d7",
+        "relation": "ainuoke_source_profiles",
+        "calls": 1,
+        "rows": 1,
+        "totalMs": 1.0389129999999795,
+        "maxMs": 1.0389129999999795,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "c814080625423440",
+        "relation": "ainuoke_material_order_heads",
+        "calls": 1,
+        "rows": 50,
+        "totalMs": 5.200198999999998,
+        "maxMs": 5.200198999999998,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "1b1299f7808ec340",
+        "relation": "ainuoke_source_profiles",
+        "calls": 101,
+        "rows": 101,
+        "totalMs": 32.13766299999679,
+        "maxMs": 1.4783210000000508,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "392b19dcaef02792",
+        "relation": "ainuoke_catalog_capture_evidence",
+        "calls": 101,
+        "rows": 101,
+        "totalMs": 40.63886200000047,
+        "maxMs": 0.9408959999999524,
+        "distinctParameterSets": 80
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "60eef6c3011cc8b6",
+        "relation": "ainuoke_catalog_capture_evidence",
+        "calls": 88,
+        "rows": 88,
+        "totalMs": 32.58346699999987,
+        "maxMs": 0.5230489999999008,
+        "distinctParameterSets": 70
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "a0e6cebe0c29da3d",
+        "relation": "ainuoke_catalog_evidence_chunks",
+        "calls": 101,
+        "rows": 1313,
+        "totalMs": 543.3715709999997,
+        "maxMs": 8.743181999999706,
+        "distinctParameterSets": 8
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "0392df470995cd90",
+        "relation": "ainuoke_material_source_snapshots",
+        "calls": 1,
+        "rows": 50,
+        "totalMs": 3.250176999999894,
+        "maxMs": 3.250176999999894,
+        "distinctParameterSets": 1
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "7b8f951b4b5952d0",
+        "relation": "ainuoke_contract_contents",
+        "calls": 100,
+        "rows": 100,
+        "totalMs": 146.29046899999958,
+        "maxMs": 6.158836000000065,
+        "distinctParameterSets": 50
+      },
+      {
+        "stage": "materialPrepareBatch",
+        "sqlId": "79663c1d3b43ceaf",
+        "relation": "transaction_or_capability",
+        "calls": 1,
+        "rows": 0,
+        "totalMs": 0.2583220000001347,
+        "maxMs": 0.2583220000001347,
+        "distinctParameterSets": 1
+      }
+    ],
+    "connectionAcquisitions": [
+      18.323453999999998
+    ],
+    "profile": [
+      {
+        "function": "(anonymous)",
+        "file": "dist/server/features/ainuoke-api/source/ainuoke-order-discovery-adapter.js",
+        "line": 54,
+        "sampledMs": 882.477
+      },
+      {
+        "function": "canonical",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 20,
+        "sampledMs": 528.147
+      },
+      {
+        "function": "canonical",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 20,
+        "sampledMs": 480.808
+      },
+      {
+        "function": "(idle)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 320.012
+      },
+      {
+        "function": "(anonymous)",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 24,
+        "sampledMs": 286.389
+      },
+      {
+        "function": "parseRow",
+        "file": "node_modules/pg/lib/result.js",
+        "line": 63,
+        "sampledMs": 194.94
+      },
+      {
+        "function": "(garbage collector)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 182.897
+      },
+      {
+        "function": "update",
+        "file": "",
+        "line": 0,
+        "sampledMs": 171.926
+      },
+      {
+        "function": "structuredClone",
+        "file": "node:internal/worker/js_transferable",
+        "line": 112,
+        "sampledMs": 155.976
+      },
+      {
+        "function": "canonical",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 20,
+        "sampledMs": 152.979
+      },
+      {
+        "function": "canonical",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 20,
+        "sampledMs": 142.466
+      },
+      {
+        "function": "slice",
+        "file": "node:buffer",
+        "line": 640,
+        "sampledMs": 136.004
+      },
+      {
+        "function": "(anonymous)",
+        "file": "dist/server/server/ainuoke-source/contract.js",
+        "line": 24,
+        "sampledMs": 96.33
+      },
+      {
+        "function": "update",
+        "file": "node:internal/crypto/hash",
+        "line": 132,
+        "sampledMs": 89.654
+      },
+      {
+        "function": "(program)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 86.519
+      },
+      {
+        "function": "(anonymous)",
+        "file": "dist/server/features/ainuoke-api/source/ainuoke-order-discovery-adapter.js",
+        "line": 54,
+        "sampledMs": 83.249
+      }
+    ],
+    "safety": {
+      "read_only": "on",
+      "statement_timeout": "8s",
+      "lock_timeout": "500ms"
+    },
+    "actorSource": "existing active database actor with current grants; not an HTTP session",
+    "serializeMs": 0.2598049999996874,
+    "rows": 50,
+    "total": 643,
+    "responseBytes": 49580,
+    "responseHash": "f2157ece5a70459b54ab3f6eec818dc207fdc3a0c224610af5688f328fe3188a",
+    "alertCounts": {
+      "material_source_stale": 48,
+      "order_source_deleted": 2,
+      "color_quantity_zero": 1
+    },
+    "pool": {
+      "total": 1,
+      "idle": 1,
+      "waiting": 0
+    }
+  },
+  "services": [
+    {
+      "name": "/zhixu-quote-trial-junto-c20261203-app-1",
+      "image": "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "startedAt": "2026-12-05T06:09:31.866645937Z"
+    },
+    {
+      "name": "/zhixu-quote-trial-junto-c20261203-database-1",
+      "image": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "startedAt": "2026-12-04T16:00:31.383034386Z"
+    },
+    {
+      "name": "/zhixu-quote-trial-junto-c20261203-gateway-1",
+      "image": "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "startedAt": "2026-12-05T06:09:31.968099571Z"
+    },
+    {
+      "name": "/zhixu-quote-trial-junto-c20261203-objects-1",
+      "image": "sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "startedAt": "2026-12-04T16:01:19.176632527Z"
+    },
+    {
+      "name": "/zhixu-quote-trial-junto-c20261203-objects-tls-1",
+      "image": "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6",
+      "status": "running",
+      "health": "healthy",
+      "restarts": 0,
+      "startedAt": "2026-12-04T16:01:24.780396199Z"
+    }
+  ]
+}
