@@ -21,9 +21,9 @@ test("普通 Header 使用完整 QuoteActionBar，Sticky 只保留最小业务�
   assert.match(editor, /primaryAction: quoteFrozen \? undefined : primaryAction, quickNavigationItems/);
   assert.match(editor, /backTarget=\{\{ href: "\/quote-center", label: "返回报价中心" \}\} onRequestNavigation=\{requestNavigation\}/);
   assert.doesNotMatch(editor, /<PageHeader[^>]+back=/);
-  assert.match(editor, /<QuoteActionBar \{\.\.\.quoteActionBarProps\} keepPrimaryVisible=\{serverMode\} onModeChange=\{setHeaderActionMode\}/);
+  assert.match(editor, /<QuoteActionBar \{\.\.\.quoteActionBarProps\} keepPrimaryVisible onModeChange=\{setHeaderActionMode\}/);
   assert.match(editor, /className="qc-sticky-actions"/);
-  assert.match(editor, />保存<\/Button>/);
+  assert.match(editor, /className="qc-sticky-actions".*onClick=\{save\}>\{saveLabel\}<\/Button>/);
   assert.match(editor, />生成订单<\/Button>/);
 });
 

@@ -119,3 +119,24 @@ test("Phase 4 三页使用 Foundation 并具有真实 Compact 与 Mobile 任务�
   assert.match(orderCss, /data-responsive-mode="mobile"[\s\S]*oc-create-page/);
   assert.match(quoteEditor, /initiallyExpanded=\{createAttempted\}/);
 });
+
+test("报价删除检查全部版本的客户确认，包括默认版本未确认时的历史记录", async () => {
+  const repository = createMockQuoteRepository({ store: createTestStore("zhixu.erp.test.confirmation-delete"), legacySessionStorage: null });
+  const quote = await repository.createDraft("2026-12-19");
+  const history = structuredClone(getDefaultRevision(quote));
+  history.revisionId = "historical";
+  history.readOnly = true;
+  history.priceVersions[0].confirmation = {
+    confirmedAt: "2026-12-19T01:00:00.000Z", confirmedLaborPrice: 0, confirmedGarmentPrice: 0,
+    quotedGarmentPrice: 0, quotedLaborPrice: 0, note: "",
+  };
+  await repository.save({ ...quote, revisions: [history, ...quote.revisions] });
+  for (const mode of ["hard", "soft"]) {
+    await assert.rejects(repository.delete(quote.id, {mode}), /已有客户确认/);
+    assert.ok(await repository.getById(quote.id));
+  }
+  const unconfirmed = { ...quote, id: "unconfirmed" };
+  await repository.save(unconfirmed);
+  await repository.delete(unconfirmed.id);
+  assert.equal(await repository.getById(unconfirmed.id), null);
+});

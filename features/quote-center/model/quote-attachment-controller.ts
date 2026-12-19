@@ -21,6 +21,28 @@ export type QuoteAttachmentController = {
   canRename(attachmentId: string): boolean;
 };
 
+/** Keep the old image as an attachment. The first upload normally sets the
+ * style automatically, so issue a second command only when replacing it. */
+export async function uploadStyleImage(
+  controller: QuoteAttachmentController, revision: QuoteRevision, file: File, createdBy: string,
+  onProgress: (snapshot: AttachmentSnapshot) => void,
+) {
+  let uploaded = revision;
+  await controller.upload(revision, [file], "image", createdBy, snapshot => {
+    uploaded = snapshot.revision;
+    onProgress(snapshot);
+  });
+  const added = uploaded.imageAttachmentIds.filter(id => !revision.imageAttachmentIds.includes(id));
+  if (added.length !== 1) throw new Error("图片已上传，无法识别新增图片，请核对附件。");
+  if (uploaded.styleImageAttachmentId !== added[0]) {
+    try {
+      onProgress(await controller.style(uploaded, added[0]));
+    } catch (error) {
+      throw new Error("图片已上传，款式图设置结果待核对，请勿重复上传。", { cause: error });
+    }
+  }
+}
+
 export const browserQuoteAttachmentController: QuoteAttachmentController = {
   mode: "browser",
   async load(revision) {

@@ -1,3 +1,7 @@
+## 报价工作台 · 本地核查与首批修改
+
+2026-12-19，`feat/quote-workspace-requests` 从 main `ab855176ee8721ed7e3e049a69850866b9be9269` 开始。继续前核对[待决事项与验收记录](tasks/active/quote-workspace-20261219.md)。0068 只在临时测试库验证。不要覆盖尚未确认的价格、版本、导出和删除规则。未发布或部署。下文保留原运维工作记录。
+
 # Junto阶段A：本地候选，等待评审与阶段B授权
 
 2026-12-03；实际远端main基线 **190e452deae52f264474308458f83a41d5fe2d6e**。独立`chore/junto-staging-adaptation`，起点clean，其他worktree保留。[Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [短接力、授权、测试和准入](tasks/active/junto-stage-a-20261203.md)。[原main三摘要逐字归档](tasks/completed/2026-12-03-before-junto-stage-a)。

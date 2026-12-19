@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createQuoteAttachmentClient, QuoteAttachmentServerError, QuoteAttachmentTransportError } from "../quote-attachment-client";
-import { attachmentMutationNeedsReconciliation, createServerQuoteAttachmentController, PartialAttachmentBatchError } from "../../model/quote-attachment-controller";
+import { browserQuoteAttachmentController, type QuoteAttachmentController, uploadStyleImage, attachmentMutationNeedsReconciliation, createServerQuoteAttachmentController, PartialAttachmentBatchError } from "../../model/quote-attachment-controller";
 import { createQuoteDraft, getDefaultRevision } from "../../model/quote-view-model";
 import { advanceAttachmentRecord, mergeAttachmentMirror } from "../quote-attachment-draft";
 
@@ -185,4 +185,36 @@ test("an explicit upload validation rejection exposes its cause instead of claim
     (error: unknown) => error instanceof PartialAttachmentBatchError && error.completed === 0
       && /unsupported_attachment_type/u.test(error.message) && !/可能已提交/u.test(error.message));
   assert.equal(reads, 0);
+});
+
+test("style paste selects only the newly uploaded image and preserves the old attachment", async () => {
+  const original = getDefaultRevision(createQuoteDraft("paste", "QT-paste", "2026-12-19"));
+  const file = new File(["image"], "new.png", {type:"image/png"});
+  for (const previous of [[], ["old"]]) {
+    const revision = { ...original, imageAttachmentIds: previous, styleImageAttachmentId: previous[0] ?? null };
+    const snapshots: string[] = [];
+    let styleCalls = 0;
+    const controller: QuoteAttachmentController = {
+      ...browserQuoteAttachmentController,
+      async upload(r, files, kind, actor, progress) {
+        assert.equal(kind, "image");
+        assert.deepEqual(files, [file]);
+        progress({ revision:{...r,imageAttachmentIds:[...previous,"new"],styleImageAttachmentId:previous[0] ?? "new"}, attachments:[] });
+        return 1;
+      },
+      async style(r, id) {
+        styleCalls++;
+        assert.deepEqual(r.imageAttachmentIds,[...previous,"new"]);
+        assert.equal(id,"new");
+        return {revision:{...r,styleImageAttachmentId:id}, attachments:[]};
+      },
+    };
+    await uploadStyleImage(controller, revision, file, "user", snapshot => snapshots.push(snapshot.revision.styleImageAttachmentId!));
+    assert.equal(styleCalls,previous.length);
+    assert.deepEqual(snapshots,[...previous,"new"]);
+    if (previous.length) {
+      controller.style = async () => { throw new Error("unconfirmed"); };
+      await assert.rejects(uploadStyleImage(controller, revision, file, "user", () => {}), /已上传.*待核对/);
+    }
+  }
 });

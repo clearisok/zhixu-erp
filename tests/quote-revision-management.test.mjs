@@ -104,7 +104,9 @@ test("详情页只保留统一报价版本入口，历史模式移除编辑操�
   assert.match(editor, /历史只读/);
   assert.match(editor, /返回当前版本/);
   assert.match(editor, /更新此报价版本/);
-  assert.match(editor, /id: "save", label: "保存草稿", permission: "quote\.edit"/);
+  assert.match(editor, /isDirty \? "保存草稿" : "已最新"/);
+  assert.match(editor, /id: "save", label: saveLabel, disabled: !isDirty \|\| saveBlocked, permission: "quote\.edit"/);
+  assert.match(editor, /disabled=\{!isDirty \|\| saveBlocked\} onClick=\{save\}>\{saveLabel\}/);
   assert.match(editor, /id: "confirmation", label: "客户确认", permission: "quote\.confirm"/);
   assert.match(pricing, /readOnly/);
   assert.match(manager, /确认创建新报价版本/);
@@ -118,4 +120,10 @@ test("报价中心列表字段统一经 defaultRevisionId 读取", async () => {
   assert.match(model, /quote\.defaultRevisionId/);
   assert.doesNotMatch(list, /revisions\[quote\.revisions\.length - 1\]/);
   assert.doesNotMatch(list, /sort\([^)]*createdAt/);
+});
+
+test("经销确认成衣价在前，工价在后，加工仍仅录入工价", async () => {
+  const editor = await readFile(new URL("../features/quote-center/components/quote-editor.tsx", import.meta.url), "utf8");
+  const fields = editor.split('data-validation-anchor="confirmation-fields"')[1].split("</Modal>")[0];
+  assert.match(fields, /=== "distribution" && <FormItem label="客户确认成衣价格.*?value=\{confirmationDraft.garment\}.*?placeholder="请输入客户确认成衣价格".*?<\/FormItem>\}\s*<FormItem label=\{`客户确认工价.*?value=\{confirmationDraft.labor\}/s);
 });

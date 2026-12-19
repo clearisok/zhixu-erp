@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   applyDefaultsToEmptyQuoteFields,
+  createTrimCostLineFromLibrary, normalizeBasicSettings, trimLibraryItemFromCostLine, upsertTrimLibraryItem,
   defaultBasicSettings,
   normalizeUniqueName,
   resolveQuoteDefaults,
@@ -123,4 +124,19 @@ test("重新应用默认资料只补空字段，不覆盖人工辅料、汇率�
   assert.equal(reapplied.priceVersions[0].trims[0].name, "手工辅料");
   assert.equal(reapplied.priceVersions[0].trims[0].usage, 0);
   assert.equal(reapplied.priceVersions[0].otherCosts[0].name, "手工费用");
+});
+
+test("辅料库保存并带回小数用量和单位，零值与未填区分，漏填不会抹去旧值", () => {
+  const state = cloneState();
+  const source = state.trimLibrary[0];
+  const line = createTrimCostLineFromLibrary(source, "line");
+  assert.equal(line.usage, null);
+  for (const usage of [0.6, 0]) {
+    const stored = trimLibraryItemFromCostLine({ ...line, usage, unit: "米" }, source.id, source);
+    const saved = normalizeBasicSettings(upsertTrimLibraryItem(state, stored));
+    const loaded = createTrimCostLineFromLibrary(saved.trimLibrary[0], "new");
+    assert.equal(loaded.usage, usage);
+    assert.equal(loaded.unit, "米");
+    assert.equal(trimLibraryItemFromCostLine({ ...loaded, usage: null }, stored.id, stored).defaultUsage, usage);
+  }
 });

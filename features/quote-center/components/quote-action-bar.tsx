@@ -13,6 +13,7 @@ export type QuoteActionDescriptor = {
   label: ReactNode;
   onClick: () => void;
   permission?: PermissionKey;
+  disabled?: boolean;
   variant?: "primary" | "secondary" | "text" | "danger";
   menuVariant?: "primary" | "secondary" | "text" | "danger";
 };
@@ -35,6 +36,7 @@ function ActionButton({ action, inMenu = false, onAfterClick }: {
   const variant = inMenu ? action.menuVariant ?? (action.variant === "danger" ? "danger" : "text") : action.variant ?? "secondary";
   return <Button
     permission={action.permission}
+    disabled={action.disabled}
     variant={variant}
     onClick={() => {
       onAfterClick?.();

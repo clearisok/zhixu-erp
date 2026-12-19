@@ -60,7 +60,9 @@ const fabricFromServer = (value: FabricDto): FabricLibraryItem => ({
   id:value.id,name:value.name,composition:value.composition,netWidthCm:numberFromDecimal(value.netWidthCm,`fabric.${value.id}.netWidthCm`),gsm:numberFromDecimal(value.gsm,`fabric.${value.id}.gsm`),defaultLossRate:numberFromDecimal(value.defaultLossRate,`fabric.${value.id}.defaultLossRate`),supplier:value.supplier,unitPrice:numberFromDecimal(value.unitPrice,`fabric.${value.id}.unitPrice`),purchaseUnit:value.purchaseUnit,createdAt:value.createdAt,updatedAt:value.updatedAt,
 });
 const trimFromServer = (value: TrimDto): TrimLibraryItem => ({
-  id:value.id,name:value.name,specification:value.specification,supplier:value.supplier,unit:value.unit,defaultLossRate:numberFromDecimal(value.defaultLossRate,`trim.${value.id}.defaultLossRate`),unitPrice:numberFromDecimal(value.unitPrice,`trim.${value.id}.unitPrice`),createdAt:value.createdAt,updatedAt:value.updatedAt,
+  id:value.id,name:value.name,specification:value.specification,supplier:value.supplier,unit:value.unit,
+  ...(value.defaultUsage !== undefined ? {defaultUsage:numberFromDecimal(value.defaultUsage,`trim.${value.id}.defaultUsage`)} : {}),
+  defaultLossRate:numberFromDecimal(value.defaultLossRate,`trim.${value.id}.defaultLossRate`),unitPrice:numberFromDecimal(value.unitPrice,`trim.${value.id}.unitPrice`),createdAt:value.createdAt,updatedAt:value.updatedAt,
 });
 
 function settingsIntoState(state: BasicSettingsState, settings: GlobalQuoteSettingsDto | null): BasicSettingsState {
@@ -131,7 +133,9 @@ export function createServerBasicSettingsAdapter(options: {
       const version=versions.fabrics.get(delta.item.id);const saved=version===undefined?await client.createFabric(input):await client.updateFabric(delta.item.id,version,input);versions.fabrics.set(saved.id,saved.version);createdId=version===undefined?saved.id:undefined;
       state={...current,fabricLibrary:version===undefined?[...current.fabricLibrary.filter((item)=>item.id!==delta.item.id),fabricFromServer(saved)]:current.fabricLibrary.map((item)=>item.id===saved.id?fabricFromServer(saved):item)};
     }else{
-      const input={name:delta.item.name,specification:delta.item.specification,supplier:delta.item.supplier,unit:delta.item.unit,defaultLossRate:decimalFromNumber(delta.item.defaultLossRate),unitPrice:decimalFromNumber(delta.item.unitPrice)};
+      const input={name:delta.item.name,specification:delta.item.specification,supplier:delta.item.supplier,unit:delta.item.unit,
+        ...(delta.item.defaultUsage !== undefined ? {defaultUsage:decimalFromNumber(delta.item.defaultUsage)} : {}),
+        defaultLossRate:decimalFromNumber(delta.item.defaultLossRate),unitPrice:decimalFromNumber(delta.item.unitPrice)};
       const version=versions.trims.get(delta.item.id);const saved=version===undefined?await client.createTrim(input):await client.updateTrim(delta.item.id,version,input);versions.trims.set(saved.id,saved.version);createdId=version===undefined?saved.id:undefined;
       state={...current,trimLibrary:version===undefined?[...current.trimLibrary.filter((item)=>item.id!==delta.item.id),trimFromServer(saved)]:current.trimLibrary.map((item)=>item.id===saved.id?trimFromServer(saved):item)};
     }

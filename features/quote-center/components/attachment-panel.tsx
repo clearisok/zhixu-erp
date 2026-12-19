@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, type Ref, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from "react";
 import { Button, Card, FloatingMenu, FormItem, Modal } from "@/components/foundation";
 import {
   adjacentPreviewAttachmentId,
@@ -16,7 +16,7 @@ import {
   type AttachmentViewModel,
 } from "../model/quote-attachments";
 import type { AttachmentReference, QuoteRevision } from "../model/quote-view-model";
-import { browserQuoteAttachmentController, type AttachmentSnapshot, type QuoteAttachmentController } from "../model/quote-attachment-controller";
+import { browserQuoteAttachmentController, uploadStyleImage, type AttachmentSnapshot, type QuoteAttachmentController } from "../model/quote-attachment-controller";
 import { isBrowserQuoteFrozen } from "../authority/quote-writer-mode";
 
 type AttachmentAsset = { attachment: AttachmentViewModel; url: string };
@@ -122,7 +122,15 @@ function AttachmentPreviewModal({ openId, images, onChange, onClose, controller,
   </Modal>;
 }
 
+function attachmentListKey(revision: QuoteRevision) {
+  return JSON.stringify([revision.revisionId, revision.imageAttachmentIds, revision.fileAttachmentIds,
+    revision.garmentMedia, revision.quoteDocuments]);
+}
+
+export type StylePasteHandle = { paste: (items: DataTransferItemList) => boolean };
+
 type QuoteAttachmentPanelProps = {
+  stylePasteRef?: Ref<StylePasteHandle>;
   revision: QuoteRevision;
   readOnly: boolean;
   createdBy: string;
@@ -137,7 +145,7 @@ type QuoteAttachmentPanelProps = {
   onBusyChange?: (busy: boolean) => void;
 };
 
-export function QuoteAttachmentPanel({ revision, readOnly: requestedReadOnly, createdBy, previewAttachmentId, onPreviewAttachmentIdChange, onChange, onAttachmentRemoved, notify, controller = browserQuoteAttachmentController, onServerSnapshot, onMutationError, onBusyChange }: QuoteAttachmentPanelProps) {
+export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: requestedReadOnly, createdBy, previewAttachmentId, onPreviewAttachmentIdChange, onChange, onAttachmentRemoved, notify, controller = browserQuoteAttachmentController, onServerSnapshot, onMutationError, onBusyChange }: QuoteAttachmentPanelProps) {
   const readOnly = requestedReadOnly || (controller.mode === "browser" && isBrowserQuoteFrozen());
   const [tab, setTab] = useState<AttachmentKind>("image");
   const [attachments, setAttachments] = useState<AttachmentViewModel[]>([]);
@@ -156,23 +164,32 @@ export function QuoteAttachmentPanel({ revision, readOnly: requestedReadOnly, cr
   const notifyRef = useRef(notify);
   useEffect(() => { notifyRef.current = notify; }, [notify]);
 
-  const loadAttachments = useCallback(() => controller.load(revision), [controller, revision]);
-
+  // Unrelated edits replace the revision object. Only reload when its attachment references change.
+  const attachmentKey = attachmentListKey(revision);
+  const appliedList = useRef<{controller: QuoteAttachmentController; key: string} | null>(null);
+  const loadAttachments = useEffectEvent(() => controller.load(revision));
+  const loadGeneration = useRef(0);
   useEffect(() => {
+    if (appliedList.current?.controller === controller && appliedList.current.key === attachmentKey) return;
+    appliedList.current = null;
     let active = true;
-    loadAttachments().then((resolved) => { if (active) setAttachments(resolved); }).catch((error) => {
-      if (active) {
-        setAttachments([]);
-        if (controller.mode === "server") notifyRef.current(error instanceof Error ? `Server 附件读取失败：${error.message}` : "Server 附件读取失败；没有 Browser fallback。");
-      }
+    const generation = ++loadGeneration.current;
+    loadAttachments().then(resolved => {
+      if (active && generation === loadGeneration.current) setAttachments(resolved);
+    }).catch(error => {
+      if (!active || generation !== loadGeneration.current) return;
+      setAttachments([]);
+      if (controller.mode === "server") notifyRef.current(error instanceof Error ? `Server 附件读取失败：${error.message}` : "Server 附件读取失败；没有 Browser fallback。");
     });
     return () => { active = false; };
-  }, [loadAttachments, controller.mode]);
+  }, [attachmentKey, controller]);
 
   const images = useMemo(() => revision.imageAttachmentIds.map((id) => attachments.find((attachment) => attachment.id === id)).filter((attachment): attachment is AttachmentViewModel => Boolean(attachment)), [attachments, revision.imageAttachmentIds]);
   const files = useMemo(() => revision.fileAttachmentIds.map((id) => attachments.find((attachment) => attachment.id === id)).filter((attachment): attachment is AttachmentViewModel => Boolean(attachment)), [attachments, revision.fileAttachmentIds]);
 
   const applySnapshot = (snapshot: AttachmentSnapshot) => {
+    loadGeneration.current++;
+    appliedList.current = { controller, key: attachmentListKey(snapshot.revision) };
     setAttachments(snapshot.attachments);
     if (controller.mode === "browser") onChange(snapshot.revision);
     else onServerSnapshot?.(snapshot);
@@ -189,6 +206,23 @@ export function QuoteAttachmentPanel({ revision, readOnly: requestedReadOnly, cr
     try { await action(); }
     finally { savingRef.current = false; setUploading(false); onBusyChange?.(false); }
   };
+
+  useImperativeHandle(stylePasteRef, () => ({
+    paste(items) {
+      if (readOnly || savingRef.current) return false;
+      const files = pastedImageFilesFromClipboard(items, attachments.map(item => item.name));
+      if (!files.length) return false;
+      if (files.length !== 1 || !isSupportedImageAttachment(files[0])) {
+        notify("请一次粘贴一张 JPG、PNG 或 WEBP 款式图。");
+        return true;
+      }
+      void singleCommand(async () => {
+        await uploadStyleImage(controller, revision, files[0], createdBy, applySnapshot);
+        notify("已设为款式图");
+      }).catch(error => mutationFailed(error, "款式图上传失败，请核对附件。"));
+      return true;
+    },
+  }));
 
   const saveAttachments = async (kind: AttachmentKind, selected: File[]): Promise<number> => {
     if (!selected.length || readOnly || savingRef.current) return 0;

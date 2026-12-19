@@ -31,6 +31,7 @@ export type FabricLibraryItem = {
 };
 
 export type TrimLibraryItem = {
+  defaultUsage?: NullableNumber;
   id: string;
   name: string;
   specification: string;
@@ -243,6 +244,7 @@ function normalizeTrim(value: unknown): TrimLibraryItem | null {
     specification: text(item.specification),
     supplier: text(item.supplier),
     unit: text(item.unit) || "件",
+    defaultUsage: validNumber(item.defaultUsage),
     defaultLossRate: validNumber(item.defaultLossRate ?? item.lossRate),
     unitPrice: validNumber(item.unitPrice),
     createdAt: isoText(item.createdAt),
@@ -486,7 +488,22 @@ export function createFabricCostLineFromLibrary(item: FabricLibraryItem, id: str
 }
 
 export function createTrimCostLineFromLibrary(item: TrimLibraryItem, id: string, config?: DefaultTrimConfig, lineGroupId = createCostLineGroupId()): TrimCostLine {
-  return { id, lineGroupId, sourceLibraryItemId: item.id, sourceOrigin: "library", name: item.name, specification: item.specification, supplier: item.supplier, usage: config?.quantity ?? null, unit: item.unit, lossRate: config?.overrideLossRate ?? item.defaultLossRate, unitPrice: config?.overrideUnitPrice ?? item.unitPrice };
+  return { id, lineGroupId, sourceLibraryItemId: item.id, sourceOrigin: "library", name: item.name, specification: item.specification, supplier: item.supplier, usage: config ? config.quantity : item.defaultUsage ?? null, unit: item.unit, lossRate: config?.overrideLossRate ?? item.defaultLossRate, unitPrice: config?.overrideUnitPrice ?? item.unitPrice };
+}
+
+/** A copied line keeps its source ID even when the user replaces the material.
+ * Only price, loss and cut length can vary without changing the source fabric. */
+export function matchingFabricSource(library: FabricLibraryItem[], line: FabricCostLine): FabricLibraryItem | undefined {
+  const source = library.find(item => item.id === line.sourceLibraryItemId);
+  if (!source) return undefined;
+  const sameText = (a: string, b: string) => a.trim() === b.trim();
+  return sameText(line.name, source.name)
+    && sameText(line.composition, source.composition)
+    && sameText(line.supplier, source.supplier)
+    && line.netWidthCm === source.netWidthCm
+    && line.gsm === source.gsm
+    && line.purchaseUnit === source.purchaseUnit
+    ? source : undefined;
 }
 
 export function fabricLibraryItemFromCostLine(line: FabricCostLine, id: string, existing?: FabricLibraryItem, now = new Date().toISOString()): FabricLibraryItem {
@@ -494,7 +511,7 @@ export function fabricLibraryItemFromCostLine(line: FabricCostLine, id: string, 
 }
 
 export function trimLibraryItemFromCostLine(line: TrimCostLine, id: string, existing?: TrimLibraryItem, now = new Date().toISOString()): TrimLibraryItem {
-  return { id, name: line.name.trim(), specification: line.specification, supplier: line.supplier, unit: line.unit, defaultLossRate: line.lossRate, unitPrice: line.unitPrice, createdAt: existing?.createdAt ?? now, updatedAt: now };
+  return { id, name: line.name.trim(), specification: line.specification, supplier: line.supplier, unit: line.unit, defaultUsage: line.usage ?? existing?.defaultUsage ?? null, defaultLossRate: line.lossRate, unitPrice: line.unitPrice, createdAt: existing?.createdAt ?? now, updatedAt: now };
 }
 
 export type ResolvedQuoteDefaults = {

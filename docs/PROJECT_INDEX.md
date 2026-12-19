@@ -1,3 +1,7 @@
+## 报价工作台 · 本地核查与首批修改
+
+2026-12-19，`feat/quote-workspace-requests` 从 main `ab855176ee8721ed7e3e049a69850866b9be9269` 开始。见[17 项核查、方案与待确认内容](tasks/active/quote-workspace-20261219.md)。未发布或部署。下文保留原运维工作记录。
+
 # 当前工程入口
 
 2026-12-03；Junto阶段A的实际远端main基线 **190e452deae52f264474308458f83a41d5fe2d6e**。仅本地适配候选，未部署，不恢复Worker，不开发v2.1订单隔离。

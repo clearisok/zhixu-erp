@@ -1,0 +1,33 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V3",
+  "pages": [
+    "quote-detail",
+    "quote-settings",
+    "quote-new"
+  ],
+  "paths": [
+    "app/quote-center/quote-center.css",
+    "features/basic-settings/components/basic-settings-pages.tsx",
+    "features/basic-settings/components/master-data-forms.tsx",
+    "features/basic-settings/model/basic-settings.ts",
+    "features/basic-settings/server/server-basic-settings-adapter.ts",
+    "features/quote-center/components/attachment-panel.tsx",
+    "features/quote-center/components/estimate-cost-panel.tsx",
+    "features/quote-center/components/quote-action-bar.tsx",
+    "features/quote-center/components/quote-base-info.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/revision-manager-modal.tsx",
+    "features/quote-center/model/quote-attachment-controller.ts",
+    "features/quote-center/model/quote-workflows.ts",
+    "features/quote-center/repository/mock-quote-repository.ts"
+  ],
+  "visibleDifference": "报价和辅料库联动保存默认用量，换料另存。调整经销确认字段顺序，展示已记录的确认时间，阻止删除含客户确认的浏览器报价。两处保存按钮同步显示状态。款式图支持直接粘贴，估算弹窗加宽并展示来源加成率。",
+  "evidence": [
+    "docs/tasks/active/quote-workspace-20261219.md"
+  ],
+  "approval": {
+    "status": "pending",
+    "reference": "docs/tasks/active/quote-workspace-20261219.md"
+  }
+}

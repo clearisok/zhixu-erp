@@ -56,6 +56,13 @@ export function validateCustomerConfirmation(quoteType: QuoteType, labor: Nullab
   return null;
 }
 
+/** A new default revision may be unconfirmed while an earlier one is confirmed. */
+export function hasCustomerConfirmation(quote: Pick<Quote, "revisions" | "aggregateStatus">): boolean {
+  return quote.aggregateStatus === "confirmed" || quote.aggregateStatus === "partially_confirmed"
+    || quote.revisions.some(revision => revision.confirmationSummary.confirmedCount > 0
+      || revision.priceVersions.some(version => version.confirmation != null));
+}
+
 export function isQuoteConfirmationComplete(
   quoteType: QuoteType,
   confirmedLaborPrice: string | number | null | undefined,

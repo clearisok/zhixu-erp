@@ -1,3 +1,7 @@
+## 报价工作台 · 本地核查与首批修改
+
+2026-12-19，`feat/quote-workspace-requests` 从 main `ab855176ee8721ed7e3e049a69850866b9be9269` 开始。面料入库、辅料默认用量、保存状态、确认字段顺序、直接粘贴及成本弹窗已有本地修改。服务端整单操作和业务规则仍待确认，见[进度表](tasks/active/quote-workspace-20261219.md)。未发布或部署。下文保留原运维工作记录。
+
 # 当前：Junto阶段A适配候选，尚未部署
 
 2026-12-03；工程基线为实际远端main **190e452deae52f264474308458f83a41d5fe2d6e**，独立`chore/junto-staging-adaptation`从clean开始。[Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [本阶段恢复点](tasks/active/junto-stage-a-20261203.md)。旧合并路线/历史日期与结果保留于[原摘要](tasks/completed/2026-12-03-before-junto-stage-a)，既有PR188发布事实以同日已交付记录为准。

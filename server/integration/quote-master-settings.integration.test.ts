@@ -393,6 +393,24 @@ test("Q3A Quote master/settings foundation uses disposable PostgreSQL 16 only",{
       const trimCookie=await loginCookie(trimEditor);
       assert.equal((await fetch(`${base}/api/v1/quote-masters/trims`,{headers:{Cookie:trimCookie}})).status,200);
       assert.equal((await fetch(`${base}/api/v1/quote-masters/supplier-suggestions`,{headers:{Cookie:trimCookie}})).status,200);
+      const trimInput = { name:"织带", specification:"", supplier:"", unit:"米", defaultLossRate:null, unitPrice:"0" };
+      const write = (fields: Record<string,unknown>, id = "") => fetch(`${base}/api/v1/quote-masters/trims${id ? "/" + id : ""}`, {
+        method: id ? "PATCH" : "POST", headers: {"Content-Type":"application/json", Origin:origin, "X-Zhixu-Request":"1", Cookie:trimCookie},
+        body: JSON.stringify({...trimInput,...fields}),
+      });
+      assert.equal((await write({defaultUsage:"-1"})).status,400);
+      const created = await write({defaultUsage:"0.6"});
+      assert.equal(created.status,201);
+      let {trim} = await created.json();
+      assert.equal(trim.defaultUsage,"0.6");
+      for (const [fields, expected] of [[{}, "0.6"], [{defaultUsage:"0"}, "0"], [{defaultUsage:null}, null]] as const) {
+        const response = await write({expectedVersion:trim.version,...fields},trim.id);
+        assert.equal(response.status,200);
+        ({trim} = await response.json());
+        assert.equal((await service.getTrim(trim.id))?.defaultUsage,expected);
+      }
+      assert.equal((await write({expectedVersion:0,defaultUsage:"3"},trim.id)).status,409);
+      assert.equal(auditChange(await auditForVersion(pool,"TrimLibraryItem",trim.id,trim.version),"defaultUsage").beforeValue,"0");
       const globalCookie=await loginCookie(globalEditor);
       assert.equal((await fetch(`${base}/api/v1/quote-settings`,{headers:{Cookie:globalCookie}})).status,200);
       assert.equal((await fetch(`${base}/api/v1/quote-settings/manufacturing-presets`,{headers:{Cookie:globalCookie}})).status,200);

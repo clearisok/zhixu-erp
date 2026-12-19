@@ -115,6 +115,7 @@ function trimSnapshot(value: TrimDto | null): OperationLogData | null {
     specification: value.specification,
     supplier: value.supplier,
     unit: value.unit,
+    defaultUsage: value.defaultUsage ?? null,
     defaultLossRate: value.defaultLossRate,
     unitPrice: value.unitPrice,
   }) : null;

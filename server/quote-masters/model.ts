@@ -29,6 +29,7 @@ export type FabricDto = VersionedRecord & {
 };
 export type TrimDto = VersionedRecord & {
   id: string; name: string; specification: string; supplier: string; unit: string;
+  defaultUsage?: NullableDecimalString;
   defaultLossRate: NullableDecimalString; unitPrice: NullableDecimalString;
 };
 export type ManufacturingPresetDto = VersionedRecord & {

@@ -1,5 +1,6 @@
 "use client";
 
+import { hasCustomerConfirmation } from "../model/quote-workflows.ts";
 import { quoteFixtures } from "../fixtures/quote-fixtures.ts";
 import { assertBrowserQuoteWrite, isBrowserQuoteFrozen } from "../authority/quote-writer-mode.ts";
 import { readFrozenBrowserQuoteCollection } from "../authority/frozen-quote-source.ts";
@@ -128,9 +129,12 @@ function mergeLegacyQuoteCollection(stableQuotes: Quote[], legacyQuotes: Quote[]
 
 export function createMockQuoteRepository(options: {
   store?: LocalDataStore;
+  /** Only supplied by the isolated development dataset maintenance script. */
+  ownsDevelopmentFixture?: (quote: Quote) => boolean;
   legacySessionStorage?: LocalStorageLike | null;
 } = {}): QuoteRepository {
   const store = options.store ?? browserLocalDataStore;
+  const ownsDevelopmentFixture = options.ownsDevelopmentFixture;
   let memoryQuotes: Quote[] | null = null;
   const legacySessionStorage = () => options.legacySessionStorage === undefined
     ? typeof window === "undefined" ? null : window.sessionStorage
@@ -175,12 +179,19 @@ export function createMockQuoteRepository(options: {
   },
   async delete(id, options) {
     assertBrowserQuoteWrite();
+    const quotes = readQuotes();
+    const target = quotes.find(quote => quote.id === id);
+    if (target && hasCustomerConfirmation(target)) {
+      const fixtureCleanup = store.environment === "development" && options?.mode === "hard"
+        && ownsDevelopmentFixture?.(target);
+      if (!fixtureCleanup) throw new Error("报价已有客户确认，不能删除。");
+    }
     if (options?.mode === "soft") {
       const deletedAt = options.deletedAt ?? new Date().toISOString();
-      writeQuotes(readQuotes().map((quote) => quote.id === id ? { ...quote, deletedAt } : quote));
+      writeQuotes(quotes.map((quote) => quote.id === id ? { ...quote, deletedAt } : quote));
       return;
     }
-    writeQuotes(readQuotes().filter((quote) => quote.id !== id));
+    writeQuotes(quotes.filter((quote) => quote.id !== id));
   },
   async createDraft(today, masterSettings) {
     assertBrowserQuoteWrite();
