@@ -244,8 +244,9 @@ function writeSummary(
     data.summary.markupRate === null ? null : data.summary.markupRate / 100,
     "0%",
   );
-  setCellValue(worksheet, mappedPoint(layout.summary.garmentSellingPrice, plan), data.summary.garmentSellingPrice === null ? null : truncateFinalQuoteValue(data.summary.garmentSellingPrice), "0.0");
-  setCellValue(worksheet, mappedPoint(layout.summary.finalQuote, plan), data.summary.finalQuote);
+  const fx=data.priceVersion.pricingParameters.fxOffset!==undefined;
+  setCellValue(worksheet, mappedPoint(layout.summary.garmentSellingPrice, plan), data.summary.garmentSellingPrice === null ? null : fx?data.summary.garmentSellingPrice:truncateFinalQuoteValue(data.summary.garmentSellingPrice), fx?"0.00":"0.0");
+  setCellValue(worksheet, mappedPoint(layout.summary.finalQuote, plan), fx&&data.summary.garmentSellingPrice!=null?"FOB RMB "+data.summary.garmentSellingPrice.toFixed(2):data.summary.finalQuote);
   setCellValue(worksheet, mappedPoint(layout.summary.customerTargetPrice, plan), data.summary.customerTargetPrice, MONEY_FORMAT);
   setCellValue(worksheet, mappedPoint(layout.summary.customerConfirmedPrice, plan), data.summary.customerConfirmedPrice, MONEY_FORMAT);
 }

@@ -16,7 +16,7 @@ const reasonOptions: SelectOption[] = ["客户调价", "面料价格变化", "�
 
 export function RevisionLabel({ revision, className = "" }: { revision: QuoteRevision; className?: string }) {
   const parts = revisionLabelParts(revision);
-  return <span className={`qc-revision-label ${className}`.trim()}>{parts.main}{parts.branch && <sup>{parts.branch}</sup>}</span>;
+  return <span className={`qc-revision-label ${className}`.trim()}>{parts.main}{parts.branch && <sup>{parts.branch}</sup>}{revision.note?.startsWith("汇率调整")&&<small>{revision.note}</small>}</span>;
 }
 
 function formatCreatedAt(value: string) {
@@ -40,6 +40,7 @@ type RevisionManagerModalProps = {
   canViewEstimate: boolean;
   canEditEstimate: boolean;
   onClose: () => void;
+  onSetDefault?: (revision: QuoteRevision) => void;
   onView: (revision: QuoteRevision) => void;
   onCanUpdate: (revision: QuoteRevision) => boolean;
   onCreate: (source: QuoteRevision, reason: QuoteRevisionReason, note: string) => Promise<void>;
@@ -55,7 +56,7 @@ export function RevisionManagerModal(props: RevisionManagerModalProps) {
   return <RevisionManagerDialog key={`${props.viewedRevisionId}-${props.quote.defaultRevisionId}`} {...props} />;
 }
 
-function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverError, quote, viewedRevisionId, canUpdate, canViewEstimate, canEditEstimate, onClose, onView, onCanUpdate, onCreate, onEstimateChange, onEstimateGenerate, onEstimateIgnoreStale, onEstimateRestore, onEstimateSave }: RevisionManagerModalProps) {
+function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverError, quote, viewedRevisionId, canUpdate, canViewEstimate, canEditEstimate, onClose, onSetDefault, onView, onCanUpdate, onCreate, onEstimateChange, onEstimateGenerate, onEstimateIgnoreStale, onEstimateRestore, onEstimateSave }: RevisionManagerModalProps) {
   const [selectedId, setSelectedId] = useState<string>(viewedRevisionId || quote.defaultRevisionId);
   const [mode, setMode] = useState<"overview" | "update">("overview");
   const [reason, setReason] = useState<QuoteRevisionReason | "">("");
@@ -97,6 +98,7 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
   const footer = estimateSelected ? <Button variant="secondary" onClick={onClose}>关闭</Button> : mode === "overview" ? <>
     <Button variant="secondary" onClick={onClose}>关闭</Button>
     <PermissionButton permission="estimate.edit" disabled={!canEditEstimate} variant="secondary" onClick={() => onEstimateGenerate(selected, Boolean(quote.activeEstimateCost), serverMode ? selectedSource.id : undefined)}>生成估算成本</PermissionButton>
+    {onSetDefault && canUpdate && selected.revisionId!==quote.defaultRevisionId && <Button variant="secondary" onClick={()=>onSetDefault(selected)}>设为默认报价版本</Button>}
     <Button variant="secondary" onClick={() => { onView(selected); onClose(); }}>查看</Button>
     <PermissionButton permission="quote.revision.update" onClick={beginUpdate}>更新</PermissionButton>
   </> : <>

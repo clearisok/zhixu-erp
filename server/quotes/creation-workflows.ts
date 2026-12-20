@@ -71,6 +71,10 @@ async function review(client: PoolClient, actor: TrustedIdentity, input: Creatio
     source("laborCurrency", "preset"); source("markupRate", preset.markupRate === null ? "unset" : "preset"); source("freight", "preset");
     source("usdCnyRate", parameters.usdCnyRate === null ? "unset" : "accepted_default");
   }
+  if(brand?.fxEventActive){
+    parameters.usdCnyRate=brand.defaults.defaultUsdCnyRate;
+    source("usdCnyRate","accepted_default");
+  }
   for (const [field, value] of Object.entries(input.parameterOverrides)) {
     if (field === "laborCurrency") { parameters.laborCurrency = value as "CNY" | "USD" || "CNY"; source(field, value === null ? "technical_default" : "explicit"); }
     else if (field === "includeFreight") { parameters.includeFreight = value as boolean ?? false; source("freight", value === null ? "unset" : "explicit"); }

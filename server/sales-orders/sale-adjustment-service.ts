@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import type {Pool,PoolClient} from 'pg';
 import type {TrustedIdentity} from '../auth/session.js';
 import {requirePermission} from '../auth/permissions.js';
@@ -83,11 +84,7 @@ async function createOperation(pool:Pool,actor:TrustedIdentity,raw:Record<string
   if(old&&old.payload_hash!==hash)pricingFail(409,'sale_adjustment_retry_mismatch');const id=old?.id??(await c.query('INSERT INTO order_sale_adjustment_operations(actor_id,request_id,payload_hash,reason,rule,command_plan) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text',[a.internalUserId,command.requestId,hash,command.reason,command.rule,JSON.stringify(command.items)])).rows[0].id;await c.query('COMMIT');return {id:id as string,command};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
-async function consumeAdjustment(pool:Pool,actor:TrustedIdentity,operationId:string,command:Command,item:Item){
- const c=await pool.connect();let committing=false;try{await c.query('BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'quote.order_price.adjust');
-  await c.query('SELECT id FROM order_sale_adjustment_operations WHERE id=$1 FOR UPDATE',[operationId]);
-  const done=(await c.query("SELECT status,after_version_id::text AS \"commercialVersionId\" FROM order_sale_adjustment_receipts WHERE operation_id=$1 AND sales_order_id=$2 AND status IN ('updated','unchanged') ORDER BY attempt DESC LIMIT 1",[operationId,item.salesOrderId])).rows[0];
-  if(done){await c.query('COMMIT');return {salesOrderId:item.salesOrderId,...done,replayed:true};}
+async function writeAdjustment(c:PoolClient,a:TrustedIdentity,operationId:string,command:Command,item:Item){
   const preview=await previewOne(c,a,item,command.rule);for(const color of await readPricingColors(c,item.salesOrderId))await c.query('INSERT INTO sales_order_color_identities(id,sales_order_id,business_key,color_name) VALUES($1,$2,$3,$4) ON CONFLICT(sales_order_id,business_key) DO NOTHING',[color.id,item.salesOrderId,color.businessKey,color.colorName]);
   const unchanged=preview.after.every((l,i)=>l.salePrice===preview.before[i].salePrice);
   const requestHash=productHash([operationId,item.salesOrderId]);const itemRequestId=`${requestHash.slice(0,8)}-${requestHash.slice(8,12)}-5${requestHash.slice(13,16)}-a${requestHash.slice(17,20)}-${requestHash.slice(20,32)}`;
@@ -95,6 +92,43 @@ async function consumeAdjustment(pool:Pool,actor:TrustedIdentity,operationId:str
   const attempt=Number((await c.query('SELECT coalesce(max(attempt),0)+1 n FROM order_sale_adjustment_receipts WHERE operation_id=$1 AND sales_order_id=$2',[operationId,item.salesOrderId])).rows[0].n);
   await c.query('INSERT INTO order_sale_adjustment_receipts(operation_id,sales_order_id,attempt,status,before_version_id,after_version_id) VALUES($1,$2,$3,$4,$5,$6)',[operationId,item.salesOrderId,attempt,unchanged?'unchanged':'updated',preview.state.current!.id,next.id]);
   await appendOperationLog(c,a,{module:'报价中心',action:'调整订单成交价',entityType:'OrderCommercialVersion',entityId:next.id,quoteId:preview.state.current!.quoteId,beforeData:{values:{commercialVersionId:preview.state.current!.id}},afterData:{values:{salesOrderId:item.salesOrderId,commercialVersionId:next.id}},metadata:{operationId,unchanged}});
+  return {unchanged,next};
+}
+
+export async function applyFxOrders(c:PoolClient,actor:TrustedIdentity,quoteId:string,changes:Map<string,string>,reason:string,commit:boolean){
+ const ids=(await c.query(`SELECT DISTINCT o.id::text AS id FROM sales_orders o
+ LEFT JOIN sales_order_commercial_heads h ON h.sales_order_id=o.id
+ LEFT JOIN sales_order_commercial_versions v ON v.id=h.current_version_id
+ WHERE (v.quote_id=$1 AND (v.price_version_id=ANY($2::text[]) OR EXISTS(SELECT 1 FROM sales_order_commercial_lines l WHERE l.commercial_version_id=v.id AND l.price_version_id=ANY($2::text[]))))
+ OR (h.sales_order_id IS NULL AND o.source_quote_id=$1 AND (o.source_price_version_id IS NULL OR o.source_price_version_id=ANY($2::text[]))) ORDER BY id`,[quoteId,[...changes.keys()]])).rows.map(row=>String(row.id));
+ if(!ids.length)return [];
+ const a=await pricingActor(c,actor,'quote.order_price.adjust');
+ await freezePhysicalOrderGroups(c,ids);
+ const result=[];
+ for(const salesOrderId of ids){
+  const {state,lines}=await currentLines(c,salesOrderId);
+  if(state.current?.quoteId!==quoteId)pricingFail(409,'order_commercial_version_conflict');
+  const overrides=lines.filter(l=>changes.has(l.priceVersionId)).map(l=>({colorId:l.colorId,price:applySaleRule(l.salePrice!,{kind:"amount",value:changes.get(l.priceVersionId)!})}));
+  if(!overrides.length)continue;
+  const rule:SaleRule={kind:"amount",value:"0"};
+  const item:Item={salesOrderId,expectedVersion:state.version,overrides};
+  const preview=await previewOne(c,a,item,rule);
+  item.fingerprint=preview.fingerprint;
+  result.push({id:salesOrderId,version:state.version,lines:preview.after.map((l,i)=>({name:l.colorName||l.priceVersionName,before:preview.before[i].salePrice!,after:l.salePrice!}))});
+  if(commit){
+    const command:Command={requestId:randomUUID(),items:[item],reason,rule};
+    const op=await c.query('INSERT INTO order_sale_adjustment_operations(actor_id,request_id,payload_hash,reason,rule,command_plan) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text',[a.internalUserId,command.requestId,productHash(command),reason,rule,JSON.stringify([item])]);
+    await writeAdjustment(c,a,op.rows[0].id,command,item);
+  }
+ }
+ return result;
+}
+async function consumeAdjustment(pool:Pool,actor:TrustedIdentity,operationId:string,command:Command,item:Item){
+ const c=await pool.connect();let committing=false;try{await c.query('BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'quote.order_price.adjust');
+  await c.query('SELECT id FROM order_sale_adjustment_operations WHERE id=$1 FOR UPDATE',[operationId]);
+  const done=(await c.query("SELECT status,after_version_id::text AS \"commercialVersionId\" FROM order_sale_adjustment_receipts WHERE operation_id=$1 AND sales_order_id=$2 AND status IN ('updated','unchanged') ORDER BY attempt DESC LIMIT 1",[operationId,item.salesOrderId])).rows[0];
+  if(done){await c.query('COMMIT');return {salesOrderId:item.salesOrderId,...done,replayed:true};}
+  const {unchanged,next}=await writeAdjustment(c,a,operationId,command,item);
   committing=true;await c.query('COMMIT');return {salesOrderId:item.salesOrderId,status:unchanged?'unchanged':'updated',commercialVersionId:next.id,replayed:false};
  }catch(e){let rollbackKnown=true;await c.query('ROLLBACK').catch(()=>{rollbackKnown=false;});
   const unverified=committing||!rollbackKnown,code=e instanceof HttpError?e.code:unverified?'commit_result_unverified':'sale_adjustment_failed';

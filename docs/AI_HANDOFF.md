@@ -1,6 +1,6 @@
-## 报价工作台 · 本地核查与首批修改
+## 报价工作台 · Junto 基线核对与本地实现
 
-2026-12-19，`feat/quote-workspace-requests` 从 main `ab855176ee8721ed7e3e049a69850866b9be9269` 开始。继续前核对[待决事项与验收记录](tasks/active/quote-workspace-20261219.md)。0068 只在临时测试库验证。不要覆盖尚未确认的价格、版本、导出和删除规则。未发布或部署。下文保留原运维工作记录。
+2026-12-20，`feat/quote-workspace-requests` 已完成[17 项本地开发与验证](tasks/active/quote-workspace-20261219.md)。Junto 源码与 `ab855176ee8721ed7e3e049a69850866b9be9269` 统一换行后一致。0068、0069 仅在隔离库验证，待人工验收，未发布或部署。下文保留此前记录。
 
 # Junto阶段A：本地候选，等待评审与阶段B授权
 

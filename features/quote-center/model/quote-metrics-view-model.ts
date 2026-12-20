@@ -67,7 +67,7 @@ export function createQuoteMetricsViewModel(version: PriceVersion, canViewSale =
     {
       key: "garment",
       label: "成衣销售单价",
-      value: canViewSale ? formatFinalGarmentPrice(metrics.garmentSellingPrice) : "无权查看",
+      value: canViewSale ? formatFinalGarmentPrice(metrics.garmentSellingPrice,"¥",version.pricingParameters.fxOffset===undefined?1:2) : "无权查看",
       unit: "RMB / 件",
       secondaryLabel: "加成前",
       secondaryValue: formatMoney(metrics.preMarkupTotal),

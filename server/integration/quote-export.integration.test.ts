@@ -1,3 +1,5 @@
+import {selectCustomerFields} from "../../features/quote-center/export/customer-fields.js";
+import { mapPriceVersionForExport } from "../../features/quote-center/export/quote-export-mappers.js";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -105,7 +107,7 @@ test("Customer Quote export: disposable PostgreSQL, saved snapshots and trusted 
       assert.match(decodeURIComponent(response.headers.get("x-zhixu-file-name") ?? ""), /\.xlsx$/);
       assert.ok(Array.isArray(JSON.parse(decodeURIComponent(response.headers.get("x-zhixu-export-warnings") ?? ""))));
       const actual = await workbook(bytes);
-      const expectedBytes = (await buildQuoteExcel({ template: template.buffer.slice(template.byteOffset, template.byteOffset + template.byteLength) as ArrayBuffer, quote: browser, revision, priceVersions: selected })).buffer;
+      const expectedBytes = (await buildQuoteExcel({ mapPriceVersion:(pv,r)=>selectCustomerFields(mapPriceVersionForExport(pv,r)),template: template.buffer.slice(template.byteOffset, template.byteOffset + template.byteLength) as ArrayBuffer, quote: browser, revision, priceVersions: selected })).buffer;
       const expected = await workbook(new Uint8Array(expectedBytes));
       assert.deepEqual(actual.worksheets.map(s => s.name), expected.worksheets.map(s => s.name));
       actual.worksheets.forEach((sheet, index) => {

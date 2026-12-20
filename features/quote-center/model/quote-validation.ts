@@ -26,8 +26,7 @@ function result(issues: QuoteValidationIssue[]): QuoteValidationResult {
 
 /** 草稿允许不完整；此入口用于明确区分草稿保存与业务节点校验。 */
 export function validateDraft(revision: QuoteRevision): QuoteValidationResult {
-  void revision;
-  return result([]);
+  return result(validateRevisionUpdate(revision).issues.filter(i=>i.target==="trim-costs"&&i.code.endsWith(".usage.required")));
 }
 
 function validateBaseInfo(revision: QuoteRevision): QuoteValidationIssue[] {

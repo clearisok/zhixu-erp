@@ -1,3 +1,5 @@
+import {recordConfirmation} from "./price-records.js";
+import { lifecycle } from "./lifecycle.js";
 import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -104,6 +106,8 @@ function authorizeReplacement(actor: TrustedIdentity, before: ServerQuote, after
     for (const nextVersion of nextRevision.priceVersions) {
       const previousVersion = priceVersionById(previousRevision, nextVersion.id);
       if (!previousVersion) continue;
+      if(previousVersion.pricingParameters.fxOffset!==nextVersion.pricingParameters.fxOffset)
+        throw new HttpError(409,"fx_event_required","请通过汇率事件调整价格");
       requireChangedPermission(actor, "quote.settings.edit", previousVersion.pricingParameters, nextVersion.pricingParameters);
       if (previousVersion.confirmation && previousVersion.pricingParameters.laborCurrency !== nextVersion.pricingParameters.laborCurrency)
         throw new HttpError(409, "confirmed_labor_currency_requires_revision", "Create a new Revision and explicitly confirm its labor currency");
@@ -213,6 +217,9 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
       }
       return repository.createInTransaction(client, draft, audit(actor, { ...context, workflowAction: context.workflowAction ?? "quote.create.two_step" }));
     },
+    async lifecycle(actor: TrustedIdentity,id:string,body:Record<string,unknown>,context:QuoteMutationContext) {
+      return projectQuoteResponse(actor,await lifecycle(pool,actor,id,body,audit(actor,{...context,workflowAction:"quote."+String(body.action)}),now(),nextUuid));
+    },
     async confirmationWorkflow(actor: TrustedIdentity, quoteId: string, command: QuoteConfirmationCommand, context: QuoteMutationContext = {}) {
       requirePermission(actor.permissions, "quote.view");
       requirePermission(actor.permissions, "quote.confirm");
@@ -227,6 +234,7 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
         const partial = await client.query("SELECT 1 FROM sales_orders WHERE source_quote_id=$1 AND (source_revision_id IS NULL OR source_price_version_id IS NULL) LIMIT 1", [quoteId]);
         const existingTerms=await findTermsByQuoteProvenance(client,{quoteId,revisionId:command.revisionId,priceVersionId:command.priceVersionId});
           if (partial.rowCount || existingTerms) throw new HttpError(409, "quote_confirmation_linked_read_only", "Existing CCT confirmation must use shared terms; this writer is unavailable");
+        await recordConfirmation(client,actor,{quoteId,...command},command);
         await audit(actor, { ...context, workflowAction: command.action, revisionId:command.revisionId,priceVersionId:command.priceVersionId })(client, mutation);
       }));
     },
@@ -299,6 +307,7 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
         const previous = before.quote.revisions.find(r => r.revisionId === revision.revisionId);
         for (const version of revision.priceVersions) {
           const saved = previous?.priceVersions.find(p => p.id === version.id);
+          if(!saved && version.pricingParameters.fxOffset!==undefined)throw new HttpError(409,"fx_event_required","请通过版本操作复制调价方案");
           if (!isDeepStrictEqual(saved?.confirmation ?? null, version.confirmation))
             throw new HttpError(409, "confirmation_command_required", "Use the dedicated confirmation command API");
         }
@@ -309,6 +318,8 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
         if (!revision.readOnly) revision.confirmationSummary = derived;
       }
       const current = input.revisions.find(r => r.revisionId === input.defaultRevisionId)!;
+      if(actor.permissions.includes("quote.cost.view") && current.baseInfo.quoteType!=="processing" && current.priceVersions.some(p=>p.trims.some(t=>t.usage==null)))
+        throw new HttpError(400,"trim_usage_required","请补齐辅料用量后再保存");
       const allowedStatus = input.defaultRevisionId !== before.quote.defaultRevisionId ? "quoting"
         : aggregateStatusAfterRevisionEdit(before.quote.aggregateStatus, current.confirmationSummary);
       if (input.aggregateStatus !== allowedStatus) throw new HttpError(409, "confirmation_command_required", "Aggregate status is derived on Server");

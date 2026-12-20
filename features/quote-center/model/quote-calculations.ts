@@ -141,7 +141,8 @@ export function calculatePriceVersionMetrics(
     laborWithMarkup: applyMarkup(laborRmb, markupRate),
     otherCost,
     preMarkupTotal,
-    garmentSellingPrice: applyMarkup(preMarkupTotal, markupRate),
+    garmentSellingPrice: version.pricingParameters.fxOffset===undefined ? applyMarkup(preMarkupTotal, markupRate)
+      : Number((applyMarkup(preMarkupTotal, markupRate)+Number(version.pricingParameters.fxOffset)).toFixed(2)),
   };
 }
 

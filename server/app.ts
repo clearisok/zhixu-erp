@@ -1,3 +1,5 @@
+import {fxEvent} from "./quotes/fx.js";
+import {setTemplate,templateBytes} from "./quotes/customer-template.js";
 import {routeSyncAudit} from './ainuoke-source/audit-routes.js';
 import { routeSourceCatalog } from './ainuoke-source/catalog-routes.js';
 import {previewProcessingQuotePush,pushProcessingQuotes,readProcessingPushReceipt} from './sales-orders/processing-quote-push.js';
@@ -25,7 +27,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from "node:http
 import type { Pool } from "pg";
 import { listQuoteSummaries } from "./quotes/list-summary.js";
 import { parseBusinessColumns } from "./quotes/business-source.js";
-import { createInternalSummaryService, parseInternalSummary } from "./quotes/internal-summary.js";
+import { compareQuotes,createInternalSummaryService, parseInternalSummary } from "./quotes/internal-summary.js";
 import { login, loginSessionSecurity, revokeSession, sessionCookie, type SessionSecurityConfig, type TrustedIdentity } from "./auth/session.js";
 import { createIdentityAuthority, type IdentityAuthority } from "./auth/identity-authority.js";
 import { requirePermission } from "./auth/permissions.js";
@@ -40,7 +42,7 @@ import {
   isConfirmedLaborCurrency,
   readConfirmedCommercialTermsByQuote,
   readConfirmedCommercialTermsBySalesOrder,
-  updateConfirmedCommercialTermsByQuote,
+  updateQuoteTermsInTransaction,
   updateConfirmedCommercialTermsBySalesOrder,
 } from "./confirmed-commercial-terms/service.js";
 import { getSalesOrderById, listSalesOrders } from "./sales-orders/repository.js";
@@ -53,6 +55,8 @@ import { createTrustedQuoteService } from "./quotes/service.js";
 import { createQuoteCreationService } from "./quotes/creation-workflows.js";
 import { creationId, parseCreationInput, parseCreationCommand } from "./quotes/creation-contract.js";
 import { parseCreationOrderSelection } from "./quotes/creation-order-context.js";
+import {priceRecords,recordConfirmation} from "./quotes/price-records.js";
+import {transaction as quoteTransaction} from "./quotes/repository.js";
 import { parseQuoteVersionCommand } from "./quotes/version-workflows.js";
 import { parseQuoteConfirmationCommand } from "./quotes/confirmation-workflows.js";
 import { createCustomerExportService, parseCustomerExport } from "./quotes/customer-export.js";
@@ -607,6 +611,21 @@ async function route(
       "X-Zhixu-Export-Warnings":encodeURIComponent(JSON.stringify(result.report.warnings.length?["部分文件有警告，详见 ZIP export-results.json。"]:[])),"X-Zhixu-Batch-Report":encodeURIComponent(JSON.stringify(result.report))});
     response.end(result.bytes);return;
   }
+  if(path==="/api/v1/quotes/customer-template"&&(request.method==="GET"||request.method==="POST")){
+    if(request.method==="POST")assertMutationBoundary(request,dependencies.allowedOrigins);
+    const actor=await dependencies.identityAuthority.resolve(request);
+    if(!actor)throw new HttpError(401,"authentication_required","Authentication is required");
+    requirePermission(actor.permissions,"settings.template.edit");
+    if(request.method==="POST"){
+      await setTemplate(dependencies.pool,actor,(await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES)).content);
+      sendJson(response,200,{saved:true});
+    }else{
+      const data=await templateBytes(dependencies.pool);
+      response.writeHead(200,{"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":"attachment; filename=quote-template.xlsx","Cache-Control":"no-store"});
+      response.end(data);
+    }
+    return;
+  }
   const exportMatch = /^\/api\/v1\/quotes\/([^/]+)\/customer-export$/.exec(path);
   if (request.method === "POST" && exportMatch) {
     assertMutationBoundary(request, dependencies.allowedOrigins);
@@ -621,6 +640,32 @@ async function route(
     response.end(file.bytes); return;
   }
 
+  if(request.method==="POST"&&["/api/v1/quotes/compare","/api/v1/quotes/fx-event"].includes(path)){
+    assertMutationBoundary(request,dependencies.allowedOrigins);
+    const actor=await dependencies.identityAuthority.resolve(request);
+    if(!actor)throw new HttpError(401,"authentication_required","Authentication is required");
+    sendJson(response,200,await (path.endsWith("fx-event")?fxEvent:compareQuotes)(dependencies.pool,actor,await readJsonBody(request)));return;
+  }
+  const priceRecordsMatch=/^\/api\/v1\/quotes\/([^/]+)\/price-records$/.exec(path);
+  if(priceRecordsMatch && request.method==="POST"){
+    assertMutationBoundary(request,dependencies.allowedOrigins);
+    const actor=await dependencies.identityAuthority.resolve(request);
+    if(!actor)throw new HttpError(401,"authentication_required","Authentication is required");
+    const records=await priceRecords(dependencies.pool,actor,requiredPathIdentity(priceRecordsMatch[1],"quoteId"),await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES));
+    sendJson(response,200,{records});return;
+  }
+  const lifecycleMatch = /^\/api\/v1\/quotes\/([^/]+)\/lifecycle$/.exec(path);
+  if (lifecycleMatch && request.method === "POST") {
+    assertMutationBoundary(request, dependencies.allowedOrigins);
+    const identity = await dependencies.identityAuthority.resolve(request);
+    if (!identity) throw new HttpError(401, "authentication_required", "Authentication is required");
+    const command = await readJsonBody(request);
+    try {
+      const quote = await createTrustedQuoteService(dependencies.pool).lifecycle(identity, requiredPathIdentity(lifecycleMatch[1], "quoteId"), command, { requestId: correlationId, method: request.method, path });
+      sendJson(response, 200, { quote });
+    } catch (error) { asQuoteHttpError(error); }
+    return;
+  }
   const confirmationMatch = /^\/api\/v1\/quotes\/([^/]+)\/confirmation-workflows$/.exec(path);
   if (confirmationMatch && request.method === "POST") {
     assertMutationBoundary(request, dependencies.allowedOrigins);
@@ -658,12 +703,15 @@ async function route(
     };
     const terms = request.method === "GET"
       ? await readConfirmedCommercialTermsByQuote(dependencies.pool, provenance)
-      : await updateConfirmedCommercialTermsByQuote(
-        dependencies.pool,
-        identity,
-        provenance,
-        confirmedCommercialTermsInput(await readJsonBody(request), true) as UpdateQuoteConfirmedCommercialTermsInput,
-      );
+      : await (async()=>{
+        const {businessDate,proof,...input}=await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES);
+        const values=confirmedCommercialTermsInput(input,true) as UpdateQuoteConfirmedCommercialTermsInput;
+        return quoteTransaction(dependencies.pool,false,async client=>{
+          const result=await updateQuoteTermsInTransaction(client,identity,provenance,values);
+          await recordConfirmation(client,identity,provenance,{businessDate,proof} as {businessDate?:string;proof?:string});
+          return result;
+        });
+      })();
     sendJson(response, 200, { confirmedCommercialTerms: projectCommercialTerms(identity, terms) });
     return;
   }

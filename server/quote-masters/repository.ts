@@ -12,7 +12,7 @@ type DefaultsRow = {
   default_other_cost_name: string | null;
   default_other_cost_amount: string | null;
 };
-type BrandRow = CommonRow & DefaultsRow & { name: string; normalized_name: string; status: MasterStatus };
+type BrandRow = CommonRow & DefaultsRow & { fx_event_active?:boolean; name: string; normalized_name: string; status: MasterStatus };
 type SalespersonRow = BrandRow & { brand_id: string };
 type FabricRow = CommonRow & {
   name: string; normalized_name: string; composition: string; net_width_cm: string | null; gsm: string | null;
@@ -50,7 +50,7 @@ export async function listDefaultTrims(db: Queryable, owner: Owner): Promise<Def
 }
 
 async function mapBrand(db: Queryable, row: BrandRow): Promise<BrandDto> {
-  return { id: row.id, name: row.name, status: row.status, defaults: { defaultUsdCnyRate: row.default_usd_cny_rate, defaultOtherCost: otherCost(row), defaultTrims: await listDefaultTrims(db, { kind: "brand", id: row.id }) }, ...timestamps(row) };
+  return { ...(row.fx_event_active?{fxEventActive:true}:{}), id: row.id, name: row.name, status: row.status, defaults: { defaultUsdCnyRate: row.default_usd_cny_rate, defaultOtherCost: otherCost(row), defaultTrims: await listDefaultTrims(db, { kind: "brand", id: row.id }) }, ...timestamps(row) };
 }
 async function mapSalesperson(db: Queryable, row: SalespersonRow): Promise<SalespersonDto> {
   return { id: row.id, name: row.name, brandId: row.brand_id, status: row.status, defaults: { defaultUsdCnyRate: row.default_usd_cny_rate, defaultOtherCost: otherCost(row), defaultTrims: await listDefaultTrims(db, { kind: "salesperson", id: row.id }) }, ...timestamps(row) };

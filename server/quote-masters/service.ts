@@ -405,7 +405,7 @@ export function createQuoteMasterService(pool: Pool) {
       const salesperson = salespersonId ? await repository.getSalesperson(pool, salespersonId) : null;
       const activeBrand = brand?.status === "active" ? brand : null;
       const activeSalesperson = salesperson?.status === "active" && salesperson.brandId === activeBrand?.id ? salesperson : null;
-      const rate = activeSalesperson?.defaults.defaultUsdCnyRate ?? activeBrand?.defaults.defaultUsdCnyRate ?? system?.defaultUsdCnyRate ?? null;
+      const rate = activeBrand?.fxEventActive ? activeBrand.defaults.defaultUsdCnyRate : activeSalesperson?.defaults.defaultUsdCnyRate ?? activeBrand?.defaults.defaultUsdCnyRate ?? system?.defaultUsdCnyRate ?? null;
       // Explicit brand/person defaults remain; hidden legacy system supplements
       // must not be reintroduced when a user chooses a brand on a Server draft.
       const cost = activeSalesperson?.defaults.defaultOtherCost ?? activeBrand?.defaults.defaultOtherCost ?? null;

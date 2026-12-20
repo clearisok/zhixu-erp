@@ -1,3 +1,5 @@
+import {selectCustomerFields} from "../../features/quote-center/export/customer-fields.js";
+import { mapPriceVersionForExport } from "../../features/quote-center/export/quote-export-mappers.js";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -94,7 +96,7 @@ test("Customer batch export uses disposable Quote snapshots, bounded selections 
       assert.equal(item.status, "success"); assert.equal(item.index, index); assert.equal(item.quoteId, source.record.quote.id); assert.equal(item.sourceVersion, source.record.version);
       assert.equal(item.revisionId, revision.revisionId); assert.deepEqual(item.priceVersionIds, revision.priceVersions.map(p => p.id));
       const bytes = await zip.file(item.fileName!)!.async("uint8array"); assert.equal(sha(bytes), item.sha256);
-      const actual = await load(bytes); const expected = await load(new Uint8Array((await buildQuoteExcel({ template: template.buffer.slice(template.byteOffset, template.byteOffset + template.byteLength) as ArrayBuffer, quote: source.browser, revision, priceVersions: revision.priceVersions })).buffer));
+      const actual = await load(bytes); const expected = await load(new Uint8Array((await buildQuoteExcel({ mapPriceVersion:(pv,r)=>selectCustomerFields(mapPriceVersionForExport(pv,r)),template: template.buffer.slice(template.byteOffset, template.byteOffset + template.byteLength) as ArrayBuffer, quote: source.browser, revision, priceVersions: revision.priceVersions })).buffer));
       assert.deepEqual(actual.worksheets.map(s => s.name), expected.worksheets.map(s => s.name));
       actual.worksheets.forEach((sheet, i) => { assert.deepEqual(sheet.getSheetValues(), expected.worksheets[i].getSheetValues()); assert.doesNotMatch(JSON.stringify(sheet.getSheetValues()), new RegExp(secretProbe)); });
       assert.deepEqual(await repo.getById(source.record.quote.id), source.record);

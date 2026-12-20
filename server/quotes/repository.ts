@@ -135,7 +135,7 @@ export async function readCostSnapshots(client: PoolClient, ids: string[]): Prom
 }
 /** Caller owns transaction/locking. Never obtains another connection. */
 export async function readQuoteAggregateInTransaction(client: PoolClient, id: string): Promise<QuoteRecord | null> {
-  const roots = await client.query("SELECT * FROM quote_center_quotes WHERE id=$1", [id]);
+  const roots = await client.query("SELECT * FROM quote_center_quotes WHERE id=$1 AND metadata->>'deletedAt' IS NULL", [id]);
   if (!roots.rowCount) return null;
   const root = roots.rows[0];
   const revisions: ObjectData[] = [];
@@ -158,7 +158,7 @@ export async function readQuoteAggregateInTransaction(client: PoolClient, id: st
   }
   return { version: root.version, quote: { ...root.metadata, id: root.id, quoteCode: root.quote_code, defaultRevisionId: root.default_revision_id, revisions, activeEstimateCost, estimateCostHistory } as ServerQuote };
 }
-async function transaction<T>(pool: Pool, readOnly: boolean, action: (client: PoolClient) => Promise<T>): Promise<T> {
+export async function transaction<T>(pool: Pool, readOnly: boolean, action: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query(readOnly ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
@@ -189,7 +189,7 @@ export function createQuoteRepository(pool: Pool) {
     getById(id: string) { return transaction(pool, true, (client) => readQuoteAggregateInTransaction(client, id)); },
     async list(limit = 50, offset = 0): Promise<Array<{ id: string; quoteCode: string; defaultRevisionId: string; version: number }>> {
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0) throw new Error("Invalid Quote pagination");
-      const rows = await pool.query("SELECT id,quote_code,default_revision_id,version FROM quote_center_quotes ORDER BY id LIMIT $1 OFFSET $2", [limit, offset]);
+      const rows = await pool.query("SELECT id,quote_code,default_revision_id,version FROM quote_center_quotes WHERE metadata->>'deletedAt' IS NULL ORDER BY id LIMIT $1 OFFSET $2", [limit, offset]);
       return rows.rows.map((r) => ({ id: r.id, quoteCode: r.quote_code, defaultRevisionId: r.default_revision_id, version: r.version }));
     },
     create(input: ServerQuote, afterWrite?: QuoteMutationHook): Promise<QuoteRecord> {

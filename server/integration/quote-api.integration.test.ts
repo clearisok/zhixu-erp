@@ -235,6 +235,7 @@ test("Q2B2B Quote trusted API uses disposable PostgreSQL", { timeout: 180_000 },
 
   await t.test("historical Revision and Estimate history mutations are 409 with no log", async () => {
     const quote = serverFixture("immutable-history");
+    for(const pv of quote.revisions[1].priceVersions)for(const line of pv.trims)line.usage="1";
     await createQuoteService(pool).createAggregate(quote);
     const current = (await createTrustedQuoteService(pool).getById(quote.id))!;
     for (const [index, mutate] of [
@@ -305,6 +306,7 @@ test("Q2B2B Quote trusted API uses disposable PostgreSQL", { timeout: 180_000 },
 
   await t.test("Quote aggregate save neither requires nor changes C4.2 current terms", async () => {
     const quote = serverFixture("terms-independent");
+    for(const pv of quote.revisions[1].priceVersions)for(const line of pv.trims)line.usage="1";
     const created = await createQuoteService(pool).createAggregate(quote);
     const provenance = { quoteId: quote.id, revisionId: quote.defaultRevisionId, priceVersionId: quote.revisions[1].priceVersions[0].id };
     const terms = await pool.query<{ id: string }>(

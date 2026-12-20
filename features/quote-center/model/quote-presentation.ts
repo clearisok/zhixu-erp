@@ -60,6 +60,7 @@ export function priceVersionConfirmationLabel(version: PriceVersion): string {
 }
 
 export function confirmedPriceSummary(revision: QuoteRevision, field: "confirmedLaborPrice" | "confirmedGarmentPrice"): string {
+  if(field==="confirmedGarmentPrice") return revision.priceVersions.flatMap(p=>p.confirmation?.confirmedGarmentPrice==null?[]:[formatMoney(p.confirmation.confirmedGarmentPrice)]).join(" / ") || "—";
   if (revision.priceVersions.length > 1) {
     const confirmed = revision.priceVersions.filter((version) => version.confirmation?.[field] !== null && version.confirmation?.[field] !== undefined).length;
     return `${confirmed}/${revision.priceVersions.length} 已确认`;

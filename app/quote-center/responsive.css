@@ -401,3 +401,27 @@
 .qc-app-shell[data-responsive-mode="mobile"] .qc-mobile-cost-card > footer strong { color: var(--qc-green); font-size: 14px; }
 .qc-app-shell[data-responsive-mode="mobile"] .qc-mobile-cost-card > footer .qc-button { grid-column: 1 / -1; justify-self: stretch; }
 .qc-app-shell[data-responsive-mode="mobile"] .qc-mobile-edit-hint { margin: 0; padding: 9px 11px; color: #7e8984; border-radius: 7px; background: #f5f7f5; font-size: 10px; line-height: 1.5; }
+
+.qc-proof { padding: 14px; border: 1px dashed #79968d; border-radius: 8px; }
+.qc-proof:focus { outline: 2px solid #176653; }
+.qc-proof input { display: block; max-width: 100%; margin: 8px 0; }
+.qc-proof img,.qc-proof-history img { display: block; max-width: 100%; max-height: 45vh; object-fit: contain; }
+.qc-proof-history summary { padding-block: 8px; cursor: pointer; }
+.qc-inline-estimate { min-width: 0; overflow-x: auto; }
+.qc-inline-estimate .qc-estimate-cost-panel { max-height: none; overflow: visible; }
+.ops-page-actions:has(.qc-quote-header-controls) { width: min(56vw, 680px); }
+@media (max-width: 760px) {
+  .ops-topbar:has(.qc-quote-header-controls) { flex-wrap: wrap; height: auto; }
+  .ops-topbar:has(.qc-quote-header-controls) .topbar-actions, .ops-page-actions:has(.qc-quote-header-controls) { width: 100%; }
+  .qc-quote-header-controls .qc-quote-action-visible { flex-wrap: wrap; }
+}
+.qc-compare { width: min(94vw, 1300px); max-width: 94vw; }
+.qc-compare table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.qc-compare th,.qc-compare td { min-width: 152px; padding: 12px; text-align: right; border-bottom: 1px solid #dce5df; }
+.qc-compare th { background: #f3f8f5; }
+.qc-compare th:first-child { position: sticky; left: 0; min-width: 96px; text-align: left; }
+.qc-compare table th,.qc-compare table td { font-size: 14px; line-height: 1.55; }
+.qc-compare table th { color: #294c43; }
+.qc-compare table td { color: #16322c; }
+.qc-quote-export-form fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px,100%), 1fr)); }
+.qc-quote-export-form input:checked + span, .qc-quote-export-form label:has(input:checked) { color: #115b46; font-weight: 600; }

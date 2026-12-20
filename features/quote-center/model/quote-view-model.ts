@@ -87,6 +87,7 @@ export type PriceVersionConfirmation = {
  * later edits to a system ManufacturingPreset cannot change a saved quote.
  */
 export type PriceVersionPricingParameters = {
+  fxOffset?: string;
   /** Creation provenance; absent on legacy PVs, never inferred from technical CNY. */
   configuration?: { schemaVersion: 1; status: "incomplete" | "configured"; sources: Array<{ field: string; source: "unset" | "technical_default" | "explicit" | "preset" | "accepted_default" }> };
   manufacturingCountry: string;

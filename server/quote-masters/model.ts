@@ -21,7 +21,7 @@ export type QuoteDefaultsDto = {
 export type QuoteDefaultsInput = Omit<QuoteDefaultsDto, "defaultTrims"> & { defaultTrims: DefaultTrimInput[] };
 
 export type VersionedRecord = { version: number; createdAt: string; updatedAt: string };
-export type BrandDto = VersionedRecord & { id: string; name: string; status: MasterStatus; defaults: QuoteDefaultsDto };
+export type BrandDto = VersionedRecord & { fxEventActive?:boolean; id: string; name: string; status: MasterStatus; defaults: QuoteDefaultsDto };
 export type SalespersonDto = VersionedRecord & { id: string; name: string; brandId: string; status: MasterStatus; defaults: QuoteDefaultsDto };
 export type FabricDto = VersionedRecord & {
   id: string; name: string; composition: string; netWidthCm: NullableDecimalString; gsm: NullableDecimalString;

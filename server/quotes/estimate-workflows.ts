@@ -89,7 +89,7 @@ export function applyEstimateCommand(quote: ServerQuote, command: EstimateComman
     if (!revision || !source) throw new HttpError(404, "estimate_source_not_found", "Estimate source not found");
     activate(cloneRows({ id: identity.id(), quoteId: quote.id, basedOnRevisionId: revision.revisionId, sourcePriceVersionId: source.id,
       generatedAt: identity.now, generatedBy: identity.actor, ignoredForRevisionId: null,
-      pricingParameters: structuredClone(source.pricingParameters), fabrics: source.fabrics, trims: source.trims,
+      pricingParameters: {...structuredClone(source.pricingParameters),fxOffset:undefined}, fabrics: source.fabrics, trims: source.trims,
       labor: structuredClone(source.labor), otherCosts: source.otherCosts }));
   } else if (command.action === "estimate.restore") {
     const historical = quote.estimateCostHistory.find(e => e.id === command.estimateId);
