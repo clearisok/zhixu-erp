@@ -1,3 +1,4 @@
+import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
 import {setTemplate,templateBytes} from "./quotes/customer-template.js";
 import {routeSyncAudit} from './ainuoke-source/audit-routes.js';
@@ -83,6 +84,7 @@ export type ServerLogger = {
 };
 
 export type AppDependencies = {
+  localCargo?: boolean;
   pool: Pool;
   logger?: ServerLogger;
   allowedOrigins?: readonly string[];
@@ -419,6 +421,16 @@ async function route(
   if (await routeQuoteAttachments(request, response, dependencies)) return;
 
   if (await routeSourceCatalog(request,response,dependencies)) return;
+
+  if (dependencies.localCargo && path === "/api/v1/cargo" && (request.method === "GET" || request.method === "POST")) {
+    if (request.method === "POST") assertMutationBoundary(request, dependencies.allowedOrigins);
+    const actor = await dependencies.identityAuthority.resolve(request);
+    if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
+    sendJson(response, 200, request.method === "GET"
+      ? await cargoRead(dependencies.pool, actor)
+      : await cargoWrite(dependencies.pool, actor, dependencies.orderCommandMode, await readJsonBody(request)));
+    return;
+  }
 
   if (request.method === "GET" && path === "/api/v1/sales-orders") {
     const identity = await dependencies.identityAuthority.resolve(request);
@@ -1046,6 +1058,7 @@ async function route(
 export function createApp(dependencies: AppDependencies): RequestListener {
   const resolved: ResolvedAppDependencies = {
     ...dependencies,
+    localCargo: dependencies.localCargo === true,
     logger: dependencies.logger ?? defaultLogger,
     allowedOrigins: dependencies.allowedOrigins ?? ["http://127.0.0.1:3001"],
     security: dependencies.security ?? { secureCookies: false, sessionTtlSeconds: 43_200 },

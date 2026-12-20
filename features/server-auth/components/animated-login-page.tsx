@@ -5,7 +5,8 @@ import { useServerSession } from "./server-session-provider";
 import { ServerAuthError } from "../server-auth-client";
 import { browserIdentityMode } from "../identity-mode";
 import { safeLoginReturnTo } from "../login-route";
-import { quoteAuthority } from "../../quote-center/authority/quote-authority";
+import { Layers } from "lucide-react";
+import { nextDeskEnabled, quoteAuthority } from "../../quote-center/authority/quote-authority";
 
 function loginError(error: unknown): string {
   if (error instanceof ServerAuthError) {
@@ -27,6 +28,7 @@ export function AnimatedLoginPage() {
   const [usernameFocused, setUsernameFocused] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false), [error, setError] = useState("");
+  const next=nextDeskEnabled();
   const localMode = browserIdentityMode() === "local-single-user" || quoteAuthority() !== "server";
   useEffect(() => {
     if (session.status === "authenticated" && !localMode) router.replace(safeLoginReturnTo(new URLSearchParams(window.location.search).get("returnTo")));
@@ -50,8 +52,8 @@ export function AnimatedLoginPage() {
     finally { setPassword(""); setShowPassword(false); pending.current = false; setSubmitting(false); }
   }
   const eyesClosed = passwordFocused || (showPassword && password.length > 0);
-  return <main ref={root} className="zx-login" onPointerMove={look} data-privacy={eyesClosed} data-pending={submitting} data-typing={usernameFocused} data-revealed={showPassword && password.length > 0}>
-    <section className="zx-login-story" aria-label="织序，让每一份协作井然有序">
+  return <main ref={root} className={next?"zx-login wn-login":"zx-login"} onPointerMove={look} data-privacy={eyesClosed} data-pending={submitting} data-typing={usernameFocused} data-revealed={showPassword && password.length > 0}>
+    {!next && <section className="zx-login-story" aria-label="织序，让每一份协作井然有序">
       <a className="zx-login-brand" href="/login" aria-label="织序登录首页"><span className="zx-login-mark" aria-hidden="true">织</span><strong>织序<span>ZHIXU</span></strong></a>
       <div className="zx-login-scene" aria-hidden="true">
         <div className="zx-login-friend zx-login-friend-tall"><div className="zx-login-face"><span className="zx-login-eye" /><span className="zx-login-eye" /></div></div>
@@ -61,11 +63,11 @@ export function AnimatedLoginPage() {
         <span className="zx-login-scene-note">{eyesClosed ? "放心，我们不偷看。" : submitting ? "这就为你开门…" : usernameFocused ? "这位伙伴，我们认识！" : "准备好了，今天也一起出发。"}</span>
       </div>
       <p className="zx-login-story-footer">一针一线，各有其序。<span>EST. ZHIXU</span></p>
-    </section>
+    </section>}
     <section className="zx-login-panel" aria-labelledby="login-heading">
       <div className="zx-login-form-wrap">
-        <div className="zx-login-mobile-brand"><span className="zx-login-mark" aria-hidden="true">织</span><strong>织序 ZHIXU</strong></div>
-        <h2 id="login-heading">登录到织序工作台</h2><p className="zx-login-intro">欢迎回来，让每一份协作井然有序。</p>
+        {next?<><div className="wn-brand"><i><Layers/></i><b>WeaveOps</b></div><h2 id="login-heading">登录本地工作台</h2><p className="zx-login-intro">试用账号 demo · 密码显示在启动窗口</p></>:<><div className="zx-login-mobile-brand"><span className="zx-login-mark" aria-hidden="true">织</span><strong>织序 ZHIXU</strong></div>
+        <h2 id="login-heading">登录到织序工作台</h2><p className="zx-login-intro">欢迎回来，让每一份协作井然有序。</p></>}
         {localMode ? <div className="zx-login-state"><p>当前版本使用本地工作台身份，无需在此输入密码。</p><a href="/quote-center">进入工作台 →</a></div>
           : session.status === "checking" || session.status === "authenticated" ? <p className="zx-login-state" role="status">{session.status === "checking" ? "正在确认登录状态…" : "登录成功，正在进入工作台…"}</p>
           : session.status === "error" ? <div className="zx-login-state" role="alert"><p>暂时无法确认登录状态，请检查网络后重试。</p><button className="zx-login-submit" type="button" onClick={() => void session.refresh()}>重新连接</button></div>
@@ -79,6 +81,7 @@ export function AnimatedLoginPage() {
             {error && <p className="zx-login-error" ref={errorElement} role="alert" tabIndex={-1}>{error}</p>}
             <button className="zx-login-submit" aria-label={submitting ? "正在登录" : "登录织序"} type="submit" disabled={submitting}><span>{submitting ? "正在登录…" : "登录织序"}</span><span aria-hidden="true">{submitting ? "· · ·" : "→"}</span></button>
           </form>}
+        {next&&<a className="wn-guide" target="_blank" rel="noreferrer" href="/manual/index.html">打开图文使用手册 ↗</a>}
         <p className="zx-login-note"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2" /><path d="M6 8V6a4 4 0 0 1 8 0v2" /></svg>你的工作空间，安心有序。</p>
       </div>
       <footer className="zx-login-footer"><span>织序 · 让协作井然有序</span><span>用心做好每一步</span></footer>

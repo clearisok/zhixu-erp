@@ -42,6 +42,7 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
     const quotes = rows.rows.map((row) => ({ id: row.id as string, quoteCode: row.quote_code as string, defaultRevisionId: row.default_revision_id as string, version: row.version as number,
       ...(estimates.has(row.id)?{estimate:estimates.get(row.id)?.estimateTotal?.value??null,estimateSource:estimates.get(row.id)?.estimateRevision?.display}:{}),
       ...(targets?{plans:sources.find(s=>s.id===row.id)!.versions.map(p=>({id:p.id,name:p.name,target:targets.find(t=>t.quote_id===row.id&&t.price_version_id===p.id)?.target??null}))}:{}),
+      ...(query.columns?.includes("quantity") ? { schemeQuantities: sources.find(s=>s.id===row.id)?.versions.map(p=>p.quantity) } : {}),
       ...(imageSelected ? { styleImage: row.style_image ? { ...row.style_image, byteSize: Number(row.style_image.byteSize) } : null } : {}),
       ...(query.columns ? { business: businessValues(sources.find(s => s.id === row.id)!, query.columns) } : {}),
       ...(sources.find(s => s.id === row.id)?.versions.some(v => v.confirmation) ? { confirmationSources: sources.find(s => s.id === row.id)!.versions.map(v => ({ priceVersionId: v.id, linkage: v.confirmation!.linkage, termsVersion: v.confirmation!.termsVersion })) } : {}),

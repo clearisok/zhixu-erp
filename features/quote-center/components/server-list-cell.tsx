@@ -1,3 +1,4 @@
+import { nextDeskEnabled } from "../authority/quote-authority";
 import type { QuoteServerListItem } from "../server/quote-server-client";
 import { businessColumns, type BusinessColumn } from "../model/quote-business-view";
 import { ServerListThumbnail } from "./server-list-thumbnail";
@@ -5,6 +6,7 @@ import type { ListImageLoader } from "../server/list-image-loader";
 
 const labels = (fields: BusinessColumn[]) => fields.map(key => businessColumns.find(item => item.key === key)!.label).join(" / ");
 export function serverListHeader(fields: BusinessColumn[]) {
+  if(nextDeskEnabled() && fields.length===1 && fields[0]==="quantity") return "方案数量";
   if (fields.length === 1) return fields[0] === "styleIdentity" ? "款号 / 款式名称" : fields[0] === "garmentPrice" ? "成衣价格" : fields[0] === "confirmedGarment" ? "客户确认价格" : labels(fields);
   if (fields.every(key => ["fabricCost", "trimCost", "labor"].includes(key))) return "成本摘要";
   if (fields.every(key => ["revision", "versions"].includes(key))) return "版本 / 方案";
@@ -20,6 +22,7 @@ export function ServerListCell({ fields:requestedFields, row, imageLoader }: { f
   if (fields.length === 1 && fields[0] === "styleIdentity") return <div className="qc-primary-cell"><strong title={row.summary?.quoteStyleNo}>{row.summary?.quoteStyleNo || "—"}</strong><small title={row.summary?.styleName}>{row.summary?.styleName || "未填写款式名称"}</small></div>;
   if(!fields.length)return <span>不适用</span>;
   if(fields.length===1&&fields[0]==="quantity"){
+    if(nextDeskEnabled() && row.schemeQuantities && row.schemeQuantities.length>1) return <span className="wn-quantities">{row.schemeQuantities.map((v,i)=><span key={i}>{v===null?"—":Number(v).toLocaleString("zh-CN",{maximumFractionDigits:12})}</span>)}</span>;
     const qty=row.business?.quantity?.value;
     return <span className="qc-list-quantity">{typeof qty==="number"?qty.toLocaleString("zh-CN",{maximumFractionDigits:12}):qty??"—"}</span>;
   }

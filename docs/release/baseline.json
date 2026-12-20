@@ -6672,6 +6672,15 @@
       "sha256": "75768589a5b894c4f8b21638e4449a980579ebbbea08469cb3e671761a3cae2b",
       "supersedes": "engineering-baseline-20261202-pr178-staging-20261128-issue174-v2-implementation-decisions-20261125",
       "changeReason": "Append user-approved Junto phase A local ops and read-only admission scope. Preserve every earlier decision, hash, screenshot, runtime and deployment boundary; no UI, source activation or target deployment acceptance."
+    },
+    {
+      "id": "next-desk-local-decisions-20261220",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c02baf64e1fdbfc3c92238361b6093f531ad6401",
+      "sha256": "9b70c3e3da802a8b1e76fe463f66ef646bc6cdd2e9be47b238c6a95955da8e1d",
+      "supersedes": "junto-stage-a-decisions-20261203",
+      "changeReason": "Record the isolated local Server edition and the scope of the manual cargo ledger. Existing deployment, approval evidence and source activation are unchanged."
     }
   ],
   "pages": [
@@ -7019,6 +7028,7 @@
         "app/closing-center/closing-center.css",
         "app/ainuoke-sync/ainuoke-sync.css",
         "app/order-center/style-progress/style-progress.css",
+        "app/next-desk.css",
         "app/foundation.css"
       ]
     },
@@ -7074,7 +7084,11 @@
     "/system-settings/production-infrastructure",
     "/production-scheduling",
     "/closing-center",
-    "/closing-center/detail"
+    "/closing-center/detail",
+    "/workbench",
+    "/styles",
+    "/materials",
+    "/transit"
   ],
   "capabilities": [
     {

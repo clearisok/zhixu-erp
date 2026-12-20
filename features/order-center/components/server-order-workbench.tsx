@@ -1,5 +1,7 @@
 "use client";
 
+import { OrderCargo } from "@/features/next-desk/order-cargo";
+import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authority";
 import { useCallback, useRef, useState } from "react";
 import { AlertBanner, Button, Card, DescriptionList, StatusTag } from "@/components/foundation";
 import { useServerSession } from "@/features/server-auth";
@@ -45,6 +47,11 @@ export function ServerOrderWorkbench({ detail, trustedIdentity, deliveryPlanRefr
         <p className="ow-customer">{detail.customerName || "客户暂未取得"}</p><div className="ow-identifiers"><span>{detail.orderNo}</span><span>{processing ? "加工订单" : `销售合同 ${detail.billNo ?? "未记录"}`}</span><span>{detail.brandName || "品牌未记录"}</span></div></div>
       <dl className="ow-heading-metrics"><div><dt title="来源只读">{processing ? "加工数量（下单批次）" : "订单数量"}</dt><dd>{quantity(detail.quantity)}</dd><small>{detail.colors.length} 个颜色</small></div><div><dt title={processing ? undefined : "来源合同交期，只读"}>{processing ? "加工交期" : "合同交期"}</dt><dd>{detail.contractDeliveryDate ?? "暂未取得数据"}</dd>{processing && <small>下单批次日期</small>}</div></dl>
     </section>
+    {nextDeskEnabled() && session.hasPermission("style_progress.read") && <div className="wn-order-links">
+      <a href={"/materials?order="+encodeURIComponent(detail.id)}>物料追踪</a>
+      <a href={"/transit?order="+encodeURIComponent(detail.id)}>出运批次</a>
+      <small>本地手工台账，与艾诺科来源分开记录</small>
+    </div>}
     <section className={`ow-attention ${hasAttention ? "ow-has-attention" : ""}`} aria-label="需要关注">
       <h2>需要关注</h2>
       {hasAttention ? <ul>{otherAlerts.map((alert, index) => <li key={alert.code + index}><span className="ow-alert-kind">{alert.code === "color_quantity_zero" ? "业务提醒" : "数据待核对"}</span><strong>{orderAlertLabels[alert.code]}</strong><span>{alert.count === undefined && ["color_quantity_zero", "material_unit_missing", "material_unit_conflict"].includes(alert.code) ? "数量或单位信息待核对" : orderAlertDescription(alert)}</span>{alert.code === "color_quantity_zero" && <Button variant="text" size="compact" onClick={() => setTab("colors")}>查看颜色</Button>}</li>)}{materialNeedsReview && <li><span className="ow-alert-kind">数据待核对</span><strong>物料数据待核对</strong><span>{materialRead.status === "ready" && materialRead.reviewItems ? `${materialRead.reviewItems} 项物料完成状态待核对` : "暂未取得可用于判断当前采购的来源"}</span></li>}</ul>
@@ -60,13 +67,13 @@ export function ServerOrderWorkbench({ detail, trustedIdentity, deliveryPlanRefr
       <div className="ow-overview-grid"><div className="ow-main-stack">
         <Card className="oc-server-detail-section ow-delivery"><header><h2>交付计划</h2></header><div className="ow-section-body"><SavedDeliveryPlans orderId={detail.id} active processing={processing} refreshToken={deliveryPlanRefreshToken} compact /></div></Card>
         <div id={"ow-material-" + detail.id} className="ow-material-anchor">
-          {processing ? <Card className="oc-server-detail-section"><header><h2>物料</h2></header><p className="ow-section-copy">加工订单不关联艾诺科销售合同，艾诺科物料流水不适用。</p></Card>
+          {nextDeskEnabled() && session.hasPermission("style_progress.read") ? <OrderCargo key={trustedIdentity+detail.id} id={detail.id} /> : processing ? <Card className="oc-server-detail-section"><header><h2>物料</h2></header><p className="ow-section-copy">加工订单不关联艾诺科销售合同，艾诺科物料流水不适用。</p></Card>
             : historical ? <Card className="oc-server-detail-section"><header><h2>物料历史</h2><MaterialHistoryDialog orderId={detail.id} compact /></header><p className="ow-section-copy">当前物料来源请在有效订单查看；原单快照保留在历史物料来源。</p></Card>
             : session.hasPermission("style_progress.read") ? <OrderMaterialSummary salesOrderId={detail.id} history={<MaterialHistoryDialog orderId={detail.id} compact />} onReadState={materialReadChanged} />
             : <Card className="oc-server-detail-section"><header><h2>物料采购汇总</h2></header><p className="ow-section-copy">当前账号没有物料查看权限。</p></Card>}
         </div>
         <WorkbenchProduction orderId={detail.id} historical={historical} />
-        <GarmentShipmentSection orderId={detail.id} contract={detail.billNo} processing={processing} historicalAlias={historical} workbench />
+        {!nextDeskEnabled() && <GarmentShipmentSection orderId={detail.id} contract={detail.billNo} processing={processing} historicalAlias={historical} workbench />}
         <WorkbenchClosing orderId={detail.id} historical={historical} />
       </div><aside className="ow-side-stack" aria-label="颜色及订单资料">
         <Card className="oc-server-detail-section ow-color-summary"><header><h2>颜色数量</h2><span className="ow-help">来源</span></header><div className="ow-section-body">{detail.colors.length ? detail.colors.map(color => <div className="ow-color-summary-row" key={color.sourceLineIdentity}><span>{color.colorName}</span><Button variant="text" size="compact" onClick={() => selectColor(color.sourceLineIdentity)}>{quantity(color.quantity)}</Button></div>) : <p className="ow-help">暂未取得颜色明细。</p>}<Button variant="text" onClick={() => setTab("colors")}>查看颜色尺码 →</Button></div></Card>
