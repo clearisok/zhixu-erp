@@ -36,7 +36,7 @@ export function QuoteCockpit({
   onDifferenceClick,
   onFinalQuoteClick,
 }: QuoteCockpitProps) {
-  if(processing)return <section className="qc-quote-cockpit" aria-label="加工报价工价摘要"><div className="qc-cockpit-context"><span>报价上下文</span><strong>{revisionLabel} · {priceVersionLabel}</strong><small>{productionLabel} · {version.quantity??'未填'} 件</small></div><div className="qc-cockpit-labor"><span>报价工价</span><strong>{version.labor.value===null?'未填写':version.labor.value.toFixed(2)} {version.pricingParameters.laborCurrency}/件</strong></div><div className="qc-cockpit-confirmation"><span>客户确认</span><strong>{confirmationLabel}</strong></div><div className="qc-cockpit-settings">{settingsAction}</div></section>;
+  if(processing)return <section className="qc-quote-cockpit" aria-label="加工报价工价摘要"><div className="qc-cockpit-context"><span>当前方案</span><strong>{revisionLabel} · {priceVersionLabel}</strong><small>{productionLabel} · {version.quantity?.toLocaleString("zh-CN")??'未填'} 件</small></div><div className="qc-cockpit-labor"><span>报价工价</span><strong>{version.labor.value===null?'未填写':version.labor.value.toFixed(2)} {version.pricingParameters.laborCurrency}/件</strong></div><div className="qc-cockpit-confirmation"><span>客户确认</span><strong>{confirmationLabel}</strong></div>{settingsAction&&<div className="qc-cockpit-settings">{settingsAction}</div>}</section>;
   const items = createQuoteMetricsViewModel(version, canViewSale);
   const metric = (key: "fabric" | "trim" | "labor" | "other" | "garment") => items.find((item) => item.key === key)!;
   const fabric = metric("fabric");
@@ -48,7 +48,7 @@ export function QuoteCockpit({
 
   return <section className={`qc-quote-cockpit ${historical ? "is-history" : ""}`} aria-label="报价工作台摘要">
     <div className="qc-cockpit-context">
-      <span>报价上下文</span>
+      <span>当前方案</span>
       <strong>{revisionLabel} · {priceVersionLabel}</strong>
       <small>{productionLabel} · {quantityLabel}</small>
     </div>
@@ -82,6 +82,6 @@ export function QuoteCockpit({
       <strong>{version.pricingParameters.markupRate === null ? "未设置" : `${version.pricingParameters.markupRate}%`}</strong>
       <small>{version.pricingParameters.laborCurrency} 工价</small>
     </div>
-    <div className="qc-cockpit-settings">{settingsAction}</div>
+    {settingsAction&&<div className="qc-cockpit-settings">{settingsAction}</div>}
   </section>;
 }

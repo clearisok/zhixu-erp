@@ -18,8 +18,12 @@ export type FxStyle = {
 export type FxLine = { id: string; version: number; brandVersion: number; plan: string; delta: string };
 export type FxPreview = {
   fingerprint: string;
-  orders: { id: string; lines: { name: string; before: string; after: string }[] }[];
+  orders: { id: string; number?: string; lines: { name: string; before: string; after: string }[] }[];
   changes: {
+    brand?: string;
+    delta?: string;
+    oldRate?: string;
+    suggested?: string;
     style: string;
     name: string;
     before: string;
@@ -42,3 +46,29 @@ export function suggestedReduction(labor: string, before: string, after: string)
   const digits = cents.toString().padStart(3, "0");
   return (value < BigInt(0) && cents ? "-" : "") + digits.slice(0, -2) + "." + digits.slice(-2);
 }
+
+export type FxBrand = { id: string; name: string; rate: string | null };
+export type FxCandidate = {
+  id: string;
+  version: number;
+  style: string;
+  name: string;
+  brand: string;
+  brandId: string;
+  revision: string;
+};
+export type FxHistory = {
+  id: string;
+  date: string;
+  actor: string;
+  rate: string;
+  changes: (FxPreview["changes"][number] & {
+    id: string;
+    priceVersionId: string;
+    oldRate: string;
+    brand?: string;
+    delta?: string;
+    suggested: string;
+  })[];
+  orders: FxPreview["orders"] | null;
+};

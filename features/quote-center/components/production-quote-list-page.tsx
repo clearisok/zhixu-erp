@@ -16,7 +16,8 @@ import { ServerSummaryModal } from "./server-summary-modal";
 import { applyPresentedTablePreference, presentedListColumns, fittedPresentedTablePreference, presentedMinWidth, presentedWidth, presentedWidthKey } from "../server/list-presentation";
 import {Modal} from "@/components/foundation";
 import {FxDialog} from "./fx-dialog";
-import type {FxStyle} from "../model/fx";
+import {QuoteComparison} from "./quote-comparison";
+import type {Comparison} from "../model/quote-comparison";
 import {TargetDialog,workspaceRequest} from "./price-records";
 import {changeQuote} from "../server/quote-server-client";
 import { ServerListCell, serverListHeader } from "./server-list-cell";
@@ -46,7 +47,6 @@ function ServerList() {
     try { setStoredPreferences(saveServerListPreferences(window.localStorage, next, session.permissions)); }
     catch { setStoredPreferences(next); setBatchMessage("个人 UI 设置未能存到本机；本次布局可用，不影响报价数据。"); }
   };
-  type Comparison={title:string;subtitle:string;cells:(string|null)[]};
   const [comparison,setComparison]=useState<Comparison[]>([]);
   const [target,setTarget]=useState<QuoteServerListItem|null>(null);
   const [rows, setRows] = useState<QuoteServerListItem[]>([]);
@@ -64,7 +64,7 @@ function ServerList() {
     observer.observe(node);
     return () => observer.disconnect();
   }, [loading, error]);
-  const [selectionMode,setSelectionMode]=useState<"zip"|"summary"|"processing"|"copy"|"compare"|"fx"|null>(null);
+  const [selectionMode,setSelectionMode]=useState<"zip"|"summary"|"processing"|"copy"|"compare"|null>(null);
   const [processingOpen,setProcessingOpen]=useState(false);
   const [selected,setSelected]=useState<Record<string,{version:number;label:string;quoteType?:string}>>({});
   const [batchBusy,setBatchBusy]=useState(false);
@@ -77,14 +77,7 @@ function ServerList() {
       setSelected({}); setSummaryOpen(false); setSummaryError(""); setSettingsOpen(false);
     });
   }, [userId, session.permissions]);
-  const [fx,setFx]=useState<FxStyle[]>([]);
-  async function loadFx(){
-    setBatchBusy(true);
-    try{
-      const result=await workspaceRequest<FxStyle[]>("fx-event",{action:"load",items:Object.entries(selected).map(([id,v])=>({id,version:v.version}))});
-      if(!result.length)setBatchMessage("请勾选有有效品牌、美元工价和汇率的经销报价");else setFx(result);
-    }catch(e){setBatchMessage(String(e));}finally{setBatchBusy(false);}
-  }
+  const [fxOpen,setFxOpen]=useState(false);
   async function compare(){
     setBatchBusy(true);
     try{setComparison(await workspaceRequest<Comparison[]>("compare",{items:Object.entries(selected).map(([id,v])=>({id,version:v.version}))}));}
@@ -137,33 +130,35 @@ function ServerList() {
     return () => { active = false; };
   }, [query, retry, session, columnSignature]);
   const extra:DataColumn<QuoteServerListItem>[]=[];
-  if(session.hasPermission("estimate.view")&&session.hasPermission("quote.cost.view"))extra.push({key:"estimate",header:"成本",width:116,render:row=><span title={row.estimateSource}>{row.estimate==null?"—":"¥"+row.estimate.toFixed(2)}</span>});
-  if(session.hasPermission("commercial.sale.view"))extra.push({key:"target",header:"目标价",width:150,render:row=><Button disabled={!row.plans?.length} variant="text" onClick={()=>setTarget(row)}>{row.plans?.map(p=>p.target==null?"—":"¥"+p.target).join(" / ")||"填写"}</Button>});
-  const fittedTable=fittedPresentedTablePreference(preferences,containerWidth,selectionMode?160:104);
-  const displayedTable:ReturnType<typeof fittedPresentedTablePreference>={...fittedTable,columnOrder:[...(selectionMode?["select"]:[]),...fittedTable.columnOrder,...extra.map(c=>c.key),"action"],columnWidths:{...fittedTable.columnWidths,estimate:116,target:150,...(selectionMode?{select:56}:{}),action:104}};
-  const beginSelection=(mode:"zip"|"summary"|"processing"|"copy"|"compare"|"fx")=>{setSelectionMode(mode);setSelected({});setBatchMessage("");if(mode==="processing")setQuery(q=>({...q,type:"processing",offset:0}));};
+  if(session.hasPermission("estimate.view")&&session.hasPermission("quote.cost.view"))extra.push({key:"estimate",header:"估算成本",width:96,align:"right",render:row=><span className="qc-list-estimate" title={row.estimateSource}>{row.estimate==null?"—":"¥"+row.estimate.toFixed(2)}</span>});
+  if(session.hasPermission("commercial.sale.view"))extra.push({key:"target",header:"目标价",width:126,align:"right",render:row=><Button disabled={!row.plans?.length} variant="text" onClick={()=>setTarget(row)}>{row.plans?.map(p=>p.target==null?"—":"¥"+Number(p.target).toFixed(2)).join(" / ")||"填写"}</Button>});
+  const fixedWidths={...Object.fromEntries(extra.map(c=>[c.key,c.width??100])),...(selectionMode?{select:56}:{}),action:92};
+  const reserved=Object.values(fixedWidths).reduce((sum,value)=>sum+value,0);
+  const fittedTable=fittedPresentedTablePreference(preferences,containerWidth,reserved);
+  const displayedTable:ReturnType<typeof fittedPresentedTablePreference>={...fittedTable,columnOrder:[...(selectionMode?["select"]:[]),...fittedTable.columnOrder,...extra.map(c=>c.key),"action"],columnWidths:{...fittedTable.columnWidths,...fixedWidths}};
+  const beginSelection=(mode:"zip"|"summary"|"processing"|"copy"|"compare")=>{setSelectionMode(mode);setSelected({});setBatchMessage("");if(mode==="processing")setQuery(q=>({...q,type:"processing",offset:0}));};
   const modalWidths = (value: ServerListPreferences) => {
-    const fitted = fittedPresentedTablePreference(value, containerWidth, selectionMode ? 160 : 104);
+    const fitted = fittedPresentedTablePreference(value, containerWidth, reserved);
     return { ...listTablePreference(value).columnWidths, ...Object.fromEntries(presentedListColumns(value).map(({key}) => [presentedWidthKey(value,key),fitted.columnWidths[key]])) };
   };
   const defaults = normalizeServerListPreferences(userId, session.permissions);
   const columns: DataColumn<QuoteServerListItem>[] = [
     ...(selectionMode?[{key:"select",header:"选择",width:56,minWidth:56,sticky:"left" as const,render:(row:QuoteServerListItem)=><Checkbox aria-label={`选择 ${row.id}`} disabled={batchBusy||(selectionMode==="processing"&&row.summary?.quoteType!=="processing")} checked={Boolean(selected[row.id])} onChange={e=>choose([row],e.target.checked)} />}]:[]),
     ...presentedListColumns(preferences).map(({ key, fields }) => {
-      const leftSummary = (fields.length === 1 && fields[0] === "quantity") || (fields.length > 1 && fields.every(field => ["fabricCost", "trimCost", "labor"].includes(field)));
+      const leftSummary = (fields.length > 1 && fields.every(field => ["fabricCost", "trimCost", "labor"].includes(field)));
       return {
       key, header: rows.length&&rows.every(r=>r.summary?.quoteType==='processing')&&fields.includes('fabricCost')?'报价工价':serverListHeader(fields),
       className: leftSummary ? "qc-server-left-summary" : undefined,
       minWidth: presentedMinWidth(key, fields),
       width: displayedTable.columnWidths[key],
-      align: (!leftSummary && fields.every(field => ["quantity", "fabricCost", "trimCost", "labor", "garmentPrice", "confirmedLabor", "confirmedGarment"].includes(field)) ? "right" : "left") as "left" | "right",
+      align: (!leftSummary && (fields.includes("confirmedGarment")||fields.every(field => ["quantity", "fabricCost", "trimCost", "labor", "garmentPrice", "confirmedLabor", "confirmedGarment"].includes(field))) ? "right" : "left") as "left" | "right",
       render: (row: QuoteServerListItem) => <ServerListCell fields={fields} row={row} imageLoader={imageLoader} />,
     }; }),
     ...extra,
-    { key: "action", header: "操作", minWidth: 104, width: 104, sticky: "right", render: (row) => <Button variant="text" onClick={() => router.push(`/quote-center/detail?id=${encodeURIComponent(row.id)}`)}>打开报价 →</Button> },
+    { key: "action", header: "操作", minWidth: 92, width: 92, sticky: "right", render: (row) => <Button variant="text" onClick={() => router.push(`/quote-center/detail?id=${encodeURIComponent(row.id)}`)}>打开报价 →</Button> },
   ];
   return <AppShell title="报价中心" headerActions={<><FloatingMenu className="qc-list-more-actions" menuClassName="qc-list-more-menu" label="更多报价操作">
-        {session.hasPermission("settings.brand.edit")&&session.hasPermission("quote.revision.update")&&<Button variant="text" onClick={()=>beginSelection("fx")}>汇率事件</Button>}
+        {session.hasPermission("settings.brand.edit")&&session.hasPermission("quote.revision.update")&&<Button variant="text" onClick={()=>setFxOpen(true)}>汇率事件</Button>}
         <Button variant="text" onClick={()=>beginSelection("compare")}>款式报价对比</Button>
         {session.hasPermission("quote.create")&&session.hasPermission("quote.cost.view")&&<Button variant="text" onClick={()=>beginSelection("copy")}>复制报价</Button>}
         <Button disabled={batchBusy||!session.hasPermission('quote.export')||!session.hasPermission('quote.cost.view')} variant="text" onClick={()=>beginSelection('zip')}>批量客户报价</Button>
@@ -177,7 +172,7 @@ function ServerList() {
     <Toolbar className="qc-quote-toolbar" search={<label className="qc-search-field"><span aria-hidden="true">⌕</span><input aria-label="搜索报价" placeholder="全库搜索编号、款号、款名、品牌、业务员" value={query.search} onChange={(event) => setQuery({ ...query, search: event.target.value, offset: 0 })} /></label>}
       resultSummary={page ? `显示 ${page.count} / ${page.total} 条` : ""} mobileFilterTitle="报价筛选"
       moreFilters={<><FormItem label="报价类型"><select className="qc-control" value={query.type} onChange={(event) => setQuery({ ...query, type: event.target.value, offset: 0 })}><option value="">全部类型</option><option value="distribution">经销</option><option value="processing">加工</option></select></FormItem><FormItem label="报价状态"><select className="qc-control" value={query.status} onChange={(event) => setQuery({ ...query, status: event.target.value, offset: 0 })}><option value="">全部状态</option><option value="draft">草稿</option><option value="quoting">报价中</option><option value="partially_confirmed">部分确认</option><option value="confirmed">已确认</option></select></FormItem></>} />
-    {selectionMode&&<div className="qc-batch-selection-toolbar qc-server-selection-context">{selectionMode!=="copy"&&<Button disabled={batchBusy||loading} onClick={()=>choose(rows,true)}>本页全选</Button>}{selectionMode==="fx"?<Button disabled={batchBusy||!Object.keys(selected).length} onClick={()=>void loadFx()}>选择调价品牌和方案</Button>:selectionMode==="compare"?<Button disabled={batchBusy||Object.keys(selected).length<2} onClick={()=>void compare()}>横向对比</Button>:selectionMode==="copy"?<Button disabled={batchBusy||Object.keys(selected).length!==1} onClick={()=>{setCopyError("");setCopyStyle("");}}>复制所选报价（选一张）</Button>:selectionMode==='zip'?<Button disabled={batchBusy||!Object.keys(selected).length||!session.hasPermission('quote.export')||!session.hasPermission('quote.cost.view')} onClick={()=>void exportBatch()}>生成客户报价 ZIP</Button>:selectionMode==='summary'?<Button disabled={batchBusy||!Object.keys(selected).length} onClick={()=>{setSummaryError('');setSummaryOpen(true);}}>打开内部汇总</Button>:<Button disabled={batchBusy||!Object.keys(selected).length} onClick={()=>setProcessingOpen(true)}>确认推送所选报价</Button>}<Button variant="secondary" disabled={batchBusy||processingOpen} onClick={()=>{setSelectionMode(null);setSelected({});setBatchMessage('');}}>退出选择</Button><span>已选 {Object.keys(selected).length} / 25 · 支持跨页</span></div>}{batchMessage&&<p role="status">{batchMessage}</p>}
+    {selectionMode&&<div className="qc-batch-selection-toolbar qc-server-selection-context">{selectionMode!=="copy"&&<Button disabled={batchBusy||loading} onClick={()=>choose(rows,true)}>本页全选</Button>}{selectionMode==="compare"?<Button disabled={batchBusy||Object.keys(selected).length<2} onClick={()=>void compare()}>横向对比</Button>:selectionMode==="copy"?<Button disabled={batchBusy||Object.keys(selected).length!==1} onClick={()=>{setCopyError("");setCopyStyle("");}}>复制所选报价（选一张）</Button>:selectionMode==='zip'?<Button disabled={batchBusy||!Object.keys(selected).length||!session.hasPermission('quote.export')||!session.hasPermission('quote.cost.view')} onClick={()=>void exportBatch()}>生成客户报价 ZIP</Button>:selectionMode==='summary'?<Button disabled={batchBusy||!Object.keys(selected).length} onClick={()=>{setSummaryError('');setSummaryOpen(true);}}>打开内部汇总</Button>:<Button disabled={batchBusy||!Object.keys(selected).length} onClick={()=>setProcessingOpen(true)}>确认推送所选报价</Button>}<Button variant="secondary" disabled={batchBusy||processingOpen} onClick={()=>{setSelectionMode(null);setSelected({});setBatchMessage('');}}>退出选择</Button><span>已选 {Object.keys(selected).length} / 25 · 支持跨页</span></div>}{batchMessage&&<p role="status">{batchMessage}</p>}
     {processingOpen&&<DeferredModule key={identityScope} load={loadProcessing} label="加载加工推送" onCancel={()=>setProcessingOpen(false)} componentProps={{selection:Object.entries(selected).map(([quoteId,v])=>({quoteId,expectedVersion:v.version})),onClose:()=>{setProcessingOpen(false);setRetry(v=>v+1);},onDone:()=>setRetry(v=>v+1)}}/>}
 
 
@@ -199,12 +194,9 @@ function ServerList() {
       <p>复制默认报价版本的全部价格方案。客户确认、订单、估算、目标价和附件均不复制。</p>
       {copyError&&<p role="alert">{copyError}</p>}
     </Modal>}
-    {fx.length>0&&<FxDialog styles={fx} onClose={()=>setFx([])} onSaved={()=>{setFx([]);setRetry(n=>n+1);setSelectionMode(null);setSelected({});setBatchMessage("汇率调整已生效，关联订单已同步");}}/>}
+    {fxOpen&&<FxDialog key={identityScope} onClose={()=>setFxOpen(false)} onSaved={()=>{setRetry(n=>n+1);setSelectionMode(null);setSelected({});setBatchMessage("汇率调整已生效，关联订单已同步");}}/>}
     {target&&<TargetDialog row={target} editable={session.hasPermission("quote.edit")&&session.hasPermission("commercial.sale.edit")} onClose={()=>setTarget(null)} onSaved={()=>setRetry(n=>n+1)}/>}
-    {comparison.length>0&&<Modal className="qc-compare" open title="款式报价对比" onClose={()=>setComparison([])} footer={<Button onClick={()=>setComparison([])}>关闭</Button>}>
-      <div style={{overflowX:"auto"}}><table><thead><tr><th>项目 / 件</th>{comparison.map((c,i)=><th key={i}>{c.title}<br/>{c.subtitle}</th>)}</tr></thead>
-      <tbody>{["面料","辅料","工价","估算成本","报价","确认价"].map((label,i)=><tr key={label}><th>{label}</th>{comparison.map((c,j)=><td key={j}>{c.cells[i]??"—"}</td>)}</tr>)}</tbody></table></div>
-    </Modal>}
+    {comparison.length>0&&<QuoteComparison columns={comparison} onClose={()=>setComparison([])}/>}
     {summaryOpen && <ServerSummaryModal processingOnly={Object.values(selected).every(v=>v.quoteType==='processing')} visibleColumns={visibleBusinessColumns} permissions={session.permissions} busy={batchBusy} error={summaryError} onClose={() => { if (!batchBusy) setSummaryOpen(false); }} onGenerate={(columns, mode, estimate) => void exportSummary(columns, mode, estimate)} />}
     {!session.hasPermission("quote.view") ? <ErrorState permission title="Server HTTP 403 · 需要 quote.view" /> : loading ? <LoadingState label="读取 Server 报价" /> : error ? <ErrorState title="Server 报价不可用" description={error} onRetry={() => setRetry(retry + 1)} /> : <><Card className="qc-list-card"><div ref={tableContainer} className="qc-server-table-container"><DataTable layout="fixed" columns={columns} rows={rows} rowKey={(row) => row.id} ariaLabel="报价列表" tablePreference={displayedTable} onTablePreferenceChange={next => persistPreferences(applyPresentedTablePreference(preferences, next))} onRowActivate={selectionMode ? undefined : row => router.push(`/quote-center/detail?id=${encodeURIComponent(row.id)}`)} renderRecord={row => <div className="qc-server-quote-record">{selectionMode && <Checkbox aria-label={`选择 ${row.id}`} checked={Boolean(selected[row.id])} disabled={batchBusy} onChange={event => choose([row], event.target.checked)} />}{presentedListColumns(preferences).map(column => <div key={column.key}><small>{serverListHeader(column.fields)}</small><ServerListCell fields={column.fields} row={row} imageLoader={imageLoader} /></div>)}{extra.map(c=><div key={c.key}><small>{c.header}</small>{c.render(row)}</div>)}<Button variant="text" onClick={() => router.push(`/quote-center/detail?id=${encodeURIComponent(row.id)}`)}>打开报价 →</Button></div>} emptyTitle="暂无 Server 报价" emptyDescription="用户主动新建后才会出现；旧 Browser 报价不会补入。" /></div></Card><div className="qc-batch-selection-toolbar"><Button variant="secondary" disabled={batchBusy||!query.offset} onClick={() => setQuery({ ...query, offset: Math.max(0, query.offset - 25) })}>上一页</Button><span>本页 {page?.count} / 总计 {page?.total}</span><Button variant="secondary" disabled={batchBusy||!page || query.offset + page.count >= (page.total ?? 0)} onClick={() => setQuery({ ...query, offset: query.offset + 25 })}>下一页</Button></div></>}
   </PageContainer></AppShell>;

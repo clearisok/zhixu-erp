@@ -1,3 +1,4 @@
+import {readFxRegister} from "./fx-register.js";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { requirePermission } from "../auth/permissions.js";
@@ -50,6 +51,7 @@ export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<s
   ] as const)
     requirePermission(actor.permissions, p);
   const { action, items, rate, fingerprint } = body;
+  if(action==="brands"||action==="search"||action==="history")return readFxRegister(pool,actor,body);
   if (
     !Array.isArray(items) ||
     !items.length ||
@@ -195,6 +197,7 @@ export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<s
         rates.add(plan.rate);
         changes.push({ style, name: pv.name, before: plan.quoted, after: sale, confirmed: fact.garment, adjusted });
         Object.assign(changes.at(-1)!, {
+          brand:baseInfo.brandName,delta:selected.delta,
           suggested: suggestedReduction(plan.labor, plan.rate, newRate),
           id,
           priceVersionId: pv.id,
@@ -225,6 +228,10 @@ export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<s
     }
     if (action === "load") return styles;
     if (changes.length !== lines.length) fail("方案选择重复或失效");
+    if(orders.length){
+      const names=(await c.query("SELECT id::text, order_no FROM sales_orders WHERE id=ANY($1::uuid[])",[orders.map(o=>o.id)])).rows;
+      for(const order of orders)order.number=names.find(n=>n.id===order.id)?.order_no;
+    }
     const hash = productHash({ items, lines, changes, orders, newRate });
     if (commit) {
       if (hash !== fingerprint) fail("订单或报价已变化，请重新预览");

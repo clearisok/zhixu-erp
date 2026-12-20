@@ -1,3 +1,4 @@
+import { comparisonMaterials, type Comparison } from "../../features/quote-center/model/quote-comparison.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Pool, PoolClient } from "pg";
@@ -168,11 +169,13 @@ export async function compareQuotes(pool:Pool,actor:TrustedIdentity,body:Record<
     const result=items.flatMap(item=>{
       const s=sources.find(r=>r.id===item.id&&r.version===item.version);
       if(!s)throw new HttpError(409,"quote_changed","报价已变更，请刷新后重选");
-      return s.versions.map((v,i)=>{
+      return s.versions.map((v):Comparison=>{
         const facts=businessValues(s,s.baseInfo.quoteType==="processing"?["labor","confirmedLabor"]:columns,v);
         const estimate=estimates.get(s.id);
         const total=estimate?.estimateTotal?.value;
-        return {title:s.baseInfo.quoteStyleNo||s.quoteCode,subtitle:s.revisionLabel+" · "+(i+1)+" · "+v.name,
+        return {title:s.baseInfo.quoteStyleNo||s.quoteCode,subtitle:s.revisionLabel+" · "+v.name,
+          styleName:s.baseInfo.styleName,brand:s.baseInfo.brandName,quantity:v.quantity,
+          ...comparisonMaterials(s.baseInfo.quoteType==="processing"?null:projectForBrowser(v.cost) as CostSlice),
           cells:[facts.fabricCost?.display,facts.trimCost?.display,facts.labor?.display,typeof total==="number"?"¥"+total.toFixed(2)+" · "+estimate?.estimateRevision?.display:null,
             facts.garmentPrice?.display??facts.labor?.display,facts.confirmedGarment?.display??facts.confirmedLabor?.display]};
       });

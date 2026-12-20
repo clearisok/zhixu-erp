@@ -1,0 +1,127 @@
+import { Fragment, useState } from "react";
+import { Modal } from "@/components/foundation";
+import type { Comparison, ComparisonMaterial } from "../model/quote-comparison";
+
+const num = (v: number, precision = 12) => v.toLocaleString("zh-CN", { maximumFractionDigits: precision });
+function Material({ line, fabric }: { line: ComparisonMaterial; fabric: boolean }) {
+  return (
+    <div className="qc-cmp-material">
+      <div>
+        <strong>{line.name || "未命名材料"}</strong>
+        <b>{line.amount == null ? "—" : "¥" + line.amount.toFixed(2)}</b>
+      </div>
+      {line.detail && <small>{line.detail}</small>}
+      <dl>
+        {[
+          [fabric ? "单耗（含损）" : "用量", line.usage == null ? "—" : num(line.usage) + " " + line.unit],
+          [
+            "单价",
+            line.price == null
+              ? "—"
+              : "¥" +
+                line.price.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 12 }) +
+                (line.unit ? "/" + line.unit : ""),
+          ],
+          ["损耗", line.loss == null ? "—" : num(line.loss) + "%"],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+export function QuoteComparison({ columns, onClose }: { columns: Comparison[]; onClose: () => void }) {
+  const [hidden, setHidden] = useState({ fabrics: false, trims: false });
+  const sections = [
+    ["fabrics", "面料", 0],
+    ["trims", "辅料", 1],
+  ] as const;
+  return (
+    <Modal open className="qc-comparison" title="款式报价对比" onClose={onClose}>
+      <div className="qc-cmp-scroll" tabIndex={0} role="region" aria-label="横向浏览各款价格方案">
+        <table style={{ minWidth: 128 + columns.length * 300 }}>
+          <thead>
+            <tr>
+              <th scope="col">
+                每件金额<small>{columns.length} 个方案</small>
+              </th>
+              {columns.map((c, i) => (
+                <th key={i} scope="col">
+                  <div>
+                    <b>{c.title}</b>
+                    <span>{c.subtitle}</span>
+                  </div>
+                  <small>
+                    {[c.brand, c.styleName, c.quantity == null ? "数量未填" : num(Number(c.quantity)) + " 件"]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(
+              [
+                ["报价", 4],
+                ["确认价", 5],
+                ["估算成本", 3],
+                ["工价", 2],
+              ] as const
+            ).map(([label, k]) => (
+              <tr key={k} className={"qc-cmp-value row-" + k}>
+                <th scope="row">{label}</th>
+                {columns.map((c, i) => (
+                  <td key={i}>{c.cells[k] ?? "—"}</td>
+                ))}
+              </tr>
+            ))}
+            {sections.map(([key, label, k]) => (
+              <Fragment key={key}>
+                <tr className="qc-cmp-total">
+                  <th scope="row">
+                    <button
+                      type="button"
+                      aria-expanded={!hidden[key]}
+                      aria-label={label + "明细"}
+                      onClick={() => setHidden({ ...hidden, [key]: !hidden[key] })}
+                    >
+                      {label} <span aria-hidden>{hidden[key] ? "＋" : "−"}</span>
+                    </button>
+                  </th>
+                  {columns.map((c, i) => (
+                    <td key={i}>
+                      <div>
+                        <small>{c[key] ? c[key].length + " 项" : "加工报价"}</small>
+                        <b>{c.cells[k] ?? "—"}</b>
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+                {!hidden[key] &&
+                  Array.from({ length: Math.max(...columns.map((c) => c[key]?.length ?? 0)) }, (_, n) => (
+                    <tr key={n} className="qc-cmp-line">
+                      <th scope="row">
+                        {label} {n + 1}
+                      </th>
+                      {columns.map((c, i) => {
+                        const line = c[key]?.[n];
+                        return (
+                          <td key={i}>
+                            {line ? <Material line={line} fabric={key === "fabrics"} /> : <small>—</small>}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Modal>
+  );
+}

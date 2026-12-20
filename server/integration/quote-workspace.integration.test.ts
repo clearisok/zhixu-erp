@@ -16,6 +16,7 @@ import { previewOrderBusinessSource, adoptOrderBusinessSource } from "../sales-o
 import { readOrderCommercialState } from "../sales-orders/commercial-version-service.js";
 import { createQuoteMasterService } from "../quote-masters/service.js";
 import { estimateCostTotal } from "../../features/quote-center/model/estimate-cost.js";
+import { type FxHistory, type FxBrand,type FxCandidate } from "../../features/quote-center/model/fx.js";
 import { fxEvent } from "../quotes/fx.js";
 import { suggestedReduction, type FxPreview } from "../../features/quote-center/model/fx.js";
 import { createTrustedQuoteService } from "../quotes/service.js";
@@ -224,6 +225,16 @@ test("Junto workspace lifecycle, evidence, export, FX and linked order", { timeo
   detailed.worksheets[0].eachRow((row) => row.eachCell((cell) => detailedValues.push(cell.value)));
   assert.ok(detailedValues.includes(14.9));
   const orderId = await order();
+  await assert.rejects(fxEvent(pool, restricted, { action:"history" }));
+  const brands=await fxEvent(pool,actor,{action:"brands"}) as FxBrand[];
+  assert.deepEqual(brands.map(v=>v.id),["missing-brand"]);
+  const lookup=async(brandIds:string[],search:string)=>(await fxEvent(pool,actor,{action:"search",brandIds,search}) as {rows:FxCandidate[]}).rows;
+  await assert.rejects(lookup([],"sample"));
+  assert.equal((await lookup(["other"],"sample")).length,0);
+  assert.equal((await lookup(["missing-brand"],"%")).length,0);
+  assert.deepEqual((await lookup(["missing-brand"],"SAmP")).map(v=>v.id),[q.id]);
+  const events=async()=>(await fxEvent(pool,actor,{action:"history"}) as {rows:FxHistory[]}).rows;
+  assert.equal((await events()).length,0);
   const items = [{ id: q.id, version: 2 }];
   assert.equal(suggestedReduction("2", "6.7", "6.5"), "0.45");
   assert.equal(suggestedReduction("2", "6.5", "6.7"), "-0.45");
@@ -235,8 +246,15 @@ test("Junto workspace lifecycle, evidence, export, FX and linked order", { timeo
   await assert.rejects(fxEvent(pool, actor, { ...event, action: "apply", fingerprint: "stale" }));
   assert.equal((await readOrderCommercialState(pool, orderId)).version, 1);
   const command = { ...event, action: "apply", fingerprint: preview.fingerprint };
+  assert.equal((await events()).length,0);
   await fxEvent(pool, actor, command);
   await assert.rejects(fxEvent(pool, actor, command));
+  const log=await events();
+  assert.equal(log.length,1);
+  assert.equal(log[0].changes[0].delta,"0.45");
+  assert.equal(log[0].changes[0].oldRate,"6.7");
+  assert.equal(log[0].orders?.[0].lines[0].after,"28.55");
+  assert.equal(log[0].rate,"6.5");
   assert.equal((await readOrderCommercialState(pool, orderId)).current!.lines![0].salePrice, "28.55");
   assert.equal((await createQuoteMasterService(pool).resolveDefaults("missing-brand")).usdCnyRate, "6.5");
   const adjustedList = await listQuoteSummaries(

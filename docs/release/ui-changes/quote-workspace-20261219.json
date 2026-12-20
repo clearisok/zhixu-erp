@@ -23,10 +23,13 @@
     "features/quote-center/components/production-quote-list-page.tsx",
     "features/quote-center/components/quote-action-bar.tsx",
     "features/quote-center/components/quote-base-info.tsx",
+    "features/quote-center/components/quote-comparison.tsx",
     "features/quote-center/components/quote-editor.tsx",
     "features/quote-center/components/quote-export-modal.tsx",
+    "features/quote-center/components/quote-metrics.tsx",
     "features/quote-center/components/quote-pricing-settings.tsx",
     "features/quote-center/components/revision-manager-modal.tsx",
+    "features/quote-center/components/server-list-cell.tsx",
     "features/quote-center/export/customer-fields.ts",
     "features/quote-center/export/quote-excel-core.ts",
     "features/quote-center/model/estimate-cost.ts",
@@ -35,6 +38,7 @@
     "features/quote-center/model/quote-attachment-controller.ts",
     "features/quote-center/model/quote-business-view.ts",
     "features/quote-center/model/quote-calculations.ts",
+    "features/quote-center/model/quote-comparison.ts",
     "features/quote-center/model/quote-metrics-view-model.ts",
     "features/quote-center/model/quote-presentation.ts",
     "features/quote-center/model/quote-validation.ts",
@@ -45,12 +49,13 @@
     "features/quote-center/server/quote-editor-persistence.ts",
     "features/quote-center/server/quote-server-client.ts"
   ],
-  "visibleDifference": "报价中心新增复制、对比、汇率事件、成本与分方案目标价记录，逐个显示确认金额。明细右上角可确认、保存，更多中可配置方案和有条件删除。支持切换默认版本、全宽成本编辑、图片粘贴、辅料用量校验和换料另存。导出可维护模板，勾选版本、方案与显示字段。",
+  "visibleDifference": "报价中心新增复制、对比、汇率事件、成本与分方案目标价记录，逐个显示确认金额。明细右上角可确认、保存，更多中可配置方案和有条件删除。支持切换默认版本、全宽成本编辑、图片粘贴、辅料用量校验和换料另存。导出可维护模板，勾选版本、方案与显示字段。 按用户验收反馈增加方案材料明细，统一报价表排版、压缩摘要和重排汇率表单，历史优先、选品牌后检索款号。",
   "evidence": [
-    "docs/tasks/active/quote-workspace-20261219.md"
+    "docs/tasks/active/quote-workspace-20261219.md",
+    "docs/tasks/active/quote-review-20261220.md"
   ],
   "approval": {
     "status": "user-approved",
-    "reference": "docs/tasks/active/quote-workspace-20261219.md"
+    "reference": "docs/tasks/active/quote-review-20261220.md"
   }
 }
