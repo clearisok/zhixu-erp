@@ -1,4 +1,5 @@
 "use client";
+import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authority";
 import { Button, FormItem } from "@/components/foundation";
 import { ServerProductionReferencePicker } from "@/features/operations-settings/components/server-production-reference-picker";
 import { planFormDuration, type PlanForm } from "../server/production-plan-form";
@@ -49,6 +50,6 @@ export function ServerProductionPlanFields({ form, order, update, isCurrent }: {
     {form.dateMode === "manual_fixed" && <FormItem label="计划结束" required><input className="qc-control" aria-label="计划结束" type="date" value={form.endDate} onChange={event => update({ endDate: event.target.value })} /></FormItem>}
     <FormItem label="备注"><textarea className="qc-control" aria-label="排单备注" value={form.remark} onChange={event => update({ remark: event.target.value })} /></FormItem>
     {form.assignmentId && <FormItem label="修改说明"><textarea className="qc-control" aria-label="排单修改说明" value={form.reason} onChange={event => update({ reason: event.target.value })} /></FormItem>}
-    <div className="ps-logistics-feedback"><strong>先预览，再确认保存</strong><span>预览会核对当前订单、颜色、队列和工作日历。实际进度单独登记，物料运输尚未纳入。</span></div>
+    <div className="ps-logistics-feedback"><strong>先预览，再确认保存</strong><span>预览会核对当前订单、颜色、队列和工作日历。{nextDeskEnabled()?"备料风险随预览显示，不自动改期。":"实际进度单独登记，物料运输尚未纳入。"}</span></div>
   </div>;
 }

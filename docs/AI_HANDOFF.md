@@ -1,3 +1,5 @@
+2026-12-21 · 本地 v2 已完成四个模块的 BoardUI 和备料提示。分支 feat/weaveops-next，验收库只用于测试，3196 本机数据保留。待同步手册、发布基线记录与本机构建。
+
 2026-12-20 · [新版 v1 本地工作台](features/NEXT_DESK.md) · feat/weaveops-next，单独 3196 端口与 PostgreSQL，示例库与测试库分开。工作台、款式、物料、出运、订单范围、排单和关账已在本机检查。使用启动新版.command，重建执行 scripts/next-local/build.sh。冻结决定 c02baf64。[本机验证与限制](tasks/active/next-desk-20261220.md)。不操作 Junto、真实来源或生产环境；后续需要实际用户验收。
 
 2026-12-20 · [报价复核与产品建议](tasks/active/quote-review-20261220.md)已补充款式对比明细、列表与摘要排版、汇率事件历史及品牌选款流程。仅本地验收，不新增迁移。

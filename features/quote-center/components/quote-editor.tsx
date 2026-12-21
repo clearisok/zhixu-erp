@@ -1,4 +1,6 @@
 "use client";
+import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
+import {QuoteRail} from "@/features/next-desk/boards";
 import {ConfirmationHistory,EvidenceBox} from "./price-records";
 import {validateDraft as validateTrimUsage} from "../model/quote-validation";
 import {changeQuote} from "../server/quote-server-client";
@@ -1374,6 +1376,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       <ValidationSummary issues={liveRevisionValidationIssues} title={isNew ? "完成新建报价前请完成以下内容" : isHistorical ? "当前报价版本尚有以下资料未完成" : "更新报价版本前请完成以下内容"} onSelect={isHistorical ? undefined : (issue) => { if (issue.priceVersionId) setActivePriceId(issue.priceVersionId); focusQuoteValidationIssue(issue); }} />
       <ValidationSummary issues={confirmationValidationIssues} title="客户确认前请完成以下内容" onSelect={(issue) => { if (issue.priceVersionId) setActivePriceId(issue.priceVersionId); focusQuoteValidationIssue(issue); }} />
     </div>
+    {nextDeskEnabled()&&<QuoteRail sections={quickNavigationItems.filter(x=>can("quote.cost.view")||!["quote-section-fabrics","quote-section-trims","quote-section-labor","quote-section-other-costs"].includes(x.id))} versions={revision.priceVersions} active={activeVersion.id} select={id=>void serverVersionAction(undefined,()=>setActivePriceId(id))}/>}
     <div id="quote-section-base-info" className="qc-editor-surface qc-page-section-anchor" data-validation-anchor="base-info">{serverMode && masterStatus === "error" && <ErrorState title="品牌与报价设置读取失败" description={masterError} onRetry={() => setMasterRetry(current => current + 1)} />}<QuoteBaseInfo revision={revision} onStylePaste={items => stylePasteRef.current?.paste(items) ?? false} readOnly={quoteReadOnly} readOnlyLabel={quoteFrozen ? "迁移冻结" : isHistorical ? "历史只读" : "权限只读"} brandOptions={brandOptions} salespersonOptions={salespersonOptions} onBrandChange={requestBrandChange} onSalespersonChange={requestSalespersonChange} onCreateBrand={(query) => setQuickMasterRequest({ kind: "brand", query })} onCreateSalesperson={(query) => setQuickMasterRequest({ kind: "salesperson", query, brandId: revision.baseInfo.brandId })} canCreateBrand={canQ3("settings.brand.edit")} canCreateSalesperson={canQ3("settings.salesperson.edit")} onChange={updateRevision} styleImage={styleImageAsset ? { url: styleImageAsset.url, name: styleImageAsset.attachment.name } : null} onStyleImagePreview={() => revision.styleImageAttachmentId && setAttachmentPreviewId(revision.styleImageAttachmentId)} /></div>
     {!isHistorical && revision.baseInfo.quoteType!=="processing" && can("estimate.view") && (!persistence || persistence.canReadEstimate()) && <section className="qc-inline-estimate">
       <Button variant="secondary" onClick={()=>setInlineCost(value=>!value)}>{inlineCost?"收起成本版本":"成本版本"}</Button>

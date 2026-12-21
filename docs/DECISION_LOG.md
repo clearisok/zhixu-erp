@@ -74,6 +74,10 @@
 
 ## Active
 
+### NEXT-BOARD-20261221 · 上线预览与备料提示
+
+2026-12-21，Active，仅限本地 v2。沿用 NEXT-LOCAL-20261220 的手工台账写入边界。按用户要求在订单、生产队列与排单预览中只读联查本地物料和出运，参考 Cargo-GPS 2.3 的默认提前天数和分批覆盖。计算以服务端给出的计划上线日为准，拆单仍只提示整单需求。预警不改排单、不成为保存前置条件，也不进入报价、财务或收货记录。证据见 [本地验收范围](tasks/active/next-board-20261221.md)、features/next-desk/readiness.ts、features/next-desk/timeline.tsx 和 tests/next-readiness.test.mjs。
+
 ### NEXT-LOCAL-20261220 · 本地版隔离与手工跟进
 
 2026-12-20，Active，仅适用明确请求的本地 v1。由显式构建及本机启动器同时启用。款式按报价展示、订单按真实商业版本映射，报价方案数量并列显示。Cargo-GPS 物料出运跟进只写本地独立表，不进入采购来源、成衣出货、排产或关账。证据见 [本地范围](tasks/active/next-desk-20261220.md)、features/next-desk、server/cargo/service.ts、scripts/next-local/cargo.sql。旧部署与业务计算口径不变。

@@ -1,27 +1,10 @@
 "use client";
-import { useState, useEffect } from "react";
+import { Badge, useCargo } from "./boards";
 import { Card } from "@/components/foundation";
-import { type Cargo, flag } from "./model";
+import { flag, stage, todayCN, units } from "./model";
 export function OrderCargo({ id }: { id: string }) {
-  const [data, setData] = useState<Cargo | null>(),
-    [failed, error] = useState(false);
-  useEffect(() => {
-    const c = new AbortController();
-    fetch("/api/v1/cargo", {
-      signal: c.signal,
-      credentials: "same-origin",
-      cache: "no-store",
-    })
-      .then(async (r) => {
-        if (!r.ok) throw Error("read");
-        const x = await r.json();
-        if (!c.signal.aborted) setData(x);
-      })
-      .catch(() => {
-        if (!c.signal.aborted) error(true);
-      });
-    return () => c.abort();
-  }, [id]);
+  const { data, info } = useCargo();
+  const today = todayCN();
   const lines = data?.lines.filter((l) => l.order_id === id) ?? [];
   const ids = new Set(lines.map((l) => l.id));
   const batches =
@@ -32,10 +15,8 @@ export function OrderCargo({ id }: { id: string }) {
         <h2>物料与出运 · 手工台账</h2>
       </header>
       <div className="ow-section-body">
-        {failed ? (
-          "读取失败，请刷新核对"
-        ) : !data ? (
-          "读取中…"
+        {!data ? (
+          info
         ) : !lines.length ? (
           "本单尚未登记物料"
         ) : (
@@ -59,6 +40,47 @@ export function OrderCargo({ id }: { id: string }) {
             </span>
           </div>
         )}
+        {batches.map((b) => {
+          const items = b.items.filter((i) => ids.has(i.line));
+          const status = stage({ ...b, items }, today);
+          return (
+            <details className="wb-batch" key={b.id}>
+              <summary>
+                <b>{b.invoice}</b>
+                <span>
+                  {b.mode} · {b.departed} 出运
+                </span>
+                <Badge
+                  tone={
+                    status === "全部到厂"
+                      ? "green"
+                      : status === "在途"
+                        ? "indigo"
+                        : "yellow"
+                  }
+                >
+                  {status}
+                </Badge>
+              </summary>
+              {items.map((item) => (
+                <div className="wb-row" key={item.line}>
+                  <span>
+                    {lines.find((l) => l.id === item.line)?.name} ·{" "}
+                    {units(item.amount)}{" "}
+                    {lines.find((l) => l.id === item.line)?.unit}
+                  </span>
+                  <span>
+                    {item.arrived
+                      ? "已到 " + item.arrived
+                      : b.eta
+                        ? "预计 " + b.eta
+                        : "待补时效"}
+                  </span>
+                </div>
+              ))}
+            </details>
+          );
+        })}
         <small>本地版未连接艾诺科采购流水和成衣出货。</small>
       </div>
     </Card>

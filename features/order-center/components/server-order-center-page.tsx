@@ -1,4 +1,5 @@
 "use client";
+import {Orders,SwitchView} from "@/features/next-desk/boards";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
 
 import {ServerSourceCatalog} from './server-source-catalog';
@@ -95,6 +96,7 @@ function OrderCenterFrame({
 
 export function ServerOrderCenterPage() {
   const router = useRouter();
+  const [board,setBoard]=useState(nextDeskEnabled);
   const [catalogOpen,setCatalogOpen]=useState(false);
   const serverSession = useServerSession();
   const [items, setItems] = useState<OrderCenterServerListViewModel[]>([]);
@@ -333,6 +335,7 @@ export function ServerOrderCenterPage() {
   return (
     <OrderCenterFrame count={loadedScope===scopeKey?`${page.total} 条${query.includeHistorical?'（含历史记录）':''}`:"—"} actions={<>{!nextDeskEnabled()&&<Button className="oc-catalog-toggle" variant="secondary" onClick={()=>setCatalogOpen(value=>!value)}>{catalogOpen?"当前跟进":"全部合同 / 历史查阅"}</Button>}<ProcessingBatchDialog key={serverSession.user.id} mode="import" /></>}>
       {catalogOpen?<ServerSourceCatalog key={serverSession.user.id} canManage={serverSession.hasPermission("ainuoke.bind")} onChanged={()=>void loadList()}/>:<>
+      {nextDeskEnabled()&&<SwitchView label="履约看板" board={board} set={setBoard}><Button variant="secondary" onClick={()=>void loadList()}>刷新</Button></SwitchView>}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -384,7 +387,7 @@ export function ServerOrderCenterPage() {
         />
       </form>
       <Card className="oc-list-card oc-order-table oc-server-order-table">
-        <DataTable
+        {nextDeskEnabled()&&board&&loadedScope===scopeKey&&!loading&&!listError?<Orders key={scopeKey} items={items} open={openDetail} state={o=>lifecycleLabels[o.lifecycleState]} alerts={o=><OrderAlertTags alerts={o.alerts}/>}/>:<DataTable
           rows={loadedScope===scopeKey?items:[]}
           columns={columns}
           rowKey={(item) => item.id}
@@ -398,7 +401,7 @@ export function ServerOrderCenterPage() {
           moduleKey="order-center"
           tableKey="order-center.server-order-list"
           empty={<EmptyState title="没有匹配的正式订单" description="调整搜索或筛选条件后重试。" />}
-        />
+        />}
         <div className="oc-server-pagination" aria-label="正式订单分页">
           <Button variant="secondary" disabled={query.offset === 0 || loading} onClick={() => setQuery((current) => ({ ...current, offset: Math.max(0, current.offset - SERVER_ORDER_CENTER_PAGE_SIZE) }))}>上一页</Button>
           <span>{page.total === 0 ? "0" : `${page.offset + 1}–${Math.min(page.offset + items.length, page.total)}`} / {page.total}</span>

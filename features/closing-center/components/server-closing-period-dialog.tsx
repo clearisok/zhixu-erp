@@ -1,4 +1,5 @@
 "use client";
+import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authority";
 import { useEffect, useRef, useState } from "react";
 import { Button, FormItem, Modal } from "@/components/foundation";
 import { useServerNavigationProtection } from "@/components/foundation/server-navigation-protection";
@@ -59,6 +60,9 @@ export function ServerClosingPeriodDialog({ month, onClose, onChanged }: { month
       ? <Button disabled={blocked || !session.hasPermission(required)} onClick={() => void controller.current?.apply()}>确认执行</Button>
       : <Button disabled={blocked || !session.hasPermission(required)} onClick={() => void preview()}>预览操作</Button>}</div>
   </>}>
+    {nextDeskEnabled() && <div className="wb-period-flow" aria-label="当前关账进度">
+      {(["new","open","confirmed","locked"] as const).map((key,i)=><span key={key} aria-current={(month.period?.status??"new")===key?"step":undefined}>{i+1}　{["未建期间","开放中","已确认","已锁定"][i]}</span>)}
+    </div>}
     <fieldset disabled={blocked} className="sc-adjustment-fields"><div className="sc-form-grid"><FormItem label="操作"><select aria-label="月份操作" value={selected} onChange={e => edit(() => setAction(e.target.value as Action))}>{actions.map(value => <option key={value} value={value}>{labels[value]}</option>)}</select></FormItem>
       {month.period ? <FormItem label="期间税率"><input value={month.period.taxRatePercent + "%"} readOnly /></FormItem> : <FormItem label="期间税率 %" required><input aria-label="期间税率" inputMode="decimal" value={tax} placeholder="请明确填写" onChange={e => edit(() => setTax(e.target.value))} /></FormItem>}
     </div>{!month.period && <label className="sc-check"><input type="checkbox" checked={confirmed} onChange={e => edit(() => setConfirmed(e.target.checked))} />我已核对并确认本月税率</label>}

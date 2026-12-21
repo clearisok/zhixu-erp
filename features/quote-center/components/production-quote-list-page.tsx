@@ -1,4 +1,6 @@
 "use client";
+import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
+import {Quotes,SwitchView} from "@/features/next-desk/boards";
 import { Checkbox } from "@/components/foundation/checkbox";
 import { DeferredModule } from "@/components/foundation/deferred-module";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -55,6 +57,7 @@ function ServerList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [board,setBoard]=useState(nextDeskEnabled);
   const tableContainer = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   useEffect(() => {
@@ -63,7 +66,7 @@ function ServerList() {
     const observer = new ResizeObserver(([entry]) => setContainerWidth(entry.contentRect.width));
     observer.observe(node);
     return () => observer.disconnect();
-  }, [loading, error]);
+  }, [loading, error, board]);
   const [selectionMode,setSelectionMode]=useState<"zip"|"summary"|"processing"|"copy"|"compare"|null>(null);
   const [processingOpen,setProcessingOpen]=useState(false);
   const [selected,setSelected]=useState<Record<string,{version:number;label:string;quoteType?:string}>>({});
@@ -164,11 +167,12 @@ function ServerList() {
         <Button disabled={batchBusy||!session.hasPermission('quote.export')||!session.hasPermission('quote.cost.view')} variant="text" onClick={()=>beginSelection('zip')}>批量客户报价</Button>
         <Button disabled={batchBusy||!session.hasPermission('quote.export')} variant="text" onClick={()=>beginSelection('summary')}>内部报价汇总</Button>
         <Button disabled={batchBusy||!session.hasPermission('order.processing.consume')} variant="text" onClick={()=>beginSelection('processing')}>推送加工订单</Button>
-        <Button disabled={batchBusy} variant="text" onClick={()=>setSettingsOpen(true)}>列表页面设置</Button>
+        <Button disabled={batchBusy} variant="text" onClick={()=>{setBoard(false);setSettingsOpen(true)}}>列表页面设置</Button>
         <Button variant="text" onClick={()=>setPriceDialog('adjust')}>批量调整订单成交价</Button>
         <Button variant="text" onClick={()=>setPriceDialog('history')}>订单调价历史</Button>
         <Button disabled={batchBusy} variant="text" onClick={() => persistPreferences({ ...preferences, presentation: preferences.presentation === "original" ? "fields" : "original" })}>{preferences.presentation === "original" ? "独立字段视图" : "原版组合视图"}</Button>
       </FloatingMenu><DirectQuoteCreateButton /></>}><PageContainer className="qc-quote-center-page qc-server-business-list">
+    {nextDeskEnabled()&&!selectionMode&&<SwitchView label="方案工作台" board={board} set={setBoard}><Button variant="secondary" onClick={()=>beginSelection("compare")}>款式报价对比</Button></SwitchView>}
     <Toolbar className="qc-quote-toolbar" search={<label className="qc-search-field"><span aria-hidden="true">⌕</span><input aria-label="搜索报价" placeholder="全库搜索编号、款号、款名、品牌、业务员" value={query.search} onChange={(event) => setQuery({ ...query, search: event.target.value, offset: 0 })} /></label>}
       resultSummary={page ? `显示 ${page.count} / ${page.total} 条` : ""} mobileFilterTitle="报价筛选"
       moreFilters={<><FormItem label="报价类型"><select className="qc-control" value={query.type} onChange={(event) => setQuery({ ...query, type: event.target.value, offset: 0 })}><option value="">全部类型</option><option value="distribution">经销</option><option value="processing">加工</option></select></FormItem><FormItem label="报价状态"><select className="qc-control" value={query.status} onChange={(event) => setQuery({ ...query, status: event.target.value, offset: 0 })}><option value="">全部状态</option><option value="draft">草稿</option><option value="quoting">报价中</option><option value="partially_confirmed">部分确认</option><option value="confirmed">已确认</option></select></FormItem></>} />
@@ -198,7 +202,7 @@ function ServerList() {
     {target&&<TargetDialog row={target} editable={session.hasPermission("quote.edit")&&session.hasPermission("commercial.sale.edit")} onClose={()=>setTarget(null)} onSaved={()=>setRetry(n=>n+1)}/>}
     {comparison.length>0&&<QuoteComparison columns={comparison} onClose={()=>setComparison([])}/>}
     {summaryOpen && <ServerSummaryModal processingOnly={Object.values(selected).every(v=>v.quoteType==='processing')} visibleColumns={visibleBusinessColumns} permissions={session.permissions} busy={batchBusy} error={summaryError} onClose={() => { if (!batchBusy) setSummaryOpen(false); }} onGenerate={(columns, mode, estimate) => void exportSummary(columns, mode, estimate)} />}
-    {!session.hasPermission("quote.view") ? <ErrorState permission title="Server HTTP 403 · 需要 quote.view" /> : loading ? <LoadingState label="读取 Server 报价" /> : error ? <ErrorState title="Server 报价不可用" description={error} onRetry={() => setRetry(retry + 1)} /> : <><Card className="qc-list-card"><div ref={tableContainer} className="qc-server-table-container"><DataTable layout="fixed" columns={columns} rows={rows} rowKey={(row) => row.id} ariaLabel="报价列表" tablePreference={displayedTable} onTablePreferenceChange={next => persistPreferences(applyPresentedTablePreference(preferences, next))} onRowActivate={selectionMode ? undefined : row => router.push(`/quote-center/detail?id=${encodeURIComponent(row.id)}`)} renderRecord={row => <div className="qc-server-quote-record">{selectionMode && <Checkbox aria-label={`选择 ${row.id}`} checked={Boolean(selected[row.id])} disabled={batchBusy} onChange={event => choose([row], event.target.checked)} />}{presentedListColumns(preferences).map(column => <div key={column.key}><small>{serverListHeader(column.fields)}</small><ServerListCell fields={column.fields} row={row} imageLoader={imageLoader} /></div>)}{extra.map(c=><div key={c.key}><small>{c.header}</small>{c.render(row)}</div>)}<Button variant="text" onClick={() => router.push(`/quote-center/detail?id=${encodeURIComponent(row.id)}`)}>打开报价 →</Button></div>} emptyTitle="暂无 Server 报价" emptyDescription="用户主动新建后才会出现；旧 Browser 报价不会补入。" /></div></Card><div className="qc-batch-selection-toolbar"><Button variant="secondary" disabled={batchBusy||!query.offset} onClick={() => setQuery({ ...query, offset: Math.max(0, query.offset - 25) })}>上一页</Button><span>本页 {page?.count} / 总计 {page?.total}</span><Button variant="secondary" disabled={batchBusy||!page || query.offset + page.count >= (page.total ?? 0)} onClick={() => setQuery({ ...query, offset: query.offset + 25 })}>下一页</Button></div></>}
+    {!session.hasPermission("quote.view") ? <ErrorState permission title="Server HTTP 403 · 需要 quote.view" /> : loading ? <LoadingState label="读取 Server 报价" /> : error ? <ErrorState title="Server 报价不可用" description={error} onRetry={() => setRetry(retry + 1)} /> : <>{nextDeskEnabled()&&board&&!selectionMode?<Quotes key={identityScope} rows={rows} open={r=>router.push("/quote-center/detail?id="+encodeURIComponent(r.id))} picture={row=><ServerListCell fields={["styleImage"]} row={row} imageLoader={imageLoader}/>} target={session.hasPermission("commercial.sale.view")?setTarget:undefined}/>:<Card className="qc-list-card"><div ref={tableContainer} className="qc-server-table-container"><DataTable layout="fixed" columns={columns} rows={rows} rowKey={(row) => row.id} ariaLabel="报价列表" tablePreference={displayedTable} onTablePreferenceChange={next => persistPreferences(applyPresentedTablePreference(preferences, next))} onRowActivate={selectionMode ? undefined : row => router.push(`/quote-center/detail?id=${encodeURIComponent(row.id)}`)} renderRecord={row => <div className="qc-server-quote-record">{selectionMode && <Checkbox aria-label={`选择 ${row.id}`} checked={Boolean(selected[row.id])} disabled={batchBusy} onChange={event => choose([row], event.target.checked)} />}{presentedListColumns(preferences).map(column => <div key={column.key}><small>{serverListHeader(column.fields)}</small><ServerListCell fields={column.fields} row={row} imageLoader={imageLoader} /></div>)}{extra.map(c=><div key={c.key}><small>{c.header}</small>{c.render(row)}</div>)}<Button variant="text" onClick={() => router.push(`/quote-center/detail?id=${encodeURIComponent(row.id)}`)}>打开报价 →</Button></div>} emptyTitle="暂无 Server 报价" emptyDescription="用户主动新建后才会出现；旧 Browser 报价不会补入。" /></div></Card>}<div className="qc-batch-selection-toolbar"><Button variant="secondary" disabled={batchBusy||!query.offset} onClick={() => setQuery({ ...query, offset: Math.max(0, query.offset - 25) })}>上一页</Button><span>本页 {page?.count} / 总计 {page?.total}</span><Button variant="secondary" disabled={batchBusy||!page || query.offset + page.count >= (page.total ?? 0)} onClick={() => setQuery({ ...query, offset: query.offset + 25 })}>下一页</Button></div></>}
   </PageContainer></AppShell>;
 }
 export function ProductionQuoteList() { return quoteAuthority() === "server" ? <ServerList /> : <DeferredModule load={loadBrowserList} label="加载报价列表" componentProps={{}} />; }
