@@ -1,6 +1,8 @@
-# 第二阶段同步与订单性能 · 本地候选
+# 第三阶段报价验收 · 本地候选
 
-2026-12-21，已核实 main **ab855176ee8721ed7e3e049a69850866b9be9269**。[第二阶段验证](tasks/active/phase2-20261221.md) · [整合记录](tasks/active/phase1-integration-20261221.md) · [Issue 195](https://github.com/clearisok/zhixu-erp/issues/195) · [原摘要](tasks/completed/2026-12-21-before-phase1)。
+2026-12-21，已核实 main **ab855176ee8721ed7e3e049a69850866b9be9269**。[第三阶段验证](tasks/active/phase3-quote-20261221.md) · [第二阶段验证](tasks/active/phase2-20261221.md) · [整合记录](tasks/active/phase1-integration-20261221.md) · [Issue 195](https://github.com/clearisok/zhixu-erp/issues/195) · [原摘要](tasks/completed/2026-12-21-before-phase1)。
+
+[需求 #196](https://github.com/clearisok/zhixu-erp/issues/196) 已逐项核对报价、订单和客户文件，修复 1280 默认分组溢出。跨版本复用方案 ID 会让历史来源订单进入调价预览。真实调价前须确认此范围和业务模板。仅本地工程验收，缺少 pwsh 与 gh，远端代码和 PR 待交付。[上一恢复点](tasks/completed/2026-12-21-before-phase3)。
 
 保留报价 0068/0069，原同步分支的新增 SQL 在此使用 0070。未写入本机业务库或远程环境。已执行旧同步 0068 的环境须停止，先单独核对。原 Next 工作树仍是本机入口，整合树不得指向现有库启动。
 

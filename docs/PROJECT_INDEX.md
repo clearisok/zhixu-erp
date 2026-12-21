@@ -1,6 +1,6 @@
 # WeaveOps 工程入口
 
-2026-12-21 · [第二阶段同步与订单性能](tasks/active/phase2-20261221.md) · [第一阶段整合与验证](tasks/active/phase1-integration-20261221.md) · main **ab855176ee8721ed7e3e049a69850866b9be9269** · 仅工程候选，未部署。
+2026-12-21 · [第三阶段报价验收](tasks/active/phase3-quote-20261221.md) · [第二阶段同步与订单性能](tasks/active/phase2-20261221.md) · [第一阶段整合与验证](tasks/active/phase1-integration-20261221.md) · main **ab855176ee8721ed7e3e049a69850866b9be9269** · 仅工程候选，未部署。
 
 1. [当前状态](CURRENT_STATE.md)、[接力](AI_HANDOFF.md)、[原摘要](tasks/completed/2026-12-21-before-phase1)、[业务规则](BUSINESS_RULES.md)、[决定](DECISION_LOG.md)。
 2. [本机 Next v5](features/NEXT_DESK.md)、[六区验证](tasks/active/next-flow-20261221.md)、[图文手册](../public/manual/index.html)、[报价 17 项](tasks/active/quote-workspace-20261219.md)、[报价复核](tasks/active/quote-review-20261220.md)。

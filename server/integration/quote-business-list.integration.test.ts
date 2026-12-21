@@ -41,6 +41,11 @@ test("business list is bounded, permission-filtered and uses independent current
     current.priceVersions[0].quantity = 10; current.priceVersions[1].quantity = 20;
     current.priceVersions[0].confirmation = { quotedLaborPrice: 1, confirmedLaborPrice: 1, quotedGarmentPrice: 2, confirmedGarmentPrice: 2, note: "Old confirmation", confirmedAt: "2026-10-09T00:00:00Z" };
     current.confirmationSummary = { confirmedCount: 1, totalCount: 2 };
+    if (i === 24) {
+      current.priceVersions[0].confirmation.confirmedGarmentPrice = 116.5;
+      current.priceVersions[1].confirmation = { ...current.priceVersions[0].confirmation, confirmedGarmentPrice: 109.3 };
+      current.confirmationSummary.confirmedCount = 2;
+    }
     const record = await repo.create(quoteSnapshotFromBrowser(quote));
     if (i === 26) {
       const provenance = { quoteId: quote.id, revisionId: current.revisionId, priceVersionId: current.priceVersions[0].id };
@@ -57,16 +62,27 @@ test("business list is bounded, permission-filtered and uses independent current
     assert.equal(top.version, 1); assert.equal(top.business.status.value, "报价中");
     assert.doesNotMatch(JSON.stringify(page.body), /estimate-active|estimate-old|Historical value|garmentMedia|fabrics|pricingParameters/u);
     const next = await get("limit=25&offset=25&columns=quantity"); assert.equal(next.body.page.count, 2);
+    const ordered = await get("search=list-24&columns=confirmedGarment");
+    assert.equal(ordered.body.quotes[0].business.confirmedGarment.display, "¥116.50 / ¥109.30");
     const filter = await get("type=processing&columns=type"); assert.equal(filter.body.page.total, 13);
     const search = await get("search=list-00&columns=quote"); assert.equal(search.body.page.total, 1);
   });
-  await t.test("cost SQL query count is constant per page and excludes Estimate/history", async () => {
+  await t.test("cost-only reads exclude Estimate/history; authorized extras remain bounded per page", async () => {
     const sql: string[] = [];
     const counted = { connect: async () => { const client = await pool.connect(); return { query: async (query: string, values?: unknown[]) => { sql.push(query); return client.query(query, values); }, release: () => client.release() }; } } as unknown as pg.Pool;
-    await listQuoteSummaries(counted, { limit: 25, offset: 0, columns: ["labor", "quantity"] }, admin);
+    const costReader={...admin,permissions:admin.permissions.filter(k=>k!=="estimate.view"&&k!=="commercial.sale.view")};
+    const costOnly=await listQuoteSummaries(counted, { limit: 25, offset: 0, columns: ["labor", "quantity"] }, costReader);
+    assert.ok(costOnly.quotes.every(q=>!("estimate" in q)&&!("plans" in q)));
     assert.equal(sql.length, 9); // BEGIN/count/page/PVs/four cost tables/COMMIT.
     assert.ok(!sql.some(q => q.includes("quote_center_estimates")));
     assert.ok(sql.filter(q => q.includes("quote_center_price_versions")).every(q => q.includes("default_revision_id")));
+    for(const limit of [5,25]){
+      sql.length=0;
+      const list=await listQuoteSummaries(counted,{limit,offset:0,columns:["labor","quantity"]},admin);
+      assert.equal(sql.length,15);
+      assert.ok(list.quotes.some(q=>"estimate" in q));
+      assert.ok(list.quotes.every(q=>"plans" in q));
+    }
   });
   await t.test("explicit columns are strict and trusted permission checks happen before reading", async () => {
     actor = viewer;
@@ -82,6 +98,11 @@ test("business list is bounded, permission-filtered and uses independent current
     const record = (await repo.getById("list-25"))!;
     const revision = record.quote.revisions.at(-1)!;
     await createSalesOrder(pool, { creationSource: "quote", sourceQuoteId: record.quote.id, sourceRevisionId: revision.revisionId, sourcePriceVersionId: revision.priceVersions[0].id });
+    const prior=await get("search=list-25&columns=confirmedLabor,confirmationStatus");
+    assert.equal(prior.body.quotes[0].business.confirmedLabor.value,1,"linkage alone does not create shared confirmation terms");
+    await updateConfirmedCommercialTermsByQuote(pool,admin,{
+      quoteId:record.quote.id,revisionId:revision.revisionId,priceVersionId:revision.priceVersions[0].id
+    },{expectedQuoteVersion:record.version,expectedVersion:0,customerConfirmedPrice:null,confirmedLaborPrice:null,laborCurrency:revision.priceVersions[0].pricingParameters.laborCurrency});
     const empty = await get("search=list-25&columns=confirmedLabor,confirmationStatus");
     assert.equal(empty.body.quotes[0].business.confirmedLabor.value, null);
     assert.equal(empty.body.quotes[0].business.confirmationStatus.value, "未确认");
@@ -91,6 +112,8 @@ test("business list is bounded, permission-filtered and uses independent current
   });
   await t.test("hidden unsafe Estimate does not break ordinary projection; requested unsafe decimal fails closed", async () => {
     await pool.query("UPDATE quote_center_cost_snapshots SET labor_value=0.123456789012345678901 WHERE quote_id='list-00' AND estimate_id IS NOT NULL");
+    assert.equal((await get("search=list-00&columns=labor,quantity")).status,409,"authorized list includes the current estimate");
+    actor={...admin,permissions:admin.permissions.filter(k=>k!=="estimate.view")};
     assert.equal((await get("search=list-00&columns=labor,quantity")).status, 200);
     await pool.query("UPDATE quote_center_price_versions SET quantity=0.123456789012345678901 WHERE quote_id='list-00' AND revision_id='revision-two'");
     assert.equal((await get("search=list-00&columns=quote")).status, 200);

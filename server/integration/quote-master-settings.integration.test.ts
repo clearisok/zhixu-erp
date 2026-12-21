@@ -117,6 +117,18 @@ test("Q3A Quote master/settings foundation uses disposable PostgreSQL 16 only",{
     assert.notEqual(duplicate.id,trim.id);
   });
 
+  await t.test("trim default usage and unit survive older clients, explicit zero and null remain distinct", async () => {
+    const fields = {name:"Synthetic label", specification:"", supplier:"", unit:"枚", defaultLossRate:null, unitPrice:"0"};
+    const created = await service.createTrim(actor.identity, {...fields, defaultUsage:"1.25"});
+    const retained = await service.updateTrim(actor.identity, created.id, created.version, fields);
+    assert.equal(retained.defaultUsage, "1.25");
+    assert.equal(retained.unit, "枚");
+    const zero = await service.updateTrim(actor.identity, created.id, retained.version, {...fields, defaultUsage:"0"});
+    assert.equal(zero.defaultUsage, "0");
+    const empty = await service.updateTrim(actor.identity, created.id, zero.version, {...fields, defaultUsage:null});
+    assert.equal(empty.defaultUsage, null);
+  });
+
   await t.test("duplicate material names, decimal null/zero and free supplier strings survive",async()=>{
     const first=await service.createFabric(actor.identity,{name:"精梳棉",composition:"100% Cotton",netWidthCm:null,gsm:"0",defaultLossRate:null,supplier:"自由供应商",unitPrice:"0",purchaseUnit:"kg"});
     const second=await service.createFabric(actor.identity,{name:"精梳棉",composition:"",netWidthCm:"0",gsm:null,defaultLossRate:"0",supplier:"另一供应商",unitPrice:null,purchaseUnit:"meter"});
