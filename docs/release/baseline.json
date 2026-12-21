@@ -6737,6 +6737,18 @@
       "sha256": "fc22a91fd811f25c358b11faa34ddeebfdec65a84cbb464e145d7baae4243647",
       "supersedes": "junto-stage-a-decisions-20261203",
       "changeReason": "Append user-authorized D203 reliability engineering scope and phase1 pagination policy. Preserve prior document blobs, decisions, screenshot hashes and deployment/source activation limits; no real deployment or runtime acceptance."
+    },
+    {
+      "id": "phase1-integration-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a5f48e726d8a3649506d2505e0401b0190a864a8",
+      "sha256": "987f28de1ccd0af53af49d5f7e4c4c9ef7bd9d1f024b77b2ac381e362b8a7934",
+      "mergeOf": [
+        "next-flow-decisions-20261221",
+        "ainuoke-reliability-decisions-20261206-phase1"
+      ],
+      "changeReason": "Preserve both independent decision histories and document the 0070 migration number in D204. No new deployment, UI approval, activation or business acceptance."
     }
   ],
   "pages": [

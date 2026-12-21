@@ -7,3 +7,5 @@
 [报价](tasks/active/quote-review-20261220.md)与 [Next v5](features/NEXT_DESK.md)仍限本地验证。[同步可靠性](tasks/active/ainuoke-reliability-20261206.md)保留开发中状态。500 条分页、真实来源完整性、历史故障与自动恢复未验收。
 
 [Junto 的既有切换与异机恢复](https://github.com/clearisok/zhixu-erp/pull/191)及 [24 小时观察](https://github.com/clearisok/zhixu-erp/issues/189#issuecomment-7453587898)保留原日期与限制。12 月 20 日[报价记录](tasks/active/quote-workspace-20261219.md)中的运行镜像标记为 190e452d。本次未复查在线状态，未部署、采集、恢复 Worker 或启用清理。
+
+[艾诺科数据请求指南](AINUOKE_DATA_REQUESTS.md)保留已有 11 张和补充调研 33 张的证据。6087038 已弃用。未扩大采集范围。
