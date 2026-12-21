@@ -40,3 +40,11 @@ Codex 转录用户决定（本次 WeaveOps 会话，2026-12-21 23:30 左右，�
 - [读取测试](../../../tests/next-pagination.test.mjs)覆盖 101 单、51 份报价、混合成功与失败、断点、跨页去重、会话取消、权限撤回、页数据变化、历史重复单和完整搜索。
 - [浏览器演练](../../../server/integration/next-fulfillment-timing.mjs)以 4 单加 47 单生成 51 单。原代码阻断 offset=50 后第一页 DEMO-670 也打不开。修正后分别直达第一页与最后一单，本单履约路径仍显示。恢复后点局部重试，仍是同一工作区节点和合同，下拉项为全部范围加 51 单，offset=0 请求次数仍为 1。另验同时阻断单笔详情与最后一页，不用其他合同代替，重试才显示原单。
 - 阻断第二页时跟单台不显示全量计数，采购协同的跨单入口不开放，指定合同后仍能核对 100 / 60 / 40，不能从部分列表登记采购。每个岗位各跑 5 次直达、返回和刷新。第六阶段结论限于解除了末页对首屏可用性的阻断，不推断真实网络速度。
+
+## 验证和交付边界
+
+- 行状态检查点 01ffae64aeb3b2713ceeff418947aa2a4a61896e。调价检查点 72001251a98a13741c788af08fc480f32878d406。工作区与最终应用构建 98eb861bd5e9fd6d223690061b5a3eb4f5d950e4。D206 冻结证据向前追加，保留 D205 和此前证据。
+- 本机 Chrome 1440 与 390 模拟视口，四岗位 HTTP 和浏览器联合 2/2。最终构建的每岗五次直达中位数依次为跟单 47、采购 48、生产 45、财务 221 毫秒。原版本同一脚本分别为 69、76、63、253 毫秒。前一次候选复测也出现过 114、73、88、526 毫秒。数值为脚本等待目标内容的耗时，受机器负载影响，不能作为速度承诺。关键断言是第二页不可用时仍可读取指定合同，恢复只重试缺页。
+- Node 24，隔离 PostgreSQL 16 仅用独立临时套接字，临时测试启动器替代容器，实际迁移和服务只处理合成用例。可在具备容器的专用测试环境以 `sh scripts/next-local/build.sh` 构建，再设置 `CHROME_PATH` 和 `WEAVEOPS_DRILL_TIMING=1 WEAVEOPS_DRILL_EVIDENCE=1`，执行 `node --import tsx --test --test-concurrency=1 server/integration/next-fulfillment.integration.test.mjs server/integration/next-fulfillment-ui.integration.test.mjs`。调价用例为 `node --import tsx --test server/integration/quote-workspace.integration.test.ts`。不启动实际业务服务。真实环境、业务人员、实体手机和 Docker 路径未验。
+- typecheck、lint、server:build、默认 build、Next 本机构建通过。npm test 1080/1080。test:release-baseline 191/191，与主套件重叠。以开工核实的 main 检查发布基线，13 页、68 项能力，前六阶段共 146 个 UI 路径。临时浏览器、应用和 PostgreSQL 已停止。
+- LOCAL ENGINEERING 为本地隔离候选。REMOTE DELIVERY 待处理。缺少 pwsh 和 gh，未推送、创建 PR 或调整 Project。没有合并、部署、连接业务库、真实调价或恢复同步。旧同步 0068 风险仍须独立核实。

@@ -1,12 +1,10 @@
-# 第五阶段多岗位联合演练 · 暂缓扩大试点
+# 第六阶段 · 本地工程候选，待业务验收
 
-2026-12-21，已核实 main **ab855176ee8721ed7e3e049a69850866b9be9269**。[第五阶段演练和验收表](tasks/active/phase5-fulfillment-20261221.md) · [第四阶段验证](tasks/active/phase4-material-20261221.md) · [第三阶段验证](tasks/active/phase3-quote-20261221.md) · [第二阶段验证](tasks/active/phase2-20261221.md) · [整合记录](tasks/active/phase1-integration-20261221.md) · [Issue 195](https://github.com/clearisok/zhixu-erp/issues/195) · [原摘要](tasks/completed/2026-12-21-before-phase1)。
+2026-12-21，已核实 main **ab855176ee8721ed7e3e049a69850866b9be9269**。[需求 #199](https://github.com/clearisok/zhixu-erp/issues/199) · [第六阶段验证与复跑](tasks/active/phase6-next-fx-20261221.md) · [第五阶段演练和验收表](tasks/active/phase5-fulfillment-20261221.md) · [此前状态与证据](tasks/completed/2026-12-21-before-phase6)。
 
-[需求 #198](https://github.com/clearisok/zhixu-erp/issues/198) 四种隔离会话已核对同一订单。采购分单、部分到厂、排单、毛利、失败恢复及合成库附件配对通过。51 单实测末页失败阻断首屏，重试可恢复。采购无排单权限时的行提示容易被理解成未排单。建议先评审按需读取和受限提示，再安排业务人员复核。未改应用、部署或恢复自动同步。[上一恢复点](tasks/completed/2026-12-21-before-phase5)。
+应用检查点 98eb861b。Next 跟单台及工作区显示首批记录，已选单不等待末页，后续页失败可原地重试，未齐的列表不用作全量统计和跨单写入。首批与手工台账仍需读取。物料对账按权限区分无权、读取失败与无在排窗口，保留实际到厂与缺料判断。真实来源覆盖与时效仍待核实。
 
-[需求 #197](https://github.com/clearisok/zhixu-erp/issues/197) 在 Next 单笔采购协同下提供物料对账，保留需求和单据行差异、来源时间、颜色用料试算及分批到厂风险。仅验证隔离样例，默认本机版未接通外部来源。外部数据覆盖及实际时效待核。[上一恢复点](tasks/completed/2026-12-21-before-phase4)。
-
-[需求 #196](https://github.com/clearisok/zhixu-erp/issues/196) 已逐项核对报价、订单和客户文件，修复 1280 默认分组溢出。跨版本复用方案 ID 会让历史来源订单进入调价预览。真实调价前须确认此范围和业务模板。仅本地工程验收，缺少 pwsh 与 gh，远端代码和 PR 待交付。
+[调价 D206](DECISION_LOG.md) 按当前成交来源的报价、修订版本与选中方案匹配，预览和提交一致，旧预览须重做。历史凭证不回写。合成数据下已验证跨版本同号方案、混色订单、撤权与重复提交。下一步由业务人员核对实际模板和合同口径，继续使用隔离样例。仅本地工程通过，缺少 pwsh 和 gh，未推送或创建 PR。
 
 保留报价 0068/0069，原同步分支的新增 SQL 在此使用 0070。未写入本机业务库或远程环境。已执行旧同步 0068 的环境须停止，先单独核对。原 Next 工作树仍是本机入口，整合树不得指向现有库启动。
 
