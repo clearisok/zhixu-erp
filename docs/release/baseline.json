@@ -6690,6 +6690,15 @@
       "sha256": "95bf0f1ed094e6bd2fa15957401e3163479d2c89d329ba408c0287978da9c906",
       "supersedes": "next-desk-local-decisions-20261220",
       "changeReason": "Document local v2 BoardUI and read-only production exposure from manual shipments. Existing approval history, financial rules, source writes and deployments are unchanged."
+    },
+    {
+      "id": "next-studio-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "be3b9be0d8d3741c9c6d737d7fbcabc2c3cfc7b5",
+      "sha256": "661e6ccfdb6b9078f5c5807a2df4aa146a9c0ff69143fe92321ebd46c3f0de35",
+      "supersedes": "next-board-decisions-20261221",
+      "changeReason": "Document local v3 quote editing and the independent purchase, receipt, issue and allocation journal. Existing approval history, financial rules, source writes and deployments are unchanged."
     }
   ],
   "pages": [

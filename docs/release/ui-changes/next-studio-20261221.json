@@ -1,0 +1,50 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V3",
+  "pages": [
+    "navigation",
+    "quote-list",
+    "quote-new",
+    "quote-detail",
+    "order-list",
+    "order-detail",
+    "material"
+  ],
+  "paths": [
+    "app/next-desk.css",
+    "features/next-desk/boards.tsx",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/editor.tsx",
+    "features/next-desk/material-ledger.tsx",
+    "features/next-desk/model.ts",
+    "features/next-desk/order-cargo.tsx",
+    "features/next-desk/quote-studio.tsx",
+    "features/quote-center/components/cost-table.tsx",
+    "features/quote-center/components/quote-base-info.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/quote-metrics.tsx",
+    "features/quote-center/model/quote-validation.ts",
+    "public/manual/01.png",
+    "public/manual/04.png",
+    "public/manual/06.png",
+    "public/manual/07.png",
+    "public/manual/08.png",
+    "public/manual/10.png",
+    "public/manual/cost3.png",
+    "public/manual/flow3.png",
+    "public/manual/index.html",
+    "public/manual/issue3.png",
+    "public/manual/out3.png",
+    "public/manual/purchase3.png",
+    "public/manual/style3.png"
+  ],
+  "visibleDifference": "本机 v3 报价基本信息与交期、摘要和成本分栏，物料台账、订单内联明细、出运来源选择及图文手册。原报价公式不变。",
+  "evidence": [
+    "docs/tasks/active/next-studio-20261221.md",
+    "docs/features/NEXT_DESK.md"
+  ],
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/next-studio-20261221.md"
+  }
+}

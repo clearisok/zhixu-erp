@@ -1,4 +1,4 @@
-2026-12-21 · [本机 v3](tasks/active/next-studio-20261221.md) 报价和物料单据。隔离库测试，3196 保留演练数据。下一步同步手册与发布影响。
+2026-12-21 · [本地版 v3](features/NEXT_DESK.md)在 feat/weaveops-next 的 3196 端口运行。款式与交期并排，成本按材料编辑。物料按需求行登记采购、入库、出库和分批发运。仅手工台账，未连接真实仓储或部署。见[本次验证](tasks/active/next-studio-20261221.md)和[图文手册](../public/manual/index.html)。 代码检查点 be3b9be0。双击启动新版.command，专用构建 scripts/next-local/build.sh。测试写入只用独立库。
 
 2026-12-20 · [报价复核与产品建议](tasks/active/quote-review-20261220.md)已补充款式对比明细、列表与摘要排版、汇率事件历史及品牌选款流程。仅本地验收，不新增迁移。
 
