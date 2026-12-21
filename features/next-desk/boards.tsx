@@ -339,7 +339,7 @@ export function RiskRows({ result }: { result: ReturnType<typeof readiness> }) {
     </>
   );
 }
-function OrderRisk({
+export function OrderRisk({
   id,
   cargo,
   allow,

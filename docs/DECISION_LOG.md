@@ -74,6 +74,12 @@
 
 ## Active
 
+### NEXT-FOLLOW-20261221 · 订单跟进与全局搜索
+
+2026-12-21 · Active · WeaveOps Next 本地版。
+
+[用户决定与验收](tasks/active/next-follow-20261221.md)。跟单台直接复用原物料、出运、报价、排单和权限边界。聚焦订单和实际未收明细，逾期、当日、缺预计日期先于普通缺口。排序只用于显示。按业务关联定位，不根据同名款号借用报价或款图。快捷填入数值始终可以修改，仍由操作员保存并触发服务端校验。复制只写剪贴板。导航继续使用未保存保护。代码证据见 features/next-desk/follow.tsx、finder.tsx、model.ts、editor.tsx 以及 components/foundation/app-shell.tsx。
+
 ### NEXT-STUDIO-20261221 · 报价工作区与物料单据
 
 2026-12-21 · Active · 仅限本机 WeaveOps Next。

@@ -76,6 +76,17 @@ export function EditorDrawer({
     receipt = useRef({ key: "", requestId: "" });
   const s = "batch" in e ? e.batch : undefined,
     now = todayCN();
+  const fill =
+    e.kind === "purchase"
+      ? [
+          e.line.purchase_gap === null ? "按需求填入" : "按采购缺口填入",
+          e.line.purchase_gap ?? e.line.demand,
+        ]
+      : e.kind === "receive"
+        ? ["按入库缺口填入", e.line.gap]
+        : e.kind === "issue"
+          ? ["按可用库存填入", e.line.available]
+          : null;
   const issues = (l: Line) =>
     (book.documents ?? []).filter(
       (d) =>
@@ -294,6 +305,24 @@ export function EditorDrawer({
               <label>
                 本次数量（{e.line.unit}）{number("amount")}
               </label>
+              {fill && fill[1] && Number(fill[1]) > 0 && (
+                <button
+                  type="button"
+                  className="wf-fill"
+                  onClick={(ev) => {
+                    const input =
+                      ev.currentTarget.form?.elements.namedItem("amount");
+                    if (input instanceof HTMLInputElement && fill[1]) {
+                      input.value = units(fill[1]).replaceAll(",", "");
+                      input.focus();
+                      input.select();
+                      setDirty(true);
+                    }
+                  }}
+                >
+                  {fill[0]} {units(fill[1])} {e.line.unit}
+                </button>
+              )}
               {e.kind === "purchase" &&
                 date("预计到仓（选填）", "expected", "", false)}
               <label>

@@ -9,6 +9,7 @@ import { Drawer } from "./drawer";
 import { ServerUserMenu } from "./server-user-menu";
 import { WeaveOpsBrand } from "./weaveops-brand";
 import { usePermissions } from "@/features/permissions";
+import {Finder} from "@/features/next-desk/finder";
 import { GlobalSearchPalette } from "@/features/global-search";
 import { useServerSession } from "@/features/server-auth";
 import { browserIdentityMode } from "@/features/server-auth/identity-mode";
@@ -198,7 +199,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
   };
   const next = freshServer && nextDeskEnabled();
   const nav = [
-    ...(next ? [{label:"工作台",symbol:<LayoutDashboard/>,href:"/workbench",active:pathname==="/workbench"},{label:"款式档案",symbol:<Shirt/>,href:"/styles",active:pathname==="/styles"}] : []),
+    ...(next ? [{label:"跟单台",symbol:<LayoutDashboard/>,href:"/workbench",active:pathname==="/workbench"},{label:"款式档案",symbol:<Shirt/>,href:"/styles",active:pathname==="/styles"}] : []),
     { label: "经营工作台", symbol: "⌂", href: "/", active: pathname === "/" },
     { label: "报价中心", symbol: next ? <Calculator/> : "¥", href: "/quote-center", active: pathname.startsWith("/quote-center") },
     { label: "订单中心", symbol: next ? <ClipboardList/> : "▣", href: "/order-center", active: pathname.startsWith("/order-center") || pathname.startsWith("/ainuoke-sync") },
@@ -230,6 +231,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
   return <main data-next-desk={next?"yes":undefined} className="ops-shell qc-app-shell" data-responsive-mode={viewportMode} data-sidebar-state={sidebarCollapsed ? "collapsed" : "expanded"}>
     <aside className="ops-sidebar">
       {next?<div className="wn-brand"><i><Layers size={23}/></i><b>WeaveOps</b></div>:<WeaveOpsBrand />}
+      {next&&!touchNavigation&&<Finder nav={nav} go={navigate} mobile={false}/>}
       {desktopSidebar && <button type="button" className="ops-sidebar-toggle" aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} onClick={toggleSidebar}><span aria-hidden="true">{sidebarCollapsed ? "›" : "‹"}</span><b>{sidebarCollapsed ? "展开" : "收起"}</b></button>}
       <div className="organization"><span>织</span><div><small>当前组织</small><strong>{quoteAuthority() === "server" ? "尚未配置组织" : "苏州织序服饰"}</strong></div></div>
       <nav aria-label="主导航">
@@ -255,6 +257,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
     <section className="ops-workspace">
       <header className="ops-topbar">
         {touchNavigation && <button type="button" className="ops-mobile-menu-trigger" aria-label="打开主导航" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><span aria-hidden="true">☰</span></button>}
+        {next&&touchNavigation&&<Finder nav={nav} go={navigate} mobile/>}
         <div className="ops-topbar-heading">
           {backTarget && <button type="button" className="ops-topbar-back" aria-label={backTarget.label} title={backTarget.label} onClick={() => navigateRequest(backTarget.href)}><span aria-hidden="true">‹</span></button>}
           <div className="ops-topbar-title"><small>{next?"WeaveOps · 本地版":<>织序 / 业务中心 / {personalActive ? "我的设置" : basicActive ? "基础设置" : systemActive ? "系统设置" : pathname.startsWith("/ainuoke-sync") || pathname.startsWith("/order-center") ? "订单中心" : pathname.startsWith("/closing-center") ? "关账中心" : pathname.startsWith("/production-scheduling") ? "生产排单" : "报价中心"}</>}</small><strong>{title}</strong></div>

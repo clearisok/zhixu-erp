@@ -1,8 +1,10 @@
 "use client";
 import { Badge, useCargo } from "./boards";
-import { Card } from "@/components/foundation";
-import { flag, stage, todayCN, units } from "./model";
+import { useProtectedRouter } from "@/components/foundation/server-navigation-protection";
+import { Card, Button } from "@/components/foundation";
+import { focusLink, flag, stage, todayCN, units } from "./model";
 export function OrderCargo({ id }: { id: string }) {
+  const router = useProtectedRouter();
   const { data, info } = useCargo();
   const today = todayCN();
   const lines = data?.lines.filter((l) => l.order_id === id) ?? [];
@@ -13,6 +15,9 @@ export function OrderCargo({ id }: { id: string }) {
     <Card className="oc-server-detail-section">
       <header>
         <h2>物料与出运 · 手工台账</h2>
+        <Button variant="secondary" onClick={() => router.push(focusLink(id))}>
+          在跟单台处理
+        </Button>
       </header>
       <div className="ow-section-body">
         {!data ? (

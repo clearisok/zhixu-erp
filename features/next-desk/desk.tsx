@@ -5,20 +5,13 @@ import {
   Search,
   ArrowUpRight,
   ArrowRight,
-  Boxes,
   Shirt,
-  Truck,
   PackageCheck,
   Plus,
   RefreshCw,
   FileDown,
   FileUp,
-  ClipboardList,
-  Clock3,
   Check,
-  Layers,
-  ChevronRight,
-  AlertCircle,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { AppShell, Drawer } from "@/components/foundation";
@@ -26,14 +19,12 @@ import { useProtectedRouter } from "@/components/foundation/server-navigation-pr
 import { useServerSession } from "@/features/server-auth";
 import { DirectQuoteCreateButton } from "@/features/quote-center/components/quote-direct-create";
 import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authority";
-import { Kbd } from "./board/kbd";
+
 import { StatusDot } from "./board/status-dot";
-import { Counter } from "./board/counter";
+import { FollowDesk } from "./follow";
 import {
   stage,
   flag,
-  units,
-  blocked,
   qurl,
   ourl,
   status,
@@ -47,7 +38,7 @@ import { FlowFilters, FlowSummary, Ledger } from "./material-ledger";
 import { materialFilter, procurement } from "./model";
 import { EditorDrawer, type Editor } from "./editor";
 const titles = {
-  workbench: "工作台",
+  workbench: "跟单台",
   styles: "款式档案",
   materials: "物料追踪",
   transit: "出运批次",
@@ -184,6 +175,8 @@ function SessionDesk({ page }: { page: Page }) {
     [view, choose] = useState("明细"),
     [filter, setFilter] = useState(query.get("filter") || "全部"),
     [editor, open] = useState<Editor | null>(null);
+  const [updating, update] = useState(false);
+  const focus = query.get("focus") || "";
   const [expanded, expand] = useState("");
   const [group, setGroup] = useState("");
   const [selected, select] = useState<Quote | null>(null),
@@ -196,39 +189,33 @@ function SessionDesk({ page }: { page: Page }) {
     const c = new AbortController();
     load(c.signal, canOrder, canQuote)
       .then((b) => {
-        if (!c.signal.aborted) setBook(b);
+        if (!c.signal.aborted) {
+          setBook(b);
+          update(false);
+        }
       })
       .catch((e) => {
-        if (!c.signal.aborted) setError(e.message);
+        if (!c.signal.aborted) {
+          setBook(undefined);
+          setError(e.message);
+          update(false);
+        }
       });
     return () => c.abort();
   }, [pending, canQuote, canOrder]);
   useEffect(() => {
-    const shortcut = (e: KeyboardEvent) => {
-      if (
-        e.key.toLowerCase() === "k" &&
-        (e.metaKey || e.ctrlKey) &&
-        !editor &&
-        !selected &&
-        !comparison
-      ) {
-        e.preventDefault();
-        input.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", shortcut);
     const timer = setInterval(() => setNow(todayCN()), 60000);
     return () => {
-      document.removeEventListener("keydown", shortcut);
       clearInterval(timer);
     };
-  }, [editor, selected, comparison]);
+  }, []);
   function reload(msg = "") {
     setError("");
     setNotice(msg);
     open(null);
     select(null);
-    setBook(undefined);
+    if (page === "workbench") update(true);
+    else setBook(undefined);
     refresh((n) => n + 1);
   }
   const go = (s: string) => router.push(s);
@@ -282,8 +269,7 @@ function SessionDesk({ page }: { page: Page }) {
     );
   const { orders, quotes, lines, shipments, links } = book;
   const orderBy = new Map(orders.map((o) => [o.id, o])),
-    lineBy = new Map(lines.map((l) => [l.id, l])),
-    quoteBy = new Map(quotes.map((q) => [q.id, q]));
+    lineBy = new Map(lines.map((l) => [l.id, l]));
   const orderFor = (l: Line) => orderBy.get(l.order_id);
   const match = (...values: unknown[]) =>
     values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
@@ -346,17 +332,6 @@ function SessionDesk({ page }: { page: Page }) {
       status(q),
     ),
   );
-  const orderList = orders
-    .filter(
-      (o) =>
-        match(o.brandName, o.styleNo, o.salesContractNo, o.orderNo) ||
-        matched.some((l) => l.order_id === o.id),
-    )
-    .sort((a, b) =>
-      (a.contractDeliveryDate || "9999").localeCompare(
-        b.contractDeliveryDate || "9999",
-      ),
-    );
   const batches = shipments
     .filter(
       (b) =>
@@ -374,257 +349,6 @@ function SessionDesk({ page }: { page: Page }) {
     (b) => b.items.some((i) => !i.arrived) && b.departed <= now,
   );
   const unconfirmed = qlist.filter((q) => q.summary.status !== "confirmed");
-  const needs = matched.filter((l) => materialFilter(l, "需处理"));
-  const outstanding = orderList.filter((o) => !blocked(o));
-  const todo = [
-    ...waiting
-      .filter((s) => !s.eta || s.eta <= now)
-      .map((s) => ({
-        name: s.eta
-          ? s.eta === now
-            ? "核对今日到厂"
-            : "核实逾期批次"
-          : "补充预计日期",
-        hint: s.invoice + " · " + s.mode,
-        click: () =>
-          open({ kind: !edit ? "view" : s.eta ? "arrive" : "eta", batch: s }),
-        tone: "orange",
-      })),
-    ...needs.map((l) => ({
-      name:
-        l.name +
-        " · " +
-        (["入库不足", "待核实"].includes(flag(l))
-          ? flag(l)
-          : Number(l.staged) > 0
-            ? "待发运"
-            : procurement(l)),
-      hint: orderFor(l)?.styleNo + " · " + l.supplier,
-      click: () =>
-        edit && orderFor(l) && !blocked(orderFor(l)!) && !(Number(l.staged) > 0)
-          ? open({
-              kind: ["入库不足", "待核实"].includes(flag(l))
-                ? "receive"
-                : "purchase",
-              line: l,
-            })
-          : go("/materials?q=" + encodeURIComponent(l.name)),
-      tone: "orange",
-    })),
-    ...outstanding
-      .filter((o) => !o.businessSource)
-      .map((o) => ({
-        name: "匹配订单报价",
-        hint: o.styleNo + " · " + o.orderNo,
-        click: () => go(ourl(o)),
-        tone: "blue",
-      })),
-    ...unconfirmed.map((q) => ({
-      name: "核对客户确认",
-      hint: q.summary.quoteStyleNo + " · " + q.summary.brandName,
-      click: () => go(qurl(q)),
-      tone: "blue",
-    })),
-  ];
-  function board() {
-    const stats = [
-      ...(canOrder
-        ? [
-            {
-              label: "待交付订单",
-              n: outstanding.length,
-              href: "/order-center",
-              icon: ClipboardList,
-              color: "blue",
-              unit: "单",
-            },
-          ]
-        : []),
-      ...(canQuote
-        ? [
-            {
-              label: "待确认报价",
-              n: unconfirmed.length,
-              href: "/styles?filter=待确认",
-              icon: Shirt,
-              color: "purple",
-              unit: "单",
-            },
-          ]
-        : []),
-      ...(read
-        ? [
-            {
-              label: "物料需跟进",
-              n: needs.length,
-              href: "/materials?filter=需处理",
-              icon: Boxes,
-              color: "orange",
-              unit: "项",
-            },
-            {
-              label: "待到厂批次",
-              n: waiting.length,
-              href: "/transit?filter=待到厂",
-              icon: Truck,
-              color: "teal",
-              unit: "批",
-            },
-          ]
-        : []),
-    ];
-    return (
-      <>
-        <div className="wn-stats">
-          {stats.map(({ label, n, href, icon: Icon, color, unit }) => (
-            <button key={label} onClick={() => go(href)}>
-              <i className={color}>
-                <Icon />
-              </i>
-              <span>
-                {label}
-                <strong>
-                  {n.toLocaleString()}
-                  <small>{unit}</small>
-                </strong>
-              </span>
-              <ArrowUpRight />
-            </button>
-          ))}
-        </div>
-        <div className="wn-main">
-          <div className="wn-stack">
-            {canOrder && (
-              <section>
-                <header>
-                  <h2>订单交付</h2>
-                  {link("全部订单", "/order-center")}
-                </header>
-                {grid(
-                  [
-                    "款号 / 订单",
-                    "合同交期",
-                    "订单数量",
-                    ...(read ? ["入库满足项"] : []),
-                    "成交依据",
-                  ],
-                  outstanding.map((o) => {
-                    const q = quoteBy.get(
-                      links.find((k) => k.orderId === o.id)?.quoteId || "",
-                    );
-                    const related = lines.filter(
-                        (l) => l.order_id === o.id && l.supply !== "厂供",
-                      ),
-                      met = related.filter(
-                        (l) => flag(l) === "入库满足",
-                      ).length;
-                    return [
-                      <button
-                        key="order"
-                        className="wn-item"
-                        onClick={() => go(ourl(o))}
-                      >
-                        {cover(q)}
-                        <span>
-                          <b>{o.styleNo || "未填款号"}</b>
-                          <small>{o.salesContractNo || o.orderNo}</small>
-                        </span>
-                      </button>,
-                      o.contractDeliveryDate || "待核对",
-                      units(o.quantity),
-                      ...(read
-                        ? [
-                            !related.length ? (
-                              "未登记"
-                            ) : related.some((l) => l.inbound === null) ? (
-                              tag("待核实")
-                            ) : (
-                              <div className="wn-meter">
-                                <progress max={related.length} value={met} />
-                                {met}/{related.length}
-                              </div>
-                            ),
-                          ]
-                        : []),
-                      tag(o.businessSource ? "已匹配" : "待匹配"),
-                    ];
-                  }),
-                )}
-              </section>
-            )}
-            {canQuote && (
-              <section>
-                <header>
-                  <h2>款式与报价</h2>
-                  {link("全部款式", "/styles")}
-                </header>
-                <div className="wn-strip">
-                  {qlist.slice(0, 5).map((q) => (
-                    <button key={q.id} onClick={() => select(q)}>
-                      {cover(q)}
-                      <b>{q.summary.quoteStyleNo || q.quoteCode}</b>
-                      <small>{q.summary.styleName || "未填款名"}</small>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-          </div>
-          <div className="wn-stack">
-            <section>
-              <header>
-                <h2>
-                  优先处理 <Counter>{todo.length}</Counter>
-                </h2>
-                <Clock3 />
-              </header>
-              <div className="wn-tasks">
-                {todo.length ? (
-                  todo.map((t, i) => (
-                    <button key={i} onClick={t.click}>
-                      <i className={t.tone}>
-                        {t.tone === "orange" ? <AlertCircle /> : <Layers />}
-                      </i>
-                      <span>
-                        <b>{t.name}</b>
-                        <small>{t.hint}</small>
-                      </span>
-                      <ChevronRight />
-                    </button>
-                  ))
-                ) : (
-                  <div className="wn-empty">没有匹配的待办</div>
-                )}
-              </div>
-            </section>
-            {read && (
-              <section>
-                <header>
-                  <h2>出运进度</h2>
-                  {link("查看批次", "/transit")}
-                </header>
-                {batches.slice(0, 4).map((s) => (
-                  <button
-                    className="wn-ship"
-                    key={s.id}
-                    onClick={() => open({ kind: "view", batch: s })}
-                  >
-                    <span>
-                      {s.invoice}
-                      <small>
-                        {s.mode} · {s.eta || "日期待补"}
-                      </small>
-                    </span>
-                    {tag(stage(s, now))}
-                  </button>
-                ))}
-              </section>
-            )}
-          </div>
-        </div>
-      </>
-    );
-  }
   function styles() {
     const list =
       filter === "待确认"
@@ -901,33 +625,33 @@ function SessionDesk({ page }: { page: Page }) {
   }
   return (
     <AppShell title={title} headerActions={top}>
-      <div className="wn">
-        <div className="wn-heading">
-          <h1>{page === "workbench" ? "业务概览" : title}</h1>
-          <div className="wn-tools">
-            <div className="wn-search">
-              <Search />
-              <input
-                aria-label="搜索"
-                ref={input}
-                placeholder={
-                  page === "styles"
-                    ? "款号、品牌、报价编号"
-                    : page === "transit"
-                      ? "发票号、物料、款号"
-                      : page === "materials"
-                        ? "款号、物料、单号、供应商"
-                        : "搜索款号、订单、物料…"
-                }
-                value={search}
-                type="search"
-                onChange={(e) => find(e.target.value)}
-              />
-              <Kbd>⌘ K</Kbd>
+      <div className={page === "workbench" ? "wn wf-wrap" : "wn"}>
+        {page !== "workbench" && (
+          <div className="wn-heading">
+            <h1>{title}</h1>
+            <div className="wn-tools">
+              <div className="wn-search">
+                <Search />
+                <input
+                  aria-label="搜索"
+                  ref={input}
+                  placeholder={
+                    page === "styles"
+                      ? "款号、品牌、报价编号"
+                      : page === "transit"
+                        ? "发票号、物料、款号"
+                        : page === "materials"
+                          ? "款号、物料、单号、供应商"
+                          : "搜索款号、订单、物料…"
+                  }
+                  value={search}
+                  type="search"
+                  onChange={(e) => find(e.target.value)}
+                />
+              </div>
             </div>
-            {page === "workbench" && <time>{now.replaceAll("-", " / ")}</time>}
           </div>
-        </div>
+        )}
         {scope && (
           <div className="wn-notice">
             当前订单　{openOrder(scope)}
@@ -942,15 +666,25 @@ function SessionDesk({ page }: { page: Page }) {
           </div>
         )}
         {error && <p role="alert">{error}</p>}
-        {(page === "materials" || page === "transit") && !read
-          ? "无权查看物料跟进"
-          : page === "workbench"
-            ? board()
-            : page === "styles"
-              ? styles()
-              : page === "materials"
-                ? materials()
-                : transit()}
+        {(page === "materials" || page === "transit") && !read ? (
+          "无权查看物料跟进"
+        ) : page === "workbench" ? (
+          <div inert={updating} aria-busy={updating}>
+            <FollowDesk
+              key={query.toString()}
+              focus={focus}
+              line={query.get("line") || ""}
+              batch={query.get("batch") || ""}
+              {...{ book, now, open, go, cover }}
+            />
+          </div>
+        ) : page === "styles" ? (
+          styles()
+        ) : page === "materials" ? (
+          materials()
+        ) : (
+          transit()
+        )}
         {editor && (
           <EditorDrawer
             editor={editor}

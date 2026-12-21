@@ -238,3 +238,159 @@ export const materialFilter = (l: Line, k: string) =>
     (["入库不足", "待核实"].includes(flag(l)) ||
       ["采购待核", "采购不足"].includes(procurement(l)) ||
       Number(l.staged) > 0));
+
+// Pick work by recorded events. A partial receipt never hides an overdue remainder.
+export function followOrders(book: Workbook, now: string) {
+  const byOrder = new Map(
+    book.orders.map((order) => [
+      order.id,
+      { order, lines: [] as Line[], batches: [] as Batch[] },
+    ]),
+  );
+  const byLine = new Map(book.lines.map((line) => [line.id, line.order_id]));
+  for (const line of book.lines) byOrder.get(line.order_id)?.lines.push(line);
+  for (const batch of book.shipments) {
+    for (const id of new Set(batch.items.map((item) => byLine.get(item.line))))
+      if (id) byOrder.get(id)?.batches.push(batch);
+  }
+  return Array.from(byOrder.values(), ({ order, lines, batches }) => {
+    const ids = new Set(lines.map((l) => l.id));
+    const due = batches
+      .filter(
+        (b) =>
+          b.departed <= now &&
+          b.items.some((i) => ids.has(i.line) && !i.arrived),
+      )
+      .sort((a, b) => (a.eta || "9999").localeCompare(b.eta || "9999"));
+    const late = due.filter((b) => b.eta && b.eta < now);
+    const today = due.filter((b) => b.eta === now);
+    const missing = due.filter((b) => !b.eta);
+    const inbound = lines.filter((l) =>
+      ["待核实", "入库不足"].includes(flag(l)),
+    );
+    const purchase = lines.filter((l) =>
+      ["采购不足", "采购待核"].includes(procurement(l)),
+    );
+    const staged = lines.filter((l) => Number(l.staged) > 0);
+    const attention = late[0] || today[0] || missing[0];
+    const rank = blocked(order)
+      ? 9
+      : late.length
+        ? 0
+        : today.length
+          ? 1
+          : missing.length
+            ? 2
+            : inbound.length
+              ? 3
+              : staged.length
+                ? 4
+                : purchase.length
+                  ? 5
+                  : !order.businessSource
+                    ? 6
+                    : 7;
+    const label = [
+      "逾期待核",
+      "今日到厂待核",
+      "待补预计日",
+      "入库待跟进",
+      "出库待发",
+      "采购待核",
+      "待匹配报价",
+      "跟进中",
+      "",
+      "只读",
+    ][rank];
+    const quoteId = book.links.find((k) => k.orderId === order.id)?.quoteId;
+    const quote = book.quotes.find((q) => q.id === quoteId);
+    const references = (book.documents || [])
+      .filter((d) => ids.has(d.line))
+      .map((d) => d.reference);
+    const index = [
+      order.styleNo,
+      order.salesContractNo,
+      order.orderNo,
+      order.brandName,
+      quote?.quoteCode,
+      quote?.summary.styleName,
+      ...references,
+      ...lines.flatMap((l) => [l.name, l.supplier, l.variant]),
+      ...batches.map((b) => b.invoice),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return {
+      order,
+      lines,
+      batches,
+      quote,
+      due,
+      attention,
+      late,
+      inbound,
+      purchase,
+      staged,
+      rank,
+      label,
+      index,
+    };
+  }).sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      (a.order.contractDeliveryDate || "9999").localeCompare(
+        b.order.contractDeliveryDate || "9999",
+      ) ||
+      a.order.orderNo.localeCompare(b.order.orderNo),
+  );
+}
+export type FollowOrder = ReturnType<typeof followOrders>[number];
+export function followText(f: FollowOrder, now: string) {
+  const o = f.order;
+  return [
+    o.styleNo + " · " + (o.salesContractNo || o.orderNo) + "　" + now,
+    "订单 " +
+      units(o.quantity) +
+      " 件　合同交期 " +
+      (o.contractDeliveryDate || "待核实"),
+    ...f.lines.map((l) =>
+      [
+        l.name,
+        l.variant,
+        "需求 " + units(l.demand) + l.unit,
+        l.supply === "自购"
+          ? "采购 " + (l.purchased === null ? "待核" : units(l.purchased))
+          : l.supply,
+        "入库 " + (l.inbound === null ? "待核" : units(l.inbound)),
+        Number(l.gap) > 0 ? "尚缺 " + units(l.gap) + l.unit : "",
+        "出库 " + units(l.outbound),
+        "到厂 " + (l.arrived === null ? "未登记" : units(l.arrived)),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ),
+    ...f.due.map(
+      (b) =>
+        b.invoice +
+        " · " +
+        (b.eta ? "预计 " + b.eta : "预计日期待补") +
+        " · " +
+        (b.eta && b.eta < now ? "逾期待核" : stage(b, now)),
+    ),
+  ].join("\n");
+}
+export function focusLink(order: string, line?: string, batch?: string) {
+  const params = new URLSearchParams({ focus: order });
+  if (line) params.set("line", line);
+  if (batch) params.set("batch", batch);
+  return "/workbench?" + params;
+}
+
+// Quantities from numeric(18,4) can exceed the safe integer range after scaling.
+export function covers(value: string, demand: string) {
+  const scale = (raw: string) => {
+    const [a, b = ""] = raw.split(".");
+    return BigInt(a + b.padEnd(4, "0"));
+  };
+  return scale(value) >= scale(demand);
+}
