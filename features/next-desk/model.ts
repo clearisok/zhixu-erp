@@ -99,7 +99,11 @@ export type Cargo = {
     };
   }[];
 };
-export type Workbook = Cargo & { orders: Order[]; quotes: Quote[] };
+export type Workbook = Cargo & {
+  orders: Order[];
+  quotes: Quote[];
+  partial?: { orders: boolean; quotes: boolean };
+};
 export const todayCN = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(
     new Date(),

@@ -6758,6 +6758,15 @@
       "sha256": "02ccd93bfa7f25fbcaa7249de06405a8a2d2dee9939d72a0ee5fb29d38357b80",
       "supersedes": "phase1-integration-decisions-20261221",
       "changeReason": "Record D205 for the approved read-only Next purchasing comparison in #197. Preserve source boundaries, prior decisions, screenshots and deployment limits."
+    },
+    {
+      "id": "phase6-fx-scope-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "72001251a98a13741c788af08fc480f32878d406",
+      "sha256": "2dc781a93246b131f1b9243cdc516a02b0899a92cfeb106be1c05b7590ec2f75",
+      "supersedes": "phase4-material-reconciliation-decisions-20261221",
+      "changeReason": "Record D206 for the user-approved FX source revision and selected line scope in #199. Preserve older decisions and all historical evidence."
     }
   ],
   "pages": [

@@ -40,7 +40,7 @@ export function Workflow(
   const { hasPermission: can } = useServerSession();
   const orders = can("order.view"),
     read = orders && can("style_progress.read"),
-    edit = read && can("style_progress.edit"),
+    edit = !book.partial && read && can("style_progress.edit"),
     schedule = orders && can("schedule.view"),
     finance = schedule && can("closing.view");
   const allowed = {
@@ -57,6 +57,12 @@ export function Workflow(
   const current = items.find((f) => f.order.id === id);
   const goStage = (s: Space, order = id) => go(spacePath(s, order));
   const ctx = { ...p, items, current, edit, read, schedule, finance, goStage };
+  // A shipment may contain other orders. Global purchasing, capacity and
+  // default finance selections also require the complete order index.
+  const needsIndex =
+    book.partial?.orders &&
+    ((id && !current) ||
+      (!id && ["buy", "make", "ship", "money"].includes(space)));
   return (
     <div className="v5">
       <div className="v5-nav">
@@ -84,6 +90,11 @@ export function Workflow(
             onChange={(e) => goStage(space, e.target.value)}
           >
             <option value="">全部订单</option>
+            {id && !current && book.partial?.orders && (
+              <option value={id} disabled>
+                当前订单待读取
+              </option>
+            )}
             {items.map(({ order: o }) => (
               <option key={o.id} value={o.id}>
                 {o.styleNo} · {o.salesContractNo || o.orderNo}
@@ -92,7 +103,9 @@ export function Workflow(
           </select>
         )}
       </div>
-      {id && !current ? (
+      {needsIndex ? (
+        <div className="v5-none">订单列表尚未读全</div>
+      ) : id && !current ? (
         <div className="v5-none">
           该订单不存在或不可见{" "}
           <button className="wn-btn" onClick={() => goStage(space, "")}>
@@ -131,8 +144,12 @@ export function Workflow(
             <Buy {...ctx} />
           ) : space === "make" ? (
             <Capacity {...ctx} />
+          ) : space === "ship" && book.partial?.orders ? (
+            <div className="v5-none">订单列表尚未读全</div>
           ) : space === "ship" ? (
             <Logistics {...ctx} />
+          ) : !current && book.partial?.quotes ? (
+            <div className="v5-none">报价列表尚未读全</div>
           ) : (
             <Money {...ctx} />
           )}
@@ -201,8 +218,11 @@ export function Orders({
                           : read),
                 )
                 .map((k) => {
-                  const text =
-                    k === "pricing"
+                  const pendingQuote =
+                    k === "pricing" && !current.quote && book.partial?.quotes;
+                  const text = pendingQuote
+                    ? "报价列表尚未读全"
+                    : k === "pricing"
                       ? current.quote
                         ? current.quote.quoteCode
                         : o.businessSource
@@ -227,6 +247,7 @@ export function Orders({
                   return (
                     <button
                       key={k}
+                      disabled={pendingQuote}
                       onClick={() =>
                         k === "pricing" && !current.quote
                           ? go(ourl(o))
@@ -331,7 +352,9 @@ export function Orders({
                 </button>
               );
             })}
-            {!list.length && <div className="v5-none">没有匹配订单</div>}
+            {!list.length && !book.partial && (
+              <div className="v5-none">没有匹配订单</div>
+            )}
           </div>
           {read && (
             <small>

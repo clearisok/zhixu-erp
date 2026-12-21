@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Image from "next/image";
 import {
   Search,
@@ -35,7 +41,13 @@ import {
   type Line,
   type Workbook,
 } from "./model";
-import { load, exportRows, exportShips, compareFile } from "./data";
+import {
+  load,
+  openWorkbook,
+  exportRows,
+  exportShips,
+  compareFile,
+} from "./data";
 import { FlowFilters, FlowSummary, Ledger } from "./material-ledger";
 import { materialFilter, procurement } from "./model";
 import { EditorDrawer, type Editor } from "./editor";
@@ -187,24 +199,57 @@ function SessionDesk({ page }: { page: Page }) {
     >(null);
   const input = useRef<HTMLInputElement>(null),
     file = useRef<HTMLInputElement>(null);
+  // Navigation within the loaded list must not restart either cursor.
+  const initialFocus = useEffectEvent(() => focus);
+  const [retryPages, setRetryPages] = useState<(() => void) | null>(null);
   useEffect(() => {
-    const c = new AbortController();
-    load(c.signal, canOrder, canQuote)
-      .then((b) => {
-        if (!c.signal.aborted) {
-          setBook(b);
-          update(false);
-        }
-      })
-      .catch((e) => {
-        if (!c.signal.aborted) {
-          setBook(undefined);
-          setError(e.message);
-          update(false);
-        }
-      });
-    return () => c.abort();
-  }, [pending, canQuote, canOrder]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    function publish(value: Workbook, retry: (() => void) | null = null) {
+      if (signal.aborted) return;
+      setBook(value);
+      setRetryPages(() => retry);
+      update(false);
+    }
+    function failed(error: Error) {
+      if (signal.aborted) return;
+      controller.abort();
+      setRetryPages(null);
+      setBook(undefined);
+      setError(error.message);
+      update(false);
+    }
+    async function start() {
+      // Exports and the cross-order ledgers require complete indexes.
+      if (page !== "workbench") {
+        publish(await load(signal, canOrder, canQuote));
+        return;
+      }
+      const { first, finish } = await openWorkbook(
+        signal,
+        canOrder,
+        canQuote,
+        initialFocus(),
+      );
+      publish(first);
+      if (!first.partial || signal.aborted) return;
+      let reading = false;
+      function resume() {
+        if (signal.aborted || reading) return;
+        reading = true;
+        setRetryPages(null);
+        finish()
+          .then((rest) => {
+            reading = false;
+            publish(rest, rest.partial ? resume : null);
+          })
+          .catch(failed);
+      }
+      resume();
+    }
+    start().catch(failed);
+    return () => controller.abort();
+  }, [pending, canQuote, canOrder, page]);
   useEffect(() => {
     const timer = setInterval(() => setNow(todayCN()), 60000);
     return () => {
@@ -273,7 +318,10 @@ function SessionDesk({ page }: { page: Page }) {
         </div>
       </AppShell>
     );
-  const { orders, quotes, lines, shipments, links } = book;
+  const { orders, quotes, lines, shipments, links, partial } = book;
+  const remaining = [partial?.orders && "订单", partial?.quotes && "报价"]
+    .filter(Boolean)
+    .join("、");
   const orderBy = new Map(orders.map((o) => [o.id, o])),
     lineBy = new Map(lines.map((l) => [l.id, l]));
   const orderFor = (l: Line) => orderBy.get(l.order_id);
@@ -672,6 +720,18 @@ function SessionDesk({ page }: { page: Page }) {
           </div>
         )}
         {error && <p role="alert">{error}</p>}
+        {partial && !updating && (
+          <div className="wn-notice" role={retryPages ? "alert" : "status"}>
+            {retryPages ? (
+              <>
+                {"其余" + remaining + "读取失败"}
+                <button onClick={retryPages}>重试</button>
+              </>
+            ) : (
+              "正在读取其余" + remaining + "…"
+            )}
+          </div>
+        )}
         {(page === "materials" || page === "transit") && !read ? (
           "无权查看物料跟进"
         ) : page === "workbench" ? (

@@ -114,8 +114,11 @@ export function FollowDesk({
               ? f.purchase.length
               : f.staged.length)));
   const visible = candidates.filter((f) => check(f, filter));
+  const missingFocus =
+    focus && !selected && !all.some((f) => f.order.id === focus);
   const current =
-    visible.find((f) => f.order.id === (selected || focus)) || visible[0];
+    visible.find((f) => f.order.id === (selected || focus)) ||
+    (missingFocus ? undefined : visible[0]);
   const plans = quotes.filter((x) =>
     filter === "已确认"
       ? x.summary.status === "confirmed"
@@ -153,11 +156,12 @@ export function FollowDesk({
             <button key={t} aria-pressed={tab === t} onClick={() => change(t)}>
               {t === "订单" ? <ClipboardList /> : <ReceiptText />}
               {t}
-              {count(
-                t === "订单"
-                  ? all.filter((f) => !blocked(f.order)).length
-                  : book.quotes.length,
-              )}
+              {!book.partial &&
+                count(
+                  t === "订单"
+                    ? all.filter((f) => !blocked(f.order)).length
+                    : book.quotes.length,
+                )}
             </button>
           ))}
         </div>
@@ -189,9 +193,11 @@ export function FollowDesk({
             ))}
           </select>
           <small>
-            {tab === "订单"
-              ? visible.length + " 单 · 按跟进优先级"
-              : plans.length + " 份报价"}
+            {book.partial
+              ? "部分记录"
+              : tab === "订单"
+                ? visible.length + " 单 · 按跟进优先级"
+                : plans.length + " 份报价"}
           </small>
         </div>
         <div className="wf-list">
@@ -232,12 +238,14 @@ export function FollowDesk({
                   <time>{day(x.summary.quoteDate)}</time>
                 </button>
               ))}
-          {!active && <p className="wf-empty">没有符合条件的记录</p>}
+          {!active && !book.partial && (
+            <p className="wf-empty">没有符合条件的记录</p>
+          )}
         </div>
       </aside>
       <div className="wf-content">
         {back}
-        {focus && !selected && !all.some((f) => f.order.id === focus) && (
+        {tab === "订单" && missingFocus && !book.partial?.orders && (
           <p role="alert">找不到对应订单，请核对访问权限。</p>
         )}
         {tab === "订单" && current ? (
@@ -278,7 +286,7 @@ export function FollowDesk({
               {!quote.plans?.length && (
                 <p>{quote.summary.priceVersionCount} 个版本</p>
               )}
-              {can("order.view") && (
+              {!book.partial?.orders && can("order.view") && (
                 <>
                   <h3>实际采用的订单</h3>
                   {all
@@ -306,7 +314,9 @@ export function FollowDesk({
             </div>
           </div>
         ) : (
-          <div className="wf-empty">切换筛选范围或搜索记录</div>
+          <div className="wf-empty">
+            {book.partial ? "列表尚未读全" : "切换筛选范围或搜索记录"}
+          </div>
         )}
       </div>
     </div>
@@ -325,7 +335,7 @@ function Case({
 }: Options & { f: FollowOrder; line: string; batch: string; read: boolean }) {
   const { hasPermission: can } = useServerSession();
   const o = f.order,
-    write = read && can("style_progress.edit") && !blocked(o);
+    write = !book.partial && read && can("style_progress.edit") && !blocked(o);
   const [view, set] = useState(batch ? "出运" : "物料");
   const [row, pick] = useState(line);
   const [copied, copy] = useState("");

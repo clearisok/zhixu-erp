@@ -233,7 +233,7 @@ test(
             await has("来源是否就绪尚未核实");
             assert.doesNotMatch(await resources(), /production-scheduling/);
             await evaluate(
-              "(()=>{const el=[...document.querySelectorAll('details tr')].find(n=>n.textContent.includes('缝线'));el.scrollIntoView({block:'center'});const c=el.querySelector('td:nth-child(6)');c.scrollIntoView({block:'nearest',inline:'center'});})()",
+              "(()=>{const el=[...document.querySelectorAll('details tr')].find(n=>n.textContent.includes('缝线'));el.scrollIntoView({block:'center'});const c=el.querySelector('td:nth-child(9)');c.scrollIntoView({block:'nearest',inline:'center'});})()",
             );
           } else if (job === "finance") {
             await has("−¥104.20");
@@ -303,6 +303,9 @@ test(
         await content(),
         /无排单查看权限|暂无在排窗口|未定上线日/,
       );
+      await evaluate(
+        "[...document.querySelectorAll('details td')].find(td=>td.textContent.includes('排单读取失败')).scrollIntoView({block:'center',inline:'end'})",
+      );
       await screen("schedule-error");
       await command("Network.setBlockedURLs", { urls: [] });
       await evaluate(
@@ -316,6 +319,9 @@ test(
       assert.doesNotMatch(
         await content(),
         /无排单查看权限|排单读取失败|未定上线日/,
+      );
+      await evaluate(
+        "[...document.querySelectorAll('details caption,details h3,details table')].find(td=>td.textContent.includes('暂无在排窗口'))?.scrollIntoView({block:'center',inline:'end'})",
       );
       await screen("schedule-empty");
       if (process.env.WEAVEOPS_DRILL_TIMING === "1") {

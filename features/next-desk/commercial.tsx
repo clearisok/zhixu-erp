@@ -92,7 +92,9 @@ export function Pricing(c: Context & { quoteId: string }) {
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
   );
-  const item = quotes.find((x) => x.id === quoteId) || quotes[0];
+  const item =
+    quotes.find((x) => x.id === quoteId) ||
+    (quoteId && book.partial?.quotes ? undefined : quotes[0]);
   const { hasPermission: can } = useServerSession();
   return (
     <>
@@ -147,7 +149,7 @@ export function Pricing(c: Context & { quoteId: string }) {
               ) : (
                 <p>成本试算需要报价成本及销售金额权限。</p>
               )}
-              {can("order.view") && (
+              {!book.partial?.orders && can("order.view") && (
                 <div className="v5-related">
                   <b>已采用订单</b>
                   {c.items
@@ -174,8 +176,12 @@ export function Pricing(c: Context & { quoteId: string }) {
             </>
           ) : (
             <div className="v5-none">
-              {current ? "订单未关联可见报价" : "没有匹配报价"}
-              {current && (
+              {book.partial?.quotes
+                ? "报价列表尚未读全"
+                : current
+                  ? "订单未关联可见报价"
+                  : "没有匹配报价"}
+              {!book.partial?.quotes && current && (
                 <button
                   className="wn-btn"
                   onClick={() => go(ourl(current.order))}

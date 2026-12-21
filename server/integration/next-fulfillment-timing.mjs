@@ -109,34 +109,109 @@ export async function measureHandoff(
     }
     t.diagnostic(job + " " + JSON.stringify(timings));
   }
-  // Verify recovery without turning an undesirable dependency into a passing requirement.
+  // Force the second request to fail. Neither a page-one order nor a deep
+  // link to the final contract may be replaced by another order or a blank desk.
   await login("follow");
+  const last = (await request("follow", "sales-orders?limit=50&offset=50"))
+    .salesOrders[0];
+  assert.ok(!firstPage.salesOrders.some((o) => o.id === last.id));
+  const selector = "document.querySelector('[aria-label=工作区订单范围]')";
+  const offline = () =>
+    command("Network.setBlockedURLs", {
+      urls: ["*/sales-orders?limit=50&offset=50"],
+    });
+  for (const contract of [focus, last]) {
+    await offline();
+    await navigate("orders", contract.id);
+    await has("其余订单读取失败");
+    await has("本单履约路径");
+    assert.equal(await evaluate(selector + ".value"), contract.id);
+    assert.equal(
+      await evaluate(selector + ".options.length"),
+      contract === focus ? 51 : 52,
+    );
+    assert.ok(
+      await evaluate(
+        "document.querySelector('.v5-context').innerText.includes(" +
+          JSON.stringify(contract.salesContractNo || contract.orderNo) +
+          ")",
+      ),
+    );
+    await screen(
+      contract === focus ? "page-one-interrupted" : "page-two-interrupted",
+    );
+    await command("Network.setBlockedURLs", { urls: [] });
+    const firstReads = (await offsets()).filter((o) => o === "0").length;
+    assert.equal(firstReads, 1);
+    await evaluate(
+      "window.savedWorkflow=document.querySelector('.v5');document.querySelector('.wn-notice[role=alert] button').click()",
+    );
+    await until(
+      selector + "?.options.length===52&&!document.querySelector('.wn-notice')",
+      "complete after retry",
+    );
+    assert.equal(await evaluate(selector + ".value"), contract.id);
+    assert.ok(await evaluate("window.savedWorkflow.isConnected"));
+    assert.equal((await offsets()).filter((o) => o === "0").length, firstReads);
+    assert.ok((await offsets()).includes("50"));
+    if (contract === focus) await screen("last-page-recovered");
+  }
+  // If even the individual read is offline, do not substitute an unrelated
+  // contract or infer the requested order is missing from a partial page.
   await command("Network.setBlockedURLs", {
-    urls: ["*/sales-orders?limit=50&offset=50"],
+    urls: ["*/sales-orders?limit=50&offset=50", "*/sales-orders/" + last.id],
   });
-  await navigate("orders", focus.id);
-  await until(
-    "document.body.innerText.includes('本单履约路径')||!!document.querySelector('.wn-empty [role=alert]')",
-    "first page or error",
+  await navigate("", last.id);
+  await has("其余订单读取失败");
+  assert.equal(
+    await evaluate("document.querySelector('.wf-summary')===null"),
+    true,
   );
-  const blocked = await evaluate(
-    "!!document.querySelector('.wn-empty [role=alert]')",
+  assert.doesNotMatch(
+    await evaluate("document.body.innerText"),
+    /找不到对应订单/,
   );
-  t.diagnostic(
-    "Page 1 contract " +
-      focus.salesContractNo +
-      " blocked by page 2: " +
-      blocked,
-  );
-  if (blocked) await screen("last-page-error");
   await command("Network.setBlockedURLs", { urls: [] });
-  if (blocked)
-    await evaluate("document.querySelector('.wn-empty button').click()");
-  await has("本单履约路径");
-  await until(
-    "document.querySelector('[aria-label=工作区订单范围]')?.value===" +
-      JSON.stringify(focus.id),
-    "restored contract",
+  await evaluate(
+    "document.querySelector('.wn-notice[role=alert] button').click()",
   );
-  await screen("last-page-recovered");
+  await until(
+    "document.querySelector('.wf-summary')?.innerText.includes(" +
+      JSON.stringify(last.styleNo) +
+      ")",
+    "requested contract, no substitute",
+  );
+  await offline();
+  await navigate("", "");
+  await has("其余订单读取失败");
+  await has("部分记录");
+  assert.equal(
+    await evaluate("document.querySelectorAll('.wf-list button').length>0"),
+    true,
+  );
+  assert.doesNotMatch(
+    await evaluate("document.querySelector('.wf-queue').innerText"),
+    /单 · 按跟进优先级/,
+  );
+  await screen("queue-interrupted");
+  await login("buyer");
+  await navigate("buy", "");
+  await has("其余订单读取失败");
+  await has("订单列表尚未读全");
+  assert.doesNotMatch(
+    await evaluate("document.body.innerText"),
+    /新增需求|合并采购/,
+  );
+  await navigate("buy", primary);
+  await expand();
+  await has("100 / 60 / 40 套");
+  await has("无排单查看权限");
+  assert.doesNotMatch(
+    await evaluate("document.body.innerText"),
+    /新增需求|登记采购合同/,
+  );
+  await command("Network.setBlockedURLs", { urls: [] });
+  t.diagnostic(
+    "51 orders: first + final contract readable on page-two failure, full recovery, no partial totals or batch actions",
+  );
 }

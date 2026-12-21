@@ -1,0 +1,16 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V2",
+  "pages": ["navigation", "order-list", "order-detail", "material", "quote-list", "closing-adjustment"],
+  "paths": [
+    "features/next-desk/commercial.tsx",
+    "features/next-desk/data.ts",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/follow.tsx",
+    "features/next-desk/model.ts",
+    "features/next-desk/workflow.tsx"
+  ],
+  "visibleDifference": "Next 跟单台与工作区先显示当前订单或首批记录。其余页失败时保留已读内容，沿用现有提示样式提供局部重试。列表未齐时不显示全局计数或开放跨单写入，避免把部分结果当作全部。全量刷新、全局搜索、导出及台账入口不变。",
+  "approval": {"status":"user-approved","reference":"docs/tasks/active/phase6-next-fx-20261221.md"},
+  "evidence": ["docs/tasks/active/phase6-next-fx-20261221.md", "tests/next-pagination.test.mjs", "server/integration/next-fulfillment-timing.mjs"]
+}
