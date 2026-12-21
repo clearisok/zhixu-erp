@@ -145,6 +145,7 @@ export const status = (q: Quote) =>
 export const actions: Record<string, string> = {
   line: "新增物料需求",
   purchase: "登记采购",
+  purchaseGroup: "合并采购",
   receive: "登记入库",
   issue: "登记出库",
   demand: "调整需求",

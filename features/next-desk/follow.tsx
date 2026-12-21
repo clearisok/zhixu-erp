@@ -18,6 +18,7 @@ import {
   Clock3,
 } from "lucide-react";
 import { useServerSession } from "@/features/server-auth";
+import { spacePath } from "./flow-model";
 import { Counter } from "./board/counter";
 import { OrderRisk, Badge } from "./boards";
 import {
@@ -34,7 +35,6 @@ import {
   blocked,
   status,
   qurl,
-  ourl,
   flag,
   procurement,
 } from "./model";
@@ -383,8 +383,11 @@ function Case({
             {copied === summary ? <Check /> : <Copy />}
             {copied === summary ? "已复制" : "复制进度"}
           </button>
-          <button className="wn-btn solid" onClick={() => go(ourl(o))}>
-            订单详情
+          <button
+            className="wn-btn solid"
+            onClick={() => go(spacePath("orders", o.id))}
+          >
+            履约路径
             <ArrowUpRight />
           </button>
         </div>

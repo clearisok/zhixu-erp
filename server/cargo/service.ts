@@ -151,7 +151,57 @@ export async function cargoWrite(
       return r;
     };
     let id = randomUUID() as string;
-    if (b.action === "line") {
+    if (b.action === "purchaseGroup") {
+      if (!Array.isArray(b.items) || !b.items.length || b.items.length > 100)
+        fail("每次请选择 1 至 100 条采购分配");
+      const reference = str(b.reference),
+        date = day(b.date),
+        expected = b.expected ? day(b.expected) : null;
+      if (expected && expected < date) fail("预计到仓日不能早于采购日");
+      if (
+        !(
+          await c.query(
+            "select $1::date <= (now() at time zone 'Asia/Shanghai')::date as valid",
+            [date],
+          )
+        ).rows[0].valid
+      )
+        fail("采购日期不能晚于今天");
+      const seen = new Set<string>();
+      let identity = "";
+      for (const item of b.items) {
+        if (!item || typeof item !== "object") fail("分配格式无效");
+        const target = uuid(item.line);
+        if (seen.has(target)) fail("同一需求请只分配一次");
+        const r = await line(target, item.version);
+        const key = JSON.stringify([r.supplier, r.name, r.variant, r.unit]);
+        if (
+          r.supply !== "自购" ||
+          (identity && identity !== key) ||
+          (b.items.length > 1 && (!r.supplier.trim() || !r.variant.trim()))
+        )
+          fail("仅可合并供应商、品名、规格和单位相同的自购需求");
+        identity = key;
+        if (!seen.size) id = target;
+        seen.add(target);
+        await c.query(
+          "insert into wo_cargo_documents(id,line,kind,reference,happened,amount,expected,note) values ($1,$2,'purchase',$3,$4,$5,$6,$7)",
+          [
+            randomUUID(),
+            target,
+            reference,
+            date,
+            qty(item.amount),
+            expected,
+            str(b.note, true),
+          ],
+        );
+        await c.query(
+          "update wo_cargo_lines set version=version+1 where id=$1",
+          [target],
+        );
+      }
+    } else if (b.action === "line") {
       await order(uuid(b.order));
       if (!["自购", "客供", "厂供"].includes(str(b.supply)))
         fail("供料方式无效");

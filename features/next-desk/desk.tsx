@@ -21,6 +21,8 @@ import { DirectQuoteCreateButton } from "@/features/quote-center/components/quot
 import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authority";
 
 import { StatusDot } from "./board/status-dot";
+import { Workflow } from "./workflow";
+import { stageKeys, stages } from "./flow-model";
 import { FollowDesk } from "./follow";
 import {
   stage,
@@ -225,7 +227,11 @@ function SessionDesk({ page }: { page: Page }) {
       <ArrowUpRight />
     </button>
   );
-  const title = titles[page];
+  const space =
+    page === "workbench"
+      ? stageKeys.find((k) => k === query.get("space"))
+      : undefined;
+  const title = space ? stages[space] : titles[page];
   const action = (name: string, fn: () => void) => (
     <button className="wn-btn solid" onClick={fn}>
       <Plus />
@@ -237,7 +243,7 @@ function SessionDesk({ page }: { page: Page }) {
       <button className="wn-btn" aria-label="刷新记录" onClick={() => reload()}>
         <RefreshCw />
       </button>
-      {(page === "workbench" || page === "styles") && canQuote && (
+      {!space && (page === "workbench" || page === "styles") && canQuote && (
         <DirectQuoteCreateButton />
       )}
       {edit &&
@@ -670,13 +676,22 @@ function SessionDesk({ page }: { page: Page }) {
           "无权查看物料跟进"
         ) : page === "workbench" ? (
           <div inert={updating} aria-busy={updating}>
-            <FollowDesk
-              key={query.toString()}
-              focus={focus}
-              line={query.get("line") || ""}
-              batch={query.get("batch") || ""}
-              {...{ book, now, open, go, cover }}
-            />
+            {space ? (
+              <Workflow
+                space={space}
+                key={query.toString() + pending}
+                {...{ book, now, open, go, cover }}
+                saved={reload}
+              />
+            ) : (
+              <FollowDesk
+                key={query.toString()}
+                focus={focus}
+                line={query.get("line") || ""}
+                batch={query.get("batch") || ""}
+                {...{ book, now, open, go, cover }}
+              />
+            )}
           </div>
         ) : page === "styles" ? (
           styles()

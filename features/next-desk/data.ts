@@ -82,3 +82,21 @@ export async function compareFile(file: File, ship: Batch[], now: string) {
   );
   return reconcile(rows, ship, now);
 }
+import type { projectOrderCommercialState } from "../../server/sales-orders/commercial-projection";
+export async function adopted(
+  id: string,
+  signal: AbortSignal,
+): Promise<ReturnType<typeof projectOrderCommercialState>> {
+  const state = await json(
+    "sales-orders/" + encodeURIComponent(id) + "/commercial-versions",
+    { signal },
+  );
+  if (
+    !["order-commercial-read.v1", "order-commercial-read.v2"].includes(
+      state.contract,
+    ) ||
+    (state.current && state.current.salesOrderId !== id)
+  )
+    throw Error("无法核对订单成交依据");
+  return state;
+}

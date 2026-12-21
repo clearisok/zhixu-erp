@@ -74,6 +74,12 @@
 
 ## Active
 
+### NEXT-FLOW-20261221 · 订单范围与跨模块流转
+
+2026-12-21 · Active · 仅 WeaveOps Next 本机版。
+
+[用户决定及证据](tasks/active/next-flow-20261221.md)。六个工作区共享物理订单范围，正式成交依据独立于默认报价。试算不入账。按成交颜色带入用料须核实版本、确认供料与数量。合并自购合同使用现有本地单据，同一事务校验各行，不跨单抵减。拖动进入原重排预览和确认链。缺少成交或版本不符时不估毛利。正式关账与产值按原客户端读取，保持权限和独立币种。代码证据见 features/next-desk/{workflow,commercial,operations,capacity,timeline}.tsx、flow-model.ts 与 server/cargo/service.ts。
+
 ### NEXT-FOLLOW-20261221 · 订单跟进与全局搜索
 
 2026-12-21 · Active · WeaveOps Next 本地版。

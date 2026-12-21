@@ -1,4 +1,4 @@
-2026-12-21 · [本机版 v4](features/NEXT_DESK.md)在 feat/weaveops-next 的 3196 端口运行。跟单台按到厂、入库和采购异常定位订单，全局搜索可定位单据。仍为独立手工台账。见[本轮验收](tasks/active/next-follow-20261221.md)及[图文手册](../public/manual/index.html)。无真实对接或部署。 代码检查点 0d8afb3e。双击启动新版.command，本机客户端用 scripts/next-local/build.sh 构建。仅在独立数据库进行写入测试。
+2026-12-21 · [本机 v5 六工作区](tasks/active/next-flow-20261221.md)已在隔离库验证，下一步手册、本机切换和版本证据。
 
 2026-12-20 · [报价复核与产品建议](tasks/active/quote-review-20261220.md)已补充款式对比明细、列表与摘要排版、汇率事件历史及品牌选款流程。仅本地验收，不新增迁移。
 

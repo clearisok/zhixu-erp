@@ -1,0 +1,345 @@
+"use client";
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  ArrowUpRight,
+  ChevronRight,
+  Calculator,
+  ClipboardList,
+  ShoppingBag,
+  Factory,
+  Truck,
+  ChartNoAxesCombined,
+  X,
+} from "lucide-react";
+import { useServerSession } from "@/features/server-auth";
+import { followOrders, units, ourl, focusLink, blocked } from "./model";
+import { Heading, Tools, Find, Options, type Context } from "./flow-tools";
+import { stages, stageKeys, spacePath, type Space } from "./flow-model";
+import { Pricing, Money } from "./commercial";
+import { Buy, Logistics } from "./operations";
+import { Capacity, OrderPlan } from "./capacity";
+import { Badge } from "./boards";
+
+const icons = {
+  pricing: Calculator,
+  orders: ClipboardList,
+  buy: ShoppingBag,
+  make: Factory,
+  ship: Truck,
+  money: ChartNoAxesCombined,
+};
+export function Workflow(
+  p: Omit<
+    Context,
+    "items" | "current" | "edit" | "read" | "schedule" | "finance" | "goStage"
+  > & { space: Space },
+) {
+  const query = useSearchParams(),
+    { book, go, space } = p;
+  const { hasPermission: can } = useServerSession();
+  const orders = can("order.view"),
+    read = orders && can("style_progress.read"),
+    edit = read && can("style_progress.edit"),
+    schedule = orders && can("schedule.view"),
+    finance = schedule && can("closing.view");
+  const allowed = {
+    pricing: can("quote.view"),
+    orders,
+    buy: read,
+    make: schedule,
+    ship: read,
+    money: finance,
+  };
+  if (!allowed[space]) return <div role="alert">当前账号无权访问此工作区</div>;
+  const items = followOrders(book, p.now);
+  const id = query.get("focus") || "";
+  const current = items.find((f) => f.order.id === id);
+  const goStage = (s: Space, order = id) => go(spacePath(s, order));
+  const ctx = { ...p, items, current, edit, read, schedule, finance, goStage };
+  return (
+    <div className="v5">
+      <div className="v5-nav">
+        <nav aria-label="订单流程">
+          {stageKeys
+            .filter((k) => allowed[k])
+            .map((k) => {
+              const Icon = icons[k];
+              return (
+                <button
+                  key={k}
+                  aria-current={k === space ? "step" : undefined}
+                  onClick={() => goStage(k)}
+                >
+                  <Icon />
+                  {stages[k]}
+                </button>
+              );
+            })}
+        </nav>
+        {orders && (
+          <select
+            aria-label="工作区订单范围"
+            value={id}
+            onChange={(e) => goStage(space, e.target.value)}
+          >
+            <option value="">全部订单</option>
+            {items.map(({ order: o }) => (
+              <option key={o.id} value={o.id}>
+                {o.styleNo} · {o.salesContractNo || o.orderNo}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {id && !current ? (
+        <div className="v5-none">
+          该订单不存在或不可见{" "}
+          <button className="wn-btn" onClick={() => goStage(space, "")}>
+            查看全部
+          </button>
+        </div>
+      ) : (
+        <>
+          {current && (
+            <div className="v5-context">
+              {p.cover(current.quote)}
+              <b>{current.order.styleNo}</b>
+              <span>
+                {current.order.salesContractNo || current.order.orderNo}
+              </span>
+              <span>{units(current.order.quantity)} 件</span>
+              <span>
+                合同交期 {current.order.contractDeliveryDate || "待核实"}
+              </span>
+              <button onClick={() => go(focusLink(id))}>
+                跟单台 <ArrowUpRight />
+              </button>
+              <button
+                aria-label="取消订单筛选"
+                onClick={() => goStage(space, "")}
+              >
+                <X />
+              </button>
+            </div>
+          )}
+          {space === "pricing" ? (
+            <Pricing {...ctx} quoteId={query.get("quote") || ""} />
+          ) : space === "orders" ? (
+            <Orders {...ctx} />
+          ) : space === "buy" ? (
+            <Buy {...ctx} />
+          ) : space === "make" ? (
+            <Capacity {...ctx} />
+          ) : space === "ship" ? (
+            <Logistics {...ctx} />
+          ) : (
+            <Money {...ctx} />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+export function Orders({
+  items,
+  current,
+  goStage,
+  go,
+  cover,
+  schedule,
+  read,
+  finance,
+  now,
+  book,
+}: Context) {
+  const [search, set] = useState(""),
+    [filter, choose] = useState("进行中");
+  const { hasPermission: can } = useServerSession();
+  const list = items.filter(
+    (f) =>
+      f.index.includes(search.trim().toLowerCase()) &&
+      (filter === "全部" ||
+        (!blocked(f.order) &&
+          (filter === "进行中" ||
+            (filter === "待关联"
+              ? !f.order.businessSource
+              : filter === "待备料"
+                ? f.inbound.length > 0
+                : !!f.attention)))),
+  );
+  const o = current?.order;
+  return (
+    <>
+      <Heading title={current ? "本单履约路径" : "交付清单"}>
+        <button className="wn-btn" onClick={() => go("/order-center")}>
+          订单管理与导入 <ArrowUpRight />
+        </button>
+      </Heading>
+      {current && o ? (
+        <div className="v5-split">
+          <article className="v5-panel">
+            <div className="v5-head">
+              <h2>
+                {o.brandName} · {o.styleNo}
+              </h2>
+              <button className="wn-btn solid" onClick={() => go(ourl(o))}>
+                管理订单 <ArrowUpRight />
+              </button>
+            </div>
+            <div className="v5-steps">
+              {stageKeys
+                .filter(
+                  (k) =>
+                    k !== "orders" &&
+                    (k === "pricing"
+                      ? can("quote.view")
+                      : k === "make"
+                        ? schedule
+                        : k === "money"
+                          ? finance
+                          : read),
+                )
+                .map((k) => {
+                  const text =
+                    k === "pricing"
+                      ? current.quote
+                        ? current.quote.quoteCode
+                        : o.businessSource
+                          ? "核对成交来源"
+                          : "尚未关联，进入订单管理匹配"
+                      : k === "buy"
+                        ? current.lines.length
+                          ? current.purchase.length +
+                            " 行待核或不足 · " +
+                            current.inbound.length +
+                            " 行入库待跟进"
+                          : "尚无需求"
+                        : k === "ship"
+                          ? current.batches.length +
+                            " 个批次 · " +
+                            current.due.length +
+                            " 批待到厂"
+                          : k === "money"
+                            ? "按采用版本核算毛利、核对关账月份"
+                            : "检查生产组、交期与备料";
+                  const Icon = icons[k];
+                  return (
+                    <button
+                      key={k}
+                      onClick={() =>
+                        k === "pricing" && !current.quote
+                          ? go(ourl(o))
+                          : goStage(k)
+                      }
+                    >
+                      <i>
+                        <Icon />
+                      </i>
+                      <b>{stages[k]}</b>
+                      <span>{text}</span>
+                      <ChevronRight />
+                    </button>
+                  );
+                })}
+            </div>
+          </article>
+          <article className="v5-panel">
+            <h2>生产与交货</h2>
+            {schedule ? (
+              <OrderPlan {...{ o, now, book, go }} />
+            ) : (
+              <p>无排单查看权限</p>
+            )}
+          </article>
+        </div>
+      ) : (
+        <article className="v5-panel">
+          <Tools>
+            <Options
+              items={[
+                "进行中",
+                "待关联",
+                ...(read ? ["待备料", "到厂待核"] : []),
+                "全部",
+              ]}
+              value={filter}
+              set={choose}
+            />
+            <Find
+              value={search}
+              set={set}
+              placeholder="款号、合同、物料、供应商"
+            />
+          </Tools>
+          <div className="v5-orders">
+            {list.map((f) => {
+              const o = f.order;
+              return (
+                <button key={o.id} onClick={() => goStage("orders", o.id)}>
+                  {cover(f.quote)}
+                  <span>
+                    <b>{o.styleNo}</b>
+                    <small>{o.salesContractNo || o.orderNo}</small>
+                  </span>
+                  <span>
+                    <b>{units(o.quantity)} 件</b>
+                    <small>{o.brandName}</small>
+                  </span>
+                  <span>
+                    <b>{o.contractDeliveryDate || "待核实"}</b>
+                    <small>合同交期</small>
+                  </span>
+                  {read && (
+                    <div className="v5-track">
+                      {["采购", "入库", "发运", "到厂"].map((s, i) => {
+                        const lines = f.lines.filter(
+                          (l) =>
+                            l.supply !== "厂供" &&
+                            (i !== 0 || l.supply === "自购"),
+                        );
+                        const n = lines.filter((l) =>
+                          i === 0
+                            ? l.purchase_gap !== null && +l.purchase_gap <= 0
+                            : i === 1
+                              ? l.gap !== null && +l.gap <= 0
+                              : i === 2
+                                ? +l.shipped > 0
+                                : Number(l.arrived) > 0,
+                        ).length;
+                        return (
+                          <span key={s}>
+                            <i
+                              data-state={
+                                !n
+                                  ? "empty"
+                                  : n === lines.length
+                                    ? "full"
+                                    : "partial"
+                              }
+                            />
+                            {s} {lines.length ? n + "/" + lines.length : "—"}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <Badge tone={f.rank < 5 ? "yellow" : "indigo"}>
+                    {f.label}
+                  </Badge>
+                  <ChevronRight />
+                </button>
+              );
+            })}
+            {!list.length && <div className="v5-none">没有匹配订单</div>}
+          </div>
+          {read && (
+            <small>
+              按物料行统计。采购、入库显示覆盖需求的行数，发运、到厂显示已有记录的行数。厂供单列。
+            </small>
+          )}
+        </article>
+      )}
+    </>
+  );
+}

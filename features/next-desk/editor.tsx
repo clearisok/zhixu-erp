@@ -14,7 +14,18 @@ import {
 } from "./model";
 import { write } from "./data";
 export type Editor =
-  | { kind: "line" | "ship"; order?: string }
+  | {
+      kind: "line" | "ship";
+      order?: string;
+      suggestion?: {
+        name: string;
+        variant: string;
+        unit: string;
+        demand: string;
+        supplier: string;
+        source: string;
+      };
+    }
   | {
       kind: "inbound" | "demand" | "purchase" | "receive" | "issue";
       line: Line;
@@ -199,28 +210,50 @@ export function EditorDrawer({
           {e.kind === "line" && (
             <>
               <label>
+                {e.suggestion && (
+                  <small>
+                    {e.suggestion.source} ·
+                    仅带入试算值，请核对既有需求与供料方式。
+                  </small>
+                )}
                 正式订单
                 <select name="order" required defaultValue={order}>
                   <option value="">选择订单</option>
-                  {orders.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.styleNo} · {o.salesContractNo || o.orderNo}
-                    </option>
-                  ))}
+                  {orders
+                    .filter((o) => !e.suggestion || o.id === e.order)
+                    .map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.styleNo} · {o.salesContractNo || o.orderNo}
+                      </option>
+                    ))}
                 </select>
               </label>
               <label>
                 物料名称
-                <input name="name" maxLength={180} required />
+                <input
+                  name="name"
+                  defaultValue={e.suggestion?.name}
+                  maxLength={180}
+                  required
+                />
               </label>
               <label>
                 规格与颜色（选填）
-                <input name="variant" maxLength={180} />
+                <input
+                  name="variant"
+                  defaultValue={e.suggestion?.variant}
+                  maxLength={180}
+                />
               </label>
               <div>
                 <label>
                   供料方式
-                  <select name="supply">
+                  <select
+                    name="supply"
+                    defaultValue={e.suggestion ? "" : "自购"}
+                    required
+                  >
+                    {e.suggestion && <option value="">请选择</option>}
                     <option>自购</option>
                     <option>客供</option>
                     <option>厂供</option>
@@ -228,14 +261,25 @@ export function EditorDrawer({
                 </label>
                 <label>
                   供应商
-                  <input name="supplier" required />
+                  <input
+                    name="supplier"
+                    defaultValue={e.suggestion?.supplier}
+                    required
+                  />
                 </label>
               </div>
               <div>
-                <label>需求量{number("demand")}</label>
+                <label>
+                  需求量{number("demand", true, e.suggestion?.demand)}
+                </label>
                 <label>
                   单位
-                  <input name="unit" required placeholder="米、条、枚" />
+                  <input
+                    name="unit"
+                    defaultValue={e.suggestion?.unit}
+                    required
+                    placeholder="米、条、枚"
+                  />
                 </label>
               </div>
               <label>累计入库（选填）{number("inbound", false)}</label>

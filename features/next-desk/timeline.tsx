@@ -1,4 +1,5 @@
 "use client";
+import { moveQueue } from "./flow-model";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/foundation";
@@ -12,12 +13,17 @@ export function Timeline({
   open,
   go,
   blocked,
+  canMove,
+  move,
 }: {
   queue: PlanQueueRead;
   open: (id: string) => void;
   go: (url: string) => void;
   blocked: boolean;
+  canMove: (id: string) => boolean;
+  move: (ids: string[]) => void;
 }) {
+  const [source, drag] = useState(-1);
   const { data, info } = useCargo(),
     today = todayCN();
   const [anchor, set] = useState(""),
@@ -68,6 +74,12 @@ export function Timeline({
           </Button>
         </div>
       </div>
+      {queue.assignments.some((a) => canMove(a.id)) && (
+        <small>
+          拖动带 ⠿
+          的排单调整顺序，或使用下方移位按钮。固定或已有执行记录的排单不能跨越。
+        </small>
+      )}
       <div className="wb-scroll">
         <div className="wb-calendar">
           <div className="wb-week">
@@ -90,6 +102,28 @@ export function Timeline({
                 type="button"
                 key={a.id}
                 className="wb-week"
+                draggable={!blocked && canMove(a.id)}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", a.id);
+                  drag(i);
+                }}
+                onDragEnd={() => drag(-1)}
+                onDragOver={(e) => {
+                  if (source >= 0 && canMove(a.id)) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const ids = moveQueue(
+                    queue.assignments.map((x) => x.id),
+                    source,
+                    i,
+                    queue.assignments.map((x) => !canMove(x.id)),
+                  );
+                  if (ids && !blocked) move(ids);
+                  drag(-1);
+                }}
+                data-drop={source >= 0 && source !== i && canMove(a.id)}
                 aria-pressed={focus === a}
                 onClick={() => {
                   pick(a.id);
@@ -97,6 +131,7 @@ export function Timeline({
                 }}
               >
                 <span>
+                  {canMove(a.id) ? "⠿ " : ""}
                   {i + 1}. {label(a.orderId)}
                   <small>
                     {units(a.plannedQuantity)} 件 ·{" "}

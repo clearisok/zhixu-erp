@@ -9,6 +9,8 @@ import { Drawer } from "./drawer";
 import { ServerUserMenu } from "./server-user-menu";
 import { WeaveOpsBrand } from "./weaveops-brand";
 import { usePermissions } from "@/features/permissions";
+import {spacePath,stageKeys,stages} from "@/features/next-desk/flow-model";
+import {ShoppingBag} from "lucide-react";
 import {Finder} from "@/features/next-desk/finder";
 import { GlobalSearchPalette } from "@/features/global-search";
 import { useServerSession } from "@/features/server-auth";
@@ -98,6 +100,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
   if (freshServer) identityMode = "server";
   const router = useProtectedRouter();
   const pathname = usePathname();
+  const nextParams=useSearchParams();
   const serverSession = useServerSession();
   const navigationControls = useServerNavigationControls();
   const [isNavigating, startNavigation] = useTransition();
@@ -198,7 +201,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
     navigateRequest(target);
   };
   const next = freshServer && nextDeskEnabled();
-  const nav = [
+  const originalNav = [
     ...(next ? [{label:"跟单台",symbol:<LayoutDashboard/>,href:"/workbench",active:pathname==="/workbench"},{label:"款式档案",symbol:<Shirt/>,href:"/styles",active:pathname==="/styles"}] : []),
     { label: "经营工作台", symbol: "⌂", href: "/", active: pathname === "/" },
     { label: "报价中心", symbol: next ? <Calculator/> : "¥", href: "/quote-center", active: pathname.startsWith("/quote-center") },
@@ -210,6 +213,17 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
     || route.href === "/production-scheduling" && isEnabledServerRoute(route.href) && serverSession.hasPermission("order.view") && serverSession.hasPermission("schedule.view")
     || route.href === "/closing-center" && isEnabledServerRoute(route.href) && serverSession.hasPermission("closing.view") && serverSession.hasPermission("order.view") && serverSession.hasPermission("schedule.view"));
 
+  const activeSpace=pathname==="/workbench"?nextParams.get("space"):null
+  const nav=next?[
+    {label:"跟单台",symbol:<LayoutDashboard/>,href:"/workbench",active:pathname==="/workbench"&&!activeSpace},
+    ...stageKeys.flatMap(k=>{
+      const target={pricing:"/quote-center",orders:"/order-center",buy:"/materials",make:"/production-scheduling",ship:"/transit",money:"/closing-center"}[k]
+      const original=originalNav.find(x=>x.href===target)
+      if(!original||k==="pricing"&&!serverSession.hasPermission("quote.view")||k==="orders"&&!serverSession.hasPermission("order.view"))return []
+      return [{label:stages[k],symbol:k==="buy"?<ShoppingBag/>:original.symbol,href:spacePath(k,activeSpace?nextParams.get("focus")||"":"") ,active:k===activeSpace||k!=="buy"&&k!=="ship"&&original.active}]
+    }),
+    ...originalNav.filter(x=>["/styles","/materials","/transit"].includes(x.href))
+  ]:originalNav
   const basicMenuItems = <>
     {visibleBasicRoutes.map((item) => <button key={item.href} type="button" role="menuitem" className={pathname === item.href ? "active" : ""} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}>{item.label}</button>)}
   </>;
