@@ -201,8 +201,19 @@ test('unknown quantities and explicit zeros remain distinct in summary/detail', 
 });
 
 test('dedup and color/spec child variants reuse the existing pipeline without factory demands in metrics', () => {
-  const view = projectMaterialProgress(syntheticOrder, createSyntheticMaterialSource());
-  assert.equal(view.factoryExcluded, 1); assert.equal(view.duplicateSourceRows, 1); assert.equal(view.duplicateEvents, 1);
+  const pages = createSyntheticMaterialSource();
+  const view = projectMaterialProgress(syntheticOrder, pages);
+  assert.equal(view.factoryExcluded, 1);
+  assert.equal(view.duplicateSourceRows, 1);
+  // v2 retains both the repeated source row and a different row for the same PO.
+  assert.equal(view.duplicateEvents, 2);
+  const unique = new Map(pages[0].rows.map(row => [row.sourceRowIdentity, row]));
+  const withoutRepeatedRow = projectMaterialProgress(syntheticOrder, [
+    { ...pages[0], rows: [...unique.values()], total: unique.size },
+  ]);
+  assert.equal(withoutRepeatedRow.duplicateSourceRows, 0);
+  assert.equal(withoutRepeatedRow.duplicateEvents, 1);
+  assert.deepEqual(view.summary, withoutRepeatedRow.summary);
   const cotton = view.groups.find(group => group.name === '合成棉布'); assert.equal(cotton.rows.length, 3);
   assert.equal(new Set(cotton.rows.map(row => row.demand.specification)).size, 2);
   assert.equal(new Set(cotton.rows.map(row => row.demand.materialColor)).size, 2);

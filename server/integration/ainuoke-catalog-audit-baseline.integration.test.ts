@@ -9,7 +9,7 @@ import {runMigrations} from '../db/migration-runner.js';
 import {synchronizePermissionCatalog} from '../auth/permissions.js';
 import {bootstrapAdmin} from '../auth/bootstrap.js';
 import {loadExistingBootstrapActor} from '../sales-orders/bootstrap-runner.js';
-import {selectedConfig,selectedContracts,selectedWorkerFixture} from './selected-source-fixture.js';
+import {selectedConfig,selectedContracts,selectedWorkerFixture,reliableWorkerFixture} from './selected-source-fixture.js';
 import {validateSelectedSourceOnce} from '../ainuoke-source/selected-source-once.js';
 import {accountFingerprint} from '../ainuoke-source/collector.js';
 import {captureCatalogOnce} from '../ainuoke-source/catalog-capture.js';
@@ -32,7 +32,7 @@ test('first ledger compares packed legacy catalogue and reconciles only proven m
   assert.equal((await pool.query('SELECT count(*)::int n FROM ainuoke_sync_audit_batches')).rows[0].n,0);
   const batchId=randomUUID();
   await t.test('packed baseline counts only new and changed source identities',async()=>{
-   await captureCatalogOnce(pool,actor,selectedConfig,batchId,async()=>selectedWorkerFixture('catalog-discovery',"if report == 6086103: mutate_rows(payload, lambda rows: rows[0].update(hsid=200))",[],4));
+   await captureCatalogOnce(pool,actor,selectedConfig,batchId,async()=>reliableWorkerFixture('catalog-discovery',"if report == 6086103: mutate_rows(payload, lambda rows: rows[0].update(hsid=200))",[],4));
    const row=(await pool.query("SELECT * FROM ainuoke_sync_audit_tables WHERE batch_id=$1 AND report_id='6086103'",[batchId])).rows[0];
    assert.deepEqual([row.inserted_count,row.updated_count,row.unchanged_count],[1,1,2]);assert.equal(row.status,'success');assert.ok(row.write_completed_at);
   });

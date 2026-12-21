@@ -12,6 +12,7 @@ import {
   runMigrations,
   verifyMigrationsCurrent,
 } from "../db/migration-runner.js";
+import { freezeExistingPublicRows } from "./legacy-row-snapshot-fixture.js";
 import { CURRENT_MIGRATION_FILES } from "./current-migration-ledger-fixture.js";
 import { initializeServer } from "../startup.js";
 import { startDisposablePostgres } from "./postgres-container.js";
@@ -51,11 +52,19 @@ test("server migration activation safety uses only a disposable PG16 container",
           await pool.query("INSERT INTO quote_master_trims(id,name,normalized_name,unit) VALUES ('sample','Trim','trim','m')");
         }
         if (label === "quote") {
+          await pool.query(await readFile(resolve("scripts/next-local/cargo.sql"), "utf8"));
+          await pool.query(`INSERT INTO wo_cargo_shipments(id,invoice,mode,departed,note)
+            VALUES(gen_random_uuid(),'SYN-001','sea','2026-12-01','fixture')`);
           await pool.query("UPDATE quote_master_trims SET default_usage=1.125 WHERE id='sample'");
           await pool.query("INSERT INTO app_users(username,password_hash,display_name) VALUES ('fixture','unused','Fixture')");
           await pool.query(`INSERT INTO quote_fx_events(id,actor_id,new_rate,plan,result)
             SELECT gen_random_uuid(),id,6.5,'{}','{"sample":true}' FROM app_users WHERE username='fixture'`);
         }
+        const tables = await pool.query<{ tablename: string }>(
+          "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> 'schema_migrations' ORDER BY tablename",
+        );
+        const snapshot = await freezeExistingPublicRows(pool, tables.rows.map(row => row.tablename));
+        const originalRows = await snapshot();
         const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
         const before = files.length ? await ledger() : [];
         const pending = CURRENT_MIGRATION_FILES.slice(files.length);
@@ -68,6 +77,7 @@ test("server migration activation safety uses only a disposable PG16 container",
         assert.deepEqual((await runMigrations(pool, directory)).applied, []);
         assert.deepEqual(await ledger(), after);
         await verifyMigrationsCurrent(pool, directory);
+        assert.deepEqual(await snapshot(), originalRows);
         await pool.query("SELECT quarantined_job_id FROM ainuoke_contract_sync_state LIMIT 0");
         await pool.query("SELECT attempt_id FROM ainuoke_capture_protocol_evidence LIMIT 0");
         await pool.query("SELECT job_id FROM ainuoke_sync_failure_evidence LIMIT 0");
