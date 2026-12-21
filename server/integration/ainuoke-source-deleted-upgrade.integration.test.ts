@@ -32,7 +32,7 @@ for(const sameScope of [false,true])test('0059→current preserves invisible row
   assert.ok(selected.result==='complete'&&selected.mode==='selected-bindings');
   await bindOrders(pool,actor,{sourceKey:selectedConfig.sourceKey,accountFingerprint:fingerprint,selected:selectedContracts,expectedPreview:selected.preview.reviewHash,collect:async()=>selected.bundle});
   const publish=async(mutation:string)=>{
-   const request={mode:'catalog-discovery' as const,contracts:[]};
+   const request:{mode:'catalog-discovery';contracts:[]}={mode:'catalog-discovery',contracts:[]};
    const captured=sameScope
     ? (await validateCatalogDiagnostic(reliableWorkerFixture('catalog-discovery',mutation,[]),selectedConfig,request,Date.now())).capture
     : await validateSelectedSourceOnce(selectedWorkerFixture('catalog-discovery',mutation,[]),selectedConfig,request);

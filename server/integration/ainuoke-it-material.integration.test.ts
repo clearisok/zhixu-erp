@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {startCatalogFixture} from './ainuoke-catalog-fixture.js';
-import {selectedConfig} from './selected-source-fixture.js';
+import {selectedConfig,reliableWorkerFixture} from './selected-source-fixture.js';
 import {validateSelectedSourceOnce} from '../ainuoke-source/selected-source-once.js';
 import {requestContractSync,readSyncRequest} from '../ainuoke-source/sync-queue.js';
 import {runSyncTick} from '../ainuoke-source/sync-worker.js';
@@ -21,12 +21,18 @@ test('actual SDK IT capture validates in Node; legacy config cannot silently swi
 test('IT detail survives atomic publication, catalog and formal-order HTTP reads',{timeout:180000},async()=>{
   const f=await startCatalogFixture();
   try{
+    // Finish the initial three synthetic contracts before requesting just one.
+    await f.tick();
     const before=(await f.pool.query('SELECT id::text,order_no FROM sales_orders ORDER BY id')).rows;
     const request={sourceKey:f.sourceKey,sourceId:'1',requestId:randomUUID()};
     await requestContractSync(f.pool,f.actor,request);
     let captures=0;
     const result=await runSyncTick(f.pool,f.actor,{...selectedConfig,materialReport:'6087051'},
-      {automatic:false,collect:async(_config,r)=>{assert.deepEqual(r,{mode:'catalog-contracts',contracts:['SYN-SALES-1']});captures++;return capture();}});
+      {automatic:false,collect:async(_config,r)=>{
+        assert.deepEqual(r,{mode:'catalog-contracts',contracts:['SYN-SALES-1']});captures++;
+        return reliableWorkerFixture('catalog-contracts','from test_it_material import mutate_it; mutate_it(report,page,payload)',
+          ['SYN-SALES-1'],3,'6087051');
+      }});
     assert.equal(result.status,'processed');assert.equal(captures,1);
     const saved=(await f.pool.query("SELECT result FROM ainuoke_sync_jobs WHERE source_id='1' AND status='complete' ORDER BY finished_at DESC LIMIT 1")).rows[0];
     assert.equal(saved.result.materialRows,3); // Unit lookup rows are not material demand rows.
