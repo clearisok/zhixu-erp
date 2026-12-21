@@ -1,5 +1,5 @@
-# 第六阶段 · 2026-12-21
+# 第七阶段 · 2026-12-21
 
-main **ab855176ee8721ed7e3e049a69850866b9be9269** · fix/phase6-next-loading-and-fx-scope · [#199 验证和复跑](tasks/active/phase6-next-fx-20261221.md) · [上一恢复点](tasks/completed/2026-12-21-before-phase6)。
+main **ab855176ee8721ed7e3e049a69850866b9be9269** · chore/phase7-prelaunch-acceptance · [#200 验收记录](tasks/active/phase7-prelaunch-20261221.md) · [前一恢复点](tasks/completed/2026-12-21-before-phase7)。
 
-应用检查点 98eb861b。已验证工作区末页中断及局部重试、排单三种状态与 D206 同一来源修订版本的按方案调价。仅隔离工程通过，待业务人员验收。缺 pwsh、gh，未交付远端。原 Next 入口及全部数据保留，旧同步 0068 仍须停查。无部署或恢复自动同步授权。
+来源生命周期 11 项通过，旧目录 50 条与新 500 条不能跨范围确认消失，存在阻断目录发布的场景。旧同步 0068 停查。接续双版本离线恢复、业务证据和权限交叉核验。未授权部署、操作现有库或恢复同步。缺 pwsh、gh，代码交付仅本地。
