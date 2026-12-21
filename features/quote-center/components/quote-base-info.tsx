@@ -3,9 +3,25 @@
 import {CalendarDays,Shirt} from "lucide-react";
 import { Card, FormItem, NullableDateField, NullableNumberInput, SearchableSelect } from "@/components/foundation";
 import Image from "next/image";
+import { useState } from "react";
 import {nextDeskEnabled} from "../authority/quote-authority";
 import { nullableTotalPriceVersionQuantity } from "../model/quote-calculations";
 import type { QuoteRevision, SelectOption } from "../model/quote-view-model";
+
+// A private object URL already points at the authorized original. Responsive
+// image candidates can round a one-pixel source down to zero intrinsic pixels.
+function OriginalStyleImage({ url, name }: { url: string; name: string }) {
+  const [notice, setNotice] = useState("");
+  if (notice) return <div><strong>{notice}</strong></div>;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt={name || "款式图"} width={440} height={550}
+      onLoad={({ currentTarget: img }) => {
+        if (img.naturalWidth === 1 && img.naturalHeight === 1) setNotice("原图仅 1 × 1 像素");
+      }}
+      onError={() => setNotice("款式图预览失败，请核对原附件")} />
+  );
+}
 
 type QuoteBaseInfoProps = {
   revision: QuoteRevision;
@@ -54,7 +70,8 @@ export function QuoteBaseInfo({ revision, brandOptions, salespersonOptions, onBr
       onClick={event => { if (styleImage) onStyleImagePreview(); else event.currentTarget.focus(); }}
       disabled={!styleImage && !canPaste}
       aria-label={styleImage ? `预览款式图 ${styleImage.name}` : canPaste ? "粘贴款式图" : "暂无款式图"}>
-      {styleImage ? <Image src={styleImage.url} alt={styleImage.name || "款式图"} width={440} height={550} unoptimized />
+      {styleImage && nextDeskEnabled() && styleImage.url.startsWith("blob:") ? <OriginalStyleImage key={styleImage.url} {...styleImage} />
+        : styleImage ? <Image src={styleImage.url} alt={styleImage.name || "款式图"} width={440} height={550} unoptimized />
         : <div><b>◇</b><strong>暂无款式图</strong><small>{canPaste ? "点击后按 Ctrl / ⌘ + V 粘贴" : "上传第一张图片后自动设为款式图"}</small></div>}
     </button>
     {canPaste && styleImage && <button type="button" className="qc-style-paste-target"

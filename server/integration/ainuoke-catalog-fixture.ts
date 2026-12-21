@@ -51,11 +51,11 @@ export async function startCatalogFixture(staticDirectory=resolve('dist/client')
   let captures=0,failNext=false;
   const tick=()=>runSyncTick(pool,actor,selectedConfig,{automatic:false,collect:async(_c,r)=>{
    captures++;if(r.mode!=='catalog-contracts')throw Error('unexpected source scope');
-   const raw=workerFixture('catalog-contracts','',r.contracts);
-   if(failNext){failNext=false;return {schemaVersion:'ainuoke-request-diagnostics.v1',capture:{...(raw as Record<string,unknown>),result:'failed',bundle:null,code:'source_unavailable',metrics:{logins:1,reportRequests:1,httpAttempts:2,networkRetries:0,authRenewals:0}},requests:[
-    {kind:'login',reportId:null,page:null,elapsedMs:10,outcome:'complete',httpStatus:null},
-    {kind:'report',reportId:6087105,page:1,elapsedMs:45015,outcome:'timeout',httpStatus:null}]};}
-   return raw;
+   // Inject only into the synthetic report transport. The current reader
+   // must generate its own bound envelope, counters and timeout evidence.
+   const mutation=failNext?'if report: from ainuoke_bridge.server_source import transport_failure; raise transport_failure(TimeoutError())':'';
+   failNext=false;
+   return workerFixture('catalog-contracts',mutation,r.contracts);
   }});
   await tick();
   let materialOffset=0;

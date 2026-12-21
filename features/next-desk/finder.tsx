@@ -6,6 +6,8 @@ import { load } from "./data";
 import { focusLink, qurl, type Workbook } from "./model";
 import { Search, CornerDownLeft } from "lucide-react";
 import { Kbd } from "./board/kbd";
+import { useGpsSearch } from "./gps-client";
+import { lineTitle } from "./gps-model";
 type Entry = { label: string; href: string };
 type Hit = { kind: string; title: string; detail: string; path: string };
 function results(book: Workbook | undefined, nav: Entry[], text: string) {
@@ -164,7 +166,20 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
       clearTimeout(timer);
     };
   }, [order, quote]);
+  const gps = useGpsSearch(
+    !!book?.edition?.gpsAt && order && can("style_progress.read"),
+    value,
+  );
   const rows = results(book, nav, value);
+  for (const d of gps.data?.rows ?? [])
+    rows.push({
+      kind: "GPS",
+      title: lineTitle(d),
+      detail: [d.contract, d.style, d.supplier].filter(Boolean).join(" · "),
+      path:
+        "/materials?" +
+        new URLSearchParams({ order: d.orderId, gpsItem: d.id }),
+    });
   useEffect(() => {
     document
       .getElementById("wf-hit-" + index)
@@ -229,6 +244,16 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
         <p role="alert">{error}</p>
       ) : !book ? (
         <p>正在读取单据…</p>
+      ) : gps.pending ? (
+        <p role="status">查询 Cargo-GPS…</p>
+      ) : gps.error ? (
+        <p role="alert">
+          {gps.error} <button onClick={gps.retry}>重试</button>
+        </p>
+      ) : gps.data && gps.data.total > gps.data.rows.length ? (
+        <p>
+          GPS 匹配 {gps.data.total} 行，显示前 {gps.data.rows.length} 行
+        </p>
       ) : !rows.length ? (
         <p>未找到对应记录</p>
       ) : null}

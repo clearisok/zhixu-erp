@@ -28,6 +28,9 @@ import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authori
 
 import { StatusDot } from "./board/status-dot";
 import { Workflow } from "./workflow";
+import { GpsProvider, GpsSource } from "./gps-client";
+import { GpsPanel } from "./gps";
+import { stamp } from "./gps-model";
 import { stageKeys, stages } from "./flow-model";
 import { FollowDesk } from "./follow";
 import {
@@ -185,6 +188,20 @@ function SessionDesk({ page }: { page: Page }) {
     read = can("style_progress.read") && canOrder;
   const query = useSearchParams();
   const scope = query.get("order") || "";
+  const gpsItem = query.get("gpsItem") || "";
+  const sourceKey = query.toString();
+  const [selection, change] = useState<{ key: string; gps: boolean }>();
+  const source = selection?.key === sourceKey ? selection.gps : undefined;
+  const setSource = (gps: boolean) => change({ key: sourceKey, gps });
+  const hasGps = !!(book?.edition?.gpsAt && read);
+  const ledger = page === "materials" || page === "transit";
+  const showGps =
+    hasGps &&
+    ledger &&
+    (source ??
+      (query.get("source") !== "manual" &&
+        !query.has("filter") &&
+        !query.has("q")));
   const [search, find] = useState(query.get("q") || ""),
     [view, choose] = useState("明细"),
     [filter, setFilter] = useState(query.get("filter") || "全部"),
@@ -285,17 +302,24 @@ function SessionDesk({ page }: { page: Page }) {
   );
   const top = (
     <div className="wn-tools">
+      {book?.edition && (
+        <small className="wg-edition" title="独立副本，未连接自动同步">
+          本机版 · {stamp(book.edition.weaveopsAt)}
+        </small>
+      )}
       <button className="wn-btn" aria-label="刷新记录" onClick={() => reload()}>
         <RefreshCw />
       </button>
       {!space && (page === "workbench" || page === "styles") && canQuote && (
         <DirectQuoteCreateButton />
       )}
-      {edit &&
+      {!showGps &&
+        edit &&
         read &&
         page === "materials" &&
         action("新增需求", () => open({ kind: "line", order: scope }))}
-      {edit &&
+      {!showGps &&
+        edit &&
         read &&
         page === "transit" &&
         action("新建出运批次", () => open({ kind: "ship", order: scope }))}
@@ -679,157 +703,194 @@ function SessionDesk({ page }: { page: Page }) {
   }
   return (
     <AppShell title={title} headerActions={top}>
-      <div className={page === "workbench" ? "wn wf-wrap" : "wn"}>
-        {page !== "workbench" && (
-          <div className="wn-heading">
-            <h1>{title}</h1>
-            <div className="wn-tools">
-              <div className="wn-search">
-                <Search />
-                <input
-                  aria-label="搜索"
-                  ref={input}
-                  placeholder={
-                    page === "styles"
-                      ? "款号、品牌、报价编号"
-                      : page === "transit"
-                        ? "发票号、物料、款号"
-                        : page === "materials"
-                          ? "款号、物料、单号、供应商"
-                          : "搜索款号、订单、物料…"
-                  }
-                  value={search}
-                  type="search"
-                  onChange={(e) => find(e.target.value)}
-                />
-              </div>
+      <GpsProvider
+        key={pending}
+        edition={
+          hasGps &&
+          page !== "styles" &&
+          space !== "pricing" &&
+          space !== "money"
+            ? book.edition
+            : undefined
+        }
+      >
+        <div className={page === "workbench" ? "wn wf-wrap" : "wn"}>
+          {page !== "workbench" && (
+            <div className="wn-heading">
+              <h1>{title}</h1>
+              {!showGps && (
+                <div className="wn-tools">
+                  <div className="wn-search">
+                    <Search />
+                    <input
+                      aria-label="搜索"
+                      ref={input}
+                      placeholder={
+                        page === "styles"
+                          ? "款号、品牌、报价编号"
+                          : page === "transit"
+                            ? "发票号、物料、款号"
+                            : page === "materials"
+                              ? "款号、物料、单号、供应商"
+                              : "搜索款号、订单、物料…"
+                      }
+                      value={search}
+                      type="search"
+                      onChange={(e) => find(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        )}
-        {scope && (
-          <div className="wn-notice">
-            当前订单　{openOrder(scope)}
-            <button onClick={() => go("/" + page)}>查看全部</button>
-          </div>
-        )}
-        {notice && (
-          <div className="wn-notice" role="status">
-            <Check />
-            {notice}
-            <button onClick={() => setNotice("")}>关闭</button>
-          </div>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {partial && !updating && (
-          <div className="wn-notice" role={retryPages ? "alert" : "status"}>
-            {retryPages ? (
-              <>
-                {"其余" + remaining + "读取失败"}
-                <button onClick={retryPages}>重试</button>
-              </>
-            ) : (
-              "正在读取其余" + remaining + "…"
-            )}
-          </div>
-        )}
-        {(page === "materials" || page === "transit") && !read ? (
-          "无权查看物料跟进"
-        ) : page === "workbench" ? (
-          <div inert={updating} aria-busy={updating}>
-            {space ? (
-              <Workflow
-                space={space}
-                key={query.toString() + pending}
-                {...{ book, now, open, go, cover }}
-                saved={reload}
-              />
-            ) : (
-              <FollowDesk
-                key={query.toString()}
-                focus={focus}
-                line={query.get("line") || ""}
-                batch={query.get("batch") || ""}
-                {...{ book, now, open, go, cover }}
-              />
-            )}
-          </div>
-        ) : page === "styles" ? (
-          styles()
-        ) : page === "materials" ? (
-          materials()
-        ) : (
-          transit()
-        )}
-        {editor && (
-          <EditorDrawer
-            editor={editor}
-            close={() => open(null)}
-            book={book}
-            saved={() => reload("已保存，记录已更新")}
-          />
-        )}
-        {selected && (
-          <Drawer
-            open
-            className="wn-drawer"
-            title={selected.summary.quoteStyleNo || selected.quoteCode}
-            description={selected.summary.styleName}
-            onClose={() => select(null)}
-          >
-            <div className="wn-style">
-              {cover(selected)}
-              <h3>
-                {selected.summary.brandName}　{status(selected)}
-              </h3>
-              <p>
-                {selected.quoteCode} · {selected.summary.revisionLabel} ·{" "}
-                {selected.summary.quoteDate}
-              </p>
-              {selected.plans?.map((p) => (
-                <p key={p.name}>
-                  {p.name}　目标价 {p.target === null ? "未填" : "¥" + p.target}
+          )}
+          {hasGps && ledger && (
+            <GpsSource orderId={scope} active={showGps} choose={setSource} />
+          )}
+          {scope && (
+            <div className="wn-notice">
+              当前订单　{openOrder(scope)}
+              <button
+                onClick={() =>
+                  go("/" + page + (hasGps && !showGps ? "?source=manual" : ""))
+                }
+              >
+                查看全部
+              </button>
+            </div>
+          )}
+          {notice && (
+            <div className="wn-notice" role="status">
+              <Check />
+              {notice}
+              <button onClick={() => setNotice("")}>关闭</button>
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {partial && !updating && (
+            <div className="wn-notice" role={retryPages ? "alert" : "status"}>
+              {retryPages ? (
+                <>
+                  {"其余" + remaining + "读取失败"}
+                  <button onClick={retryPages}>重试</button>
+                </>
+              ) : (
+                "正在读取其余" + remaining + "…"
+              )}
+            </div>
+          )}
+          {(page === "materials" || page === "transit") && !read ? (
+            "无权查看物料跟进"
+          ) : showGps && (page === "materials" || page === "transit") ? (
+            <GpsPanel
+              kind={page}
+              key={scope + page + gpsItem}
+              orderId={scope}
+              go={go}
+              initialItem={gpsItem}
+              clearItem={() => {
+                const remaining = new URLSearchParams(sourceKey);
+                remaining.delete("gpsItem");
+                router.replace("/" + page + "?" + remaining);
+              }}
+            />
+          ) : page === "workbench" ? (
+            <div inert={updating} aria-busy={updating}>
+              {space ? (
+                <Workflow
+                  space={space}
+                  key={query.toString() + pending}
+                  {...{ book, now, open, go, cover }}
+                  saved={reload}
+                />
+              ) : (
+                <FollowDesk
+                  key={query.toString()}
+                  focus={focus}
+                  line={query.get("line") || ""}
+                  batch={query.get("batch") || ""}
+                  {...{ book, now, open, go, cover }}
+                />
+              )}
+            </div>
+          ) : page === "styles" ? (
+            styles()
+          ) : page === "materials" ? (
+            materials()
+          ) : (
+            transit()
+          )}
+          {editor && (
+            <EditorDrawer
+              editor={editor}
+              close={() => open(null)}
+              book={book}
+              saved={() => reload("已保存，记录已更新")}
+            />
+          )}
+          {selected && (
+            <Drawer
+              open
+              className="wn-drawer"
+              title={selected.summary.quoteStyleNo || selected.quoteCode}
+              description={selected.summary.styleName}
+              onClose={() => select(null)}
+            >
+              <div className="wn-style">
+                {cover(selected)}
+                <h3>
+                  {selected.summary.brandName}　{status(selected)}
+                </h3>
+                <p>
+                  {selected.quoteCode} · {selected.summary.revisionLabel} ·{" "}
+                  {selected.summary.quoteDate}
+                </p>
+                {selected.plans?.map((p) => (
+                  <p key={p.name}>
+                    {p.name}　目标价{" "}
+                    {p.target === null ? "未填" : "¥" + p.target}
+                  </p>
+                ))}
+                <button
+                  className="wn-btn solid"
+                  onClick={() => go(qurl(selected))}
+                >
+                  打开报价与历史版本 <ArrowRight />
+                </button>
+                <h3>实际采用的订单</h3>
+                {canOrder
+                  ? links.some((l) => l.quoteId === selected.id)
+                    ? links
+                        .filter((l) => l.quoteId === selected.id)
+                        .map((l) => (
+                          <p key={l.orderId}>
+                            {openOrder(l.orderId)}　
+                            {l.revisionId === selected.defaultRevisionId
+                              ? "采用当前版本"
+                              : "采用其他版本"}
+                          </p>
+                        ))
+                    : "尚无关联订单"
+                  : "无权查看"}
+              </div>
+            </Drawer>
+          )}
+          {comparison && (
+            <Drawer
+              open
+              className="wn-drawer"
+              title="Cargo-GPS 核对结果"
+              description="仅核对本次文件与本地批次的汇总字段，不更新到厂明细。"
+              onClose={() => compare(null)}
+            >
+              {comparison.map((r, i) => (
+                <p key={i}>
+                  <strong>{r.invoice}</strong>　{r.status}
                 </p>
               ))}
-              <button
-                className="wn-btn solid"
-                onClick={() => go(qurl(selected))}
-              >
-                打开报价与历史版本 <ArrowRight />
-              </button>
-              <h3>实际采用的订单</h3>
-              {canOrder
-                ? links.some((l) => l.quoteId === selected.id)
-                  ? links
-                      .filter((l) => l.quoteId === selected.id)
-                      .map((l) => (
-                        <p key={l.orderId}>
-                          {openOrder(l.orderId)}　
-                          {l.revisionId === selected.defaultRevisionId
-                            ? "采用当前版本"
-                            : "采用其他版本"}
-                        </p>
-                      ))
-                  : "尚无关联订单"
-                : "无权查看"}
-            </div>
-          </Drawer>
-        )}
-        {comparison && (
-          <Drawer
-            open
-            className="wn-drawer"
-            title="Cargo-GPS 核对结果"
-            description="仅核对本次文件与本地批次的汇总字段，不更新到厂明细。"
-            onClose={() => compare(null)}
-          >
-            {comparison.map((r, i) => (
-              <p key={i}>
-                <strong>{r.invoice}</strong>　{r.status}
-              </p>
-            ))}
-          </Drawer>
-        )}
-      </div>
+            </Drawer>
+          )}
+        </div>
+      </GpsProvider>
     </AppShell>
   );
 }

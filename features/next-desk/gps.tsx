@@ -1,0 +1,554 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { ArrowUpRight, FileDown } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import type {
+  GpsOverview,
+  GpsOrderSummary,
+  GpsFilter,
+  GpsMaterials,
+  GpsDetail,
+  GpsSchedule,
+} from "../../server/cargo/gps-view";
+import { useServerSession } from "@/features/server-auth";
+import { columns, focusLink, units } from "./model";
+import { exportRows } from "./data";
+import { Badge } from "./boards";
+import { GpsDrawer, type PickGps } from "./gps-details";
+import {
+  amount,
+  filters,
+  lineTitle,
+  materialState,
+  mode,
+  pendingReason,
+  range,
+  shipmentTitle,
+  shipmentFields,
+  shipmentMatches,
+} from "./gps-model";
+import {
+  GpsPending,
+  GpsPager,
+  GpsMissing,
+  GpsSource,
+  GpsTable,
+  useGps,
+  useGpsQuery,
+  type GpsKind,
+  type GpsNav,
+} from "./gps-client";
+
+type ViewProps = GpsNav & {
+  pick: (p: PickGps) => void;
+  overview: GpsOverview;
+  index: Map<string, GpsOrderSummary>;
+  order?: GpsOrderSummary;
+};
+const size = 25;
+const scope = (id: string) => (id ? "?orderId=" + encodeURIComponent(id) : "");
+function SearchBox({
+  value,
+  placeholder,
+  set,
+}: {
+  value: string;
+  placeholder: string;
+  set: (q: string) => void;
+}) {
+  return (
+    <input
+      type="search"
+      className="wg-input"
+      aria-label={placeholder}
+      placeholder={placeholder}
+      value={value}
+      maxLength={160}
+      onChange={(e) => set(e.target.value)}
+    />
+  );
+}
+function OrderLink({
+  id,
+  go,
+  index,
+}: { id: string } & Pick<ViewProps, "index" | "go">) {
+  const row = index.get(id);
+  return row ? (
+    <button className="wn-link" onClick={() => go(focusLink(id))}>
+      {row.contract}
+      <ArrowUpRight />
+    </button>
+  ) : (
+    "合同待核"
+  );
+}
+function Materials({ orderId, order, index, overview, go, pick }: ViewProps) {
+  const [filter, choose] = useState<GpsFilter>("all");
+  const [q, find] = useState("");
+  const [start, page] = useState(0);
+  const params = new URLSearchParams({
+    q,
+    filter,
+    offset: String(start),
+    limit: String(size),
+  });
+  if (orderId) params.set("orderId", orderId);
+  const req = useGpsQuery<GpsMaterials>("/materials?" + params, q ? 180 : 0);
+  const data = req.data;
+  const scope = order ? [order] : overview.orders;
+  const counts = [
+    ["all", "物料", scope.reduce((n, o) => n + o.items, 0)],
+    ["chase", "自购待催", scope.reduce((n, o) => n + o.chase, 0)],
+    ["check", "待核对", scope.reduce((n, o) => n + o.needsCheck, 0)],
+  ] as const;
+  const set = (f: GpsFilter) => {
+    page(0);
+    choose(f);
+  };
+  return (
+    <>
+      {!order && (
+        <div className="wg-metrics" role="group" aria-label="物料关注项">
+          {counts.map(([k, label, n]) => (
+            <button key={k} aria-pressed={filter === k} onClick={() => set(k)}>
+              {label} <b>{units(n)}</b>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="wg-row">
+        <select
+          aria-label="筛选来源物料"
+          value={filter}
+          onChange={(e) => set(e.target.value as GpsFilter)}
+        >
+          {Object.entries(filters).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <SearchBox
+          value={q}
+          set={(v) => {
+            page(0);
+            find(v);
+          }}
+          placeholder="合同、款号、物料、供应商、单号"
+        />
+        {data && <small aria-live="polite">共 {units(data.total)} 行</small>}
+      </div>
+      {!data ? (
+        <GpsPending {...req} />
+      ) : (
+        <>
+          <GpsTable
+            label="Cargo-GPS 物料"
+            columns={[
+              ...(order ? [] : ["合同 / 款号"]),
+              "物料 / 规格",
+              "供料 / 供应商",
+              "需求",
+              "采购",
+              "入库",
+              "出库",
+              "已出运",
+              "进度",
+            ]}
+            rows={data.rows.map((d) => {
+              const state = materialState(d);
+              const note = pendingReason(d);
+              return {
+                id: d.id,
+                cells: [
+                  ...(order
+                    ? []
+                    : [
+                        <div key="o">
+                          <OrderLink id={d.orderId} {...{ go, index }} />
+                          <small>{d.style}</small>
+                        </div>,
+                      ]),
+                  <div key="i">
+                    <button
+                      className="wn-link"
+                      onClick={() =>
+                        pick({ type: "item", id: d.id, orderId: d.orderId })
+                      }
+                    >
+                      {lineTitle(d)}
+                    </button>
+                    <small>
+                      {[order && order.tracks > 1 && d.style, d.kind, note]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  </div>,
+                  <div key="s">
+                    {d.supply || "待核"}
+                    <small>{d.supplier || "—"}</small>
+                  </div>,
+                  amount(d.need) +
+                    " " +
+                    (d.unitConflict ? "单位冲突" : d.unit || "单位待核"),
+                  amount(d.purchase),
+                  amount(d.inbound),
+                  amount(d.outbound),
+                  amount(d.sent),
+                  <div key="r">
+                    <Badge
+                      tone={
+                        d.excluded
+                          ? "indigo"
+                          : d.needsCheck || d.chase
+                            ? "yellow"
+                            : d.stocked || d.dispatched
+                              ? "green"
+                              : "indigo"
+                      }
+                    >
+                      {state}
+                    </Badge>
+                    {!!d.lines && (
+                      <small>
+                        到厂记录 {d.confirmed}/{d.lines}
+                        {d.undated ? " · 含无日期" : ""}
+                      </small>
+                    )}
+                  </div>,
+                ],
+              };
+            })}
+          />
+          <GpsPager total={data.total} start={start} size={size} set={page} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
+  const req = useGpsQuery<GpsDetail>(
+    orderId ? "/order" + scope(orderId) : null,
+  );
+  const [q, find] = useState(""),
+    [filter, choose] = useState("全部批次");
+  const [start, page] = useState(0);
+  const [busy, lock] = useState(false),
+    [error, fail] = useState("");
+  const rows = orderId ? req.data?.shipments : overview.shipments;
+  if (!rows) return <GpsPending {...req} />;
+  const actions = ["逾期待核实", "待复核", "待补时效", "今日预计", "部分到厂"];
+  const list = rows.filter(
+    (s) =>
+      (filter === "全部批次" ||
+        (filter === "需跟进"
+          ? actions.includes(s.phase)
+          : filter === s.phase)) &&
+      shipmentMatches(s, index, q),
+  );
+  async function download() {
+    lock(true);
+    fail("");
+    try {
+      await exportRows("Cargo-GPS 出运 " + overview.day, [
+        columns,
+        ...list.map(shipmentFields),
+      ]);
+    } catch {
+      fail("出运导出失败，请重试");
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <>
+      <div className="wg-row">
+        <select
+          aria-label="筛选来源批次"
+          value={filter}
+          onChange={(e) => {
+            choose(e.target.value);
+            page(0);
+          }}
+        >
+          {["全部批次", "需跟进", ...new Set(rows.map((s) => s.phase))].map(
+            (k) => (
+              <option key={k} value={k}>
+                {k}
+                {k === "需跟进"
+                  ? " · " + rows.filter((s) => actions.includes(s.phase)).length
+                  : ""}
+              </option>
+            ),
+          )}
+        </select>
+        <SearchBox
+          value={q}
+          set={(v) => {
+            find(v);
+            page(0);
+          }}
+          placeholder="发票、合同、款号、运输方式"
+        />
+        <small aria-live="polite">共 {list.length} 批</small>
+        <button
+          className="wn-btn"
+          disabled={!list.length || busy}
+          onClick={download}
+        >
+          <FileDown /> {busy ? "正在导出" : "导出筛选结果"}
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <GpsTable
+        label="Cargo-GPS 出运"
+        columns={[
+          "报关发票号",
+          "出库日",
+          "运输方式",
+          ...(order ? [] : ["关联合同"]),
+          "已记到厂 / 分配",
+          "预计到厂",
+          "实际到厂",
+          "快照状态",
+        ]}
+        rows={list.slice(start, start + size).map((s) => ({
+          id: s.id,
+          cells: [
+            <div key="invoice">
+              <button
+                className="wn-link"
+                onClick={() => pick({ type: "shipment", id: s.id, orderId })}
+              >
+                {shipmentTitle(s)}
+              </button>
+              {!!s.unmatched && <small>{s.unmatched} 行未匹配发票</small>}
+            </div>,
+            s.day || "—",
+            mode(s.mode),
+            ...(order
+              ? []
+              : [
+                  s.orderIds.length === 1 ? (
+                    <OrderLink key="o" id={s.orderIds[0]} {...{ go, index }} />
+                  ) : (
+                    <button
+                      key="o"
+                      className="wn-link"
+                      onClick={() =>
+                        pick({ type: "shipment", id: s.id, orderId })
+                      }
+                    >
+                      {s.orderIds.length} 份合同
+                    </button>
+                  ),
+                ]),
+            <div key="qty">
+              {s.confirmed} / {s.lines} 行
+              {!!s.undated && <small>其中 {s.undated} 行无日期</small>}
+            </div>,
+            range(s.eta) || "—",
+            range(s.arrivals) || (s.undated ? "未录日期" : "—"),
+            <Badge
+              key="status"
+              tone={
+                s.phase === "全部到厂"
+                  ? "green"
+                  : actions.includes(s.phase)
+                    ? "yellow"
+                    : "indigo"
+              }
+            >
+              {s.phase === "今日预计" ? "当日预计" : s.phase}
+            </Badge>,
+          ],
+        }))}
+      />
+      <GpsPager total={list.length} start={start} size={size} set={page} />
+    </>
+  );
+}
+
+function Plans({ go, orderId, index, pick }: ViewProps) {
+  const req = useGpsQuery<GpsSchedule>("/schedule" + scope(orderId));
+  if (!req.data) return <GpsPending {...req} />;
+  const { plans } = req.data;
+  return !plans.length ? (
+    <p className="wg-pending">Cargo-GPS 暂无匹配的排单</p>
+  ) : (
+    <GpsTable
+      label="Cargo-GPS 排单"
+      columns={[
+        "合同 / 款号",
+        "工厂 / 产线",
+        "上线日",
+        "包装日",
+        "排单量",
+        "备料截止",
+        "覆盖日",
+        "需跟进",
+        "备料风险",
+      ]}
+      rows={plans.map((p) => ({
+        id: p.id,
+        cells: [
+          <div key="o">
+            <OrderLink id={p.orderId} {...{ go, index }} />
+            <small>{p.style}</small>
+          </div>,
+          [p.factory, p.line].filter(Boolean).join(" · ") || "待核",
+          p.start,
+          p.pack || "—",
+          amount(p.qty),
+          p.deadline || "—",
+          p.estimate || "日期不足",
+          p.issues + " / " + p.total + " 行",
+          <button
+            key="plan"
+            className="wn-link"
+            onClick={() => pick({ type: "plan", id: p.id, orderId: p.orderId })}
+          >
+            {p.risk}
+            <ArrowUpRight />
+          </button>,
+        ],
+      }))}
+    />
+  );
+}
+
+const views = { materials: Materials, transit: Shipments, schedule: Plans };
+export function GpsPanel({
+  go,
+  orderId,
+  kind,
+  initialItem,
+  clearItem,
+}: GpsNav & { kind: GpsKind; initialItem?: string; clearItem?: () => void }) {
+  const ctx = useGps();
+  const [detail, pick] = useState<PickGps | undefined>(() =>
+    kind === "materials" &&
+    orderId &&
+    initialItem &&
+    /^[a-f0-9]{32}$/.test(initialItem)
+      ? { type: "item", id: initialItem, orderId }
+      : undefined,
+  );
+  if (!ctx) return null;
+  const { index, data } = ctx,
+    order = index.get(orderId);
+  const View = views[kind];
+  return (
+    <div className="wg-panel">
+      {!data ? (
+        <GpsPending {...ctx} />
+      ) : orderId && !order ? (
+        <GpsMissing />
+      ) : (
+        <>
+          {order?.failed && (
+            <p className="wg-warning">来源追踪异常，以下为留存记录</p>
+          )}
+          {!order && (
+            <small className="wg-line">
+              匹配 {index.size} 份合同 · 业务日 {data.day} · 仅统计匹配范围
+            </small>
+          )}
+          <View
+            key={orderId + kind}
+            {...{ go, orderId, pick, overview: data, index, order }}
+          />
+          {detail && (
+            <GpsDrawer
+              value={detail}
+              go={(path) => {
+                pick(undefined);
+                go(path);
+              }}
+              close={() => {
+                pick(undefined);
+                if (initialItem) clearItem?.();
+              }}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// Source data never enters editable journal or scheduling components.
+export function GpsWorkspace({
+  children,
+  kind,
+  go,
+  orderId,
+}: GpsNav & { kind: GpsKind; children: ReactNode }) {
+  const ctx = useGps();
+  const query = useSearchParams();
+  const [active, select] = useState<boolean>();
+  if (!ctx) return children;
+  const matched = !orderId || !ctx.data || ctx.index.has(orderId);
+  const on = active ?? (query.get("source") !== "manual" && matched);
+  return (
+    <>
+      <GpsSource
+        active={on}
+        choose={select}
+        orderId={orderId}
+        manual={kind === "schedule" ? "本机排单" : "手工台账"}
+      />
+      {!matched && !on && <GpsMissing />}
+      {on ? <GpsPanel {...{ kind, go, orderId }} /> : children}
+    </>
+  );
+}
+export function GpsCase({ go, orderId }: GpsNav) {
+  const ctx = useGps();
+  const { hasPermission: can } = useServerSession();
+  const [kind, choose] = useState<GpsKind>("materials");
+  if (!ctx?.data) return ctx ? <GpsPending {...ctx} /> : null;
+  const order = ctx.index.get(orderId);
+  if (!order) return <GpsMissing />;
+  return (
+    <>
+      <div className="wf-tabs">
+        <button
+          aria-pressed={kind === "materials"}
+          onClick={() => choose("materials")}
+        >
+          物料 {order.items}
+        </button>
+        <button
+          aria-pressed={kind === "transit"}
+          onClick={() => choose("transit")}
+        >
+          出运 {order.batches}
+        </button>
+        {can("schedule.view") && (
+          <button
+            aria-pressed={kind === "schedule"}
+            onClick={() => choose("schedule")}
+          >
+            排单备料
+          </button>
+        )}
+        {kind !== "schedule" && (
+          <button
+            className="wf-add"
+            onClick={() =>
+              go("/" + kind + "?order=" + encodeURIComponent(orderId))
+            }
+          >
+            打开台账
+            <ArrowUpRight />
+          </button>
+        )}
+      </div>
+      <GpsPanel key={kind} {...{ go, orderId, kind }} />
+    </>
+  );
+}

@@ -18,6 +18,8 @@ import { Heading, Tools, Find, Options, type Context } from "./flow-tools";
 import { stages, stageKeys, spacePath, type Space } from "./flow-model";
 import { Pricing, Money } from "./commercial";
 import { Buy, Logistics } from "./operations";
+import { GpsWorkspace } from "./gps";
+import { useGps } from "./gps-client";
 import { Capacity, OrderPlan } from "./capacity";
 import { Badge } from "./boards";
 
@@ -143,11 +145,15 @@ export function Workflow(
           ) : space === "buy" ? (
             <Buy {...ctx} />
           ) : space === "make" ? (
-            <Capacity {...ctx} />
+            <GpsWorkspace kind="schedule" go={go} orderId={id}>
+              <Capacity {...ctx} />
+            </GpsWorkspace>
           ) : space === "ship" && book.partial?.orders ? (
             <div className="v5-none">订单列表尚未读全</div>
           ) : space === "ship" ? (
-            <Logistics {...ctx} />
+            <GpsWorkspace kind="transit" go={go} orderId={id}>
+              <Logistics {...ctx} />
+            </GpsWorkspace>
           ) : !current && book.partial?.quotes ? (
             <div className="v5-none">报价列表尚未读全</div>
           ) : (
@@ -172,6 +178,7 @@ export function Orders({
 }: Context) {
   const [search, set] = useState(""),
     [filter, choose] = useState("进行中");
+  const gps = useGps();
   const { hasPermission: can } = useServerSession();
   const list = items.filter(
     (f) =>
@@ -181,11 +188,14 @@ export function Orders({
           (filter === "进行中" ||
             (filter === "待关联"
               ? !f.order.businessSource
-              : filter === "待备料"
-                ? f.inbound.length > 0
-                : !!f.attention)))),
+              : filter === "GPS 待核"
+                ? !!gps?.index.get(f.order.id)?.needsCheck
+                : filter === "待备料"
+                  ? f.inbound.length > 0
+                  : !!f.attention)))),
   );
   const o = current?.order;
+  const source = o && gps?.index.get(o.id);
   return (
     <>
       <Heading title={current ? "本单履约路径" : "交付清单"}>
@@ -220,29 +230,45 @@ export function Orders({
                 .map((k) => {
                   const pendingQuote =
                     k === "pricing" && !current.quote && book.partial?.quotes;
-                  const text = pendingQuote
-                    ? "报价列表尚未读全"
-                    : k === "pricing"
-                      ? current.quote
-                        ? current.quote.quoteCode
-                        : o.businessSource
-                          ? "核对成交来源"
-                          : "尚未关联，进入订单管理匹配"
-                      : k === "buy"
-                        ? current.lines.length
-                          ? current.purchase.length +
-                            " 行待核或不足 · " +
-                            current.inbound.length +
-                            " 行入库待跟进"
-                          : "尚无需求"
-                        : k === "ship"
-                          ? current.batches.length +
-                            " 个批次 · " +
-                            current.due.length +
-                            " 批待到厂"
-                          : k === "money"
-                            ? "按采用版本核算毛利、核对关账月份"
-                            : "检查生产组、交期与备料";
+                  const text =
+                    source && k === "buy"
+                      ? "Cargo-GPS · " +
+                        source.items +
+                        " 行物料 · " +
+                        source.chase +
+                        " 行待催"
+                      : source && k === "ship"
+                        ? "Cargo-GPS · " +
+                          source.batches +
+                          " 批 · " +
+                          source.late +
+                          " 批逾期待核"
+                        : pendingQuote
+                          ? "报价列表尚未读全"
+                          : k === "pricing"
+                            ? current.quote
+                              ? current.quote.quoteCode
+                              : o.businessSource
+                                ? "核对成交来源"
+                                : "尚未关联，进入订单管理匹配"
+                            : k === "buy"
+                              ? current.lines.length
+                                ? current.purchase.length +
+                                  " 行待核或不足 · " +
+                                  current.inbound.length +
+                                  " 行入库待跟进"
+                                : gps
+                                  ? "暂无手工需求"
+                                  : "尚无需求"
+                              : k === "ship"
+                                ? (gps ? "手工台账 · " : "") +
+                                  current.batches.length +
+                                  " 个批次 · " +
+                                  current.due.length +
+                                  " 批待到厂"
+                                : k === "money"
+                                  ? "按采用版本核算毛利、核对关账月份"
+                                  : "检查生产组、交期与备料";
                   const Icon = icons[k];
                   return (
                     <button
@@ -282,6 +308,7 @@ export function Orders({
                 "进行中",
                 "待关联",
                 ...(read ? ["待备料", "到厂待核"] : []),
+                ...(gps?.data ? ["GPS 待核"] : []),
                 "全部",
               ]}
               value={filter}
@@ -296,6 +323,7 @@ export function Orders({
           <div className="v5-orders">
             {list.map((f) => {
               const o = f.order;
+              const linked = gps?.index.get(o.id);
               return (
                 <button key={o.id} onClick={() => goStage("orders", o.id)}>
                   {cover(f.quote)}
@@ -311,39 +339,50 @@ export function Orders({
                     <b>{o.contractDeliveryDate || "待核实"}</b>
                     <small>合同交期</small>
                   </span>
-                  {read && (
+                  {read && linked && !f.lines.length ? (
                     <div className="v5-track">
-                      {["采购", "入库", "发运", "到厂"].map((s, i) => {
-                        const lines = f.lines.filter(
-                          (l) =>
-                            l.supply !== "厂供" &&
-                            (i !== 0 || l.supply === "自购"),
-                        );
-                        const n = lines.filter((l) =>
-                          i === 0
-                            ? l.purchase_gap !== null && +l.purchase_gap <= 0
-                            : i === 1
-                              ? l.gap !== null && +l.gap <= 0
-                              : i === 2
-                                ? +l.shipped > 0
-                                : Number(l.arrived) > 0,
-                        ).length;
-                        return (
-                          <span key={s}>
-                            <i
-                              data-state={
-                                !n
-                                  ? "empty"
-                                  : n === lines.length
-                                    ? "full"
-                                    : "partial"
-                              }
-                            />
-                            {s} {lines.length ? n + "/" + lines.length : "—"}
-                          </span>
-                        );
-                      })}
+                      <span>Cargo-GPS</span>
+                      <span>物料 {linked.items}</span>
+                      <span>出运 {linked.batches} 批</span>
+                      <span>
+                        到厂记录 {linked.confirmed}/{linked.lines} 行
+                      </span>
                     </div>
+                  ) : (
+                    read && (
+                      <div className="v5-track">
+                        {["采购", "入库", "发运", "到厂"].map((s, i) => {
+                          const lines = f.lines.filter(
+                            (l) =>
+                              l.supply !== "厂供" &&
+                              (i !== 0 || l.supply === "自购"),
+                          );
+                          const n = lines.filter((l) =>
+                            i === 0
+                              ? l.purchase_gap !== null && +l.purchase_gap <= 0
+                              : i === 1
+                                ? l.gap !== null && +l.gap <= 0
+                                : i === 2
+                                  ? +l.shipped > 0
+                                  : Number(l.arrived) > 0,
+                          ).length;
+                          return (
+                            <span key={s}>
+                              <i
+                                data-state={
+                                  !n
+                                    ? "empty"
+                                    : n === lines.length
+                                      ? "full"
+                                      : "partial"
+                                }
+                              />
+                              {s} {lines.length ? n + "/" + lines.length : "—"}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )
                   )}
                   <Badge tone={f.rank < 5 ? "yellow" : "indigo"}>
                     {f.label}
@@ -358,6 +397,7 @@ export function Orders({
           </div>
           {read && (
             <small>
+              {gps && "Cargo-GPS 显示快照原行数，含历史无日期到厂。手工台账"}
               按物料行统计。采购、入库显示覆盖需求的行数，发运、到厂显示已有记录的行数。厂供单列。
             </small>
           )}

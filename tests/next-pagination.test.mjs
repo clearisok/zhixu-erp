@@ -22,6 +22,10 @@ function mock(t, read) {
     assert.equal(options.cache, "no-store");
     const url = new URL(path, "http://localhost");
     const key = url.pathname.replace(/^\/api\/v1\//, "");
+    assert.equal(
+      options.headers?.["X-WeaveOps-View"],
+      key === "sales-orders" ? "workbench" : undefined,
+    );
     const offset = Number(url.searchParams.get("offset"));
     calls.push([key, offset]);
     const answer =

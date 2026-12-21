@@ -81,7 +81,44 @@ test(
     await r("follow", details, 403);
     // No GPS receipt, issue, or demand was inserted into the local journal.
     const manual = await f.request("buyer", "cargo", undefined, 200, base);
+    assert.equal(manual.edition.gpsAt, edition.gps.capturedAt);
+    assert.equal(
+      (await f.request("finance", "cargo", undefined, 200, base)).edition.gpsAt,
+      undefined,
+    );
+    assert.equal((await f.request("buyer", "cargo")).edition, undefined);
     assert.ok(!JSON.stringify(manual).includes("INV-1"));
     assert.ok(!JSON.stringify(manual).includes("示范厂"));
   },
 );
+
+test("Next requests only order index fields, preserving the full API and list permissions", async (t) => {
+  const f = await startFulfillment(t);
+  const path = "sales-orders?limit=2&offset=1";
+  const normal = await f.request("follow", path);
+  const headers = {
+    Cookie: await f.login("follow"),
+    "X-WeaveOps-View": "workbench",
+  };
+  const read = () => fetch(f.origin + "/api/v1/" + path, { headers });
+  const compact = await (await read()).json();
+  assert.deepEqual(compact.page, normal.page);
+  assert.equal(compact.salesOrders.length, 2);
+  for (const [i, row] of compact.salesOrders.entries()) {
+    const original = normal.salesOrders[i];
+    assert.equal("alerts" in row, false);
+    assert.equal("customerName" in row, false);
+    assert.ok("customerName" in original);
+    const { attribution, sourceLifecycle, ...rest } = row;
+    for (const [key, value] of Object.entries(rest))
+      assert.deepEqual(value, original[key]);
+    assert.deepEqual(attribution, {
+      historicalDuplicate: original.attribution.historicalDuplicate,
+    });
+    assert.equal(sourceLifecycle?.state, original.sourceLifecycle?.state);
+  }
+  await f.pool.query(
+    "DELETE FROM app_role_permissions WHERE role_id='drill-follow' AND permission_key='order.view'",
+  );
+  assert.equal((await read()).status, 403);
+});

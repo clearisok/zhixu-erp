@@ -154,6 +154,46 @@ function sourceIssue(t: GpsTrack, d: GpsItem) {
     d.batches.some((b) => b.review)
   );
 }
+// Demand and purchase are different denominators. The legacy 99% self-buy
+// indicator is not a shortage against demand. Only return it as a follow-up
+// when valid demand has not already been met by either receipts or dispatch.
+function progress(d: GpsItem, day: string) {
+  const valid =
+    !!d.unit &&
+    !d.blocked &&
+    !d.unitConflict &&
+    !d.stale &&
+    !d.excluded &&
+    d.need !== null &&
+    d.need > 0;
+  const sent = d.batches.reduce(
+    (n, b) => n + (b.day && b.day <= day ? b.qty : 0),
+    0,
+  );
+  const stocked = valid && d.inbound !== null && d.inbound + 1e-8 >= d.need!;
+  const dispatched = valid && sent + 1e-8 >= d.need!;
+  const gap = (target: number | null) =>
+    valid && target !== null && d.inbound !== null
+      ? Number(Math.max(0, target - d.inbound).toFixed(8))
+      : null;
+  const chase =
+    valid &&
+    d.supply === "自购" &&
+    d.purchase !== null &&
+    d.purchase > 0 &&
+    d.inbound !== null &&
+    d.inbound < d.purchase * 0.99 &&
+    !stocked &&
+    !dispatched;
+  return {
+    sent: Number(sent.toFixed(8)),
+    stocked,
+    dispatched,
+    demandGap: gap(d.need),
+    purchaseGap: gap(d.purchase),
+    chase,
+  };
+}
 function orderSummary(
   o: Linked,
   s: GpsSnapshot,
@@ -174,6 +214,13 @@ function orderSummary(
     items: all.length,
     excluded: all.length - active.length,
     self: active.filter((d) => d.supply === "自购").length,
+    chase: o.tracks.reduce(
+      (n, t) =>
+        n +
+        t.items.filter((d) => !sourceIssue(t, d) && progress(d, s.day).chase)
+          .length,
+      0,
+    ),
     needsCheck: o.tracks.reduce(
       (n, t) =>
         n + t.items.filter((d) => !d.excluded && sourceIssue(t, d)).length,
@@ -200,17 +247,21 @@ export function gpsOverview(s: GpsSnapshot, orders: Linked[]) {
 export type GpsOverview = ReturnType<typeof gpsOverview>;
 export type GpsOrderSummary = GpsOverview["orders"][number];
 
-function material(order: Linked, t: GpsTrack, d: GpsItem) {
+function material(order: Linked, t: GpsTrack, d: GpsItem, day: string) {
   const { batches, ...fields } = d;
+  const status = progress(d, day);
+  const needsCheck = sourceIssue(t, d);
   return {
     ...fields,
+    ...status,
+    chase: !needsCheck && status.chase,
     orderId: order.id,
     contract: order.contract,
     style: t.style,
     track: t.track,
     checkedAt: t.checkedAt,
     failed: t.failed || !t.active,
-    needsCheck: sourceIssue(t, d),
+    needsCheck,
     ...allocationTotals(batches),
   };
 }
@@ -257,7 +308,10 @@ export function gpsDetail(s: GpsSnapshot, order: Linked, canSchedule: boolean) {
     order: orderSummary(order, s, shipments),
     shipments,
     items: order.tracks.flatMap((t) =>
-      t.items.map((d) => ({ ...material(order, t, d), batches: d.batches })),
+      t.items.map((d) => ({
+        ...material(order, t, d, s.day),
+        batches: d.batches,
+      })),
     ),
     schedule: canSchedule
       ? {
@@ -298,6 +352,7 @@ export type GpsSchedule = ReturnType<typeof gpsSchedule>;
 export const gpsFilters = [
   "all",
   "self",
+  "chase",
   "check",
   "transit",
   "undated",
@@ -322,10 +377,16 @@ export function gpsMaterials(
     .filter(Boolean);
   let total = 0;
   const rows: GpsMaterial[] = [];
+  const orderIds = new Set<string>();
   for (const o of orders)
     for (const t of o.tracks)
       for (const d of t.items) {
         if (filter === "self" && (d.supply !== "自购" || d.excluded)) continue;
+        if (
+          filter === "chase" &&
+          (sourceIssue(t, d) || !progress(d, s.day).chase)
+        )
+          continue;
         if (filter === "check" && (!sourceIssue(t, d) || d.excluded)) continue;
         if (filter === "missing-unit" && d.unit && !d.unitConflict) continue;
         if (filter === "excluded" && !d.excluded) continue;
@@ -369,9 +430,12 @@ export function gpsMaterials(
             .toLowerCase();
           if (!parts.every((p) => fields.includes(p))) continue;
         }
+        // Follow-desk search needs every matching contract, even when its
+        // first matching material sits beyond the current page.
+        if (parts.length) orderIds.add(o.id);
         if (total++ >= offset && rows.length < limit)
-          rows.push(material(o, t, d));
+          rows.push(material(o, t, d, s.day));
       }
-  return { ...metadata(s), rows, total, offset, limit };
+  return { ...metadata(s), rows, total, offset, limit,orderIds:[...orderIds] };
 }
 export type GpsMaterials = ReturnType<typeof gpsMaterials>;

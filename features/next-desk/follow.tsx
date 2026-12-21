@@ -21,6 +21,9 @@ import { useServerSession } from "@/features/server-auth";
 import { spacePath } from "./flow-model";
 import { Counter } from "./board/counter";
 import { OrderRisk, Badge } from "./boards";
+import { GpsCase } from "./gps";
+import { GpsMissing, GpsSource, useGps, useGpsSearch } from "./gps-client";
+import { gpsPriority, gpsText } from "./gps-model";
 import {
   followOrders,
   covers,
@@ -67,6 +70,7 @@ export function FollowDesk({
 } & Options) {
   const { hasPermission: can } = useServerSession();
   const read = can("style_progress.read") && can("order.view");
+  const gps = useGps();
   const [tab, pick] = useState(can("order.view") ? "订单" : "报价");
   const [filter, choose] = useState(
     book.orders.some((o) => o.id === focus && blocked(o))
@@ -76,14 +80,31 @@ export function FollowDesk({
   const [q, find] = useState("");
   const [selected, remember] = useState("");
   const [detail, show] = useState(!!focus);
-  const all = followOrders(book, now);
+  const all = followOrders(book, now)
+    .map((f) => {
+      const data = gps?.index.get(f.order.id);
+      if (!data || blocked(f.order)) return f;
+      const priority = gpsPriority(data);
+      return {
+        ...f,
+        ...(priority.rank < f.rank
+          ? { rank: priority.rank, label: "GPS · " + priority.label }
+          : {}),
+        index: f.index + " " + data.styles.join(" "),
+      };
+    })
+    .sort((a, b) => a.rank - b.rank);
   const matches = (s: string) =>
     q
       .trim()
       .toLowerCase()
       .split(/\s+/)
       .every((w) => s.toLowerCase().includes(w));
-  const candidates = all.filter((f) => matches(f.index));
+  const gpsSearch = useGpsSearch(!!gps && tab === "订单", q, 1);
+  const matching = new Set(gpsSearch.data?.orderIds);
+  const candidates = all.filter(
+    (f) => matches(f.index) || matching.has(f.order.id),
+  );
   const quotes = book.quotes.filter((x) =>
     matches(
       [
@@ -98,21 +119,38 @@ export function FollowDesk({
     tab === "订单"
       ? [
           "进行中",
+          ...(gps?.data
+            ? [
+                "已关联 GPS",
+                "GPS 逾期待核",
+                "GPS 自购待催",
+                "GPS 物料待核",
+                "未关联 GPS",
+              ]
+            : []),
           ...(read ? ["到厂待核", "入库待跟进", "采购待核", "出库待发"] : []),
           "全部订单",
         ]
       : ["全部报价", "待确认", "已确认"];
   const check = (f: FollowOrder, k: string) =>
     k === "全部订单" ||
+    (k === "已关联 GPS" && gps?.index.has(f.order.id)) ||
+    (k === "未关联 GPS" && gps?.data && !gps.index.has(f.order.id)) ||
     (!blocked(f.order) &&
       (k === "进行中" ||
-        (k === "到厂待核"
-          ? !!f.attention
-          : k === "入库待跟进"
-            ? f.inbound.length
-            : k === "采购待核"
-              ? f.purchase.length
-              : f.staged.length)));
+        (k === "GPS 逾期待核"
+          ? gps?.index.get(f.order.id)?.late
+          : k === "GPS 自购待催"
+            ? gps?.index.get(f.order.id)?.chase
+            : k === "GPS 物料待核"
+              ? gps?.index.get(f.order.id)?.needsCheck
+              : k === "到厂待核"
+                ? !!f.attention
+                : k === "入库待跟进"
+                  ? f.inbound.length
+                  : k === "采购待核"
+                    ? f.purchase.length
+                    : k === "出库待发" && f.staged.length)));
   const visible = candidates.filter((f) => check(f, filter));
   const missingFocus =
     focus && !selected && !all.some((f) => f.order.id === focus);
@@ -193,13 +231,20 @@ export function FollowDesk({
             ))}
           </select>
           <small>
-            {book.partial
-              ? "部分记录"
-              : tab === "订单"
-                ? visible.length + " 单 · 按跟进优先级"
-                : plans.length + " 份报价"}
+            {gpsSearch.pending
+              ? "查询物料…"
+              : book.partial
+                ? "部分记录"
+                : tab === "订单"
+                  ? visible.length + " 单 · 按跟进优先级"
+                  : plans.length + " 份报价"}
           </small>
         </div>
+        {gpsSearch.error && (
+          <button className="wn-link" onClick={gpsSearch.retry}>
+            物流搜索失败，重试
+          </button>
+        )}
         <div className="wf-list">
           {tab === "订单"
             ? visible.map((f) => (
@@ -212,6 +257,10 @@ export function FollowDesk({
                   <span>
                     <b>{f.order.styleNo || "未填款号"}</b>
                     <small>{f.order.salesContractNo || f.order.orderNo}</small>
+                    {gps?.index.has(f.order.id) &&
+                      !f.label.startsWith("GPS") && (
+                        <small className="wg-linked">Cargo-GPS</small>
+                      )}
                     <em
                       data-tone={
                         f.rank === 0 ? "hot" : f.rank < 5 ? "warn" : "normal"
@@ -238,9 +287,10 @@ export function FollowDesk({
                   <time>{day(x.summary.quoteDate)}</time>
                 </button>
               ))}
-          {!active && !book.partial && (
-            <p className="wf-empty">没有符合条件的记录</p>
-          )}
+          {!active &&
+            !book.partial &&
+            !gpsSearch.pending &&
+            !gpsSearch.error && <p className="wf-empty">没有符合条件的记录</p>}
         </div>
       </aside>
       <div className="wf-content">
@@ -345,7 +395,14 @@ function Case({
     attention?.items.filter(
       (i) => !i.arrived && f.lines.some((l) => l.id === i.line),
     ) || [];
-  const summary = followText(f, now);
+  const gps = useGps();
+  const linked = gps?.index.get(o.id);
+  const [source, switchSource] = useState<boolean>();
+  const active =
+    !!gps && (source ?? (!line && !batch && (!gps.data || !!linked)));
+  const summary =
+    followText(f, now) +
+    (linked && gps?.data ? "\n" + gpsText(linked, gps.data.day) : "");
   const openBatch = (b: Batch) =>
     open({ kind: !write ? "view" : !b.eta ? "eta" : "arrive", batch: b });
   const links = [
@@ -361,7 +418,13 @@ function Case({
       : "待补预计到厂日"
     : "";
   const only = (k: string) =>
-    go("/" + k + "?order=" + encodeURIComponent(o.id));
+    go(
+      "/" +
+        k +
+        "?order=" +
+        encodeURIComponent(o.id) +
+        (gps ? "&source=manual" : ""),
+    );
   const mark = f.lines.filter((l) => flag(l) === "入库满足").length;
   return (
     <>
@@ -407,20 +470,43 @@ function Case({
           <CalendarDays />
           合同交期 <b>{o.contractDeliveryDate || "待核实"}</b>
         </span>
-        {read && (
+        {read && linked && active ? (
           <>
             <span>
               <PackageOpen />
-              入库满足{" "}
-              <b>
-                {mark} / {f.lines.filter((l) => l.supply !== "厂供").length} 行
-              </b>
+              自购待催 <b>{linked.chase} 行</b>
             </span>
             <span>
               <Truck />
-              待到厂 <b>{f.due.length} 批</b>
+              逾期待核 <b>{linked.late} 批</b>
+            </span>
+            <span>
+              已记到厂{" "}
+              <b>
+                {linked.confirmed} / {linked.lines} 行
+              </b>
+              {linked.undated > 0 && "含 " + linked.undated + " 行无日期"}
             </span>
           </>
+        ) : (
+          read &&
+          !active &&
+          (!gps || f.lines.length > 0) && (
+            <>
+              <span>
+                <PackageOpen />
+                入库满足{" "}
+                <b>
+                  {mark} / {f.lines.filter((l) => l.supply !== "厂供").length}{" "}
+                  行
+                </b>
+              </span>
+              <span>
+                <Truck />
+                待到厂 <b>{f.due.length} 批</b>
+              </span>
+            </>
+          )
         )}
         {f.quote && (
           <button onClick={() => go(qurl(f.quote!))}>
@@ -430,146 +516,174 @@ function Case({
         )}
       </div>
       {blocked(o) && <p>订单为只读状态，不能变更物料和出运。</p>}
-      {read && (
-        <>
-          {attention && (
-            <div className="wf-event" data-late={!!f.late.length}>
-              <i>{f.late.length ? <AlertCircle /> : <Clock3 />}</i>
-              <div>
-                <b>{hint}</b>
-                <button
-                  onClick={() => open({ kind: "view", batch: attention })}
-                >
-                  {attention.invoice} ↗
-                </button>
-                <p>
-                  {left
-                    .map((i) => {
-                      const l = f.lines.find((l) => l.id === i.line)!;
-                      return l.name + " " + units(i.amount) + l.unit;
-                    })
-                    .join("、")}{" "}
-                  · {attention.mode} · {day(attention.departed)} 发运
-                </p>
-              </div>
-              <button
-                className="wf-action"
-                onClick={() => openBatch(attention)}
-              >
-                {!write ? "查看批次" : attention.eta ? "核对到厂" : "补预计日"}
-                <ChevronRight />
-              </button>
-            </div>
-          )}
-          <div className="wf-tabs">
-            {links.map(([k, n]) => (
-              <button key={k} aria-pressed={view === k} onClick={() => set(k)}>
-                {k}
-                {n >= 0 && count(n)}
-              </button>
-            ))}
-            {write && view !== "排单备料" && (
-              <button
-                className="wf-add"
-                onClick={() =>
-                  open({ kind: view === "物料" ? "line" : "ship", order: o.id })
-                }
-              >
-                <Plus />
-                {view === "物料" ? "新增需求" : "新建出运"}
-              </button>
-            )}
-          </div>
-          {view === "物料" ? (
-            <>
-              <div className="wf-grid">
-                <div className="wf-grid-row wf-head">
-                  <span>物料 / 需求</span>
-                  {["采购", "入库", "出库", "发运", "到厂"].map((s) => (
-                    <span key={s}>{s}</span>
-                  ))}
-                  <span />
+      {read && gps && (
+        <GpsSource active={active} choose={switchSource} orderId={o.id} />
+      )}
+      {read && gps?.data && !linked && !active && <GpsMissing />}
+      {read && active ? (
+        <GpsCase orderId={o.id} go={go} />
+      ) : (
+        read && (
+          <>
+            {attention && (
+              <div className="wf-event" data-late={!!f.late.length}>
+                <i>{f.late.length ? <AlertCircle /> : <Clock3 />}</i>
+                <div>
+                  <b>{hint}</b>
+                  <button
+                    onClick={() => open({ kind: "view", batch: attention })}
+                  >
+                    {attention.invoice} ↗
+                  </button>
+                  <p>
+                    {left
+                      .map((i) => {
+                        const l = f.lines.find((l) => l.id === i.line)!;
+                        return l.name + " " + units(i.amount) + l.unit;
+                      })
+                      .join("、")}{" "}
+                    · {attention.mode} · {day(attention.departed)} 发运
+                  </p>
                 </div>
-                {f.lines.map((l) => (
-                  <Flow
-                    key={l.id}
-                    {...{ l, write, open, book, now }}
-                    active={row === l.id}
-                    toggle={() => pick(row === l.id ? "" : l.id)}
-                  />
-                ))}
-                {!f.lines.length && (
-                  <div className="wf-empty">本单还没有物料需求</div>
-                )}
-              </div>
-              <div className="wf-footer">
-                <span>
-                  采购待核或不足 {f.purchase.length} 行　·　入库待跟进{" "}
-                  {f.inbound.length} 行
-                </span>
-                <button onClick={() => only("materials")}>
-                  完整台账 <ArrowUpRight />
+                <button
+                  className="wf-action"
+                  onClick={() => openBatch(attention)}
+                >
+                  {!write
+                    ? "查看批次"
+                    : attention.eta
+                      ? "核对到厂"
+                      : "补预计日"}
+                  <ChevronRight />
                 </button>
               </div>
-            </>
-          ) : view === "出运" ? (
-            <div>
-              {[...f.batches]
-                .sort((a, b) => Number(b.id === batch) - Number(a.id === batch))
-                .map((b) => {
-                  const waiting = f.due.includes(b);
-                  return (
-                    <div
-                      className="wf-batch"
-                      key={b.id}
-                      data-focus={b.id === batch}
-                    >
-                      <Truck />
-                      <div>
-                        <button
-                          onClick={() => open({ kind: "view", batch: b })}
-                        >
-                          {b.invoice} <ArrowUpRight />
-                        </button>
-                        <small>
-                          {b.mode} · {day(b.departed)} 发运 · 预计 {day(b.eta)}{" "}
-                          到厂
-                        </small>
-                      </div>
-                      <Badge
-                        tone={
-                          waiting
-                            ? "yellow"
-                            : stage(b, now) === "全部到厂"
-                              ? "green"
-                              : "indigo"
-                        }
-                      >
-                        {stage(b, now)}
-                      </Badge>
-                      {waiting && write && (
-                        <button className="wn-btn" onClick={() => openBatch(b)}>
-                          {b.eta ? "核对到厂" : "补预计日"}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              {!f.batches.length && (
-                <div className="wf-empty">尚无出运批次</div>
+            )}
+            <div className="wf-tabs">
+              {links.map(([k, n]) => (
+                <button
+                  key={k}
+                  aria-pressed={view === k}
+                  onClick={() => set(k)}
+                >
+                  {k}
+                  {n >= 0 && count(n)}
+                </button>
+              ))}
+              {write && view !== "排单备料" && (
+                <button
+                  className="wf-add"
+                  onClick={() =>
+                    open({
+                      kind: view === "物料" ? "line" : "ship",
+                      order: o.id,
+                    })
+                  }
+                >
+                  <Plus />
+                  {view === "物料" ? "新增需求" : "新建出运"}
+                </button>
               )}
-              <div className="wf-footer">
-                <button onClick={() => only("transit")}>
-                  出运台账 <ArrowUpRight />
-                </button>
+            </div>
+            {view === "物料" ? (
+              <>
+                <div className="wf-grid">
+                  <div className="wf-grid-row wf-head">
+                    <span>物料 / 需求</span>
+                    {["采购", "入库", "出库", "发运", "到厂"].map((s) => (
+                      <span key={s}>{s}</span>
+                    ))}
+                    <span />
+                  </div>
+                  {f.lines.map((l) => (
+                    <Flow
+                      key={l.id}
+                      {...{ l, write, open, book, now }}
+                      active={row === l.id}
+                      toggle={() => pick(row === l.id ? "" : l.id)}
+                    />
+                  ))}
+                  {!f.lines.length && (
+                    <div className="wf-empty">本单还没有物料需求</div>
+                  )}
+                </div>
+                <div className="wf-footer">
+                  <span>
+                    采购待核或不足 {f.purchase.length} 行　·　入库待跟进{" "}
+                    {f.inbound.length} 行
+                  </span>
+                  <button onClick={() => only("materials")}>
+                    完整台账 <ArrowUpRight />
+                  </button>
+                </div>
+              </>
+            ) : view === "出运" ? (
+              <div>
+                {[...f.batches]
+                  .sort(
+                    (a, b) => Number(b.id === batch) - Number(a.id === batch),
+                  )
+                  .map((b) => {
+                    const waiting = f.due.includes(b);
+                    return (
+                      <div
+                        className="wf-batch"
+                        key={b.id}
+                        data-focus={b.id === batch}
+                      >
+                        <Truck />
+                        <div>
+                          <button
+                            onClick={() => open({ kind: "view", batch: b })}
+                          >
+                            {b.invoice} <ArrowUpRight />
+                          </button>
+                          <small>
+                            {b.mode} · {day(b.departed)} 发运 · 预计{" "}
+                            {day(b.eta)} 到厂
+                          </small>
+                        </div>
+                        <Badge
+                          tone={
+                            waiting
+                              ? "yellow"
+                              : stage(b, now) === "全部到厂"
+                                ? "green"
+                                : "indigo"
+                          }
+                        >
+                          {stage(b, now)}
+                        </Badge>
+                        {waiting && write && (
+                          <button
+                            className="wn-btn"
+                            onClick={() => openBatch(b)}
+                          >
+                            {b.eta ? "核对到厂" : "补预计日"}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                {!f.batches.length && (
+                  <div className="wf-empty">尚无出运批次</div>
+                )}
+                <div className="wf-footer">
+                  <button onClick={() => only("transit")}>
+                    出运台账 <ArrowUpRight />
+                  </button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="wf-risk">
-              <OrderRisk id={o.id} cargo={book} allow={can("schedule.view")} />
-            </div>
-          )}
-        </>
+            ) : (
+              <div className="wf-risk">
+                <OrderRisk
+                  id={o.id}
+                  cargo={book}
+                  allow={can("schedule.view")}
+                />
+              </div>
+            )}
+          </>
+        )
       )}
       <Modal title="复制订单进度" open={fallback} onClose={() => show(false)}>
         <textarea

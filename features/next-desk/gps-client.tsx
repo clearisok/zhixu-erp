@@ -1,0 +1,248 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import type {
+  GpsMaterials,
+  GpsOrderSummary,
+  GpsOverview,
+} from "../../server/cargo/gps-view";
+import type { Cargo } from "./model";
+import { json } from "./data";
+import { stamp } from "./gps-model";
+
+const Denied = createContext<() => void>(() => undefined);
+type Result<T> = { key: string; data?: T; error?: string };
+
+export function useGpsQuery<T>(path: string | null, delay = 0) {
+  const [attempt, again] = useState(0);
+  const [result, set] = useState<Result<T>>();
+  const key = JSON.stringify([path, attempt]);
+  const denied = useContext(Denied);
+  useEffect(() => {
+    if (path === null) return;
+    const stop = new AbortController();
+    const timer = setTimeout(() => {
+      json("cargo/gps" + path, {
+        signal: AbortSignal.any([stop.signal, AbortSignal.timeout(20000)]),
+      })
+        .then((data) => {
+          if (!stop.signal.aborted) set({ key, data });
+        })
+        .catch((e) => {
+          if (stop.signal.aborted) return;
+          if (e.status === 401 || e.status === 403) denied();
+          set({
+            key,
+            error:
+              e.status === 404
+                ? "未找到匹配的来源记录"
+                : e.status === 401 || e.status === 403
+                  ? "登录或权限已变更"
+                  : "Cargo-GPS 读取失败",
+          });
+        });
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [path, delay, key, denied]);
+  // Never display the previous contract, page or filter under a new heading.
+  const current = result?.key === key ? result : undefined;
+  return {
+    data: current?.data,
+    error: current?.error,
+    retry: () => again((n) => n + 1),
+  };
+}
+export function useGpsSearch(active: boolean, text: string, limit = 12) {
+  const q = text.trim();
+  const enabled = active && q.length > 0 && q.length <= 160;
+  const result = useGpsQuery<GpsMaterials>(
+    enabled
+      ? "/materials?" + new URLSearchParams({ q, limit: String(limit) })
+      : null,
+    180,
+  );
+  return { ...result, pending: enabled && !result.data && !result.error };
+}
+export function GpsPending({
+  error,
+  retry,
+}: {
+  error?: string;
+  retry: () => void;
+}) {
+  return (
+    <div className="wg-pending" role={error ? "alert" : "status"}>
+      {error || "正在读取 Cargo-GPS…"}
+      {error && (
+        <button className="wn-btn" onClick={retry}>
+          重试
+        </button>
+      )}
+    </div>
+  );
+}
+
+type Context = ReturnType<typeof useGpsQuery<GpsOverview>> & {
+  edition: NonNullable<Cargo["edition"]>;
+  index: Map<string, GpsOrderSummary>;
+};
+const Overview = createContext<Context | null>(null);
+export const useGps = () => useContext(Overview);
+export function GpsProvider({
+  edition,
+  children,
+}: {
+  edition: Cargo["edition"];
+  children: ReactNode;
+}) {
+  const [revoked, change] = useState(false);
+  const stop = useMemo(() => () => change(true), []);
+  const request = useGpsQuery<GpsOverview>(edition?.gpsAt ? "" : null);
+  const index = useMemo(
+    () => new Map(request.data?.orders.map((o) => [o.id, o])),
+    [request.data],
+  );
+  if (!edition?.gpsAt) return children;
+  if (revoked) return <p role="alert">登录或权限已变更，请重新登录后查看。</p>;
+  return (
+    <Denied.Provider value={stop}>
+      <Overview.Provider value={{ ...request, edition, index }}>
+        {children}
+      </Overview.Provider>
+    </Denied.Provider>
+  );
+}
+
+export type GpsKind = "materials" | "transit" | "schedule";
+export type GpsNav = { go: (path: string) => void; orderId: string };
+export function GpsSource({
+  active,
+  choose,
+  orderId = "",
+  manual = "手工台账",
+}: {
+  active: boolean;
+  choose: (active: boolean) => void;
+  orderId?: string;
+  manual?: string;
+}) {
+  const ctx = useGps();
+  if (!ctx) return null;
+  const row = ctx.index.get(orderId);
+  return (
+    <div className="wg-source">
+      <div className="wn-tabs" role="group" aria-label="记录来源">
+        <button aria-pressed={active} onClick={() => choose(true)}>
+          Cargo-GPS
+        </button>
+        <button aria-pressed={!active} onClick={() => choose(false)}>
+          {manual}
+        </button>
+      </div>
+      <small className="wg-stamp">
+        {active ? (
+          <>
+            <span>只读快照 · {stamp(ctx.edition.gpsAt!)}</span>
+            {row && (
+              <span>
+                {row.tracks > 1 ? row.tracks + " 条追踪，最早" : "追踪"}核对{" "}
+                {stamp(row.checkedAt)}
+              </span>
+            )}
+          </>
+        ) : (
+          <>仅本机登记 · 不回写来源</>
+        )}
+      </small>
+    </div>
+  );
+}
+export function GpsMissing() {
+  return <p className="wg-pending">该合同未匹配到 Cargo-GPS 记录</p>;
+}
+export function GpsTable({
+  label,
+  columns,
+  rows,
+}: {
+  label: string;
+  columns: string[];
+  rows: { id: string; cells: ReactNode[] }[];
+}) {
+  if (!rows.length) return <p className="wg-pending">没有符合条件的记录</p>;
+  return (
+    <div
+      className="wn-scroll wg-scroll"
+      tabIndex={0}
+      aria-label={label}
+      role="region"
+    >
+      <table aria-label={label}>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c} scope="col">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ id, cells }) => (
+            <tr key={id}>
+              {cells.map((c, j) => (
+                <td key={columns[j]} data-label={columns[j]}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+export function GpsPager({
+  total,
+  start,
+  size,
+  set,
+}: {
+  total: number;
+  start: number;
+  size: number;
+  set: (n: number) => void;
+}) {
+  if (total <= size) return null;
+  return (
+    <nav className="wg-pages" aria-label="Cargo-GPS 翻页">
+      <span>
+        {start + 1}–{Math.min(total, start + size)} / {total}
+      </span>
+      <button
+        className="wn-btn"
+        disabled={!start}
+        onClick={() => set(Math.max(0, start - size))}
+      >
+        上一页
+      </button>
+      <button
+        className="wn-btn"
+        disabled={start + size >= total}
+        onClick={() => set(start + size)}
+      >
+        下一页
+      </button>
+    </nav>
+  );
+}

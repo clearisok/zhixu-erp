@@ -8,6 +8,7 @@ import {
   FileDown,
 } from "lucide-react";
 import { MaterialReconciliation } from "./material-reconciliation";
+import { GpsWorkspace } from "./gps";
 import { Proposal } from "./commercial";
 import { Drawer } from "@/components/foundation";
 import { useServerNavigationProtection } from "@/components/foundation/server-navigation-protection";
@@ -57,12 +58,15 @@ export function Buy(c: Context) {
         .includes(search.trim().toLowerCase()),
   );
   const group = list.find((g) => g.key === selected) || list[0];
-  const url = "/materials" + (current ? "?order=" + current.order.id : "");
+  const url =
+    "/materials" +
+    (current ? "?order=" + current.order.id : "") +
+    (c.book.edition ? (current ? "&" : "?") + "source=manual" : "");
   return (
     <>
-      <Heading title="合并采购需求">
+      <Heading title={c.book.edition ? "采购协同" : "合并采购需求"}>
         <button className="wn-btn" onClick={() => go(url)}>
-          收发台账 <ArrowUpRight />
+          {c.book.edition ? "手工收发台账" : "收发台账"} <ArrowUpRight />
         </button>
         {edit && (
           <button
@@ -85,178 +89,185 @@ export function Buy(c: Context) {
           schedule={c.schedule}
         />
       )}
-      <article className="v5-panel">
-        <Tools>
-          <Options
-            items={["全部", "可合并", "待核数量", "采购不足"]}
-            value={filter}
-            set={choose}
-          />
-          <Find
-            value={search}
-            set={set}
-            placeholder="供应商、物料、规格、款号"
-          />
-        </Tools>
-        <div className="v5-pair">
-          <div className="v5-list">
-            {list.map((g) => (
-              <button
-                key={g.key}
-                aria-pressed={group === g}
-                onClick={() => pick(g.key)}
-              >
-                <span>
-                  <b>{g.first.name}</b>
-                  <small>
-                    {g.first.supplier} · {g.first.variant || "规格待核"}
-                  </small>
-                </span>
-                <span>
-                  {units(g.demand)} {g.first.unit}
-                  <small>{g.rows.length} 行需求</small>
-                </span>
-              </button>
-            ))}
-          </div>
-          {group ? (
-            <div className="v5-side">
-              <Tools>
-                <div>
-                  <h2>
-                    {group.first.supplier} · {group.first.name}
-                  </h2>
-                  <small>
-                    {group.first.variant || "规格待核"}　按 {group.first.unit}{" "}
-                    分配
-                  </small>
-                </div>
-                {edit && (
-                  <button className="wn-btn solid" onClick={() => show(true)}>
-                    登记采购合同 <ChevronRight />
-                  </button>
-                )}
-              </Tools>
-              <div className="v5-facts">
-                {[
-                  ["总需求", units(group.demand)],
-                  ["已登记采购", units(group.purchased)],
-                  [
-                    "已知采购缺口",
-                    group.unknown === group.rows.length
-                      ? "—"
-                      : units(group.shortage),
-                  ],
-                  ["待核数量", group.unknown + " 行"],
-                ].map(([k, v]) => (
-                  <div key={k}>
-                    <small>{k}</small>
-                    <b>{v}</b>
-                  </div>
-                ))}
-              </div>
-              <div className="v5-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      {["订单", "交期", "需求", "采购", "入库", "采购状态"].map(
-                        (k) => (
-                          <th key={k}>{k}</th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.rows.map((l) => {
-                      const o = orders.get(l.order_id)!;
-                      return (
-                        <tr key={l.id}>
-                          <td>
-                            <button
-                              className="wn-link"
-                              onClick={() => go(focusLink(o.id, l.id))}
-                            >
-                              {o.styleNo} ↗
-                            </button>
-                            <small>{o.salesContractNo || o.orderNo}</small>
-                          </td>
-                          <td>{o.contractDeliveryDate || "待核实"}</td>
-                          <td>{units(l.demand)}</td>
-                          <td>{units(l.purchased)}</td>
-                          <td>{units(l.inbound)}</td>
-                          <td>
-                            <Badge
-                              tone={
-                                procurement(l) === "采购覆盖"
-                                  ? "green"
-                                  : "yellow"
-                              }
-                            >
-                              {procurement(l)}
-                            </Badge>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <Tools>
-                <small>
-                  只汇总在办自购需求。待核行不计缺口，各订单的超采不冲减其他订单。
-                </small>
+      <GpsWorkspace kind="materials" orderId={current?.order.id || ""} go={go}>
+        <article className="v5-panel">
+          <Tools>
+            <Options
+              items={["全部", "可合并", "待核数量", "采购不足"]}
+              value={filter}
+              set={choose}
+            />
+            <Find
+              value={search}
+              set={set}
+              placeholder="供应商、物料、规格、款号"
+            />
+          </Tools>
+          <div className="v5-pair">
+            <div className="v5-list">
+              {list.map((g) => (
                 <button
-                  className="wn-btn"
-                  onClick={() =>
-                    exportRows("采购需求", [
-                      [
-                        "合同",
-                        "款号",
-                        "供应商",
-                        "物料",
-                        "规格",
-                        "单位",
-                        "需求",
-                        "采购",
-                        "已知缺口",
-                        "状态",
-                      ],
-                      ...group.rows.map((l) => {
-                        const o = orders.get(l.order_id)!;
-                        return [
-                          o.salesContractNo || o.orderNo,
-                          o.styleNo,
-                          l.supplier,
-                          l.name,
-                          l.variant,
-                          l.unit,
-                          l.demand,
-                          l.purchased ?? "待核",
-                          l.purchase_gap === null
-                            ? "待核"
-                            : Number(l.purchase_gap) > 0
-                              ? l.purchase_gap
-                              : "0",
-                          procurement(l),
-                        ];
-                      }),
-                    ]).catch((e) => fail(e.message))
-                  }
+                  key={g.key}
+                  aria-pressed={group === g}
+                  onClick={() => pick(g.key)}
                 >
-                  <FileDown />
-                  本组明细
+                  <span>
+                    <b>{g.first.name}</b>
+                    <small>
+                      {g.first.supplier} · {g.first.variant || "规格待核"}
+                    </small>
+                  </span>
+                  <span>
+                    {units(g.demand)} {g.first.unit}
+                    <small>{g.rows.length} 行需求</small>
+                  </span>
                 </button>
-              </Tools>
-              {error && <p role="alert">{error}</p>}
-              {draft && (
-                <Allocate group={group} c={c} close={() => show(false)} />
-              )}
+              ))}
             </div>
-          ) : (
-            <div className="v5-none">当前范围没有匹配的在办自购需求</div>
-          )}
-        </div>
-      </article>
+            {group ? (
+              <div className="v5-side">
+                <Tools>
+                  <div>
+                    <h2>
+                      {group.first.supplier} · {group.first.name}
+                    </h2>
+                    <small>
+                      {group.first.variant || "规格待核"}　按 {group.first.unit}{" "}
+                      分配
+                    </small>
+                  </div>
+                  {edit && (
+                    <button className="wn-btn solid" onClick={() => show(true)}>
+                      登记采购合同 <ChevronRight />
+                    </button>
+                  )}
+                </Tools>
+                <div className="v5-facts">
+                  {[
+                    ["总需求", units(group.demand)],
+                    ["已登记采购", units(group.purchased)],
+                    [
+                      "已知采购缺口",
+                      group.unknown === group.rows.length
+                        ? "—"
+                        : units(group.shortage),
+                    ],
+                    ["待核数量", group.unknown + " 行"],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <small>{k}</small>
+                      <b>{v}</b>
+                    </div>
+                  ))}
+                </div>
+                <div className="v5-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        {[
+                          "订单",
+                          "交期",
+                          "需求",
+                          "采购",
+                          "入库",
+                          "采购状态",
+                        ].map((k) => (
+                          <th key={k}>{k}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.rows.map((l) => {
+                        const o = orders.get(l.order_id)!;
+                        return (
+                          <tr key={l.id}>
+                            <td>
+                              <button
+                                className="wn-link"
+                                onClick={() => go(focusLink(o.id, l.id))}
+                              >
+                                {o.styleNo} ↗
+                              </button>
+                              <small>{o.salesContractNo || o.orderNo}</small>
+                            </td>
+                            <td>{o.contractDeliveryDate || "待核实"}</td>
+                            <td>{units(l.demand)}</td>
+                            <td>{units(l.purchased)}</td>
+                            <td>{units(l.inbound)}</td>
+                            <td>
+                              <Badge
+                                tone={
+                                  procurement(l) === "采购覆盖"
+                                    ? "green"
+                                    : "yellow"
+                                }
+                              >
+                                {procurement(l)}
+                              </Badge>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <Tools>
+                  <small>
+                    只汇总在办自购需求。待核行不计缺口，各订单的超采不冲减其他订单。
+                  </small>
+                  <button
+                    className="wn-btn"
+                    onClick={() =>
+                      exportRows("采购需求", [
+                        [
+                          "合同",
+                          "款号",
+                          "供应商",
+                          "物料",
+                          "规格",
+                          "单位",
+                          "需求",
+                          "采购",
+                          "已知缺口",
+                          "状态",
+                        ],
+                        ...group.rows.map((l) => {
+                          const o = orders.get(l.order_id)!;
+                          return [
+                            o.salesContractNo || o.orderNo,
+                            o.styleNo,
+                            l.supplier,
+                            l.name,
+                            l.variant,
+                            l.unit,
+                            l.demand,
+                            l.purchased ?? "待核",
+                            l.purchase_gap === null
+                              ? "待核"
+                              : Number(l.purchase_gap) > 0
+                                ? l.purchase_gap
+                                : "0",
+                            procurement(l),
+                          ];
+                        }),
+                      ]).catch((e) => fail(e.message))
+                    }
+                  >
+                    <FileDown />
+                    本组明细
+                  </button>
+                </Tools>
+                {error && <p role="alert">{error}</p>}
+                {draft && (
+                  <Allocate group={group} c={c} close={() => show(false)} />
+                )}
+              </div>
+            ) : (
+              <div className="v5-none">当前范围没有匹配的在办自购需求</div>
+            )}
+          </div>
+        </article>
+      </GpsWorkspace>
     </>
   );
 }
@@ -482,7 +493,11 @@ export function Logistics({
         <button
           className="wn-btn"
           onClick={() =>
-            go("/transit" + (current ? "?order=" + current.order.id : ""))
+            go(
+              "/transit" +
+                (current ? "?order=" + current.order.id : "") +
+                (book.edition ? (current ? "&" : "?") + "source=manual" : ""),
+            )
           }
         >
           批次明细与核对 <ArrowUpRight />

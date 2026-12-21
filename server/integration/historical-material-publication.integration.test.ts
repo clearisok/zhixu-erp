@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {startCatalogFixture} from './ainuoke-catalog-fixture.js';
+import {finishInitialBatch,startCatalogFixture} from './ainuoke-catalog-fixture.js';
 import {hydrateContractEvidence} from '../ainuoke-source/catalog-evidence.js';
 import {previewSelectedBindings} from '../ainuoke-source/binding.js';
 import {createAinuokeSalesOrderInTransaction} from '../sales-orders/service.js';
@@ -16,6 +16,7 @@ test('historical CLI requires explicit observation, order, evidence hash and tar
 test('historical publication validates immutable source, preserves queue and dates, and replays without replacing head',{timeout:180000},async()=>{
  const f=await startCatalogFixture();
  try{
+  await finishInitialBatch(f);
   const row=(await f.pool.query(`SELECT o.*,p.account_fingerprint,e.sales_contract_no FROM ainuoke_contract_observations o
    JOIN ainuoke_source_profiles p USING(source_key) JOIN ainuoke_catalog_entries e USING(source_key,source_id)
    WHERE NOT EXISTS(SELECT 1 FROM sales_order_source_links l WHERE l.external_id=o.source_id AND l.source_system='ainuoke') LIMIT 1`)).rows[0];

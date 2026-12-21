@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {startCatalogFixture} from './ainuoke-catalog-fixture.js';
+import {finishInitialBatch,startCatalogFixture} from './ainuoke-catalog-fixture.js';
 import {hydrateContractEvidence} from '../ainuoke-source/catalog-evidence.js';
 import {previewSelectedBindings} from '../ainuoke-source/binding.js';
 import {createAinuokeSalesOrderInTransaction} from '../sales-orders/service.js';
@@ -18,6 +18,7 @@ test('recovery CLI requires an explicit target, immutable request and selected I
 test('material recovery replays receipts without recapturing completed orders and rejects unbound scope',{timeout:180000},async()=>{
  const f=await startCatalogFixture();
  try{
+  await finishInitialBatch(f);
   const sourceId=(await f.pool.query('SELECT external_id FROM sales_order_source_links WHERE sales_order_id=$1',[f.orderIds[0]])).rows[0].external_id;
   const input={sourceKey:f.sourceKey,sourceIds:[sourceId],recoveryId:randomUUID()};
   const first=await requestMaterialRecovery(f.pool,f.actor,input);
@@ -33,6 +34,7 @@ test('material recovery replays receipts without recapturing completed orders an
 test('observed-before-binding is queued once, publishes through worker, and survives stale/failed refresh via HTTP',{timeout:180000},async()=>{
  const f=await startCatalogFixture();
  try{
+  await finishInitialBatch(f);
   const row=(await f.pool.query(`SELECT o.*,p.account_fingerprint,e.sales_contract_no FROM ainuoke_contract_observations o
    JOIN ainuoke_source_profiles p USING(source_key) JOIN ainuoke_catalog_entries e USING(source_key,source_id)
    WHERE NOT EXISTS(SELECT 1 FROM sales_order_source_links l WHERE l.external_id=o.source_id AND l.source_system='ainuoke') LIMIT 1`)).rows[0];
@@ -52,7 +54,9 @@ test('observed-before-binding is queued once, publishes through worker, and surv
   const head=(await f.pool.query('SELECT run_id FROM ainuoke_material_order_heads WHERE sales_order_id=$1',[id])).rows[0].run_id;
   f.setMaterialOffset(31*60000);const stale=await read();assert.equal(stale.sourceStatus,'stale');assert.equal(stale.rows.length,fresh.rows.length);assert.equal(stale.fetchedAt,fresh.fetchedAt);
   f.setMaterialOffset(0);f.failNextCapture();
-  await requestContractSync(f.pool,f.actor,{sourceKey:f.sourceKey,sourceId:row.source_id,requestId:randomUUID()});await f.tick();
+  await requestContractSync(f.pool,f.actor,{sourceKey:f.sourceKey,sourceId:row.source_id,requestId:randomUUID()});
+  assert.equal((await f.tick()).status,'failed');
+  assert.equal((await f.pool.query('SELECT last_error_code FROM ainuoke_material_order_heads WHERE sales_order_id=$1',[id])).rows[0].last_error_code,'source_unavailable');
   assert.equal((await f.pool.query('SELECT run_id FROM ainuoke_material_order_heads WHERE sales_order_id=$1',[id])).rows[0].run_id,head);
   const failed=await read();assert.equal(failed.sourceStatus,'source_failed');assert.equal(failed.rows.length,fresh.rows.length);assert.equal(failed.fetchedAt,fresh.fetchedAt);
  }finally{await f.close();}

@@ -168,3 +168,47 @@ test("plan coverage honors rule overrides, accepted caps and historical receipts
   assert.equal(plan.rank, 1);
   assert.equal(plan.estimate, null);
 });
+
+test("self-buy follow-up, separate denominators, zero quantities and complete contract search", () => {
+  const s = decodeGps(gpsSample());
+  const pairs = s.orders
+    .slice(0, 2)
+    .map((o) => ({
+      id: o.contract,
+      contract: o.contract,
+      sourceId: o.sourceId,
+    }));
+  const data = matchContracts(s, pairs);
+  const d = s.orders[0].items[0];
+  const read = (filter = "all", q = "") =>
+    gpsMaterials(s, data, filter, q, 0, 1);
+  assert.equal(read("chase").total, 0);
+  const first = read().rows[0];
+  assert.equal(first.purchaseGap, 1);
+  assert.equal(first.demandGap, 0);
+  d.need = 11;
+  d.purchase = 10;
+  d.inbound = 9.9;
+  assert.equal(read("chase").total, 0);
+  d.inbound = 9.8;
+  assert.equal(read("chase").total, 1);
+  assert.equal(read("chase").rows[0].demandGap, 1.2);
+  assert.equal(read("chase").rows[0].purchaseGap, 0.2);
+  d.review = true;
+  assert.equal(read("chase").total, 0);
+  d.review = false;
+  d.need = 8;
+  d.inbound = 0;
+  assert.equal(read("chase").total, 0);
+  assert.equal(read().rows[0].dispatched, true);
+  d.batches[0].day = "2026-06-15";
+  assert.equal(read("chase").total, 1);
+  assert.equal(read().rows[0].sent, 0);
+  d.unit = "";
+  assert.equal(read().rows[0].demandGap, null);
+  assert.equal(read("chase").total, 0);
+  const many = read("all", "ＩＮＶ");
+  assert.equal(many.rows.length, 1);
+  assert.equal(many.total, 3);
+  assert.deepEqual(many.orderIds, ["DEMO-670", "DEMO-222"]);
+});

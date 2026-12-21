@@ -3,6 +3,7 @@ import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
 import {setTemplate,templateBytes} from "./quotes/customer-template.js";
 import { routeGps, type LocalEdition } from "./cargo/gps-routes.js";
+import { workbenchOrder } from "./local-edition/workbench.js";
 import {routeSyncAudit} from './ainuoke-source/audit-routes.js';
 import { routeSourceCatalog } from './ainuoke-source/catalog-routes.js';
 import {previewProcessingQuotePush,pushProcessingQuotes,readProcessingPushReceipt} from './sales-orders/processing-quote-push.js';
@@ -442,9 +443,19 @@ async function route(
     if (request.method === "POST") assertMutationBoundary(request, dependencies.allowedOrigins);
     const actor = await dependencies.identityAuthority.resolve(request);
     if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
-    sendJson(response, 200, request.method === "GET"
-      ? await cargoRead(dependencies.pool, actor)
-      : await cargoWrite(dependencies.pool, actor, dependencies.orderCommandMode, await readJsonBody(request)));
+    if (request.method === "GET") {
+      const journal = await cargoRead(dependencies.pool, actor);
+      const local = dependencies.localEdition;
+      sendJson(response, 200, local ? {
+        ...journal,
+        edition: {
+          weaveopsAt: local.weaveopsAt,
+          ...(actor.permissions.includes("style_progress.read") ? { gpsAt: local.gps.capturedAt } : {}),
+        },
+      } : journal);
+    } else {
+      sendJson(response, 200, await cargoWrite(dependencies.pool, actor, dependencies.orderCommandMode, await readJsonBody(request)));
+    }
     return;
   }
 
@@ -454,8 +465,10 @@ async function route(
     requirePermission(identity.permissions, "order.view");
     const query = salesOrderListQuery(request.url);
     const result = await listSalesOrders(dependencies.pool, query);
+    const indexOnly = dependencies.localCargo && request.headers["x-weaveops-view"] === "workbench";
     sendJson(response, 200, {
-      salesOrders: await attachOrderAlerts(result.items, identity, dependencies.orderMaterialRead),
+      salesOrders: indexOnly ? result.items.map(workbenchOrder)
+        : await attachOrderAlerts(result.items, identity, dependencies.orderMaterialRead),
       page: {
         limit: query.limit,
         offset: query.offset,

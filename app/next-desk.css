@@ -4221,3 +4221,264 @@ fieldset:disabled .ws-picker aside > .qc-button {
     gap: 12px;
   }
 }
+
+/* Local edition. Source records share the Next desk controls and table scale. */
+.wg-edition,
+.wg-source small,
+.wg-line,
+.wg-pending,
+.wg-pages,
+.wg-row small,
+.wg-scroll small,
+.wg-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.wg-source,
+.wg-pending,
+.wg-pages,
+.wg-row,
+.wg-metrics {
+  display: flex;
+  gap: 10px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.wg-source {
+  margin: 18px 0 14px;
+  justify-content: space-between;
+}
+.wg-pending {
+  padding: 20px 0;
+  font-size: 14px;
+}
+.wg-row {
+  margin: 14px 0;
+}
+.wg-panel,
+.wg-detail {
+  container: logistics / inline-size;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+.wn > .wg-panel,
+.v5 > .wg-panel {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: clamp(14px, 1.4vw, 24px);
+  background: white;
+}
+.wg-metrics {
+  margin: 15px 0;
+  border-bottom: 1px solid var(--line);
+  gap: 4px 18px;
+}
+.wn .wg-metrics button {
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  padding: 8px 1px;
+  font-size: 13px;
+}
+.wn .wg-metrics button[aria-pressed="true"] {
+  color: var(--forest-dark);
+  border-color: var(--forest);
+}
+.wg-metrics b {
+  margin-left: 4px;
+}
+.wn .wg-row :is(select, input.wg-input) {
+  background: white;
+  min-height: 38px;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--ink);
+  min-width: 0;
+}
+.wn .wg-row input.wg-input {
+  flex: 1 1 210px;
+  max-width: 390px;
+}
+.wn :is(.wg-row, .wg-scroll, .wg-metrics, .wg-source, .wg-pages) :focus-visible,
+.wn .wg-scroll:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 1px;
+}
+.wn .wg-scroll {
+  max-height: min(65dvh, 850px);
+  border-block: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+.wn .wg-scroll table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.wn .wg-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.wn .wg-scroll :is(th, td) {
+  padding: 11px 10px;
+  max-width: 230px;
+}
+.wn .wg-scroll :is(td, button) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.wn .wg-scroll .wn-link {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 550;
+  line-height: 1.55;
+}
+.wg-scroll .wn-link svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.wg-scroll .wn-tag {
+  white-space: nowrap;
+}
+.wg-scroll small {
+  display: block;
+  margin-top: 3px;
+}
+.wg-pages {
+  justify-content: flex-end;
+  padding-top: 14px;
+}
+.wg-drawer.qc-drawer.wn-drawer {
+  width: min(860px, 100vw);
+  max-width: 100vw;
+}
+.wn.wg-detail {
+  padding: 0;
+  margin: 0;
+  max-width: 100%;
+  width: auto;
+}
+.wg-detail h3 {
+  margin: 18px 0 10px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.wg-detail p {
+  white-space: normal;
+}
+.wg-detail .wn-tabs {
+  margin: 14px 0;
+}
+.wg-detail .wg-scroll {
+  max-height: none;
+}
+.wg-detail .wg-scroll th {
+  position: static;
+}
+.wg-detail .wn-link {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.wg-detail .wn-link svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.wg-allocation {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.wg-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--cream);
+}
+.wg-facts dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.wn p.wg-warning {
+  margin: 12px 0;
+  font-size: 13px;
+  color: #965311;
+}
+.wf-list .wg-linked {
+  color: var(--forest);
+}
+@container logistics (max-width: 660px) {
+  .wn .wg-scroll {
+    max-height: none;
+    border-bottom: none;
+  }
+  .wn .wg-scroll :is(table, tbody) {
+    display: block;
+  }
+  .wn .wg-scroll thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wn .wg-scroll tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px 2px;
+    border-bottom: 1px solid var(--line);
+  }
+  .wn .wg-scroll td {
+    display: block;
+    max-width: 100%;
+    border: none;
+    padding: 0;
+  }
+  .wn .wg-scroll td:first-child,
+  .wn .wg-scroll td:last-child {
+    grid-column: 1/-1;
+  }
+  .wn .wg-scroll td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .wn .wg-row input.wg-input {
+    max-width: none;
+  }
+  .wn .wg-metrics {
+    gap: 6px 12px;
+  }
+}
+@media (max-width: 860px) {
+  .wg-edition {
+    display: none;
+  }
+  .wg-source {
+    margin: 12px 0;
+  }
+  .wg-source small {
+    white-space: normal;
+  }
+}
+.wn small.wg-stamp {
+  display: flex;
+  gap: 3px 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.wn small.wg-stamp > span {
+  overflow-wrap: anywhere;
+}

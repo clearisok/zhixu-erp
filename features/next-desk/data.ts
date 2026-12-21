@@ -1,6 +1,6 @@
 import type { Cargo, Order, Quote, Workbook } from "./model.ts";
 import { columns, shipFields, reconcile, type Batch } from "./model.ts";
-async function json(path: string, options: RequestInit) {
+export async function json(path: string, options: RequestInit) {
   const res = await fetch("/api/v1/" + path, {
     ...options,
     cache: "no-store",
@@ -38,6 +38,9 @@ function cursor<T extends { id: string }>(
   async function next() {
     if (!remaining()) return;
     const result = await json(path + "limit=50&offset=" + rows.length, {
+      ...(key === "salesOrders"
+        ? { headers: { "X-WeaveOps-View": "workbench" } }
+        : {}),
       signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
     });
     signal.throwIfAborted();

@@ -1,0 +1,97 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { columns } from "../features/next-desk/model.ts";
+import {
+  amount,
+  gpsPriority,
+  gpsText,
+  materialState,
+  mode,
+  pendingReason,
+  receipt,
+  shipmentFields,
+  shipmentMatches,
+  stamp,
+} from "../features/next-desk/gps-model.ts";
+
+test("snapshot time, zero and unknown quantities, and dispatch vs actual receipt stay distinguishable", () => {
+  assert.equal(stamp("2026-01-01T16:00:01Z"), "2026-01-02 00:00");
+  assert.equal(amount(null), "—");
+  assert.equal(amount(0), "0");
+  assert.equal(amount(1001.1000000000003), "1,001.1");
+  assert.equal(receipt({ undated: true }), "历史已记，日期未录");
+  assert.equal(receipt({ review: true, eta: "2026-05-02" }), "待复核");
+  assert.equal(receipt({ eta: "2026-05-03" }), "未记到厂");
+  const d = {
+    need: 2,
+    unit: "件",
+    supply: "自购",
+    stocked: false,
+    dispatched: true,
+  };
+  assert.equal(materialState(d), "出运已满足");
+  assert.equal(materialState({ ...d, unit: "" }), "单位待核");
+  assert.equal(materialState({ ...d, failed: true }), "追踪异常");
+  assert.equal(
+    materialState({ ...d, review: true, accepted: null }),
+    "数量待核",
+  );
+  assert.match(
+    pendingReason({ ...d, unitConflict: true, mergeMember: true }),
+    /合并成员.*冲突/,
+  );
+});
+test("shipment search and ten-column export use only the current subset and never substitute ETA for actual", () => {
+  const s = {
+    orderIds: ["1"],
+    day: "2026-06-13",
+    invoices: ["A-1", "A-2"],
+    mode: "Land quickly",
+    lines: 4,
+    confirmed: 3,
+    unmatched: 2,
+    undated: 2,
+    phase: "部分到厂",
+    eta: ["2026-06-15", "2026-06-16", "2026-06-17"],
+    arrivals: ["2026-06-14"],
+  };
+  const index = new Map([
+    ["1", { contract: "TRIAL-670", styles: ["白衬衣"] }],
+    ["2", { contract: "OTHER", styles: ["裙"] }],
+  ]);
+  assert.ok(shipmentMatches(s, index, "Ａ-２ 白衬衣 陆运"));
+  assert.ok(!shipmentMatches(s, index, "OTHER"));
+  assert.equal(mode("Unknown"), "Unknown");
+  assert.equal(shipmentFields(s).length, columns.length);
+  assert.deepEqual(shipmentFields(s), [
+    "A-1 / A-2",
+    "2026-06-13",
+    "陆运快线",
+    4,
+    2,
+    3,
+    "2026-06-15 至 2026-06-17",
+    "2026-06-14",
+    "部分到厂",
+    "2 行历史到厂未录日期",
+  ]);
+  assert.equal(shipmentFields({ ...s, arrivals: [] })[7], "");
+});
+test("copied summaries retain source, business day, scope and unknown dates", () => {
+  const o = {
+    items: 6,
+    needsCheck: 2,
+    chase: 3,
+    batches: 2,
+    late: 1,
+    confirmed: 4,
+    lines: 7,
+    undated: 2,
+  };
+  assert.equal(gpsPriority(o).rank, 0);
+  assert.match(
+    gpsText(o, "2026-06-15"),
+    /Cargo-GPS · 2026-06-15 快照.*\n.*\n.*4\/7 行已记到厂（含 2 行无日期）/,
+  );
+  assert.match(gpsText({ ...o, failed: true }, "2026-06-15"), /追踪异常/);
+});
