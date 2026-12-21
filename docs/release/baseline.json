@@ -6699,6 +6699,15 @@
       "sha256": "661e6ccfdb6b9078f5c5807a2df4aa146a9c0ff69143fe92321ebd46c3f0de35",
       "supersedes": "next-board-decisions-20261221",
       "changeReason": "Document local v3 quote editing and the independent purchase, receipt, issue and allocation journal. Existing approval history, financial rules, source writes and deployments are unchanged."
+    },
+    {
+      "id": "next-follow-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "0d8afb3e047151b79bf3aba1fe01fe52d5bf43b0",
+      "sha256": "1b60f616dc899368957baafc5a3feb57962f3a066dd9cbba760b25e2691d5dd1",
+      "supersedes": "next-studio-decisions-20261221",
+      "changeReason": "Document local v4 order follow-up, keyboard navigation and on-demand quantity entry. Existing approval history, financial rules, source writes and deployments are unchanged."
     }
   ],
   "pages": [
