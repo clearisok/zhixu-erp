@@ -1,5 +1,15 @@
 # Git delivery resilience — 2026-10-12
 
+## 2026-12-22 · macOS / Linux
+
+[本机整合版](local-edition-20261222.md)使用与 Windows 相同的 Node 校验器。Node 22.13+、Git 即可运行。默认仅预检，推送显式追加 `--execute`。恢复命令按当前平台生成，保留完整 HEAD、分支、目录及适用的已核对工作树指纹。gh 可供独立 API 核实，缺少时沿用原 Git 只读核实路径，不改变网络故障、认证失败或非快进处理。
+
+```sh
+node scripts/git-delivery.mjs --worktree "$PWD" --branch '<task-branch>' --expected-head '<verified-40-character-SHA>'
+```
+
+下文保留原 Windows 操作及证据。
+
 ## Current bounded recovery — 2026-10-20
 
 The human user's “以后都自动授权不要再问我” is standing authorization for

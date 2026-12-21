@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import type { Pool } from "pg";
 import { PERMISSION_KEYS } from "../../features/permissions/model/permissions.js";
-import { authenticate, type TrustedIdentity } from "./session.js";
+import { authenticate, type SessionSecurityConfig, type TrustedIdentity } from "./session.js";
 
 export type IdentityMode = "session" | "local-single-user";
 
@@ -14,9 +14,9 @@ export type IdentityAuthority = {
 // Existing row is a technical FK anchor only; it is never exposed as a login account.
 const COMPATIBILITY_ACTOR_USERNAME = "admin";
 
-export function createIdentityAuthority(pool: Pool, mode: IdentityMode): IdentityAuthority {
+export function createIdentityAuthority(pool: Pool, mode: IdentityMode, security?: SessionSecurityConfig): IdentityAuthority {
   if (mode === "session") {
-    return { mode, resolve: (request) => authenticate(pool, request), verify: async () => undefined };
+    return { mode, resolve: (request) => authenticate(pool, request, security), verify: async () => undefined };
   }
 
   const localIdentity = async (): Promise<TrustedIdentity> => {

@@ -1,0 +1,208 @@
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import { lstat, readFile, realpath } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import pg from "pg";
+import { createApp } from "../app.js";
+import { createIdentityAuthority } from "../auth/identity-authority.js";
+import { verifyMigrationsCurrent } from "../db/migration-runner.js";
+import { createPersistedMaterialHistoryReader } from "../ainuoke-source/history.js";
+import { createPersistedMaterialPorts } from "../ainuoke-source/reader.js";
+import { readPrivateMaterialConfirmations } from "../ainuoke-source/configured-material-reader.js";
+import { parseLocalUnitConfirmations } from "../ainuoke-source/local-unit-confirmations.js";
+import { createPaymentSnapshotReader } from "../ainuoke-source/payment-request-store.js";
+import { createGarmentShipmentReader } from "../ainuoke-source/garment-shipment-store.js";
+import { sendError, requestId } from "../http/responses.js";
+import { localObjects } from "./storage.js";
+
+async function privateDirectory(dir: string) {
+  const info = await lstat(dir);
+  if (
+    (await realpath(dir)) !== dir ||
+    !info.isDirectory() ||
+    info.mode & 0o077 ||
+    info.uid !== process.getuid?.()
+  )
+    throw Error("expected_private_directory");
+}
+
+async function start(folder: string, port: number) {
+  if (!folder || !Number.isInteger(port) || port < 1024 || port > 65535)
+    throw Error("invalid_local_target");
+  const root = resolve(folder);
+  for (const dir of ["", "data", "objects", "socket"])
+    await privateDirectory(join(root, dir));
+  const marker = JSON.parse(await readFile(join(root, "ready.json"), "utf8"));
+  const host = "127.0.0.1:" + port;
+  const pool = new pg.Pool({
+    host: join(root, "socket"),
+    port: 5432,
+    user: "quote_trial",
+    database: "weaveops",
+    max: 12,
+    connectionTimeoutMillis: 8000,
+    application_name: "weaveops_local",
+  });
+  try {
+    const {
+      rows: [instance],
+    } = await pool.query(
+      `SELECT current_database() db, current_user AS who, current_setting('listen_addresses') AS listen,
+         inet_server_addr() IS NULL AS local_socket, install_id AS id, captured_at, source_digest
+         FROM public.wo_edition_install WHERE singleton`,
+    );
+    if (
+      !instance ||
+      instance.db !== "weaveops" ||
+      instance.who !== "quote_trial" ||
+      instance.listen !== "" ||
+      !instance.local_socket ||
+      instance.id !== marker.id ||
+      instance.captured_at.getTime() !== Date.parse(marker.when) ||
+      instance.source_digest !== marker.manifest
+    )
+      throw Error("wrong_local_cluster");
+    await verifyMigrationsCurrent(pool, resolve("database/migrations"));
+    const { rows: profiles } = await pool.query(
+      "SELECT source_key, account_fingerprint FROM ainuoke_source_profiles WHERE enabled",
+    );
+    if (profiles.length !== 1) throw Error("snapshot_profile_invalid");
+    const sourceKey = profiles[0].source_key;
+    const unitFile = join(root, "unit-confirmations.json");
+    if (
+      createHash("sha256")
+        .update(await readFile(unitFile))
+        .digest("hex") !== marker.units
+    )
+      throw Error("unit_evidence_mismatch");
+    const receipts = parseLocalUnitConfirmations(
+      await readPrivateMaterialConfirmations(unitFile),
+      sourceKey,
+      profiles[0].account_fingerprint,
+    );
+    const material = { sourceKey, maxAgeMs: 600_000 };
+    const security = {
+      secureCookies: false,
+      sessionTtlSeconds: 43_200,
+      cookieScope: "edition" as const,
+    };
+    const identityAuthority = createIdentityAuthority(
+      pool,
+      "session",
+      security,
+    );
+    const storage = localObjects(join(root, "objects"), instance.id);
+    const attachments = await pool.query(
+      "SELECT storage_key, byte_size, sha256 FROM quote_attachments WHERE lifecycle='available'",
+    );
+    for (const a of attachments.rows) {
+      const stat = await storage.head(a.storage_key);
+      if (
+        !stat ||
+        stat.byteSize !== Number(a.byte_size) ||
+        stat.sha256 !== a.sha256
+      )
+        throw Error("local_attachment_integrity");
+    }
+    const app = createApp({
+      pool,
+      security,
+      identityAuthority,
+      localCargo: true,
+      allowedOrigins: ["http://" + host],
+      attachmentStorage: storage,
+      staticDirectory: resolve("dist/client"),
+      orderCommandMode: "enabled",
+      orderMaterialRead: createPersistedMaterialPorts(
+        pool,
+        material,
+        Date.now,
+        receipts,
+      ),
+      materialArrivalSource: material,
+      orderMaterialHistory: createPersistedMaterialHistoryReader(
+        pool,
+        material,
+      ),
+      orderPaymentRead: createPaymentSnapshotReader(pool, { sourceKey }),
+      orderGarmentShipmentRead: createGarmentShipmentReader(pool, {
+        sourceKey,
+      }),
+    });
+    const server = createServer((req, res) => {
+      if (
+        req.headers.host !== host ||
+        (req.headers.origin && req.headers.origin !== "http://" + host)
+      ) {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Referrer-Policy", "no-referrer");
+      res.setHeader(
+        "Content-Security-Policy",
+        "connect-src 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' blob: data:;",
+      );
+      const path = URL.parse(req.url ?? "/", "http://" + host)?.pathname;
+      if (!path) {
+        res.writeHead(400);
+        res.end();
+        return;
+      }
+      if (path === "/__edition_ready" && req.method === "GET") {
+        res.writeHead(200, {
+          "Cache-Control": "no-store",
+          "Content-Type": "text/plain",
+        });
+        res.end("weaveops-local-" + instance.id);
+        return;
+      }
+      if (
+        req.method === "POST" &&
+        (path === "/api/v1/ainuoke/catalog/sync" ||
+          path === "/api/v1/ainuoke/catalog/sync-order")
+      ) {
+        sendError(
+          res,
+          409,
+          "offline_snapshot",
+          "本机使用独立数据副本，不会向来源系统发起同步。",
+          requestId(),
+        );
+        return;
+      }
+      app(req, res);
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", resolve);
+    });
+    console.log("Local edition ready");
+    let closing = false;
+    const shutdown = () => {
+      if (closing) return;
+      closing = true;
+      server.close(() => {
+        void pool.end();
+      });
+    };
+    for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
+      process.once(signal, shutdown);
+  } catch (e) {
+    await pool.end();
+    throw e;
+  }
+}
+
+process.umask(0o077);
+start(process.argv[2], Number(process.argv[3])).catch((e) => {
+  console.error(
+    "Local edition could not start",
+    e?.code ??
+      (e instanceof Error && /^[a-z_]+$/u.test(e.message)
+        ? e.message
+        : "startup_failed"),
+  );
+  process.exitCode = 1;
+});

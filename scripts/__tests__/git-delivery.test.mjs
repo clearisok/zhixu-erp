@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { deliver, diagnose, trustedOrigin, runCommand, workingEvidence, errorCategory } from '../git-delivery.mjs';
+import { deliver, diagnose, trustedOrigin, runCommand, workingEvidence, errorCategory, recoveryCommand } from '../git-delivery.mjs';
 
 async function fixture(t, branch = 'chore/test-delivery') {
   const root = await mkdtemp(path.join(os.tmpdir(), 'zhixu-git-delivery-'));
@@ -180,7 +180,7 @@ for (const mode of ['delivered_response_lost', 'not_delivered', 'remote_unverifi
     assert.equal(result.state, mode === 'delivered_response_lost' ? 'DELIVERED_VERIFIED' : mode === 'authentication' ? 'STOP_AUTH_OR_DIVERGENCE' : ['remote_unverifiable', 'zero_exit_unverifiable'].includes(mode) ? 'LOCAL_PASS_REMOTE_UNVERIFIED' : 'LOCAL_PASS_REMOTE_NOT_DELIVERED');
     assert.equal(result.retry, false);
     assert.ok(!JSON.stringify(result).includes('SECRET'));
-    if (mode !== 'delivered_response_lost') assert.ok(result.recovery.includes('-Execute'));
+    if (mode !== 'delivered_response_lost') assert.ok(result.recovery.endsWith(process.platform === 'win32' ? ' -Execute' : ' --execute'));
   });
 }
 
@@ -533,3 +533,22 @@ for (const [name, stderr, state, category] of [
     assert.ok(!JSON.stringify(result).includes('SECRET'));
   });
 }
+
+test('recovery command preserves exact target and dirty fingerprint for either shell', async () => {
+  const options = { worktree: "/tmp/Weave's $(echo unintended) copy", branch: 'feat/local-copy',
+    expectedHead: 'a'.repeat(40), expectedDirtyFingerprint: 'b'.repeat(64) };
+  const win = recoveryCommand(options, 'win32');
+  assert.match(win, /^pwsh -NoProfile -File '/);
+  assert.ok(win.includes("Weave''s"));
+  assert.ok(win.endsWith(" -ExpectedDirtyFingerprint '" + options.expectedDirtyFingerprint + "' -Execute"));
+  if (process.platform === 'win32') return;
+  const posix = recoveryCommand(options);
+  // Parse only as printf arguments. Never invoke a generated recovery action.
+  const parsed = await runCommand('/bin/sh', ['-c', "printf '%s\\n' " + posix], process.cwd());
+  assert.equal(parsed.code, 0);
+  assert.deepEqual(parsed.stdout.trimEnd().split('\n'), [
+    process.execPath, path.join(options.worktree, 'scripts', 'git-delivery.mjs'),
+    '--worktree', options.worktree, '--branch', options.branch, '--expected-head', options.expectedHead,
+    '--expected-dirty-fingerprint', options.expectedDirtyFingerprint, '--execute',
+  ]);
+});

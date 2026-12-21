@@ -27,7 +27,12 @@ export type TrustedIdentity = {
 export type SessionSecurityConfig = {
   secureCookies: boolean;
   sessionTtlSeconds: number;
+  /** Ports do not isolate cookies. Keep local copies separate from the demo. */
+  cookieScope?: "edition";
 };
+
+const cookieName = (config?: SessionSecurityConfig) =>
+  config?.cookieScope === "edition" ? "weaveops_edition_session" : SESSION_COOKIE_NAME;
 
 function tokenDigest(token: string): string {
   return `v1:${createHash("sha256").update(token, "utf8").digest("hex")}`;
@@ -45,7 +50,7 @@ function parseCookies(request: IncomingMessage): Map<string, string> {
 
 export function sessionCookie(token: string | null, config: SessionSecurityConfig): string {
   const attributes = [
-    `${SESSION_COOKIE_NAME}=${token ?? ""}`,
+    `${cookieName(config)}=${token ?? ""}`,
     "Path=/",
     "HttpOnly",
     "SameSite=Strict",
@@ -153,8 +158,8 @@ export async function login(
   }
 }
 
-export async function authenticate(pool: Pool, request: IncomingMessage): Promise<TrustedIdentity | null> {
-  const token = parseCookies(request).get(SESSION_COOKIE_NAME);
+export async function authenticate(pool: Pool, request: IncomingMessage, config?: SessionSecurityConfig): Promise<TrustedIdentity | null> {
+  const token = parseCookies(request).get(cookieName(config));
   if (!token || token.length > 256) return null;
   const result = await pool.query<{
     id: string;
@@ -173,8 +178,8 @@ export async function authenticate(pool: Pool, request: IncomingMessage): Promis
   return identityForInternalUser(pool, result.rows[0]);
 }
 
-export async function revokeSession(pool: Pool, request: IncomingMessage): Promise<void> {
-  const token = parseCookies(request).get(SESSION_COOKIE_NAME);
+export async function revokeSession(pool: Pool, request: IncomingMessage, config?: SessionSecurityConfig): Promise<void> {
+  const token = parseCookies(request).get(cookieName(config));
   if (!token) return;
   await pool.query(
     `UPDATE app_sessions SET revoked_at = now()

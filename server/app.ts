@@ -340,7 +340,7 @@ async function route(
     assertMutationBoundary(request, dependencies.allowedOrigins);
     const identity = await dependencies.identityAuthority.resolve(request);
     if (!identity) throw new HttpError(401, "authentication_required", "Authentication is required");
-    await revokeSession(dependencies.pool, request);
+    await revokeSession(dependencies.pool, request, dependencies.security);
     response.setHeader("Set-Cookie", sessionCookie(null, dependencies.security));
     sendJson(response, 200, { ok: true });
     return;
@@ -1075,7 +1075,7 @@ export function createApp(dependencies: AppDependencies): RequestListener {
     allowedOrigins: dependencies.allowedOrigins ?? ["http://127.0.0.1:3001"],
     security: dependencies.security ?? { secureCookies: false, sessionTtlSeconds: 43_200 },
     staticDirectory: dependencies.staticDirectory ?? "",
-    identityAuthority: dependencies.identityAuthority ?? createIdentityAuthority(dependencies.pool, "session"),
+    identityAuthority: dependencies.identityAuthority ?? createIdentityAuthority(dependencies.pool, "session", dependencies.security),
     orderCommandMode: parseOrderCommandMode(dependencies.orderCommandMode),
   };
   return (request, response) => {
