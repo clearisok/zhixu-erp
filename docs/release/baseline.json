@@ -6767,6 +6767,15 @@
       "sha256": "2dc781a93246b131f1b9243cdc516a02b0899a92cfeb106be1c05b7590ec2f75",
       "supersedes": "phase4-material-reconciliation-decisions-20261221",
       "changeReason": "Record D206 for the user-approved FX source revision and selected line scope in #199. Preserve older decisions and all historical evidence."
+    },
+    {
+      "id": "local-edition-decisions-20261222",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2b9323823fa903df46192d9ff0008e5e157d8279",
+      "sha256": "6fa67a98655d1dde8829c5d9fa22b6618696cadb81aba85c62ad8120c05c153b",
+      "supersedes": "phase6-fx-scope-decisions-20261221",
+      "changeReason": "Record D207 for the standalone local copy and Cargo-GPS scope in #201. No production authority or screenshot changes."
     }
   ],
   "pages": [
