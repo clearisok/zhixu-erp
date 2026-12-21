@@ -7,6 +7,7 @@ import {
   ChevronRight,
   FileDown,
 } from "lucide-react";
+import { MaterialReconciliation } from "./material-reconciliation";
 import { Proposal } from "./commercial";
 import { Drawer } from "@/components/foundation";
 import { useServerNavigationProtection } from "@/components/foundation/server-navigation-protection";
@@ -76,6 +77,13 @@ export function Buy(c: Context) {
       </Heading>
       {current && edit && !blocked(current.order) && current.quote && (
         <Proposal key={current.order.id} c={c} order={current.order} />
+      )}
+      {current && c.read && (
+        <MaterialReconciliation
+          key={current.order.id}
+          order={current.order}
+          schedule={c.schedule}
+        />
       )}
       <article className="v5-panel">
         <Tools>

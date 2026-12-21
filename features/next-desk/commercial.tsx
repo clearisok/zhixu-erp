@@ -7,7 +7,7 @@ import {
   type EditableServerQuoteRecord,
 } from "@/features/quote-center/server/quote-server-editor-adapter";
 import { formatFinalGarmentPrice } from "@/features/quote-center/model/final-quote-format";
-import { fabricConsumption } from "@/features/quote-center/model/quote-calculations";
+import { materialUsage } from "./material-usage";
 import { nullablePriceVersionMetrics as metrics } from "@/features/quote-center/model/quote-presentation";
 import type { PriceVersion } from "@/features/quote-center/model/quote-view-model";
 import { createClosingClient } from "@/features/closing-center/server/closing-client";
@@ -754,30 +754,7 @@ function Suggest({ deal, order, c }: { deal: Deal; order: Order; c: Context }) {
   const suggestions = portions.flatMap((p) => {
     const v = r.priceVersions.find((x) => x.id === p.priceVersionId);
     if (!v) return [];
-    const fabrics = v.fabrics.map((l) => ({
-      name: l.name,
-      supplier: l.supplier,
-      variant: [
-        p.colorName,
-        l.composition,
-        l.netWidthCm ? l.netWidthCm + " cm" : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      unit: l.purchaseUnit === "meter" ? "米" : "千克",
-      usage:
-        l.purchaseUnit === "kg" && (!l.netWidthCm || !l.gsm)
-          ? 0
-          : fabricConsumption(l),
-    }));
-    const trims = v.trims.map((l) => ({
-      name: l.name,
-      supplier: l.supplier,
-      variant: [p.colorName, l.specification].filter(Boolean).join(" · "),
-      unit: l.unit,
-      usage: Number(l.usage) * (1 + Number(l.lossRate ?? 0) / 100),
-    }));
-    return [...fabrics, ...trims]
+    return materialUsage(v, p.colorName)
       .filter((x) => x.name && x.usage > 0 && x.unit)
       .map((x) => ({
         ...x,

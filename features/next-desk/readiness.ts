@@ -1,4 +1,6 @@
-import type { Cargo, Line } from "./model";
+import type { Batch, Line } from "./model";
+
+type Shipment = Pick<Batch, "invoice" | "departed" | "eta" | "items">;
 
 // Cargo-GPS 2.3 production.exposure. The local ledger has dated receipts,
 // one demand per line and no independent packing date or review overrides.
@@ -34,7 +36,7 @@ const decimal = (n: bigint) =>
     .replace(/\.?0+$/, "");
 function coverage(
   line: Line,
-  batches: Cargo["shipments"],
+  batches: Shipment[],
   start: string | null,
   today: string,
 ) {
@@ -120,7 +122,7 @@ function coverage(
   return result(3, "预计可按时备齐");
 }
 export function readiness(
-  cargo: Cargo,
+  cargo: { lines: Line[]; shipments: Shipment[] },
   orderId: string,
   start: string | null,
   today: string,

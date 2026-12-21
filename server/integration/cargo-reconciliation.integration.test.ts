@@ -164,9 +164,33 @@ test("contract reconciliation isolates shared documents and shipments without jo
       assert.deepEqual(await (await fetch(base)).json(), before);
     },
   );
-  await t.test("stale session cannot retain revoked material visibility", async () => {
-    actor = admin;
-    await pool.query("update app_users set active=false where id=$1", [admin.internalUserId]);
-    assert.equal((await fetch(url)).status,401);
-  });
+  await t.test(
+    "completed order retains read-only evidence and rejects direct changes through the report",
+    async () => {
+      await pool.query(
+        "UPDATE sales_orders SET lifecycle_state='completed',version=version+1 WHERE id=$1",
+        [ids[0]],
+      );
+      const response = await fetch(url);
+      assert.equal(response.status, 200);
+      const snapshot = await response.json();
+      assert.equal(snapshot.restricted, true);
+      assert.equal(snapshot.lines.length, 1);
+      assert.equal(
+        (await fetch(url, { method: "PATCH", body: "{}" })).status,
+        405,
+      );
+      assert.deepEqual((await (await fetch(url)).json()).lines, snapshot.lines);
+    },
+  );
+  await t.test(
+    "stale session cannot retain revoked material visibility",
+    async () => {
+      actor = admin;
+      await pool.query("update app_users set active=false where id=$1", [
+        admin.internalUserId,
+      ]);
+      assert.equal((await fetch(url)).status, 401);
+    },
+  );
 });

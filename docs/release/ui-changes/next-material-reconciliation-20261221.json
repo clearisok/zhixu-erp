@@ -1,0 +1,16 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V2",
+  "pages": ["material"],
+  "paths": [
+    "features/next-desk/commercial.tsx",
+    "features/next-desk/material-reconciliation.tsx",
+    "features/next-desk/material-usage.ts",
+    "features/next-desk/operations.tsx",
+    "features/next-desk/readiness.ts",
+    "features/next-desk/reconciliation.ts"
+  ],
+  "visibleDifference": "Next 采购协同选择单笔订单后，在成交用料下增加用户批准的物料对账折叠区。沿用现有表格，展开按权限显示单据、用料、来源时间与备料风险，仅允许重新读取。原带入需求的用料算法提取复用，备料函数仅缩窄输入类型。",
+  "approval": {"status":"user-approved","reference":"docs/tasks/active/phase4-material-20261221.md"},
+  "evidence": ["docs/tasks/active/phase4-material-20261221.md","tests/next-reconciliation.test.mjs","server/integration/cargo-reconciliation.integration.test.ts"]
+}

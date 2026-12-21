@@ -6749,6 +6749,15 @@
         "ainuoke-reliability-decisions-20261206-phase1"
       ],
       "changeReason": "Preserve both independent decision histories and document the 0070 migration number in D204. No new deployment, UI approval, activation or business acceptance."
+    },
+    {
+      "id": "phase4-material-reconciliation-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "797fd5100bcd2f9187227a012a6b9f9375a67bd7",
+      "sha256": "02ccd93bfa7f25fbcaa7249de06405a8a2d2dee9939d72a0ee5fb29d38357b80",
+      "supersedes": "phase1-integration-decisions-20261221",
+      "changeReason": "Record D205 for the approved read-only Next purchasing comparison in #197. Preserve source boundaries, prior decisions, screenshots and deployment limits."
     }
   ],
   "pages": [
