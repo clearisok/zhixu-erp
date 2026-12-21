@@ -1,3 +1,5 @@
+2026-12-21 · [艾诺科请求调研](AINUOKE_DATA_REQUESTS.md)以核实的 origin/main `ab855176ee8721ed7e3e049a69850866b9be9269` 为基线。仅更新文档和基线引用，未改变业务、运行环境和发布状态。当前账号的报表权限与字段仍待现场复核。以下保留先前阶段记录。
+
 # 当前：Junto阶段A适配候选，尚未部署
 
 2026-12-03；工程基线为实际远端main **190e452deae52f264474308458f83a41d5fe2d6e**，独立`chore/junto-staging-adaptation`从clean开始。[Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [本阶段恢复点](tasks/active/junto-stage-a-20261203.md)。旧合并路线/历史日期与结果保留于[原摘要](tasks/completed/2026-12-03-before-junto-stage-a)，既有PR188发布事实以同日已交付记录为准。
