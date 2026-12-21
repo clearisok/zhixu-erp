@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
@@ -64,4 +65,15 @@ export async function startCatalogFixture(staticDirectory=resolve('dist/client')
   const login=async(username:string)=>{const response=await fetch(base+'/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,'X-Zhixu-Request':'1'},body:JSON.stringify({username,password})});if(!response.ok)throw Error('synthetic login failed');return response.headers.get('set-cookie')!.split(';')[0];};
   return {pool,base,sourceKey,actor,admin,reader,password,orderIds:bound.orderIds,errors,login,tick,setMaterialOffset:(n:number)=>{materialOffset=n;},captures:()=>captures,failNextCapture:()=>{failNext=true;},restartHttp:async()=>{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));server.removeAllListeners('request');server.on('request',app());await new Promise<void>(r=>server.listen(address.port,'127.0.0.1',r));},close};
  }catch(e){await close();throw e;}
+}
+
+// The double-read budget can split this fixture's three contracts into two
+// batches. Finish only the initial synthetic jobs before asserting on individual contracts.
+export async function finishInitialBatch(f:Awaited<ReturnType<typeof startCatalogFixture>>){
+ const pending=async()=>Number((await f.pool.query("SELECT count(*) FROM ainuoke_sync_jobs WHERE status='queued'")).rows[0].count);
+ for(let left=await pending();left>0;left=await pending()){
+  assert.equal((await f.tick()).status,'processed');
+  assert.ok(await pending()<left);
+ }
+ assert.equal((await f.pool.query("SELECT count(*)::int n FROM ainuoke_sync_jobs WHERE status='complete'")).rows[0].n,3);
 }

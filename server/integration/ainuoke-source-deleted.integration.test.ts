@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {startCatalogFixture} from './ainuoke-catalog-fixture.js';
+import {finishInitialBatch,startCatalogFixture} from './ainuoke-catalog-fixture.js';
 import {selectedConfig,reliableWorkerFixture} from './selected-source-fixture.js';
 import {captureCatalogOnce} from '../ainuoke-source/catalog-capture.js';
 import {claimSyncJobs,enqueueAutomaticSync,requestContractSync} from '../ainuoke-source/sync-queue.js';
@@ -40,16 +40,6 @@ async function retained(f:Awaited<ReturnType<typeof startCatalogFixture>>){
   .filter(name=>!name.startsWith('ainuoke_catalog_')&&!name.startsWith('ainuoke_sync_')
     &&!['ainuoke_capture_protocol_evidence','ainuoke_source_profiles','ainuoke_contract_lifecycle_events','operation_logs'].includes(name));
  return Promise.all(tables.map(async table=>[table,hash((await f.pool.query(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY to_jsonb(t)::text`)).rows)]));
-}
-// The double-read budget can split this fixture's three contracts into two
-// batches. Finish only the initial synthetic jobs before testing fresh alerts.
-async function finishInitialBatch(f:Awaited<ReturnType<typeof startCatalogFixture>>){
- const pending=async()=>Number((await f.pool.query("SELECT count(*) FROM ainuoke_sync_jobs WHERE status='queued'")).rows[0].count);
- for(let left=await pending();left>0;left=await pending()){
-  assert.equal((await f.tick()).status,'processed');
-  assert.ok(await pending()<left);
- }
- assert.equal((await f.pool.query("SELECT count(*)::int n FROM ainuoke_sync_jobs WHERE status='complete'")).rows[0].n,3);
 }
 async function seedHistory(f:Awaited<ReturnType<typeof startCatalogFixture>>){
  const quote=createQuoteDraft('synthetic-retained-cost','QT-SYN-RETAINED','2026-11-01');
@@ -163,6 +153,7 @@ test('missing material rows never delete; stale and independent missing-unit ale
 
 test('a previously queued deleted contract is rejected before claim; unknown results remain protected',{timeout:180000},async()=>{
  const f=await startCatalogFixture();try{
+  await finishInitialBatch(f);
   await requestContractSync(f.pool,f.actor,{sourceKey:f.sourceKey,sourceId:'1',requestId:randomUUID()});
   await captureCatalogOnce(f.pool,f.actor,selectedConfig,randomUUID(),async()=>reliableWorkerFixture('catalog-discovery',removeFirst,[]));
   assert.deepEqual(await claimSyncJobs(f.pool,f.actor,f.sourceKey),[]);
@@ -179,6 +170,7 @@ test('a previously queued deleted contract is rejected before claim; unknown res
 
 test('never-observed local order and unbound catalogue row cannot become deleted; independent alerts survive',{timeout:180000},async()=>{
  const f=await startCatalogFixture();try{
+  await finishInitialBatch(f);
   const newOrder=await createSalesOrder(f.pool,{creationSource:'ainuoke'});
   await createOrUpdateSourceLink(f.pool,{salesOrderId:newOrder.id,sourceSystem:'ainuoke',sourceEntityType:'sales_contract',externalId:'9999',salesContractNo:'SYN-NOT-YET-IN-DIRECTORY'});
   await requestContractSync(f.pool,f.actor,{sourceKey:f.sourceKey,sourceId:'1',requestId:randomUUID()});

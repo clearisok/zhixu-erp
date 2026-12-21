@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {startCatalogFixture} from './ainuoke-catalog-fixture.js';
+import {finishInitialBatch,startCatalogFixture} from './ainuoke-catalog-fixture.js';
 import {selectedConfig,reliableWorkerFixture} from './selected-source-fixture.js';
 import {validateSelectedSourceOnce} from '../ainuoke-source/selected-source-once.js';
 import {requestContractSync,readSyncRequest} from '../ainuoke-source/sync-queue.js';
@@ -21,8 +21,7 @@ test('actual SDK IT capture validates in Node; legacy config cannot silently swi
 test('IT detail survives atomic publication, catalog and formal-order HTTP reads',{timeout:180000},async()=>{
   const f=await startCatalogFixture();
   try{
-    // Finish the initial three synthetic contracts before requesting just one.
-    await f.tick();
+    await finishInitialBatch(f);
     const before=(await f.pool.query('SELECT id::text,order_no FROM sales_orders ORDER BY id')).rows;
     const request={sourceKey:f.sourceKey,sourceId:'1',requestId:randomUUID()};
     await requestContractSync(f.pool,f.actor,request);
