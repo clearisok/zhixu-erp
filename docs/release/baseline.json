@@ -6708,6 +6708,15 @@
       "sha256": "1b60f616dc899368957baafc5a3feb57962f3a066dd9cbba760b25e2691d5dd1",
       "supersedes": "next-studio-decisions-20261221",
       "changeReason": "Document local v4 order follow-up, keyboard navigation and on-demand quantity entry. Existing approval history, financial rules, source writes and deployments are unchanged."
+    },
+    {
+      "id": "next-flow-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a4a996e5fbae76213128e545019557c11b574a8e",
+      "sha256": "31d85eadc0cd4b5cfb7484d460fd1a5e3f9e36a64b39ba1c33f97edb613b8e13",
+      "supersedes": "next-follow-decisions-20261221",
+      "changeReason": "Document local v5 workflow, consolidated purchases, guarded queue reordering and indicative margin. Existing approval history, financial rules, source writes and deployments are unchanged."
     }
   ],
   "pages": [
