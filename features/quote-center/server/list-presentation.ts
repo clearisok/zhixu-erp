@@ -7,7 +7,13 @@ const groups: readonly BusinessColumn[][] = [["brand", "salesperson"], ["type", 
 export function presentedWidthKey(preferences: ServerListPreferences, key: BusinessColumn): string {
   return preferences.presentation === "original" ? Object.entries(listWidthGroups).find(([, fields]) => (fields as readonly string[]).includes(key))?.[0] ?? key : key;
 }
-export function presentedMinWidth(key: BusinessColumn, fields: BusinessColumn[]): number {
+// Keep all approved grouped columns visible with estimate and target present.
+const compactWidths: Partial<Record<BusinessColumn, number>> = {
+  brand: 68, type: 100, quantity: 56, fabricCost: 88, garmentPrice: 72,
+  confirmedGarment: 78, revision: 66, date: 100,
+};
+export function presentedMinWidth(key: BusinessColumn, fields: BusinessColumn[], grouped = false): number {
+  if (grouped && compactWidths[key]) return compactWidths[key];
   return key === "styleImage" ? 56 : key === "styleIdentity" ? 80 : key === "quote" ? 180 : key === "quantity" ? 72 : key === "type" || key === "date" ? 80 : fields.includes("fabricCost") ? 126 : fields.includes("confirmedGarment") ? 138 : 88;
 }
 export function presentedWidth(preferences: ServerListPreferences, key: BusinessColumn): number {
@@ -45,14 +51,20 @@ export function fittedPresentedTablePreference(preferences: ServerListPreference
   // Only automatic defaults adapt downwards; saved/manual pixels never enter here.
   const floor = ({ key, fields }: PresentedColumn) => Math.max(presentedMinWidth(key, fields), key === "styleIdentity" ? 144 : key === "type" || key === "status" || key === "date" ? 100 : 0);
   let excess = Object.values(table.columnWidths).reduce((sum, width) => sum + width, 0) - target;
-  while (excess > 0) {
-    const shrinking = columns.filter(column => table.columnWidths[column.key] > floor(column));
-    if (!shrinking.length) break;
-    const step = Math.max(1, Math.floor(excess / shrinking.length));
-    for (const column of shrinking) {
-      const remove = Math.min(step, table.columnWidths[column.key] - floor(column), excess);
-      table.columnWidths[column.key] -= remove; excess -= remove;
+  const shrinkTo = (minimum: (column: PresentedColumn) => number) => {
+    while (excess > 0) {
+      const shrinking = columns.filter(column => table.columnWidths[column.key] > minimum(column));
+      if (!shrinking.length) break;
+      const step = Math.max(1, Math.floor(excess / shrinking.length));
+      for (const column of shrinking) {
+        const remove = Math.min(step, table.columnWidths[column.key] - minimum(column), excess);
+        table.columnWidths[column.key] -= remove; excess -= remove;
+      }
     }
+  };
+  shrinkTo(floor);
+  if (preferences.presentation === "original") {
+    shrinkTo(({key,fields}) => presentedMinWidth(key,fields,true));
   }
   let remainder = Math.max(0, target - Object.values(table.columnWidths).reduce((sum, width) => sum + width, 0));
   const content = columns.filter(column => !["styleImage", "quantity"].includes(column.key));

@@ -1,5 +1,5 @@
-# 第二阶段 · 2026-12-21
+# 第三阶段 · 报价验收 · 2026-12-21
 
-main **ab855176ee8721ed7e3e049a69850866b9be9269** · fix/phase2-sync-order-performance · [本地证据与授权](tasks/active/phase2-20261221.md) · [上一恢复点](tasks/completed/2026-12-21-before-phase2)。
+main **ab855176ee8721ed7e3e049a69850866b9be9269** · fix/phase3-quote-acceptance · [验收记录](tasks/active/phase3-quote-20261221.md) · [上一恢复点](tasks/completed/2026-12-21-before-phase3)。
 
-#193 可变字段专项 9/9，#192 v1 已完成请求内去重与列表加载保护。原 Next 工作树和现有库保持不动，遇到旧同步 0068 停止。本地交付环境缺 pwsh 与 gh，远端代码和 PR 待核实。禁止部署、恢复自动同步或启用清理。
+#196 已核对 #183、#185–187，默认列宽修复及 Chromium 全套 89 项通过。接续核对调价、采用和客户文件。保留第二阶段整合与原 Next 入口，旧同步 0068 遇到即停。缺 pwsh、gh，远端交付待处理。禁止部署、真实调价、恢复自动同步或启用清理。

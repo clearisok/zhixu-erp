@@ -63,7 +63,10 @@ export async function runAttachmentUploadAcceptance({ t, command, sessionId, eva
       assert.equal(uploads(), 5); assert.equal((await read()).version, 6);
       const aggregateWrites = () => requests.filter(r => r.method === 'PUT' && r.path === `/api/v1/quotes/${id}`).length;
       const writesBefore = aggregateWrites();
-      await click('保存草稿'); await assertDraft('UNKNOWN-RETAINS-DRAFT');
+      // The save control now names the blocked state. Exercise it even when disabled.
+      assert.ok(await evaluate(`(()=>{const buttons=[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()==='待核对');
+        buttons.forEach(b=>b.click());return buttons.length>0})()`));
+      await assertDraft('UNKNOWN-RETAINS-DRAFT');
       assert.equal((await read()).version, 6);
       assert.equal(aggregateWrites(), writesBefore, 'explicit save cannot send an aggregate mutation while upload outcome is unknown');
     } finally { await command('Fetch.disable', {}, sessionId); }

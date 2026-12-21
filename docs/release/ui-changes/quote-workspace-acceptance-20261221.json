@@ -1,0 +1,11 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V1",
+  "paths": [
+    "features/quote-center/components/production-quote-list-page.tsx",
+    "features/quote-center/server/list-presentation.ts"
+  ],
+  "pages": ["quote-list"],
+  "visibleDifference": "恢复 #187 的桌面默认分组宽度。估算与目标列并存时收紧列宽，1280 起默认表格不再横向溢出。保留授权列、个人设置、独立字段视图与窄屏内部滚动。",
+  "evidence": ["docs/tasks/active/phase3-quote-20261221.md", "server/integration/pr91-second-acceptance-ui.mjs", "server/integration/quote-server-ui.integration.test.mjs"]
+}

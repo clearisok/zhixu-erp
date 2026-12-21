@@ -135,7 +135,8 @@ function ServerList() {
   const extra:DataColumn<QuoteServerListItem>[]=[];
   if(session.hasPermission("estimate.view")&&session.hasPermission("quote.cost.view"))extra.push({key:"estimate",header:"估算成本",width:96,align:"right",render:row=><span className="qc-list-estimate" title={row.estimateSource}>{row.estimate==null?"—":"¥"+row.estimate.toFixed(2)}</span>});
   if(session.hasPermission("commercial.sale.view"))extra.push({key:"target",header:"目标价",width:126,align:"right",render:row=><Button disabled={!row.plans?.length} variant="text" onClick={()=>setTarget(row)}>{row.plans?.map(p=>p.target==null?"—":"¥"+Number(p.target).toFixed(2)).join(" / ")||"填写"}</Button>});
-  const fixedWidths={...Object.fromEntries(extra.map(c=>[c.key,c.width??100])),...(selectionMode?{select:56}:{}),action:92};
+  const compactExtras = containerWidth > 0 && containerWidth < 1314 && preferences.presentation === "original";
+  const fixedWidths={...Object.fromEntries(extra.map(c=>[c.key,compactExtras ? 76 : c.width??100])),...(selectionMode?{select:56}:{}),action:92};
   const reserved=Object.values(fixedWidths).reduce((sum,value)=>sum+value,0);
   const fittedTable=fittedPresentedTablePreference(preferences,containerWidth,reserved);
   const displayedTable:ReturnType<typeof fittedPresentedTablePreference>={...fittedTable,columnOrder:[...(selectionMode?["select"]:[]),...fittedTable.columnOrder,...extra.map(c=>c.key),"action"],columnWidths:{...fittedTable.columnWidths,...fixedWidths}};
@@ -152,7 +153,7 @@ function ServerList() {
       return {
       key, header: rows.length&&rows.every(r=>r.summary?.quoteType==='processing')&&fields.includes('fabricCost')?'报价工价':serverListHeader(fields),
       className: leftSummary ? "qc-server-left-summary" : undefined,
-      minWidth: presentedMinWidth(key, fields),
+      minWidth: presentedMinWidth(key, fields, preferences.presentation === "original"),
       width: displayedTable.columnWidths[key],
       align: (!leftSummary && (fields.includes("confirmedGarment")||fields.every(field => ["quantity", "fabricCost", "trimCost", "labor", "garmentPrice", "confirmedLabor", "confirmedGarment"].includes(field))) ? "right" : "left") as "left" | "right",
       render: (row: QuoteServerListItem) => <ServerListCell fields={fields} row={row} imageLoader={imageLoader} />,
@@ -184,7 +185,7 @@ function ServerList() {
     <ListFieldSettingsModal open={settingsOpen} settings={preferences} tablePreference={{...listTablePreference(preferences),columnWidths:modalWidths(preferences)}} defaultVisibleColumns={defaults.visibleColumns} defaultColumnWidths={modalWidths(defaults)} defaultColumnOrder={defaults.columnOrder}
       getWidthOptions={(draft, order, restored) => {
         const current = { ...(restored ? normalizeServerListPreferences(userId, session.permissions) : draft), visibleColumns: draft.visibleColumns, presentation: restored ? "original" as const : draft.presentation, columnOrder: order as BusinessColumn[] };
-        return presentedListColumns(current).map(({ key, fields }) => ({ key: presentedWidthKey(current, key), label: serverListHeader(fields), min: presentedMinWidth(key, fields), width: presentedWidth(current, key) }));
+        return presentedListColumns(current).map(({ key, fields }) => ({ key: presentedWidthKey(current, key), label: serverListHeader(fields), min: presentedMinWidth(key, fields, current.presentation === "original"), width: presentedWidth(current, key) }));
       }}
       onClose={() => setSettingsOpen(false)} onSave={(next, table, restored, widthEdited) => {
         const fill = restored && !widthEdited;
