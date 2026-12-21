@@ -104,6 +104,7 @@ export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<s
     const orders: FxPreview["orders"] = [];
     const brandsChanged = new Set<string>();
     const revisions: string[] = [];
+    const sourceRevisions: { quoteId: string; revisionId: string }[] = [];
     const newRate = action === "load" ? "" : canonicalDecimal(String(rate));
     const eventId = randomUUID();
     for (const source of sources.sort((a, b) => a.id.localeCompare(b.id))) {
@@ -139,7 +140,10 @@ export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<s
       if (action === "load" || !lines.some((l) => l.id === id)) continue;
       const record = await readQuoteAggregateInTransaction(c, id);
       if (!record) fail("报价不存在");
-      const old = record.quote.revisions.find((r) => r.revisionId === source.revisionId)!;
+      const old = record.quote.revisions.find((r) => r.revisionId === source.revisionId);
+      if (!old || !old.revisionId || record.quote.defaultRevisionId !== old.revisionId)
+        fail("报价来源版本已变化，请刷新后重新选择");
+      sourceRevisions.push({ quoteId: id, revisionId: old.revisionId });
       const next = applyQuoteVersionCommand(
         record.quote,
         {
@@ -209,7 +213,7 @@ export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<s
       revision.note = "汇率调整" + [...rates].join("/") + "➡️" + newRate;
       revision.confirmationSummary = summarizeRevisionConfirmations(revision as unknown as QuoteRevision);
       next.aggregateStatus = confirmationAggregateStatus(revision.confirmationSummary);
-      orders.push(...(await applyFxOrders(c, actor, id, adjustments, revision.note, commit)));
+      orders.push(...(await applyFxOrders(c, actor, id, old.revisionId, adjustments, revision.note, commit)));
       brandsChanged.add(brand.id);
       if (commit) {
         await saveQuoteAggregateInTransaction(c, next, version);
@@ -232,7 +236,7 @@ export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<s
       const names=(await c.query("SELECT id::text, order_no FROM sales_orders WHERE id=ANY($1::uuid[])",[orders.map(o=>o.id)])).rows;
       for(const order of orders)order.number=names.find(n=>n.id===order.id)?.order_no;
     }
-    const hash = productHash({ items, lines, changes, orders, newRate });
+    const hash = productHash({ items, lines, sourceRevisions, changes, orders, newRate });
     if (commit) {
       if (hash !== fingerprint) fail("订单或报价已变化，请重新预览");
       await c.query(
@@ -243,7 +247,7 @@ export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<s
         eventId,
         actor.internalUserId,
         newRate,
-        { lines, items },
+        { lines, items, sourceRevisions },
         { changes, orders, revisions },
       ]);
     }

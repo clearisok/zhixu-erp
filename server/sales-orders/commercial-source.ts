@@ -28,8 +28,8 @@ export async function readCommercialCandidate(client:PoolClient,provenance:Quote
  const locked=await client.query('SELECT version FROM quote_center_quotes WHERE id=$1 FOR SHARE',[provenance.quoteId]);
  if(!locked.rowCount)invalid('quote_not_found');
  const record=await readQuoteAggregateInTransaction(client,provenance.quoteId);
- if(!record)invalid('quote_not_found');
- if(record.quote.deletedAt)invalid('quote_not_available');
+ // The locked root exists. Aggregate reads deliberately exclude soft-deleted quotes.
+ if(!record||record.quote.deletedAt)invalid('quote_not_available');
  const revision=record.quote.revisions.find(r=>r.revisionId===provenance.revisionId);
  if(!revision)invalid('quote_revision_not_found');
  const pv=revision.priceVersions.find(p=>p.id===provenance.priceVersionId);

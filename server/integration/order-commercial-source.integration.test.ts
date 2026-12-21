@@ -61,6 +61,9 @@ test('commercial candidate and immutable schema use only disposable synthetic da
   await assert.rejects(()=>read({...a,priceVersionId:'not-owned'}));
   await pool.query("UPDATE confirmed_commercial_terms SET customer_confirmed_price=120,labor_currency='USD',version=version+1 WHERE quote_id=$1",[a.quoteId]);await assert.rejects(()=>read(a),(e:unknown)=>(e as {code:string}).code==='commercial_source_currency_conflict');
  });
+ await t.test('an absent quote remains distinct from an unavailable source',async()=>{
+  await assert.rejects(()=>read({...a,quoteId:randomUUID()}),(e:unknown)=>(e as {code:string}).code==='quote_not_found');
+ });
  await t.test('soft-deleted quote cannot supply a new commercial candidate',async()=>{
   const p=await seed();
   await pool.query("UPDATE quote_center_quotes SET metadata=jsonb_set(metadata,'{deletedAt}',to_jsonb('2026-10-14T00:00:00Z'::text)),version=version+1 WHERE id=$1",[p.quoteId]);

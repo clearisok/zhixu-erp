@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readPricingColors } from "../sales-orders/color-commercial.js";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import pg from "pg";
@@ -192,7 +193,7 @@ test("Junto workspace lifecycle, evidence, export, FX and linked order", { timeo
   assert.ok(!cells.includes(14.9));
   assert.ok(!cells.includes(29.95));
   let n = 0;
-  const order = async (revision: {revisionId: string; priceVersions: {id: string}[]} = r, black = 40, white = 60, planIndex = 0) => {
+  const order = async (revision: {revisionId: string; priceVersions: {id: string}[]} = r, black = 40, white = 60, planIndex: number | "split" = 0) => {
     const i = ++n;
     const id = (
       await createAinuokeSalesOrder(pool, actor, {
@@ -218,7 +219,12 @@ test("Junto workspace lifecycle, evidence, export, FX and linked order", { timeo
         ],
       })
     ).salesOrder.id;
-    const selection = { kind: "quote", quoteId: q.id, revisionId: revision.revisionId, priceVersionId: revision.priceVersions[planIndex].id },
+    const plans = planIndex === "split"
+      ? { assignments: (await readPricingColors(pool, id)).map(color => ({
+          colorId: color.id, priceVersionId: revision.priceVersions[color.colorName === "White" ? 1 : 0].id,
+        })) }
+      : { priceVersionId: revision.priceVersions[planIndex].id };
+    const selection = { kind: "quote", quoteId: q.id, revisionId: revision.revisionId, ...plans },
       p = await previewOrderBusinessSource(pool, actor, id, selection);
     await adoptOrderBusinessSource(pool, actor, id, {
       selection,
@@ -359,7 +365,7 @@ test("Junto workspace lifecycle, evidence, export, FX and linked order", { timeo
   const adopted = (await readOrderCommercialState(pool, adoptedId)).current!;
   assert.deepEqual(adopted.lines!.map(line => Number(line.quantity)).sort((a, b) => a - b), [4000, 5000]);
   assert.equal(adopted.lines!.reduce((sum, line) => sum + Number(line.quantity), 0), 9000);
-  // Separate case: a second explicit order adopts the other plan. Only preview the batch.
+  // Separate case: a second explicit order adopts the other plan. Both plans use the same revision.
   await service.confirmationWorkflow(actor, q.id, {
     ...confirmation, expectedVersion: 5, revisionId: alternatives.revisionId, priceVersionId: alternatives.priceVersions[1].id,
     confirmedGarmentPrice: "31",
@@ -372,11 +378,14 @@ test("Junto workspace lifecycle, evidence, export, FX and linked order", { timeo
       ...item, plan: plan.id, brandVersion: 2, delta: index ? "0.3" : "0.2",
     })),
   };
-  const multiple = await fxEvent(pool, actor, batch) as FxPreview;
-  // Current matching uses quote + plan across revisions. Record this exposure for business review.
+  // V1 and V2 reuse the same plan ID. Only the current commercial source counts.
   assert.equal(alternatives.priceVersions[0].id, pv.id);
-  assert.deepEqual(multiple.orders.map(o => o.id).sort(), [orderId, adoptedId, secondId].sort());
-  assert.deepEqual(multiple.orders.find(o => o.id === orderId)!.lines.map(line => line.after).sort(), ["27.35","28.35"]);
+  const untouched = await readOrderCommercialState(pool, orderId);
+  assert.notEqual(untouched.current!.revisionId, alternatives.revisionId);
+  const one = await fxEvent(pool, actor, { ...batch, lines: batch.lines.slice(0, 1) }) as FxPreview;
+  assert.deepEqual(one.orders.map(o => o.id), [adoptedId]);
+  const multiple = await fxEvent(pool, actor, batch) as FxPreview;
+  assert.deepEqual(multiple.orders.map(o => o.id).sort(), [adoptedId, secondId].sort());
   assert.deepEqual(multiple.orders.find(o => o.id === adoptedId)!.lines.map(line => line.after), ["28.8","28.8"]);
   assert.deepEqual(multiple.orders.find(o => o.id === secondId)!.lines.map(line => line.after), ["30.7","30.7"]);
   // Revoke the synthetic role's grant after preview. A stale actor must not bypass the database check.
@@ -388,4 +397,51 @@ test("Junto workspace lifecycle, evidence, export, FX and linked order", { timeo
   assert.equal((await readOrderCommercialState(pool, secondId)).version, 1);
   assert.equal((await events()).length, 1);
   assert.equal(switched.revisions.filter((v) => !v.readOnly).length, 1);
+
+  await pool.query("INSERT INTO app_role_permissions VALUES('price-test','quote.order_price.adjust')");
+  const apply = { ...batch, action: "apply", fingerprint: multiple.fingerprint };
+  await assert.rejects(fxEvent(pool, actor, { ...apply, fingerprint: one.fingerprint }), /重新预览/);
+  assert.equal((await events()).length, 1);
+  const applied = await fxEvent(pool, actor, apply) as FxPreview;
+  assert.deepEqual(applied.orders, multiple.orders);
+  await assert.rejects(fxEvent(pool, actor, apply));
+  const fxHistory = await events();
+  assert.equal(fxHistory.length, 2);
+  assert.deepEqual(fxHistory[0].orders, multiple.orders);
+  assert.deepEqual(fxHistory[1], log[0]);
+  for (const id of [adoptedId, secondId]) {
+    const state = await readOrderCommercialState(pool, id);
+    assert.equal(state.version, 2);
+    assert.equal(state.current!.revisionId, alternatives.revisionId);
+    assert.deepEqual(state.current!.lines!.map(l => l.salePrice), multiple.orders.find(o => o.id === id)!.lines.map(l => l.after));
+  }
+  assert.deepEqual(await readOrderCommercialState(pool, orderId), untouched);
+  assert.equal(await amountInCents(), 279500);
+  assert.equal((await pool.query('SELECT count(*)::int n FROM order_sale_adjustment_receipts WHERE sales_order_id=$1', [orderId])).rows[0].n, 2);
+
+  const saved = (await pool.query("SELECT plan FROM quote_fx_events WHERE id=$1", [fxHistory[0].id])).rows[0];
+  assert.deepEqual(saved.plan.sourceRevisions, [{ quoteId: q.id, revisionId: alternatives.revisionId }]);
+
+  // A single commercial version may use both plans. Selecting only B must not
+  // include A in the preview, the recorded impact, or the sale overrides.
+  await service.lifecycle(actor, q.id, {
+    action: "default", revisionId: alternatives.revisionId, expectedVersion: 7,
+  }, {});
+  const splitId = await order(alternatives, 15, 10, "split");
+  const splitBefore = (await readOrderCommercialState(pool, splitId)).current!.lines!;
+  const single = {
+    action: "preview", items: [{ ...item, version: 8 }], rate: "6.3",
+    lines: [{ ...batch.lines[1], version: 8, brandVersion: 3 }],
+  };
+  const byColor = await fxEvent(pool, actor, single) as FxPreview;
+  assert.deepEqual(byColor.orders.map(o => o.id).sort(), [secondId, splitId].sort());
+  const impact = byColor.orders.find(o => o.id === splitId)!;
+  assert.deepEqual(impact.lines, [{ name: "White", before: "31", after: "30.7" }]);
+  await fxEvent(pool, actor, { ...single, action: "apply", fingerprint: byColor.fingerprint });
+  const splitAfter = (await readOrderCommercialState(pool, splitId)).current!.lines!;
+  assert.deepEqual(splitAfter.find(l => l.colorName === "Black"), splitBefore.find(l => l.colorName === "Black"));
+  assert.equal(splitAfter.find(l => l.colorName === "White")!.salePrice, "30.7");
+  assert.deepEqual((await events())[0].orders, byColor.orders);
+  assert.deepEqual(await readOrderCommercialState(pool, orderId), untouched);
+  assert.equal((await readOrderCommercialState(pool, adoptedId)).version, 2);
 });

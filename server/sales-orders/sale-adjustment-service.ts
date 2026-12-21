@@ -95,26 +95,37 @@ async function writeAdjustment(c:PoolClient,a:TrustedIdentity,operationId:string
   return {unchanged,next};
 }
 
-export async function applyFxOrders(c:PoolClient,actor:TrustedIdentity,quoteId:string,changes:Map<string,string>,reason:string,commit:boolean){
+export async function applyFxOrders(c:PoolClient,actor:TrustedIdentity,quoteId:string,revisionId:string,changes:Map<string,string>,reason:string,commit:boolean){
  const ids=(await c.query(`SELECT DISTINCT o.id::text AS id FROM sales_orders o
  LEFT JOIN sales_order_commercial_heads h ON h.sales_order_id=o.id
  LEFT JOIN sales_order_commercial_versions v ON v.id=h.current_version_id
- WHERE (v.quote_id=$1 AND (v.price_version_id=ANY($2::text[]) OR EXISTS(SELECT 1 FROM sales_order_commercial_lines l WHERE l.commercial_version_id=v.id AND l.price_version_id=ANY($2::text[]))))
- OR (h.sales_order_id IS NULL AND o.source_quote_id=$1 AND (o.source_price_version_id IS NULL OR o.source_price_version_id=ANY($2::text[]))) ORDER BY id`,[quoteId,[...changes.keys()]])).rows.map(row=>String(row.id));
+ WHERE (v.quote_id=$1 AND v.revision_id=$3 AND
+    (v.price_version_id=ANY($2::text[]) OR EXISTS(
+      SELECT 1 FROM sales_order_commercial_lines l WHERE l.commercial_version_id=v.id AND l.price_version_id=ANY($2::text[]))))
+ OR (h.sales_order_id IS NULL AND o.source_quote_id=$1
+    AND (o.source_revision_id IS NULL OR o.source_revision_id=$3)
+    AND (o.source_price_version_id IS NULL OR o.source_price_version_id=ANY($2::text[])))
+ ORDER BY id`,[quoteId,[...changes.keys()],revisionId])).rows.map(row=>String(row.id));
  if(!ids.length)return [];
  const a=await pricingActor(c,actor,'quote.order_price.adjust');
  await freezePhysicalOrderGroups(c,ids);
  const result=[];
  for(const salesOrderId of ids){
   const {state,lines}=await currentLines(c,salesOrderId);
-  if(state.current?.quoteId!==quoteId)pricingFail(409,'order_commercial_version_conflict');
+  // Plan IDs survive revision copies. Recheck the current head and each stored
+  // color source after locking, before preparing either preview or receipt.
+  if(state.current?.quoteId!==quoteId||state.current.revisionId!==revisionId)
+    pricingFail(409,'order_commercial_version_conflict');
+  if(lines.some(l=>l.source?.quoteId!==quoteId||l.source.revisionId!==revisionId||l.source.priceVersionId!==l.priceVersionId))
+    pricingFail(409,'commercial_line_provenance_conflict');
   const overrides=lines.filter(l=>changes.has(l.priceVersionId)).map(l=>({colorId:l.colorId,price:applySaleRule(l.salePrice!,{kind:"amount",value:changes.get(l.priceVersionId)!})}));
   if(!overrides.length)continue;
   const rule:SaleRule={kind:"amount",value:"0"};
   const item:Item={salesOrderId,expectedVersion:state.version,overrides};
   const preview=await previewOne(c,a,item,rule);
   item.fingerprint=preview.fingerprint;
-  result.push({id:salesOrderId,version:state.version,lines:preview.after.map((l,i)=>({name:l.colorName||l.priceVersionName,before:preview.before[i].salePrice!,after:l.salePrice!}))});
+  result.push({id:salesOrderId,version:state.version,lines:preview.after.flatMap((l,i)=>
+    changes.has(l.priceVersionId)?[{name:l.colorName||l.priceVersionName,before:preview.before[i].salePrice!,after:l.salePrice!}]:[])});
   if(commit){
     const command:Command={requestId:randomUUID(),items:[item],reason,rule};
     const op=await c.query('INSERT INTO order_sale_adjustment_operations(actor_id,request_id,payload_hash,reason,rule,command_plan) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text',[a.internalUserId,command.requestId,productHash(command),reason,rule,JSON.stringify([item])]);
