@@ -1,4 +1,4 @@
-2026-12-21 · [艾诺科 ERP 数据请求指南](AINUOKE_DATA_REQUESTS.md) · 仅本地调研。独立分支 `chore/ainuoke-read-guide` 从已核对的 origin/main `ab855176ee8721ed7e3e049a69850866b9be9269` 干净起步。原 `feat/quote-workspace-requests` 起点 `884f055f29203e6e59dd09dfc9bf333dcaeee36b`，保留原分支并放置指南副本。11 张报表、12 种查询、请求样例与本地链接已离线核对。89 项客户端与 191 项基线测试通过。Safari 无访问权限，Chrome 扩展尚未连接。第 8 节补充 6087038 核算分析的单样本线索，未计入 11 张已知报表，待现场核对。未请求真实报表、未启用同步、未部署。
+2026-12-21 · [艾诺科 ERP 数据请求指南](AINUOKE_DATA_REQUESTS.md) · 分支 `chore/ainuoke-read-guide`，origin/main `ab855176ee8721ed7e3e049a69850866b9be9269`。原报价分支起点 `884f055f29203e6e59dd09dfc9bf333dcaeee36b`，保留指南副本。初版 11 张、12 种查询，离线客户端 89 项和基线 191 项通过。初版 Safari 无权限、Chrome 未连接的限制已由本轮 Chrome 现场只读核查补充。第 8–12 节新增 34 张报表，33 张有行，6086917 空集。核算关联 10 组一致，金额未证实。后续优先核对库存、核销及生产凭证。未改 ERP、未启用同步、未部署。本轮 ID 排重、27 个本地链接、发布基线与 191 项测试通过。仅本地提交，缺少 PowerShell 运行时，未推送、未建 PR。
 
 # Junto阶段A：本地候选，等待评审与阶段B授权
 
