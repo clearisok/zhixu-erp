@@ -2,6 +2,12 @@
 
 2026-12-22 · [#201 与检查记录](../tasks/active/local-edition-20261222.md) · [D207](../DECISION_LOG.md) · [工作区与业务口径](NEXT_DESK.md)。
 
+## 在 Mac 上使用
+
+打开 WeaveOps.app，复制本机初始密码，再点「启动并打开工作台」。首次使用账号 `weaveops.local`。如已改密，请使用更新后的密码。控制台的使用说明可以离线阅读。点击「停止服务」让服务退出，点击「停止并备份」前请先保存未提交的编辑。
+
+[控制台](../../scripts/local-edition/macos/Launcher.swift)通过[独立运行目录](../../scripts/local-edition/macos/Installation.swift)调用本机操作，不内嵌口令、业务数据或数据库地址。打开窗口只做状态检查，点击启动后才在默认浏览器中打开工作台。初始密码只应本人点击复制。使用本机剪贴板并标记敏感、临时内容，退出时或计时到期后清除尚未被替换的值。控制台不是离机安装包。不要单独复制应用到其他用户或机器。
+
 ## 运行边界
 
 本机整合版供当前 macOS 用户使用。工作目录在用户资源库的 Application Support/WeaveOps/Local-20261222，根目录和数据库目录仅本人可访问。实际入口绑定 127.0.0.1 的 3217 端口，数据库使用专属 Unix socket。业务写入只保存到本机副本。关闭浏览器不会停止服务。旧版 3196 演示环境的启动器、账号、订单与附件继续独立。
@@ -26,6 +32,12 @@
 ```
 
 应用启动前检查程序文件、目录权限、数据库配置、进程归属、专用端口与实例身份。并发操作通过 macOS shlock 互斥。重复启动复用同一实例。端口、进程或目录不符即拒绝接管。仅对已核实的本机进程请求正常退出。日志和初始凭据留在个人目录，备份、凭据和实际业务资料不得提交或共享。
+
+### 构建本机入口
+
+在同一版本的干净工作树中，运行 `sh scripts/local-edition/macos/build.sh "$RELEASE" "$NEW_APP_PATH"`，目标须为不存在的绝对 .app 路径。[构建脚本](../../scripts/local-edition/macos/build.sh)用本机 Swift 和系统工具，沿用品牌图标、资源与[内置说明](../../scripts/local-edition/macos/QuickStart.html)，验证程序清单、编译、做本机签名和启动前检查。不会替换旧应用、登记后台任务或自动打开业务页。签名仅用于本机，未做 Apple 分发签名或公证。
+
+单独构建带 `--preview` 的调试副本才包含[窗口及剪贴板自测](../../scripts/local-edition/macos/Preview.swift)。正式版不提供写入演练数据的调试命令。已签名程序的 `Contents/MacOS/WeaveOps --check-installation` 可读取本机状态，输出只含版本、实例标签和启停状态。
 
 ## 停止、备份和恢复演练
 
