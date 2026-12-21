@@ -2,6 +2,7 @@ import { readReconciliationLedger } from "./cargo/reconciliation.js";
 import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
 import {setTemplate,templateBytes} from "./quotes/customer-template.js";
+import { routeGps, type LocalEdition } from "./cargo/gps-routes.js";
 import {routeSyncAudit} from './ainuoke-source/audit-routes.js';
 import { routeSourceCatalog } from './ainuoke-source/catalog-routes.js';
 import {previewProcessingQuotePush,pushProcessingQuotes,readProcessingPushReceipt} from './sales-orders/processing-quote-push.js';
@@ -86,6 +87,7 @@ export type ServerLogger = {
 
 export type AppDependencies = {
   localCargo?: boolean;
+  localEdition?: LocalEdition;
   pool: Pool;
   logger?: ServerLogger;
   allowedOrigins?: readonly string[];
@@ -101,7 +103,7 @@ export type AppDependencies = {
   normalizationExecution?: NormalizationExecutionOptions;
   orderCommandMode?: OrderCommandMode;
 };
-type ResolvedAppDependencies = Required<Omit<AppDependencies, "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">> & Pick<AppDependencies, "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">;
+type ResolvedAppDependencies = Required<Omit<AppDependencies, "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">> & Pick<AppDependencies, "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">;
 
 const defaultLogger: ServerLogger = {
   error(event) {
@@ -421,6 +423,8 @@ async function route(
   }
   if (await routeQuoteAttachments(request, response, dependencies)) return;
 
+  if (dependencies.localEdition && dependencies.localCargo &&
+      await routeGps(request, response, dependencies, dependencies.localEdition)) return;
   if (await routeSourceCatalog(request,response,dependencies)) return;
 
   const ledgerMatch = /^\/api\/v1\/cargo\/orders\/([^/]+)\/reconciliation$/.exec(path);

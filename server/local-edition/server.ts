@@ -13,6 +13,8 @@ import { parseLocalUnitConfirmations } from "../ainuoke-source/local-unit-confir
 import { createPaymentSnapshotReader } from "../ainuoke-source/payment-request-store.js";
 import { createGarmentShipmentReader } from "../ainuoke-source/garment-shipment-store.js";
 import { sendError, requestId } from "../http/responses.js";
+import { loadGpsSnapshot } from "../cargo/gps-source.js";
+import { verifyGpsPhases } from "../cargo/gps-view.js";
 import { localObjects } from "./storage.js";
 
 async function privateDirectory(dir: string) {
@@ -109,6 +111,10 @@ async function start(folder: string, port: number) {
       security,
       identityAuthority,
       localCargo: true,
+      localEdition: {
+        gps: verifyGpsPhases(await loadGpsSnapshot(root, marker.gps)),
+        weaveopsAt: marker.when,
+      },
       allowedOrigins: ["http://" + host],
       attachmentStorage: storage,
       staticDirectory: resolve("dist/client"),

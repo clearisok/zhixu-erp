@@ -1,0 +1,377 @@
+import type { GpsBatch, GpsItem, GpsSnapshot, GpsTrack } from "./gps-source.js";
+import { scheduleFor } from "./gps-schedule.js";
+
+export type ContractLink = { id: string; contract: string; sourceId: string };
+type Linked = { id: string; contract: string; tracks: GpsTrack[] };
+type Entry = { order: Linked; track: GpsTrack; item: GpsItem; batch: GpsBatch };
+
+export function matchContracts(
+  snapshot: GpsSnapshot,
+  rows: ContractLink[],
+): Linked[] {
+  // Only the complete pair can identify current ownership. Multiple tracker
+  // records may legitimately share the pair, even for the same style.
+  const owners = new Map<string, GpsTrack[]>();
+  const seen = new Set<string>(),
+    conflicts = new Set<string>();
+  for (const row of rows) {
+    for (const key of [
+      "owner:" + row.id,
+      "contract:" + row.contract,
+      "id:" + row.sourceId,
+    ]) {
+      if (seen.has(key)) conflicts.add(key);
+      seen.add(key);
+    }
+  }
+  for (const o of snapshot.orders) {
+    const tracks = owners.get(o.contract) ?? [];
+    tracks.push(o);
+    owners.set(o.contract, tracks);
+  }
+  const linked: Linked[] = [];
+  for (const r of rows) {
+    const tracks = owners.get(r.contract);
+    if (
+      !tracks?.length ||
+      tracks.some((o) => o.sourceId !== r.sourceId) ||
+      conflicts.has("owner:" + r.id) ||
+      conflicts.has("contract:" + r.contract) ||
+      conflicts.has("id:" + r.sourceId)
+    )
+      continue;
+    linked.push({ id: r.id, contract: r.contract, tracks });
+  }
+  return linked;
+}
+
+export const confirmed = (b: GpsBatch) =>
+  !b.review && Boolean(b.arrived || b.undated);
+function min(values: string[]) {
+  return values.length ? values.reduce((a, b) => (a < b ? a : b)) : null;
+}
+
+// Matches Cargo-GPS 2.3 insights.phase. Evaluate on the snapshot business day.
+// A subset of a shared shipment has its own totals, invoices and phase.
+export function batchPhase(lines: GpsBatch[], start: string, date: string) {
+  if (!lines.length) throw Error("empty_shipment");
+  if (lines.some((b) => b.review)) return "待复核";
+  const pending = lines.filter((b) => !confirmed(b));
+  if (!pending.length) return "全部到厂";
+  const day = lines[0].day;
+  if (!day) return "待复核";
+  if (day > date) return "预约出运";
+  if (pending.length < lines.length) return "部分到厂";
+  const dates = pending.flatMap((b) => (b.eta ? [b.eta] : []));
+  const active = pending.some(
+    (b) => (b.shipDay || "") >= start || (b.priorEta || "") >= start,
+  );
+  if (dates.length !== pending.length) {
+    const old = Date.parse(day) < Date.parse(start) - 14 * 86_400_000;
+    return !active && old && !dates.length ? "历史未核实" : "待补时效";
+  }
+  if (!active && day < start && dates.every((d) => d < start))
+    return "历史未核实";
+  const first = min(dates)!;
+  if (first < date) return "逾期待核实";
+  return first === date ? "今日预计" : "在途";
+}
+function allocationTotals(lines: GpsBatch[]) {
+  return {
+    lines: lines.length,
+    confirmed: lines.filter(confirmed).length,
+    undated: lines.filter((l) => l.undated && !l.review).length,
+    reviewLines: lines.filter((l) => l.review).length,
+  };
+}
+const distinct = (values: string[]) =>
+  [...new Set(values.filter(Boolean))].sort();
+function summary(entries: Entry[], s: GpsSnapshot) {
+  const b = entries.map((e) => e.batch);
+  const dates = distinct(b.flatMap((x) => (x.eta ? [x.eta] : [])));
+  const arrivals = distinct(
+    b.flatMap((x) => (x.arrived && !x.review ? [x.arrived] : [])),
+  );
+  return {
+    id: b[0].group,
+    day: b[0].day,
+    mode: b[0].mode,
+    orderIds: distinct(entries.map((e) => e.order.id)),
+    invoices: distinct(b.flatMap((x) => x.invoice.split(" / "))),
+    unmatched: b.filter((x) => !x.invoice).length,
+    ...allocationTotals(b),
+    phase: batchPhase(b, s.start, s.day),
+    eta: dates,
+    arrivals,
+  };
+}
+export type GpsShipmentSummary = ReturnType<typeof summary>;
+function grouped(orders: Linked[], s: GpsSnapshot) {
+  const groups = new Map<string, Entry[]>();
+  for (const order of orders)
+    for (const track of order.tracks)
+      for (const item of track.items)
+        for (const batch of item.batches) {
+          const g = groups.get(batch.group) ?? [];
+          g.push({ order, track, item, batch });
+          groups.set(batch.group, g);
+        }
+  const shipments = [...groups.values()]
+    .map((values) => summary(values, s))
+    .sort(
+      (a, b) =>
+        (b.day ?? "").localeCompare(a.day ?? "") || a.id.localeCompare(b.id),
+    );
+  return { shipments };
+}
+
+export function verifyGpsPhases(s: GpsSnapshot) {
+  const counts = new Map<string, number>();
+  const source = s.orders.map((t) => ({
+    id: t.track,
+    contract: t.contract,
+    tracks: [t],
+  }));
+  for (const { phase } of grouped(source, s).shipments)
+    counts.set(phase, (counts.get(phase) ?? 0) + 1);
+  if (
+    Object.keys(s.phaseCounts).length !== counts.size ||
+    [...counts].some(([name, count]) => s.phaseCounts[name] !== count)
+  )
+    throw Error("cargo_phase_mismatch");
+  return s;
+}
+function sourceIssue(t: GpsTrack, d: GpsItem) {
+  return (
+    t.failed ||
+    !t.active ||
+    d.blocked ||
+    d.stale ||
+    d.unitConflict ||
+    !d.unit ||
+    d.need === null ||
+    (d.review && d.accepted === null) ||
+    d.batches.some((b) => b.review)
+  );
+}
+function orderSummary(
+  o: Linked,
+  s: GpsSnapshot,
+  shipments: GpsShipmentSummary[],
+) {
+  const all = o.tracks.flatMap((t) => t.items);
+  const active = all.filter((d) => !d.excluded);
+  const stamped = o.tracks.map((t) => t.checkedAt);
+  return {
+    id: o.id,
+    contract: o.contract,
+    styles: distinct(o.tracks.map((t) => t.style)),
+    tracks: o.tracks.length,
+    checkedAt: stamped.some((v) => v === null)
+      ? null
+      : min(stamped as string[]),
+    failed: o.tracks.some((t) => t.failed || !t.active),
+    items: all.length,
+    excluded: all.length - active.length,
+    self: active.filter((d) => d.supply === "自购").length,
+    needsCheck: o.tracks.reduce(
+      (n, t) =>
+        n + t.items.filter((d) => !d.excluded && sourceIssue(t, d)).length,
+      0,
+    ),
+    shipped: active.filter((d) =>
+      d.batches.some((b) => b.day && b.day <= s.day && b.qty > 0),
+    ).length,
+    batches: shipments.length,
+    late: shipments.filter((g) => g.phase === "逾期待核实").length,
+    ...allocationTotals(all.flatMap((d) => d.batches)),
+  };
+}
+function metadata(s: GpsSnapshot) {
+  return { capturedAt: s.capturedAt, day: s.day };
+}
+export function gpsOverview(s: GpsSnapshot, orders: Linked[]) {
+  return {
+    ...metadata(s),
+    orders: orders.map((o) => orderSummary(o, s, grouped([o], s).shipments)),
+    shipments: grouped(orders, s).shipments,
+  };
+}
+export type GpsOverview = ReturnType<typeof gpsOverview>;
+export type GpsOrderSummary = GpsOverview["orders"][number];
+
+function material(order: Linked, t: GpsTrack, d: GpsItem) {
+  const { batches, ...fields } = d;
+  return {
+    ...fields,
+    orderId: order.id,
+    contract: order.contract,
+    style: t.style,
+    track: t.track,
+    checkedAt: t.checkedAt,
+    failed: t.failed || !t.active,
+    needsCheck: sourceIssue(t, d),
+    ...allocationTotals(batches),
+  };
+}
+export type GpsMaterial = ReturnType<typeof material>;
+function line({ order, track, item, batch }: Entry) {
+  return {
+    orderId: order.id,
+    contract: order.contract,
+    style: track.style,
+    name: item.name,
+    color: item.color,
+    spec: item.spec,
+    unit: item.unit,
+    supplier: item.supplier,
+    materialId: item.id,
+    failed: track.failed || !track.active || item.stale,
+    batch,
+  };
+}
+export function gpsShipment(s: GpsSnapshot, orders: Linked[], id: string) {
+  const entries = groupedEntries(orders, id);
+  return entries.length
+    ? {
+        ...metadata(s),
+        shipment: summary(entries, s),
+        lines: entries.map(line),
+      }
+    : null;
+}
+function groupedEntries(orders: Linked[], id: string) {
+  const entries: Entry[] = [];
+  for (const order of orders)
+    for (const track of order.tracks)
+      for (const item of track.items)
+        for (const batch of item.batches)
+          if (batch.group === id) entries.push({ order, track, item, batch });
+  return entries;
+}
+export type GpsShipment = NonNullable<ReturnType<typeof gpsShipment>>;
+export function gpsDetail(s: GpsSnapshot, order: Linked, canSchedule: boolean) {
+  const { shipments } = grouped([order], s);
+  return {
+    ...metadata(s),
+    order: orderSummary(order, s, shipments),
+    shipments,
+    items: order.tracks.flatMap((t) =>
+      t.items.map((d) => ({ ...material(order, t, d), batches: d.batches })),
+    ),
+    schedule: canSchedule
+      ? {
+          rules: s.rules,
+          plans: scheduleFor(s, order.tracks),
+        }
+      : null,
+  };
+}
+export type GpsDetail = ReturnType<typeof gpsDetail>;
+export function gpsSchedule(s: GpsSnapshot, orders: Linked[]) {
+  const plans = orders
+    .flatMap((o) =>
+      scheduleFor(s, o.tracks).map((plan) => ({
+        orderId: o.id,
+        contract: o.contract,
+        style: plan.style,
+        id: plan.id,
+        factory: plan.factory,
+        line: plan.line,
+        qty: plan.qty,
+        start: plan.start,
+        end: plan.end,
+        pack: plan.pack,
+        split: plan.split,
+        risk: plan.risk,
+        rank: plan.rank,
+        issues: plan.issues,
+        total: plan.total,
+        deadline: plan.deadline,
+        estimate: plan.estimate,
+      })),
+    )
+    .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+  return { ...metadata(s), plans };
+}
+export type GpsSchedule = ReturnType<typeof gpsSchedule>;
+export const gpsFilters = [
+  "all",
+  "self",
+  "check",
+  "transit",
+  "undated",
+  "not-shipped",
+  "missing-unit",
+  "excluded",
+] as const;
+export type GpsFilter = (typeof gpsFilters)[number];
+export function gpsMaterials(
+  s: GpsSnapshot,
+  orders: Linked[],
+  filter: GpsFilter,
+  q: string,
+  offset: number,
+  limit: number,
+) {
+  const parts = q
+    .normalize("NFKC")
+    .toLowerCase()
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean);
+  let total = 0;
+  const rows: GpsMaterial[] = [];
+  for (const o of orders)
+    for (const t of o.tracks)
+      for (const d of t.items) {
+        if (filter === "self" && (d.supply !== "自购" || d.excluded)) continue;
+        if (filter === "check" && (!sourceIssue(t, d) || d.excluded)) continue;
+        if (filter === "missing-unit" && d.unit && !d.unitConflict) continue;
+        if (filter === "excluded" && !d.excluded) continue;
+        if (
+          filter === "undated" &&
+          !d.batches.some((b) => b.undated && !b.review)
+        )
+          continue;
+        if (
+          filter === "not-shipped" &&
+          (d.excluded ||
+            d.batches.some((b) => b.day && b.day <= s.day && b.qty > 0))
+        )
+          continue;
+        if (
+          filter === "transit" &&
+          !d.batches.some(
+            (b) =>
+              !confirmed(b) &&
+              !b.review &&
+              b.qty > 0 &&
+              b.day &&
+              b.day <= s.day,
+          )
+        )
+          continue;
+        if (parts.length) {
+          const fields = [
+            o.contract,
+            t.style,
+            d.name,
+            d.spec,
+            d.supplier,
+            d.supply,
+            d.color,
+            d.unit,
+            ...d.batches.map((b) => [b.invoice, b.dispatch, b.issue].join(" ")),
+          ]
+            .join(" ")
+            .normalize("NFKC")
+            .toLowerCase();
+          if (!parts.every((p) => fields.includes(p))) continue;
+        }
+        if (total++ >= offset && rows.length < limit)
+          rows.push(material(o, t, d));
+      }
+  return { ...metadata(s), rows, total, offset, limit };
+}
+export type GpsMaterials = ReturnType<typeof gpsMaterials>;

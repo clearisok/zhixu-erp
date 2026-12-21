@@ -93,12 +93,13 @@ export async function startFulfillment(t, { withUi = false } = {}) {
     )
   ).rows;
   const id = (contract) => orders.find((row) => row.contract === contract).id;
-  async function serve(mode) {
+  async function serve(mode, localEdition) {
     const allowedOrigins = [];
     const server = createServer(
       createApp({
         pool,
         localCargo: true,
+        localEdition,
         attachmentStorage: storage,
         orderCommandMode: mode,
         allowedOrigins,
@@ -116,12 +117,12 @@ export async function startFulfillment(t, { withUi = false } = {}) {
   }
   const origin = await serve("enabled");
   const sessions = new Map();
-  async function login(job) {
+  async function login(job, base = origin) {
     assert.ok(passwords.has(job));
-    const res = await fetch(origin + "/api/v1/auth/login", {
+    const res = await fetch(base + "/api/v1/auth/login", {
       method: "POST",
       headers: {
-        Origin: origin,
+        Origin: base,
         "Content-Type": "application/json",
         "X-Zhixu-Request": "1",
       },
@@ -134,11 +135,13 @@ export async function startFulfillment(t, { withUi = false } = {}) {
     return res.headers.get("set-cookie").split(";")[0];
   }
   async function request(job, path, body, status = 200, base = origin) {
-    if (!sessions.has(job)) sessions.set(job, await login(job));
+    const sessionKey = base + "/" + job;
+    if (!sessions.has(sessionKey))
+      sessions.set(sessionKey, await login(job, base));
     const res = await fetch(base + "/api/v1/" + path, {
       method: body ? "POST" : "GET",
       headers: {
-        Cookie: sessions.get(job),
+        Cookie: sessions.get(sessionKey),
         Origin: base,
         "Content-Type": "application/json",
         "X-Zhixu-Request": "1",
