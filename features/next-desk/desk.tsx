@@ -6,7 +6,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import Image from "next/image";
+import { ServerListThumbnail } from "@/features/quote-center/components/server-list-thumbnail";
+import {
+  createListImageLoader,
+  type ListImageLoader,
+} from "@/features/quote-center/server/list-image-loader";
 import {
   Search,
   ArrowUpRight,
@@ -85,30 +89,16 @@ const header = [
   "已到厂",
   "状态",
 ];
-function cover(q?: Quote) {
-  const a = q?.styleImage;
-  return (
+function cover(q: Quote | undefined, loader?: ListImageLoader) {
+  return q?.styleImage ? (
+    <ServerListThumbnail
+      row={q}
+      loader={loader}
+      coverName={q.summary.styleName || "款式图"}
+    />
+  ) : (
     <span className="wn-cover">
-      {q && a ? (
-        <Image
-          unoptimized
-          width={320}
-          height={360}
-          alt={q.summary.styleName}
-          loading="lazy"
-          src={
-            "/api/v1/quotes/" +
-            encodeURIComponent(q.id) +
-            "/revisions/" +
-            encodeURIComponent(q.defaultRevisionId) +
-            "/attachments/" +
-            encodeURIComponent(a.attachmentId) +
-            "/thumbnail"
-          }
-        />
-      ) : (
-        <Shirt />
-      )}
+      <Shirt />
     </span>
   );
 }
@@ -182,6 +172,11 @@ function SessionDesk({ page }: { page: Page }) {
     [pending, refresh] = useState(0),
     [notice, setNotice] = useState("");
   const [now, setNow] = useState(todayCN);
+  // SessionDesk is keyed by user, grants and page. Each visible cell releases its own
+  // subscription on unmount, including after a development Strict Mode remount.
+  const [imageLoader] = useState(() =>
+    page === "styles" ? createListImageLoader() : undefined,
+  );
   const canOrder = can("order.view"),
     canQuote = can("quote.view"),
     edit = can("style_progress.edit"),
@@ -441,7 +436,7 @@ function SessionDesk({ page }: { page: Page }) {
           {list.map((q) => (
             <section key={q.id}>
               <button onClick={() => select(q)}>
-                {cover(q)}
+                {cover(q, imageLoader)}
                 <div>
                   <b>{q.summary.quoteStyleNo || q.quoteCode}</b>
                   {tag(status(q))}
@@ -836,7 +831,7 @@ function SessionDesk({ page }: { page: Page }) {
               onClose={() => select(null)}
             >
               <div className="wn-style">
-                {cover(selected)}
+                {cover(selected, imageLoader)}
                 <h3>
                   {selected.summary.brandName}　{status(selected)}
                 </h3>

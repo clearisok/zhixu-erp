@@ -56,6 +56,7 @@ const groups = {
     "gps.integration.test.mjs",
     "historical-material-publication.integration.test.ts",
     "linked-commercial-terms.integration.test.ts",
+    "local-session.integration.test.mjs",
     "logistics-resources-upgrade.integration.test.ts",
     "logistics-resources.integration.test.ts",
     "managed-roles.integration.test.ts",

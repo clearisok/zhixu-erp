@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { PNG_DATA_MISMATCH_EXIT, pngDataMismatch } from "./png-data.js";
 
 // Disposable decoder process: no network/storage/credentials, no retained native cache.
 sharp.cache(false);
@@ -20,6 +21,7 @@ try {
     : bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? "png"
     : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" ? "webp" : null;
   if (!format) throw new Error("unsupported header");
+  if (format === "png" && pngDataMismatch(bytes)) process.exit(PNG_DATA_MISMATCH_EXIT);
   const options = { limitInputPixels: 24_000_000, sequentialRead: true, failOn: "warning" as const };
   const metadata = await sharp(bytes, options).metadata();
   if (metadata.format !== format || (metadata.pages ?? 1) !== 1

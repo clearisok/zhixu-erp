@@ -84,6 +84,8 @@ Next 本机列表通过 X-WeaveOps-View 的 workbench 值申请精简字段，�
 
 ## 运行与保全
 
+独立的[本机整合版](LOCAL_EDITION.md)采用真实业务副本和专用目录。以下相邻演示环境的 Seed、目录和启动命令只适用于旧版演示。
+
 本机已准备相邻目录 Weaveops-Next-Local，包含独立的 Node、PostgreSQL 16、私有 Unix socket、数据库、附件和随机本机密码。首次在该目录的空白专用实例建立 weaveops_next，按主线 SQL 与 scripts/next-local/cargo.sql 初始化，仅首创生成示例。不得用生产库替代。初次初始化异常会停止，不能以删除目录修复。普通刷新、停止、重启不覆盖记录。脚本依赖这台 Mac 的现有运行目录及 node_modules，单独克隆源码不会携带运行时。重建静态客户端用 scripts/next-local/build.sh，普通默认 build 不启用新版。双击「停止新版.command」或在原启动窗口按 Control+C 停止。请保留两个目录和原仓库的 .git 工作树管理信息。
 
 当前适用于本机小规模演练。汇总页加载可见记录全集，大库需后端汇总与压力测试。上线前仍需验证生产授权、来源适配、权限矩阵、回滚、备份恢复、真实模板和业务验收。

@@ -35,7 +35,12 @@ export async function startPrivateTestCluster(server: string, client: string) {
     (owner.mode & 0o077) !== 0
   )
     throw new Error("Disposable directory is not private");
-  const env = { HOME: root, LC_ALL: "C", PATH: "/usr/bin:/bin" };
+  const env: NodeJS.ProcessEnv = {
+    HOME: root,
+    LC_ALL: "C",
+    PATH: "/usr/bin:/bin",
+    NODE_ENV: "test",
+  };
   const tool = async (dir: string, name: string, args: string[]) =>
     (
       await run(join(dir, name), args, {

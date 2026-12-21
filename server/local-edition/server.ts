@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { lstat, readFile, realpath } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import pg from "pg";
 import { createApp } from "../app.js";
 import { createIdentityAuthority } from "../auth/identity-authority.js";
@@ -32,6 +32,9 @@ async function start(folder: string, port: number) {
   if (!folder || !Number.isInteger(port) || port < 1024 || port > 65535)
     throw Error("invalid_local_target");
   const root = resolve(folder);
+  const scope = basename(root);
+  if (!/^(?:edition|trial[1-9]\d{0,2})$/u.test(scope))
+    throw Error("invalid_local_scope");
   for (const dir of ["", "data", "objects", "socket"])
     await privateDirectory(join(root, dir));
   const marker = JSON.parse(await readFile(join(root, "ready.json"), "utf8"));
@@ -86,7 +89,7 @@ async function start(folder: string, port: number) {
     const security = {
       secureCookies: false,
       sessionTtlSeconds: 43_200,
-      cookieScope: "edition" as const,
+      cookieScope: scope as "edition" | `trial${number}`,
     };
     const identityAuthority = createIdentityAuthority(
       pool,

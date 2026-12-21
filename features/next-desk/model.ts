@@ -1,3 +1,5 @@
+import type { QuoteServerListItem } from "@/features/quote-center/server/quote-server-client";
+
 export type Order = {
   id: string;
   orderNo: string;
@@ -24,7 +26,7 @@ export type Quote = {
     priceVersionCount: number;
     quoteDate: string;
   };
-  styleImage?: { attachmentId: string } | null;
+  styleImage?: QuoteServerListItem["styleImage"];
   plans?: { name: string; target: string | null }[];
 };
 export type Line = {
