@@ -12,6 +12,8 @@ export type MaterialSourceAdapterPorts = {
   /** Same trusted Server visibility resolver as the reader; never a client-provided scope. */
   resolveVisibleOrder: MaterialReadPorts['resolveVisibleOrder'];
   /** Server-installed, account-scoped fixed catalog capabilities. No account/report selector from requests. */
+  /** Only for private, integrity-checked directory references within one prepared batch. */
+  adaptDiscovery?: typeof adaptAinuokeOrderDiscoverySnapshots;
   readDiscovery: (identity: TrustedIdentity) => Promise<ReadonlyArray<AinuokeReportSnapshot<AinuokeOrderDiscoveryQuery>> | null>;
   readMaterial: (identity: TrustedIdentity, report: 'material_purchase_statistics', query: { insideOrderNo: string }) => Promise<AinuokeReportSnapshot[] | null>;
   provenance: 'synthetic' | 'server_snapshot';
@@ -68,7 +70,7 @@ export function createMaterialSourceLoader(ports: MaterialSourceAdapterPorts): N
         || !Number.isSafeInteger(page.pageSize) || page.pageSize < 1 || !Number.isFinite(Date.parse(page.fetchedAt)))) {
         return failed(order, 'incomplete');
       }
-      discovery = await adaptAinuokeOrderDiscoverySnapshots(discoveryPages);
+      discovery = await (ports.adaptDiscovery ?? adaptAinuokeOrderDiscoverySnapshots)(discoveryPages);
     } catch { return failed(order, 'incomplete'); }
     const discoveryIssue = freshnessIssue(discoveryPages);
     if (discoveryPages.some(page => Date.parse(page.fetchedAt) > ports.now())) return failed(order, 'stale');

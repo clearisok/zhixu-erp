@@ -1,0 +1,16 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V1",
+  "paths": [
+    "components/foundation/server-navigation-data.ts",
+    "features/ainuoke-material-progress/source-adapter.ts",
+    "features/order-center/components/server-order-center-page.tsx",
+    "features/order-center/server/sales-order-server-client.ts",
+    "features/order-center/server/server-order-center-query.ts",
+    "features/order-center/server/server-sales-order-read-repository.ts",
+    "features/server-auth/session-read-cache.ts"
+  ],
+  "pages": ["order-list"],
+  "visibleDifference": "Server 订单列表在请求期间和失败时，数量、工具栏及分页分别显示加载中、加载失败。15 秒超时后可重试，成功空结果才显示 0 条。不调整布局、列宽、权限和提醒口径。",
+  "evidence": ["docs/tasks/active/phase2-20261221.md", "server/integration/navigation-read-cache.test.ts", "server/integration/order-alerts.integration.test.ts"]
+}

@@ -13,7 +13,7 @@ import {accountFingerprint} from '../ainuoke-source/collector.js';
 import {validateSelectedSourceOnce} from '../ainuoke-source/selected-source-once.js';
 import {refreshFollowupGroup} from '../ainuoke-source/group-refresh.js';
 import {planFollowupGroups} from '../ainuoke-source/followup.js';
-import {selectedConfig,selectedContracts,selectedWorkerFixture} from './selected-source-fixture.js';
+import {selectedConfig,selectedContracts,selectedWorkerFixture,reliableWorkerFixture} from './selected-source-fixture.js';
 import {createPersistedMaterialPorts} from '../ainuoke-source/reader.js';
 import {createOrderMaterialReader} from '../../features/ainuoke-material-progress/read-service.js';
 import {hydrateSharedPages,packContent,saveSharedPages} from '../ainuoke-source/shared-content.js';
@@ -73,7 +73,7 @@ test('storage v2 retains A-B-A events, shares bodies, confirms unchanged generat
    await assert.rejects(saveCatalogEvidence(collision,sourceKey,existing.account_fingerprint,directory),/catalog_evidence_hash_collision/);
   }finally{await collision.query('ROLLBACK');collision.release();}
   const allTables=(await pool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n;
-  assert.equal(allTables,147);
+  assert.equal(allTables,152); // 0069 adds three quote tables, 0070 adds two evidence tables.
   await configureSync(pool,actor,{sourceKey,enabled:false,expectedVersion:0,policy:{...DEFAULT_SYNC_POLICY}});
   const directory={schemaVersion:'ainuoke-order-addition-discovery.v1' as const,discoveryBefore:selected.bundle.discoveryBefore,discoveryAfter:selected.bundle.discoveryAfter};
   const directoryPreview=await previewCatalog(directory);
@@ -143,7 +143,7 @@ test('unchanged automatic captures keep stable colors and business generations; 
   await configureSync(pool,actor,{sourceKey,enabled:true,expectedVersion:0,policy:{...DEFAULT_SYNC_POLICY}});
   const entry=(await pool.query('SELECT source_id FROM ainuoke_catalog_entries WHERE sales_contract_no=$1',[contracts[0]])).rows[0];
   const tick=()=>runSyncTick(pool,actor,selectedConfig,{automatic:false,sourceIds:[entry.source_id],collect:async(_config,request)=>{
-   assert.equal(request.mode,'catalog-contracts');if(request.mode!=='catalog-contracts')throw new Error('wrong test scope');return selectedWorkerFixture('catalog-contracts','',request.contracts);
+   assert.equal(request.mode,'catalog-contracts');if(request.mode!=='catalog-contracts')throw new Error('wrong test scope');return reliableWorkerFixture('catalog-contracts','',request.contracts);
   }});
   const due=async()=>{
    await pool.query("UPDATE ainuoke_contract_sync_state SET last_success_at=now()-interval '10 days',last_automatic_attempt_at=now()-interval '10 days' WHERE source_key=$1 AND source_id=$2",[sourceKey,entry.source_id]);

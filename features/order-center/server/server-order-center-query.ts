@@ -55,8 +55,9 @@ export function toServerSalesOrderListQuery(
 export function loadServerOrderCenterPage(
   repository: ServerSalesOrderReadRepository,
   state: ServerOrderCenterQueryState,
+  signal?: AbortSignal,
 ): Promise<{ items: OrderCenterServerListViewModel[]; page: ServerSalesOrderPage }> {
-  return repository.list(toServerSalesOrderListQuery(state));
+  return repository.list(toServerSalesOrderListQuery(state), signal);
 }
 
 export function loadServerOrderCenterDetail(

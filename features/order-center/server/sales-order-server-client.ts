@@ -20,7 +20,7 @@ export class SalesOrderServerReadError extends Error {
 }
 
 export type SalesOrderServerClient = {
-  list(query?: ServerSalesOrderListQuery, options?: { preload?: boolean }): Promise<{ salesOrders: ServerSalesOrderReadDto[]; page: ServerSalesOrderPage }>;
+  list(query?: ServerSalesOrderListQuery, options?: { preload?: boolean; signal?: AbortSignal }): Promise<{ salesOrders: ServerSalesOrderReadDto[]; page: ServerSalesOrderPage }>;
   getById(id: string): Promise<ServerSalesOrderDetailDto>;
 };
 
@@ -34,6 +34,40 @@ async function parseResponse<T>(response: Response): Promise<T> {
     );
   }
   return payload;
+}
+
+const listTimeoutMs = 15_000;
+
+async function loadList(fetchImpl: typeof fetch, path: string, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const controller = new AbortController();
+  const deadline = performance.now() + listTimeoutMs;
+  const timeout = new SalesOrderServerReadError(0, "order_list_timeout", "订单加载超时，请重试。");
+  const abort = () => controller.abort(signal?.reason);
+  signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(() => controller.abort(timeout), listTimeoutMs);
+  try {
+    const cancelled = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true });
+    });
+    const read = async () => {
+      const response = await fetchImpl(path, { method: "GET", credentials: "include", cache: "no-store", signal: controller.signal });
+      // Do not wait for an unavailable error body before invalidating access.
+      if (response.status === 401 || response.status === 403) {
+        void response.body?.cancel().catch(() => undefined);
+        throw new SalesOrderServerReadError(response.status, "sales_order_read_denied", "订单访问受限");
+      }
+      const result = await parseResponse<{ salesOrders: ServerSalesOrderReadDto[]; page: ServerSalesOrderPage }>(response);
+      // Synchronous JSON parsing can block the timer callback.
+      if (performance.now() >= deadline) controller.abort(timeout);
+      controller.signal.throwIfAborted();
+      return result;
+    };
+    return await Promise.race([read(), cancelled]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
 }
 
 export function createSalesOrderServerClient(options: {
@@ -50,10 +84,10 @@ export function createSalesOrderServerClient(options: {
         if (value !== undefined && value !== "") params.set(key, String(value));
       }
       const path = `${baseUrl}/api/v1/sales-orders${params.size ? `?${params}` : ""}`;
-      const load = async () => parseResponse<{ salesOrders: ServerSalesOrderReadDto[]; page: ServerSalesOrderPage }>(await fetchImpl(path, {
-        method: "GET", credentials: "include", cache: "no-store",
-      }));
-      return options.applicationCache ? readOptions.preload ? navigationReadCache.preload(path, load) : navigationReadCache.read(path, load) : load();
+      const load = (signal?: AbortSignal) => loadList(fetchImpl, path, signal);
+      if (!options.applicationCache) return load(readOptions.signal);
+      return readOptions.preload ? navigationReadCache.preload(path, load)
+        : navigationReadCache.read(path, load, 0, false, readOptions.signal);
     },
     async getById(id) {
       const response = await fetchImpl(`${baseUrl}/api/v1/sales-orders/${encodeURIComponent(id)}`, {

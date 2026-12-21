@@ -88,31 +88,55 @@ export async function saveSharedPages(db: Database, scope: ContentScope, pages: 
 }
 
 export async function hydrateSharedPages(db: Database, sourceKey: string, pages: AinuokeReportSnapshot[] | unknown[], expected?: Partial<ContentScope>): Promise<AinuokeReportSnapshot[]> {
- const marker = pages[0] as PackedPages | undefined;
- if (marker?.schemaVersion !== 'ainuoke-shared-pages.v1') return pages as AinuokeReportSnapshot[];
- if (pages.length !== 1 || !Array.isArray(marker.manifest)) throw new SourceError('content_manifest_invalid');
- const stored = (await db.query(`SELECT c.*,p.account_fingerprint AS current_account FROM ainuoke_contract_contents c JOIN ainuoke_source_profiles p USING(source_key) WHERE c.id=$1 AND c.source_key=$2`, [marker.contentId,sourceKey])).rows[0];
+ return createSharedPageReader(db,sourceKey)(pages,expected);
+}
+
+async function readVerifiedBody(db: Database, sourceKey: string, contentId: string) {
+ const stored = (await db.query(`SELECT c.*,p.account_fingerprint AS current_account FROM ainuoke_contract_contents c JOIN ainuoke_source_profiles p USING(source_key) WHERE c.id=$1 AND c.source_key=$2`, [contentId,sourceKey])).rows[0];
  if (!stored || stored.account_fingerprint !== stored.current_account) throw new SourceError('content_scope_invalid');
  const body = stored.body as Content;
  const scope: ContentScope = { sourceKey, accountFingerprint: stored.account_fingerprint, sourceId: stored.source_id, contract: stored.sales_contract_no, kind: stored.kind };
  const canonicalBody=businessCanonical(body);
  if (body.schemaVersion !== 'ainuoke-business-content.v1' || businessCanonical(body.scope) !== businessCanonical(scope)
-  || Object.entries(expected ?? {}).some(([k, v]) => scope[k as keyof ContentScope] !== v)
   || createHash('sha256').update(canonicalBody).digest('hex') !== stored.business_hash || Buffer.byteLength(canonicalBody) !== Number(stored.canonical_size)) throw new SourceError('content_integrity_failure');
- const hydrated = marker.manifest.map(page => {
-  const group = body.groups[page.group];
-  if (!group || !Array.isArray(page.ordinals) || page.identities&&page.ordinals.length !== page.identities.length || group.reportId !== page.metadata.reportId || businessCanonical(group.queryContext) !== businessCanonical(page.metadata.queryContext)) throw new SourceError('content_manifest_invalid');
-  const overrides=new Map<number,string>();
-  for(const entry of page.identityOverrides??[]){if(!Array.isArray(entry)||entry.length!==2||!Number.isSafeInteger(entry[0])||entry[0]<0||entry[0]>=page.ordinals.length||typeof entry[1]!=='string'||overrides.has(entry[0]))throw new SourceError('content_manifest_invalid');overrides.set(entry[0],entry[1]);}
-  const rows = page.ordinals.map((ordinal, i) => {
-   const identity=page.identities?.[i]??overrides.get(i)??stored.identity_map?.[page.group]?.[ordinal];
-   if (!Number.isSafeInteger(ordinal) || ordinal < 0 || ordinal >= group.rows.length || typeof identity !== 'string'||!identity) throw new SourceError('content_manifest_invalid');
-   return { ...(structuredClone(group.rows[ordinal]) as object), sourceRowIdentity: identity };
+ return { scope, body, identities: stored.identity_map as string[][] | null };
+}
+
+/** Private to one source and one transaction. A body may have multiple captures.
+ * Check expected ownership on every use, before looking up the full manifest. */
+export function createSharedPageReader(db: Database, sourceKey: string) {
+ const bodies = new Map<string, Awaited<ReturnType<typeof readVerifiedBody>>>();
+ const captures = new Map<string, AinuokeReportSnapshot[]>();
+ return async (pages: unknown[], expected?: Partial<ContentScope>): Promise<AinuokeReportSnapshot[]> => {
+  const marker = pages[0] as PackedPages | undefined;
+  if (marker?.schemaVersion !== 'ainuoke-shared-pages.v1') return pages as AinuokeReportSnapshot[];
+  if (pages.length !== 1 || !Array.isArray(marker.manifest)) throw new SourceError('content_manifest_invalid');
+  let verified = bodies.get(marker.contentId);
+  if (!verified) {
+   verified = await readVerifiedBody(db, sourceKey, marker.contentId);
+   bodies.set(marker.contentId, verified);
+  }
+  const { scope, body, identities } = verified;
+  if (Object.entries(expected ?? {}).some(([k, v]) => scope[k as keyof ContentScope] !== v)) throw new SourceError('content_integrity_failure');
+  const key = hash(marker);
+  const cached = captures.get(key);
+  if (cached) return cached;
+  const hydrated = marker.manifest.map(page => {
+   const group = body.groups[page.group];
+   if (!group || !Array.isArray(page.ordinals) || page.identities&&page.ordinals.length !== page.identities.length || group.reportId !== page.metadata.reportId || businessCanonical(group.queryContext) !== businessCanonical(page.metadata.queryContext)) throw new SourceError('content_manifest_invalid');
+   const overrides=new Map<number,string>();
+   for(const entry of page.identityOverrides??[]){if(!Array.isArray(entry)||entry.length!==2||!Number.isSafeInteger(entry[0])||entry[0]<0||entry[0]>=page.ordinals.length||typeof entry[1]!=='string'||overrides.has(entry[0]))throw new SourceError('content_manifest_invalid');overrides.set(entry[0],entry[1]);}
+   const rows = page.ordinals.map((ordinal, i) => {
+    const identity=page.identities?.[i]??overrides.get(i)??identities?.[page.group]?.[ordinal];
+    if (!Number.isSafeInteger(ordinal) || ordinal < 0 || ordinal >= group.rows.length || typeof identity !== 'string'||!identity) throw new SourceError('content_manifest_invalid');
+    return { ...(structuredClone(group.rows[ordinal]) as object), sourceRowIdentity: identity };
+   });
+   return { ...structuredClone(page.metadata), rows } as AinuokeReportSnapshot;
   });
-  return { ...structuredClone(page.metadata), rows } as AinuokeReportSnapshot;
- });
- if (hash(hydrated) !== marker.captureHash) throw new SourceError('content_capture_invalid');
- return hydrated;
+  if (hash(hydrated) !== marker.captureHash) throw new SourceError('content_capture_invalid');
+  captures.set(key, hydrated);
+  return hydrated;
+ };
 }
 
 export async function supportsSharedContent(db: Database): Promise<boolean> {
