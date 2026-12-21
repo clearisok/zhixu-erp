@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import type { TrustedIdentity } from "../auth/session.js";
 import { readCurrentActor } from "../auth/current-actor.js";
 import { getSalesOrderById } from "../sales-orders/repository.js";
@@ -47,6 +47,43 @@ function qty(x: unknown, zero = false) {
     fail("数量须为有效正数，最多四位小数");
   return v;
 }
+export async function journalRows(
+  c: PoolClient,
+  orderId?: string,
+) {
+  const params = orderId ? [orderId] : [];
+  const lines = (
+    await c.query(
+      "select * from wo_cargo_balance_v3 " +
+        (orderId ? "where order_id=$1 " : "") +
+        "order by name,id",
+      params,
+    )
+  ).rows;
+  const documents = (
+    await c.query(
+      `
+      select d.id,d.line,d.kind,d.reference,d.happened::text,d.expected::text,d.amount,d.note,
+        d.voided_at,d.void_reason, d.amount-coalesce(sum(a.amount),0) as remaining
+      from wo_cargo_documents d left join wo_cargo_issue_links k on k.document=d.id
+      left join wo_cargo_allocations a on a.shipment=k.shipment and a.line=k.line
+      ${orderId ? "where d.line in (select id from wo_cargo_lines where order_id=$1) and d.voided_at is null" : ""}
+      group by d.id order by d.happened desc,d.created_at desc`,
+      params,
+    )
+  ).rows;
+  const shipments = (
+    await c.query(
+      `select s.id,s.invoice,s.mode,s.note,s.version,s.departed::text,s.eta::text,
+ json_agg(json_build_object('line',a.line,'amount',a.amount::text,'arrived',a.arrived::text,'issue',k.document) order by a.line) as items
+ from wo_cargo_shipments s join wo_cargo_allocations a on a.shipment=s.id left join wo_cargo_issue_links k on k.shipment=a.shipment and k.line=a.line
+ ${orderId ? "where a.line in (select id from wo_cargo_lines where order_id=$1)" : ""}
+ group by s.id order by s.departed desc,s.invoice`,
+      params,
+    )
+  ).rows;
+  return { lines, documents, shipments };
+}
 export async function cargoRead(pool: Pool, actor: TrustedIdentity) {
   requirePermission(actor.permissions, "order.view");
   const c = await pool.connect();
@@ -60,27 +97,9 @@ export async function cargoRead(pool: Pool, actor: TrustedIdentity) {
         ).rows
       : [];
     const canRead = actor.permissions.includes("style_progress.read");
-    const lines = canRead
-      ? (await c.query("select * from wo_cargo_balance_v3 order by name,id"))
-          .rows
-      : [];
-    const documents = canRead
-      ? (
-          await c.query(`
-      select d.id,d.line,d.kind,d.reference,d.happened::text,d.expected::text,d.amount,d.note,
-        d.voided_at,d.void_reason, d.amount-coalesce(sum(a.amount),0) as remaining
-      from wo_cargo_documents d left join wo_cargo_issue_links k on k.document=d.id
-      left join wo_cargo_allocations a on a.shipment=k.shipment and a.line=k.line
-      group by d.id order by d.happened desc,d.created_at desc`)
-        ).rows
-      : [];
-    const shipments = canRead
-      ? (
-          await c.query(`select s.id,s.invoice,s.mode,s.note,s.version,s.departed::text,s.eta::text,
- json_agg(json_build_object('line',a.line,'amount',a.amount::text,'arrived',a.arrived::text,'issue',k.document) order by a.line) as items
- from wo_cargo_shipments s join wo_cargo_allocations a on a.shipment=s.id left join wo_cargo_issue_links k on k.shipment=a.shipment and k.line=a.line group by s.id order by s.departed desc,s.invoice`)
-        ).rows
-      : [];
+    const { lines, documents, shipments } = canRead
+      ? await journalRows(c)
+      : { lines: [], documents: [], shipments: [] };
     const history =
       canRead && actor.permissions.includes("style_progress.view_history")
         ? (

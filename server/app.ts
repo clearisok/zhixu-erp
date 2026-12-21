@@ -1,3 +1,4 @@
+import { readReconciliationLedger } from "./cargo/reconciliation.js";
 import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
 import {setTemplate,templateBytes} from "./quotes/customer-template.js";
@@ -422,6 +423,17 @@ async function route(
 
   if (await routeSourceCatalog(request,response,dependencies)) return;
 
+  const ledgerMatch = /^\/api\/v1\/cargo\/orders\/([^/]+)\/reconciliation$/.exec(path);
+  if (dependencies.localCargo && ledgerMatch) {
+    response.setHeader("Cache-Control", "no-store");
+    if (request.method !== "GET") throw new HttpError(405, "method_not_allowed", "仅支持读取");
+    const actor = await dependencies.identityAuthority.resolve(request);
+    if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
+    if (new URL(request.url ?? "", "http://localhost").search)
+      throw new HttpError(400, "invalid_order_request", "仅接受订单 ID");
+    sendJson(response, 200, await readReconciliationLedger(dependencies.pool, actor, ledgerMatch[1]));
+    return;
+  }
   if (dependencies.localCargo && path === "/api/v1/cargo" && (request.method === "GET" || request.method === "POST")) {
     if (request.method === "POST") assertMutationBoundary(request, dependencies.allowedOrigins);
     const actor = await dependencies.identityAuthority.resolve(request);
