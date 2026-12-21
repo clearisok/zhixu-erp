@@ -128,7 +128,8 @@ export function adaptAinuokeMaterialApiSnapshots(snapshots: AinuokeReportSnapsho
   assertSnapshots(snapshots);
   const orderedSnapshots = [...snapshots].sort((left, right) => left.page - right.page);
   const identityRows = new Map<string, { canonical: string; row: AinuokeSourceRow; snapshot: MaterialSnapshot }>();
-  let duplicateSourceRowsPrevented = 0;
+  const occurrences=new Map<string,number>();
+  const allRows:Array<{canonical:string;row:AinuokeSourceRow;snapshot:MaterialSnapshot;traceIdentity:string}>=[];
   let sourceIdentityCollisions = 0;
   for (const snapshot of orderedSnapshots) {
     for (const row of snapshot.rows) {
@@ -137,18 +138,19 @@ export function adaptAinuokeMaterialApiSnapshots(snapshots: AinuokeReportSnapsho
       const existing = identityRows.get(row.sourceRowIdentity);
       if (existing) {
         if (existing.canonical !== canonical) sourceIdentityCollisions += 1;
-        else duplicateSourceRowsPrevented += 1;
-        continue;
+
       }
       identityRows.set(row.sourceRowIdentity, { canonical, row, snapshot });
+      const occurrence=(occurrences.get(row.sourceRowIdentity)??0)+1;occurrences.set(row.sourceRowIdentity,occurrence);
+      allRows.push({canonical,row,snapshot,traceIdentity:occurrence===1?row.sourceRowIdentity:row.sourceRowIdentity+':occurrence:'+occurrence});
     }
   }
   if (sourceIdentityCollisions > 0) throw new Error("艾诺科物料 Source identity collision");
-  const rows = [...identityRows.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([, item]) => ({
+  const rows = allRows.sort((a,b)=>a.traceIdentity.localeCompare(b.traceIdentity)).map((item) => ({
     trace: {
       sourceKind: "api" as const,
       reportId: "6087050" as const,
-      sourceRowIdentity: item.row.sourceRowIdentity,
+      sourceRowIdentity: item.traceIdentity,
       snapshotHash: item.snapshot.snapshotHash,
       fetchedAt: item.snapshot.fetchedAt,
       queryContext: { insideOrderNo: normalizeText(item.snapshot.queryContext.insideOrderNo) },
@@ -173,8 +175,8 @@ export function adaptAinuokeMaterialApiSnapshots(snapshots: AinuokeReportSnapsho
       pages: orderedSnapshots.map((snapshot) => ({ page: snapshot.page, pageSize: snapshot.pageSize, total: snapshot.total, rowCount: snapshot.rows.length, snapshotHash: snapshot.snapshotHash })),
       reportedTotal: orderedSnapshots.at(-1)!.total,
       sourceRowCount: rows.length,
-      uniqueSourceIdentityCount: rows.length,
-      duplicateSourceRowsPrevented,
+      uniqueSourceIdentityCount: identityRows.size,
+      duplicateSourceRowsPrevented: 0,
       sourceIdentityCollisions,
       repeatedUpstreamIdGroups: [...upstreamIdCounts.values()].filter((count) => count > 1).length,
     },

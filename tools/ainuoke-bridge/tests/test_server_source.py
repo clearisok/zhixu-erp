@@ -9,6 +9,7 @@ import io
 import getpass
 import warnings
 
+from ainuoke_bridge.pagination import PAGE_SIZE, page_count
 from ainuoke_bridge.ainuoke_client import AinuokeLoginSession, ReportPage, AuthExpiredError, UpstreamSchemaError
 from ainuoke_bridge.server_source import collect, validate_input, ProtectedTransport, read_input, main as worker_main, APPROVED_HTTP_ORIGIN, APPROVED_HTTP_POLICY
 
@@ -35,8 +36,8 @@ class FakeClient:
             raise AuthExpiredError("never-reflect-secret")
         if int(definition.report_id) == 6086103:
             return ReportPage([{"BillNo": "CONTRACT-1", "InsideOrderNo": "INSIDE-1"}], 1, page, page_size)
-        total = 52 if self.total_change and page == 2 else 51
-        count = 50 if page == 1 else 1
+        total = page_size + (2 if self.total_change and page == 2 else 1)
+        count = min(page_size, max(0, total - (page-1)*page_size))
         if self.partial:
             count -= 1
         return ReportPage([{"ExpContractNo": "CONTRACT-1", "id": str(i)} for i in range(count)], total, page, page_size)
@@ -104,19 +105,19 @@ class ServerSourceTests(TestCase):
                 self.calls.append((int(definition.report_id), page, query_context))
                 if int(definition.report_id) == 6086103:
                     rows = [{"BillNo": f"SC-{i:04d}", "InsideOrderNo": f"IN-{i:04d}"} for i in range(558)]
-                    return ReportPage(rows[(page-1)*50:page*50], 558, page, page_size)
+                    return ReportPage(rows[(page-1)*page_size:page*page_size], 558, page, page_size)
                 return ReportPage([], 0, page, page_size)
         client = AuditClient()
         with patch("time.sleep"):
             result = collect({**CONFIG, "contracts": [], "mode": "audit"}, client)
         self.assertEqual(client.logins, 1)
         self.assertEqual(result["schemaVersion"], "ainuoke-readonly-audit.v1")
-        self.assertEqual(len(result["discoveryBefore"]), 12)
-        self.assertEqual(len(result["discoveryAfter"]), 12)
+        self.assertEqual(len(result["discoveryBefore"]), page_count(558))
+        self.assertEqual(len(result["discoveryAfter"]), page_count(558))
         self.assertEqual(len(result["materials"]), 80)
         self.assertIn("SC-0000", result["materials"])
         self.assertIn("SC-0557", result["materials"])
-        self.assertEqual(result["reportRequests"], 104)
+        self.assertEqual(result["reportRequests"], 80+2*page_count(558))
         self.assertTrue(all(c[0] in (6086103, 6087050) for c in client.calls))
         self.assertNotIn(CONFIG["password"], json.dumps(result))
 
@@ -192,7 +193,7 @@ class ServerSourceTests(TestCase):
 
     def test_probe_empty_discovery_leaves_downstream_unverified(self):
         client = FakeClient()
-        with patch.object(client, "read_report", return_value=ReportPage([], 0, 1, 50)) as read:
+        with patch.object(client, "read_report", return_value=ReportPage([], 0, 1, PAGE_SIZE)) as read:
             result = collect({**CONFIG, "mode": "probe", "contracts": []}, client)
         self.assertEqual(read.call_count, 1)
         self.assertEqual([r["status"] for r in result["reports"]], ["readable", "not-probed", "not-probed"])

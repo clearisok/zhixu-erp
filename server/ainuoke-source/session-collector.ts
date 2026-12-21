@@ -28,7 +28,7 @@ export function createSessionCollector(start:typeof spawn=spawn){
   if(!Array.isArray(request.contracts)||request.mode==='catalog-discovery'&&request.contracts.length!==0
    ||request.mode==='catalog-contracts'&&(request.contracts.length<1||request.contracts.length>25||new Set(request.contracts).size!==request.contracts.length
     ||request.contracts.some(c=>typeof c!=='string'||!/^[A-Z0-9][A-Z0-9/._-]{0,79}$/u.test(c))))throw new SourceError('selected_source_scope_invalid');
-  const binding=JSON.stringify([cfg.sourceKey,cfg.baseUrl,cfg.username,cfg.password,cfg.operatorUsername,cfg.materialReport,cfg.transportPolicy]);
+  const binding=JSON.stringify([cfg.sourceKey,cfg.baseUrl,cfg.username,cfg.password,cfg.operatorUsername,cfg.materialReport,cfg.transportPolicy,options?.capturePolicy]);
   if(identity!==null&&identity!==binding){stop();throw new SourceError('source_account_mismatch');}identity=binding;
   if((options?.onPage||options?.resumePages)&&request.mode!=='catalog-discovery')throw new SourceError('selected_source_scope_invalid');
   const targets=options?.recapturePages??[];
@@ -92,7 +92,7 @@ export function createSessionCollector(start:typeof spawn=spawn){
     onRecapturePage:options?.onRecapturePage?AsyncResource.bind(options.onRecapturePage):undefined,
     targets:[...targets],recaptured:[],requests:[],requestOpen:null,requestEvents:0,progressCount:0,progressBytes:0,finalReceived:false};
    child!.stdin.write(JSON.stringify({baseUrl:cfg.baseUrl,username:cfg.username,password:cfg.password,contracts:request.contracts,
-    mode:request.mode,...(cfg.materialReport&&request.mode==='catalog-contracts'?{materialReport:cfg.materialReport}:{}),
+    mode:request.mode,...(options?.capturePolicy?{capturePolicy:options.capturePolicy}:{}),...(cfg.materialReport&&request.mode==='catalog-contracts'?{materialReport:cfg.materialReport}:{}),
     ...(options?.onPage?{catalogProgress:true,catalogResume:options.resumePages??[]}:{}),
     ...(options?.onRequest?{auditProgress:true}:{}),
     ...(targets.length?{recapturePages:targets}:{}),

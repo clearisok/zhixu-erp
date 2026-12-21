@@ -70,6 +70,7 @@ export const CURRENT_MIGRATION_FILES = Object.freeze([
   '0067_ainuoke_source_event_kind.sql',
   '0068_quote_trim_default_usage.sql',
   '0069_quote_price_records.sql',
+  '0070_ainuoke_capture_integrity.sql',
 ]);
 
 export const migrationFilesAfter = (version: number) =>

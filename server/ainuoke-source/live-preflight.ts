@@ -1,3 +1,4 @@
+import {AINUOKE_PAGE_SIZE} from "../../features/ainuoke-api/model/ainuoke-pagination.js";
 import { execFileSync } from "node:child_process";
 import { constants, closeSync, fstatSync, lstatSync, openSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -10,7 +11,7 @@ import { discoveryContentHash, inspect, SourceError, validateBundle, type Source
 import { readinessFingerprint } from "./readiness.js";
 import { projectMaterialProgress } from "../../features/ainuoke-material-progress/projection.js";
 
-export const PREFLIGHT_LIMITS = { workerTimeoutMs: 600000, sourceMaxAgeMs: 600000, maxContracts: 1000, pageSize: 50,
+export const PREFLIGHT_LIMITS = { workerTimeoutMs: 600000, sourceMaxAgeMs: 600000, maxContracts: 1000, pageSize: AINUOKE_PAGE_SIZE,
   maxPagesPerReport: 200, maxRowsPerWorker: 100000, maxBytesPerWorker: 32 * 1024 * 1024 } as const;
 type Collect = (config: CollectorConfig, contracts: string[], options: { mode?: "bindings"; timeoutMs: number }) => Promise<unknown>;
 const streams = ["purchases", "inbounds", "shipments", "outbounds"] as const;

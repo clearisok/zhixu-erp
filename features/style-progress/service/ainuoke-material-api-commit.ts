@@ -24,7 +24,8 @@ function assertCommitReady(preview: AinuokeMaterialApiPreview): void {
   if (new Set(preview.source.pages.map((page) => page.total)).size !== 1) throw new Error("6087050 API Snapshot 分页 total 不一致，禁止导入");
   if (preview.source.sourceIdentityCollisions !== 0) throw new Error("6087050 API Snapshot 存在 source identity collision，禁止导入");
   if (preview.summary.rejectedRows !== 0 || preview.summary.errors.length !== 0) throw new Error("6087050 API Preview 存在阻断校验错误，禁止导入");
-  if (preview.pipeline.rawRows.length !== preview.source.uniqueSourceIdentityCount) throw new Error("6087050 API Preview Source Trace 不完整，禁止导入");
+  if (preview.pipeline.rawRows.length !== preview.source.sourceRowCount || preview.source.sourceRowCount!==readCount
+    ||new Set(preview.pipeline.rawRows.map(r=>r.trace.sourceKind==='api'?r.trace.sourceRowIdentity:'')).size!==readCount) throw new Error("6087050 API Preview Source Trace 不完整，禁止导入");
   const apiRows = preview.pipeline.rawRows.map((row) => {
     if (row.trace.sourceKind !== "api" || row.trace.reportId !== "6087050") throw new Error("6087050 API Preview 含非 API Source Trace");
     return row as typeof row & { trace: Extract<typeof row.trace, { sourceKind: "api" }> };

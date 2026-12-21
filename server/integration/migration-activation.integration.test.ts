@@ -12,6 +12,7 @@ import {
   runMigrations,
   verifyMigrationsCurrent,
 } from "../db/migration-runner.js";
+import { CURRENT_MIGRATION_FILES } from "./current-migration-ledger-fixture.js";
 import { initializeServer } from "../startup.js";
 import { startDisposablePostgres } from "./postgres-container.js";
 
@@ -29,6 +30,75 @@ async function migrationDirectory(files: Record<string, string>): Promise<string
 test("server migration activation safety uses only a disposable PG16 container", async (t) => {
   const postgres = await startDisposablePostgres();
   t.after(async () => postgres.stop());
+
+  await t.test("main and quote ledgers advance without rewriting applied migrations or quote data", async () => {
+    const directory = resolve("database/migrations");
+    const mainFiles = CURRENT_MIGRATION_FILES.filter(file => Number(file.slice(0, 4)) <= 67);
+    const quoteFiles = [...mainFiles, "0068_quote_trim_default_usage.sql", "0069_quote_price_records.sql"];
+    const integrityFile = "0070_ainuoke_capture_integrity.sql";
+    const historicalDirectory = async (files: readonly string[]) => {
+      const entries = await Promise.all(files.map(async file => [file, await readFile(join(directory, file), "utf8")]));
+      const path = await migrationDirectory(Object.fromEntries(entries));
+      t.after(() => rm(path, { recursive: true, force: true }));
+      return path;
+    };
+
+    for (const [label, files] of [["empty", []], ["main", mainFiles], ["quote", quoteFiles]] as const) {
+      const pool = new Pool({ connectionString: await postgres.createDatabase(label) });
+      try {
+        if (files.length) {
+          await runMigrations(pool, await historicalDirectory(files));
+          await pool.query("INSERT INTO quote_master_trims(id,name,normalized_name,unit) VALUES ('sample','Trim','trim','m')");
+        }
+        if (label === "quote") {
+          await pool.query("UPDATE quote_master_trims SET default_usage=1.125 WHERE id='sample'");
+          await pool.query("INSERT INTO app_users(username,password_hash,display_name) VALUES ('fixture','unused','Fixture')");
+          await pool.query(`INSERT INTO quote_fx_events(id,actor_id,new_rate,plan,result)
+            SELECT gen_random_uuid(),id,6.5,'{}','{"sample":true}' FROM app_users WHERE username='fixture'`);
+        }
+        const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
+        const before = files.length ? await ledger() : [];
+        const pending = CURRENT_MIGRATION_FILES.slice(files.length);
+        assert.ok(pending.includes(integrityFile));
+        assert.deepEqual((await inspectMigrationStatus(pool, directory)).pending, pending);
+        assert.deepEqual((await runMigrations(pool, directory)).applied, pending);
+        const after = await ledger();
+        assert.deepEqual(after.slice(0, before.length), before);
+        assert.deepEqual(after.map(row => row.filename), CURRENT_MIGRATION_FILES);
+        assert.deepEqual((await runMigrations(pool, directory)).applied, []);
+        assert.deepEqual(await ledger(), after);
+        await verifyMigrationsCurrent(pool, directory);
+        await pool.query("SELECT quarantined_job_id FROM ainuoke_contract_sync_state LIMIT 0");
+        await pool.query("SELECT attempt_id FROM ainuoke_capture_protocol_evidence LIMIT 0");
+        await pool.query("SELECT job_id FROM ainuoke_sync_failure_evidence LIMIT 0");
+        if (files.length) {
+          const trim = await pool.query("SELECT name,default_usage FROM quote_master_trims WHERE id='sample'");
+          assert.deepEqual(trim.rows, [{ name: "Trim", default_usage: label === "quote" ? "1.125" : null }]);
+        }
+        if (label === "quote") {
+          assert.deepEqual((await pool.query("SELECT result FROM quote_fx_events")).rows, [{ result: { sample: true } }]);
+        }
+      } finally {
+        await pool.end();
+      }
+    }
+
+    // Reproduce the unmerged sync branch. Never reinterpret its 68 as quote usage.
+    const legacy = await historicalDirectory(mainFiles);
+    await writeFile(join(legacy, "0068_ainuoke_capture_integrity.sql"), await readFile(join(directory, integrityFile)));
+    const pool = new Pool({ connectionString: await postgres.createDatabase("sync_68") });
+    try {
+      await runMigrations(pool, legacy);
+      const before = await pool.query("SELECT * FROM schema_migrations ORDER BY version");
+      await assert.rejects(() => inspectMigrationStatus(pool, directory), /checksum mismatch: 0068_ainuoke/);
+      await assert.rejects(() => runMigrations(pool, directory), /checksum mismatch: 0068_ainuoke/);
+      assert.deepEqual((await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows, before.rows);
+      assert.equal((await pool.query("SELECT to_regclass('quote_fx_events') AS events")).rows[0].events, null);
+      await verifyMigrationsCurrent(pool, legacy);
+    } finally {
+      await pool.end();
+    }
+  });
 
   await t.test("missing ledger is reported read-only and does not initialize schema", async () => {
     const databaseUrl = await postgres.createDatabase("missing_ledger_read_only");

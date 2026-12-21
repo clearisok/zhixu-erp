@@ -13,6 +13,7 @@ import socket
 import ssl
 from .ainuoke_client import AinuokeClient, AuthExpiredError, InvalidCredentialError, NetworkAinuokeError, UpstreamSchemaError
 from .contracts import REPORT_CATALOG, build_report_snapshot
+from .pagination import PAGE_SIZE, page_count, page_rows
 
 MAX_BYTES = 32 * 1024 * 1024
 APPROVED_HTTP_ORIGIN = "http://61.164.81.194:9043"
@@ -168,6 +169,7 @@ def collect(data, client=None, include_colors=False, material_report=None, catal
         return collect_selected(data)
     client = client or AinuokeClient(base_url=data["baseUrl"], transport=ProtectedTransport(), network_retries=0 if data.get("mode") in ("probe", "audit", "targeted", "quality") else 1)
     session = client.login(data["username"], data["password"])
+    page_size = getattr(client, 'page_size', PAGE_SIZE)
     if data.get("mode") == "probe":
         return probe_first_pages(client, session)
     renewals = 0
@@ -209,12 +211,12 @@ def collect(data, client=None, include_colors=False, material_report=None, catal
                 if snapshot['total'] != expected:
                     raise UpstreamSchemaError('inconsistent_paging')
                 append(snapshot)
-                if index * 50 >= expected:
+                if index * page_size >= expected:
                     return result
                 continue
             if index > 1 and index <= len(prefix):
                 append(prefix[index-1])
-                if index * 50 >= expected:
+                if index * page_size >= expected:
                     return result
                 continue
             requests += 1
@@ -224,7 +226,7 @@ def collect(data, client=None, include_colors=False, material_report=None, catal
                 from time import sleep
                 sleep(0.1)
             try:
-                page = client.read_report(REPORT_CATALOG[key], jwt_token=session.jwt_token, page=index, page_size=50, query_context=query)
+                page = client.read_report(REPORT_CATALOG[key], jwt_token=session.jwt_token, page=index, page_size=page_size, query_context=query)
             except AuthExpiredError:
                 if renewals >= 1:
                     raise
@@ -234,21 +236,20 @@ def collect(data, client=None, include_colors=False, material_report=None, catal
                     requests += 1
                     if requests > (80 if data.get("mode") == "targeted" else 160 if data.get("mode") == "quality" else 2000):
                         raise UpstreamSchemaError("request_limit")
-                page = client.read_report(REPORT_CATALOG[key], jwt_token=session.jwt_token, page=index, page_size=50, query_context=query)
+                page = client.read_report(REPORT_CATALOG[key], jwt_token=session.jwt_token, page=index, page_size=page_size, query_context=query)
             if expected is None:
                 expected = page.total
-            if page.total != expected or len(page.rows) > 50 or page.page_index != index or page.page_size != 50:
+            if page.total != expected or len(page.rows) > page_size or page.page_index != index or page.page_size != page_size:
                 raise UpstreamSchemaError("inconsistent_paging")
-            remaining = max(0, expected - 50 * (index - 1))
-            if len(page.rows) != min(50, remaining):
+            if len(page.rows) != page_rows(expected, index, page_size):
                 raise UpstreamSchemaError("incomplete_paging")
-            snapshot = build_report_snapshot(report_key=key, rows=page.rows, page=index, page_size=50, total=expected, query_context=query).to_dict()
+            snapshot = build_report_snapshot(report_key=key, rows=page.rows, page=index, page_size=page_size, total=expected, query_context=query).to_dict()
             if index == 1 and prefix:
                 from .catalog_checkpoint import matches_first_page
                 if not matches_first_page(prefix, snapshot):
                     prefix = []
             append(snapshot)
-            if index * 50 >= expected:
+            if index * page_size >= expected:
                 return result
         raise UpstreamSchemaError("page_limit")
 
@@ -257,12 +258,12 @@ def collect(data, client=None, include_colors=False, material_report=None, catal
     # reused, no budget expands; the complete after pass must still match.
     for index in recapture_pages or []:
         page = client.read_report(REPORT_CATALOG['order_discovery'], jwt_token=session.jwt_token,
-                                  page=index, page_size=50, query_context={})
-        if (page.page_index != index or page.page_size != 50 or index > max(1, (page.total+49)//50)
-                or len(page.rows) != min(50, max(0, page.total-50*(index-1)))):
+                                  page=index, page_size=page_size, query_context={})
+        if (page.page_index != index or page.page_size != page_size or index > page_count(page.total, page_size)
+                or len(page.rows) != page_rows(page.total, index, page_size)):
             raise UpstreamSchemaError('incomplete_paging')
         snapshot = build_report_snapshot(report_key='order_discovery', rows=page.rows, page=index,
-                                         page_size=50, total=page.total, query_context={}).to_dict()
+                                         page_size=page_size, total=page.total, query_context={}).to_dict()
         if hasattr(client, 'secrets'):
             from .selected_source_once import reject_secret_values
             reject_secret_values(snapshot, client.secrets)
@@ -370,9 +371,9 @@ def probe_first_pages(client, session):
 
     def first(key, query):
         definition = REPORT_CATALOG[key]
-        page = client.read_report(definition, jwt_token=session.jwt_token, page=1, page_size=50, query_context=query)
+        page = client.read_report(definition, jwt_token=session.jwt_token, page=1, page_size=PAGE_SIZE, query_context=query)
         if (type(page.total) is not int or page.total < 0 or page.page_index != 1
-                or page.page_size != 50 or len(page.rows) != min(50, page.total)):
+                or page.page_size != PAGE_SIZE or len(page.rows) != min(PAGE_SIZE, page.total)):
             raise UpstreamSchemaError("incomplete_probe_page")
         reports.append({"reportId": int(definition.report_id), "status": "readable",
                         "returnedRows": len(page.rows), "totalRows": page.total,

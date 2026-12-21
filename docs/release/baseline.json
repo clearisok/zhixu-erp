@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
   "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
-  "verifiedAt": "2026-12-19",
+  "verifiedAt": "2026-12-21",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -6717,6 +6717,26 @@
       "sha256": "31d85eadc0cd4b5cfb7484d460fd1a5e3f9e36a64b39ba1c33f97edb613b8e13",
       "supersedes": "next-follow-decisions-20261221",
       "changeReason": "Document local v5 workflow, consolidated purchases, guarded queue reordering and indicative margin. Existing approval history, financial rules, source writes and deployments are unchanged."
+    },
+    {
+      "id": "ainuoke-reliability-source-20261206-phase1",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SERVER_SOURCE.md",
+      "recordedAtSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "renderedSourceSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "sha256": "246264fc63a80603990c4c9ce8a3cace1913213d65d414afaf9c3e21e0f83821",
+      "supersedes": "directory-recovery-source-20261110",
+      "changeReason": "Append user-authorized D203 reliability engineering scope and phase1 pagination policy. Preserve prior document blobs, decisions, screenshot hashes and deployment/source activation limits; no real deployment or runtime acceptance."
+    },
+    {
+      "id": "ainuoke-reliability-decisions-20261206-phase1",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "renderedSourceSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "sha256": "fc22a91fd811f25c358b11faa34ddeebfdec65a84cbb464e145d7baae4243647",
+      "supersedes": "junto-stage-a-decisions-20261203",
+      "changeReason": "Append user-authorized D203 reliability engineering scope and phase1 pagination policy. Preserve prior document blobs, decisions, screenshot hashes and deployment/source activation limits; no real deployment or runtime acceptance."
     }
   ],
   "pages": [

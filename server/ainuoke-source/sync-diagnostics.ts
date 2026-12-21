@@ -1,3 +1,4 @@
+import {validateReliableCapture,RELIABLE_CAPTURE_VERSION} from './reliable-capture.js';
 import type { Pool, PoolClient } from 'pg';
 import { collectWithPython, parseCollectorConfig, type CollectorConfig } from './collector.js';
 import { SELECTED_SOURCE_LIMITS, validateSelectedSourceOnce, type SelectedSourceRequest } from './selected-source-once.js';
@@ -10,26 +11,27 @@ import {createSessionCollector} from './session-collector.js';
 export type LoginEvidence = { responseShape:'data_object'|'object_without_data_object'|'non_object'; result:'accepted'|'rejected'|'malformed'; serverCode:'absent'|'cover_confirmation'|'unrecognized'; serverHint:'unclassified'|'session_exists'|'verification_required'|'credentials_rejected'|'account_unavailable'|'throttling_hint'|'cover_confirmation_required'|'user_capacity_exhausted' };
 export type LoginDetails = {at:string;interface:'loginsys2';isOk:boolean|null;businessCode:string|null;text1:string|null;message:string|null;errorMsg?:string|null};
 export type RequestDiagnostic = { kind:'login'|'report'; reportId:6086103|6087105|6087050|6087051|6086405|6086408|6086875|6086354|null;
- page:number|null; elapsedMs:number; outcome:string; httpStatus:number|null; loginEvidence?:LoginEvidence;loginDetails?:LoginDetails;
+ page:number|null; pageSize?:number; elapsedMs:number; outcome:string; httpStatus:number|null; loginEvidence?:LoginEvidence;loginDetails?:LoginDetails;
  startedAt?:string;finishedAt?:string;responseIsOk?:boolean|null;receivedRows?:number };
 const outcomes=new Set(['complete','http_error','timeout','dns_error','tls_error','connection_refused','connection_reset','network_error','auth_error','schema_error','unknown_error']);
 /** A rejected payload is never publishable. Preserve only the independently
  * checked request trace, not its raw response, credentials or unverified metrics. */
 export class CatalogDiagnosticValidationError extends SourceError {
  readonly diagnostics:RequestDiagnostic[];
- constructor(code:string,diagnostics:RequestDiagnostic[],readonly catalogChange?:CatalogChangeDiagnostic,readonly differences:CatalogFieldDifference[]=[],readonly recaptured:CatalogPage[]=[]) {
-  super(code);this.diagnostics=validateRequestDiagnostics(diagnostics);
+ constructor(code:string,diagnostics:RequestDiagnostic[],readonly catalogChange?:CatalogChangeDiagnostic,readonly differences:CatalogFieldDifference[]=[],readonly recaptured:CatalogPage[]=[],cause?:SourceError) {
+  super(code,cause?.failure,{cause});this.diagnostics=validateRequestDiagnostics(diagnostics);
  }
 }
 export function validateRequestDiagnostics(input:unknown):RequestDiagnostic[] {
  if(!Array.isArray(input)||input.length>81)throw new SourceError('sync_diagnostics_invalid');
  return input.map(value=>{
-  if(!value||typeof value!=='object'||!['elapsedMs,httpStatus,kind,outcome,page,reportId','elapsedMs,httpStatus,kind,loginEvidence,outcome,page,reportId','elapsedMs,httpStatus,kind,loginDetails,loginEvidence,outcome,page,reportId'].includes(Object.keys(value).filter(k=>!['startedAt','finishedAt','responseIsOk','receivedRows'].includes(k)).sort().join(',')))throw new SourceError('sync_diagnostics_invalid');
+  if(!value||typeof value!=='object'||!['elapsedMs,httpStatus,kind,outcome,page,reportId','elapsedMs,httpStatus,kind,loginEvidence,outcome,page,reportId','elapsedMs,httpStatus,kind,loginDetails,loginEvidence,outcome,page,reportId'].includes(Object.keys(value).filter(k=>!['startedAt','finishedAt','responseIsOk','receivedRows','pageSize'].includes(k)).sort().join(',')))throw new SourceError('sync_diagnostics_invalid');
   const d=value as RequestDiagnostic;
+  if(d.pageSize!==undefined&&(![50,500].includes(d.pageSize)||d.kind!=='report'))throw new SourceError('sync_diagnostics_invalid');
   if([d.startedAt,d.finishedAt].some(t=>t!==undefined&&(typeof t!=='string'||t.length>40||!Number.isFinite(Date.parse(t))))
    ||d.startedAt&&d.finishedAt&&Date.parse(d.finishedAt)<Date.parse(d.startedAt)
    ||d.responseIsOk!==undefined&&d.responseIsOk!==null&&typeof d.responseIsOk!=='boolean'
-   ||d.responseIsOk===false&&d.outcome==='complete'||d.receivedRows!==undefined&&(!Number.isSafeInteger(d.receivedRows)||d.receivedRows<0||d.receivedRows>100))throw new SourceError('sync_diagnostics_invalid');
+   ||d.responseIsOk===false&&d.outcome==='complete'||d.receivedRows!==undefined&&(!Number.isSafeInteger(d.receivedRows)||d.receivedRows<0||d.receivedRows>500))throw new SourceError('sync_diagnostics_invalid');
   if(!['login','report'].includes(d.kind)||!outcomes.has(d.outcome)||!Number.isSafeInteger(d.elapsedMs)||d.elapsedMs<0||d.elapsedMs>180000
    ||d.httpStatus!==null&&(!Number.isSafeInteger(d.httpStatus)||d.httpStatus<100||d.httpStatus>599)
    ||d.kind==='login'&&(d.reportId!==null||d.page!==null)
@@ -62,12 +64,12 @@ export async function collectCatalogDiagnostic(config:CollectorConfig,request:Se
   ||new Set(request.contracts).size!==request.contracts.length||request.contracts.some(c=>!/^[A-Z0-9][A-Z0-9/._-]{0,79}$/u.test(c))))throw new SourceError('selected_source_scope_invalid');
  const targets=options?.recapturePages??[];
  if(targets.length>28||new Set(targets).size!==targets.length||targets.some(p=>!Number.isSafeInteger(p)||p<1||p>28))throw new SourceError('selected_source_scope_invalid');
- if(options?.onRequest||targets.length){
+ if(options?.capturePolicy||options?.onRequest||targets.length){
   // Even a one-shot worker needs durable per-request/page progress if a later
   // read times out. Reuse the production owner protocol instead of buffering
   // every diagnostic until a successful process exit.
   const owner=createSessionCollector();
-  try{return await validateCatalogDiagnostic(await owner.collect(cfg,request,options),cfg,request,Math.max(now,Date.now()),options?.resumePages??[],targets);}
+  try{const raw=await owner.collect(cfg,request,options);await options?.onCapture?.(raw);return await validateCatalogDiagnostic(raw,cfg,request,Math.max(now,Date.now()),options?.resumePages??[],targets);}
   finally{owner.close();}
  }
  const value=await collectWithPython(cfg,request.contracts,{mode:request.mode,timeoutMs:SELECTED_SOURCE_LIMITS.timeoutMs,diagnostics:true,recapturePages:targets});
@@ -86,7 +88,8 @@ export async function validateCatalogDiagnostic(value:unknown,cfg:CollectorConfi
  if(!sessionReuse&&wrapped.schemaVersion!=='ainuoke-request-diagnostics.v1')throw new SourceError('sync_diagnostics_invalid');
  const diagnostics=validateRequestDiagnostics(wrapped.requests);
  let capture;
- try {capture=await validateSelectedSourceOnce(wrapped.capture,cfg,request,now,sessionReuse,resumePages,recapturePages);}
+ const reliable=!!wrapped.capture&&typeof wrapped.capture==='object'&&'schemaVersion' in wrapped.capture&&wrapped.capture.schemaVersion===RELIABLE_CAPTURE_VERSION;
+ try {capture=reliable?await validateReliableCapture(wrapped.capture,cfg,request,now):await validateSelectedSourceOnce(wrapped.capture,cfg,request,now,sessionReuse,resumePages,recapturePages);}
  catch(error){
   // A retryable domain rejection occurs only after envelope/metrics validation.
   // Do not let a contradictory transport trace turn auth/schema failures into retries.
@@ -95,19 +98,24 @@ export async function validateCatalogDiagnostic(value:unknown,cfg:CollectorConfi
    if(diagnostics.length!==metrics.httpAttempts||diagnostics.some(d=>d.outcome!=='complete'))
     throw new CatalogDiagnosticValidationError('sync_diagnostics_invalid',diagnostics);
   }
-  if(error instanceof SourceError)throw new CatalogDiagnosticValidationError(error.code,diagnostics,error instanceof CatalogConsistencyError?error.catalogChange:undefined,error instanceof CatalogConsistencyError?error.differences:[],error instanceof CatalogConsistencyError?error.recaptured:[]);
+  if(error instanceof SourceError)throw new CatalogDiagnosticValidationError(error.code,diagnostics,error instanceof CatalogConsistencyError?error.catalogChange:undefined,error instanceof CatalogConsistencyError?error.differences:[],error instanceof CatalogConsistencyError?error.recaptured:[],error);
   throw error;
  }
  const errors=diagnostics.filter(d=>d.outcome!=='complete');
+ if(reliable){
+  const raw=wrapped.capture as {reads:Array<{outcome:string;reportId:string;failure?:{page?:number}}>;metrics:{authRenewals:number}};
+  if(errors.some(d=>d.outcome==='auth_error')&&raw.metrics.authRenewals===0)throw new SourceError('source_auth_evidence_conflict');
+  if(errors.some(d=>d.kind==='login'||d.outcome!=='auth_error'&&!raw.reads.some(r=>r.outcome==='failed'&&r.reportId===String(d.reportId)&&r.failure?.page===d.page)))throw new SourceError('sync_diagnostics_invalid');
+ }
  if(diagnostics.length!==capture.metrics.httpAttempts||diagnostics.filter(d=>d.kind==='login').length!==capture.metrics.logins
- ||capture.result==='complete'&&(errors.length!==capture.metrics.authRenewals||errors.some(d=>!sessionReuse||d.kind!=='report'||d.outcome!=='auth_error')))throw new SourceError('sync_diagnostics_invalid');
+ ||!reliable&&capture.result==='complete'&&(errors.length!==capture.metrics.authRenewals||errors.some(d=>!sessionReuse||d.kind!=='report'||d.outcome!=='auth_error')))throw new SourceError('sync_diagnostics_invalid');
  if(capture.result==='complete'&&capture.metrics.authRenewals===1){
   const i=diagnostics.findIndex(d=>d.outcome==='auth_error'),failed=diagnostics[i],login=diagnostics[i+1],retry=diagnostics[i+2];
   if(i<0||login?.kind!=='login'||login.outcome!=='complete'||login.loginEvidence?.result!=='accepted'
    ||retry?.kind!=='report'||retry.outcome!=='complete'||retry.reportId!==failed.reportId||retry.page!==failed.page)
    throw new SourceError('sync_diagnostics_invalid');
  }
- if(capture.result==='complete'){
+ if(capture.result==='complete'&&!reliable){
   const reports=diagnostics.filter(d=>d.kind==='report'&&d.outcome==='complete');
   if(reports.some(d=>d.receivedRows!==undefined)){
    if(reports.some(d=>d.receivedRows===undefined))throw new SourceError('sync_diagnostics_invalid');

@@ -1,19 +1,5 @@
-2026-12-21 · [本机版 v5](features/NEXT_DESK.md)在 feat/weaveops-next 的 3196 端口运行。六个工作区按订单关联报价试算、履约、采购、排单、物流和经营核算。本地台账无实时仓储同步，预估毛利不入账。见[本轮验证](tasks/active/next-flow-20261221.md)及[图文手册](../public/manual/index.html)。未部署或迁移。 代码检查点 a4a996e5。双击启动新版.command，专用客户端用 scripts/next-local/build.sh 构建。仅在隔离库执行写入测试。
+# 第一阶段 · 2026-12-21
 
-2026-12-20 · [报价复核与产品建议](tasks/active/quote-review-20261220.md)已补充款式对比明细、列表与摘要排版、汇率事件历史及品牌选款流程。仅本地验收，不新增迁移。
+分支 chore/phase1-engineering-integration，基线 ab855176ee8721ed7e3e049a69850866b9be9269。[输入与验证](tasks/active/phase1-integration-20261221.md) · [原摘要](tasks/completed/2026-12-21-before-phase1)。
 
-## 报价工作台 · Junto 基线核对与本地实现
-
-2026-12-20，`feat/quote-workspace-requests` 已完成[17 项本地开发与验证](tasks/active/quote-workspace-20261219.md)。Junto 源码与 `ab855176ee8721ed7e3e049a69850866b9be9269` 统一换行后一致。0068、0069 仅在隔离库验证，待人工验收，未发布或部署。下文保留此前记录。
-
-# Junto阶段A：本地候选，等待评审与阶段B授权
-
-2026-12-03；实际远端main基线 **190e452deae52f264474308458f83a41d5fe2d6e**。独立`chore/junto-staging-adaptation`，起点clean，其他worktree保留。[Issue189](https://github.com/clearisok/zhixu-erp/issues/189) / [短接力、授权、测试和准入](tasks/active/junto-stage-a-20261203.md)。[原main三摘要逐字归档](tasks/completed/2026-12-03-before-junto-stage-a)。
-
-用户仅批准Junto阶段A只读准入、本地最小适配及独立PR，不合并、不部署、不创建Junto容器、不恢复/复制业务数据、不冻结旧端、不改DNS/Tunnel。阶段B/C分别审批；不是v2.1订单隔离开发。Worker停止、cleanup=false、旧库/备份/fault和Production边界不变。
-
-SSH沿既有公钥/Tailscale已成功；12线程，available约6.39GB内存/457GB磁盘。Docker/Compose未安装，sudo -n需交互；SMART工具无，SSD健康未验证。不要向用户索要密码/私钥，不扩大sudo权限；后续需要人工安装或受控特权执行方式。
-
-候选仅改trial/Compose的精确Junto HTTPS与tailnet绑定、原PG16.15内容ID校验及测试/文档；应用/依赖/SQL未改。构建metadata使用既有同SHA构建参数，复用旧image的社交图旧域名须记录。未来恢复必须取得最新完整配对；同日现有16附件不能用15对象旧恢复点替代。工程/远端交付结果见任务末尾；未完成项不得写成已通过。
-
-阶段A工程：Typecheck/Lint/build、root1045/1045、发布191/191、运维37/37已通过；最终tailnet宿主机探测修正后运维再次全通过。root/发布验证7a78，最终源码守卫与远端/PR状态见GitHub及任务记录。用户准备最小受控sudo，未核实配置就绪；下一步仅评审与阶段B单独审批。
+Next 已包含报价。同步增量在整合版为 0070，报价保留 0068/0069。合成 PostgreSQL 的迁移激活 8/8、合同隔离 1/1 通过。下一步整合调研分支并绑定合并证据、检查全量回归。保留原工作树，不从本树启动任何已有业务库，不部署。
