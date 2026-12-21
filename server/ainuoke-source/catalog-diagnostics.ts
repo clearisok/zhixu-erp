@@ -1,8 +1,9 @@
+import {AINUOKE_PAGE_SIZE} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
 import type {Pool} from 'pg';
 import {currentSyncAudit} from './sync-audit.js';
 import {hash,SourceError} from './contract.js';
 import type {CatalogFieldDifference} from './catalog-consistency.js';
-import {validateCatalogCheckpointPage} from './catalog-checkpoints.js';
+import {validateCatalogCheckpointPage,type CatalogPage} from './catalog-checkpoints.js';
 import type {RequestDiagnostic} from './sync-diagnostics.js';
 
 /** A retry is diagnostic + a NEW complete capture. Targeted pages alone can
@@ -30,7 +31,7 @@ export async function appendCatalogDiagnostic(pool:Pool,kind:'difference'|'recap
  }
  }catch(error){if(error instanceof SourceError)throw error;throw new SourceError('catalog_diagnostic_write_failed');}
 }
-export async function loadRecapturePages(pool:Pool,sourceKey:string,fingerprint:string,priorJobs:readonly string[]){
+export async function loadRecapturePages(pool:Pool,sourceKey:string,fingerprint:string,priorJobs:readonly string[],pageSize?:number){
  if(!priorJobs.length)return [];
  const rows=(await pool.query(`SELECT j.result FROM ainuoke_sync_jobs j
  JOIN ainuoke_sync_capture_attempts a ON a.id=j.capture_attempt_id AND a.source_key=j.source_key
@@ -38,7 +39,7 @@ export async function loadRecapturePages(pool:Pool,sourceKey:string,fingerprint:
  WHERE j.source_key=$1 AND j.id=ANY($2::uuid[]) AND j.status='failed'
  AND a.account_fingerprint=$3 AND a.mode='catalog-contracts' AND j.id=ANY(a.job_ids)
  AND j.id=ANY(b.job_ids) AND EXISTS(SELECT 1 FROM ainuoke_sync_audit_tables t WHERE t.batch_id=b.id AND t.report_id='6086103')`,[sourceKey,priorJobs,fingerprint])).rows;
- return validatedRecapturePages(rows.flatMap(r=>r.result?.recapturePages??[]));
+ return validatedRecapturePages(rows.flatMap(r=>pageSize!==undefined&&r.result?.diagnosticPageSize!==pageSize?[]:r.result?.recapturePages??[]));
 }
 export function validatedRecapturePages(pages:unknown):number[]{
  if(!Array.isArray(pages)||pages.some(p=>!Number.isSafeInteger(p)||p<1||p>28))throw new SourceError('catalog_recapture_plan_invalid');
@@ -73,4 +74,18 @@ export function recapturePageHandler(pool:Pool,retry:number,now:()=>number=Date.
   await appendCatalogDiagnostic(pool,'recapture_page',retry,'targeted_read_not_publishable',{
    fetched_at:page.fetchedAt,total:page.total,page_size:page.pageSize,response_hash:hash(page),rows}, {page:page.page});
  };
+}
+
+// V2 never sends old offsets upstream. The page numbers only select evidence
+// from the new, independently validated directory pair. A shorter directory
+// may no longer contain the original page.
+export async function recordStableRetry(pool:Pool,retry:number,targets:number[],
+ directory:{bundle:{discoveryBefore:CatalogPage[]};contentHash:string},
+ prior:{prior_jobs:string[]}|{prior_batch:string},now:()=>number=Date.now){
+ if(!targets.length)return;
+ const pages=directory.bundle.discoveryBefore;
+ const retain=recapturePageHandler(pool,retry,now);
+ for(const page of pages)if(targets.includes(page.page)&&page.pageSize===AINUOKE_PAGE_SIZE)await retain(page);
+ await appendCatalogDiagnostic(pool,'decision',retry,'full_stable_capture_validated',{
+  ...prior,pages:targets,page_size:AINUOKE_PAGE_SIZE,content_hash:directory.contentHash});
 }

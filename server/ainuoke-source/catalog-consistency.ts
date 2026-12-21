@@ -31,7 +31,7 @@ export function classifyCatalogField(before:Record<string,unknown>,after:Record<
 }
 export type CatalogChangeDiagnostic={beforeRows:number;afterRows:number;added:number;removed:number;identityChanges:number;changedFields:string[];scopeChanged:boolean};
 export class CatalogConsistencyError extends SourceError {
- constructor(code:string,readonly catalogChange:CatalogChangeDiagnostic,readonly differences:CatalogFieldDifference[]=[],readonly recaptured:CatalogPage[]=[]){super(code);}
+ constructor(code:string,readonly catalogChange:CatalogChangeDiagnostic,readonly differences:CatalogFieldDifference[]=[],readonly recaptured:CatalogPage[]=[],failure?:SourceError['failure']){super(code,failure);}
 }
 
 /** Both passes must already have passed complete pagination, row identity and

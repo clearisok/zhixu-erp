@@ -16,7 +16,7 @@ import {beginCatalogScan,saveCatalogScanPage,finishCatalogScan,failCatalogScan,t
 import type {AdditionDiscoveryBundle} from './additions.js';
 import { CatalogDiagnosticValidationError, collectCatalogDiagnostic, validateCatalogDiagnostic, finishCaptureAttempt, type RequestDiagnostic } from './sync-diagnostics.js';
 import {CatalogConsistencyError} from './catalog-consistency.js';
-import {retainCatalogDifferences,recapturePagesFor,recapturePageHandler,appendCatalogDiagnostic} from './catalog-diagnostics.js';
+import {retainCatalogDifferences,recapturePagesFor,validatedRecapturePages,recordStableRetry} from './catalog-diagnostics.js';
 type Identity=Pick<TrustedIdentity,'internalUserId'|'userId'>;
 export async function readCatalogCaptureReceipt(pool:Pool,identity:Identity,sourceKey:string,requestId:string){
  const actor=await sourceActor(pool,identity,true);
@@ -64,15 +64,13 @@ async function captureUnderLease(pool:Pool,identity:Identity,raw:CollectorConfig
    VALUES($1,$2,$3,$4,'catalog-discovery','{}'::uuid[],'running',now())`,[diagnosticId,config.sourceKey,fingerprint,actor.internalUserId]);
   await auditLinkCapture(pool,diagnosticId);
   let captured;
-  const captureOptions:CatalogCollectionOptions={capturePolicy:'integrity-v2',resumePages,recapturePages,onRecapturePage:recapturePageHandler(pool,retryCount),onRequest:auditRequestHandler(pool),onPage:(phase,page)=>saveCatalogScanPage(pool,config.sourceKey,requestId,phase,page)};
+  const captureOptions:CatalogCollectionOptions={capturePolicy:'integrity-v2',resumePages,recapturePages,onRequest:auditRequestHandler(pool),onPage:(phase,page)=>saveCatalogScanPage(pool,config.sourceKey,requestId,phase,page)};
   if(collect){
    const raw=await collect(config,request,captureOptions);
    rawCapture=raw;
    if(raw&&typeof raw==='object'&&'schemaVersion' in raw&&['ainuoke-request-diagnostics.v1','ainuoke-session-diagnostics.v1'].includes(String(raw.schemaVersion))){
     const checked=await validateCatalogDiagnostic(raw,config,request,Date.now(),resumePages,recapturePages);captured=checked.capture;diagnostics=checked.diagnostics;
    }else captured=await validateSelectedSourceOnce(raw,config,request,Date.now(),false,[],recapturePages);
-   if(recapturePages.length){const payload=raw&&typeof raw==='object'&&'capture' in raw?raw.capture:raw;
-    for(const p of (payload as {recapture?:unknown[]}).recapture??[])await captureOptions.onRecapturePage!(p);}
   }else{const checked=await collectCatalogDiagnostic(config,request,Date.now(),{...captureOptions,onCapture:async raw=>{rawCapture=raw;}});captured=checked.capture;diagnostics=checked.diagnostics;}
   if(captured.result!=='complete')throw new SourceError(captured.code);
       if(!('integrity' in captured)||captured.integrity!==true)throw new SourceError('capture_integrity_unproven');
@@ -80,7 +78,9 @@ async function captureUnderLease(pool:Pool,identity:Identity,raw:CollectorConfig
   if(captured.mode!=='catalog-discovery')throw new SourceError('catalog_invalid');
   await retainCaptureProtocol(pool,diagnosticId,config,rawCapture);evidenceSaved=true;
   completedBundle=captured.bundle;
-  if(recapturePages.length)await appendCatalogDiagnostic(pool,'decision',retryCount,'full_stable_capture_validated',{prior_batch:last.request_id,pages:recapturePages,content_hash:captured.preview.contentHash});
+  if(last?.status==='failed'&&last.result?.diagnosticPageSize===AINUOKE_PAGE_SIZE){
+   await recordStableRetry(pool,retryCount,validatedRecapturePages(last.result.recapturePages),captured.preview,{prior_batch:last.request_id});
+  }
   await auditAcquired(pool,captured.bundle,diagnostics);
   await finishCaptureAttempt(pool,diagnosticId,null,diagnostics,metrics,Date.now());
   const result=await publishCatalog(pool,identity,{sourceKey:config.sourceKey,accountFingerprint:fingerprint,requestId,input:captured.bundle,expectedHash:captured.preview.contentHash,adoptNewOrders,confirmLifecycle:resumePages.length===0});
@@ -94,11 +94,10 @@ async function captureUnderLease(pool:Pool,identity:Identity,raw:CollectorConfig
   const change=e instanceof CatalogDiagnosticValidationError||e instanceof CatalogConsistencyError?e:undefined;
   const fault=captureFailure(e,{scope:'BATCH',ruleId:'DIRECTORY.CAPTURE'},[config.password,config.username]);
   const code=e instanceof SourceError&&e.code==='catalog_business_content_changed'&&retryCount>=2?'mutable_field_unstable':e instanceof SourceError?e.code:'catalog_result_unknown';
-  let diagnosticsPersisted=change?.differences.length?await retainCatalogDifferences(pool,change.differences,diagnostics,retryCount,code):undefined;
-  try{for(const p of change?.recaptured??[])await recapturePageHandler(pool,retryCount)(p);}catch{diagnosticsPersisted=false;}
+  const diagnosticsPersisted=code==='catalog_diagnostic_write_failed'?false:change?.differences.length?await retainCatalogDifferences(pool,change.differences,diagnostics,retryCount,code):undefined;
   await auditCaptureFailure(pool,code,diagnostics);
   if(diagnosticId)await finishCaptureAttempt(pool,diagnosticId,code,diagnostics,metrics,Date.now());
-  await pool.query('UPDATE ainuoke_catalog_requests SET status=$3,result=$4::jsonb,finished_at=now() WHERE source_key=$1 AND request_id=$2',[config.sourceKey,requestId,e instanceof SourceError?'failed':'unknown',JSON.stringify({code,failure:fault,...(change?{catalogChange:change.catalogChange,recapturePages:recapturePagesFor(change.differences),diagnosticsPersisted}:{})})]).catch(()=>undefined);
+  await pool.query('UPDATE ainuoke_catalog_requests SET status=$3,result=$4::jsonb,finished_at=now() WHERE source_key=$1 AND request_id=$2',[config.sourceKey,requestId,e instanceof SourceError?'failed':'unknown',JSON.stringify({code,failure:fault,...(change?{catalogChange:change.catalogChange,recapturePages:recapturePagesFor(change.differences),diagnosticPageSize:fault.ruleId==='DIRECTORY.CONCURRENT_BUSINESS_CHANGE'?AINUOKE_PAGE_SIZE:undefined,diagnosticsPersisted}:{})})]).catch(()=>undefined);
   await failCatalogScan(pool,config.sourceKey,requestId,code,!(e instanceof SourceError));
   // Only proven transient failures can be scheduled again. Certificate, scope,
   // permission, pagination and unknown failures must also stop future ticks.

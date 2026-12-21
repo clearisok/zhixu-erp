@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {startCatalogFixture} from './ainuoke-catalog-fixture.js';
-import {selectedConfig,selectedWorkerFixture} from './selected-source-fixture.js';
+import {selectedConfig,reliableWorkerFixture} from './selected-source-fixture.js';
 import {runSyncTick} from '../ainuoke-source/sync-worker.js';
 import {enqueueAutomaticSync,requestContractSync} from '../ainuoke-source/sync-queue.js';
 import {captureCatalogOnce} from '../ainuoke-source/catalog-capture.js';
@@ -28,12 +28,28 @@ function collector(mutation:string,seen:number[][]=[]){
  return async(_cfg:unknown,r:SelectedSourceRequest,options?:CatalogCollectionOptions)=>{
   assert.ok(r.mode==='catalog-discovery'||r.mode==='catalog-contracts');
   const pages=options?.recapturePages??[];seen.push([...pages]);
-  const raw=selectedWorkerFixture(r.mode,mutation,r.contracts,630,undefined,pages) as {
-   capture:{recapture?:unknown[]};requests:RequestDiagnostic[]};
+  assert.equal(options?.capturePolicy,'integrity-v2');
+  assert.deepEqual(pages,[]);
+  const raw=reliableWorkerFixture(r.mode,mutation,r.contracts,630) as {
+   capture:{reads:Array<{reportId:string;phase:string;pages:Array<{page:number;pageSize:number}>}>};requests:RequestDiagnostic[]};
+  assert.deepEqual(raw.capture.reads.filter(read=>read.reportId==='6086103').map(read=>
+   [read.phase,read.pages.map(p=>[p.page,p.pageSize])]),
+   [['primary',[[1,500],[2,500]]],['verification',[[1,500],[2,500]]]]);
   for(const d of raw.requests){await options?.onRequest?.('started',d);await options?.onRequest?.('finished',d);}
-  for(const p of raw.capture.recapture??[])await options?.onRecapturePage?.(p);
   return raw;
  };
+}
+async function stableFixture(){
+ const f=await startCatalogFixture();
+ try{
+  // Cold v2 budget can admit only two of three unknown contracts per tick.
+  // Finish initial publication before testing a single contract's retry clock.
+  await f.tick();
+  const jobs=(await f.pool.query("SELECT status FROM ainuoke_sync_jobs")).rows;
+  assert.equal(jobs.length,3);
+  assert.ok(jobs.every(job=>job.status==='complete'));
+  return f;
+ }catch(error){await f.close();throw error;}
 }
 async function heads(f:Awaited<ReturnType<typeof startCatalogFixture>>){
  return (await f.pool.query(`SELECT sales_order_id,run_id FROM ainuoke_material_order_heads ORDER BY sales_order_id`)).rows;
@@ -41,19 +57,20 @@ async function heads(f:Awaited<ReturnType<typeof startCatalogFixture>>){
 async function request(f:Awaited<ReturnType<typeof startCatalogFixture>>,id='1'){
  return requestContractSync(f.pool,f.actor,{sourceKey:f.sourceKey,sourceId:id,requestId:randomUUID()});
 }
-test('Price absence drift retains old data; independent fresh capture succeeds; durable targeted retry publishes a full stable snapshot',{timeout:180000},async()=>{
- const f=await startCatalogFixture();
+test('Price absence drift retains old data; independent fresh capture succeeds; durable full retry publishes a full stable snapshot',{timeout:180000},async()=>{
+ const f=await stableFixture();
  try{
   const initial=await heads(f),first=await request(f),start=Date.now()+30000,seen:number[][]=[];
   const one=await runSyncTick(f.pool,f.actor,selectedConfig,{automatic:false,batchSize:1,now:()=>start,collect:collector(moving,seen)});
   assert.equal(one.status,'failed');if(one.status==='failed')assert.equal(one.retryScheduled,true,JSON.stringify(one));
   assert.deepEqual(await heads(f),initial); // no partial material publication
   const failed=(await f.pool.query('SELECT * FROM ainuoke_sync_jobs WHERE id=$1',[first.jobId])).rows[0];
-  assert.equal(failed.result.code,'catalog_business_content_changed');assert.deepEqual(failed.result.recapturePages,[13]);
+  assert.equal(failed.result.failure.scope,'BATCH');assert.equal(failed.result.diagnosticPageSize,500);
+  assert.equal(failed.result.code,'catalog_business_content_changed');assert.deepEqual(failed.result.recapturePages,[2]);
   assert.equal(failed.result.diagnosticsPersisted,true);
   assert.equal((await f.pool.query('SELECT paused_reason FROM ainuoke_sync_controls')).rows[0].paused_reason,null);
   const delta=(await f.pool.query("SELECT * FROM ainuoke_catalog_diagnostics WHERE kind='difference'")).rows;
-  assert.equal(delta.length,1);assert.equal(delta[0].sales_contract_no,'SYN-SALES-601');assert.equal(delta[0].page,13);
+  assert.equal(delta.length,1);assert.equal(delta[0].sales_contract_no,'SYN-SALES-601');assert.equal(delta[0].page,2);
   assert.equal(delta[0].evidence.before_exists,false);assert.equal(delta[0].evidence.after_value,'12.000');
   assert.ok(delta[0].evidence.request_started_at);assert.ok(delta[0].evidence.request_finished_at);
   assert.equal((await runSyncTick(f.pool,f.actor,selectedConfig,{automatic:false,now:()=>start+59000,collect:collector(stable,seen)})).status,'idle');
@@ -62,11 +79,14 @@ test('Price absence drift retains old data; independent fresh capture succeeds; 
   assert.equal(independent.status,'processed'); // requires a new full 6086103 pair, not stale data
   const recovered=await runSyncTick(f.pool,f.actor,selectedConfig,{automatic:false,batchSize:1,now:()=>start+60000,sourceIds:['1'],collect:collector(stable,seen)});
   assert.equal(recovered.status,'processed');if(recovered.status==='processed')assert.equal(recovered.jobs[0].status,'complete');
-  assert.deepEqual(seen,[[],[],[13]]);
+  assert.deepEqual(seen,[[],[],[]]);
   assert.equal((await f.pool.query('SELECT status FROM ainuoke_sync_jobs WHERE id=$1',[first.jobId])).rows[0].status,'failed');
   const proof=(await f.pool.query("SELECT * FROM ainuoke_catalog_diagnostics WHERE kind='recapture_page'")).rows;
-  assert.equal(proof.length,1);assert.equal(proof[0].retry_count,1);assert.equal(proof[0].evidence.rows[0].values.Price,'12.000');
-  assert.equal('CustomerName' in proof[0].evidence.rows[0].values,false);
+  assert.equal(proof.length,1);assert.equal(proof[0].page,2);assert.equal(proof[0].evidence.page_size,500);
+  assert.equal(proof[0].retry_count,1);
+  const values=proof[0].evidence.rows.find((row:{row_id:string})=>row.row_id==='601').values;
+  assert.equal(values.Price,'12.000');
+  assert.equal('CustomerName' in values,false);
   assert.equal((await f.pool.query("SELECT count(*)::int n FROM ainuoke_catalog_diagnostics WHERE final_decision='full_stable_capture_validated'")).rows[0].n,1);
   assert.deepEqual(await heads(f),initial,'an unrelated directory Price change and unchanged target facts advance confirmations, not target business versions');
   assert.ok(new Date((await f.pool.query("SELECT last_success_at FROM ainuoke_contract_sync_state WHERE source_id='1'")).rows[0].last_success_at).getTime()>=start+60000);
@@ -75,7 +95,7 @@ test('Price absence drift retains old data; independent fresh capture succeeds; 
  }finally{await f.close();}
 });
 test('three inconsistent captures exhaust finite retry, report mutable_field_unstable and preserve every old success',{timeout:180000},async()=>{
- const f=await startCatalogFixture();
+ const f=await stableFixture();
  try{
   const initial=hash(await heads(f));await request(f);const start=Date.now()+30000,seen:number[][]=[];
   for(const [i,offset] of [0,60000,360000].entries()){
@@ -83,7 +103,7 @@ test('three inconsistent captures exhaust finite retry, report mutable_field_uns
    assert.equal(result.status,'failed');if(result.status==='failed')assert.equal(result.retryScheduled,i<2,JSON.stringify(result));
    assert.equal(hash(await heads(f)),initial);
   }
-  assert.deepEqual(seen,[[],[13],[13]]);
+  assert.deepEqual(seen,[[],[],[]]);
   assert.equal((await f.pool.query('SELECT paused_reason FROM ainuoke_sync_controls')).rows[0].paused_reason,null);
   assert.equal((await runSyncTick(f.pool,f.actor,selectedConfig,{automatic:false,collect:collector(stable,seen)})).status,'idle');
   assert.equal(seen.length,3);
@@ -93,20 +113,23 @@ test('three inconsistent captures exhaust finite retry, report mutable_field_uns
   assert.ok(rows.every(r=>r.evidence.before_exists&&r.evidence.after_exists&&r.evidence.before_type==='number'&&r.evidence.after_type==='number'));
  }finally{await f.close();}
 });
-test('periodic directory captures also retain rejected states and use targeted NEW full passes',{timeout:180000},async()=>{
- const f=await startCatalogFixture();
+test('periodic directory captures also retain rejected states and use new complete v2 passes',{timeout:180000},async()=>{
+ const f=await stableFixture();
  try{
   const before=(await f.pool.query('SELECT catalog_run_id FROM ainuoke_source_profiles')).rows[0].catalog_run_id,seen:number[][]=[];
   await assert.rejects(captureCatalogOnce(f.pool,f.actor,selectedConfig,randomUUID(),collector(moving,seen)),{code:'catalog_business_content_changed'});
   assert.equal((await f.pool.query('SELECT catalog_run_id FROM ainuoke_source_profiles')).rows[0].catalog_run_id,before);
   const result=await captureCatalogOnce(f.pool,f.actor,selectedConfig,randomUUID(),collector(stable,seen));assert.equal(result.status,'complete');
-  assert.deepEqual(seen,[[],[13]]);
+  assert.deepEqual(seen,[[],[]]);
+  const decisions=await f.pool.query("SELECT evidence FROM ainuoke_catalog_diagnostics WHERE final_decision='full_stable_capture_validated'");
+  assert.equal(decisions.rowCount,1);
+  assert.deepEqual(decisions.rows[0].evidence.pages,[2]);
   assert.notEqual((await f.pool.query('SELECT catalog_run_id FROM ainuoke_source_profiles')).rows[0].catalog_run_id,before);
   assert.equal((await f.pool.query("SELECT count(*)::int n FROM ainuoke_catalog_requests WHERE status='failed'")).rows[0].n,1);
  }finally{await f.close();}
 });
 test('diagnostic storage failure does not replace primary error or permit retry/publication',{timeout:180000},async()=>{
- const f=await startCatalogFixture();
+ const f=await stableFixture();
  try{
   const initial=await heads(f),job=await request(f);
   await f.pool.query(`CREATE FUNCTION reject_catalog_diagnostic_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic diagnostic unavailable'; END $$;
@@ -119,7 +142,7 @@ test('diagnostic storage failure does not replace primary error or permit retry/
  }finally{await f.close();}
 });
 test('unstable periodic directory waits its full cycle, then only authorizes new complete evidence',{timeout:180000},async()=>{
- const f=await startCatalogFixture();
+ const f=await stableFixture();
  try{
   const initial=(await f.pool.query('SELECT catalog_run_id FROM ainuoke_source_profiles')).rows[0].catalog_run_id;
   const start=Date.now()+31*60000,seen:number[][]=[];
@@ -128,7 +151,7 @@ test('unstable periodic directory waits its full cycle, then only authorizes new
    assert.equal(result.status,i<2?'catalog_retry_wait':'paused');
   }
   const ctl=(await f.pool.query('SELECT paused_reason FROM ainuoke_sync_controls')).rows[0];
-  assert.equal(ctl.paused_reason,'catalog_retries_exhausted');assert.deepEqual(seen,[[],[13],[13]]);
+  assert.equal(ctl.paused_reason,'catalog_retries_exhausted');assert.deepEqual(seen,[[],[],[]]);
   assert.equal((await f.pool.query('SELECT catalog_run_id FROM ainuoke_source_profiles')).rows[0].catalog_run_id,initial);
   const last=(await f.pool.query("SELECT finished_at,result_code FROM ainuoke_sync_capture_attempts WHERE mode='catalog-discovery' ORDER BY started_at DESC LIMIT 1")).rows[0];
   assert.equal(last.result_code,'mutable_field_unstable');
@@ -137,14 +160,14 @@ test('unstable periodic directory waits its full cycle, then only authorizes new
   assert.equal((await resumeTransientCatalogBackoff(f.pool,f.actor,f.sourceKey,end+30*60000))?.resumed,true);
   assert.equal((await f.pool.query('SELECT catalog_run_id FROM ainuoke_source_profiles')).rows[0].catalog_run_id,initial);
   const result=await captureCatalogOnce(f.pool,f.actor,selectedConfig,randomUUID(),collector(stable,seen));
-  assert.equal(result.status,'complete');assert.deepEqual(seen,[[],[13],[13],[13]]);
+  assert.equal(result.status,'complete');assert.deepEqual(seen,[[],[],[],[]]);
   assert.equal((await f.pool.query("SELECT count(*)::int n FROM ainuoke_catalog_requests WHERE status='failed'")).rows[0].n,3);
  }finally{await f.close();}
 });
 
 
 test('stable retry decision diagnostic failure is known not published, finishes jobs and never becomes unknown',{timeout:180000},async()=>{
- const f=await startCatalogFixture();
+ const f=await stableFixture();
  try{
   const initial=await heads(f),first=await request(f),start=Date.now()+30000;
   await runSyncTick(f.pool,f.actor,selectedConfig,{automatic:false,now:()=>start,collect:collector(moving)});
@@ -163,12 +186,13 @@ test('stable retry decision diagnostic failure is known not published, finishes 
 });
 
 test('recapture plans cannot cross source, account, report or capture membership',{timeout:180000},async()=>{
- const f=await startCatalogFixture();
+ const f=await stableFixture();
  try{
   const first=await request(f);
   await runSyncTick(f.pool,f.actor,selectedConfig,{automatic:false,collect:collector(moving)});
   const fp=accountFingerprint(selectedConfig);
-  assert.deepEqual(await loadRecapturePages(f.pool,f.sourceKey,fp,[first.jobId]),[13]);
+  assert.deepEqual(await loadRecapturePages(f.pool,f.sourceKey,fp,[first.jobId],500),[2]);
+  assert.deepEqual(await loadRecapturePages(f.pool,f.sourceKey,fp,[first.jobId],50),[]);
   assert.deepEqual(await loadRecapturePages(f.pool,'another-source',fp,[first.jobId]),[]);
   assert.deepEqual(await loadRecapturePages(f.pool,f.sourceKey,'a'.repeat(64),[first.jobId]),[]);
   const id=(await f.pool.query('SELECT capture_attempt_id FROM ainuoke_sync_jobs WHERE id=$1',[first.jobId])).rows[0].capture_attempt_id;
@@ -190,9 +214,9 @@ test('recapture plans cannot cross source, account, report or capture membership
 });
 
 test('default five automatic contracts reject the shared drifting pair; four finish on their own fresh proof without repeated retry or duplicate publication',{timeout:180000},async()=>{
- const f=await startCatalogFixture();
+ const f=await stableFixture();
  try{
-  await captureCatalogOnce(f.pool,f.actor,selectedConfig,randomUUID(),async()=>selectedWorkerFixture('catalog-discovery','',[],5));
+  await captureCatalogOnce(f.pool,f.actor,selectedConfig,randomUUID(),async()=>reliableWorkerFixture('catalog-discovery','',[],5));
   const start=Date.now()+30000;
   await f.pool.query("UPDATE ainuoke_contract_sync_state SET last_success_at=now()-interval '31 minutes',last_automatic_attempt_at=now()-interval '31 minutes'");
   await enqueueAutomaticSync(f.pool,f.actor,f.sourceKey,start);

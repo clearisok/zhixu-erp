@@ -69,7 +69,7 @@ export async function previewCatalog(input:unknown,now=Date.now(),policy?:{relia
   if(policy?.reliable&&!sourceUnsafe){
    const code=change.additionsOnly?'catalog_additions_observed':'catalog_business_content_changed';
    const error=new CatalogConsistencyError(code,change.diagnostic,change.differences);
-   throw new SourceError(code,captureFailure(error,{scope:'BATCH',ruleId:'DIRECTORY.CONCURRENT_BUSINESS_CHANGE',retryable:true,actual:change.diagnostic,expected:'stable complete directory pair'}),{cause:error});
+   throw new CatalogConsistencyError(code,change.diagnostic,change.differences,[],captureFailure(error,{scope:'BATCH',ruleId:'DIRECTORY.CONCURRENT_BUSINESS_CHANGE',retryable:true,actual:change.diagnostic,expected:'stable complete directory pair'}));
   }
   throw new CatalogConsistencyError(change.additionsOnly?'catalog_additions_observed':onlyCatalogBusinessChanged(b)?'catalog_business_content_changed':change.nonIdentityOnly?'catalog_non_identity_content_changed':'catalog_identity_or_scope_changed',change.diagnostic,change.differences);
  }
