@@ -43,6 +43,8 @@ import {
   type Workbook,
 } from "./model";
 import { load, exportRows, exportShips, compareFile } from "./data";
+import { FlowFilters, FlowSummary, Ledger } from "./material-ledger";
+import { materialFilter, procurement } from "./model";
 import { EditorDrawer, type Editor } from "./editor";
 const titles = {
   workbench: "工作台",
@@ -51,7 +53,7 @@ const titles = {
   transit: "出运批次",
 };
 type Page = keyof typeof titles;
-const labels = ["全部", "需处理", "入库不足", "待核实", "入库满足", "厂供单列"];
+
 const header = [
   "合同 / 订单",
   "款号",
@@ -61,8 +63,17 @@ const header = [
   "供料",
   "单位",
   "需求",
+  "采购量",
+  "采购状态",
+  "采购差额（需求减采购）",
   "累计入库",
-  "已登记出运",
+  "入库差额（需求减入库）",
+  "出库",
+  "库存",
+  "可用",
+  "已出库待分配",
+  "已出运",
+  "预约出运",
   "已到厂",
   "状态",
 ];
@@ -173,6 +184,7 @@ function SessionDesk({ page }: { page: Page }) {
     [view, choose] = useState("明细"),
     [filter, setFilter] = useState(query.get("filter") || "全部"),
     [editor, open] = useState<Editor | null>(null);
+  const [expanded, expand] = useState("");
   const [group, setGroup] = useState("");
   const [selected, select] = useState<Quote | null>(null),
     [comparison, compare] = useState<
@@ -244,7 +256,7 @@ function SessionDesk({ page }: { page: Page }) {
       {edit &&
         read &&
         page === "materials" &&
-        action("新增物料", () => open({ kind: "line", order: scope }))}
+        action("新增需求", () => open({ kind: "line", order: scope }))}
       {edit &&
         read &&
         page === "transit" &&
@@ -286,30 +298,41 @@ function SessionDesk({ page }: { page: Page }) {
       l.supply,
       l.unit,
       l.demand,
+      l.supply === "自购" ? (l.purchased ?? "未登记") : "不适用",
+      procurement(l),
+      l.purchase_gap ?? "—",
       l.inbound ?? "待核实",
-      l.sent,
+      l.gap ?? "—",
+      l.outbound,
+      l.stock ?? "—",
+      l.available ?? "—",
+      l.staged,
+      l.shipped,
+      l.reserved,
       l.arrived ?? "未登记",
       flag(l),
     ];
   };
   const matchLine = (l: Line) =>
-    match(...lineFields(l), orderFor(l)?.brandName, orderFor(l)?.orderNo);
+    match(
+      ...lineFields(l),
+      orderFor(l)?.brandName,
+      orderFor(l)?.orderNo,
+      ...(book.documents ?? [])
+        .filter((d) => d.line === l.id)
+        .map((d) => d.reference),
+      ...shipments
+        .filter((s) => s.items.some((i) => i.line === l.id))
+        .map((s) => s.invoice),
+    );
   const matched = lines.filter(
     (l) => (!scope || l.order_id === scope) && matchLine(l),
   );
-  const lineList = matched
-    .filter(
-      (l) =>
-        !group ||
-        JSON.stringify([l.name, l.variant, l.unit, l.supply]) === group,
-    )
-    .filter(
-      (l) =>
-        filter === "全部" ||
-        (filter === "需处理"
-          ? ["入库不足", "待核实"].includes(flag(l))
-          : flag(l) === filter),
-    );
+  const scopedLines = matched.filter(
+    (l) =>
+      !group || JSON.stringify([l.name, l.variant, l.unit, l.supply]) === group,
+  );
+  const lineList = scopedLines.filter((l) => materialFilter(l, filter));
   const openOrder = (id: string) => {
     const o = orderBy.get(id);
     return o ? link(o.salesContractNo || o.orderNo, ourl(o)) : "未关联";
@@ -351,7 +374,7 @@ function SessionDesk({ page }: { page: Page }) {
     (b) => b.items.some((i) => !i.arrived) && b.departed <= now,
   );
   const unconfirmed = qlist.filter((q) => q.summary.status !== "confirmed");
-  const needs = matched.filter((l) => ["入库不足", "待核实"].includes(flag(l)));
+  const needs = matched.filter((l) => materialFilter(l, "需处理"));
   const outstanding = orderList.filter((o) => !blocked(o));
   const todo = [
     ...waiting
@@ -368,11 +391,23 @@ function SessionDesk({ page }: { page: Page }) {
         tone: "orange",
       })),
     ...needs.map((l) => ({
-      name: l.name + " · " + flag(l),
+      name:
+        l.name +
+        " · " +
+        (["入库不足", "待核实"].includes(flag(l))
+          ? flag(l)
+          : Number(l.staged) > 0
+            ? "待发运"
+            : procurement(l)),
       hint: orderFor(l)?.styleNo + " · " + l.supplier,
       click: () =>
-        edit
-          ? open({ kind: "inbound", line: l })
+        edit && orderFor(l) && !blocked(orderFor(l)!) && !(Number(l.staged) > 0)
+          ? open({
+              kind: ["入库不足", "待核实"].includes(flag(l))
+                ? "receive"
+                : "purchase",
+              line: l,
+            })
           : go("/materials?q=" + encodeURIComponent(l.name)),
       tone: "orange",
     })),
@@ -670,102 +705,75 @@ function SessionDesk({ page }: { page: Page }) {
             </button>
           </div>
         )}
-        <div className="wn-sub">
-          {tabs(labels, filter, setFilter)}
-          <small>手工台账 · {lineList.length} 项</small>
-        </div>
-        {view === "明细"
-          ? grid(
-              [
-                "物料 / 规格",
-                "款号 / 合同",
-                "供应商",
-                "供料",
-                "需求",
-                "累计入库",
-                "已登记出运",
-                "已到厂",
-                "状态",
-                "操作",
-              ],
-              lineList.map((l) => {
-                const o = orderFor(l);
-                return [
-                  <span key="name">
-                    <b>{l.name}</b>
-                    <small>{l.variant || "—"}</small>
-                  </span>,
-                  <span key="order">
-                    {o?.styleNo}
-                    <small>{openOrder(l.order_id)}</small>
-                  </span>,
-                  l.supplier,
-                  l.supply,
-                  ...[l.demand, l.inbound, l.sent, l.arrived].map((v) =>
-                    v === null ? "—" : units(v) + " " + l.unit,
-                  ),
-                  tag(flag(l)),
-                  edit && o && !blocked(o) ? (
-                    <button
-                      className="wn-link"
-                      onClick={() => open({ kind: "inbound", line: l })}
-                    >
-                      更新入库
-                    </button>
-                  ) : (
-                    "只读"
-                  ),
-                ];
-              }),
-            )
-          : grid(
-              [
-                view.slice(1),
-                "物料项",
-                "入库不足",
-                "待核实",
-                "入库满足",
-                "厂供",
-                "操作",
-              ],
-              [...groups.entries()].map(([k, g]) => {
-                const lead = g[0];
-                return [
-                  view === "按订单"
-                    ? openOrder(k)
-                    : view === "按供应商"
-                      ? k
-                      : lead.name +
-                        " · " +
-                        lead.variant +
-                        " · " +
-                        lead.unit +
-                        " · " +
-                        lead.supply,
-                  g.length,
-                  ...["入库不足", "待核实", "入库满足", "厂供单列"].map(
-                    (f) => g.filter((l) => flag(l) === f).length,
-                  ),
-                  <button
-                    key="details"
-                    className="wn-link"
-                    onClick={() => {
-                      choose("明细");
-                      if (view === "按物料") setGroup(k);
-                      find(
-                        view === "按订单"
-                          ? orderFor(lead)?.orderNo || ""
-                          : view === "按供应商"
-                            ? k
-                            : lead.name,
-                      );
-                    }}
-                  >
-                    查看明细
-                  </button>,
-                ];
-              }),
-            )}
+        <FlowSummary rows={lineList} />
+        <FlowFilters rows={scopedLines} active={filter} choose={setFilter} />
+        {view === "明细" ? (
+          <Ledger
+            open={open}
+            selected={expanded}
+            select={expand}
+            rows={lineList}
+            book={book!}
+            now={now}
+            edit={edit}
+            order={openOrder}
+          />
+        ) : (
+          grid(
+            [
+              view.slice(1),
+              "物料项",
+              "采购待核",
+              "采购不足",
+              "待发运",
+              "入库不足",
+              "待核实",
+              "入库满足",
+              "厂供",
+              "操作",
+            ],
+            [...groups.entries()].map(([k, g]) => {
+              const lead = g[0];
+              return [
+                view === "按订单"
+                  ? openOrder(k)
+                  : view === "按供应商"
+                    ? k
+                    : lead.name +
+                      " · " +
+                      lead.variant +
+                      " · " +
+                      lead.unit +
+                      " · " +
+                      lead.supply,
+                g.length,
+                ...["采购待核", "采购不足", "待发运"].map(
+                  (k) => g.filter((l) => materialFilter(l, k)).length,
+                ),
+                ...["入库不足", "待核实", "入库满足", "厂供单列"].map(
+                  (f) => g.filter((l) => flag(l) === f).length,
+                ),
+                <button
+                  key="details"
+                  className="wn-link"
+                  onClick={() => {
+                    choose("明细");
+                    if (view === "按物料") setGroup(k);
+                    find(
+                      view === "按订单"
+                        ? orderFor(lead)?.orderNo || ""
+                        : view === "按供应商"
+                          ? k
+                          : lead.name,
+                    );
+                  }}
+                >
+                  查看明细
+                </button>,
+              ];
+            }),
+          )
+        )}
       </section>
     );
   }
@@ -832,7 +840,7 @@ function SessionDesk({ page }: { page: Page }) {
           [
             "报关发票号",
             "运输方式",
-            "出库日期",
+            "发运日期",
             "预计到厂",
             "已到厂行数",
             "状态",
@@ -907,7 +915,9 @@ function SessionDesk({ page }: { page: Page }) {
                     ? "款号、品牌、报价编号"
                     : page === "transit"
                       ? "发票号、物料、款号"
-                      : "搜索款号、订单、物料…"
+                      : page === "materials"
+                        ? "款号、物料、单号、供应商"
+                        : "搜索款号、订单、物料…"
                 }
                 value={search}
                 type="search"

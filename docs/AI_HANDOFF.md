@@ -1,4 +1,4 @@
-2026-12-21 · [本地版 v2](features/NEXT_DESK.md)在 feat/weaveops-next 的 3196 端口使用 BoardUI 报价、履约、排单与关账界面。Cargo-GPS 备料提示只读取本机手工台账，保留服务端计算。见[验证、边界及恢复](tasks/active/next-board-20261221.md)与[图文手册](../public/manual/index.html)。未部署或迁移。 代码检查点 67cb6f91。双击启动新版.command，重建使用 scripts/next-local/build.sh，禁止在演练库跑写入测试。
+2026-12-21 · [本机 v3](tasks/active/next-studio-20261221.md) 报价和物料单据。隔离库测试，3196 保留演练数据。下一步同步手册与发布影响。
 
 2026-12-20 · [报价复核与产品建议](tasks/active/quote-review-20261220.md)已补充款式对比明细、列表与摘要排版、汇率事件历史及品牌选款流程。仅本地验收，不新增迁移。
 

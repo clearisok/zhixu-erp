@@ -74,6 +74,14 @@
 
 ## Active
 
+### NEXT-STUDIO-20261221 · 报价工作区与物料单据
+
+2026-12-21 · Active · 仅限本机 WeaveOps Next。
+
+[范围与验收](tasks/active/next-studio-20261221.md)。新版复用原编辑控件与方案计算，改为款式、交期、成本构成与单行编辑。物料需求行独立记录采购、入库和出库单。采购凭证未知时不推算。出库可先于发运，分配到已有出库单的批次不再扣库存。旧批次沿用仓内直发口径，未来直发只占用可用量。保留累计校正、作废记录和原服务端权限。未改变正式 ERP、Quote Center Browser 或 Cargo-GPS 数据。
+
+代码证据见 features/next-desk/quote-studio.tsx、material-ledger.tsx、server/cargo/service.ts 与 scripts/next-local/cargo.sql。
+
 ### NEXT-BOARD-20261221 · 上线预览与备料提示
 
 2026-12-21，Active，仅限本地 v2。沿用 NEXT-LOCAL-20261220 的手工台账写入边界。按用户要求在订单、生产队列与排单预览中只读联查本地物料和出运，参考 Cargo-GPS 2.3 的默认提前天数和分批覆盖。计算以服务端给出的计划上线日为准，拆单仍只提示整单需求。预警不改排单、不成为保存前置条件，也不进入报价、财务或收货记录。证据见 [本地验收范围](tasks/active/next-board-20261221.md)、features/next-desk/readiness.ts、features/next-desk/timeline.tsx 和 tests/next-readiness.test.mjs。

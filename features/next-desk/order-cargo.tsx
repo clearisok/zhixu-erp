@@ -40,6 +40,57 @@ export function OrderCargo({ id }: { id: string }) {
             </span>
           </div>
         )}
+        {lines.length > 0 && (
+          <div className="ow-table-scroll">
+            <table aria-label="物料数量明细">
+              <thead>
+                <tr>
+                  {[
+                    "物料",
+                    "单位",
+                    "需求",
+                    "采购",
+                    "入库",
+                    "出库",
+                    "可用",
+                    "出运",
+                    "到厂",
+                  ].map((k) => (
+                    <th key={k}>{k}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.id}>
+                    <td>
+                      {l.name}
+                      <small>{l.variant}</small>
+                    </td>
+                    <td>{l.unit}</td>
+                    <td>{units(l.demand)}</td>
+                    <td>
+                      {l.supply === "自购"
+                        ? l.purchased === null
+                          ? "未登记"
+                          : units(l.purchased)
+                        : l.supply}
+                    </td>
+                    {[
+                      l.inbound,
+                      l.outbound,
+                      l.available,
+                      l.shipped,
+                      l.arrived,
+                    ].map((v, i) => (
+                      <td key={i}>{units(v)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         {batches.map((b) => {
           const items = b.items.filter((i) => ids.has(i.line));
           const status = stage({ ...b, items }, today);

@@ -96,5 +96,11 @@ export function focusQuoteValidationIssue(issue: QuoteValidationIssue): void {
   if (typeof document === "undefined") return;
   const target = document.querySelector<HTMLElement>(`[data-validation-anchor="${issue.target}"]`);
   target?.scrollIntoView({ behavior: "smooth", block: "center" });
-  window.setTimeout(() => target?.querySelector<HTMLElement>("input, select, textarea, button")?.focus(), 260);
+  window.setTimeout(() => {
+    const button=Array.from(target?.querySelectorAll<HTMLButtonElement>("[data-cost-key]")??[]).find(b=>issue.code.startsWith("trim."+b.dataset.costKey+".")||issue.code.startsWith("fabric."+b.dataset.costKey+"."));
+    if(!button)return target?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+    button.click();
+    const field=issue.code.endsWith(".usage.required")?"usage":issue.code.endsWith(".unitPrice.required")?"price":"name";
+    window.requestAnimationFrame(()=>target?.querySelector<HTMLInputElement>(`.ws-entry:not([hidden]) .is-${field} input`)?.focus());
+  },260);
 }

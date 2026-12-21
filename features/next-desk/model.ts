@@ -37,6 +37,14 @@ export type Line = {
   supply: string;
   demand: string;
   inbound: string | null;
+  purchased: string | null;
+  purchase_gap: string | null;
+  staged: string;
+  stock: string | null;
+  committed: string;
+  outbound: string;
+  shipped: string;
+  reserved: string;
   sent: string;
   arrived: string | null;
   available: string | null;
@@ -50,10 +58,29 @@ export type Batch = {
   mode: string;
   note: string;
   eta: string | null;
-  items: { line: string; amount: string; arrived: string | null }[];
+  items: {
+    line: string;
+    issue?: string | null;
+    amount: string;
+    arrived: string | null;
+  }[];
   version: number;
 };
+export type Movement = {
+  id: string;
+  line: string;
+  kind: "purchase" | "receive" | "issue";
+  reference: string;
+  happened: string;
+  expected: string | null;
+  note: string;
+  amount: string;
+  remaining: string;
+  voided_at: string | null;
+  void_reason: string | null;
+};
 export type Cargo = {
+  documents?: Movement[];
   lines: Line[];
   shipments: Batch[];
   links: { quoteId: string; orderId: string; revisionId: string }[];
@@ -61,7 +88,15 @@ export type Cargo = {
     item_id: string;
     created_at: string;
     display_name: string;
-    command: { action: string; date?: string; inbound?: string; note?: string };
+    command: {
+      action: string;
+      reference?: string;
+      amount?: string;
+      demand?: string;
+      date?: string;
+      inbound?: string;
+      note?: string;
+    };
   }[];
 };
 export type Workbook = Cargo & { orders: Order[]; quotes: Quote[] };
@@ -108,7 +143,12 @@ export const status = (q: Quote) =>
     quoting: "报价中",
   })[q.summary.status] || "待核实";
 export const actions: Record<string, string> = {
-  line: "新增物料",
+  line: "新增物料需求",
+  purchase: "登记采购",
+  receive: "登记入库",
+  issue: "登记出库",
+  demand: "调整需求",
+  void: "作废单据",
   inbound: "更新累计入库",
   eta: "预计到厂与备注",
   arrive: "登记到厂",
@@ -183,3 +223,18 @@ export function reconcile(raw: string[][], shipments: Batch[], now: string) {
     };
   });
 }
+
+export function procurement(l: Line) {
+  if (l.supply !== "自购") return l.supply;
+  if (l.purchase_gap == null) return "采购待核";
+  return Number(l.purchase_gap) > 0 ? "采购不足" : "采购覆盖";
+}
+export const materialFilter = (l: Line, k: string) =>
+  k === "全部" ||
+  k === flag(l) ||
+  k === procurement(l) ||
+  (k === "待发运" && Number(l.staged) > 0) ||
+  (k === "需处理" &&
+    (["入库不足", "待核实"].includes(flag(l)) ||
+      ["采购待核", "采购不足"].includes(procurement(l)) ||
+      Number(l.staged) > 0));

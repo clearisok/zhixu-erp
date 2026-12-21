@@ -10,11 +10,16 @@ import {
   type Workbook,
   type Batch,
   type Line,
+  type Movement,
 } from "./model";
 import { write } from "./data";
 export type Editor =
   | { kind: "line" | "ship"; order?: string }
-  | { kind: "inbound"; line: Line }
+  | {
+      kind: "inbound" | "demand" | "purchase" | "receive" | "issue";
+      line: Line;
+    }
+  | { kind: "void"; line: Line; doc: Movement }
   | { kind: "arrive" | "eta" | "view"; batch: Batch };
 const date = (
   label: string,
@@ -71,6 +76,15 @@ export function EditorDrawer({
     receipt = useRef({ key: "", requestId: "" });
   const s = "batch" in e ? e.batch : undefined,
     now = todayCN();
+  const issues = (l: Line) =>
+    (book.documents ?? []).filter(
+      (d) =>
+        d.line === l.id &&
+        d.kind === "issue" &&
+        !d.voided_at &&
+        Number(d.remaining) > 0,
+    );
+  const canShip = (l: Line) => Number(l.available) > 0 || Number(l.staged) > 0;
   const orders = book.orders.filter((o) => !blocked(o));
   const [order, setOrder] = useState(("order" in e && e.order) || "");
   useServerNavigationProtection({
@@ -84,7 +98,7 @@ export function EditorDrawer({
       .filter(Boolean)
       .join(" · ");
   const log = book.history.filter(
-    (h) => h.item_id === (s?.id || (e.kind === "inbound" ? e.line.id : "")),
+    (h) => h.item_id === (s?.id || ("line" in e ? e.line.id : "")),
   );
   function cancel() {
     if (!busy && (!dirty || confirm("放弃未保存的内容？"))) close();
@@ -97,19 +111,37 @@ export function EditorDrawer({
       action: e.kind,
       ...Object.fromEntries(form.entries()),
     };
-    if (e.kind === "inbound")
+    if ("line" in e)
       Object.assign(body, { id: e.line.id, version: e.line.version });
+    if (e.kind === "void") {
+      if (
+        !confirm(
+          "确认作废 " +
+            e.doc.reference +
+            "？该单据将从累计量中扣除，原记录保留。",
+        )
+      )
+        return;
+      body.document = e.doc.id;
+    }
     if (s) Object.assign(body, { id: s.id, version: s.version });
     if (e.kind === "ship") {
+      if (
+        book.lines.some(
+          (l) => form.get("amt" + l.id) && form.get("src" + l.id) === "choose",
+        )
+      )
+        return setError("请选择出库单或使用仓内可用量直发");
       body.items = book.lines
         .filter((l) => form.get("amt" + l.id))
         .map((l) => ({
           line: l.id,
           version: l.version,
           amount: form.get("amt" + l.id),
+          issue: form.get("src" + l.id) || null,
         }));
       for (const key of Object.keys(body))
-        if (key.startsWith("amt")) delete body[key];
+        if (key.startsWith("amt") || key.startsWith("src")) delete body[key];
     }
     if (e.kind === "arrive") {
       body.lines = form.getAll("arrived");
@@ -145,7 +177,7 @@ export function EditorDrawer({
       description={
         s
           ? s.invoice + " · " + s.mode + " · " + s.departed
-          : e.kind === "inbound"
+          : "line" in e
             ? lineText(e.line)
             : "手工跟进记录 · 不回写艾诺科"
       }
@@ -198,17 +230,96 @@ export function EditorDrawer({
               <label>累计入库（选填）{number("inbound", false)}</label>
             </>
           )}
-          {e.kind === "inbound" && (
+          {"line" in e && (
+            <div className="wm-basis">
+              <b>
+                {e.line.supplier} · {e.line.supply}
+              </b>
+              <small>
+                需求 {units(e.line.demand)} · 入库 {units(e.line.inbound)} ·
+                已出库 {units(e.line.outbound)} · 可用 {units(e.line.available)}{" "}
+                {e.line.unit}
+              </small>
+            </div>
+          )}
+          {e.kind === "demand" && (
+            <>
+              <label>
+                新需求量（{e.line.unit}）{number("demand", true, e.line.demand)}
+              </label>
+              <label>
+                变更原因
+                <input name="note" maxLength={180} required />
+              </label>
+              <small>仅调整本行需求，保留既有单据、出运和到厂数量。</small>
+            </>
+          )}
+          {e.kind === "void" && (
             <>
               <p>
-                需求 {units(e.line.demand)} {e.line.unit}　已登记出运{" "}
-                {units(e.line.sent)} {e.line.unit}
+                {actions[e.doc.kind]} · {e.doc.reference} ·{" "}
+                {units(e.doc.amount)} {e.line.unit}
               </p>
+              <label>
+                作废原因
+                <input name="note" required maxLength={180} />
+              </label>
+              <small>作废后该笔从累计量中扣除，原记录保留。</small>
+            </>
+          )}
+          {(e.kind === "purchase" ||
+            e.kind === "receive" ||
+            e.kind === "issue") && (
+            <>
+              <label>
+                {e.kind === "purchase"
+                  ? "采购合同号"
+                  : e.kind === "receive"
+                    ? "入库单号"
+                    : "出库单号"}
+                <input name="reference" maxLength={180} required />
+              </label>
+              {date(
+                e.kind === "purchase"
+                  ? "采购日期"
+                  : e.kind === "receive"
+                    ? "入库日期"
+                    : "出库日期",
+                "date",
+                now,
+                true,
+                undefined,
+                now,
+              )}
+              <label>
+                本次数量（{e.line.unit}）{number("amount")}
+              </label>
+              {e.kind === "purchase" &&
+                date("预计到仓（选填）", "expected", "", false)}
+              <label>
+                备注（选填）
+                <input name="note" maxLength={180} />
+              </label>
+              <small>
+                {e.kind === "purchase"
+                  ? "按本行实际采购合同分笔登记，预计到仓不计作入库。"
+                  : e.kind === "receive"
+                    ? e.line.inbound === null
+                      ? "当前累计未知，本次将作为首笔入库。若已有历史入库请先核对累计。"
+                      : "本次入库将加到当前累计，已计入的数量请勿重复登记。"
+                    : "保存后立即扣减可用量。发运时请选择本出库单，避免重复扣量。"}
+              </small>
+            </>
+          )}
+          {e.kind === "inbound" && (
+            <>
               <label>
                 累计入库量（{e.line.unit}）
                 {number("inbound", true, e.line.inbound || "")}
               </label>
-              <small>填写截至目前的总量，不重复累加。</small>
+              <small>
+                用于期初或盘点修正，覆盖当前累计。分批到货请用「登记入库」。
+              </small>
             </>
           )}
           {e.kind === "ship" && (
@@ -226,7 +337,7 @@ export function EditorDrawer({
                 </select>
               </label>
               <div>
-                {date("出库日期", "departed")}
+                {date("发运日期", "departed")}
                 {date("预计到厂（选填）", "eta", "", false)}
               </div>
               <label>
@@ -251,19 +362,48 @@ export function EditorDrawer({
               {order && (
                 <>
                   <b>出运数量</b>
-                  <small>只填本批出运的物料，其余留空。</small>
+                  <small>
+                    只填本批数量。直发将扣减可用量，未来日期先预约。已出库请选对应单号。
+                  </small>
                   {!book.lines.some(
-                    (l) => l.order_id === order && Number(l.available) > 0,
+                    (l) => l.order_id === order && canShip(l),
                   ) && <p>暂无可用数量，请先在物料追踪核对累计入库。</p>}
                   {book.lines
-                    .filter(
-                      (l) => l.order_id === order && Number(l.available) > 0,
-                    )
+                    .filter((l) => l.order_id === order && canShip(l))
                     .map((l) => (
-                      <label key={l.id}>
-                        {l.name} · {l.variant}（可用 {units(l.available)}{" "}
-                        {l.unit}）{number("amt" + l.id, false)}
-                      </label>
+                      <div className="wm-ship-line" key={l.id}>
+                        <b>
+                          {l.name} · {l.variant}（{l.unit}）
+                        </b>
+                        {!!issues(l).length && (
+                          <label>
+                            出库来源
+                            <select name={"src" + l.id} defaultValue="choose">
+                              <option value="choose">选择出库单或直发</option>
+                              {issues(l).map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {d.reference} · 待发 {units(d.remaining)}{" "}
+                                  {l.unit}
+                                </option>
+                              ))}
+                              {Number(l.available) > 0 && (
+                                <option value="">
+                                  仓内直发 · 可用 {units(l.available)} {l.unit}
+                                </option>
+                              )}
+                            </select>
+                          </label>
+                        )}
+                        <label>
+                          {issues(l).length
+                            ? "本批数量"
+                            : "直发 · 可用 " +
+                              units(l.available) +
+                              " " +
+                              l.unit}
+                          {number("amt" + l.id, false)}
+                        </label>
+                      </div>
                     ))}
                 </>
               )}
@@ -315,7 +455,9 @@ export function EditorDrawer({
                     timeZone: "Asia/Shanghai",
                   })}{" "}
                   · {h.display_name} · {actions[h.command.action]}{" "}
-                  {h.command.date || h.command.inbound} {h.command.note}
+                  {h.command.reference} {h.command.date}{" "}
+                  {h.command.amount || h.command.inbound || h.command.demand}{" "}
+                  {h.command.note}
                 </small>
               ))}
             </>

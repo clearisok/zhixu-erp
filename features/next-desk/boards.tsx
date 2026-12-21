@@ -550,11 +550,13 @@ export function Orders({
   );
 }
 export function QuoteRail({
+  extra,
   sections,
   versions,
   active,
   select,
 }: {
+  extra?: ReactNode;
   sections: { id: string; label: string }[];
   versions: { id: string; name: string }[];
   active: string;
@@ -603,6 +605,7 @@ export function QuoteRail({
           {label}
         </button>
       ))}
+      {extra}
     </nav>
   );
 }

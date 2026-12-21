@@ -61,18 +61,24 @@ export async function cargoRead(pool: Pool, actor: TrustedIdentity) {
       : [];
     const canRead = actor.permissions.includes("style_progress.read");
     const lines = canRead
+      ? (await c.query("select * from wo_cargo_balance_v3 order by name,id"))
+          .rows
+      : [];
+    const documents = canRead
       ? (
-          await c.query(`select l.*, (l.demand-l.inbound)::text as gap,
- coalesce(sum(a.amount),0)::text as sent, sum(a.amount) filter(where a.arrived is not null)::text as arrived,
- (l.inbound-coalesce(sum(a.amount),0))::text as available
- from wo_cargo_lines l left join wo_cargo_allocations a on a.line=l.id group by l.id order by l.name,l.id`)
+          await c.query(`
+      select d.id,d.line,d.kind,d.reference,d.happened::text,d.expected::text,d.amount,d.note,
+        d.voided_at,d.void_reason, d.amount-coalesce(sum(a.amount),0) as remaining
+      from wo_cargo_documents d left join wo_cargo_issue_links k on k.document=d.id
+      left join wo_cargo_allocations a on a.shipment=k.shipment and a.line=k.line
+      group by d.id order by d.happened desc,d.created_at desc`)
         ).rows
       : [];
     const shipments = canRead
       ? (
           await c.query(`select s.id,s.invoice,s.mode,s.note,s.version,s.departed::text,s.eta::text,
- json_agg(json_build_object('line',a.line,'amount',a.amount::text,'arrived',a.arrived::text) order by a.line) as items
- from wo_cargo_shipments s join wo_cargo_allocations a on a.shipment=s.id group by s.id order by s.departed desc,s.invoice`)
+ json_agg(json_build_object('line',a.line,'amount',a.amount::text,'arrived',a.arrived::text,'issue',k.document) order by a.line) as items
+ from wo_cargo_shipments s join wo_cargo_allocations a on a.shipment=s.id left join wo_cargo_issue_links k on k.shipment=a.shipment and k.line=a.line group by s.id order by s.departed desc,s.invoice`)
         ).rows
       : [];
     const history =
@@ -84,7 +90,7 @@ export async function cargoRead(pool: Pool, actor: TrustedIdentity) {
           ).rows
         : [];
     await c.query("COMMIT");
-    return { links, lines, shipments, history };
+    return { links, lines, shipments, documents, history };
   } catch (e) {
     await c.query("ROLLBACK");
     throw e;
@@ -163,6 +169,113 @@ export async function cargoWrite(
           b.inbound === "" ? null : qty(b.inbound, true),
         ],
       );
+    } else if (b.action === "demand") {
+      id = uuid(b.id);
+      await line(id, b.version);
+      str(b.note);
+      await c.query(
+        "update wo_cargo_lines set demand=$2,version=version+1 where id=$1",
+        [id, qty(b.demand)],
+      );
+    } else if (
+      b.action === "purchase" ||
+      b.action === "receive" ||
+      b.action === "issue" ||
+      b.action === "void"
+    ) {
+      id = uuid(b.id);
+      const r = await line(id, b.version);
+      if (b.action === "void") {
+        const doc = (
+          await c.query(
+            "select * from wo_cargo_documents where id=$1 and line=$2 and voided_at is null for update",
+            [uuid(b.document), id],
+          )
+        ).rows[0];
+        if (!doc) fail("单据已变更，请刷新核对", 409);
+        if (
+          (
+            await c.query(
+              "select 1 from wo_cargo_issue_links where document=$1",
+              [doc.id],
+            )
+          ).rowCount
+        )
+          fail("已分配到出运批次，不能作废出库单");
+        if (
+          doc.kind === "receive" &&
+          (
+            await c.query(
+              "select 1 from wo_cargo_history where item_id=$1 and created_at>(select created_at from wo_cargo_documents where id=$2) and command->>'action'='inbound'",
+              [id, doc.id],
+            )
+          ).rowCount
+        )
+          fail("此单之后已校正累计入库，请通过校正累计入库核对");
+        if (
+          doc.kind === "receive" &&
+          !(
+            await c.query(
+              "update wo_cargo_lines set inbound=inbound-$2 where id=$1 and inbound-$2 >= (select committed from wo_cargo_balance_v3 where id=$1)",
+              [id, doc.amount],
+            )
+          ).rowCount
+        )
+          fail("作废后入库不足，请核对出库与预约");
+        await c.query(
+          "update wo_cargo_documents set voided_at=now(),void_reason=$2 where id=$1",
+          [doc.id, str(b.note)],
+        );
+        if (doc.kind === "receive")
+          await c.query(
+            `update wo_cargo_lines set inbound=null where id=$1 and inbound=0
+          and exists(select 1 from wo_cargo_documents where line=$1 and initial_unknown)
+          and not exists(select 1 from wo_cargo_documents where line=$1 and kind='receive' and voided_at is null)
+          and not exists(select 1 from wo_cargo_history where item_id=$1 and command->>'action'='inbound')`,
+            [id],
+          );
+      } else {
+        if (b.action === "purchase" && r.supply !== "自购")
+          fail("仅自购物料可登记采购");
+        const amount = qty(b.amount),
+          happened = day(b.date);
+        const expected =
+          b.action === "purchase" && b.expected ? day(b.expected) : null;
+        if (expected && expected < happened) fail("预计到仓日不能早于采购日");
+        const balance = (
+          await c.query(
+            "select $2::date <= (now() at time zone 'Asia/Shanghai')::date as valid, available >= $3::numeric as enough,coalesce(inbound,0)+$3::numeric < 1e14 as fits from wo_cargo_balance_v3 where id=$1",
+            [id, happened, amount],
+          )
+        ).rows[0];
+        if (!balance.valid) fail("业务发生日期不能晚于今天");
+        if (b.action === "issue" && !balance.enough)
+          fail("出库量超出可用入库量，请先核对入库及预约");
+        if (b.action === "receive" && !balance.fits)
+          fail("累计入库超出数量上限");
+        await c.query(
+          "insert into wo_cargo_documents(id,line,kind,reference,happened,amount,expected,note,initial_unknown) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+          [
+            randomUUID(),
+            id,
+            b.action,
+            str(b.reference),
+            happened,
+            amount,
+            expected,
+            str(b.note, true),
+            b.action === "receive" && r.inbound === null,
+          ],
+        );
+        if (b.action === "receive")
+          await c.query(
+            "update wo_cargo_lines set inbound=coalesce(inbound,0)+$2 where id=$1",
+            [id, amount],
+          );
+      }
+      await c.query("update wo_cargo_lines set version=version+1 where id=$1", [
+        id,
+      ]);
     } else if (b.action === "inbound") {
       id = uuid(b.id);
       await line(id, b.version);
@@ -170,16 +283,16 @@ export async function cargoWrite(
       if (
         !(
           await c.query(
-            "update wo_cargo_lines set inbound=$2,version=version+1 where id=$1 and $2::numeric >= (select coalesce(sum(amount),0) from wo_cargo_allocations where line=$1)",
+            "update wo_cargo_lines set inbound=$2,version=version+1 where id=$1 and $2::numeric >= (select committed from wo_cargo_balance_v3 where id=$1)",
             [id, n],
           )
         ).rowCount
       )
-        fail("累计入库不能少于已登记出运量");
+        fail("累计入库不能少于已出库与直发预约的合计");
     } else if (b.action === "ship") {
       const departed = day(b.departed),
         eta = b.eta ? day(b.eta) : null;
-      if (eta && eta < departed) fail("预计到厂早于出库日");
+      if (eta && eta < departed) fail("预计到厂早于发运日");
       if (!Array.isArray(b.items) || !b.items.length || b.items.length > 100)
         fail("请选择 1 至 100 行物料");
       await c.query(
@@ -194,19 +307,38 @@ export async function cargoWrite(
         const r = await line(key, item.version);
         if (r.inbound === null) fail("入库数量待核对");
         const amount = qty(item.amount);
-        if (
+        const issue = item.issue ? uuid(item.issue) : null;
+        if (issue) {
+          const allowed = await c.query(
+            `select 1 from wo_cargo_documents d where d.id=$1 and d.line=$2 and d.kind='issue'
+            and d.voided_at is null and d.happened <= $3::date and d.amount >= $4::numeric + (
+            select coalesce(sum(a.amount),0) from wo_cargo_issue_links k join wo_cargo_allocations a using(shipment,line) where k.document=d.id)`,
+            [issue, key, departed, amount],
+          );
+          if (!allowed.rowCount)
+            fail("出库单不可用，请核对物料、出库日期和未分配数量");
+        } else if (
           !(
             await c.query(
-              "update wo_cargo_lines set version=version+1 where id=$1 and inbound >= $2::numeric + (select coalesce(sum(amount),0) from wo_cargo_allocations where line=$1)",
+              "select 1 from wo_cargo_balance_v3 where id=$1 and available >= $2::numeric",
               [key, amount],
             )
           ).rowCount
         )
           fail("出运数量超出可用入库量");
         await c.query(
+          "update wo_cargo_lines set version=version+1 where id=$1",
+          [key],
+        );
+        await c.query(
           "insert into wo_cargo_allocations(shipment,line,amount) values($1,$2,$3)",
           [id, key, amount],
         );
+        if (issue)
+          await c.query(
+            "insert into wo_cargo_issue_links(shipment,line,document) values($1,$2,$3)",
+            [id, key, issue],
+          );
       }
     } else if (b.action === "eta" || b.action === "arrive") {
       id = uuid(b.id);
@@ -225,7 +357,7 @@ export async function cargoWrite(
       ).rows;
       if (rows.every((r) => r.arrived)) fail("已全部到厂");
       const date = day(b.date);
-      if (date < s.departed) fail("日期不能早于出库日");
+      if (date < s.departed) fail("日期不能早于发运日");
       if (b.action === "eta") {
         for (const r of rows) await order(r.order_id);
         await c.query(
@@ -264,7 +396,12 @@ export async function cargoWrite(
   } catch (e) {
     await c.query("ROLLBACK");
     if ((e as { code?: string }).code === "23505")
-      fail("报关发票号已存在，请勿重复登记", 409);
+      fail(
+        b.action === "ship"
+          ? "报关发票号已存在，请勿重复登记"
+          : "这行物料已登记过此单号，请核对原单",
+        409,
+      );
     throw e;
   } finally {
     c.release();
