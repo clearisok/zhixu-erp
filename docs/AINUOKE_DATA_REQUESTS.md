@@ -4,7 +4,7 @@
 
 **先用一张销售合同串起三张表。** 用 `6086103` 确认合同，用 `6087105` 核对颜色和尺码，用 `6087051` 追踪面辅料从申购到出库的各笔单据。若只想回答“这单料买了多少、入库多少、发出去多少”，优先核对第三张表的明细行和单位。成衣出货、货款申请各有独立报表，另行核对。
 
-**证据范围**　第 2–5 节说明仓库已有的 11 张报表与读取逻辑。第 8–12 节记录 2026-12-21 Chrome 登录现场另查的 **34 张报表**，其中 33 张见到明细，1 张在当前条件下返回空集。查核算看第 9 节，采购与库存看第 10 节，出运与报关看第 11 节，收付款看第 12 节。现场有返回不代表已接入 WeaveOps。未修改 ERP 数据、导出原始业务行、保存登录凭据或启动同步。
+**证据范围**　第 2–5 节说明仓库已有的 11 张报表与读取逻辑。第 8–12 节列出 **33 张补充调研报表**，其中 32 张见到明细，1 张在当前条件下返回空集。2026-12-21 现场另查的 6087038 已由用户确认弃用，仅在文末保留历史记录。跟单与生产看第 9 节，采购与库存看第 10 节，出运与报关看第 11 节，收付款看第 12 节。现场有返回不代表已接入 WeaveOps。未修改 ERP 数据、导出原始业务行、保存登录凭据或启动同步。
 
 ## 1　按工作问题选数据
 
@@ -217,31 +217,28 @@ print(json.dumps(body, ensure_ascii=False, indent=2))
 
 2026-12-21 19:51–20:05（北京时间），沿用 Chrome 中已登录的 `/kaijin/main2.html`、系统 `6080183`。从销售、采购、面料、辅料、出运、资金菜单打开报表，在查询栏使用已有样本，观察页面自己发出的请求与返回。只记结构和计数，不重放请求，不取登录参数，不保存请求头、HAR 或原始响应。初版 Safari 未能现场核查的限制由本轮 Chrome 观察补充。账号权限、默认条件和数据都可能变化。
 
-**如何读下面四张表**　每行一个原清单之外的报表 ID。全部经 `POST /kaijin/report/report/getReportObjAndData`，请求体为 JSON。表中“首开”依次为本页 `rows.length`、外层 `dataCount`，不是已遍历总量。“筛选”列是另一次实际输入的字段、比较方式和返回行数。输入的主条件均为 `conditionList` 中的 `varchar`、`flowName="[内层]"`，系统追加的条件另列，不能省略。32 张做了输入筛选，30 张命中，2 张为零。另 2 张仅验证首开。字段取样本行实际出现的键，保留大小写，列出业务相关部分。空值可能缺键，表头可见不保证每行有值。
+**如何读下面四张表**　每行一个原清单之外的报表 ID。全部经 `POST /kaijin/report/report/getReportObjAndData`，请求体为 JSON。表中“首开”依次为本页 `rows.length`、外层 `dataCount`，不是已遍历总量。“筛选”列是另一次实际输入的字段、比较方式和返回行数。输入的主条件均为 `conditionList` 中的 `varchar`、`flowName="[内层]"`，系统追加的条件另列，不能省略。31 张做了输入筛选，29 张命中，2 张为零。另 2 张仅验证首开。字段取样本行实际出现的键，保留大小写，列出业务相关部分。空值可能缺键，表头可见不保证每行有值。
 
 | 操作 | 现场请求与返回 |
 |---|---|
 | 点菜单打开 | `reportId=R`，`sqlCdtn.entId=R`、`viewId=0`，`isFirstTime=true`、`isIniPage=true`、`reportObj=null`。例如 6086992 的 `conditionList` 为 null，6086984 省略此键。未显式传页码、页长或 `targetId`，不能把首开解释为无业务限制 |
-| 输入后查询 | 与第 3 节示例类似，`reportId=sqlCdtn.targetId=sqlCdtn.entId=R`，`targetType=1`、`currentPage=pageIndex=1`，`isFirstTime=true`、`isIniPage=false`。输入对应 `compareValue`。页长 6087038、6086761、6087034、6087039 为 10，6087047 为 20，6087088 为 30，6086288、6086902、6086993 为 50，其余实测输入查询为 100 |
+| 输入后查询 | 与第 3 节示例类似，`reportId=sqlCdtn.targetId=sqlCdtn.entId=R`，`targetType=1`、`currentPage=pageIndex=1`，`isFirstTime=true`、`isIniPage=false`。输入对应 `compareValue`。页长 6086761、6087034、6087039 为 10，6087047 为 20，6087088 为 30，6086288、6086902、6086993 为 50，其余实测输入查询为 100 |
 | 读结果 | 业务成功以 `reObj.isOk=true` 核对，再解析字符串 `dataList` 取 `rows`。本轮成功首开见外层 `pageIndex/pageSize=0/0`。跟单翻页的内层只有 `rows`，用外层 `dataCount` 对账。不要把 0/0 当作零行，也不要把 HTTP 502 当成业务空集 |
 | 复查关联 | `contains` 可能包含相近编号，先比对完整单号，再核对明细 ID、单位和所属合同。下文跨表计数只比较所述样本，未命中可能在其他页。各表打开时间不同，不能由此计算全库覆盖率 |
 
 编号排重时，出运菜单的“成衣出运登记明细表”实测为原有 `6086979`，未另计。[货款申请数据表编号 6083578](tasks/active/evidence/ainuoke-payment-request-probe/real-first-page-2026-10-15.md#L12)也不计作报表 ID。
 
-## 9　核算分析、跟单与生产
+## 9　跟单与生产
 
 | ID | 模块与报表 | 首开 | 筛选 → 行数 | 实返关键字段 |
 |---|---|---:|---|---|
-| 6087038 | 销售 · 款式核算分析新 | 10/694 | `InsideOrderNo contains` → 1 | `id ExpContractNo InsideOrderNo Customer Brand UserName FSingleName CompanyName status` |
 | 6087047 | 销售 · 跟单进度查询 | 20/19925 | `InsideOrderNo contains` → 20 + 7 | `id xsid xshth xshtrq xsjq InsideOrderNo factory cyname cysl CnName PartName cncolor TotalNum SupplyType DStatus cghth cghtrq gys DeliveryDate cgsl rknum rkcysl InStorageNum price GoodsAmount jhprice jhamount` |
 | 6087087 | 销售 · 销售合同面料信息 | 100/14184 | `billno contains` → 1 | `id billno GoodsDesc InsideOrderNo CategoryName cnname CnComposition MenFu KeZhong Lost PicNum StyleNum Num Price Color_1…Color_8 DStatus` |
 | 6087090 | 销售 · 销售合同辅料信息 | 100/61869 | `InsideOrderNo contains` → 1 | `id billno InsideOrderNo StyleNum cnname CnComposition Lost Num Price Color_1…Color_4 DStatus` |
 | 6086024 | 采购 · 外协加工合同 | 100/102 | `GoodsDesc contains` → 1 | `id BillNo Status ContractDate ContractType SupplierShortName GoodsDesc TotalMoney CurrencyName CompanyName` |
 | 6086987 | 采购 · 外协加工明细表 | 100/1387 | `GoodsNo contains` → 3 | `id billno status ExpContractNo CustomerOrderNo GoodsNo InsideOrderNo CnColor QtyUnit Price Num GoodsAmount ProceType DeliveryDate CurrencyName SupplierShortName TotalMoney` |
 
-**核算关联已复核。** [历史复审](tasks/active/sync-audit-staging-delivery-2026-11-13.md#L13)记录 IT 确认 `hsid` 为结算单 ID。本轮取 6087038 首页 10 个不同的 `ExpContractNo`，均在 6086103 首页 50 行中按 `BillNo` 精确命中。10 组工厂款号一致，销售行的 `hsid` 均与核算行 `id` 一致，销售行自身的 `id` 均与核算行 `id` 不同。再用其中一个工厂款号查两边，各返回 1 行。该样本的销售合同号还能查回 6087087 一行，按工厂款号查 6087090 也有一行，回验 `billno` 相符。
-
-**金额与状态仍待查。** 6087038 表头包含订单量、出运量、应收、加工金额 USD、面辅料采购和付款、外协、运费、毛利、最终毛利、国内与海外收款等。首页 10 行和筛选命中行只见表中 9 个键。筛选时浏览器出现两次相同条件的成功响应和空白消息提示，只按一个样本计。不能把缺列记成零，也未证实审核、重算、撤销、税率、汇率或关账口径。[同步审计](features/AINUOKE_SYNC_AUDIT.md#L93)已有 `hsid` 随时间变化的记录，保留历史引用，继续以销售合同身份归单。
+**合同面辅料核对。** 用一个样本的销售合同号查 6087087 得到 1 行，按工厂款号查 6087090 也得到 1 行，回验 `billno` 与销售合同号相符。
 
 **跟单的行粒度。** 首开 20 行仅涉及 5 个销售合同号，20 行的 `xshth + xsid` 均能对上 6086103 的 `BillNo + id`。另用面料库存样本的工厂款号查 6087047，第 1 页 20 行，点第 2 页见两页码参数同步为 2，返回 7 行。两页总数均为 27，合并有 27 个不同 `id`、1 个 `xsid`，22 行有采购合同号，去重后 8 个。入库及计划金额等字段在部分行才出现。成衣数量 `cysl` 不能按物料行累加。
 
@@ -324,8 +321,13 @@ print(json.dumps(body, ensure_ascii=False, indent=2))
 
 ### 下一次复核优先项
 
-1. 找有金额的已核算样本和未核算对照，核对 6087038 金额权限、核算版本、币种、汇率和含税口径。当前只能确认关联样本。
-2. 在原权限内核对有辅料结存、多余仓非零、退料或质检冻结的样本，分别确认库存、可用量和冲销规则。生产还需逐日完工或工序记录。
-3. 用已有的多项报关、多次收款和部分预付抵扣单据核对分配、核销与冲销。取得独立凭证前，报表只读展示与正式入账、自动关账保持分离。
+1. 在原权限内核对有辅料结存、多余仓非零、退料或质检冻结的样本，分别确认库存、可用量和冲销规则。生产还需逐日完工或工序记录。
+2. 用已有的多项报关、多次收款和部分预付抵扣单据核对分配、核销与冲销。取得独立凭证前，报表只读展示与正式入账、自动关账保持分离。
 
 以上均为调研证据。没有扩大 Bridge 的固定报表目录、改变同步配置、写入 WeaveOps 业务库或批准后续采集。
+
+## 历史记录　6087038 款式核算分析新（已弃用）
+
+2026-12-21 用户确认该表没有在使用。停止将其作为查询、接入或复核对象，不用它判断成本、毛利、结算或关账状态。实际核算来源尚未确认。
+
+当日 Chrome 共核查 34 个新增 ID，扣除本表后保留 33 个。弃用前的[历史复审](tasks/active/sync-audit-staging-delivery-2026-11-13.md#L13)及现场 10 组 `6086103.hsid` 与核算行 `id` 相符的观察只作留档。样本未返回毛利等金额。原始调研说明见提交 `b1561f5523926e981600892bf776d8c15fe1634b` 第 9 节。销售合同自身的 [`hsid` 审计规则](features/AINUOKE_SYNC_AUDIT.md#L93)保持不变。
