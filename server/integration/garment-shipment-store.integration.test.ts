@@ -9,6 +9,7 @@ import { runMigrations } from "../db/migration-runner.js";
 import { synchronizePermissionCatalog } from "../auth/permissions.js";
 import { bootstrapAdmin } from "../auth/bootstrap.js";
 import type { TrustedIdentity } from "../auth/session.js";
+import { SourceError } from "../ainuoke-source/contract.js";
 import type { PermissionKey } from "../../features/permissions/model/permissions.js";
 import { loadExistingBootstrapActor } from "../sales-orders/bootstrap-runner.js";
 import { createAinuokeSalesOrder } from "../sales-orders/service.js";
@@ -198,11 +199,21 @@ test("garment observation ownership, immutable SQL, trusted HTTP, CAS and curren
   });
   await t.test("COMMIT acknowledgement loss can be resolved by the original capture without another snapshot", async () => {
     const context = await prepare(), data = sample(context, 1); clock += 5000;
+    const initial = await count("ainuoke_garment_shipment_snapshots");
     const dropped = { query: pool.query.bind(pool), connect: async () => {
       const client = await pool.connect(), query = client.query.bind(client);
       return { query: async (text: string, values?: unknown[]) => { const result = await query(text, values); if (text === "COMMIT") throw Error("synthetic commit acknowledgement lost"); return result; }, release: () => client.release() } as unknown as PoolClient;
     } } as unknown as Pool;
-    await assert.rejects(() => publishGarmentObservation(dropped, editor.actor, context, data.input, data.scope, clock), /acknowledgement lost/);
+    await assert.rejects(() => publishGarmentObservation(dropped, editor.actor, context, data.input, data.scope, clock), (error: unknown) => {
+      assert.ok(error instanceof SourceError);
+      assert.equal(error.code, "sync_result_unknown");
+      assert.equal(error.failure?.ruleId, "PUBLICATION.COMMIT_ACK");
+      assert.equal(error.failure?.retryable, false);
+      assert.ok(error.cause instanceof Error);
+      assert.equal(error.cause.message, "synthetic commit acknowledgement lost");
+      return true;
+    });
+    assert.equal(await count("ainuoke_garment_shipment_snapshots"), initial + 1);
     const before = await count("ainuoke_garment_shipment_snapshots"), resolved = await publishGarmentObservation(pool, editor.actor, context, data.input, data.scope, clock);
     assert.equal(resolved.alreadyPublished, true); assert.equal(await count("ainuoke_garment_shipment_snapshots"), before);
     assert.equal((await current()).publicationId, resolved.publicationId);

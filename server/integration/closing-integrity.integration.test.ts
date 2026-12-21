@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import pg from 'pg';
 import { resolve } from 'node:path';
 import { closingFixture, closingCode } from './closing-fixture.js';
@@ -18,7 +16,6 @@ import { parseAttributionProposal } from '../sales-orders/normalization-executio
 import type { ClosingAllocationData } from '../closing/contract.js';
 import { readOrderClosingMonthPlan, previewClosingMonthMove, executeClosingMonthMove } from '../closing/month-plan-service.js';
 
-const execFileAsync = promisify(execFile);
 test('current closing: race fences, first completion, inventory and exact nonempty restore', { timeout: 180000 }, async t => {
   const x = await closingFixture(t), { pool, editor } = x;
   const a = await x.order(), b = await x.order(), colorId = a.basis.priceLines.find(row => row.colorName === 'Blue')!.colorId!;
@@ -148,9 +145,7 @@ test('current closing: race fences, first completion, inventory and exact nonemp
     try {
       assert.equal((await restored.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 0);
       const original = await fingerprint(pool);
-      const docker = (args: string[]) => execFileAsync('docker', ['exec', x.postgres.containerName, ...args], { encoding: 'utf8', timeout: 60000, windowsHide: true });
-      await docker(['pg_dump', '-U', 'postgres', '-d', source, '-Fc', '-f', '/tmp/closing-owned-synthetic.dump']);
-      await docker(['pg_restore', '-U', 'postgres', '--exit-on-error', '--no-owner', '-d', target, '/tmp/closing-owned-synthetic.dump']);
+      await x.postgres.restoreCopy(source, target, { noOwner: true });
       assert.deepEqual(await fingerprint(restored), original);
       assert.deepEqual((await runMigrations(restored, resolve('database/migrations'))).applied, []);
       const originalState = await state(retainedPeriod), restoredState = await readClosingPeriodDetail(restored, editor.actor, retainedPeriod, new URLSearchParams({ includeVoided: 'true' }));

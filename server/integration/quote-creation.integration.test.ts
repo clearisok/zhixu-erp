@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { mkdtemp, readdir, readFile, copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -21,7 +19,6 @@ import { startDisposablePostgres } from "./postgres-container.js";
 import { createSyntheticQuoteFixture } from "./quote-fixture.js";
 import { createQuoteRepository } from "../quotes/repository.js";
 import { quoteSnapshotFromBrowser } from "../quotes/model.js";
-const executeFile = promisify(execFile);
 
 test("Two-step creation: real trusted API, durable receipts and populated 0009 upgrade, disposable only", { timeout: 240_000 }, async t => {
   const postgres = await startDisposablePostgres(); const directory = await mkdtemp(join(tmpdir(), "zhixu-creation-upgrade-"));
@@ -49,18 +46,12 @@ test("Two-step creation: real trusted API, durable receipts and populated 0009 u
   for (const name of (await readdir(resolve("database/migrations"))).filter(name => /^00(?:0[1-9]|10)_/u.test(name))) await copyFile(resolve("database/migrations",name),join(throughTen,name));
   await t.test("0010 forward-only upgrade preserves every populated old table and all nine published migration bytes", async () => {
     const before = await snapshot();
-    const dump = `/tmp/synthetic-creation-${randomUUID()}.dump`;
-    const docker = async (arguments_: string[]) => (await executeFile("docker", ["exec", postgres.containerName, ...arguments_], { windowsHide: true, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 })).stdout;
     const databaseName = new URL(pool.options.connectionString!).pathname.slice(1);
-    await docker(["pg_dump", "-U", "postgres", "-d", databaseName, "--format=custom", "--file", dump]);
-    const checksum = (await docker(["sha256sum", dump])).split(" ")[0];
-    assert.match(checksum, /^[a-f0-9]{64}$/u);
     const restoreUrl = await postgres.createDatabase("creation_restore");
     const restored = new pg.Pool({ connectionString: restoreUrl, max: 1 });
     try {
-      assert.ok((await docker(["pg_restore", "--list", dump])).includes("quote_center_quotes"));
-      await docker(["pg_restore", "-U", "postgres", "--exit-on-error", "--dbname", new URL(restoreUrl).pathname.slice(1), dump]);
-      assert.equal((await docker(["sha256sum", dump])).split(" ")[0], checksum);
+      const checksum = await postgres.restoreCopy(databaseName, new URL(restoreUrl).pathname.slice(1), { requiredTable: "quote_center_quotes" });
+      assert.match(checksum, /^[a-f0-9]{64}$/u);
       assert.deepEqual(await snapshot(restored), before, "recoverable pre-upgrade dump preserves all old business/technical rows");
       assert.deepEqual((await runMigrations(restored, throughTen)).applied, ["0010_quote_creation_receipts.sql"]);
       assert.deepEqual(await snapshot(restored), before, "restore then forward migration preserves existing data");

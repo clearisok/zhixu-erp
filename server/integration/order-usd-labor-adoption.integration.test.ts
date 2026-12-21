@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import pg from 'pg';
 import { closingFixture, closingCode } from './closing-fixture.js';
 import { runMigrations } from '../db/migration-runner.js';
@@ -273,9 +271,8 @@ test('Gate8C explicit USD labor adoption preserves independent order, product, b
     };
     try {
       assert.equal((await restored.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n, 0);
-      const before = await digest(pool), docker = (args: string[]) => promisify(execFile)('docker', ['exec', x.postgres.containerName, ...args], { encoding: 'utf8', timeout: 60000, windowsHide: true });
-      await docker(['pg_dump', '-U', 'postgres', '-d', source, '-Fc', '-f', '/tmp/labor-owned-synthetic.dump']);
-      await docker(['pg_restore', '-U', 'postgres', '--exit-on-error', '--no-owner', '-d', targetName, '/tmp/labor-owned-synthetic.dump']);
+      const before = await digest(pool);
+      await x.postgres.restoreCopy(source, targetName, { noOwner: true });
       assert.deepEqual(await digest(restored), before); assert.deepEqual((await runMigrations(restored, resolve('database/migrations'))).applied, []);
       assert.deepEqual(await readLaborAdoptionReceipt(restored, editor.actor, selected.requestId), await readLaborAdoptionReceipt(pool, editor.actor, selected.requestId));
       assert.deepEqual(await state(a.id), (await readOrderCommercialState(restored, a.id)).current);

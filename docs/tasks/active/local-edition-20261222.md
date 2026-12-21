@@ -33,3 +33,12 @@ Codex 转录用户决定。2026-12-22 上海时间约 00:10，用户原话「我
 - [浏览器演练](../../../server/integration/gps-ui.integration.test.mjs)与原多岗位演练通过。1440 和 390 宽度，含撤权、丢包重试、跨单拆分、十列筛选导出、全局搜索和定位。原 51 单分页中断恢复保留。typecheck、lint、Next 构建、Server 构建、源码门禁、发布测试 191 项和 npm test 1083 项通过。随后新增 [3 项来源显示测试](../../../tests/next-gps.test.mjs)也通过。
 - 扩展临时 PostgreSQL 试验发现旧用例没有等待双遍分批完成，模拟超时还包裹了旧版请求结构，导致真实校验器按范围不符拒绝。补齐初始批次，使用现行合成采集器注入报告超时，断言失败代码、保留原始批次和原取数时间。历史发布、恢复与同步审计专项复测 17/17。没有放宽读取器、采集验证或正式队列。
 - 扩大组合首轮 537 项中 532 项通过，初始批次与超时问题完成专项复测。另有报价 0010 升级演练直接执行 Docker 命令，缺 Docker 导致该测试及其依赖的 0011 未通过。下一阶段提供显式独立 PG 16 临时运行方式，重新执行原有备份、还原、升级和全部组合，分开记录容器覆盖。
+
+## 第十一阶段 · 隔离数据库与恢复验证
+
+基线 46aefa64db2c5b290a58c708ed6693575c30f524，同一分支开工干净。保留 Docker 默认路径。独立使用本机 PostgreSQL 16 时，设置 WEAVEOPS_TEST_PG_BIN 为服务端工具绝对目录，客户端分开时另设 WEAVEOPS_TEST_PG_CLIENT_BIN。每个夹具创建新的私有临时目录，只监听 Unix socket，启动后核对集群位置和版本，不接受业务库地址。启动状态不明时保留现场。参见[夹具](../../../server/integration/postgres-container.ts)和[独立实例](../../../server/integration/postgres-socket.ts)。
+
+- [组合入口](../../../scripts/local-edition/check.mjs)使用 `node scripts/local-edition/check.mjs database`。完成 Next 和 Server 构建后，设置 CHROME_PATH 并执行 `node scripts/local-edition/check.mjs browser`。只使用合成夹具，浏览器截图须另行指定 WEAVEOPS_DRILL_EVIDENCE=1。
+- 0010、结算和美元工价三组使用实际 pg_dump 自定义归档和 pg_restore。校验目录、预期表和恢复前后的文件摘要，只接收同夹具新建、未用、空白且不同于源库的目标。恢复后逐行、回执、序列及升级断言均保留。[反例](../../../server/integration/disposable-restore.integration.test.ts)覆盖同库、未知来源或目标、已用库、非空表、其他 schema 与缺表。加严后复测 54/54。
+- 原数据库组合扩为 575 项通过，两个合成 Chrome 演练通过。补查另 45 个文件，发现成衣入库用例按旧接口匹配底层 COMMIT 报错。现在检查对外 sync_result_unknown、PUBLICATION.COMMIT_ACK 与不可直接重试，底层丢失回执的错误、先落一条且原请求回查不重复均须成立。专项复测 17/17。没有改变事务或自动采集策略。
+- 从同一私有来源包再次创建独立交付库，升级前后逐表、序列、附件全量核对通过。只读验证账号校验值，登录会话与本机手工表为空。停库后 PostgreSQL 页校验无异常。未用测试副本替代交付库，未执行生产容器流程，未连接生产写入。
