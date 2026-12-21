@@ -1,5 +1,7 @@
 # 当前工程入口
 
+2026-12-21 · [艾诺科 ERP 数据请求指南](AINUOKE_DATA_REQUESTS.md) 汇总合同、分色、物料、成衣出货和货款申请报表的请求与核对方法。
+
 2026-12-03；Junto阶段A的实际远端main基线 **190e452deae52f264474308458f83a41d5fe2d6e**。仅本地适配候选，未部署，不恢复Worker，不开发v2.1订单隔离。
 
 1. [当前状态](CURRENT_STATE.md)、[接力](AI_HANDOFF.md)、[Junto阶段A任务/准入与工程结果](tasks/active/junto-stage-a-20261203.md)、[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)。
