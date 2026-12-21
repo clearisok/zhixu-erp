@@ -210,3 +210,20 @@ print(json.dumps(body, ensure_ascii=False, indent=2))
 | 独立报表 | [成衣筛选](../tools/ainuoke-bridge/ainuoke_bridge/garment_report_screening.py#L12) · [成衣字段](../server/ainuoke-source/garment-shipment-observations.ts) · [货款筛选](../tools/ainuoke-bridge/ainuoke_bridge/payment_request_contract_probe.py#L23) · [货款字段](../features/ainuoke-payment-requests/model.ts) |
 | 读取和存储 | [订单接口](../server/app.ts#L478) · [目录与物料指针](../database/migrations/0053_ainuoke_catalog_followup.sql) · [货款快照](../database/migrations/0025_ainuoke_payment_snapshots.sql) · [报表审计清单](features/AINUOKE_SYNC_AUDIT.md) |
 | 测试与故障处理 | [请求测试](../tools/ainuoke-bridge/tests/test_contracts.py) · [解析测试](../tools/ainuoke-bridge/tests/test_client.py) · [登录诊断](features/AINUOKE_LOGIN_DIAGNOSTICS.md) |
+
+## 8　现有 11 张报表以外的线索
+
+### 核算分析 6087038　待当前账号复核
+
+[2026-11-13 业务复审](tasks/active/sync-audit-staging-delivery-2026-11-13.md#L13)记录了一项有价值的历史观察。公司 IT 确认销售合同的 `hsid` 表示结算单 ID，有一个样本中它与核算分析表的行 `id` 相同。[同步审计说明](features/AINUOKE_SYNC_AUDIT.md#L93)还记录了同一合同身份保持不变时，`hsid` 可能变化。现有系统保留此字段，但未据此确认实际结算金额。
+
+**当前证据只支持把它列作候选。** 本轮 Chrome 尚未连接，未现场核实该账号是否能看到报表、实际查询条件、字段和行权限。不能直接复制其他报表的筛选方式。另一个在旧记录里出现的 `6083578` 是[货款申请的数据表编号](tasks/active/evidence/ainuoke-payment-request-probe/real-first-page-2026-10-15.md#L12)，不计为新增报表。
+
+| 后续核对 | 需要区分的情况 | 对 WeaveOps 的影响 |
+|---|---|---|
+| 关联关系 | 用已知有结算记录的合同和未结算合同对照，核对销售合同号、结算单 ID 和明细行 ID 是否确实可见 | 若页面只展示业务单号，先按单号人工复核，保留 ID 关系未验证的结论 |
+| 多次核算 | 只查看已有的分批、重算或撤销案例，核对同一合同多行是多个版本还是多笔费用 | 保留历史，避免累计多版金额或覆盖原始订单 |
+| 金额定义 | 确认报表是否提供销售收入、材料成本、加工费、运费、币种、汇率、含税口径及核算日期 | 只有口径、期间、币种和归属一致时才比较报价毛利与核算结果 |
+| 业务状态 | 分清已生成核算单、已审核、已结算与银行实际收付 | 即使关联成立，也不据此自动关账或标记实付 |
+
+后续查找其他报表时，将“菜单可见”“查询返回有效明细”“请求字段和分页已复核”分开记录。优先查看实际库存与退料、生产进度与质检、装箱与报关、应收与收款等业务是否有独立数据来源。这些是调查方向，尚未证明当前系统具备相关报表。
