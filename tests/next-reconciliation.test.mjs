@@ -234,7 +234,24 @@ test("100 dispatched, 60 arrived, 40 pending. ETA is compared to earliest live a
   assert.equal(r.rows[0].risk.rank, 0);
   assert.equal(r.rows[1].risk, undefined);
   assert.equal(r.rows[2].risk.rank, 1);
-  assert.equal(exposure(l).rows[0].risk.rank, 1);
+  for (const [candidate, canSchedule, reason] of [
+    [plan, false, "无排单查看权限"],
+    [undefined, true, "排单读取失败"],
+    [{ ...plan, order: { id: "other" } }, true, "排单读取失败"],
+    [{ ...plan, assignments: [plan.assignments[0]] }, true, "暂无在排窗口"],
+  ]) {
+    const report = exposure(l, candidate, canSchedule);
+    assert.equal(report.start, null);
+    assert.equal(report.planStatus, reason);
+    const { risk, pending } = report.rows[0];
+    assert.equal(risk.rank, 1);
+    assert.equal(risk.reason, reason);
+    assert.equal(risk.received, "60");
+    assert.equal(pending, "40");
+    assert.equal(risk.deadline, null);
+    assert.equal(report.rows[1].risk, undefined);
+    assert.equal(report.rows[2].risk.reason, r.rows[2].risk.reason);
+  }
   assert.deepEqual(plan, before);
   plan.assignments[2].plannedStartDate = "2027-01-10";
   assert.equal(exposure(l, plan).rows[0].risk.rank, 3);

@@ -39,6 +39,7 @@ function coverage(
   batches: Shipment[],
   start: string | null,
   today: string,
+  missingSchedule = "未定上线日",
 ) {
   const deadline = start ? shift(start, -lead(line.name)) : null;
   let logged = BigInt(0),
@@ -114,7 +115,7 @@ function coverage(
         : "尚差 " + decimal(need - total) + line.unit + " 未出运",
     );
   if (logged >= need) return result(4, "到厂记录已覆盖，待验收");
-  if (!start || !deadline) return result(1, "未定上线日");
+  if (!start || !deadline) return result(1, missingSchedule);
   if (eta > start)
     return result(0, "预计晚于上线 " + distance(start, eta) + " 天");
   if (eta > deadline)
@@ -126,11 +127,12 @@ export function readiness(
   orderId: string,
   start: string | null,
   today: string,
+  missingSchedule = "未定上线日",
 ) {
   const all = cargo.lines.filter((l) => l.order_id === orderId);
   const rows = all
     .filter((l) => l.supply !== "厂供")
-    .map((l) => coverage(l, cargo.shipments, start, today))
+    .map((l) => coverage(l, cargo.shipments, start, today, missingSchedule))
     .sort(
       (a, b) =>
         a.rank - b.rank || (a.deadline ?? "").localeCompare(b.deadline ?? ""),

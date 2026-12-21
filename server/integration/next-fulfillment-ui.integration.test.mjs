@@ -221,6 +221,15 @@ test(
             );
             await has("100 / 60 / 40 套");
             await has("无排单查看权限");
+            assert.ok(
+              await evaluate(
+                "[...document.querySelectorAll('details td')].some(td=>td.textContent.includes('无排单查看权限'))",
+              ),
+            );
+            assert.doesNotMatch(
+              await content(),
+              /未定上线日|暂无在排窗口|排单读取失败/,
+            );
             await has("来源是否就绪尚未核实");
             assert.doesNotMatch(await resources(), /production-scheduling/);
             await evaluate(
@@ -277,6 +286,38 @@ test(
           }
         }
       }
+      await login("follow");
+      await navigate("buy");
+      await command("Network.setBlockedURLs", {
+        urls: ["*/production-scheduling/orders/*"],
+      });
+      await expand();
+      await has("排单读取失败");
+      assert.ok(
+        await evaluate(
+          "[...document.querySelectorAll('details td')].some(td=>td.textContent.includes('排单读取失败'))",
+        ),
+      );
+      await has("100 / 60 / 40 套");
+      assert.doesNotMatch(
+        await content(),
+        /无排单查看权限|暂无在排窗口|未定上线日/,
+      );
+      await screen("schedule-error");
+      await command("Network.setBlockedURLs", { urls: [] });
+      await evaluate(
+        "[...document.querySelectorAll('details button')].find(b=>b.textContent.includes('重新核对')).click()",
+      );
+      await has("最早上线");
+      await has("预计晚于上线");
+      await navigate("buy", x.secondary);
+      await expand();
+      await has("暂无在排窗口");
+      assert.doesNotMatch(
+        await content(),
+        /无排单查看权限|排单读取失败|未定上线日/,
+      );
+      await screen("schedule-empty");
       if (process.env.WEAVEOPS_DRILL_TIMING === "1") {
         await measureHandoff(t, x, {
           login,

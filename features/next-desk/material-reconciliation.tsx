@@ -79,12 +79,7 @@ async function loadReport(
     journal,
     unavailable,
     usage: consumption(ledger, quote),
-    risk: exposure(ledger, plan),
-    planStatus: !schedule
-      ? "无排单查看权限"
-      : plan?.order.id !== order.id
-        ? "排单读取失败"
-        : "暂无在排窗口",
+    risk: exposure(ledger, plan, schedule),
   };
 }
 
@@ -120,7 +115,7 @@ function Table({
 }
 
 function Evidence({ report }: { report: Report }) {
-  const { ledger, journal, usage, risk, planStatus, unavailable } = report;
+  const { ledger, journal, usage, risk, unavailable } = report;
   const source = journal.source,
     progress = source?.progress;
   const lines = new Map(ledger.lines.map((l) => [l.id, l]));
@@ -149,9 +144,7 @@ function Evidence({ report }: { report: Report }) {
 
       {risk.rows.length ? (
         <Table
-          title={
-            "手工台账 · " + (risk.start ? "最早上线 " + risk.start : planStatus)
-          }
+          title={"手工台账 · " + risk.planStatus}
           columns={[
             "物料 / 规格",
             "供料",

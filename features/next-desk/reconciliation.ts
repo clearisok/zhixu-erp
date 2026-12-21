@@ -88,15 +88,30 @@ export function consumption(ledger: Ledger, data?: EditableServerQuoteRecord) {
   };
 }
 
-export function exposure(ledger: Ledger, plan?: PlanOrderRead) {
-  const start =
-    plan?.order.id === ledger.orderId
-      ? (plan.assignments
-          .filter((a) => a.status === "planned")
-          .map((a) => a.plannedStartDate)
-          .sort()[0] ?? null)
-      : null;
-  const result = readiness(ledger, ledger.orderId, start, ledger.today);
+export function exposure(
+  ledger: Ledger,
+  plan?: PlanOrderRead,
+  canSchedule = true,
+) {
+  const available = canSchedule && plan?.order.id === ledger.orderId;
+  const planStatus = !canSchedule
+    ? "无排单查看权限"
+    : !available
+      ? "排单读取失败"
+      : "暂无在排窗口";
+  const start = available
+    ? (plan.assignments
+        .filter((a) => a.status === "planned")
+        .map((a) => a.plannedStartDate)
+        .sort()[0] ?? null)
+    : null;
+  const result = readiness(
+    ledger,
+    ledger.orderId,
+    start,
+    ledger.today,
+    planStatus,
+  );
   const cargo = new Map(result.rows.map((r) => [r.line.id, r]));
   const pending = new Map<string, string[]>();
   for (const batch of ledger.shipments) {
@@ -110,6 +125,7 @@ export function exposure(ledger: Ledger, plan?: PlanOrderRead) {
   }
   return {
     start,
+    planStatus: start ? "最早上线 " + start : planStatus,
     rows: ledger.lines.map((line) => ({
       line,
       risk: cargo.get(line.id),
