@@ -4442,6 +4442,11 @@ fieldset:disabled .ws-picker aside > .qc-button {
   height: 15px;
   flex: none;
 }
+.wg-allocation[aria-current="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 9px;
+}
 .wg-allocation {
   padding: 14px 0;
   border-top: 1px solid var(--line);

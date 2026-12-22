@@ -361,6 +361,28 @@ export const gpsFilters = [
   "excluded",
 ] as const;
 export type GpsFilter = (typeof gpsFilters)[number];
+type DocumentHit = {
+  allocationId: string;
+  kind: "invoice" | "dispatch" | "issue";
+  value: string;
+};
+
+// Annotate the authorised page only. A document is not a material row and
+// must not change the existing material counts, offsets or contract index.
+function documentHits(d: GpsItem, parts: string[]) {
+  const hits: DocumentHit[] = [];
+  for (const batch of d.batches) {
+    for (const kind of ["invoice", "dispatch", "issue"] as const) {
+      for (const value of new Set((batch[kind] || "").split(" / "))) {
+        const field = value.normalize("NFKC").toLowerCase();
+        if (parts.some((term) => field.includes(term)))
+          hits.push({ allocationId: batch.id, kind, value });
+      }
+    }
+  }
+  return hits;
+}
+
 export function gpsMaterials(
   s: GpsSnapshot,
   orders: Linked[],
@@ -376,7 +398,7 @@ export function gpsMaterials(
     .split(/\s+/u)
     .filter(Boolean);
   let total = 0;
-  const rows: GpsMaterial[] = [];
+  const rows: (GpsMaterial & { matches?: DocumentHit[] })[] = [];
   const orderIds = new Set<string>();
   for (const o of orders)
     for (const t of o.tracks)
@@ -433,8 +455,11 @@ export function gpsMaterials(
         // Follow-desk search needs every matching contract, even when its
         // first matching material sits beyond the current page.
         if (parts.length) orderIds.add(o.id);
-        if (total++ >= offset && rows.length < limit)
-          rows.push(material(o, t, d, s.day));
+        if (total++ >= offset && rows.length < limit) {
+          const row = material(o, t, d, s.day);
+          const matches = parts.length ? documentHits(d, parts) : [];
+          rows.push(matches.length ? { ...row, matches } : row);
+        }
       }
   return { ...metadata(s), rows, total, offset, limit,orderIds:[...orderIds] };
 }

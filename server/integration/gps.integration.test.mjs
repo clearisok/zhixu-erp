@@ -55,6 +55,19 @@ test(
         .total,
       0,
     );
+    const found = await r("buyer", "/materials?q=INV-2");
+    assert.equal(found.total, 1);
+    assert.equal(found.rows[0].contract, "DEMO-222");
+    assert.deepEqual(found.rows[0].matches, [
+      {
+        kind: "invoice",
+        value: "INV-2",
+        allocationId: only.lines[0].batch.id,
+      },
+    ]);
+    assert.ok(!("batches" in found.rows[0]));
+    assert.ok(!("matches" in m.rows[0]));
+    await r("finance", "/materials?q=INV-2", 403);
     for (const p of [
       "/materials?limit=0",
       "/materials?offset=01",
