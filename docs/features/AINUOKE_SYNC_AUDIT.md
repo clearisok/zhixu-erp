@@ -1,5 +1,11 @@
 # 艾诺科同步审计台账（D194）
 
+## 2026-12-22 · [第十一阶段 C 批](../tasks/active/phase11-search-help-sync-20261222.md) · 未部署
+
+- GET /api/v1/ainuoke-sync-audit 保留 ainuoke.view 与 audit_log.view 双权限。启用独立副本时按 order.view 附带可选 edition.weaveopsAt，再有 style_progress.read 才附带 gpsAt。没有证据的时间显示不可获取。最近成功提交沿用成功表记录的最大 write_completed_at，与筛选结果和快照时间独立。导出格式不变。
+- 有明确 enabled 和暂停依据才展示相应控制配置。无控制记录显示「当前状态无法确认」。控制记录可来自历史副本，不能证明当前有 Worker 运行。零批时显示「当前条件下无记录」和总数，隐藏无效页码。读取失败清掉旧结果、详情和时间，仅重读审计记录。更新、翻页及筛选不调度任务。
+- 隔离用例见 server/integration/next-audit-status-ui.integration.test.mjs 和 ainuoke-sync-audit.integration.test.ts。未更改任何运行环境的同步配置。
+
 ## 2026-11-24 Issue174 v2工程候选（D201，未部署）
 
 用户批准第一/二阶段工程及隔离选择性迁移演练；[v2](Issue174-精简整改决策方案-v2.md)优先于旧全历史转换/长期兼容路线。0061原则仅增加共享正文与每日汇总两表，目录复用0055。业务hash使用带类型/UTF-8排序的版本规范，完整values/业务日期/数量单位/重复行保留；采集manifest保留原页顺序、分页、时间、指纹和行映射，读回仍验证原hash。新鲜度使用实际验证确认的页，旧历史页时间不改。

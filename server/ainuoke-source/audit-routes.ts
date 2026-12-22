@@ -1,4 +1,5 @@
 import type {IncomingMessage,ServerResponse} from 'node:http';
+import type {LocalEdition} from '../cargo/gps-routes.js';
 import type {Pool} from 'pg';
 import type {TrustedIdentity} from '../auth/session.js';
 import {requirePermission} from '../auth/permissions.js';
@@ -6,7 +7,7 @@ import {HttpError} from '../http/errors.js';
 import {querySyncAudit} from './audit-query.js';
 import ExcelJS from 'exceljs';
 
-export async function routeSyncAudit(request:IncomingMessage,response:ServerResponse,deps:{pool:Pool;identityAuthority:{resolve:(request:IncomingMessage)=>Promise<TrustedIdentity|null>}}){
+export async function routeSyncAudit(request:IncomingMessage,response:ServerResponse,deps:{pool:Pool;localCargo?:boolean;localEdition?:LocalEdition;identityAuthority:{resolve:(request:IncomingMessage)=>Promise<TrustedIdentity|null>}}){
  const url=new URL(request.url??'/','http://localhost');
  if(!['/api/v1/ainuoke-sync-audit','/api/v1/ainuoke-sync-audit/export'].includes(url.pathname))return false;
  const actor=await deps.identityAuthority.resolve(request);if(!actor)throw new HttpError(401,'authentication_required','请先登录');
@@ -14,7 +15,18 @@ export async function routeSyncAudit(request:IncomingMessage,response:ServerResp
  if(request.method!=='GET')throw new HttpError(405,'method_not_allowed','审计记录只读');
  const exporting=url.pathname.endsWith('/export'),result=await querySyncAudit(deps.pool,url.searchParams,exporting);
  response.setHeader('Cache-Control','no-store');
- if(!exporting){const body=JSON.stringify(result);response.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(body)});response.end(body);return true;}
+ if(!exporting){
+  // Same permissions as GET cargo. No journal rows, GPS payload or scheduler access.
+  const local = deps.localCargo && deps.localEdition;
+  const edition = local && actor.permissions.includes('order.view') ? {
+   weaveopsAt: local.weaveopsAt,
+   ...(actor.permissions.includes('style_progress.read') ? {gpsAt:local.gps.capturedAt} : {}),
+  } : undefined;
+  const body=JSON.stringify({...result,edition});
+  response.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(body)});
+  response.end(body);
+  return true;
+ }
  const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('同步明细');
  sheet.addRow(['批次ID','同步类型','批次状态','来源','报表ID','原始报表','目标表','销售合同','开始读取','获取完成','提交确认','源端更新时间','获取行数','新增','更新','未变化','失败','重复行','表状态','请求次数','分页数','重试次数','错误码','时间依据']);
  const iso=(v:unknown)=>v?new Date(String(v)).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'不可获取';

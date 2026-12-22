@@ -6,3 +6,9 @@
 
 /* Keep this ledger readable despite legacy global 9px td defaults. */
 .asa-workspace td{font-size:13px;line-height:1.5}.asa-workspace th{font-size:12px;line-height:1.5}
+
+.asa-workspace { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.asa-snapshots { display: flex; flex-wrap: wrap; gap: 8px 26px; }
+.asa-snapshots strong { white-space: nowrap; }
+.asa-pagination { flex-wrap: wrap; }
+.asa-control, .asa-notice { overflow-wrap: anywhere; align-items: center; }

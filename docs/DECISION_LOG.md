@@ -1,5 +1,10 @@
 # 决策日志
 
+### D211 Next 单据定位与同步状态证据
+
+- 2026-12-22 · Active，限 [#203 方案 v1 C 批](tasks/active/phase11-search-help-sync-20261222.md)。物流只在本次授权页附加命中单据，使用分配 ID 在同合同、同物料下定位。页签只使用模块名，Junto 和本机手册独立。审计批次数、控制配置、副本时间、GPS 快照时间和最近成功提交分别取证。空列表或旧副本不能证明当前调度状态，查询不得触发采集。
+- [物流只读投影](../server/cargo/gps-view.ts)、[导航](../components/foundation/app-shell.tsx)、[审计读取](../server/ainuoke-source/audit-routes.ts)、[状态与空页](../features/ainuoke-sync-audit/page.tsx)。原会话和数据权限不变，不修改调度、任务或历史台账。
+
 ### D210 Next 报价试算与经营核算范围
 
 - 2026-12-22 · Active，限 [#203 方案 v1 B 批](tasks/active/phase10-finance-mobile-20261222.md)。全部订单范围不预选核算对象。单笔预估只对应明确选中的物理订单，沿用成交修订和方案，不将默认报价替代成交依据。全公司按归属年的关账与单笔试算独立。

@@ -15,3 +15,8 @@
 
 - Junto 登录页和桌面、手机导航都指向 /manual/web.html。网页版导读只用静态内容，保留 /manual/index.html 全部 46 节图文示例。本机 Next 直接打开原手册，保留原登录文案。
 - 两种构建均以临时 PostgreSQL 和独立 Chrome 在 1440、390 宽度验证。覆盖登录入口、导航、手册页数和切换模块。Junto 页签使用导航常量，带有模拟客户、金额、合同参数的采购协同切换生产排单后仅有模块名和 WeaveOps Next。测试见 server/integration/next-help-ui.integration.test.mjs。
+
+## 11 · 同步记录
+
+- 临时 PostgreSQL 实际写入 0、1、25、26 条合成批次，逐次用审计 GET 检查两种视图、第二页 26–26、筛选至空及清除条件。无记录时保留 0 批次，无 1–0。业务副本时间和 GPS 时间受现有权限限制。核实登录、角色、撤权、读取失败与重新读取。审计筛选不会覆盖全局最近成功提交。
+- 未向任何控制表写入启用或暂停。浏览器仅在隔离测试中替换控制字段和 503 响应。断言此页所有艾诺科请求仅 GET /api/v1/ainuoke-sync-audit。真实环境未读取或更改。见 server/integration/next-audit-status-ui.integration.test.mjs。既有审计和导出隔离回归 11 项通过。
