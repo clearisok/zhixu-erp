@@ -106,12 +106,11 @@ test(
           await visit(path + "&space=buy");
           await has("物料对账");
           await has("单位待核");
-          await select("[aria-label=工作区订单范围]", f.secondary);
-          await has("DEMO-222");
-          await until(
-            "document.querySelector('.wg-panel')?.innerText.includes('含无日期')",
-            "GPS second contract",
+          const framesWithWrongRows = await evaluate(
+            "(" + exerciseContractSwitches.toString() + ")(" +
+              JSON.stringify(f.primary) + "," + JSON.stringify(f.secondary) + ")",
           );
+          assert.equal(framesWithWrongRows, 0, "new heading with previous rows");
           assert.doesNotMatch(
             await evaluate("document.querySelector('.wg-panel').innerText"),
             /拉链|待复核/,
@@ -235,3 +234,80 @@ test(
     );
   },
 );
+
+// Runs in the isolated test browser. Gate a real response without a timer,
+// then let it finish after navigation in the opposite direction.
+async function exerciseContractSwitches(primary, secondary) {
+  const field = () => document.querySelector('[aria-label="工作区订单范围"]');
+  const heading = () => document.querySelector(".v5-context")?.textContent || "";
+  const rows = () =>
+    [...document.querySelectorAll(".wg-panel tbody tr")].map((tr) => tr.textContent);
+  const expected = (id) => (id === primary ? "DEMO-670" : "DEMO-222");
+  const matches = (id, lines) =>
+    id === primary
+      ? lines.length === 2 && lines.some((l) => l.includes("拉链")) &&
+        lines.some((l) => l.includes("单位待核"))
+      : lines.length === 1 && lines[0].includes("卡其布") &&
+        !/拉链|待复核|单位待核/.test(lines[0]);
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => {
+    const id = heading().includes(expected(primary)) ? primary
+      : heading().includes(expected(secondary)) ? secondary : null;
+    const lines = rows();
+    if (lines.length && (!id || !matches(id, lines))) mixed++;
+    resolve();
+  }));
+  let mixed = 0;
+  const waitFor = async (predicate, label) => {
+    const start = performance.now();
+    do {
+      await frame();
+      if (performance.now() - start > 8000) throw Error("Timeout: " + label);
+    } while (!predicate());
+  };
+  const ready = (id) => field()?.value === id &&
+    new URLSearchParams(location.search).get("focus") === id &&
+    heading().includes(expected(id)) && matches(id, rows());
+  const select = (id) => {
+    const input = field();
+    input.value = id;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  await waitFor(() => ready(primary), "initial contract");
+  // Positive control for the guard: old rows must fail under the other heading.
+  if (matches(secondary, rows())) throw Error("stale control accepted");
+  const original = window.fetch;
+  let held = false, release, delivered = false;
+  const gate = new Promise((resolve) => { release = resolve; });
+  window.fetch = async (...args) => {
+    const response = await original(...args);
+    const url = new URL(response.url);
+    if (!held && url.pathname.endsWith("/cargo/gps/materials") &&
+        url.searchParams.get("orderId") === secondary) {
+      held = true;
+      await gate;
+      delivered = true;
+    }
+    return response;
+  };
+  try {
+    select(secondary);
+    await waitFor(() => held && heading().includes("DEMO-222") &&
+      document.querySelector(".wg-panel [role=status]"), "pending second contract");
+    select(primary);
+    await waitFor(() => ready(primary), "return while old response pending");
+    release();
+    await waitFor(() => delivered && ready(primary), "late response ignored");
+    for (let round = 0; round < 20; round++) {
+      for (const target of [secondary, primary]) {
+        select(target);
+        await waitFor(() => ready(target), expected(target));
+      }
+    }
+    select(secondary);
+    await waitFor(() => ready(secondary), "final target");
+    return mixed;
+  } finally {
+    release();
+    window.fetch = original;
+  }
+}
