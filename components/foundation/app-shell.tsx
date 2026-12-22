@@ -11,6 +11,7 @@ import { WeaveOpsBrand } from "./weaveops-brand";
 import { usePermissions } from "@/features/permissions";
 import {followPath,sourceOf,spacePath,stageKeys,stages} from "@/features/next-desk/flow-model";
 import {ShoppingBag} from "lucide-react";
+import { buildInfo } from "@/features/runtime/build-info";
 import {Finder} from "@/features/next-desk/finder";
 import { GlobalSearchPalette } from "@/features/global-search";
 import { useServerSession } from "@/features/server-auth";
@@ -201,6 +202,8 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
     navigateRequest(target);
   };
   const next = freshServer && nextDeskEnabled();
+  const junto = next && buildInfo.buildId === "weaveops-next-junto-v5";
+  const manual = next && <a className="wn-manual" href={junto ? "/manual/web.html" : "/manual/index.html"} target="_blank" rel="noreferrer" aria-label="使用手册"><BookOpen size={18}/><b>使用手册</b></a>;
   const originalNav = [
     ...(next ? [{label:"跟单台",symbol:<LayoutDashboard/>,href:"/workbench",active:pathname==="/workbench"},{label:"款式档案",symbol:<Shirt/>,href:"/styles",active:pathname==="/styles"}] : []),
     { label: "经营工作台", symbol: "⌂", href: "/", active: pathname === "/" },
@@ -227,6 +230,15 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
     }),
     ...originalNav.filter(x=>["/styles","/materials","/transit"].includes(x.href))
   ]:originalNav
+  // Only static navigation labels are safe in a browser tab. Page titles
+  // and URL parameters may contain contract, customer or pricing data.
+  const moduleName = visibleSystemRoutes.find((item) => item.href === pathname)?.label
+    ?? visibleBasicRoutes.find((item) => item.href === pathname)?.label
+    ?? (pathname === "/workbench" ? nav : originalNav).find((item) => item.active)?.label
+    ?? "工作台";
+  useEffect(() => {
+    if (junto) document.title = moduleName + " · WeaveOps Next";
+  }, [junto, moduleName, pathname]);
   const basicMenuItems = <>
     {visibleBasicRoutes.map((item) => <button key={item.href} type="button" role="menuitem" className={pathname === item.href ? "active" : ""} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}>{item.label}</button>)}
   </>;
@@ -264,7 +276,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
           {systemOpen && expandedSidebar && <div className="ops-subnav" role="menu" aria-label="系统设置菜单">{systemMenuItems}</div>}
           <SidebarFloatingMenu id="sidebar-system-menu" open={systemOpen && compactSidebar} anchorRef={systemTriggerRef} label="系统设置菜单" onClose={closeMenus}>{systemMenuItems}</SidebarFloatingMenu>
         </div>}
-        {next&&<a className="wn-manual" href="/manual/index.html" target="_blank" rel="noreferrer" aria-label="使用手册"><BookOpen size={18}/><b>使用手册</b></a>}
+        {manual}
       </nav>
       {!touchNavigation && (serverIdentityMode || localSingleUser
         ? <ServerUserMenu placement="sidebar" name={visibleUserName} detail={visibleUserDetail} initial={userInitial} canLogout={!localSingleUser && serverSession.status === "authenticated"} onLogout={requestLogout} />
@@ -277,7 +289,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
         {next&&touchNavigation&&<Finder nav={nav} go={navigate} mobile/>}
         <div className="ops-topbar-heading">
           {backTarget && <button type="button" className="ops-topbar-back" aria-label={backTarget.label} title={backTarget.label} onClick={() => navigateRequest(backTarget.href)}><span aria-hidden="true">‹</span></button>}
-          <div className="ops-topbar-title"><small>{next?"WeaveOps · 本地版":<>织序 / 业务中心 / {personalActive ? "我的设置" : basicActive ? "基础设置" : systemActive ? "系统设置" : pathname.startsWith("/ainuoke-sync") || pathname.startsWith("/order-center") ? "订单中心" : pathname.startsWith("/closing-center") ? "关账中心" : pathname.startsWith("/production-scheduling") ? "生产排单" : "报价中心"}</>}</small><strong>{title}</strong></div>
+          <div className="ops-topbar-title"><small>{junto?"WeaveOps Next":next?"WeaveOps · 本地版":<>织序 / 业务中心 / {personalActive ? "我的设置" : basicActive ? "基础设置" : systemActive ? "系统设置" : pathname.startsWith("/ainuoke-sync") || pathname.startsWith("/order-center") ? "订单中心" : pathname.startsWith("/closing-center") ? "关账中心" : pathname.startsWith("/production-scheduling") ? "生产排单" : "报价中心"}</>}</small><strong>{title}</strong></div>
         </div>
         <div className="topbar-actions"><div className="ops-page-actions" ref={actionsTargetRef}>{headerActions}</div>{!serverIdentityMode && !localSingleUser && <><button type="button" className="qc-global-search-trigger" aria-label="打开全局搜索" title="全局搜索（Ctrl+K）" onClick={() => setGlobalSearchOpen(true)}><span>⌕</span><b>搜索</b><kbd>Ctrl K</kbd></button><button type="button" className="icon-button" title="通知">♢</button><label className="qc-test-user-switcher" title="切换测试账号"><span>{userInitial}</span><select aria-label="切换测试账号" value={currentUser.id} onChange={(event) => setCurrentUser(event.target.value)}>{permissionState.users.filter((user) => user.status === "active").map((user) => <option key={user.id} value={user.id}>{user.name} · {permissionState.roles.find((role) => role.id === user.roleId)?.name ?? "未分配"}</option>)}</select></label></>}</div>
       </header>
@@ -288,6 +300,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
       <nav className="ops-touch-navigation" aria-label="完整业务导航">
         {!serverSettingsMode&&<section><strong>业务工作区</strong>{nav.map((item) => <button key={item.href} type="button" className={item.active ? "active" : ""} aria-current={item.active ? "page" : undefined} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span aria-hidden="true">{item.symbol}</span><b>{item.label}</b><i aria-hidden="true">›</i></button>)}</section>}
         {showSettingsNavigation && <><section><strong>基础设置</strong>{visibleBasicRoutes.map((item) => <button key={item.href} type="button" className={pathname === item.href ? "active" : ""} aria-current={pathname === item.href ? "page" : undefined} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span aria-hidden="true">{next?<SlidersHorizontal/>:"⚙"}</span><b>{item.label}</b><i aria-hidden="true">›</i></button>)}</section><section><strong>系统设置</strong>{visibleSystemRoutes.map((item) => <button key={item.href} type="button" className={pathname === item.href ? "active" : ""} aria-current={pathname === item.href ? "page" : undefined} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span aria-hidden="true">⋯</span><b>{item.label}</b><i aria-hidden="true">›</i></button>)}</section>{!serverIdentityMode&&<section><strong>我的设置</strong><button type="button" className={personalActive ? "active" : ""} aria-current={personalActive ? "page" : undefined} onClick={() => navigate("/my-settings/ainuoke-account")}><span aria-hidden="true">我</span><b>艾诺科账号</b><i aria-hidden="true">›</i></button></section>}</>}
+        {manual}
       </nav>
       {(serverIdentityMode || localSingleUser) && <ServerUserMenu placement="drawer" name={visibleUserName} detail={visibleUserDetail} initial={userInitial} canLogout={!localSingleUser && serverSession.status === "authenticated"} onLogout={requestLogout} />}
     </Drawer>

@@ -131,6 +131,10 @@
   text-decoration: none;
   padding: 0 12px;
 }
+.ops-touch-navigation .wn-manual {
+  min-height: 44px;
+  color: var(--forest);
+}
 .wn-manual b {
   font-weight: 500;
 }

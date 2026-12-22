@@ -31,6 +31,10 @@ export function AnimatedLoginPage() {
   const [submitting, setSubmitting] = useState(false), [error, setError] = useState("");
   const next = nextDeskEnabled();
   const junto = next && buildInfo.buildId === "weaveops-next-junto-v5";
+  const loginLabel = junto ? "登录 WeaveOps" : "登录织序";
+  useEffect(() => {
+    if (junto) document.title = "登录 · WeaveOps Next";
+  }, [junto]);
   const localMode = browserIdentityMode() === "local-single-user" || quoteAuthority() !== "server";
   useEffect(() => {
     if (session.status === "authenticated" && !localMode) router.replace(safeLoginReturnTo(new URLSearchParams(window.location.search).get("returnTo")));
@@ -81,9 +85,9 @@ export function AnimatedLoginPage() {
               <span className="zx-login-helper">忘记密码？请联系系统管理员</span>
             </div>
             {error && <p className="zx-login-error" ref={errorElement} role="alert" tabIndex={-1}>{error}</p>}
-            <button className="zx-login-submit" aria-label={submitting ? "正在登录" : "登录织序"} type="submit" disabled={submitting}><span>{submitting ? "正在登录…" : "登录织序"}</span><span aria-hidden="true">{submitting ? "· · ·" : "→"}</span></button>
+            <button className="zx-login-submit" aria-label={submitting ? "正在登录" : loginLabel} type="submit" disabled={submitting}><span>{submitting ? "正在登录…" : loginLabel}</span><span aria-hidden="true">{submitting ? "· · ·" : "→"}</span></button>
           </form>}
-        {next&&<a className="wn-guide" target="_blank" rel="noreferrer" href="/manual/index.html">{junto ? "查看本机版操作示例" : "打开图文使用手册"} ↗</a>}
+        {next&&<a className="wn-guide" target="_blank" rel="noreferrer" href={junto ? "/manual/web.html" : "/manual/index.html"}>{junto ? "网页版使用帮助" : "打开图文使用手册"} ↗</a>}
         <p className="zx-login-note"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2" /><path d="M6 8V6a4 4 0 0 1 8 0v2" /></svg>你的工作空间，安心有序。</p>
       </div>
       <footer className="zx-login-footer"><span>织序 · 让协作井然有序</span><span>用心做好每一步</span></footer>

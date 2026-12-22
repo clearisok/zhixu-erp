@@ -10,3 +10,8 @@
 
 - 全局搜索 INV-、INV-2、DEMO-222、拉链。确认多合同分别列出，单票在打开前显示「发票 INV-2 · DEMO-222」。键盘回车定位原分配，查看批次后返回仍定位，关闭后清除详情参数。
 - GPS 模型、HTTP 与 Chrome 隔离用例 10 项通过。多票同物料、共享票号、全角查询、权限撤销与手机查看覆盖。候选界面和 API 证据见 server/integration/gps-model.test.mjs、gps.integration.test.mjs、gps-ui.integration.test.mjs。
+
+## 10 · 帮助和页签
+
+- Junto 登录页和桌面、手机导航都指向 /manual/web.html。网页版导读只用静态内容，保留 /manual/index.html 全部 46 节图文示例。本机 Next 直接打开原手册，保留原登录文案。
+- 两种构建均以临时 PostgreSQL 和独立 Chrome 在 1440、390 宽度验证。覆盖登录入口、导航、手册页数和切换模块。Junto 页签使用导航常量，带有模拟客户、金额、合同参数的采购协同切换生产排单后仅有模块名和 WeaveOps Next。测试见 server/integration/next-help-ui.integration.test.mjs。
