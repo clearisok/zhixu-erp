@@ -189,7 +189,70 @@ test(
               "!!document.querySelector('[aria-label=搜索全部业务]')",
               "global search",
             );
-            await input("[aria-label=搜索全部业务]", "INV-1");
+            const search = (q) => input("[aria-label=搜索全部业务]", q);
+            await search("DEMO-222");
+            await until(
+              "document.querySelector('#wf-results')?.innerText.includes('卡其布')",
+              "contract",
+            );
+            await search("拉链");
+            await until(
+              "document.querySelector('#wf-results')?.innerText.includes('DEMO-670')",
+              "material",
+            );
+            await search("INV-");
+            await until(
+              "document.querySelectorAll('#wf-results [role=option]').length===3",
+              "distinct invoices",
+            );
+            await screen("search-documents");
+            await search("INV-2");
+            await until(
+              "document.querySelector('#wf-hit-0 b')?.innerText==='发票 INV-2 · DEMO-222'",
+              "single invoice",
+            );
+            await command("Input.dispatchKeyEvent", {
+              type: "keyDown",
+              key: "Enter",
+              code: "Enter",
+              windowsVirtualKeyCode: 13,
+              text: "\r",
+            });
+            const target =
+              "document.querySelector('.wg-allocation[aria-current=true] button')";
+            await until(
+              target +
+                "?.innerText.includes('INV-2') && document.activeElement===" +
+                target,
+              "keyboard to allocation",
+            );
+            assert.doesNotMatch(await evaluate("location.search"), /INV/);
+            assert.ok(
+              await evaluate(`(() => {
+                const box = document.querySelector('.wg-allocation[aria-current=true]');
+                const previous = box.previousElementSibling.getBoundingClientRect();
+                return box.getBoundingClientRect().top - previous.bottom >= 8;
+              })()`),
+              "allocation marker clears the history notice",
+            );
+            await screen("search-allocation");
+            await click("INV-2", ".wg-allocation button");
+            await click("返回上一级");
+            await until(
+              target + "?.innerText.includes('INV-2')",
+              "back to matched allocation",
+            );
+            await close();
+            await until(
+              "!location.search.includes('gpsAllocation')",
+              "clear allocation",
+            );
+            await click("全局搜索");
+            await until(
+              "!!document.querySelector('[aria-label=搜索全部业务]')",
+              "reopen",
+            );
+            await search("INV-1");
             await click("拉链", "[role=option]");
             await has("出运分配");
             assert.match(
@@ -226,9 +289,29 @@ test(
           "document.querySelector('.wg-scroll tbody')?.innerText.includes('拉链')",
           "retry loaded rows",
         );
+        await click("", "[aria-label=全局搜索]");
+        await until(
+          "!!document.querySelector('[aria-label=搜索全部业务]')",
+          "mobile search",
+        );
+        await input("[aria-label=搜索全部业务]", "INV-2");
+        await until(
+          "document.querySelector('#wf-hit-0 b')?.innerText==='发票 INV-2 · DEMO-222'",
+          "mobile invoice",
+        );
+        await screen("search-mobile");
         await f.pool.query(
           "DELETE FROM app_role_permissions WHERE role_id='drill-follow' AND permission_key='style_progress.read'",
         );
+        await evaluate("window.dispatchEvent(new Event('focus'))");
+        await has("登录或权限已变更");
+        assert.equal(
+          await evaluate(
+            "document.querySelectorAll('#wf-results [role=option]').length",
+          ),
+          0,
+        );
+        await close();
         await click("拉链", table + " button");
         await has("登录或权限已变更");
         assert.ok(

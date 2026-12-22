@@ -1,0 +1,230 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { withDeskBrowser } from "./next-desk-browser.mjs";
+import { startFulfillment } from "./next-fulfillment-fixture.mjs";
+import { syntheticEdition } from "./gps-fixture.mjs";
+
+// The browser changes only its GET response for status/error scenarios.
+// Nothing writes a control, a source profile or a job, even in this fixture.
+function watchAudit() {
+  const read = window.fetch.bind(window);
+  window.observed = [];
+  window.fetch = async (input, options) => {
+    const url = new URL(input.url ?? input, location.href);
+    if (!url.pathname.includes("ainuoke")) return read(input, options);
+    const method = options?.method ?? input.method ?? "GET";
+    window.observed.push([method, url.pathname]);
+    if (url.pathname !== "/api/v1/ainuoke-sync-audit" || method !== "GET")
+      throw Error("unexpected sync request");
+    if (window.failedRead) return new Response(null, { status: 503 });
+    const res = await read(input, options);
+    if (!res.ok || !window.control) return res;
+    const value = await res.json();
+    value.overview.controls = [
+      {
+        sourceKey: "synthetic",
+        heartbeatAt: null,
+        retryAt: null,
+        ...window.control,
+      },
+    ];
+    return Response.json(value);
+  };
+}
+test(
+  "sync audit separates metadata, empty filters, permissions and pages with GET requests only",
+  { timeout: 120000 },
+  async (t) => {
+    const f = await startFulfillment(t, { withUi: true });
+    const edition = await syntheticEdition(f.pool),
+      origin = await f.serve("enabled", edition);
+    const path = "ainuoke-sync-audit",
+      route = "/system-settings/ainuoke-sync-records";
+    const read = (job, status = 200) =>
+      f.request(job, path, undefined, status, origin);
+    await read("follow", 403);
+    for (const job of ["follow", "finance", "buyer"])
+      await f.pool.query(
+        "INSERT INTO app_role_permissions SELECT $1,unnest($2::text[])",
+        ["drill-" + job, ["ainuoke.view", "audit_log.view"]],
+      );
+    await f.pool.query(
+      "DELETE FROM app_role_permissions WHERE role_id='drill-buyer' AND permission_key='order.view'",
+    );
+    assert.equal((await read("buyer")).edition, undefined);
+    assert.equal((await f.request("follow", path)).edition, undefined);
+    assert.deepEqual((await read("finance")).edition, {
+      weaveopsAt: edition.weaveopsAt,
+    });
+    const empty = await read("follow");
+    assert.deepEqual(empty.edition, {
+      weaveopsAt: edition.weaveopsAt,
+      gpsAt: edition.gps.capturedAt,
+    });
+    assert.equal(empty.total, 0);
+    assert.deepEqual(empty.overview.controls, []);
+    const add = async (count) =>
+      f.pool.query(
+        `WITH batches AS (
+ INSERT INTO ainuoke_sync_audit_batches(id,source_key,sync_type,status,contracts)
+ SELECT gen_random_uuid(),'synthetic','manual','success',ARRAY['DEMO-670'] FROM generate_series(1,$1::integer) RETURNING id
+ ) INSERT INTO ainuoke_sync_audit_tables(batch_id,report_id,source_name,status,write_completed_at)
+ SELECT id,'6087051','验收样表','success','2026-06-04 12:34:00+08' FROM batches`,
+        [count],
+      );
+    await withDeskBrowser(
+      t,
+      { ...f, origin },
+      async ({
+        login,
+        visit,
+        until,
+        has,
+        command,
+        evaluate,
+        screen,
+        errors,
+      }) => {
+        await command("Page.addScriptToEvaluateOnNewDocument", {
+          source: "(" + watchAudit.toString() + ")()",
+        });
+        const click = async (label) => {
+          const button =
+            "[...document.querySelectorAll('.asa-workspace button')].find(b=>!b.disabled && b.textContent===" +
+            JSON.stringify(label) +
+            ")";
+          await until("!!" + button, label);
+          await evaluate(button + ".click()");
+        };
+        const reload = () => click("更新记录");
+        const checkEmpty = async () => {
+          await has("当前条件下无记录");
+          assert.match(
+            await evaluate(
+              "document.querySelector('.asa-pagination').innerText",
+            ),
+            /共\s*0\s*批次/,
+          );
+          assert.doesNotMatch(
+            await evaluate("document.body.innerText"),
+            /1–0|同步已启用|同步已暂停|管理员已停用/,
+          );
+        };
+        await command("Emulation.setDeviceMetricsOverride", {
+          width: 1440,
+          height: 1000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await login("follow");
+        await visit(route);
+        await checkEmpty();
+        await has("当前状态无法确认");
+        assert.match(
+          await evaluate("document.querySelector('.asa-snapshots').innerText"),
+          /08:00:00[\s\S]*10:00:00[\s\S]*不可获取/,
+        );
+        await screen("audit-empty");
+        await command("Emulation.setDeviceMetricsOverride", {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await screen("audit-mobile");
+        await command("Emulation.setDeviceMetricsOverride", {
+          width: 1440,
+          height: 1000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await click("同步批次");
+        await checkEmpty();
+        for (const [n, count] of [
+          [1, 1],
+          [24, 25],
+          [1, 26],
+        ]) {
+          await add(n);
+          await reload();
+          await has("共 " + count + " 批次");
+          await has("1–" + Math.min(count, 25));
+          await has("12:34:00");
+          await has("当前状态无法确认");
+          assert.equal(
+            await evaluate(
+              "document.querySelectorAll('.asa-ledger tbody tr').length",
+            ),
+            Math.min(count, 25),
+          );
+          assert.equal(
+            await evaluate(
+              "document.querySelector('.asa-pagination button:last-child').disabled",
+            ),
+            count <= 25,
+          );
+        }
+        await click("下一页");
+        await has("26–26");
+        await screen("audit-page2");
+        await click("上一页");
+        await has("1–25");
+        const filter = async (value) => {
+          await evaluate(
+            "(()=>{const input=document.querySelector('.asa-filters label:last-of-type input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input," +
+              JSON.stringify(value) +
+              ");input.dispatchEvent(new Event('input',{bubbles:true}))})()",
+          );
+          await click("查询");
+        };
+        await filter("NO-MATCH");
+        await checkEmpty();
+        await has("12:34:00");
+        await filter("");
+        await has("1–25");
+        for (const [control, label] of [
+          [{ enabled: true, pausedReason: "验收暂停" }, "同步已暂停"],
+          [{ enabled: true, pausedReason: null }, "同步已启用"],
+          [{ enabled: false, pausedReason: null }, "管理员已停用"],
+          [{ enabled: true }, "当前状态无法确认"],
+        ]) {
+          await evaluate("window.control=" + JSON.stringify(control));
+          await reload();
+          await has(label);
+        }
+        await evaluate("window.failedRead=true");
+        await reload();
+        await has("HTTP 503");
+        assert.doesNotMatch(
+          await evaluate("document.body.innerText"),
+          /当前条件下无记录|DEMO-670|12:34:00|共 0 批次/,
+        );
+        await screen("audit-error");
+        await evaluate("window.failedRead=false");
+        await click("重新读取记录");
+        await has("1–25");
+        await f.pool.query(
+          "DELETE FROM app_role_permissions WHERE role_id='drill-follow' AND permission_key='audit_log.view'",
+        );
+        await reload();
+        await has("登录或权限已变更");
+        assert.equal(
+          await evaluate(
+            "document.querySelectorAll('.asa-ledger,.asa-snapshots,.asa-control,.asa-pagination').length",
+          ),
+          0,
+        );
+        const calls = await evaluate("window.observed");
+        assert.ok(calls.length >= 12);
+        for (const call of calls)
+          assert.deepEqual(call, ["GET", "/api/v1/ainuoke-sync-audit"]);
+        await visit(route);
+        await has("暂无查看同步审计记录的权限");
+        assert.deepEqual(await evaluate("window.observed"), []);
+        assert.deepEqual(errors, []);
+      },
+    );
+    assert.deepEqual((await read("finance")).overview.controls, []);
+    assert.equal((await read("finance")).total, 26);
+  },
+);

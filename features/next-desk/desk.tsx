@@ -199,12 +199,13 @@ function SessionDesk({ page }: { page: Page }) {
     read = can("style_progress.read") && canOrder;
   const query = useSearchParams();
   const scope = query.get("order") || "";
+  const gpsAllocation = query.get("gpsAllocation") || "";
   const gpsItem = query.get("gpsItem") || "";
   const sourceKey = query.toString();
   const setSource = (gps: boolean) => {
     const params = new URLSearchParams(sourceKey);
     params.set("source", gps ? "gps" : "manual");
-    for (const k of ["gpsItem", "line", "batch"]) params.delete(k);
+    for (const k of ["gpsItem", "gpsAllocation", "line", "batch"]) params.delete(k);
     router.push("/" + page + "?" + params);
   };
   const source = sourceOf(query);
@@ -860,13 +861,15 @@ function SessionDesk({ page }: { page: Page }) {
           ) : showGps && (page === "materials" || page === "transit") ? (
             <GpsPanel
               kind={page}
-              key={scope + page + gpsItem}
+              key={scope + page + gpsItem + ":" + gpsAllocation}
               orderId={scope}
               go={go}
               initialItem={gpsItem}
+              initialAllocation={gpsAllocation}
               clearItem={() => {
                 const remaining = new URLSearchParams(sourceKey);
                 remaining.delete("gpsItem");
+                remaining.delete("gpsAllocation");
                 router.replace("/" + page + "?" + remaining);
               }}
             />

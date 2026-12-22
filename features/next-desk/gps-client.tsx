@@ -25,10 +25,19 @@ export function useGpsQuery<T>(
   path: string | null,
   delay = 0,
   onDenied?: () => void,
+  refreshOnFocus = false,
 ) {
   const [attempt, again] = useState(0);
   const [result, set] = useState<Result<T>>();
   const key = JSON.stringify([path, attempt]);
+  // Do not reuse a previous search after permissions or filters change.
+  if (result && result.key !== key) set(undefined);
+  useEffect(() => {
+    if (!refreshOnFocus || !path) return;
+    const refresh = () => again((n) => n + 1);
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [path, refreshOnFocus]);
   const parentDenied = useContext(Denied);
   const denied = onDenied ?? parentDenied;
   useEffect(() => {
@@ -76,6 +85,8 @@ export function useGpsSearch(active: boolean, text: string, limit = 12) {
       ? "/materials?" + new URLSearchParams({ q, limit: String(limit) })
       : null,
     180,
+    undefined,
+    true,
   );
   return { ...result, pending: enabled && !result.data && !result.error };
 }

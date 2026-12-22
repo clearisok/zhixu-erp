@@ -131,6 +131,10 @@
   text-decoration: none;
   padding: 0 12px;
 }
+.ops-touch-navigation .wn-manual {
+  min-height: 44px;
+  color: var(--forest);
+}
 .wn-manual b {
   font-weight: 500;
 }
@@ -4441,6 +4445,12 @@ fieldset:disabled .ws-picker aside > .qc-button {
   width: 15px;
   height: 15px;
   flex: none;
+}
+.wg-allocation[aria-current="true"] {
+  margin-block: 12px;
+  padding: 14px;
+  border: 1px solid var(--blue);
+  border-radius: 9px;
 }
 .wg-allocation {
   padding: 14px 0;

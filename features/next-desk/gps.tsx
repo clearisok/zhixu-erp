@@ -449,15 +449,26 @@ export function GpsPanel({
   orderId,
   kind,
   initialItem,
+  initialAllocation,
   clearItem,
-}: GpsNav & { kind: GpsKind; initialItem?: string; clearItem?: () => void }) {
+}: GpsNav & {
+  kind: GpsKind;
+  initialItem?: string;
+  initialAllocation?: string;
+  clearItem?: () => void;
+}) {
   const ctx = useGps();
   const [detail, pick] = useState<PickGps | undefined>(() =>
     kind === "materials" &&
     orderId &&
     initialItem &&
     /^[a-f0-9]{32}$/.test(initialItem)
-      ? { type: "item", id: initialItem, orderId }
+      ? {
+          type: "item",
+          id: initialItem,
+          orderId,
+          allocationId: initialAllocation,
+        }
       : undefined,
   );
   if (!ctx) return null;
@@ -516,7 +527,8 @@ export function GpsWorkspace({
   const select = (gps: boolean) => {
     const params = new URLSearchParams(query.toString());
     params.set("source", gps ? "gps" : "manual");
-    for (const k of ["line", "batch", "gpsRisk", "gpsItem"]) params.delete(k);
+    for (const k of ["line", "batch", "gpsRisk", "gpsItem", "gpsAllocation"])
+      params.delete(k);
     go("/workbench?" + params);
   };
   if (!ctx) return children;

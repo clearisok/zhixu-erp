@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Drawer } from "@/components/foundation";
 import type { GpsDetail, GpsShipment } from "../../server/cargo/gps-view";
@@ -17,7 +17,8 @@ import {
 import { GpsPager, GpsPending, GpsTable, useGpsQuery } from "./gps-client";
 
 export type PickGps =
-  | { type: "item" | "plan"; orderId: string; id: string }
+  | { type: "item"; orderId: string; id: string; allocationId?: string }
+  | { type: "plan"; orderId: string; id: string }
   | { type: "shipment"; orderId: string; id: string };
 type Nav = { go: (path: string) => void; pick: (item: PickGps) => void };
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
@@ -50,14 +51,32 @@ function Contract({
   );
 }
 
-function Material({ orderId, id, pick, go }: PickGps & Nav) {
+function Material({
+  orderId,
+  id,
+  allocationId,
+  pick,
+  go,
+}: PickGps & Nav & { allocationId?: string }) {
+  const target = useRef<HTMLButtonElement>(null);
   const request = useGpsQuery<GpsDetail>(
     "/order?orderId=" + encodeURIComponent(orderId),
   );
+  useEffect(() => {
+    if (!allocationId || !request.data) return;
+    const frame = requestAnimationFrame(() => {
+      target.current?.focus({ preventScroll: true });
+      target.current?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [request.data, allocationId]);
   if (!request.data) return <GpsPending {...request} />;
   const { items, order } = request.data,
-    d = items.find((r) => r.id === id);
-  if (!d) return <p role="alert">找不到对应物料，请刷新记录</p>;
+    d = items.find((r) => r.id === id && r.orderId === orderId);
+  if (!d || order.id !== orderId)
+    return <p role="alert">找不到对应物料，请刷新记录</p>;
+  if (allocationId && !d.batches.some((b) => b.id === allocationId))
+    return <p role="alert">找不到匹配的出运分配，请重新搜索</p>;
   const issue = pendingReason(d);
   return (
     <>
@@ -91,8 +110,13 @@ function Material({ orderId, id, pick, go }: PickGps & Nav) {
       {d.undated > 0 && <p>{d.undated} 行已记到厂，未录日期。数量仍需验收。</p>}
       {!d.batches.length && <p>本物料暂无出运分配</p>}
       {d.batches.map((b) => (
-        <div className="wg-allocation" key={b.id}>
+        <div
+          className="wg-allocation"
+          key={b.id}
+          aria-current={b.id === allocationId || undefined}
+        >
           <button
+            ref={b.id === allocationId ? target : undefined}
             className="wn-link"
             onClick={() => pick({ type: "shipment", id: b.group, orderId })}
           >

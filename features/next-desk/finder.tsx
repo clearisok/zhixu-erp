@@ -171,15 +171,23 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
     value,
   );
   const rows = results(book, nav, value);
-  for (const d of gps.data?.rows ?? [])
-    rows.push({
-      kind: "GPS",
-      title: lineTitle(d),
-      detail: [d.contract, d.style, d.supplier].filter(Boolean).join(" · "),
-      path:
-        "/materials?" +
-        new URLSearchParams({ order: d.orderId, gpsItem: d.id }),
-    });
+  const labels = { invoice: "发票", dispatch: "出运单", issue: "出库单" };
+  for (const d of gps.data?.rows ?? []) {
+    for (const hit of d.matches?.length ? d.matches : [null]) {
+      const params = new URLSearchParams({ order: d.orderId, gpsItem: d.id });
+      if (hit) params.set("gpsAllocation", hit.allocationId);
+      rows.push({
+        kind: "GPS",
+        title: hit
+          ? `${labels[hit.kind]} ${hit.value} · ${d.contract}`
+          : lineTitle(d),
+        detail: [hit ? lineTitle(d) : d.contract, d.style, d.supplier]
+          .filter(Boolean)
+          .join(" · "),
+        path: "/materials?" + params,
+      });
+    }
+  }
   useEffect(() => {
     document
       .getElementById("wf-hit-" + index)

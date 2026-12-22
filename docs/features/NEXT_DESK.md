@@ -1,3 +1,11 @@
+# 第十一阶段候选 · 2026-12-22 · 未部署
+
+[方案 v1 C 批及验收](../tasks/active/phase11-search-help-sync-20261222.md) · [D211](../DECISION_LOG.md) · [同步记录](AINUOKE_SYNC_AUDIT.md)
+
+- 全局搜索仍请求分页的 Cargo-GPS 物料接口。当前页有单据命中时返回可选 matches，包含命中类型、显示值和出运分配 ID。同一物料多票分列，按合同区分。物料总数和合同索引不变。原合同、款号、物料搜索保留。
+- 选择单据后以 order、gpsItem、gpsAllocation 打开对应物料，核对合同与物料归属再定位。分配不可用时提示重新搜索。返回上一级重新聚焦，关闭、切单或切换来源清掉定位。查询切换、失权或重新获得窗口焦点时不继续展示旧的 GPS 命中。服务端继续逐次检查 order.view 和 style_progress.read，没有后台权限推送。
+- Junto 构建使用[网页导读](../../public/manual/web.html)和「登录 WeaveOps」。页签只用固定模块名。移动导航与桌面共用手册入口。本机 Next 继续使用[原有 46 节手册](../../public/manual/index.html)。原手册和历史截图未改。
+
 # 第九阶段候选 · 2026-12-22 · 未部署
 
 [方案 v1 A 批及验收步骤](../tasks/active/phase9-contract-source-20261222.md) · [D209](../DECISION_LOG.md)。用户点击的订单以 focus 在跟单台、侧栏和工作区之间传递。仅预览首行不会锁单。切单不带旧 line、batch、gpsItem 或风险筛选。指定合同未读到或不可见时不能替换成首单。

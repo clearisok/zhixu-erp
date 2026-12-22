@@ -212,3 +212,43 @@ test("self-buy follow-up, separate denominators, zero quantities and complete co
   assert.equal(many.total, 3);
   assert.deepEqual(many.orderIds, ["DEMO-670", "DEMO-222"]);
 });
+
+test("document hits keep contracts and allocations separate without expanding material pagination", () => {
+  const sample = gpsSample();
+  const item = sample.orders[1].items[0];
+  const batch = item.batches[0];
+  const id = "a".repeat(32);
+  item.batches.push({
+    ...batch,
+    id,
+    invoice: "INV-1 / OTHER",
+    dispatch: "OUT",
+    issue: "STOCK",
+  });
+  item.shipment += batch.qty;
+  const s = decodeGps(sample);
+  const orders = matchContracts(s, [
+    { id: "a", contract: "DEMO-670", sourceId: "670" },
+    { id: "b", contract: "DEMO-222", sourceId: "222" },
+  ]);
+  const read = (q, offset = 0) => gpsMaterials(s, orders, "all", q, offset, 1);
+  assert.deepEqual(read("ＩＮＶ-１").orderIds, ["a", "b"]);
+  const second = read("ＤＥＭＯ-222 ＩＮＶ");
+  assert.equal(second.total, 1);
+  assert.deepEqual(second.rows[0].matches, [
+    { kind: "invoice", value: "INV-2", allocationId: batch.id },
+    { kind: "invoice", value: "INV-1", allocationId: id },
+  ]);
+  assert.deepEqual(read("inv-1", 1).rows[0].matches, [
+    second.rows[0].matches[1],
+  ]);
+  for (const [q, kind] of [
+    ["OUT", "dispatch"],
+    ["STOCK", "issue"],
+  ])
+    assert.deepEqual(read(q).rows[0].matches, [
+      { kind, value: q, allocationId: id },
+    ]);
+  for (const q of ["卡其布", "DEMO-222"])
+    assert.equal(read(q).rows[0].matches, undefined);
+});

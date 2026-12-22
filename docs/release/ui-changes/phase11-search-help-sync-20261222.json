@@ -1,0 +1,36 @@
+{
+  "baselineSha": "6f3af916acc64470aae0d5f31d28d3f5351c4a4f",
+  "level": "V3",
+  "pages": [
+    "material",
+    "navigation",
+    "login",
+    "ainuoke-sync-records"
+  ],
+  "paths": [
+    "app/next-desk.css",
+    "components/foundation/app-shell.tsx",
+    "features/ainuoke-sync-audit/model.ts",
+    "features/ainuoke-sync-audit/page.tsx",
+    "features/ainuoke-sync-audit/sync-audit.css",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/finder.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/gps.tsx",
+    "features/server-auth/components/animated-login-page.tsx",
+    "public/manual/web.html"
+  ],
+  "visibleDifference": "全局搜索按合同显示命中的发票、出运单或出库单，打开后在原物料明细标出对应分配。Junto 登录和导航进入网页导读，页签用固定模块名，本机手册保留。同步记录区分配置证据、快照时间和成功提交，零批隐藏无效区间，读取失败可单独重新读取。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/phase11-search-help-sync-20261222.md"
+  },
+  "evidence": [
+    "docs/tasks/active/phase11-search-help-sync-20261222.md",
+    "server/integration/gps-ui.integration.test.mjs",
+    "server/integration/gps-model.test.mjs",
+    "server/integration/next-help-ui.integration.test.mjs",
+    "server/integration/next-audit-status-ui.integration.test.mjs"
+  ]
+}
