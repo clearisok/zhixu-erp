@@ -6776,6 +6776,15 @@
       "sha256": "6fa67a98655d1dde8829c5d9fa22b6618696cadb81aba85c62ad8120c05c153b",
       "supersedes": "phase6-fx-scope-decisions-20261221",
       "changeReason": "Record D207 for the standalone local copy and Cargo-GPS scope in #201. No production authority or screenshot changes."
+    },
+    {
+      "id": "junto-next-decisions-20261222",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c09d537042b21dae02451bc140d159da8fa03910",
+      "sha256": "2fe26ff021d924241e3754ea58955739ad4b5f2cb7eb3255a398bbc55119d5b2",
+      "supersedes": "local-edition-decisions-20261222",
+      "changeReason": "Record D208 for the authorized isolated Junto Next origin in #201. Preserve historic deployments, snapshots and capability attestations."
     }
   ],
   "pages": [
