@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
@@ -16,10 +16,24 @@ export async function withDeskBrowser(t, x, exercise) {
       ? await mkdtemp(join(tmpdir(), "next-drill-images-"))
       : null;
   if (output) t.diagnostic("Isolated evidence " + output);
+  // Chrome stores page zoom as log base 1.2. Only seed a fresh, disposable
+  // profile. Never change the desktop user's browser or application data.
+  if (x.nativeZoom) {
+    await mkdir(join(temp, "Default"));
+    await writeFile(
+      join(temp, "Default", "Preferences"),
+      JSON.stringify({
+        partition: {
+          default_zoom_level: { x: Math.log(x.nativeZoom) / Math.log(1.2) },
+        },
+      }),
+    );
+  }
   const browser = spawn(
     process.env.CHROME_PATH ?? "google-chrome",
     [
       "--headless=new",
+      ...(x.nativeZoom ? ["--force-device-scale-factor=1"] : []),
       "--no-default-browser-check",
       "--no-first-run",
       "--disable-background-networking",
