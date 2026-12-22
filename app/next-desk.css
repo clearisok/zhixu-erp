@@ -4309,7 +4309,8 @@ fieldset:disabled .ws-picker aside > .qc-button {
   margin: 14px 0;
 }
 .wg-panel,
-.wg-detail {
+.wg-detail,
+.v5-reconciliation {
   container: logistics / inline-size;
   min-width: 0;
   max-width: 100%;
@@ -4468,38 +4469,38 @@ fieldset:disabled .ws-picker aside > .qc-button {
   color: var(--forest);
 }
 @container logistics (max-width: 660px) {
-  .wn .wg-scroll {
+  .wn :is(.wg-scroll, .v5-report-grid) {
     max-height: none;
     border-bottom: none;
   }
-  .wn .wg-scroll :is(table, tbody) {
+  .wn :is(.wg-scroll, .v5-report-grid) :is(table, tbody) {
     display: block;
   }
-  .wn .wg-scroll thead {
+  .wn :is(.wg-scroll, .v5-report-grid) thead {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .wn .wg-scroll tr {
+  .wn :is(.wg-scroll, .v5-report-grid) tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
     padding: 14px 2px;
     border-bottom: 1px solid var(--line);
   }
-  .wn .wg-scroll td {
+  .wn :is(.wg-scroll, .v5-report-grid) td {
     display: block;
     max-width: 100%;
     border: none;
     padding: 0;
   }
-  .wn .wg-scroll td:first-child,
-  .wn .wg-scroll td:last-child {
+  .wn :is(.wg-scroll, .v5-report-grid) td:first-child,
+  .wn :is(.wg-scroll, .v5-report-grid) td:last-child {
     grid-column: 1/-1;
   }
-  .wn .wg-scroll td::before {
+  .wn :is(.wg-scroll, .v5-report-grid) td::before {
     content: attr(data-label);
     display: block;
     color: var(--muted);
@@ -4533,4 +4534,104 @@ fieldset:disabled .ws-picker aside > .qc-button {
 }
 .wn small.wg-stamp > span {
   overflow-wrap: anywhere;
+}
+
+.v5-nav .v5-step-toggle,
+.v5-risk-summary,
+.v5-risk-docs {
+  display: none;
+}
+@container (max-width: 660px) {
+  .v5[data-space="buy"] .v5-nav {
+    gap: 6px;
+    padding: 6px;
+  }
+  .v5[data-space="buy"] .v5-nav select {
+    flex: 1;
+    width: auto;
+  }
+  .v5-nav .v5-step-toggle {
+    display: flex;
+    color: var(--blue);
+    min-height: 36px;
+    padding-inline: 6px;
+  }
+  .v5-step-toggle[aria-expanded="false"] + nav {
+    display: none;
+  }
+  .v5-step-toggle[aria-expanded="true"] + nav {
+    order: 1;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+  }
+  .v5-step-toggle[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
+  .v5[data-space="buy"] .v5-context {
+    margin-top: 8px;
+    padding: 6px 10px;
+    gap: 5px 10px;
+  }
+  .v5[data-space="buy"] .v5-context .wn-cover {
+    display: none;
+  }
+  .v5[data-space="buy"] > .v5-head {
+    margin: 12px 0;
+  }
+  .v5[data-space="buy"] .v5-proposal {
+    margin-bottom: 8px;
+    padding: 11px 14px;
+  }
+  .v5[data-space="buy"] .wg-row {
+    margin: 0 0 8px;
+    gap: 8px;
+  }
+  .v5[data-space="buy"] .wg-source {
+    margin: 10px 0;
+    gap: 6px;
+  }
+}
+@container logistics (max-width: 660px) {
+  .v5 .v5-report-grid table {
+    white-space: normal;
+  }
+  .v5 .v5-report-grid :is(td,button) {
+    overflow-wrap: anywhere;
+    text-align: left;
+    min-width: 0;
+  }
+  .v5-report-grid .v5-risk-row[data-open="false"] td:not(:first-child),
+  .v5-report-grid .v5-risk-row td:first-child::before,
+  .v5-risk-name {
+    display: none;
+  }
+  .v5-risk-summary {
+    scroll-margin-top: 128px;
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 5px 10px;
+    padding: 4px;
+    line-height: 1.5;
+  }
+  .v5-risk-summary b {
+    font-size: 15px;
+  }
+  .v5-risk-summary span {
+    color: var(--blue);
+  }
+  .v5-risk-summary :is(small,strong) {
+    grid-column: 1/-1;
+  }
+  .v5-risk-summary strong:is([data-rank="0"],[data-rank="1"],[data-rank="2"]) {
+    color: #965311;
+  }
+  .v5-risk-docs {
+    display: grid;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .v5-risk-docs a {
+    padding-block: 8px;
+  }
 }

@@ -4,14 +4,19 @@
   "pages": [
     "quote-list",
     "closing-adjustment",
-    "order-detail"
+    "order-detail",
+    "material",
+    "navigation"
   ],
   "paths": [
     "app/next-desk.css",
     "features/next-desk/commercial.tsx",
-    "features/next-desk/flow-model.ts"
+    "features/next-desk/flow-model.ts",
+    "features/next-desk/material-reconciliation.tsx",
+    "features/next-desk/reconciliation.ts",
+    "features/next-desk/workflow.tsx"
   ],
-  "visibleDifference": "Next 报价标注试算售价来源、方案数量及整单亏损。经营核算在全部范围不预选单笔，明确合同后显示单笔预估，全公司年度区独立。",
+  "visibleDifference": "Next 报价标注试算售价来源、方案数量及整单亏损。经营核算在全部范围不预选单笔，明确合同后显示单笔预估，全公司年度区独立。手机采购收起流程导航，物料对账按行呈现规格、单位和风险，展开核对各阶段数量、单据与排单。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/phase10-finance-mobile-20261222.md"
@@ -19,6 +24,8 @@
   "evidence": [
     "docs/tasks/active/phase10-finance-mobile-20261222.md",
     "server/integration/next-finance-scope-ui.integration.test.mjs",
-    "tests/next-flow.test.mjs"
+    "tests/next-flow.test.mjs",
+    "server/integration/next-mobile-reconciliation-ui.integration.test.mjs",
+    "server/integration/next-fulfillment-ui.integration.test.mjs"
   ]
 }
