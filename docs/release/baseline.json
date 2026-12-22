@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "2308243a2ded0a6b1b3e4f7403a2e97300ef871f",
+  "baselineSha": "6f3af916acc64470aae0d5f31d28d3f5351c4a4f",
   "verifiedAt": "2026-12-22",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -6803,6 +6803,24 @@
       "sha256": "6b9f6bc4d8c868a2bc30118c9334ea80a573b5c3c4c5f89320cf8588596a0e35",
       "supersedes": "next-contract-source-decisions-20261222",
       "changeReason": "Record D210 for #203 batch B. Keep the adopted order revision distinct from the quotation trial and annual closing. Preserve prior evidence."
+    },
+    {
+      "id": "next-search-status-decisions-20261222",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a26bb92159f930a76224cfbd30ae4db51c2e846b",
+      "sha256": "2889958dce6e5ae1cc4604d486b5ad5bcfbd2d2c18d0cbbf48445baeae32f58b",
+      "supersedes": "next-finance-scope-decisions-20261222",
+      "changeReason": "Record D211 for #203 batch C. Keep scoped GPS matches separate from material pagination and distinguish control settings, snapshots and successful writes. Preserve prior evidence."
+    },
+    {
+      "id": "next-audit-status-20261222",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "a26bb92159f930a76224cfbd30ae4db51c2e846b",
+      "sha256": "a477906ad8512ce2165cd9c1941bd1caa2e0f894dc74193691a8ebc350a3682d",
+      "supersedes": "engineering-baseline-20261202-pr178-staging-20261128-issue174-v2-storage-contract-20261125",
+      "changeReason": "Document the #203 C read-only audit status, permission-scoped edition timestamps and empty pages. Preserve historical audit and storage evidence."
     }
   ],
   "pages": [
