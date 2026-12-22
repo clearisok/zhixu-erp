@@ -56,3 +56,13 @@ Codex 转录用户决定，用户原话「部署到junto 域名next.weaveops.top
 - [新建加工报价](../../../server/integration/processing-quote-push-ui.integration.test.mjs)和[导航](../../../server/integration/server-navigation-continuity.integration.test.mjs)检查详情路径、持久 ID、草稿和已最新状态。通过实际菜单进入报价设置，保留单次提交、加工工价和跨用户边界检查。
 - 本机扩展验证发现[合同目录](../../../server/integration/ainuoke-catalog-ui.integration.test.mjs)和[来源删除样例](../../../server/integration/source-deleted-demo-fixture.ts)仍依赖早期单批采集或旧格式。沿用现有合成传输、分批完成检查和双读校验。只检查隔离库中的试验任务，不连接真实来源或恢复自动同步。
 - 最终隔离串行复核使用同一应用构建及一次性 PostgreSQL 16，五组浏览器场景及三组接口和数据用例共 73/73 通过，另测附件上传与异常恢复 3/3 通过。类型、lint、服务端编译及显式 Server 客户端构建通过。最新提交的 GitHub 检查以 [PR 检查页](https://github.com/clearisok/zhixu-erp/pull/202/checks) 为准。
+
+### 艾诺科采集回归
+
+以已核实的 20b7e00af92bd8d844f3b0a0124f81d91a142478 和干净工作树开始。[首轮来源检查](https://github.com/clearisok/zhixu-erp/actions/runs/50954435119) 在目录测试中失败。按 [#193 的采集边界](../../features/AINUOKE_SYNC_RELIABILITY.md) 和现行代码复核。仅调整合成场景和交接记录，保留采集器、数据库约束和工作流。
+
+- [目录发现](../../../server/integration/ainuoke-order-discovery.integration.test.ts) 和预检使用现行分页规则。1,001 行目录在第二页后中断时，保留上次成功水位和失败证据。新采集必须从第一页重读两轮，历史 50 行分页不能作为当前采集证据。
+- [重试](../../../server/integration/ainuoke-sync-resilience.integration.test.ts) 和传输测试先完成合成合同的初始批次，逐批核对共享证据。重试耗尽后，普通请求不能绕过隔离，复核后重放也要保留原失败回执。
+- [停机范围](../../../server/integration/ainuoke-sync-stop.integration.test.ts) 通过合成 SDK 传输区分证书、鉴权故障与报表错误。前者阻止后续调度，后者保留成功数据并隔离受影响的合同。进程内调度测试仅使用一次性 PostgreSQL、合成身份和假传输，不访问实际来源。
+
+在本机一次性 PostgreSQL 16 和合成数据上，目录回归 107 项、审计及传输 24 项、调度与交接等 8 项、就绪检查 10 项均通过。全量预检测试 24 项通过，跳过 1 项 Windows 专用包装脚本。Python 桥接使用 3.12 复查 229 项通过。本机未配 Docker，选择性恢复和 Compose 配置两项以 GitHub Linux 检查为准。上述结果不代表真实来源采集、部署或业务签收。
