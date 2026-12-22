@@ -1,9 +1,7 @@
 # 第十阶段 · #203 方案 v1 B 批
 
-2026-12-22 · fix/phase10-finance-mobile-layout · main 2308243a2ded0a6b1b3e4f7403a2e97300ef871f · [上次恢复点](tasks/completed/2026-12-22-before-phase10/AI_HANDOFF.md) · [授权与验收](tasks/active/phase10-finance-mobile-20261222.md)
+2026-12-22 · fix/phase10-finance-mobile-layout · main 2308243a2ded0a6b1b3e4f7403a2e97300ef871f · [上次恢复点](tasks/completed/2026-12-22-before-phase10/AI_HANDOFF.md) · [用户批准与验收](tasks/active/phase10-finance-mobile-20261222.md)
 
-05、07 完成试算来源、亏损提示与明确选单。类型、8 项流程测试及隔离浏览器报价和财务桌面、手机宽度回归通过。下一步处理 06 手机对账和 08 订单中心布局。未部署或启用自动同步。远端交付以 [#203](https://github.com/clearisok/zhixu-erp/issues/203) 核验记录为准。
+**工程验收通过。** 报价试算及单笔核算 fe27e390，手机对账 3e686317，订单筛选与跨范围回归 b1f27c41，D210 证据及干净构建 ce76f5d4792185ec2b1ebb84d09538734557208e。类型、静态检查、构建、1097 项默认测试、191 项发布回归、9 个 UI 文件的发布基线、55 项隔离联合检查通过。实体手机、读屏与实际业务岗位签收待确认。
 
-05、07 检查点 fe27e390 已核实送达。06 完成手机对账，采购与跟单合成样例、触控、回车、无障碍树及原权限测试通过。下一步完成 08 和联合验收。
-
-06 检查点 3e686317 已核实送达。08 的 21 组布局、键盘焦点、分页与搜索通过。单笔核算已补齐不同币种、缺失字段、修订和数量的隔离验证。下一步按已提交的 D210 追加证据，复核干净候选与完整回归。
+**交付。** 功能候选已通过专用 SSH 核实送达。最终文档提交、草稿 PR 与检查结果见 [#203](https://github.com/clearisok/zhixu-erp/issues/203)。[当前状态](CURRENT_STATE.md) 分开记录主分支、候选与线上应用。未合并、未部署、未恢复自动同步，C 批未实施。

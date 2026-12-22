@@ -25,3 +25,24 @@
 用 51 个合成订单从明细列表切换排序，检查已用条件数。缩窄时焦点从已隐藏的排序方向移到筛选入口。打开弹层后拉宽窗口，初测发现原触发按钮在焦点恢复前隐藏，已修正并加入回归。再次打开保留排序。翻页到第 51 条，搜索 FX-670 后回到第 1 条，保留方向并核对表格容器宽度。
 
 另以只读响应变体核对单笔核算。数量不齐、成交价缺失、外币、不同修订但同一方案 ID、报价版本不符时均不能显示原单合计。没有写入或回填报价历史。
+
+## 工程核验与边界
+
+2026-12-22。订单布局与核算边界提交 `b1f27c4132fbfced59944294bac595f5254ec7ce`，D210 证据与干净构建候选 `ce76f5d4792185ec2b1ebb84d09538734557208e`。交付收尾仅更新文档。
+
+| 验证 | 结果 |
+| --- | --- |
+| `npm run typecheck`、`npm run lint` | 通过 |
+| 默认环境 `npm test` | 1097/1097，无跳过 |
+| `npm run check:release-baseline -- --base-sha 2308243a2ded0a6b1b3e4f7403a2e97300ef871f` | 通过，9 个 UI 文件，保留原有证据 |
+| 默认环境 `npm run test:release-baseline` | 191/191，无跳过 |
+| `/bin/sh ops/junto-next/build.sh` | 干净工作树，客户端与服务端通过 |
+| Next 与 Cargo-GPS 联合检查 | 55/55，无跳过。覆盖报价核算、手机对账、工具栏、A 批切单、来源、分页、保存定位、越权拒绝 |
+
+联合检查使用本机隔离 PostgreSQL、合成样例及独立 Chrome 配置，客户端采用 Junto 构建。以下命令使用 zsh 或 bash 展开测试集合。
+
+```sh
+WEAVEOPS_DRILL_TIMING=1 node --import tsx --test --test-concurrency=1 tests/next-*.test.mjs server/integration/{next-finance-scope-ui,next-mobile-reconciliation-ui,next-order-toolbar-ui,next-contract-scope-ui,next-fulfillment,next-prelaunch,next-fulfillment-ui,gps-ui,gps}.integration.test.mjs server/integration/gps-model.test.mjs
+```
+
+验收报告与 20 张截图、校验清单独立留在本机。核对 21 组布局结果，报告在 1440 和 390 宽度可打开、放大原图并关闭。没有向仓库提交本机文件或业务数据。浏览器模拟视口与等效缩放不代替实体手机、实际读屏或岗位签收。未更改 SQL、接口、业务记录、站点配置或同步状态。无需数据库回退。如需撤回本批，仅撤回应用代码，保留成交、单据、业务备份及历史证据。
