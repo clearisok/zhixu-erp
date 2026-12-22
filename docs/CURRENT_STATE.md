@@ -1,6 +1,8 @@
-# 第十三阶段 · Junto Next 已上线试用
+# 第十四阶段 · Junto Next 上线后走查
 
-2026-12-22 · 发布基线及实际应用 **bcf9ae2bf93a687bf4f8dfd49ea255994eb2c076** · [访问新版](https://next.weaveops.top/) · [升级与联合核验](tasks/active/phase13-junto-next-release-20261222.md) · [升级前状态](tasks/completed/2026-12-22-before-phase13/CURRENT_STATE.md)
+2026-12-22 · main **6dd3deb22b49dcd79d9c2014afe52411f10ba27b** · 实际应用 **bcf9ae2bf93a687bf4f8dfd49ea255994eb2c076** · [访问新版](https://next.weaveops.top/) · [升级与联合核验](tasks/active/phase13-junto-next-release-20261222.md) · [升级前状态](tasks/completed/2026-12-22-before-phase13/CURRENT_STATE.md)
+
+**现场调研。** [#210 实际流程与证据](tasks/active/phase14-live-workflow-review-20261222.md) · [上次状态](tasks/completed/2026-12-22-before-phase14/CURRENT_STATE.md)。本轮只读核对合同范围、物流和本站登记口径，未改应用、业务数据或调度。
 
 **版本。** 北京时间 17:01，Junto 独立 Next 应用从 9878ac13 升至 bcf9ae2b。[A 批](https://github.com/clearisok/zhixu-erp/pull/205)合同与采购、[B 批](https://github.com/clearisok/zhixu-erp/pull/206)毛利与布局、[C 批](https://github.com/clearisok/zhixu-erp/pull/207)物流与同步展示均已上线。原站、Cargo-GPS 和 Mac 本机版保持独立。原站及 Next 的业务写入、角色与口令须分别管理。
 
