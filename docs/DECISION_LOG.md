@@ -1,5 +1,10 @@
 # 决策日志
 
+### D210 Next 报价试算与经营核算范围
+
+- 2026-12-22 · Active，限 [#203 方案 v1 B 批](tasks/active/phase10-finance-mobile-20261222.md)。全部订单范围不预选核算对象。单笔预估只对应明确选中的物理订单，沿用成交修订和方案，不将默认报价替代成交依据。全公司按归属年的关账与单笔试算独立。
+- [报价与核算](../features/next-desk/commercial.tsx)、[试算价格来源](../features/next-desk/flow-model.ts)、[跨单与权限验收](../server/integration/next-finance-scope-ui.integration.test.mjs)。报价试算按方案数量和原精度计算，确认价为零仍有效，临时价格和额外费用不入账。未改变成交、调价、权限或正式关账规则。线上仍沿用 D208。
+
 ### D209 Next 显式合同、风险来源与独立分批
 
 - 2026-12-22 · Active，限 [#203 方案 v1 A 批](tasks/active/phase9-contract-source-20261222.md)。明确选单用物理订单 ID。自动预览不锁定首行，指定但不可见的合同不得改用另一笔。显式来源独立于合同，提醒保留各自日期、分母与去向，本站数据不写回 Cargo-GPS。

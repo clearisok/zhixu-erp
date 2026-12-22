@@ -138,6 +138,47 @@ test(
             0,
           );
         }
+        // Vary one field of the read response only. Real grants and data stay unchanged.
+        for (const [change, message] of [
+          ["quantity", "数量、价格或成本未核齐"],
+          ["missing", "数量、价格或成本未核齐"],
+          ["foreign", "USD · 未折算"],
+          ["revision", "没有适用的成衣销售成本"],
+          ["stale", "与采用时的快照版本不同"],
+        ]) {
+          const hook = await command("Page.addScriptToEvaluateOnNewDocument", {
+            source: `{
+              const request = window.fetch.bind(window);
+              window.fetch = async (...args) => {
+                const response = await request(...args);
+                if (!new URL(response.url).pathname.endsWith("/commercial-versions") || !response.ok) return response;
+                const state = await response.json();
+                const deal = state.current;
+                const line = deal.lines?.[0] || deal;
+                switch (${JSON.stringify(change)}) {
+                  case "quantity": line.quantity="99"; break;
+                  case "missing": line.sale.value.price=null; break;
+                  case "foreign": line.sale.value.currency="USD"; break;
+                  case "revision": deal.revisionId="other-revision-same-plan"; break;
+                  case "stale": deal.quoteVersion++; break;
+                }
+                return Response.json(state);
+              };
+            }`,
+          });
+          try {
+            await visit(money + "&focus=" + f.primary);
+            await has(message);
+            assert.doesNotMatch(
+              await evaluate(
+                "document.querySelector('.v5-split article').innerText",
+              ),
+              /¥2,900|¥3,004|¥104\.20/,
+            );
+          } finally {
+            await command("Page.removeScriptToEvaluateOnNewDocument", hook);
+          }
+        }
         assert.deepEqual(await history(), versions);
         assert.deepEqual((await snapshot()).current, before.current);
         // This role exists only in the disposable database. Reuse its existing session.

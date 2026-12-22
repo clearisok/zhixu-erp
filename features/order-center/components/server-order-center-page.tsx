@@ -344,12 +344,23 @@ export function ServerOrderCenterPage() {
   const pending = loading || loadedScope !== scopeKey;
   const status = pending ? "加载中" : listError ? "加载失败" : null;
   const range = page.total === 0 ? "0" : `${page.offset + 1}–${Math.min(page.offset + items.length, page.total)}`;
+  const activeFilterCount = [
+    query.includeHistorical, query.lifecycleState, query.creationSource,
+    query.sortBy !== initialServerOrderCenterQuery.sortBy,
+    query.sortDirection !== initialServerOrderCenterQuery.sortDirection,
+  ].filter(Boolean).length;
   const pagination = status ?? `${range} / ${page.total}`;
   return (
     <OrderCenterFrame count={status ?? `${page.total} 条${query.includeHistorical?'（含历史记录）':''}`} actions={<>{!nextDeskEnabled()&&<Button className="oc-catalog-toggle" variant="secondary" onClick={()=>setCatalogOpen(value=>!value)}>{catalogOpen?"当前跟进":"全部合同 / 历史查阅"}</Button>}<ProcessingBatchDialog key={serverSession.user.id} mode="import" /></>}>
       {catalogOpen?<ServerSourceCatalog key={serverSession.user.id} canManage={serverSession.hasPermission("ainuoke.bind")} onChanged={()=>void loadList()}/>:<>
       {nextDeskEnabled()&&<SwitchView label="履约看板" board={board} set={setBoard}><Button variant="secondary" onClick={()=>void loadList()}>刷新</Button></SwitchView>}
       <form
+        onBlurCapture={(event) => {
+          // A sidebar or zoom change can hide the focused inline control.
+          if (!event.relatedTarget && event.target.closest(".qc-toolbar-desktop-more") && !event.target.getClientRects().length) {
+            event.currentTarget.querySelector<HTMLButtonElement>(".qc-toolbar-more-filters")?.focus({ preventScroll: true });
+          }
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           updateQuery("search", normalizeServerOrderSearch(searchInput));
@@ -357,6 +368,7 @@ export function ServerOrderCenterPage() {
       >
         <Toolbar
           className="oc-order-toolbar oc-server-order-toolbar"
+          activeFilterCount={activeFilterCount}
           search={<SearchField value={searchInput} onChange={setSearchInput} label="搜索正式订单" placeholder="订单号、BillNo、工厂款号、款号、客户或品牌" />}
           filters={<Button type="submit" variant="secondary">查询</Button>}
           moreFilters={(

@@ -83,9 +83,23 @@
 .oc-server-source-bar > span { display: inline-flex; align-items: center; gap: 7px; color: #245b48; font-size: 11px; font-weight: 750; }
 .oc-server-source-bar > span i { width: 7px; height: 7px; border-radius: 50%; background: #288b69; box-shadow: 0 0 0 3px #dff1e9; }
 .oc-server-source-bar > small { flex: 1; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.oc-server-order-toolbar .qc-toolbar-desktop-more { min-width: 0; }
-.oc-server-order-toolbar .qc-toolbar-desktop-more .qc-form-item { min-width: 112px; }
-.oc-server-order-toolbar .qc-toolbar-desktop-more select { min-width: 112px; max-width: 142px; }
+/* The query owns the space left after reserving the live result count. */
+.oc-server-order-toolbar .qc-toolbar-query { container: order-filters / inline-size; }
+.oc-server-order-toolbar .qc-toolbar-summary { flex: none; min-width: 6ch; text-align: end; }
+.oc-server-order-toolbar .qc-toolbar-desktop-more { flex: none; }
+.oc-server-order-toolbar .qc-toolbar-desktop-more .qc-form-item { width: 124px; min-width: 0; }
+.oc-server-order-toolbar .qc-toolbar-desktop-more select { width: 100%; min-width: 0; }
+.oc-server-order-toolbar .qc-toolbar-more-filters { flex: none; white-space: nowrap; }
+/* 5 fields + gaps, 220px search, submit and spacing. Keep the opener through focus restoration. */
+@container order-filters (max-width: 975px) {
+  .oc-server-order-toolbar .qc-toolbar-desktop-more { display: none; }
+  .oc-server-order-toolbar .qc-toolbar-more-filters { display: inline-flex; }
+}
+.oc-server-order-toolbar .qc-toolbar-query:has(.qc-toolbar-more-filters:is(:focus, [aria-expanded="true"])) .qc-toolbar-desktop-more { display: none; }
+.oc-server-order-toolbar .qc-toolbar-more-filters:is(:focus, [aria-expanded="true"]) { display: inline-flex; }
+@media (min-width: 768px) {
+  .oc-server-order-toolbar .qc-search-field { min-width: 220px; }
+}
 .oc-server-order-table .qc-data-table td { height: 68px; padding-block: 9px; }
 .oc-server-order-table .qc-data-table tbody tr { cursor: pointer; }
 .oc-server-order-table .qc-data-table :is(th, td).is-sticky-left { background: #fff; }
