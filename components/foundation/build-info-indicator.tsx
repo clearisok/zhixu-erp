@@ -18,7 +18,7 @@ export function BuildInfoIndicator() {
   }, []);
 
   if (path === "/login") return null;
-  const environmentLabel = nextDeskEnabled() ? "LOCAL" : buildInfo.environment === "development" ? "DEV" : "PROD";
+  const environmentLabel = nextDeskEnabled() ? (buildInfo.buildId === "weaveops-next-junto-v5" ? "NEXT" : "LOCAL") : buildInfo.environment === "development" ? "DEV" : "PROD";
   return <output
     className="zhixu-build-indicator"
     aria-label={`当前运行版本：${environmentLabel}，提交 ${buildInfo.gitCommit}，构建 ${buildInfo.buildId}`}

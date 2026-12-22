@@ -19,6 +19,7 @@ test("a restored verifier is bound to its own local copy, including after cookie
   const generic = { secureCookies: false, sessionTtlSeconds: 3600 };
   const scopes = [
     generic,
+    { ...generic, cookieScope: "junto-next", secureCookies: true },
     ...["edition", "trial1", "trial2"].map((cookieScope) => ({
       ...generic,
       cookieScope,

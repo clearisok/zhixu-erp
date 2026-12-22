@@ -15,6 +15,12 @@ import { createGarmentShipmentReader } from "../ainuoke-source/garment-shipment-
 import { sendError, requestId } from "../http/responses.js";
 import { loadGpsSnapshot } from "../cargo/gps-source.js";
 import { verifyGpsPhases } from "../cargo/gps-view.js";
+import {
+  assertJuntoBuild,
+  juntoHost,
+  juntoOrigin,
+  juntoRequest,
+} from "./junto.js";
 import { localObjects } from "./storage.js";
 
 async function privateDirectory(dir: string) {
@@ -28,19 +34,33 @@ async function privateDirectory(dir: string) {
     throw Error("expected_private_directory");
 }
 
-async function start(folder: string, port: number) {
+async function start(folder: string, port: number, hosted: boolean) {
   if (!folder || !Number.isInteger(port) || port < 1024 || port > 65535)
     throw Error("invalid_local_target");
   const root = resolve(folder);
   const scope = basename(root);
-  if (!/^(?:edition|trial[1-9]\d{0,2})$/u.test(scope))
+  if (
+    hosted
+      ? root !== "/state/next" || port !== 3000
+      : !/^(?:edition|trial[1-9]\d{0,2})$/u.test(scope)
+  )
     throw Error("invalid_local_scope");
-  for (const dir of ["", "data", "objects", "socket"])
+  for (const dir of hosted
+    ? ["", "objects"]
+    : ["", "data", "objects", "socket"])
     await privateDirectory(join(root, dir));
   const marker = JSON.parse(await readFile(join(root, "ready.json"), "utf8"));
-  const host = "127.0.0.1:" + port;
+  if (hosted) {
+    if (marker.target !== juntoHost) throw Error("wrong_junto_target");
+    assertJuntoBuild(
+      JSON.parse(await readFile("dist/client/build-info.json", "utf8")),
+      process.env.WEAVEOPS_REVISION ?? "",
+    );
+  } else if (marker.target !== undefined) throw Error("wrong_local_target");
+  const host = hosted ? juntoHost : "127.0.0.1:" + port;
+  const origin = hosted ? juntoOrigin : "http://" + host;
   const pool = new pg.Pool({
-    host: join(root, "socket"),
+    host: hosted ? "/run/next-pg" : join(root, "socket"),
     port: 5432,
     user: "quote_trial",
     database: "weaveops",
@@ -87,9 +107,12 @@ async function start(folder: string, port: number) {
     );
     const material = { sourceKey, maxAgeMs: 600_000 };
     const security = {
-      secureCookies: false,
+      secureCookies: hosted,
       sessionTtlSeconds: 43_200,
-      cookieScope: scope as "edition" | `trial${number}`,
+      cookieScope: (hosted ? "junto-next" : scope) as
+        | "junto-next"
+        | "edition"
+        | `trial${number}`,
     };
     const identityAuthority = createIdentityAuthority(
       pool,
@@ -118,7 +141,7 @@ async function start(folder: string, port: number) {
         gps: verifyGpsPhases(await loadGpsSnapshot(root, marker.gps)),
         weaveopsAt: marker.when,
       },
-      allowedOrigins: ["http://" + host],
+      allowedOrigins: [origin],
       attachmentStorage: storage,
       staticDirectory: resolve("dist/client"),
       orderCommandMode: "enabled",
@@ -139,9 +162,24 @@ async function start(folder: string, port: number) {
       }),
     });
     const server = createServer((req, res) => {
-      if (
+      if (hosted) {
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        res.setHeader("Strict-Transport-Security", "max-age=86400");
+        res.setHeader("Cache-Control", "private, no-store");
+        const action = juntoRequest(req.headers, req.method, req.url);
+        if (action !== "allow") {
+          if (action === "reject") res.writeHead(403);
+          else
+            res.writeHead(action === "https" ? 308 : 302, {
+              Location:
+                action === "https" ? juntoOrigin + req.url : "/workbench",
+            });
+          res.end();
+          return;
+        }
+      } else if (
         req.headers.host !== host ||
-        (req.headers.origin && req.headers.origin !== "http://" + host)
+        (req.headers.origin && req.headers.origin !== origin)
       ) {
         res.writeHead(403);
         res.end();
@@ -153,7 +191,7 @@ async function start(folder: string, port: number) {
         "Content-Security-Policy",
         "connect-src 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' blob: data:;",
       );
-      const path = URL.parse(req.url ?? "/", "http://" + host)?.pathname;
+      const path = URL.parse(req.url ?? "/", origin)?.pathname;
       if (!path) {
         res.writeHead(400);
         res.end();
@@ -164,7 +202,7 @@ async function start(folder: string, port: number) {
           "Cache-Control": "no-store",
           "Content-Type": "text/plain",
         });
-        res.end("weaveops-local-" + instance.id);
+        res.end(hosted ? "ready" : "weaveops-local-" + instance.id);
         return;
       }
       if (
@@ -176,7 +214,9 @@ async function start(folder: string, port: number) {
           res,
           409,
           "offline_snapshot",
-          "本机使用独立数据副本，不会向来源系统发起同步。",
+          hosted
+            ? "本站使用独立数据副本，不会向来源系统发起同步。"
+            : "本机使用独立数据副本，不会向来源系统发起同步。",
           requestId(),
         );
         return;
@@ -185,9 +225,9 @@ async function start(folder: string, port: number) {
     });
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(port, "127.0.0.1", resolve);
+      server.listen(port, hosted ? "0.0.0.0" : "127.0.0.1", resolve);
     });
-    console.log("Local edition ready");
+    console.log(hosted ? "Junto Next ready" : "Local edition ready");
     let closing = false;
     const shutdown = () => {
       if (closing) return;
@@ -205,9 +245,14 @@ async function start(folder: string, port: number) {
 }
 
 process.umask(0o077);
-start(process.argv[2], Number(process.argv[3])).catch((e) => {
+const junto = process.argv.length === 3 && process.argv[2] === "--junto-next";
+start(
+  junto ? "/state/next" : process.argv[2],
+  junto ? 3000 : Number(process.argv[3]),
+  junto,
+).catch((e) => {
   console.error(
-    "Local edition could not start",
+    junto ? "Junto Next could not start" : "Local edition could not start",
     e?.code ??
       (e instanceof Error && /^[a-z_]+$/u.test(e.message)
         ? e.message

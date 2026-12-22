@@ -1,4 +1,5 @@
 "use client";
+import { buildInfo } from "../runtime/build-info";
 import {
   useEffect,
   useEffectEvent,
@@ -299,7 +300,10 @@ function SessionDesk({ page }: { page: Page }) {
     <div className="wn-tools">
       {book?.edition && (
         <small className="wg-edition" title="独立副本，未连接自动同步">
-          本机版 · {stamp(book.edition.weaveopsAt)}
+          {buildInfo.buildId === "weaveops-next-junto-v5"
+            ? "Junto 副本"
+            : "本机版"}{" "}
+          · {stamp(book.edition.weaveopsAt)}
         </small>
       )}
       <button className="wn-btn" aria-label="刷新记录" onClick={() => reload()}>

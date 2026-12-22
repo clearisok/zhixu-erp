@@ -28,11 +28,15 @@ export type SessionSecurityConfig = {
   secureCookies: boolean;
   sessionTtlSeconds: number;
   /** Ports do not isolate cookies. Backup rehearsals must require a fresh login. */
-  cookieScope?: "edition" | `trial${number}`;
+  cookieScope?: "junto-next" | "edition" | `trial${number}`;
 };
 
 function cookieName(config?: SessionSecurityConfig) {
   if (config?.cookieScope === undefined) return SESSION_COOKIE_NAME;
+  if (config.cookieScope === "junto-next") {
+    if (!config.secureCookies) throw new Error("insecure_junto_session");
+    return "__Host-weaveops_next";
+  }
   if (!/^(?:edition|trial[1-9]\d{0,2})$/u.test(config.cookieScope)) throw new Error("invalid_local_scope");
   return `weaveops_${config.cookieScope}_session`;
 }

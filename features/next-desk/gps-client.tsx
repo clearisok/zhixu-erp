@@ -1,4 +1,5 @@
 "use client";
+import { buildInfo } from "../runtime/build-info";
 
 import {
   createContext,
@@ -161,7 +162,12 @@ export function GpsSource({
             )}
           </>
         ) : (
-          <>仅本机登记 · 不回写来源</>
+          <>
+            {buildInfo.buildId === "weaveops-next-junto-v5"
+              ? "仅本站登记"
+              : "仅本机登记"}{" "}
+            · 不回写来源
+          </>
         )}
       </small>
     </div>

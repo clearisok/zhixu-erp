@@ -13,7 +13,12 @@ test(
     const build = JSON.parse(
       await readFile("dist/client/build-info.json", "utf8"),
     );
-    assert.equal(build.buildId, "weaveops-next-v5");
+    assert.equal(
+      build.buildId,
+      process.env.WEAVEOPS_TEST_JUNTO === "1"
+        ? "weaveops-next-junto-v5"
+        : "weaveops-next-v5",
+    );
     assert.equal(build.identityMode, "session");
     assert.equal(build.quoteAuthority, "server");
     const x = await startFulfillment(t, { withUi: true });

@@ -1,4 +1,5 @@
 "use client";
+import { buildInfo } from "../runtime/build-info";
 
 import { useState, type ReactNode } from "react";
 import { ArrowUpRight, FileDown } from "lucide-react";
@@ -499,7 +500,13 @@ export function GpsWorkspace({
         active={on}
         choose={select}
         orderId={orderId}
-        manual={kind === "schedule" ? "本机排单" : "手工台账"}
+        manual={
+          kind === "schedule"
+            ? buildInfo.buildId === "weaveops-next-junto-v5"
+              ? "本站排单"
+              : "本机排单"
+            : "手工台账"
+        }
       />
       {!matched && !on && <GpsMissing />}
       {on ? <GpsPanel {...{ kind, go, orderId }} /> : children}
