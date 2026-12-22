@@ -227,6 +227,14 @@ test(
               "keyboard to allocation",
             );
             assert.doesNotMatch(await evaluate("location.search"), /INV/);
+            assert.ok(
+              await evaluate(`(() => {
+                const box = document.querySelector('.wg-allocation[aria-current=true]');
+                const previous = box.previousElementSibling.getBoundingClientRect();
+                return box.getBoundingClientRect().top - previous.bottom >= 8;
+              })()`),
+              "allocation marker clears the history notice",
+            );
             await screen("search-allocation");
             await click("INV-2", ".wg-allocation button");
             await click("返回上一级");
