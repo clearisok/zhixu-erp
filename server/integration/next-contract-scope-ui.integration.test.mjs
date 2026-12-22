@@ -90,15 +90,25 @@ test(
           await reload();
           await second();
           if (width === 390) await click("打开主导航");
-          await click("采购协同");
-          await onlySecond();
-          await focus(secondary);
+          await click(
+            "物料追踪",
+            width === 390
+              ? ".ops-touch-navigation button"
+              : ".ops-sidebar button",
+          );
+          await until(
+            "location.pathname==='/materials' && document.querySelector('.wn-notice')?.innerText.includes('DEMO-222') && document.querySelectorAll('.wg-panel tbody tr').length===1 && document.querySelector('.wg-panel tbody')?.innerText.includes('卡其布')",
+            "direct material ledger for 222",
+          );
+          assert.equal(await evaluate(param("order")), secondary);
+          assert.equal(await evaluate(param("space")), null);
           await screen("scope-" + width);
           await evaluate("history.back()");
           await second();
           await click("履约路径");
-          await click("采购协同", "main button");
+          await click("采购协同", ".v5-steps button");
           await onlySecond();
+          await focus(secondary);
           await click("取消订单筛选");
           await until(
             "!" +
