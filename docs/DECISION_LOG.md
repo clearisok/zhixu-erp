@@ -1,5 +1,10 @@
 # 决策日志
 
+### D208 Junto Next 独立站点
+
+- 2026-12-22 · Active，仅限 [#201 新站授权与实测](tasks/active/junto-next-20261222.md)。原站继续运行。Junto Next 使用同机独立副本，保留原有账号和角色，排除原会话。后续写入、口令和权限变化均不在站点间传播，人员变更须逐站处置。Cargo-GPS 为按合同匹配的只读快照，保持自动采集关闭。本机版继续执行 D207。
+- [运行入口](../server/local-edition/server.ts)仅显式使用独立参数和安装标记才接受[新站固定来源](../server/local-edition/junto.ts)。[服务编排](../ops/junto-next/compose.yml)限本机隧道回源，PG 使用独立 socket，无对外端口。登录令牌与原站和本机版分开。部署运行与公网连通、人工验收分别记录。
+
 ### D207 本机整合版与运行环境独立
 
 - 2026-12-22 · Active，仅限 [#201 用户授权的本机整合版](tasks/active/local-edition-20261222.md)。从 Junto 正在运行的 WeaveOps 只读取一次业务快照及配对附件，独立空库向前升级。保留原业务身份、权限、历史与时效，使用本机口令、独立会话和本机附件写入。远端账号的登录材料不迁入。原部署、Browser、演示库和默认 Server 启动方式不变。

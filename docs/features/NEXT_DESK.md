@@ -1,3 +1,7 @@
+# Junto Next · 2026-12-22
+
+[新站与上线核验](../tasks/active/junto-next-20261222.md) · [D208](../DECISION_LOG.md)。独立部署接续下方本机版的工作区和 Cargo-GPS 核对逻辑。仅新站标记 NEXT、Junto 副本与本站登记。首次账号以原站复制时的有效权限为准，无本机专用管理员账号。本站数据、账号、角色和附件之后独立维护，修改不会回到原站或 Cargo-GPS。同步仍停用。
+
 # WeaveOps 本地版 v5
 
 ## 2026-12-22 · [本机整合版](../tasks/active/local-edition-20261222.md)

@@ -1,13 +1,11 @@
-# WeaveOps 本机整合版 · 可本机使用，待现场签收
+# Junto Next 已部署到源站，域名待接入
 
-2026-12-22，核实 main **ab855176ee8721ed7e3e049a69850866b9be9269**。应用构建源 **2c88a455381d90dfc35c4ef0c632321254b7083b**。[使用与恢复](features/LOCAL_EDITION.md) · [#201 工程验收](tasks/active/local-edition-20261222.md) · [上一版状态与交接](tasks/completed/2026-12-22-before-local-edition)。
+2026-12-22 · main **ab855176ee8721ed7e3e049a69850866b9be9269** · Junto Next **6f2a2b856ab3d2fa4c20c0dfdae2a6dd084244b2** · [部署证据与接入条件](tasks/active/junto-next-20261222.md) · [上一版状态](tasks/completed/2026-12-22-before-junto-next)。
 
-**本机交付。** macOS 控制台提供本机登录、打开工作台、停止及配对备份。启动前验证程序、独立 PG16、安装标记、账本和附件。程序保留 Junto 活跃环境的一次性业务副本、原记录、历史身份和角色，排除远程密码与登录会话。登录凭据、真实业务数据、附件、运行时和备份均在工作树外。只在本机回环地址提供服务，交付时停机。旧版入口和原业务环境未更换。
+**运行范围。** Junto 新站独立应用与 PostgreSQL 容器 healthy。域名 next.weaveops.top 尚未解析，需在现有 Cloudflare Tunnel 增加独立发布路由并验证公网 HTTPS。原站及 Cargo-GPS 保持运行。Mac 控制台及其私有副本独立保留，见[本机说明](features/LOCAL_EDITION.md)。
 
-**业务边界。** [Next 工作区](features/NEXT_DESK.md)按来源和合同联查 Cargo-GPS 物料、出运和排单。GPS 为只读快照，手工台账独立。未匹配、无日期和单位待核保留。订单工作区分页只读必要字段，缺页不生成全局结果。保留 [D206、D207](DECISION_LOG.md) 的跨修订隔离和数据边界。历史未完成报价仍需补齐，图片数据异常保留原件。快照日期不代表实际采集日期。
+**数据。** 仅 Junto 同机恢复原站快照及配对附件，保留账号和权限，排除登录会话。两个站点随后的写入、改密、停权须分别管理。Cargo-GPS 只读，旧排队任务及历史错误未清理，不运行 Worker。未启用双向写回。详见 [D208](DECISION_LOG.md)。
 
-**工程验证。** 两次独立还原核对源数据与升级结果。正式本机程序包和初始冷备经校验，在新建演练目录实际恢复、登录，逐项核对报价工作簿、附件、订单、GPS 和权限。演练写入不在交付库。数据库与 HTTP 组合、Chrome 双宽度演练、单元测试、构建和源码守卫通过。详细数量及真实来源证据仅存本机。原版使用说明的演示环境与本机整合版分开。
+**验证。** 升级前后原表、序列、附件一致，迁移重跑无新增。初始冷备在独立演练环境恢复，登录、受权读取、附件原件与订单联查通过。源站检查页面、静态资源、权限与会话边界。公网与本次异机灾备未验收。[岗位清单](tasks/active/phase7-prelaunch-20261221.md#另列待签收项)仍待签收。
 
-**仍须确认。** [第七阶段岗位签收](tasks/active/phase7-prelaunch-20261221.md#另列待签收项)仍待业务、财务、权限和运维等负责人确认。没有 Docker 容器或生产异机切换验收。若目标账本命中旧同步 0068 须停下处置，不能混用已有报价 0068、0069 和同步 0070。历史队列保留，不运行采集。恢复前另核[同步范围及分页完整性](tasks/active/ainuoke-reliability-20261206.md)。未部署、未恢复自动同步。
-
-**版本交付。** 分支 feat/weaveops-cargo-local 已本机提交。Git 推送被拒绝，独立核验未见目标分支。未更改认证、未开 PR 或合并。跟踪 [#201](https://github.com/clearisok/zhixu-erp/issues/201)。
+**版本。** chore/junto-next 本机交付，Git 推送被拒绝，未建 PR，未合并。已部署程序包独立传输和核验，GitHub 进度见 [#201](https://github.com/clearisok/zhixu-erp/issues/201)。

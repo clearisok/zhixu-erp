@@ -1,5 +1,5 @@
-# Junto Next · 当前恢复点
+# Junto Next · 恢复点
 
-2026-12-22 · chore/junto-next · main ab855176ee8721ed7e3e049a69850866b9be9269 · [站点范围与验证](tasks/active/junto-next-20261222.md) · [Mac 版恢复](features/LOCAL_EDITION.md)。
+2026-12-22 · chore/junto-next · main ab855176ee8721ed7e3e049a69850866b9be9269 · 源站运行 6f2a2b856ab3d2fa4c20c0dfdae2a6dd084244b2。先读[当前状态](CURRENT_STATE.md)和[新站证据](tasks/active/junto-next-20261222.md)。[Mac 交付记录](tasks/completed/2026-12-22-before-junto-next)独立保留。
 
-接续 b5b7df7351a538ecf37fc401d5fa79fb643a0dd7。用户授权部署至 next.weaveops.top，保留既有站点并维持自动同步停用。新站首次还原和升级仅限独立新建副本，不对原库操作。域名与服务器分开验证，实际登录、外网、工程交付、业务签收分别记录。
+下一步仅接入 Cloudflare 现有 Junto 隧道，发布 next.weaveops.top 到同机 HTTP 回源端口 18782，保留原请求 Host 和 HTTPS 转发协议信息。公网核验前不得称域名已上线。无需重新取数、还原、初始化、激活采集或改动原站。新站与原站账号后续分别维护。Git 推送已被拒绝，保留本机检查点，未创建 PR。
