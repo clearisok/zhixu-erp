@@ -143,7 +143,7 @@ test(
             } else {
               await has("预计晚于上线");
               await has("缝线");
-              assert.doesNotMatch(await content(), /新增需求/);
+              assert.doesNotMatch(await content(), /新增(?:本站)?需求/);
             }
             if (job !== "finance") {
               assert.doesNotMatch(

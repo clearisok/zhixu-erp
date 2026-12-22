@@ -9,7 +9,7 @@ import { Drawer } from "./drawer";
 import { ServerUserMenu } from "./server-user-menu";
 import { WeaveOpsBrand } from "./weaveops-brand";
 import { usePermissions } from "@/features/permissions";
-import {spacePath,stageKeys,stages} from "@/features/next-desk/flow-model";
+import {followPath,sourceOf,spacePath,stageKeys,stages} from "@/features/next-desk/flow-model";
 import {ShoppingBag} from "lucide-react";
 import {Finder} from "@/features/next-desk/finder";
 import { GlobalSearchPalette } from "@/features/global-search";
@@ -214,13 +214,16 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
     || route.href === "/closing-center" && isEnabledServerRoute(route.href) && serverSession.hasPermission("closing.view") && serverSession.hasPermission("order.view") && serverSession.hasPermission("schedule.view"));
 
   const activeSpace=pathname==="/workbench"?nextParams.get("space"):null
+  const inLedger=pathname==="/materials"||pathname==="/transit"
+  const selectedOrder=pathname==="/workbench"?nextParams.get("focus")||"":inLedger?nextParams.get("order")||"":""
+  const selectedSource=pathname==="/workbench"||inLedger?sourceOf(nextParams):""
   const nav=next?[
-    {label:"跟单台",symbol:<LayoutDashboard/>,href:"/workbench",active:pathname==="/workbench"&&!activeSpace},
+    {label:"跟单台",symbol:<LayoutDashboard/>,href:followPath(selectedOrder,selectedSource),active:pathname==="/workbench"&&!activeSpace},
     ...stageKeys.flatMap(k=>{
       const target={pricing:"/quote-center",orders:"/order-center",buy:"/materials",make:"/production-scheduling",ship:"/transit",money:"/closing-center"}[k]
       const original=originalNav.find(x=>x.href===target)
       if(!original||k==="pricing"&&!serverSession.hasPermission("quote.view")||k==="orders"&&!serverSession.hasPermission("order.view"))return []
-      return [{label:stages[k],symbol:k==="buy"?<ShoppingBag/>:original.symbol,href:spacePath(k,activeSpace?nextParams.get("focus")||"":"") ,active:k===activeSpace||k!=="buy"&&k!=="ship"&&original.active}]
+      return [{label:stages[k],symbol:k==="buy"?<ShoppingBag/>:original.symbol,href:spacePath(k,selectedOrder,"",selectedSource) ,active:k===activeSpace||k!=="buy"&&k!=="ship"&&original.active}]
     }),
     ...originalNav.filter(x=>["/styles","/materials","/transit"].includes(x.href))
   ]:originalNav

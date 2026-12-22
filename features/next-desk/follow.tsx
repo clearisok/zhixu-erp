@@ -18,12 +18,13 @@ import {
   Clock3,
 } from "lucide-react";
 import { useServerSession } from "@/features/server-auth";
-import { spacePath } from "./flow-model";
+import { useSearchParams } from "next/navigation";
+import { followPath, sourceOf, spacePath } from "./flow-model";
 import { Counter } from "./board/counter";
 import { OrderRisk, Badge } from "./boards";
 import { GpsCase } from "./gps";
 import { GpsMissing, GpsSource, useGps, useGpsSearch } from "./gps-client";
-import { gpsPriority, gpsText } from "./gps-model";
+import { followAlerts, gpsText } from "./gps-model";
 import {
   followOrders,
   covers,
@@ -71,6 +72,7 @@ export function FollowDesk({
   const { hasPermission: can } = useServerSession();
   const read = can("style_progress.read") && can("order.view");
   const gps = useGps();
+  const source = sourceOf(useSearchParams());
   const [tab, pick] = useState(can("order.view") ? "订单" : "报价");
   const [filter, choose] = useState(
     book.orders.some((o) => o.id === focus && blocked(o))
@@ -83,14 +85,18 @@ export function FollowDesk({
   const all = followOrders(book, now)
     .map((f) => {
       const data = gps?.index.get(f.order.id);
-      if (!data || blocked(f.order)) return f;
-      const priority = gpsPriority(data);
+      const alerts =
+        read && gps && !blocked(f.order)
+          ? followAlerts(f, data, now, gps.data?.day)
+          : [];
       return {
         ...f,
-        ...(priority.rank < f.rank
-          ? { rank: priority.rank, label: "GPS · " + priority.label }
-          : {}),
-        index: f.index + " " + data.styles.join(" "),
+        alerts,
+        rank: alerts[0]?.rank ?? f.rank,
+        index:
+          data && !blocked(f.order)
+            ? f.index + " " + data.styles.join(" ")
+            : f.index,
       };
     })
     .sort((a, b) => a.rank - b.rank);
@@ -152,11 +158,15 @@ export function FollowDesk({
                     ? f.purchase.length
                     : k === "出库待发" && f.staged.length)));
   const visible = candidates.filter((f) => check(f, filter));
-  const missingFocus =
-    focus && !selected && !all.some((f) => f.order.id === focus);
-  const current =
-    visible.find((f) => f.order.id === (selected || focus)) ||
-    (missingFocus ? undefined : visible[0]);
+  const missingFocus = focus && !all.some((f) => f.order.id === focus);
+  // A filtered or not-yet-loaded selection must never fall through to row one.
+  const current = focus
+    ? visible.find((f) => f.order.id === focus)
+    : visible[0];
+  const selectOrder = (id: string) => {
+    show(true);
+    go(followPath(id, source));
+  };
   const plans = quotes.filter((x) =>
     filter === "已确认"
       ? x.summary.status === "confirmed"
@@ -247,31 +257,71 @@ export function FollowDesk({
         )}
         <div className="wf-list">
           {tab === "订单"
-            ? visible.map((f) => (
-                <button
-                  key={f.order.id}
-                  aria-pressed={f === current}
-                  onClick={() => select(f.order.id)}
-                >
-                  {cover(f.quote)}
-                  <span>
-                    <b>{f.order.styleNo || "未填款号"}</b>
-                    <small>{f.order.salesContractNo || f.order.orderNo}</small>
-                    {gps?.index.has(f.order.id) &&
-                      !f.label.startsWith("GPS") && (
-                        <small className="wg-linked">Cargo-GPS</small>
-                      )}
-                    <em
-                      data-tone={
-                        f.rank === 0 ? "hot" : f.rank < 5 ? "warn" : "normal"
-                      }
+            ? visible.map((f) => {
+                const id = f.order.id;
+                const linked = gps?.index.get(id);
+                const alerts = f.alerts;
+                return (
+                  <div className="wf-order" key={id}>
+                    <button
+                      aria-pressed={f === current}
+                      onClick={() => selectOrder(id)}
                     >
-                      {f.label}
-                    </em>
-                  </span>
-                  <time>{day(f.order.contractDeliveryDate)} 交</time>
-                </button>
-              ))
+                      {cover(f.quote)}
+                      <span>
+                        <b>{f.order.styleNo || "未填款号"}</b>
+                        <small>
+                          {f.order.salesContractNo || f.order.orderNo}
+                        </small>
+                        {linked && !alerts.some((a) => a.gps) && (
+                          <small className="wg-linked">Cargo-GPS</small>
+                        )}
+                        {!alerts.length && (
+                          <em
+                            data-tone={
+                              f.rank === 0
+                                ? "hot"
+                                : f.rank < 5
+                                  ? "warn"
+                                  : "normal"
+                            }
+                          >
+                            {f.label}
+                          </em>
+                        )}
+                      </span>
+                      <time>{day(f.order.contractDeliveryDate)} 交</time>
+                    </button>
+                    {alerts.map((a) => (
+                      <a
+                        key={a.href}
+                        href={a.href}
+                        aria-label={
+                          a.label +
+                          " · " +
+                          (f.order.salesContractNo || f.order.orderNo)
+                        }
+                        onClick={(event) => {
+                          if (
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey
+                          )
+                            return;
+                          event.preventDefault();
+                          show(true);
+                          go(a.href);
+                        }}
+                      >
+                        <em data-tone={a.rank === 0 ? "hot" : "warn"}>
+                          {a.label} ↗
+                        </em>
+                      </a>
+                    ))}
+                  </div>
+                );
+              })
             : plans.map((x) => (
                 <button
                   key={x.id}
@@ -295,17 +345,26 @@ export function FollowDesk({
       </aside>
       <div className="wf-content">
         {back}
-        {tab === "订单" && missingFocus && !book.partial?.orders && (
-          <p role="alert">找不到对应订单，请核对访问权限。</p>
+        {tab === "订单" && focus && !current && (
+          <p role={missingFocus && !book.partial?.orders ? "alert" : "status"}>
+            {missingFocus
+              ? book.partial?.orders
+                ? "当前订单待读取"
+                : "找不到对应订单，请核对访问权限。"
+              : "当前订单不在筛选范围内。"}
+            <button
+              className="wn-link"
+              onClick={() => go(followPath("", source))}
+            >
+              查看全部
+            </button>
+          </p>
         )}
         {tab === "订单" && current ? (
           <Case
             key={current.order.id}
             {...{ book, now, go, cover }}
-            open={(editor) => {
-              remember(current.order.id);
-              open(editor);
-            }}
+            open={open}
             f={current}
             line={focus === current.order.id ? line : ""}
             batch={focus === current.order.id ? batch : ""}
@@ -349,7 +408,7 @@ export function FollowDesk({
                           find("");
                           change("订单");
                           choose("全部订单");
-                          select(f.order.id);
+                          selectOrder(f.order.id);
                         }}
                       >
                         {f.order.salesContractNo || f.order.orderNo} ·{" "}
@@ -397,9 +456,10 @@ function Case({
     ) || [];
   const gps = useGps();
   const linked = gps?.index.get(o.id);
-  const [source, switchSource] = useState<boolean>();
-  const active =
-    !!gps && (source ?? (!line && !batch && (!gps.data || !!linked)));
+  const source = sourceOf(useSearchParams());
+  const switchSource = (on: boolean) =>
+    go(followPath(o.id, on ? "gps" : "manual"));
+  const active = !!gps && (source ? source === "gps" : !gps.data || !!linked);
   const summary =
     followText(f, now) +
     (linked && gps?.data ? "\n" + gpsText(linked, gps.data.day) : "");
@@ -458,7 +518,7 @@ function Case({
           </button>
           <button
             className="wn-btn solid"
-            onClick={() => go(spacePath("orders", o.id))}
+            onClick={() => go(spacePath("orders", o.id, "", source))}
           >
             履约路径
             <ArrowUpRight />
@@ -470,7 +530,7 @@ function Case({
           <CalendarDays />
           合同交期 <b>{o.contractDeliveryDate || "待核实"}</b>
         </span>
-        {read && linked && active ? (
+        {read && linked && active && !linked.failed ? (
           <>
             <span>
               <PackageOpen />
@@ -478,7 +538,7 @@ function Case({
             </span>
             <span>
               <Truck />
-              逾期待核 <b>{linked.late} 批</b>
+              GPS 逾期待核 <b>{linked.late} 批</b>
             </span>
             <span>
               已记到厂{" "}
@@ -580,7 +640,11 @@ function Case({
                   }
                 >
                   <Plus />
-                  {view === "物料" ? "新增需求" : "新建出运"}
+                  {view === "物料"
+                    ? book.edition
+                      ? "新增本站需求"
+                      : "新增需求"
+                    : "新建出运"}
                 </button>
               )}
             </div>

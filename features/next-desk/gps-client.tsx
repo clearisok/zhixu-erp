@@ -21,11 +21,16 @@ import { stamp } from "./gps-model";
 const Denied = createContext<() => void>(() => undefined);
 type Result<T> = { key: string; data?: T; error?: string };
 
-export function useGpsQuery<T>(path: string | null, delay = 0) {
+export function useGpsQuery<T>(
+  path: string | null,
+  delay = 0,
+  onDenied?: () => void,
+) {
   const [attempt, again] = useState(0);
   const [result, set] = useState<Result<T>>();
   const key = JSON.stringify([path, attempt]);
-  const denied = useContext(Denied);
+  const parentDenied = useContext(Denied);
+  const denied = onDenied ?? parentDenied;
   useEffect(() => {
     if (path === null) return;
     const stop = new AbortController();
@@ -108,7 +113,7 @@ export function GpsProvider({
 }) {
   const [revoked, change] = useState(false);
   const stop = useMemo(() => () => change(true), []);
-  const request = useGpsQuery<GpsOverview>(edition?.gpsAt ? "" : null);
+  const request = useGpsQuery<GpsOverview>(edition?.gpsAt ? "" : null, 0, stop);
   const index = useMemo(
     () => new Map(request.data?.orders.map((o) => [o.id, o])),
     [request.data],
@@ -154,6 +159,7 @@ export function GpsSource({
         {active ? (
           <>
             <span>只读快照 · {stamp(ctx.edition.gpsAt!)}</span>
+            {ctx.data && <span>按 {ctx.data.day} 快照日判断</span>}
             {row && (
               <span>
                 {row.tracks > 1 ? row.tracks + " 条追踪，最早" : "追踪"}核对{" "}

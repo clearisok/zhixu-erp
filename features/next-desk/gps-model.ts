@@ -5,7 +5,9 @@ import type {
   GpsOrderSummary,
   GpsShipmentSummary,
 } from "../../server/cargo/gps-view";
-import { units } from "./model.ts";
+import { units, type FollowOrder } from "./model.ts";
+import { followPath } from "./flow-model.ts";
+import { distance } from "./readiness.ts";
 
 export const filters: Record<GpsFilter, string> = {
   all: "全部物料",
@@ -99,6 +101,51 @@ export function gpsPriority(o: GpsOrderSummary) {
   if (o.needsCheck) return { rank: 5, label: o.needsCheck + " 行物料待核" };
   return { rank: 7, label: "已关联物流" };
 }
+/** One actionable reminder per source. Do not combine shipment counts. */
+export function followAlerts(
+  f: FollowOrder,
+  linked: GpsOrderSummary | undefined,
+  now: string,
+  snapshot?: string,
+) {
+  const alerts: { href: string; rank: number; label: string; gps: boolean }[] =
+    [];
+  const id = f.order.id;
+  const eta = f.attention?.eta;
+  if (f.rank < 6) {
+    const label =
+      f.rank === 0 && eta ? "逾期 " + distance(eta, now) + " 天" : f.label;
+    alerts.push({
+      href:
+        followPath(id, "manual") +
+        (f.attention ? "&batch=" + encodeURIComponent(f.attention.id) : ""),
+      label: "本站 · " + label + " · " + (eta || now),
+      rank: f.rank,
+      gps: false,
+    });
+  }
+  if (!linked || !snapshot) return alerts;
+  const priority = gpsPriority(linked);
+  if (priority.rank < 6) {
+    const risk = linked.failed
+      ? ""
+      : linked.late
+        ? "late"
+        : linked.reviewLines
+          ? "review"
+          : linked.chase
+            ? "chase"
+            : "check";
+    alerts.push({
+      href: followPath(id, "gps") + (risk ? "&gpsRisk=" + risk : ""),
+      label: "GPS · " + priority.label + " · " + snapshot,
+      rank: priority.rank,
+      gps: true,
+    });
+  }
+  return alerts.sort((a, b) => a.rank - b.rank);
+}
+
 export function gpsText(o: GpsOrderSummary, day: string) {
   return [
     "Cargo-GPS · " + day + " 快照",

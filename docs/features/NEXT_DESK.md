@@ -1,3 +1,11 @@
+# 第九阶段候选 · 2026-12-22 · 未部署
+
+[方案 v1 A 批及验收步骤](../tasks/active/phase9-contract-source-20261222.md) · [D209](../DECISION_LOG.md)。用户点击的订单以 focus 在跟单台、侧栏和工作区之间传递。仅预览首行不会锁单。切单不带旧 line、batch、gpsItem 或风险筛选。指定合同未读到或不可见时不能替换成首单。
+
+- 来源使用 source=manual 或 source=gps，未指定时保留原匹配规则。跟单提醒分来源展示，各自打开对应的合同和待办。本站执行页直达本站排单及物流，GPS 标出快照日。读取失败、撤权、历史无日期到厂、未知数与零继续分开。不同来源的批次不叠加。
+- 新增手工需求按原 POST /api/v1/cargo 写入。沿用服务端回执和现有读写权限。保存后保留 GPS 筛选，确认有权读到同一合同与新增 ID 才提供「查看该行」，在物料追踪的手工台账展开对应记录。相同合同、名称、规格、供应商、单位、供料与数量给出可能重复提示，允许明确分批。只比对当前已读台账，不能替代并发互斥。不修改历史记录。
+- 相关测试见 tests/next-flow.test.mjs、tests/next-gps.test.mjs 和 server/integration 下的 gps-ui、next-contract-scope-ui。全部真实采集与同步保持原状。
+
 # Junto Next · 2026-12-22
 
 [新站与上线核验](../tasks/active/junto-next-20261222.md) · [D208](../DECISION_LOG.md)。独立部署接续下方本机版的工作区和 Cargo-GPS 核对逻辑。仅新站标记 NEXT、Junto 副本与本站登记。首次账号以原站复制时的有效权限为准，无本机专用管理员账号。本站数据、账号、角色和附件之后独立维护，修改不会回到原站或 Cargo-GPS。同步仍停用。

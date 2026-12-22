@@ -82,8 +82,11 @@ export function OrderPlan({
           <RiskRows result={risk} />
         </>
       )}
-      <button className="wn-btn" onClick={() => go(spacePath("make", o.id))}>
-        打开排单 <ArrowUpRight />
+      <button
+        className="wn-btn"
+        onClick={() => go(spacePath("make", o.id, "", "manual"))}
+      >
+        打开本站排单 <ArrowUpRight />
       </button>
     </>
   );
@@ -296,9 +299,11 @@ export function Capacity(c: Context) {
                   />
                   <button
                     className="wn-link"
-                    onClick={() => c.goStage("ship", selected.a.orderId)}
+                    onClick={() =>
+                      go(spacePath("ship", selected.a.orderId, "", "manual"))
+                    }
                   >
-                    核对物流 ↗
+                    核对本站物流 ↗
                   </button>
                 </>
               )}

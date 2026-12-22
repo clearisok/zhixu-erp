@@ -200,7 +200,7 @@ export async function measureHandoff(
   await has("订单列表尚未读全");
   assert.doesNotMatch(
     await evaluate("document.body.innerText"),
-    /新增需求|合并采购/,
+    /新增(?:本站)?需求|合并采购/,
   );
   await navigate("buy", primary);
   await expand();
@@ -208,7 +208,7 @@ export async function measureHandoff(
   await has("无排单查看权限");
   assert.doesNotMatch(
     await evaluate("document.body.innerText"),
-    /新增需求|登记采购合同/,
+    /新增(?:本站)?需求|登记采购合同/,
   );
   await command("Network.setBlockedURLs", { urls: [] });
   t.diagnostic(

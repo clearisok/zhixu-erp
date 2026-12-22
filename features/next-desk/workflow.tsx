@@ -13,9 +13,16 @@ import {
   X,
 } from "lucide-react";
 import { useServerSession } from "@/features/server-auth";
-import { followOrders, units, ourl, focusLink, blocked } from "./model";
+import { followOrders, units, ourl, blocked } from "./model";
 import { Heading, Tools, Find, Options, type Context } from "./flow-tools";
-import { stages, stageKeys, spacePath, type Space } from "./flow-model";
+import {
+  stages,
+  stageKeys,
+  spacePath,
+  followPath,
+  sourceOf,
+  type Space,
+} from "./flow-model";
 import { Pricing, Money } from "./commercial";
 import { Buy, Logistics } from "./operations";
 import { GpsWorkspace } from "./gps";
@@ -57,7 +64,8 @@ export function Workflow(
   const items = followOrders(book, p.now);
   const id = query.get("focus") || "";
   const current = items.find((f) => f.order.id === id);
-  const goStage = (s: Space, order = id) => go(spacePath(s, order));
+  const source = sourceOf(query);
+  const goStage = (s: Space, order = id) => go(spacePath(s, order, "", source));
   const ctx = { ...p, items, current, edit, read, schedule, finance, goStage };
   // A shipment may contain other orders. Global purchasing, capacity and
   // default finance selections also require the complete order index.
@@ -92,9 +100,9 @@ export function Workflow(
             onChange={(e) => goStage(space, e.target.value)}
           >
             <option value="">全部订单</option>
-            {id && !current && book.partial?.orders && (
+            {id && !current && (
               <option value={id} disabled>
-                当前订单待读取
+                {book.partial?.orders ? "当前订单待读取" : "当前订单不可见"}
               </option>
             )}
             {items.map(({ order: o }) => (
@@ -127,7 +135,7 @@ export function Workflow(
               <span>
                 合同交期 {current.order.contractDeliveryDate || "待核实"}
               </span>
-              <button onClick={() => go(focusLink(id))}>
+              <button onClick={() => go(followPath(id, source))}>
                 跟单台 <ArrowUpRight />
               </button>
               <button
@@ -195,7 +203,8 @@ export function Orders({
                   : !!f.attention)))),
   );
   const o = current?.order;
-  const source = o && gps?.index.get(o.id);
+  const source =
+    sourceOf(useSearchParams()) !== "manual" && o && gps?.index.get(o.id);
   return (
     <>
       <Heading title={current ? "本单履约路径" : "交付清单"}>
