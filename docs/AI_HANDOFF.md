@@ -2,6 +2,6 @@
 
 2026-12-22 · fix/phase9-contract-source-continuity · main 28eeda84b37751ed67e5fe927a73ca3feaa50f19 · [用户授权](https://github.com/clearisok/zhixu-erp/issues/203#issuecomment-7937022839) · [上次恢复点](tasks/completed/2026-12-22-before-phase9/AI_HANDOFF.md)
 
-独立干净工作树起步。切单回归已在隔离 Junto 构建通过，1440 和 390 各完成 20 轮往返、拦住第二单响应后切回和迟到响应检查，保留原负向断言与权限用例。下一步完成 01、03、04、02。未授权 B、C 批、部署或同步，不触碰已有数据库。
+**本地工程通过。** 切单验证 `d8da15e7204463ffade873b5e90a2af3d2c5ad30`，合同与来源、保存定位、重复提醒 `494d01605db1892a0827c25da34b433dc2b43067`，发布证据与干净候选 `2da1b293a4cca9cdd6d8b982a511d11c29204600`。类型、静态检查、Junto 构建、默认测试 1095/1095、发布基线及其测试 191/191、隔离联合测试 50/50 均通过。见[验收记录](tasks/active/phase9-contract-source-20261222.md)。
 
-A 批候选已在隔离浏览器跑通选单、来源切换、回执丢失、重复提示与台账定位。联合检查 50/50。首次全量回归混入专用构建的 Server 环境，且 D209 尚未绑定证据。下一步绑定 D209，在默认环境复核测试，并在干净候选重跑 Junto 构建和联合测试。首次写入被拒，远端尚未核实。
+**远端交付与评审。** 首次 HTTPS 推送未送达。最终分支 SHA 与草稿 PR 以 [#203](https://github.com/clearisok/zhixu-erp/issues/203) 的独立核实记录为准。等待用户评审和实际岗位签收。未合并、未部署、未运行同步，B/C 批未实施。线上与候选版本见[当前状态](CURRENT_STATE.md)。

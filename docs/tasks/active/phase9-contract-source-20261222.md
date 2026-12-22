@@ -21,3 +21,22 @@
 ## 交付
 
 正常 Git 通道首次写入未送达，原始提交保留。GitHub 交付与本地工程验证分别记录。无需迁移、恢复或重建现有数据库。将来如需回退本批，只回退相应应用代码，保留所有独立登记和请求历史。
+
+## 工程验收
+
+2026-12-22 · 功能提交 `494d01605db1892a0827c25da34b433dc2b43067`，发布证据和干净构建候选 `2da1b293a4cca9cdd6d8b982a511d11c29204600`。后续交付记录只改文档。
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm run typecheck`、`npm run lint` | 通过 |
+| 默认环境 `npm test` | 1095/1095，无跳过 |
+| `npm run check:release-baseline -- --base-sha 28eeda84b37751ed67e5fe927a73ca3feaa50f19` | 14 个 UI 文件，保留既有证据 |
+| 默认环境 `npm run test:release-baseline` | 191/191，无跳过 |
+| `/bin/sh ops/junto-next/build.sh` | 客户端和服务端构建通过 |
+| Next 和 GPS 联合测试 | 50/50，无跳过。桌面、手机视口各 20 轮切单往返，双来源、回执丢失、定位及重复提示通过 |
+
+首轮默认回归混入 Junto 专用 Server 环境，且新增 D209 的证据尚未绑定。分开两套环境、按提交绑定 D209 后重新验证通过。未放宽断言或替换历史截图。两种视口共 16 张截图和可放大的验收报告独立保存在本机。联合测试在上述隔离环境用以下命令运行。
+
+```sh
+WEAVEOPS_DRILL_TIMING=1 node --import tsx --test --test-concurrency=1 tests/next-*.test.mjs server/integration/{next-contract-scope-ui,next-fulfillment,next-prelaunch,next-fulfillment-ui,gps-ui,gps}.integration.test.mjs server/integration/gps-model.test.mjs
+```
