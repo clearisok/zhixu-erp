@@ -1,7 +1,7 @@
 import {resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {startCatalogFixture} from './ainuoke-catalog-fixture.js';
-import {selectedConfig,selectedWorkerFixture} from './selected-source-fixture.js';
+import {selectedConfig,selectedWorkerFixture,reliableWorkerFixture} from './selected-source-fixture.js';
 import {captureCatalogOnce} from '../ainuoke-source/catalog-capture.js';
 import {requestContractSync} from '../ainuoke-source/sync-queue.js';
 import {runSyncTick} from '../ainuoke-source/sync-worker.js';
@@ -18,7 +18,11 @@ const rename=`if report == 6086103:
 const remove=`if report == 6086103:
         mutate_rows(payload, lambda rows: rows.__setitem__(slice(None), [r for r in rows if r['id'] not in ['1','2']]))
         payload['dataCount']=2`;
-const fixture:typeof selectedWorkerFixture=(mode,mutation='',selected=contracts,_total=4,materialReport,recapturePages)=>{void _total;return selectedWorkerFixture(mode,rename+(mutation?'\n    '+mutation:''),selected,4,materialReport,recapturePages);};
+const fixture:typeof selectedWorkerFixture=(mode,mutation='',selected=contracts,_total=4,materialReport,recapturePages)=>{
+ void _total;
+ const changes=rename+(mutation?'\n    '+mutation:'');
+ if(mode==='catalog-discovery'||mode==='catalog-contracts')return reliableWorkerFixture(mode,changes,selected,4,materialReport);
+ return selectedWorkerFixture(mode,changes,selected,4,materialReport,recapturePages);};
 
 export async function startSourceDeletedDemo(){
  const f=await startCatalogFixture(resolve('dist/client'),{contracts,workerFixture:fixture,

@@ -47,3 +47,12 @@ Codex 转录用户决定，用户原话「部署到junto 域名next.weaveops.top
 - HTTPS 只读访问正常，原写入预检缺少可用凭据。GitHub 确认目标账号有写权限，登录后写入预检通过。只在临时配置中使用该身份，不修改共享认证或仓库配置。
 - 交付工具确认远端完整提交，GitHub 对比核实其相对 main ab855176ee8721ed7e3e049a69850866b9be9269 领先 56 个提交、落后 0 个。线上应用提交 9878ac13f21b6dba1d15adae23ffb76afd1d23ec 的 Git 树与本地一致。没有改写提交、强推或替换其他分支。
 - 交付复查通过发布基线、191 项发布回归、19 项评审基线解析测试。Git 交付测试通过 75 项，macOS 跳过一项 PowerShell 入口测试。当前交付仅涉及 Git、GitHub 和文档。没有触发部署、数据库变更或同步。PR 和后续 CI 结果回链 [#201](https://github.com/clearisok/zhixu-erp/issues/201)。
+
+## PR #202 隔离回归
+
+[草稿 PR #202](https://github.com/clearisok/zhixu-erp/pull/202) 的初始提交 e226b7fdea5a0b63ce97d124f34ba3051dc25fd8 独立核实送达，开工工作树干净。[首轮团队权限检查](https://github.com/clearisok/zhixu-erp/actions/runs/50954435111) 在报价列表的历史断言中失败，隔离 PostgreSQL 与真实浏览器可复现。此次仅更正测试及说明，未改应用、权限、工作流、超时、发布基线或站点配置。
+
+- [列表测试](../../../server/integration/compact-business-pages.integration.test.mjs) 采用与[第三阶段第 17 项](phase3-quote-20261221.md)及现有列表 API 相同的方案顺序。用先高后低的确认价区分顺序与最低最高价，逐行核对三种状态、独立的计算价和详情链接。
+- [新建加工报价](../../../server/integration/processing-quote-push-ui.integration.test.mjs)和[导航](../../../server/integration/server-navigation-continuity.integration.test.mjs)检查详情路径、持久 ID、草稿和已最新状态。通过实际菜单进入报价设置，保留单次提交、加工工价和跨用户边界检查。
+- 本机扩展验证发现[合同目录](../../../server/integration/ainuoke-catalog-ui.integration.test.mjs)和[来源删除样例](../../../server/integration/source-deleted-demo-fixture.ts)仍依赖早期单批采集或旧格式。沿用现有合成传输、分批完成检查和双读校验。只检查隔离库中的试验任务，不连接真实来源或恢复自动同步。
+- 最终隔离串行复核使用同一应用构建及一次性 PostgreSQL 16，五组浏览器场景及三组接口和数据用例共 73/73 通过，另测附件上传与异常恢复 3/3 通过。类型、lint、服务端编译及显式 Server 客户端构建通过。最新提交的 GitHub 检查以 [PR 检查页](https://github.com/clearisok/zhixu-erp/pull/202/checks) 为准。
