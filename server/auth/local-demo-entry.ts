@@ -68,7 +68,7 @@ export function createLocalDemoEntry(options: {
     const demoSession = sessionToken(request)?.startsWith(demoTokenPrefix) ?? false;
     if (demoSession && (!config || !boundary)) {
       // Turning the mode off also retires its sessions; ordinary logins are untouched.
-      if (!config) await revokeSession(options.pool, request);
+      if (!config) await revokeSession(options.pool, request, options.security);
       replaceSessionToken(request);
       response.setHeader("Set-Cookie", sessionCookie(null, options.security));
     }
@@ -80,7 +80,7 @@ export function createLocalDemoEntry(options: {
     const restore = path === "/api/v1/auth/me" && request.headers["sec-fetch-site"] !== "cross-site";
     if (!demoSession && (request.method !== "GET" || (!document && !restore))) return;
 
-    const existing = await authenticate(options.pool, request);
+    const existing = await authenticate(options.pool, request, options.security);
     if (existing) {
       if (demoSession) assertReadOnly(existing, config);
       return; // Preserve every valid ordinary login, including its original identity.

@@ -271,7 +271,7 @@ export function projectMaterialProgress(order: PreviewOrder, snapshots: AinuokeR
       group.rows.push(row);
     }
     view.groups = [...groups.values()];
-    view.duplicateSourceRows = source.duplicateSourceRowsPrevented;
+    view.duplicateSourceRows = source.sourceRowCount-source.uniqueSourceIdentityCount;
     view.duplicateEvents = preview.pipeline.stats.duplicateEventRows;
     view.sourceStatus = 'ready'; view.summary = summarize(view, source.reportId === '6087051' || Boolean(options.retainSourceDemands));
     view.message = source.reportId === '6087051' ? '明细已读取；未核实单位或单据状态的部分标注待核对。'

@@ -27,10 +27,25 @@ export type TrustedIdentity = {
 export type SessionSecurityConfig = {
   secureCookies: boolean;
   sessionTtlSeconds: number;
+  /** Ports do not isolate cookies. Backup rehearsals must require a fresh login. */
+  cookieScope?: "junto-next" | "edition" | `trial${number}`;
 };
 
-function tokenDigest(token: string): string {
-  return `v1:${createHash("sha256").update(token, "utf8").digest("hex")}`;
+function cookieName(config?: SessionSecurityConfig) {
+  if (config?.cookieScope === undefined) return SESSION_COOKIE_NAME;
+  if (config.cookieScope === "junto-next") {
+    if (!config.secureCookies) throw new Error("insecure_junto_session");
+    return "__Host-weaveops_next";
+  }
+  if (!/^(?:edition|trial[1-9]\d{0,2})$/u.test(config.cookieScope)) throw new Error("invalid_local_scope");
+  return `weaveops_${config.cookieScope}_session`;
+}
+
+function tokenDigest(token: string, config?: SessionSecurityConfig): string {
+  // Scope the verifier too. Renaming a cookie cannot reuse a session copied by a cold backup.
+  const hash = createHash("sha256");
+  if (config?.cookieScope !== undefined) hash.update(cookieName(config) + "\0", "utf8");
+  return `v1:${hash.update(token, "utf8").digest("hex")}`;
 }
 
 function parseCookies(request: IncomingMessage): Map<string, string> {
@@ -45,7 +60,7 @@ function parseCookies(request: IncomingMessage): Map<string, string> {
 
 export function sessionCookie(token: string | null, config: SessionSecurityConfig): string {
   const attributes = [
-    `${SESSION_COOKIE_NAME}=${token ?? ""}`,
+    `${cookieName(config)}=${token ?? ""}`,
     "Path=/",
     "HttpOnly",
     "SameSite=Strict",
@@ -65,7 +80,7 @@ export async function issueSession(
   await client.query(
     `INSERT INTO app_sessions(token, user_id, expires_at, session_kind, last_seen_at)
      VALUES ($1, $2::bigint, now() + ($3 * interval '1 second'), 'v1', now())`,
-    [tokenDigest(token), userId, config.sessionTtlSeconds],
+    [tokenDigest(token, config), userId, config.sessionTtlSeconds],
   );
   return token;
 }
@@ -153,8 +168,8 @@ export async function login(
   }
 }
 
-export async function authenticate(pool: Pool, request: IncomingMessage): Promise<TrustedIdentity | null> {
-  const token = parseCookies(request).get(SESSION_COOKIE_NAME);
+export async function authenticate(pool: Pool, request: IncomingMessage, config?: SessionSecurityConfig): Promise<TrustedIdentity | null> {
+  const token = parseCookies(request).get(cookieName(config));
   if (!token || token.length > 256) return null;
   const result = await pool.query<{
     id: string;
@@ -167,18 +182,18 @@ export async function authenticate(pool: Pool, request: IncomingMessage): Promis
      WHERE s.token = $1 AND s.session_kind = 'v1' AND s.revoked_at IS NULL
        AND s.expires_at > now() AND u.id = s.user_id AND u.active = true
      RETURNING u.id::text, u.public_id::text, u.username, u.display_name`,
-    [tokenDigest(token)],
+    [tokenDigest(token, config)],
   );
   if (result.rowCount !== 1) return null;
   return identityForInternalUser(pool, result.rows[0]);
 }
 
-export async function revokeSession(pool: Pool, request: IncomingMessage): Promise<void> {
-  const token = parseCookies(request).get(SESSION_COOKIE_NAME);
+export async function revokeSession(pool: Pool, request: IncomingMessage, config?: SessionSecurityConfig): Promise<void> {
+  const token = parseCookies(request).get(cookieName(config));
   if (!token) return;
   await pool.query(
     `UPDATE app_sessions SET revoked_at = now()
      WHERE token = $1 AND session_kind = 'v1' AND revoked_at IS NULL`,
-    [tokenDigest(token)],
+    [tokenDigest(token, config)],
   );
 }

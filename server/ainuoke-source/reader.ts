@@ -8,7 +8,7 @@ import { normalizeAinuokeSalesContractNo } from "../../features/ainuoke-sync/sou
 import type { AinuokeOrderDiscoveryQuery, AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ainuoke-api.js";
 import { hash, SourceError, sourceKeyValid } from "./contract.js";
 import { sourceActor, boundOrders, supportsSourceAttribution, supportsMaterialCaptureContext } from "./service.js";
-import { hydrateSharedPages, type PackedPages } from './shared-content.js';
+import { createSharedPageReader, type PackedPages } from './shared-content.js';
 import { hydrateSourceDirectory } from './catalog-evidence.js';
 export type SourceReadConfig = { sourceKey: string; maxAgeMs: number };
 export function sourceReadConfig(values: Readonly<Record<string, string | undefined>>, identityMode: string): SourceReadConfig | null {
@@ -58,8 +58,8 @@ export async function prepareMaterialPortsInTransaction(client: PoolClient, conf
     const wanted = new Set(ids);
     const orders = new Map((await boundOrders(client,false,ids)).filter(order => wanted.has(order.id)).map(order => [order.id, order]));
     const attributed = await supportsSourceAttribution(client), context = await supportsMaterialCaptureContext(client);
-    const profile = (await client.query<{enabled:boolean;latest_run_id:string|null}>(
-        'SELECT enabled,latest_run_id::text FROM ainuoke_source_profiles WHERE source_key=$1', [localConfig.sourceKey])).rows[0];
+    const profile = (await client.query<{enabled:boolean;latest_run_id:string|null;account_fingerprint:string}>(
+        'SELECT enabled,latest_run_id::text,account_fingerprint FROM ainuoke_source_profiles WHERE source_key=$1', [localConfig.sourceKey])).rows[0];
     const perOrder=await supportsOrderHeads(client);
     const legacyHeader = (await client.query<Header>(`SELECT r.id::text AS run_id,p.account_fingerprint,r.discovery,r.discovery_hash,p.last_error_code,
         ${context ? 'r.order_scope' : 'NULL::jsonb'} AS order_scope,${attributed ? 'r.order_scope_hash' : 'NULL::text'} AS order_scope_hash
@@ -71,8 +71,38 @@ export async function prepareMaterialPortsInTransaction(client: PoolClient, conf
       FROM ainuoke_material_order_heads h JOIN ainuoke_source_profiles p ON p.source_key=h.source_key AND p.enabled=true
       LEFT JOIN ainuoke_source_runs r ON r.id=h.run_id AND r.source_key=h.source_key WHERE h.source_key=$1 AND h.sales_order_id=ANY($2::uuid[])`,[localConfig.sourceKey,ids])).rows:[];
     const headers=new Map(ids.map(id=>[id,perOrder?heads.find(h=>h.sales_order_id===id):legacyHeader]));
-    for(const h of new Set([...headers.values(),legacyHeader]))if(h?.run_id)h.discovery=await hydrateSourceDirectory(client,localConfig.sourceKey,h.discovery);
-    for(const h of headers.values())if(h?.run_id && hash(h.discovery)!==h.discovery_hash)throw new SourceError('source_snapshot_changed');
+    // One RR snapshot, one profile. Only private directories share object identity.
+    // Compare the actual digest to each header, never use its declaration as a cache key.
+    type Directory = Header['discovery'];
+    const directories = new Map<string, Directory>();
+    const digests = new WeakMap<Directory,string>();
+    const readDirectory = async (pages: unknown[]) => {
+        const key = hash(pages);
+        let result = directories.get(key);
+        if (!result) {
+            result = await hydrateSourceDirectory(client,localConfig.sourceKey,pages);
+            directories.set(key,result);
+            digests.set(result,result === pages ? key : hash(result));
+        }
+        return result;
+    };
+    const adapted = new WeakMap<Readonly<Directory>, ReturnType<typeof adaptAinuokeOrderDiscoverySnapshots>>();
+    const adaptDiscovery = (pages: Readonly<Directory>) => {
+        let pending = adapted.get(pages);
+        if (!pending) {
+            pending = adaptAinuokeOrderDiscoverySnapshots(pages);
+            adapted.set(pages,pending);
+            void pending.catch(() => adapted.delete(pages));
+        }
+        return pending;
+    };
+    for (const h of new Set([...headers.values(),legacyHeader])) {
+        if (!h?.run_id) continue;
+        if (h.account_fingerprint !== profile?.account_fingerprint) throw new SourceError('source_snapshot_changed');
+        h.discovery = await readDirectory(h.discovery);
+        if (digests.get(h.discovery) !== h.discovery_hash) throw new SourceError('source_snapshot_changed');
+    }
+    const readPages = createSharedPageReader(client,localConfig.sourceKey);
     const runIds=[...new Set([...headers.values()].filter(h=>h?.run_id).map(h=>h!.run_id))];
     const records = runIds.length ? (await client.query<Stored>(`SELECT s.run_id::text,s.sales_order_id::text,s.snapshots,s.sales_contract_no,s.content_hash,
         ${attributed ? 's.attribution_change_id::text' : 'NULL::text'} AS attribution_change_id,
@@ -83,22 +113,22 @@ export async function prepareMaterialPortsInTransaction(client: PoolClient, conf
     const verifiedPages = new Map<string,AinuokeReportSnapshot[]>(),verifiedDirectories=new Map<string,Header['discovery']>();
     for(const record of records){
       const packed=record.snapshots[0] as unknown as PackedPages;
-      record.snapshots=await hydrateSharedPages(client,localConfig.sourceKey,record.snapshots,{contract:record.sales_contract_no,kind:'materials'});
+      const expected = {accountFingerprint:profile?.account_fingerprint,contract:record.sales_contract_no,kind:'materials' as const};
+      record.snapshots = await readPages(record.snapshots, expected);
       if(hash(record.snapshots)!==record.content_hash)throw new SourceError('source_snapshot_changed');
       const h=headers.get(record.sales_order_id);
       if(h?.verified_material_manifest){
         if(packed?.schemaVersion!=='ainuoke-shared-pages.v1'||packed.contentId!==h.verified_material_manifest.contentId||!h.verified_capture_id)throw new SourceError('source_snapshot_changed');
-        verifiedPages.set(record.sales_order_id,await hydrateSharedPages(client,localConfig.sourceKey,[h.verified_material_manifest],{contract:record.sales_contract_no,kind:'materials'}));
-        verifiedDirectories.set(record.sales_order_id,await hydrateSourceDirectory(client,localConfig.sourceKey,[{schemaVersion:'ainuoke-shared-directory.v1',captureId:h.verified_capture_id}]));
+        verifiedPages.set(record.sales_order_id,await readPages([h.verified_material_manifest], expected));
+        verifiedDirectories.set(record.sales_order_id,await readDirectory([{schemaVersion:'ainuoke-shared-directory.v1',captureId:h.verified_capture_id}]));
       }
     }
     const beforeFirstCapture = profile?.enabled === true && profile.latest_run_id === null;
     // A trusted intake can precede its first material capture. Reuse complete
     // Discovery identity validation; an absent material record is never a zero.
     const needsIntakeEvidence = legacyHeader && [...orders.values()].some(order => !order.attributionChangeId && !indexed.has(order.id) && (!perOrder || !headers.get(order.id)));
-    if(needsIntakeEvidence&&hash(legacyHeader.discovery)!==legacyHeader.discovery_hash)throw new SourceError('source_snapshot_changed');
     const uncapturedContracts = needsIntakeEvidence
-        ? new Set((await adaptAinuokeOrderDiscoverySnapshots(legacyHeader.discovery)).rows.map(row => row.salesContractNo)) : null;
+        ? new Set((await adaptDiscovery(legacyHeader.discovery)).rows.map(row => row.salesContractNo)) : null;
     const verifyIdentity = (other: Identity) => {
         if (other.userId !== actor.userId || other.internalUserId !== actor.internalUserId) throw new SourceError('source_actor_unavailable');
     };
@@ -106,8 +136,8 @@ export async function prepareMaterialPortsInTransaction(client: PoolClient, conf
         verifyIdentity(other); const order = orders.get(id), record = indexed.get(id);
         if (!order || profile?.enabled!==true || headers.get(id)?.last_error_code==='source_visibility_changed') return null;
         if (!record) return perOrder && (!legacyHeader || !!headers.get(id)) || order.attributionChangeId || beforeFirstCapture
-            || uncapturedContracts?.has(normalizeAinuokeSalesContractNo(order.salesContractNo)) ? order : null;
-        return record.sales_contract_no === order.salesContractNo ? order : null;
+            || uncapturedContracts?.has(normalizeAinuokeSalesContractNo(order.salesContractNo)) ? { ...order } : null;
+        return record.sales_contract_no === order.salesContractNo ? { ...order } : null;
     };
     const ports: MaterialReadPorts = {
         resolveVisibleOrder,
@@ -137,7 +167,8 @@ export async function prepareMaterialPortsInTransaction(client: PoolClient, conf
             } else if (header.order_scope !== null || record.captured_order_version !== null) throw new SourceError('source_snapshot_changed');
             if (hash(record.snapshots) !== record.content_hash) throw new SourceError('source_snapshot_changed');
             const result = await createMaterialSourceLoader({resolveVisibleOrder, provenance: 'server_snapshot', maxAgeMs: localConfig.maxAgeMs, now, retainPublishedHistory: true,
-                readDiscovery: async () => structuredClone(verifiedDirectories.get(order.id)??header.discovery), readMaterial: async () => structuredClone(verifiedPages.get(order.id)??record.snapshots)})(candidate, actor);
+                adaptDiscovery, readDiscovery: async () => verifiedDirectories.get(order.id) ?? header.discovery,
+                readMaterial: async () => verifiedPages.get(order.id) ?? record.snapshots})(candidate, actor);
             if (historicalFailure && result?.snapshots.length && (!result.issue || result.issue === 'stale')) result.issue = 'source_failed';
             return result;
         },

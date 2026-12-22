@@ -33,7 +33,7 @@ export function createEstimateCostFromRevision(input: {
     generatedAt: input.generatedAt,
     generatedBy: input.generatedBy,
     ignoredForRevisionId: null,
-    pricingParameters: clone(source.pricingParameters),
+    pricingParameters: {...clone(source.pricingParameters),fxOffset:undefined},
     fabrics: source.fabrics.map((line, index) => ({ ...clone(line), id: rowId(input.id, "fabric", index) })),
     trims: source.trims.map((line, index) => ({ ...clone(line), id: rowId(input.id, "trim", index) })),
     labor: clone(source.labor),
@@ -61,7 +61,7 @@ export function estimateCostMetrics(estimate: EstimateCost): NullablePriceVersio
 }
 
 export function estimateCostTotal(estimate: EstimateCost): number | null {
-  return estimateCostMetrics(estimate).preMarkupTotal;
+  return estimateCostMetrics(estimate).garmentSellingPrice;
 }
 
 export function estimateCostIsStale(quote: Pick<Quote, "defaultRevisionId">, estimate: Pick<EstimateCost, "basedOnRevisionId" | "ignoredForRevisionId">): boolean {

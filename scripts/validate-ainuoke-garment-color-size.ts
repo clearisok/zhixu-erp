@@ -1,3 +1,4 @@
+import {AINUOKE_PAGE_SIZE} from "../features/ainuoke-api/model/ainuoke-pagination.js";
 import { createAinuokeBridgeClient } from "../features/ainuoke-api/client/ainuoke-bridge-client.ts";
 import type {
   AinuokeOrderDiscoveryQuery,
@@ -17,7 +18,7 @@ import {
 
 const ORIGIN = "http://127.0.0.1:3001";
 const CONCURRENCY = 4;
-const PAGE_SIZE = 50;
+const PAGE_SIZE = AINUOKE_PAGE_SIZE;
 
 function createCookieFetch(): typeof fetch {
   let cookie: string | null = null;

@@ -21,7 +21,7 @@ export async function runDirectCreation({t,pool,requests,navigate,hasText,click,
     const before=await count(),offset=requests.length;
     await navigate('/quote-center');await hasText('＋ 新建报价');
     await evaluate("(()=>{const n=[...document.querySelectorAll('button')].find(n=>n.textContent.trim()==='＋ 新建报价');n.click();n.click();})()");
-    await until(()=>evaluate("location.pathname==='/quote-center/detail'"),'direct detail');await hasText('草稿已创建并保留');
+    await until(()=>evaluate("location.pathname==='/quote-center/detail'"),'direct detail');await hasText('Server 报价 · v');await hasText('已最新');
     const id=await evaluate("new URLSearchParams(location.search).get('id')");
     createdId=id;
     const read=()=>evaluate(`fetch('/api/v1/quotes/'+${JSON.stringify(id)}).then(r=>r.json()).then(b=>b.quote)`);
@@ -31,7 +31,7 @@ export async function runDirectCreation({t,pool,requests,navigate,hasText,click,
     const stored=await createQuoteRepository(pool).getById(id);
     assert.equal(stored.quote.revisions[0].priceVersions[0].pricingParameters.freightAmount,'0','The original configured snapshot remains stored');
     assert.equal(await count(),before+1);assert.equal(requests.slice(offset).filter(r=>r.method==='POST'&&r.path==='/api/v1/quotes/creation-defaults').length,1);
-    await navigate(`/quote-center/detail?id=${id}`);await hasText('草稿已创建并保留');await navigate('/quote-center');await hasText('＋ 新建报价');
+    await navigate(`/quote-center/detail?id=${id}`);await hasText('Server 报价 · v');await hasText('已最新');await navigate('/quote-center');await hasText('＋ 新建报价');
     assert.equal(await count(),before+1,'refresh and returning retain empty draft without another create');await isolated();
   });
   await t.test('settings 409 preserves current selected scheme and type',async()=>{
@@ -55,7 +55,7 @@ export async function runDirectCreation({t,pool,requests,navigate,hasText,click,
       assert.ok(metrics.scroll<=metrics.client+1,JSON.stringify(metrics));
       const {data}=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false},sessionId);
       await writeFile(join(folder,`settings-${width}.png`),Buffer.from(data,'base64'));
-      await navigate(`/quote-center/detail?id=${createdId}`);await hasText('草稿已创建并保留');await sleep(200);
+      await navigate(`/quote-center/detail?id=${createdId}`);await hasText('Server 报价 · v');await hasText('已最新');await sleep(200);
       const strip=await evaluate("(()=>{const n=document.querySelector('.qc-creation-summary'),r=n?.getBoundingClientRect();return {width:innerWidth,page:document.documentElement.scrollWidth,client:document.documentElement.clientWidth,strip: r?{left:r.left,right:r.right,scroll:n.scrollWidth,client:n.clientWidth}:null};})()");
       assert.equal(strip.strip,null);assert.ok(strip.page<=strip.client+1,JSON.stringify(strip));assert.equal(await evaluate("document.querySelector('.qc-server-detail-status')!==null"),false);
       const detail=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false},sessionId);

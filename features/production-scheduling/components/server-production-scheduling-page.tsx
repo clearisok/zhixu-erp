@@ -1,4 +1,7 @@
 "use client";
+import {useSearchParams} from "next/navigation";
+import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
+import {Timeline,PreviewReadiness} from "@/features/next-desk/timeline";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppShell, Button, Card, Drawer, EmptyState, FloatingMenu, FormItem, MasterDetail, Modal, PageContainer, PageHeader, SearchField, Toolbar, UnsavedDraftDialog } from "@/components/foundation";
 import { isDraftChanged } from "@/components/foundation/draft-state";
@@ -33,6 +36,8 @@ const title = (order?: PlanOrderSummary) => order?.factoryStyleNo || order?.styl
 const warningText: Record<string, string> = { production_over_completed: "实际完成超过本条计划，保留真实数量。", protected_overlap: "固定或已执行记录与前条排期重叠，保持原日期。", protected_end_missing: "受保护计划缺少结束日期", queue_replan_available: "后续队列可另行预览重排", historical_color_needs_review: "历史颜色需要核对", order_over_assigned: "完成与待执行计划占用超过当前订单需求", color_over_assigned: "此颜色完成与待执行计划占用超过来源需求" };
 
 function Workspace() {
+  const workParams=useSearchParams();
+  const initialGroup=nextDeskEnabled()?workParams.get("group")||"":"";
   const session = useServerSession(), router = useProtectedRouter();
   const lease = useMemo(() => ({ session }), [session]), committed = useRef<Lease | null>(null), busyOwner = useRef<Lease | null>(null);
   // A manual retry requires a successful unknown lookup for these exact bytes in this session.
@@ -54,11 +59,11 @@ function Workspace() {
       let pending: ProductionCommand | null = null, corrupt = false; retryProof.current = null;
       try { pending = readProductionPlanPending(window.sessionStorage, { userId: session.user.id }); } catch { corrupt = true; }
       if (!active || !isCurrent()) return;
-      setOwned({ lease, view: "groups", search: "", offset: 0, allocation: "remaining", revision: 0, selectedGroupId: "", error: "", listError: "", notice: "", busy: false,
+      setOwned({ lease, view: "groups", search: "", offset: 0, allocation: "remaining", revision: 0, selectedGroupId: initialGroup, error: "", listError: "", notice: "", busy: false,
         pending, corrupt, receipt: "unchecked", editor: null, action: null, preview: null, executionEditor: null, executionPreview: null, executionHistory: null, confirmClose: false, history: null, detail: null,
         trackingEditor: null, trackingPreview: null, trackingHistory: null, detailTracking: null, detailTrackingError: "" });
     }); return () => { active = false; };
-  }, [isCurrent, lease, session]);
+  }, [isCurrent, lease, session,initialGroup]);
   const view = state?.view, search = state?.search, offset = state?.offset, allocation = state?.allocation, revision = state?.revision;
   useEffect(() => {
     if (!view || !isCurrent() || search === undefined || offset === undefined || !allocation) return;
@@ -98,7 +103,7 @@ function Workspace() {
   const refresh = () => change(value => ({ ...value, revision: value.revision + 1, groups: undefined, orders: undefined, queue: undefined, listError: "" }));
   const start = () => { if (!state || busyOwner.current === lease || !isCurrent()) return false; busyOwner.current = lease; change(value => ({ ...value, busy: true, error: "", notice: "" })); return true; };
   const finish = () => { if (busyOwner.current === lease) { busyOwner.current = null; change(value => ({ ...value, busy: false })); } };
-  async function openEditor(orderId: string, assignmentId?: string, cancel = false, retain = false) {
+  async function openEditor(orderId: string, assignmentId?: string, cancel = false, retain = false, preset?:Partial<PlanForm>) {
     if (blocked || !start()) return;
     try {
       const order = await productionPlanClient.order(orderId, isCurrent); if (!isCurrent()) return;
@@ -108,7 +113,7 @@ function Workspace() {
       if (cancel && row) change(value => ({ ...value, action: { kind: "cancel", order, row, reason: "" }, editor: null, preview: null, executionEditor: null, executionPreview: null, detail: null, trackingEditor: null, trackingPreview: null, trackingHistory: null }));
       else {
         const initial = row ? editPlanForm(order, row) : newPlanForm(order);
-        change(value => ({ ...value, editor: { order, initial, form: retain && value.editor?.form.orderId === orderId ? { ...value.editor.form, expectedPlanVersion: order.order.planVersion, expectedVersion: row?.version ?? 0 } : initial }, action: null, preview: null,
+        change(value => ({ ...value, editor: { order, initial, form: retain && value.editor?.form.orderId === orderId ? { ...value.editor.form, expectedPlanVersion: order.order.planVersion, expectedVersion: row?.version ?? 0 } : {...initial,...preset} }, action: null, preview: null,
           detail: null, executionEditor: null, executionPreview: null, trackingEditor: null, trackingPreview: null, trackingHistory: null, notice: retain ? "订单版本已重新读取，输入已保留，请重新预览差异。" : "" }));
       }
     } catch (error) { fail(error); } finally { finish(); }
@@ -271,8 +276,10 @@ function Workspace() {
 
   return <PermissionAuthorityProvider can={session.hasPermission}>
     <PageContainer className="ps-scheduling-page ps-server-scheduling-page">
-      <PageHeader eyebrow="PRODUCTION SCHEDULING" title="生产排单" count={directory ? `${directory.total} ${state?.view === "groups" ? "个生产组" : "张订单"}` : undefined}
-        description="按生产组查看计划队列，再处理未排订单。" secondaryActions={<Button variant="secondary" onClick={refresh}>重新读取</Button>} />
+      {nextDeskEnabled()?<div className="wb-row"><h2>生产计划</h2><Button variant="secondary" onClick={refresh}>重新读取</Button></div>:<PageHeader eyebrow="PRODUCTION SCHEDULING" title="生产排单" count={directory ? `${directory.total} ${state?.view === "groups" ? "个生产组" : "张订单"}` : undefined}
+        description="按生产组查看计划队列，再处理未排订单。" secondaryActions={<Button variant="secondary" onClick={refresh}>重新读取</Button>} />}
+      {initialGroup&&workParams.get("order")&&state&&session.hasPermission("schedule.create")&&<div className="wn-notice">试排 · 日产 {workParams.get("daily")} 件 · {workParams.get("start")} 起
+      <Button disabled={blocked||groupId!==initialGroup||!queue} onClick={()=>void openEditor(workParams.get("order")!,undefined,false,false,{executorId:initialGroup,dailyOutput:workParams.get("daily")||"",startDate:workParams.get("start")||""})}>核对试排订单</Button></div>}
       {state?.notice && <p role="status">{state.notice}</p>}{state?.error && <p role="alert">{state.error}</p>}
       {(state?.pending || state?.corrupt) && <Card><p role="alert">{state.corrupt ? "本机待核对记录无法安全读取，已暂停新增保存。" : "有一条生产操作结果待核对；原请求已保留。"}</p>
         {state.pending && <Button variant="secondary" disabled={state.busy} onClick={() => void check()}>核对原请求</Button>}
@@ -285,10 +292,11 @@ function Workspace() {
       {state?.view === "groups" && <>{state.groups && !state.groups.items.length ? <Card><EmptyState title={state.search ? "没有匹配的生产组" : "暂无生产组"} description={state.search ? "请调整搜索关键词。" : "请先在基础设置维护生产组和工作日历。"} action={session.hasPermission("settings.production_group.edit") ? <Button variant="secondary" disabled={blocked} onClick={() => router.push("/basic-settings/production-groups")}>维护生产组</Button> : undefined} /></Card> : <><div className="ps-compact-group-picker"><label htmlFor="server-plan-group">当前生产组</label><select id="server-plan-group" className="qc-control" value={groupId ?? ""} onChange={event => change(value => ({ ...value, selectedGroupId: event.target.value, queue: undefined }))}>
         <option value="">请选择</option>{state.groups?.items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.assignmentCount}条计划{item.enabled ? "" : "（已停用）"}</option>)}</select></div>
         <MasterDetail className="ps-scheduling-master-detail" selected={Boolean(groupId)} masterLabel="生产组总览" detailLabel="计划队列"
-          master={<nav className="ps-group-master ps-group-overview ps-group-nav" aria-label="生产组总览">{state.groups?.items.map(item => <button type="button" key={item.id} className={item.id === groupId ? "active" : ""} onClick={() => change(value => ({ ...value, selectedGroupId: item.id, queue: undefined }))}>
+          master={<nav className="ps-group-master ps-group-overview ps-group-nav" aria-label="生产组总览">{state.groups?.items.map(item => <button type="button" key={item.id} className={item.id === groupId ? "active" : ""} onClick={() => {if(!nextDeskEnabled()||item.id!==groupId)change(value => ({ ...value, selectedGroupId: item.id, queue: undefined }));}}>
             <header><strong>{item.name}</strong>{!item.enabled && <em>已停用</em>}</header><span>{item.headOrderId ? `队首 ${title(state.groups?.ordersById[item.headOrderId])}` : "暂无待执行排单"}</span><b className="ps-group-pending">待执行 {item.pendingAssignmentCount} 条 · 已登记完成 {item.completedQuantity}</b><small>队尾 {item.plannedThroughDate ?? "—"}</small></button>)}
             {!state.groups && !state.listError && <p role="status">正在读取生产组…</p>}</nav>}
           detail={queue ? <Card className="ps-group-queue"><header><div><strong>{queue.group.name} · 计划队列</strong><span>计划 {queue.assignments.length} 条 · 已登记实际记录 {Object.keys(queue.executions).length} 条</span></div><Button variant="secondary" disabled={!canReplan || blocked || state.busy} onClick={() => replan()}>预览重排</Button></header>
+            {nextDeskEnabled()&&<Timeline canMove={id=>canReplan&&queue.assignments.some(a=>a.id===id&&movable(a))} move={replan} key={queue.groupId+":"+state.revision} queue={queue} blocked={blocked} open={id=>void openOrderPlans(id)} go={url=>router.push(url)}/>}
             <div className="ps-queue-table-wrap"><table className="ps-queue-table"><thead><tr><th>顺序</th><th>款号 / 订单</th><th>数量（件）</th><th>生产窗口</th><th>日期方式</th><th>采用资源</th><th className="ps-sticky-action">操作</th></tr></thead>
               <tbody>{queue.assignments.map((row, index) => <tr key={row.id}><td data-label="顺序">{index + 1}</td><td data-label="款号 / 订单"><strong>{title(queue.ordersById[row.orderId])}</strong><small>{queue.ordersById[row.orderId]?.orderNo}</small>{!queue.ordersById[row.orderId]?.eligible && <small>历史 / 已冻结，仅查看</small>}</td><td data-label="数量（件）">计划 {row.plannedQuantity}<small>完成 {queue.executions[row.id]?.completedQuantity ?? "尚未登记"}</small>{row.colorNameSnapshot && <small>{row.colorNameSnapshot}</small>}</td>
                 <td data-label="生产窗口">{row.plannedStartDate} → {row.plannedEndDate}<small>{queue.executions[row.id]?.status === "completed" ? `实际结束 ${queue.executions[row.id].actualCompletedDate}` : queue.executions[row.id] ? "进行中" : "尚未登记进度"}</small></td><td data-label="日期方式">{row.dateMode === "auto_queue" ? "自动队列" : "手工固定"}</td><td data-label="采用资源">{resourceName(queue.resources, row.resourceSnapshotHash)}</td><td data-label="操作" className="ps-sticky-action"><div className="ps-row-actions"><FloatingMenu label={`更多排单：${title(queue.ordersById[row.orderId])} · ${index + 1}`} menuClassName="ps-row-more-menu">
@@ -298,7 +306,7 @@ function Workspace() {
                   <Button variant="text" size="compact" disabled={!canMove(index, -1) || blocked} onClick={() => move(index, -1)}>上移</Button><Button variant="text" size="compact" disabled={!canMove(index, 1) || blocked} onClick={() => move(index, 1)}>下移</Button></FloatingMenu></div></td></tr>)}</tbody></table>
             </div>{!queue.assignments.length && <p className="ps-empty">这个生产组暂无计划。请从未排订单选择订单排单。</p>}</Card> : <Card><p role="status">{groupId ? "正在读取计划队列…" : "请选择生产组。"}</p></Card>} /></>}</>}
       {state && state.view !== "groups" && <>{state.view === "orders" && <div className="ps-pool-toolbar"><div className="ps-view-tabs">{([["remaining", "全部未排"], ["unassigned", "完全未排"], ["partial", "部分排单"], ["all", "全部订单"]] as const).map(([key, label]) => <button key={key} className={state.allocation === key ? "active" : ""} onClick={() => change(value => ({ ...value, allocation: key, offset: 0, orders: undefined }))}>{label}</button>)}</div></div>}
-        {state.view === "warnings" && <p>核对已完成与待执行计划占用超出需求的数量；物料与物流风险尚未纳入。</p>}
+        {state.view === "warnings" && <p>{nextDeskEnabled()?"这里只列超排订单，备料风险请在生产组日历查看。":"核对已完成与待执行计划占用超出需求的数量；物料与物流风险尚未纳入。"}</p>}
         <Card className="ps-unscheduled-pool"><div className="ps-pool-row head"><span>款号 / 客户</span><span>订单数量</span><span>已排 / 已完成</span><span>{state.view === "warnings" ? "超排" : "可排"}</span><span>交期</span><span>计划状态</span><span>操作</span></div>
           {state.orders?.items.map(item => <div className="ps-pool-row" key={item.id}><span><strong>{title(item)}</strong><small>{item.customerName} · {item.orderNo}</small></span><span>{item.quantity ?? "待核实"}</span><span>{item.plannedQuantity}<small>完成 {item.completedQuantity}</small></span><span><strong>{(state.view === "warnings" ? item.overassignedQuantity : item.remainingQuantity) ?? "待核实"}</strong></span><span>{item.deliveryDate ?? "—"}</span><span>{{ unassigned: "完全未排", partial: "部分排单", allocated: "已排足", overassigned: "超排", unknown: "需求待核实" }[item.allocationState]}</span><span><Button variant="text" size="compact" disabled={state.busy} onClick={() => void openOrderPlans(item.id)}>查看排单</Button>{session.hasPermission("schedule.create") && <Button size="compact" disabled={blocked} onClick={() => void openEditor(item.id)}>排单</Button>}</span></div>)}
           {state.orders && !state.orders.items.length && <p className="ps-empty">当前筛选下没有订单。</p>}{!state.orders && !state.listError && <p role="status">正在读取订单…</p>}</Card></>}
@@ -367,7 +375,13 @@ function Workspace() {
       </Modal>
       <Modal open={Boolean(state?.preview)} title="确认排单变更" description="确认后保存这一份预览；资料变化时需要重新预览。" onClose={() => { if (!state?.busy && !blocked) change(value => ({ ...value, preview: null })); }}
         footer={<><Button variant="secondary" disabled={state?.busy || blocked} onClick={() => change(value => ({ ...value, preview: null }))}>返回修改</Button><Button disabled={state?.busy || blocked || !state?.preview?.changes.length} onClick={() => void send()}>确认保存</Button></>}>
+        {nextDeskEnabled() && state?.editor && state.preview && state.preview.changes.map(({after},i)=>{
+          const form=state.editor!.form;
+          return after.id===form.assignmentId && after.orderId===form.orderId && form.startDate!==after.plannedStartDate ?
+            <p className="wn-notice" role="status" key={i}>填写的开始日为 {form.startDate}，队列拟排至 {after.plannedStartDate}。确认保存将采用拟排日期。</p> : null;
+        })}
         <div className="ps-queue-table-wrap"><table className="ps-queue-table"><thead><tr><th>款号 / 计划</th><th>修改前</th><th>修改后</th><th>采用资源</th></tr></thead><tbody>{state?.preview?.changes.map((item, index) => <tr key={item.after.id ?? index}><td><strong>{title(previewOrders[item.after.orderId])}</strong><small>{previewOrders[item.after.orderId]?.orderNo} · {item.after.colorNameSnapshot || "整单"}</small></td><td>{item.before ? `${item.before.plannedQuantity} · ${item.before.plannedStartDate} → ${item.before.plannedEndDate}` : "新增"}</td><td>{item.after.status === "cancelled" ? "取消" : `${item.after.plannedQuantity} · ${item.after.plannedStartDate} → ${item.after.plannedEndDate}`}</td><td>{resourceName(state.preview!.resources, item.after.resourceSnapshotHash)}</td></tr>)}</tbody></table></div>
+        {nextDeskEnabled() && state?.preview && <PreviewReadiness changes={state.preview.changes}/>}
         {state?.preview?.warnings.map((item, index) => <p key={index} role="status">{warningText[item.kind] || "计划需要核对"}</p>)}{state?.preview && !state.preview.changes.length && <p>计划没有变化，无需再次保存。</p>}{state?.error && <p role="alert">{state.error}</p>}
         {state?.pending && <Button variant="secondary" disabled={state.busy} onClick={() => void check()}>核对原请求</Button>}
         {canRetry && <Button disabled={state?.busy} onClick={() => void send(state!.pending!)}>重试原请求</Button>}

@@ -1,3 +1,4 @@
+import {replayContract} from '../ainuoke-source/contract-replay.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -18,7 +19,7 @@ import {validateSelectedSourceOnce} from '../ainuoke-source/selected-source-once
 import {refreshFollowupGroup} from '../ainuoke-source/group-refresh.js';
 import {createPersistedMaterialPorts} from '../ainuoke-source/reader.js';
 import {createOrderMaterialReader} from '../../features/ainuoke-material-progress/read-service.js';
-import {selectedConfig,selectedContracts,selectedWorkerFixture} from './selected-source-fixture.js';
+import {selectedConfig,selectedContracts,selectedWorkerFixture,reliableWorkerFixture} from './selected-source-fixture.js';
 import { configureSync, enqueueAutomaticSync, requestContractSync, readSyncRequest } from '../ainuoke-source/sync-queue.js';
 import { DEFAULT_SYNC_POLICY } from '../ainuoke-source/sync-schedule.js';
 import { runSyncTick } from '../ainuoke-source/sync-worker.js';
@@ -95,7 +96,7 @@ test('catalogue is not a business ledger; active groups publish and fail indepen
    let received:string[]=[];
    const tick=await runSyncTick(pool,actor,selectedConfig,{automatic:false,collect:async(_c,r)=>{
     assert.equal(r.mode,'catalog-contracts');if(r.mode!=='catalog-contracts')throw new Error('wrong mode');received=r.contracts;
-    return selectedWorkerFixture('catalog-contracts','',r.contracts);
+    return reliableWorkerFixture('catalog-contracts','',r.contracts);
    }});
    assert.deepEqual(received,['SYN-SALES-3']);
    assert.equal(tick.jobs.length,1);assert.equal(tick.jobs[0].status,'complete',JSON.stringify(tick));
@@ -106,7 +107,7 @@ test('catalogue is not a business ledger; active groups publish and fail indepen
   await t.test('automatic group refreshes trusted SOs and historical hidden SO; no second business ledger',async()=>{
    const tick=await runSyncTick(pool,actor,selectedConfig,{automatic:false,collect:async(_c,r)=>{
     assert.equal(r.mode,'catalog-contracts');if(r.mode!=='catalog-contracts')throw new Error('wrong mode');
-    assert.equal(r.contracts.length,2);return selectedWorkerFixture('catalog-contracts','',r.contracts);
+    assert.equal(r.contracts.length,2);return reliableWorkerFixture('catalog-contracts','',r.contracts);
    }});
    assert.equal(tick.jobs.length,2);assert.ok(tick.jobs.every(j=>j.status==='complete'),JSON.stringify(tick));
    assert.equal(await count('ainuoke_contract_observations'),3);
@@ -121,10 +122,15 @@ test('catalogue is not a business ledger; active groups publish and fail indepen
    assert.equal(result.status,'failed');assert.equal((await readSyncRequest(pool,actor,input.requestId)).status,'failed');
    const after=(await readCatalog(pool,actor,{search:'SYN-SALES-3',scope:'all',offset:0,limit:50})).rows[0];
    assert.deepEqual(after.lastSuccessAt,success);assert.equal(after.lastErrorCode,'source_capture_failed');
-   await assert.rejects(requestContractSync(pool,actor,{...input,requestId:randomUUID()}),/sync_worker_paused/);
-   const review=await recoverSync(pool,actor,sourceKey);
-   await recoverSync(pool,actor,sourceKey,{expectedHash:review.reviewHash,reason:'合成未知采集错误已核对'});
-   assert.equal((await requestContractSync(pool,actor,{...input,requestId:randomUUID()})).replayed,false);
+   await assert.rejects(requestContractSync(pool,actor,{...input,requestId:randomUUID()}),/sync_contract_quarantined/);
+   const review=await replayContract(pool,actor,input);
+   assert.ok('reviewHash' in review);
+   assert.equal(review.paused_reason,null);
+   const replay=await replayContract(pool,actor,input,{requestId:randomUUID(),expectedHash:review.reviewHash,reason:'合成未知采集错误已核对'});
+   assert.equal(replay.sourceRequests,0);
+   assert.ok('jobId' in replay);
+   assert.equal((await requestContractSync(pool,actor,{...input,requestId:randomUUID()})).jobId,replay.jobId);
+   assert.equal((await readSyncRequest(pool,actor,input.requestId)).status,'failed');
   });
   await t.test('catalogue request replay never reuses its upstream allowance, including a failed attempt',async()=>{
    const id=randomUUID();let upstream=0;
@@ -132,12 +138,12 @@ test('catalogue is not a business ledger; active groups publish and fail indepen
    assert.equal((await captureCatalogOnce(pool,actor,selectedConfig,id,async()=>{upstream++;return null;})).replayed,true);assert.equal(upstream,1);
    const review=await recoverSync(pool,actor,sourceKey);
    await recoverSync(pool,actor,sourceKey,{expectedHash:review.reviewHash,reason:'合成目录错误已核对；不复用旧请求'});
-   const success=await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>selectedWorkerFixture('catalog-discovery','',[]));assert.equal(success.status,'complete');
+   const success=await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>reliableWorkerFixture('catalog-discovery','',[]));assert.equal(success.status,'complete');
    assert.equal((await pool.query("SELECT metadata->>'automatic' automatic FROM operation_logs WHERE entity_id=$1 AND action='更新合同目录'",[success.result.runId])).rows[0].automatic,'false','manual directory intent is retained');
    await assert.rejects(pool.query("UPDATE ainuoke_catalog_requests SET result='{}' WHERE source_key=$1 AND request_id=$2",[sourceKey,id]),/immutable/);
   });
   await t.test('read-only detail has no raw or commercial amounts; explicit adoption uses original SO service and atomic receipt',async()=>{
-   await runSyncTick(pool,actor,selectedConfig,{automatic:false,collect:async(_c,r)=>{if(r.mode!=='catalog-contracts')throw new Error('scope');return selectedWorkerFixture('catalog-contracts','',r.contracts);}});
+   await runSyncTick(pool,actor,selectedConfig,{automatic:false,collect:async(_c,r)=>{if(r.mode!=='catalog-contracts')throw new Error('scope');return reliableWorkerFixture('catalog-contracts','',r.contracts);}});
    const entry=(await readCatalog(pool,actor,{search:'SYN-SALES-3',scope:'all',offset:0,limit:50})).rows[0],scope={sourceKey,sourceId:entry.sourceId};
    const detail=await readCatalogDetail(pool,actor,scope);assert.ok(detail.colors.length);assert.ok(detail.materials.length);
    assert.doesNotMatch(JSON.stringify(detail),/unitPrice|sourcePricing|"amount"|"evidence"|"password"/);
@@ -151,7 +157,7 @@ test('catalogue is not a business ledger; active groups publish and fail indepen
    // Adoption now queues the ordinary missing-material publication. Complete
    // that manual-priority job before the next independent automatic-group case.
    const publication=await runSyncTick(pool,actor,selectedConfig,{automatic:false,collect:async(_c,r)=>{
-    if(r.mode!=='catalog-contracts')throw new Error('scope');return selectedWorkerFixture('catalog-contracts','',r.contracts);
+    if(r.mode!=='catalog-contracts')throw new Error('scope');return reliableWorkerFixture('catalog-contracts','',r.contracts);
    }});
    assert.equal(publication.jobs.length,1);assert.equal(publication.jobs[0].status,'complete');
    const adopted=(await boundOrders(pool)).find(o=>o.salesContractNo==='SYN-SALES-3')!;
@@ -168,7 +174,7 @@ test('catalogue is not a business ledger; active groups publish and fail indepen
     assert.equal((await runSyncTick(pool,actor,selectedConfig,{collect:async()=>{requests++;return null;}})).status,'busy');
     await assert.rejects(recoverSync(pool,actor,sourceKey),/sync_worker_busy/);assert.equal(requests,0);
     await assert.rejects(captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>{requests++;return null;}),/sync_worker_busy/);assert.equal(requests,0);
-    const periodic=await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>selectedWorkerFixture('catalog-discovery','',[]),lock);
+    const periodic=await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>reliableWorkerFixture('catalog-discovery','',[]),lock);
     assert.equal(periodic.status,'complete');
     assert.deepEqual((await pool.query("SELECT metadata->>'automatic' automatic,metadata->>'sourceKey' source FROM operation_logs WHERE entity_id=$1 AND action='更新合同目录'",[periodic.result.runId])).rows[0],{automatic:'true',source:sourceKey},'trusted worker directory success is eligible for the existing seven-day technical-log rule');
     await assert.rejects(recoverSync(pool,actor,sourceKey),/sync_worker_busy/);
@@ -185,7 +191,7 @@ test('catalogue is not a business ledger; active groups publish and fail indepen
    await enqueueAutomaticSync(pool,actor,sourceKey);let calls=0;
    const result=await runSyncTick(pool,actor,selectedConfig,{automatic:false,collect:async(_c,r)=>{
     calls++;if(r.mode!=='catalog-contracts')throw Error('wrong scope');
-    return selectedWorkerFixture('catalog-contracts',"if report == 6086103: mutate_rows(payload, lambda rows: rows[0].update(DeliveryDate='2026-02-30'))",r.contracts);
+    return reliableWorkerFixture('catalog-contracts',"if report == 6086103: mutate_rows(payload, lambda rows: rows[0].update(DeliveryDate='2026-02-30'))",r.contracts);
    }});
    assert.equal(calls,1);assert.equal(result.status,'processed');
    assert.equal(result.jobs.filter(j=>j.status==='failed').length,1);assert.equal(result.jobs.filter(j=>j.status==='complete').length,2);
@@ -224,7 +230,7 @@ test('catalogue is not a business ledger; active groups publish and fail indepen
   });
   await t.test('1400 directory entries enqueue without SO creation; 1401 fails without partial queue changes',async()=>{
    const ordersBefore=(await pool.query('SELECT count(*)::int n FROM sales_orders')).rows[0].n;
-   await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>selectedWorkerFixture('catalog-discovery','',[],1400));
+   await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>reliableWorkerFixture('catalog-discovery','',[],1400));
    const queued=await enqueueAutomaticSync(pool,actor,sourceKey);
    assert.equal(queued.catalogCount,1400);
    assert.equal((await pool.query('SELECT count(*)::int n FROM sales_orders')).rows[0].n,ordersBefore);

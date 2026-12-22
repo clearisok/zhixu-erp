@@ -1,0 +1,237 @@
+import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
+import test from "node:test";
+import Excel from "exceljs";
+import { columns } from "../../features/next-desk/model.ts";
+import { syntheticEdition } from "./gps-fixture.mjs";
+import { startFulfillment } from "./next-fulfillment-fixture.mjs";
+import { withDeskBrowser } from "./next-desk-browser.mjs";
+
+test(
+  "built Next workspace: scoped GPS views, filtered export, manual work and access loss at 1440/390",
+  { timeout: 150000 },
+  async (t) => {
+    const f = await startFulfillment(t, { withUi: true });
+    const origin = await f.serve("enabled", await syntheticEdition(f.pool));
+    const before = await f.request("buyer", "cargo", undefined, 200, origin);
+    await withDeskBrowser(
+      t,
+      { ...f, origin },
+      async ({
+        command,
+        evaluate,
+        until,
+        login,
+        has,
+        visit,
+        errors,
+        screen,
+        temp,
+      }) => {
+        const click = async (text, selector = "button") => {
+          const query =
+            "[...document.querySelectorAll(" +
+            JSON.stringify(selector) +
+            ")].find(b=>b.offsetWidth && b.textContent.includes(" +
+            JSON.stringify(text) +
+            "))";
+          await until("!!" + query, "button " + text);
+          await evaluate(query + ".click()");
+        };
+        const text = () => evaluate("document.body.innerText");
+        const input = (css, value) =>
+          evaluate(
+            "(()=>{const el=document.querySelector(" +
+              JSON.stringify(css) +
+              ");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el," +
+              JSON.stringify(value) +
+              ");el.dispatchEvent(new Event('input',{bubbles:true}))})()",
+          );
+        const close = async () => {
+          await evaluate(
+            "document.querySelector('[role=dialog] header button').click()",
+          );
+          await until(
+            "!document.querySelector('[role=dialog]')",
+            "closed drawer",
+          );
+        };
+        const select = async (selector, value) =>
+          evaluate(
+            "(()=>{const el=document.querySelector(" +
+              JSON.stringify(selector) +
+              ");el.value=" +
+              JSON.stringify(value) +
+              ";el.dispatchEvent(new Event('change',{bubbles:true}))})()",
+          );
+        const path = "/workbench?focus=" + f.primary;
+        const table = ".wg-scroll tbody";
+        for (const width of [1440, 390]) {
+          await command("Emulation.setDeviceMetricsOverride", {
+            width,
+            height: width === 390 ? 844 : 1000,
+            deviceScaleFactor: 1,
+            mobile: width === 390,
+          });
+          await login("buyer");
+          await visit(path);
+          await has("单位待核");
+          assert.doesNotMatch(await text(), /排单备料|示范厂/);
+          await screen("gps-contract-" + width);
+          assert.ok(
+            await evaluate(
+              "[...document.querySelectorAll('.wg-stamp>span')].every(el=>el.getBoundingClientRect().right<=innerWidth)",
+            ),
+          );
+          await click("拉链", table + " button");
+          await has("出运分配");
+          await has("INV-1");
+          await screen("gps-item-" + width);
+          await click("INV-1", "[role=dialog] button");
+          await has("到厂记录");
+          await until(
+            "!!document.querySelector('table[aria-label=出运分配]')",
+            "allocation",
+          );
+          assert.doesNotMatch(await text(), /INV-2/);
+          await close();
+          await click("出运", ".wf-tabs button");
+          await has("在途");
+          await click("手工台账", ".wg-source button");
+          await until("!document.querySelector('.wg-panel')", "journal switch");
+          await click("Cargo-GPS", ".wg-source button");
+          await has("拉链");
+          await visit(path + "&space=buy");
+          await has("物料对账");
+          await has("单位待核");
+          await select("[aria-label=工作区订单范围]", f.secondary);
+          await has("DEMO-222");
+          await until(
+            "document.querySelector('.wg-panel')?.innerText.includes('含无日期')",
+            "GPS second contract",
+          );
+          assert.doesNotMatch(
+            await evaluate("document.querySelector('.wg-panel').innerText"),
+            /拉链|待复核/,
+          );
+          await visit("/materials");
+          await has("共 3 行");
+          await select("[aria-label=筛选来源物料]", "missing-unit");
+          await has("共 1 行");
+          await screen("gps-filter-" + width);
+          await visit("/transit");
+          await has("部分到厂");
+          await screen("gps-shipments-" + width);
+          await click("INV-1", table + " button");
+          await has("历史已记，日期未录");
+          await has("DEMO-222");
+          await screen("gps-split-" + width);
+          await close();
+          if (width === 1440) {
+            await select("[aria-label=筛选来源批次]", "部分到厂");
+            await has("共 1 批");
+            await command("Page.setDownloadBehavior", {
+              behavior: "allow",
+              downloadPath: temp,
+            });
+            await click("导出筛选结果");
+            let filename;
+            for (let i = 0; i < 80 && !filename; i++) {
+              await pause(100);
+              filename = (await readdir(temp)).find((n) => n.endsWith(".xlsx"));
+            }
+            assert.ok(filename, "export");
+            const xlsx = new Excel.Workbook();
+            await xlsx.xlsx.readFile(join(temp, filename));
+            const ws = xlsx.worksheets[0];
+            assert.equal(ws.rowCount, 2);
+            assert.deepEqual(ws.getRow(1).values.slice(1), columns);
+            assert.deepEqual(ws.getRow(2).values.slice(1), [
+              "INV-1 / INV-2",
+              "2026-06-03",
+              "海运",
+              2,
+              0,
+              1,
+              "2026-06-09",
+              "",
+              "部分到厂",
+              "1 行历史到厂未录日期",
+            ]);
+          }
+          await login("planner");
+          await visit("/workbench?space=make");
+          await has("示范厂");
+          await click("备料偏紧", table + " button");
+          await has("预计晚于备料截止日");
+          await screen("gps-plan-" + width);
+          await close();
+          if (width === 1440) {
+            await visit("/workbench");
+            await has("Cargo-GPS");
+            await input("[aria-label=筛选当前列表]", "INV-2");
+            await until(
+              "document.querySelectorAll('.wf-list button').length===1 && document.querySelector('.wf-list')?.innerText.includes('DEMO-222')",
+              "all material matches select the correct order",
+            );
+            await click("全局搜索");
+            await until(
+              "!!document.querySelector('[aria-label=搜索全部业务]')",
+              "global search",
+            );
+            await input("[aria-label=搜索全部业务]", "INV-1");
+            await click("拉链", "[role=option]");
+            await has("出运分配");
+            assert.match(
+              await evaluate(
+                "document.querySelector('[role=dialog]').innerText",
+              ),
+              /DEMO-670/,
+            );
+            await close();
+            await until(
+              "!new URLSearchParams(location.search).has('gpsItem')",
+              "clear search highlight",
+            );
+          }
+          await login("finance");
+          await visit("/materials");
+          await has("无权查看物料跟进");
+          assert.doesNotMatch(await text(), /Cargo-GPS|示范厂|INV-1/);
+          assert.ok(
+            !(await evaluate(
+              "performance.getEntriesByType('resource').some(r=>r.name.includes('/cargo/gps'))",
+            )),
+          );
+        }
+        await login("follow");
+        await command("Network.setBlockedURLs", {
+          urls: ["*/cargo/gps/materials*"],
+        });
+        await visit(path);
+        await has("Cargo-GPS 读取失败");
+        await command("Network.setBlockedURLs", { urls: [] });
+        await click("重试", ".wg-pending button");
+        await until(
+          "document.querySelector('.wg-scroll tbody')?.innerText.includes('拉链')",
+          "retry loaded rows",
+        );
+        await f.pool.query(
+          "DELETE FROM app_role_permissions WHERE role_id='drill-follow' AND permission_key='style_progress.read'",
+        );
+        await click("拉链", table + " button");
+        await has("登录或权限已变更");
+        assert.ok(
+          !(await evaluate("document.querySelector('.wg-panel')!==null")),
+        );
+        assert.deepEqual(errors, []);
+      },
+    );
+    assert.deepEqual(
+      await f.request("buyer", "cargo", undefined, 200, origin),
+      before,
+    );
+  },
+);

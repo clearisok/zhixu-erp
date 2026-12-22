@@ -148,7 +148,7 @@ export default defineConfig(async ({ command }) => {
 
   return {
     define: {
-      __ZHIXU_BUILD_INFO__: JSON.stringify(buildInfo),
+      __ZHIXU_BUILD_INFO__: JSON.stringify({...buildInfo, nextDesk: process.env.WEAVEOPS_NEXT === "1" && buildInfo.orderRead === "snapshot"}),
       "process.env.NEXT_PUBLIC_ZHIXU_MASTER_SETTINGS_AUTHORITY": JSON.stringify(buildInfo.masterSettingsAuthority),
       "process.env.NEXT_PUBLIC_ZHIXU_IDENTITY_MODE": JSON.stringify(buildInfo.identityMode),
       "process.env.NEXT_PUBLIC_ZHIXU_QUOTE_WRITER_MODE": JSON.stringify(buildInfo.quoteWriterMode),

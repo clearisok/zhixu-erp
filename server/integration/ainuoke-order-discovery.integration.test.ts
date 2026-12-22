@@ -9,10 +9,11 @@ import {synchronizePermissionCatalog} from '../auth/permissions.js';
 import {bootstrapAdmin} from '../auth/bootstrap.js';
 import {loadExistingBootstrapActor} from '../sales-orders/bootstrap-runner.js';
 import {bindOrders} from '../ainuoke-source/binding.js';
+import {SourceError} from '../ainuoke-source/contract.js';
 import {captureCatalogOnce} from '../ainuoke-source/catalog-capture.js';
 import {accountFingerprint} from '../ainuoke-source/collector.js';
 import {validateSelectedSourceOnce} from '../ainuoke-source/selected-source-once.js';
-import {selectedConfig,selectedContracts,selectedWorkerFixture} from './selected-source-fixture.js';
+import {selectedConfig,selectedContracts,selectedWorkerFixture,reliableWorkerFixture} from './selected-source-fixture.js';
 import {configureSync,requestContractSync} from '../ainuoke-source/sync-queue.js';
 import {DEFAULT_SYNC_POLICY} from '../ainuoke-source/sync-schedule.js';
 import {runSyncTick} from '../ainuoke-source/sync-worker.js';
@@ -39,20 +40,20 @@ test('a new contract appearing during detail capture retains the old head and re
  const f=await setup('directory_growth'),{pool,actor}=f,sourceKey=selectedConfig.sourceKey;
  const cfg=selectedConfig;
  try{
-  await captureCatalogOnce(pool,actor,cfg,randomUUID(),async()=>selectedWorkerFixture('catalog-discovery','',[],3),undefined,true);
-  const collect=(total=3)=>selectedWorkerFixture('catalog-contracts','',['SYN-SALES-1'],total);
+  await captureCatalogOnce(pool,actor,cfg,randomUUID(),async()=>reliableWorkerFixture('catalog-discovery','',[],3),undefined,true);
+  const collect=(total=3)=>reliableWorkerFixture('catalog-contracts','',['SYN-SALES-1'],total);
   await requestContractSync(pool,actor,{sourceKey,sourceId:'1',requestId:randomUUID()});
   const first=await runSyncTick(pool,actor,cfg,{automatic:false,sourceIds:['1'],batchSize:1,collect:async()=>collect()});
   assert.equal(first.status,'processed');assert.equal(first.jobs[0].status,'complete',JSON.stringify(first));
   const head=async()=>(await pool.query("SELECT run_id FROM ainuoke_material_order_heads h JOIN sales_order_source_links l ON l.sales_order_id=h.sales_order_id WHERE l.external_id='1'")).rows[0].run_id;
   const old=await head();
   await requestContractSync(pool,actor,{sourceKey,sourceId:'1',requestId:randomUUID()});
-  const mixed=collect() as {bundle:{discoveryAfter:unknown};metrics:{httpAttempts:number}};
-  mixed.bundle.discoveryAfter=(collect(4) as typeof mixed).bundle.discoveryAfter;
-  const trace=Array.from({length:mixed.metrics.httpAttempts},(_,i)=>i===0
-   ?{kind:'login',reportId:null,page:null,elapsedMs:1,outcome:'complete',httpStatus:200}
-   :{kind:'report',reportId:6086103,page:1,elapsedMs:1,outcome:'complete',httpStatus:200});
-  const failed=await runSyncTick(pool,actor,cfg,{automatic:false,sourceIds:['1'],batchSize:1,collect:async()=>({schemaVersion:'ainuoke-request-diagnostics.v1',capture:mixed,requests:trace})});
+  const grows=`if report == 6086103 and not getattr(change,'seen',False):
+        change.seen=True
+        mutate_rows(payload, lambda rows: rows.pop())
+        payload['dataCount']=3`;
+  const failed=await runSyncTick(pool,actor,cfg,{automatic:false,sourceIds:['1'],batchSize:1,
+   collect:async()=>reliableWorkerFixture('catalog-contracts',grows,['SYN-SALES-1'],4)});
   assert.equal(failed.status,'failed');assert.equal(failed.retryScheduled,true);
   assert.equal(await head(),old);
   assert.equal((await pool.query('SELECT paused_reason FROM ainuoke_sync_controls')).rows[0].paused_reason,null);
@@ -73,13 +74,14 @@ test('automatic directory adoption retains incomplete headers, same-style contra
   const original=(await pool.query('SELECT id,order_no,version FROM sales_orders ORDER BY id')).rows;
   const mutation=`if report == 6086103:
         mutate_rows(payload, lambda rows: [row.update(InsideOrderNo='',GoodsDesc='',Num=None,Status='',ContractDate='',DeliveryDate='',CustomerName='') if row['id']=='3' else row.update(InsideOrderNo='SYN-IN-1',GoodsDesc='SYN-STYLE-1') if row['id']=='4' else None for row in rows])`;
-  const raw=()=>selectedWorkerFixture('catalog-discovery',mutation,[],4);
+  const raw=()=>reliableWorkerFixture('catalog-discovery',mutation,[],4);
   const id=randomUUID();
   const result=await captureCatalogOnce(pool,actor,selectedConfig,id,async()=>raw(),undefined,true);
   assert.equal(result.status,'complete');
   const successBefore=(await pool.query('SELECT last_success_at,next_scan_at FROM ainuoke_catalog_scan_state WHERE source_key=$1',[sourceKey])).rows[0];
-  await finishCatalogScan(pool,sourceKey,id,{replayed:true},(raw() as {bundle:import('../ainuoke-source/additions.js').AdditionDiscoveryBundle}).bundle).then(
-   ()=>assert.fail('different page times cannot replace an immutable receipt'),()=>undefined);
+  const fresh=raw() as {capture:{reads:Array<{pages:import('../ainuoke-source/additions.js').AdditionDiscoveryBundle['discoveryBefore']}>}};
+  await assert.rejects(finishCatalogScan(pool,sourceKey,id,{replayed:true},{schemaVersion:'ainuoke-order-addition-discovery.v1',
+   discoveryBefore:fresh.capture.reads[0].pages,discoveryAfter:fresh.capture.reads[1].pages}),/catalog_checkpoint_policy_changed/);
   await finishCatalogScan(pool,sourceKey,id,{replayed:true});
   assert.deepEqual((await pool.query('SELECT last_success_at,next_scan_at FROM ainuoke_catalog_scan_state WHERE source_key=$1',[sourceKey])).rows[0],successBefore);
   assert.ok((await pool.query('SELECT result FROM ainuoke_catalog_requests WHERE source_key=$1 AND request_id=$2',[sourceKey,id])).rows[0].result.createdOrders>0);
@@ -102,7 +104,7 @@ test('automatic directory adoption retains incomplete headers, same-style contra
    const tick=await runSyncTick(pool,actor,{...selectedConfig,materialReport:'6087051'},{automatic:false,sourceIds:['3'],collect:async(_cfg,r)=>{
     assert.equal(r.mode,'catalog-contracts');
     const empty=mutation+`\n    elif report != 6086103:\n        payload['dataCount']=0\n        payload['dataList']='{"rows":[]}'`;
-    return selectedWorkerFixture('catalog-contracts',empty,['SYN-SALES-3'],4,'6087051');
+    return reliableWorkerFixture('catalog-contracts',empty,['SYN-SALES-3'],4,'6087051');
    }});
    assert.equal(tick.status,'processed');assert.equal(tick.jobs[0].status,'complete',JSON.stringify(tick.jobs));
    const row=(await pool.query("SELECT result FROM ainuoke_sync_jobs WHERE source_id='3'")).rows[0];
@@ -114,7 +116,7 @@ test('automatic directory adoption retains incomplete headers, same-style contra
   });
   await t.test('a new contract with an approved blank colour placeholder publishes a complete empty result',async()=>{
    const empty=mutation+`\n    elif report == 6087105:\n        payload['dataCount']=1\n        payload['dataList']='{"rows":[{"id":"synthetic-blank-color","BillNo":"SYN-SALES-4","CnColor":"","SizeNum":"","Size1":""}]}'\n    elif report != 6086103:\n        payload['dataCount']=0\n        payload['dataList']='{"rows":[]}'`;
-   const tick=await runSyncTick(pool,actor,{...selectedConfig,materialReport:'6087051'},{automatic:false,sourceIds:['4'],collect:async()=>selectedWorkerFixture('catalog-contracts',empty,['SYN-SALES-4'],4,'6087051')});
+   const tick=await runSyncTick(pool,actor,{...selectedConfig,materialReport:'6087051'},{automatic:false,sourceIds:['4'],collect:async()=>reliableWorkerFixture('catalog-contracts',empty,['SYN-SALES-4'],4,'6087051')});
    assert.equal(tick.status,'processed',JSON.stringify(tick));assert.equal(tick.jobs[0].status,'complete',JSON.stringify(tick.jobs));
    const reader=createOrderMaterialReader(createPersistedMaterialPorts(pool,{sourceKey,maxAgeMs:600000}));
    const read=await reader(actor,{salesOrderId:sameStyle.sales_order_id});
@@ -130,7 +132,7 @@ test('automatic directory adoption retains incomplete headers, same-style contra
    await pool.query(`CREATE FUNCTION synthetic_intake_failure() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
     IF NEW.sales_contract_no='SYN-SALES-5' THEN RAISE EXCEPTION 'synthetic order intake unavailable'; END IF; RETURN NEW; END$$;
     CREATE TRIGGER synthetic_intake_failure BEFORE INSERT ON ainuoke_sales_order_contract_mirrors FOR EACH ROW EXECUTE FUNCTION synthetic_intake_failure()`);
-   const scan=await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>selectedWorkerFixture('catalog-discovery',mutation,[],6),undefined,true);
+   const scan=await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>reliableWorkerFixture('catalog-discovery',mutation,[],6),undefined,true);
    assert.ok('pendingOrders' in scan.result);assert.equal(scan.result.pendingOrders,1);
    assert.equal((await pool.query("SELECT count(*)::int n FROM sales_order_source_links WHERE sales_contract_no='SYN-SALES-6'")).rows[0].n,1);
    assert.equal((await pool.query("SELECT count(*)::int n FROM sales_order_source_links WHERE sales_contract_no='SYN-SALES-5'")).rows[0].n,0);
@@ -138,7 +140,7 @@ test('automatic directory adoption retains incomplete headers, same-style contra
    await pool.query('DROP TRIGGER synthetic_intake_failure ON ainuoke_sales_order_contract_mirrors; DROP FUNCTION synthetic_intake_failure()');
    const tick=await runSyncTick(pool,actor,{...selectedConfig,materialReport:'6087051'},{automatic:false,sourceIds:['5'],adoptNewOrders:true,collect:async()=>{
     const empty=mutation+`\n    elif report != 6086103:\n        payload['dataCount']=0\n        payload['dataList']='{"rows":[]}'`;
-    return selectedWorkerFixture('catalog-contracts',empty,['SYN-SALES-5'],6,'6087051');
+    return reliableWorkerFixture('catalog-contracts',empty,['SYN-SALES-5'],6,'6087051');
    }});
    assert.equal(tick.status,'processed');assert.equal(tick.jobs[0].status,'complete',JSON.stringify(tick.jobs));
    const result=(await pool.query("SELECT result FROM ainuoke_sync_jobs WHERE source_id='5'")).rows[0].result;
@@ -151,24 +153,33 @@ test('automatic directory adoption retains incomplete headers, same-style contra
 test('failed catalogue page keeps accepted directory, durable recovery position and last successful watermark',{timeout:180000},async()=>{
  const f=await setup('catalog_checkpoint'),{pool,actor,fp}=f,sourceKey=selectedConfig.sourceKey;
  try{
-  await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>selectedWorkerFixture('catalog-discovery','',[]));
+  await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async()=>reliableWorkerFixture('catalog-discovery','',[]));
   const before=(await pool.query('SELECT last_success_at,next_scan_at,watermark FROM ainuoke_catalog_scan_state WHERE source_key=$1',[sourceKey])).rows[0];
-  const fixture=selectedWorkerFixture('catalog-discovery','',[],101) as {bundle:{discoveryBefore:unknown[]};metrics:Record<string,unknown>};
+  const fixture=reliableWorkerFixture('catalog-discovery','',[],1001) as {capture:{reads:Array<{pages:unknown[]}>}};
   const failed=randomUUID();
   await assert.rejects(captureCatalogOnce(pool,actor,selectedConfig,failed,async(_cfg,_r,options)=>{
-   for(const p of fixture.bundle.discoveryBefore.slice(0,2))await options!.onPage!('before',p);
-   return {...fixture,result:'failed',code:'selected_source_timeout',bundle:null};
+   for(const p of fixture.capture.reads[0].pages.slice(0,2))await options!.onPage!('before',p);
+   throw new SourceError('selected_source_timeout');
   }),/selected_source_timeout/);
   const state=(await pool.query('SELECT last_success_at,next_scan_at,watermark,status,cursor FROM ainuoke_catalog_scan_state WHERE source_key=$1',[sourceKey])).rows[0];
   assert.equal(state.status,'failed');assert.equal(state.cursor.nextPage,3);
   assert.deepEqual({last_success_at:state.last_success_at,next_scan_at:state.next_scan_at,watermark:state.watermark},before);
   assert.equal((await pool.query('SELECT count(*)::int n FROM ainuoke_catalog_entries')).rows[0].n,3);
-  const prefix=await loadCatalogScanResume(pool,sourceKey,fp);assert.equal(prefix.length,2);
-  assert.deepEqual(await loadCatalogScanResume(pool,sourceKey,'0'.repeat(64)),[]);
-  assert.deepEqual(await loadCatalogScanResume(pool,sourceKey,fp,Date.now()+301000),[]);
+  // The checkpoint remains readable as evidence. A new v2 generation must read both passes from page one.
+  assert.deepEqual(await loadCatalogScanResume(pool,sourceKey,fp,Date.now(),50),[]);
+  const prefix=await loadCatalogScanResume(pool,sourceKey,fp,Date.now(),500);assert.equal(prefix.length,2);
+  assert.deepEqual(await loadCatalogScanResume(pool,sourceKey,'0'.repeat(64),Date.now(),500),[]);
+  assert.deepEqual(await loadCatalogScanResume(pool,sourceKey,fp,Date.now()+301000,500),[]);
   await assert.rejects(pool.query("UPDATE ainuoke_catalog_scan_pages SET metadata=metadata WHERE request_id=$1",[failed]),/immutable/);
-  await captureCatalogOnce(pool,actor,selectedConfig,randomUUID(),async(_cfg,_r,options)=>{assert.equal(options!.resumePages!.length,2);return fixture;});
-  assert.equal((await pool.query('SELECT count(*)::int n FROM ainuoke_catalog_entries')).rows[0].n,101);
+  const recovery=randomUUID();
+  await captureCatalogOnce(pool,actor,selectedConfig,recovery,async(_cfg,_r,options)=>{
+   assert.equal(options?.capturePolicy,'integrity-v2');
+   assert.deepEqual(options.resumePages,[]);
+   return reliableWorkerFixture('catalog-discovery','',[],1001);
+  });
+  const recoveredPages=await pool.query('SELECT phase,page FROM ainuoke_catalog_scan_pages WHERE request_id=$1 ORDER BY phase,page',[recovery]);
+  assert.deepEqual(recoveredPages.rows,['after','before'].flatMap(phase=>[1,2,3].map(page=>({phase,page}))));
+  assert.equal((await pool.query('SELECT count(*)::int n FROM ainuoke_catalog_entries')).rows[0].n,1001);
   assert.equal((await pool.query('SELECT status FROM ainuoke_catalog_scan_state WHERE source_key=$1',[sourceKey])).rows[0].status,'complete');
  }finally{await f.close();}
 });

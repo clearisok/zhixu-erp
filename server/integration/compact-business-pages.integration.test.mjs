@@ -32,7 +32,15 @@ test('compact business pages: actual headers, prices, routes, permissions and de
    r.baseInfo={...r.baseInfo,quoteStyleNo:'SYN-COMPACT-'+n,styleName:'隔离合成报价 '+n,brandName:'合成品牌',salespersonName:'合成业务员',quoteType:'distribution'};
    p.labor={value:18,description:'合成工价'};p.pricingParameters={...p.pricingParameters,laborCurrency:'CNY',markupRate:0};p.fabrics=[];p.trims=[];
    const state=n%3;
-   if(state!==0){p.confirmation={quotedGarmentPrice:999,quotedLaborPrice:18,confirmedGarmentPrice:91.25,confirmedLaborPrice:18,note:'隔离合成确认',confirmedAt:'2026-11-19T00:00:00Z'};const second=structuredClone(p);second.id=randomUUID();second.name='第二合成方案';second.confirmation=state===1?null:{...p.confirmation,confirmedGarmentPrice:108.75};r.priceVersions.push(second);}
+   if (state !== 0) {
+    // A higher first price distinguishes scheme order from a sorted range.
+    p.confirmation = {quotedGarmentPrice:999,quotedLaborPrice:18,confirmedGarmentPrice:state === 1 ? 91.25 : 108.75,confirmedLaborPrice:18,note:'隔离合成确认',confirmedAt:'2026-11-19T00:00:00Z'};
+    const second = structuredClone(p);
+    second.id = randomUUID();
+    second.name = '第二合成方案';
+    second.confirmation = state === 1 ? null : {...p.confirmation,confirmedGarmentPrice:91.25};
+    r.priceVersions.push(second);
+   }
    r.confirmationSummary={confirmedCount:state===0?0:state===1?1:2,totalCount:r.priceVersions.length};q.aggregateStatus=state===0?'draft':state===1?'partially_confirmed':'confirmed';
    await createQuoteRepository(x.pool).create(quoteSnapshotFromBrowser(q));evidence.quotes.push({id:q.id,state});
   }
@@ -73,10 +81,30 @@ test('compact business pages: actual headers, prices, routes, permissions and de
   });
   if(observing){await writeFile(join(dir,'results.json'),JSON.stringify(evidence,null,2)+'\n');return;}
   await command('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});await navigate('/quote-center');await has('SYN-COMPACT-');
-  await t.test('independent actual prices and confirmation states, with all distinct prices and existing detail access',async()=>{
-   const rows=await evaluate(`[...document.querySelectorAll('tbody tr')].filter(n=>n.innerText.includes('SYN-COMPACT-')).map(n=>({calculated:n.querySelector('[data-column-key="garmentPrice"]')?.innerText,confirmed:n.querySelector('[data-column-key="confirmedGarment"]')?.innerText,link:n.querySelector('.qc-confirmation-cell a')?.getAttribute('href')}))`);
-   assert.ok(rows.some(r=>r.confirmed?.includes('未确认')&&r.confirmed.includes('—')));assert.ok(rows.some(r=>r.confirmed?.includes('部分确认')&&r.confirmed.includes('¥91.25')));assert.ok(rows.some(r=>r.confirmed?.includes('全部确认')&&r.confirmed.includes('¥91.25–108.75')&&r.link?.startsWith('/quote-center/detail?id=')));
-   assert.ok(rows.every(r=>!r.calculated?.includes('确认')&&!r.calculated?.includes('91.25')&&!r.calculated?.includes('108.75')));await screenshot('confirmation-three-states-synthetic');evidence.checks.push('three real persisted synthetic confirmation states and multi-price range');
+  await t.test('calculated prices stay separate from confirmation states and confirmed prices in scheme order',async()=>{
+   const rows = await evaluate(`[...document.querySelectorAll('tbody tr')]
+    .filter(row => row.innerText.includes('SYN-COMPACT-'))
+    .map(row => {
+     const confirmation = row.querySelector('[data-column-key="confirmedGarment"] .qc-confirmation-cell');
+     return {
+      calculated: row.querySelector('[data-column-key="garmentPrice"]')?.innerText,
+      state: confirmation?.querySelector('small')?.innerText,
+      amount: confirmation?.querySelector('.qc-list-price-value')?.innerText,
+      link: confirmation?.querySelector('a')?.getAttribute('href'),
+     };
+    })`);
+   for (const [state, amount] of [['未确认', '—'], ['部分确认', '¥91.25'], ['全部确认', '¥108.75 / ¥91.25']]) {
+    const matches = rows.filter(row => row.state === state);
+    assert.ok(matches.length, 'missing confirmation state: ' + state);
+    for (const row of matches) {
+     assert.equal(row.amount, amount, state);
+     assert.ok(row.calculated, 'missing calculated price');
+     assert.doesNotMatch(row.calculated, /确认|91[.]25|108[.]75/);
+     if (state === '全部确认') assert.ok(row.link?.startsWith('/quote-center/detail?id='));
+    }
+   }
+   await screenshot('confirmation-three-states-synthetic');
+   evidence.checks.push('three real persisted synthetic confirmation states and separate prices in scheme order');
   });
   await t.test('topbar more menu and settings dialog, original column modes, direct creation and route cleanup',async()=>{
    await click('更多报价操作');await click('列表页面设置');await has('列表页面设置');

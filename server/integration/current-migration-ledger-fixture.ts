@@ -68,6 +68,9 @@ export const CURRENT_MIGRATION_FILES = Object.freeze([
   '0065_ainuoke_directory_commit_evidence.sql',
   '0066_ainuoke_business_source_evidence.sql',
   '0067_ainuoke_source_event_kind.sql',
+  '0068_quote_trim_default_usage.sql',
+  '0069_quote_price_records.sql',
+  '0070_ainuoke_capture_integrity.sql',
 ]);
 
 export const migrationFilesAfter = (version: number) =>

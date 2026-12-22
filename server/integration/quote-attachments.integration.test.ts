@@ -79,6 +79,7 @@ test("Q4A attachment foundation uses disposable PostgreSQL and fake object stora
   await seed(pool, "attachment-denied", []);
   const fixture = quoteSnapshotFromBrowser(createSyntheticQuoteFixture("q4a"));
   for (const revision of fixture.revisions) {
+    for(const pv of revision.priceVersions)for(const trim of pv.trims)trim.usage="1";
     revision.imageAttachmentIds = []; revision.fileAttachmentIds = []; revision.styleImageAttachmentId = null;
     revision.garmentMedia = []; revision.quoteDocuments = [];
   }

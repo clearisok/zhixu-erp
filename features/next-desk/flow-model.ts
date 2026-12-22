@@ -1,0 +1,102 @@
+import type { Line } from "./model";
+export const stages = {
+  pricing: "报价试算",
+  orders: "订单履约",
+  buy: "采购协同",
+  make: "生产排单",
+  ship: "物流调度",
+  money: "经营核算",
+};
+export type Space = keyof typeof stages;
+export const stageKeys = Object.keys(stages) as Space[];
+export function spacePath(s: Space, order = "", quote = "") {
+  const q = new URLSearchParams({ space: s });
+  if (order) q.set("focus", order);
+  if (quote && s === "pricing") q.set("quote", quote);
+  return "/workbench?" + q;
+}
+export const scaleQty = (s: string) => {
+  const [a, b = ""] = s.split(".");
+  return BigInt(a + b.padEnd(4, "0"));
+};
+export function totalQty(values: string[]) {
+  const total = values.reduce((n, v) => n + scaleQty(v), BigInt(0));
+  return (
+    (total / BigInt(10000)).toString() +
+    (total % BigInt(10000)
+      ? "." +
+        String(total % BigInt(10000))
+          .padStart(4, "0")
+          .replace(/0+$/, "")
+      : "")
+  );
+}
+export function purchases(lines: Line[]) {
+  const groups = new Map<string, Line[]>();
+  for (const l of lines) {
+    if (l.supply !== "自购") continue;
+    const k = JSON.stringify([
+      l.supplier,
+      l.name,
+      l.variant,
+      l.unit,
+      !l.supplier || !l.variant ? l.id : null,
+    ]);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k)!.push(l);
+  }
+  return Array.from(groups, ([key, rows]) => {
+    const unknown = rows.filter((l) => l.purchased === null).length;
+    const shortage = totalQty(
+      rows.flatMap((l) =>
+        l.purchase_gap && Number(l.purchase_gap) > 0 ? [l.purchase_gap] : [],
+      ),
+    );
+    const received = rows.filter((l) => l.inbound !== null);
+    return {
+      key,
+      rows,
+      first: rows[0],
+      unknown,
+      shortage,
+      demand: totalQty(rows.map((l) => l.demand)),
+      received: received.length
+        ? totalQty(received.map((l) => l.inbound!))
+        : null,
+      purchased:
+        unknown === rows.length
+          ? null
+          : totalQty(rows.map((l) => l.purchased ?? "0")),
+    };
+  });
+}
+export function moveQueue(
+  ids: string[],
+  from: number,
+  to: number,
+  locked: boolean[],
+) {
+  if (
+    from === to ||
+    from < 0 ||
+    to < 0 ||
+    from >= ids.length ||
+    to >= ids.length ||
+    locked.slice(Math.min(from, to), Math.max(from, to) + 1).some(Boolean)
+  )
+    return null;
+  const result = [...ids];
+  result.splice(to, 0, ...result.splice(from, 1));
+  return result;
+}
+export function margin(revenue: number | null, cost: number | null) {
+  if (
+    revenue === null ||
+    cost === null ||
+    !Number.isFinite(revenue) ||
+    !Number.isFinite(cost)
+  )
+    return { profit: null, rate: null };
+  const profit = revenue - cost;
+  return { profit, rate: revenue > 0 ? (100 * profit) / revenue : null };
+}

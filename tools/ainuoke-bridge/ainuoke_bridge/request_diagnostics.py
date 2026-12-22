@@ -32,6 +32,8 @@ class DiagnosticTransport:
         page = page if report is not None and type(page) is int and 1 <= page <= (28 if report == 6086103 else 20) else None
         event = {'kind':'login' if request.get('method') == 'GET' else 'report',
                  'reportId':report,'page':page,'elapsedMs':0,'outcome':'complete','httpStatus':None}
+        if report is not None and isinstance(query,dict) and type(query.get('pageSize')) is int:
+            event['pageSize']=query['pageSize']
         started = self.clock()
         event['startedAt'] = datetime.now(timezone.utc).isoformat()
         if self.progress:

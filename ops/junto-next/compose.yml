@@ -1,0 +1,62 @@
+# Dedicated Next replica. Never mount the original site's cluster, storage or secrets.
+name: weaveops-next
+services:
+  db:
+    image: "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea"
+    pull_policy: never
+    user: "70:70"
+    network_mode: none
+    entrypoint: ["postgres"]
+    command: ["-D", "/pgdata", "-c", "listen_addresses=", "-c", "unix_socket_directories=/run/next-pg", "-c", "log_min_error_statement=panic"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    shm_size: 256m
+    read_only: true
+    volumes:
+      - ./pgdata:/pgdata
+      - ./socket:/run/next-pg
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "/run/next-pg", "-d", "postgres", "-U", "postgres"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+  app:
+    # Existing vetted Linux Node + native decoder. Serve only the new build under /next.
+    image: "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6"
+    pull_policy: never
+    user: "65534:65534"
+    working_dir: /next
+    entrypoint: ["node"]
+    command: ["dist/server/server/local-edition/server.js", "--junto-next"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      WEAVEOPS_REVISION: ${WEAVEOPS_REVISION:?required}
+    ports:
+      - "127.0.0.1:18782:3000"
+    restart: unless-stopped
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777,noexec,nosuid
+    volumes:
+      - ./releases/${WEAVEOPS_REVISION:?required}:/next:ro
+      - ./state:/state/next:ro
+      - ./objects:/state/next/objects
+      - ./socket:/run/next-pg:ro
+    healthcheck:
+      test: ["CMD", "node", "ops/junto-next/health.mjs"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+networks:
+  default:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"

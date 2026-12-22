@@ -4,6 +4,9 @@ import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import type { Readable } from "node:stream";
 import { HttpError } from "../http/errors.js";
+import { PNG_DATA_MISMATCH_EXIT } from "./png-data.js";
+
+class InvalidPngData extends Error {}
 
 export const THUMBNAIL_MAX_SOURCE_BYTES = 32 * 1024 * 1024;
 export const THUMBNAIL_MAX_BYTES = 96 * 1024;
@@ -63,7 +66,8 @@ async function decode(bytes: Buffer, signal: AbortSignal): Promise<Buffer> {
     child.once("close", code => {
       clearTimeout(timer); signal.removeEventListener("abort", cancel);
       clearInterval(rss);
-      if (code !== 0 || signal.aborted || !length || length > THUMBNAIL_MAX_BYTES) reject(failure());
+      if (code === PNG_DATA_MISMATCH_EXIT && !signal.aborted && length === 0) reject(new InvalidPngData());
+      else if (code !== 0 || signal.aborted || !length || length > THUMBNAIL_MAX_BYTES) reject(failure());
       else resolve(Buffer.concat(parts));
     });
     child.stdin.end(bytes);
@@ -104,7 +108,10 @@ export async function generateThumbnail(
     const bytes = Buffer.concat(chunks); chunks.length = 0;
     const thumbnail = await decode(bytes, signal);
     return { bytes: thumbnail, mimeType: "image/jpeg", sha256: createHash("sha256").update(thumbnail).digest("hex") };
-  } catch { throw failure(); }
+  } catch (error) {
+    if (error instanceof InvalidPngData) throw new HttpError(422, "attachment_png_checksum_invalid", "PNG image data checksum mismatch");
+    throw failure();
+  }
   finally {
     stream?.destroy(); clearTimeout(timer);
     external?.removeEventListener("abort", abort); signal.removeEventListener("abort", destroy);

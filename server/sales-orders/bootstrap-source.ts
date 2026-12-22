@@ -1,3 +1,4 @@
+import {AINUOKE_PAGE_SIZE} from "../../features/ainuoke-api/model/ainuoke-pagination.js";
 import { createAinuokeBridgeClient } from "../../features/ainuoke-api/client/ainuoke-bridge-client.js";
 import type {
   AinuokeAccountStatus,
@@ -17,7 +18,7 @@ import {
 
 const BRIDGE_ORIGIN = "http://127.0.0.1:3001";
 const DETAIL_CONCURRENCY = 4;
-const PAGE_SIZE = 50;
+const PAGE_SIZE = AINUOKE_PAGE_SIZE;
 
 export const BOOTSTRAP_BRIDGE_MAX_ATTEMPTS = 4;
 export const BOOTSTRAP_BRIDGE_RETRY_BACKOFF_MS = [250, 750, 1_500] as const;

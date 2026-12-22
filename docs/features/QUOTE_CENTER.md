@@ -1,3 +1,13 @@
+2026-12-21 · [第三阶段验收](../tasks/active/phase3-quote-20261221.md)恢复桌面默认分组列宽。报价列表保留估算与目标的权限投影。当前汇率预览会包含同一报价下复用方案 ID 的跨版本订单，实际调价前须核对覆盖范围。
+
+2026-12-20 · [报价复核与产品建议](../tasks/active/quote-review-20261220.md)已补充款式对比明细、列表与摘要排版、汇率事件历史及品牌选款流程。仅本地验收，不新增迁移。
+
+## 2026-12-20 Junto 报价工作台本地候选
+
+报价中心提供独立 V1 复制、多款横向对比、估算成本与分方案目标价历史，确认金额按方案顺序用 / 分隔。明细顶部直接确认，成衣价在工价前，可改日期、粘贴凭证及款式图。两处保存入口无修改时均显示“已最新”。更多菜单可编辑当前方案参数，全部历史均无确认且无订单引用时可软删除。历史版本可重设为默认。
+
+汇率事件在预览并确认差额后生成新默认版本，同一事务更新已关联订单和品牌后续报价汇率。见[方案与验证边界](../tasks/active/quote-workspace-20261219.md)。以下为历史记录。
+
 ## 2026-11-19 紧凑Server列表（Staging待人工验收）
 
 删除列表重复英文/大标题/数量/说明，原更多和新建报价操作迁AppShell顶栏，页面owner portal保留原回调、权限和弹窗，不缓存陈旧动作。计算成衣价格garmentPrice与真实PV/CCT确认confirmedGarment分列，确认列第一行金额、第二行灰色原业务状态；未确认金额为横杠，未知关联继续未知，不以计算价填确认价。多真实确认金额保留范围、币种及详情，CNY同币范围只压缩重复符号，原业务数值/完整tooltip不变。
@@ -70,6 +80,7 @@ D-099: PR #64 `7658663038b1da504c95086711f627b6dce5c7a0` is the visual/informati
 - Numeric settings in original view address actual presented groups; additive stable `groupWidths` does not overwrite independent `columnWidths`. Independent view retains per-field settings. Old v1 key/raw content is unchanged on load; visibility/order/width survive reload/relogin, explicit restore only. Units are px, floor56–180 by displayed content, max720; the modal shows each current group's minimum. Only authorized, visible children participate; export fields remain independent.
 - Server list now explicitly opts into `DataTable layout="fixed"`: summed exact pixel width rather than100% surplus distribution; table-local overflow and sticky action remain. Primary-desktop Browser CSS no longer forces Server widths to auto. Browser and other tables retain existing default layout.
 - Requested `styleImage` summary column exposes only a legal default-Revision image reference, or null. The protected scoped `/thumbnail` read now generates a real JPEG rendition in Server memory, using the existing session/quote.view/available relation boundary and verified original bytes. List receives at most256px/96KiB, not the original; EXIF orientation/contain aspect preserved. Visible-consumer deduplication, cancellation, URL revocation and no offscreen LRU remain; max3 reads,35s,25 bounded derivatives reserve at most2.34MiB encoded/1,638,400 pixels. Cancelled work retains reservations until settled. Common4032×3024 photos exceeding2MiB no longer hit the former original-download placeholder. Upload/detail originals, SHA, revisions/preferences remain unchanged. Extreme inputs safely fail; no Browser/IndexedDB/public COS fallback or stored derivative objects. [Current thumbnail contract and evidence](../tasks/active/d099-list-acceptance.md#protected-server-thumbnail-follow-up-2026-10-10); earlier P2 thresholds are historical.
+- 2026-12-22 本机整合版核验。受权缩略图在核对附件归属、原件字节和摘要后，由隔离解码进程检查 PNG 的 IDAT。明确的数据块校验失败返回 422 attachment_png_checksum_invalid，列表显示「校验失败」，无需重试或自动读取原图。合法的单像素图仍可生成缩略图。存储故障、未知解码失败继续按原有安全失败策略处理，不改变附件、报价或访问权限。
 - Actual repair evidence: focused Chromium16/16, complete UI62/62, API31/31, auth/frontend71/71, presentation/SSR7/7, npm679/679 and builds/quality PASS. Four desktop widths measured selected column+40px/all others0px; synthetic image bytes/hash and unavailable/hidden/restricted handling pass. [Contract, commands, limitations and Codex D handoff](../tasks/active/d099-list-acceptance.md). Preview deployment is separate; **USER ACCEPTANCE PENDING**.
 
 ## Historical PR83 usability work (2026-10-09; deployment status below is the original observation)

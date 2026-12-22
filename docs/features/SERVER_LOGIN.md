@@ -1,5 +1,9 @@
 # 正式登录页与会话入口
 
+## 2026-12-22 Junto Next
+
+[新站](../tasks/active/junto-next-20261222.md) 的登录页按构建标识显示 Junto 版 WeaveOps 账号提示，图文链接指明本机版示例。首次使用复制时已有的有效账号，随后在本站独立管理密码、权限与停用状态。站点要求 HTTPS 和独立的服务器会话。不会从本机试用环境取得密码或会话。参见 [D208](../DECISION_LOG.md)。
+
 ## 2026-11-07：显式本机只读演示入口（D189）
 
 本机真实订单演示的默认交付为直接提供现有业务页面链接和只读权限说明，不再让用户寻找账号或密码。仅`server/local-ainuoke-runtime.ts`安装`createLocalDemoEntry`；普通`createApp`、`server:start`、staging和生产默认不安装、不自动登录。不得切成拥有全权限的local-single-user模式。

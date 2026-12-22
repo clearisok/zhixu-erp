@@ -1,4 +1,5 @@
 import test from "node:test";
+import { AINUOKE_PAGE_SIZE, LEGACY_AINUOKE_PAGE_SIZE } from "../../features/ainuoke-api/model/ainuoke-pagination.js";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,11 +19,15 @@ const config = { sourceKey: "synthetic", baseUrl: APPROVED_HTTP_ORIGIN, transpor
 const timestamp = Date.now();
 function fullBundles(count = 3) {
   const bindings = bindingBundle(timestamp, count), template = freshMaterialBundle(timestamp);
+  // Shared historical fixtures keep their original pagination. Only this preflight represents a fresh read.
+  for (const page of [...bindings.discoveryBefore, ...bindings.discoveryAfter, ...Object.values(bindings.colors).flat()]) {
+    page.pageSize = AINUOKE_PAGE_SIZE;
+  }
   const materials: SourceBundle = { schemaVersion: "ainuoke-server-source.v1", discoveryBefore: structuredClone(bindings.discoveryAfter),
     discoveryAfter: structuredClone(bindings.discoveryAfter), materials: {} };
   for (const row of bindings.discoveryAfter.flatMap(p => p.rows)) {
     const contract = String(row.values.BillNo), inside = String(row.values.InsideOrderNo);
-    materials.materials[contract] = Object.values(template.materials)[0].map(page => ({ ...structuredClone(page), pageSize: 50, queryContext: { insideOrderNo: inside },
+    materials.materials[contract] = Object.values(template.materials)[0].map(page => ({ ...structuredClone(page), pageSize: AINUOKE_PAGE_SIZE, queryContext: { insideOrderNo: inside },
       rows: page.rows.map(r => ({ ...structuredClone(r), values: { ...r.values, ExpContractNo: contract, QtyUnit: "个" } })) }));
   }
   return { bindings, materials };
@@ -72,6 +77,7 @@ test("partial scopes, foreign identity, incomplete pages and cross-stage changes
     "missing material contract": b => { delete b.materials.materials[Object.keys(b.materials.materials)[0]]; },
     "foreign material": b => { Object.values(b.materials.materials)[0][0].rows[0].values.ExpContractNo = "FOREIGN"; },
     "partial material pages": b => { Object.values(b.materials.materials)[0][0].total++; },
+    "legacy page size in fresh capture": b => { Object.values(b.materials.materials)[0][0].pageSize = LEGACY_AINUOKE_PAGE_SIZE; },
     "changed production page budget": b => { Object.values(b.materials.materials)[0][0].pageSize = 200; },
     "partial color pages": b => { Object.values(b.bindings.colors)[0][0].total++; },
     "source disappears": b => { const key = Object.keys(b.materials.materials)[0]; delete b.materials.materials[key]; for (const p of [...b.materials.discoveryBefore, ...b.materials.discoveryAfter]) { p.rows.shift(); p.total--; } },

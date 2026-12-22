@@ -1,0 +1,22 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V1",
+  "paths": [
+    "components/foundation/build-info-indicator.tsx",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps.tsx"
+  ],
+  "pages": [
+    "navigation",
+    "order-list",
+    "order-detail",
+    "material"
+  ],
+  "visibleDifference": "原版对全部 Next 固定显示本机环境。仅在新站显示 NEXT、Junto 副本、本站排单和仅本站登记，避免将服务器写入误解为设备本地写入。布局与操作不变。",
+  "evidence": [
+    "docs/tasks/active/junto-next-20261222.md",
+    "server/local-edition/junto.test.ts",
+    "server/integration/gps-ui.integration.test.mjs"
+  ]
+}

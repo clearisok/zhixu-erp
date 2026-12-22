@@ -99,5 +99,20 @@ test("protected thumbnails: disposable PostgreSQL, trusted sessions, original pr
     assert.equal((await read(ids[1])).status, 503);
     const corrupt = await service.upload(identities[0], quote.id, revision, version++, { name: "damaged.jpg", mimeType: "image/jpeg", kind: "image", bytes: Buffer.from([255,216,255,0]), uploadToken: randomUUID() });
     assert.equal((await read(corrupt.attachment.id)).status, 503);
+    const png = await sharp({create:{width:1,height:1,channels:3,background:"white"}}).png().toBuffer();
+    const damaged = Buffer.from(png);
+    const offset = damaged.indexOf(Buffer.from("IDAT"));
+    assert.ok(offset > 8);
+    damaged[offset + 4 + damaged.readUInt32BE(offset - 4)] ^= 1;
+    for (const [bytes, status] of [[png, 200], [damaged, 422]] as const) {
+      const saved = await service.upload(identities[0], quote.id, revision, version++, { name: "sample.png", mimeType: "image/png", kind: "image", bytes, uploadToken: randomUUID() });
+      const response = await read(saved.attachment.id);
+      assert.equal(response.status, status);
+      if (status === 422) assert.equal((await response.json()).error.code, "attachment_png_checksum_invalid");
+      else await response.arrayBuffer();
+      const original = await read(saved.attachment.id, cookie, "download");
+      assert.deepEqual(Buffer.from(await original.arrayBuffer()), bytes);
+      assert.equal((await read(saved.attachment.id, "")).status, 401);
+    }
   });
 });

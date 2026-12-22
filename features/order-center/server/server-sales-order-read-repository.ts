@@ -9,7 +9,7 @@ import {
 import { salesOrderServerClient, type SalesOrderServerClient } from "./sales-order-server-client";
 
 export interface ServerSalesOrderReadRepository {
-  list(query?: ServerSalesOrderListQuery): Promise<{ items: OrderCenterServerListViewModel[]; page: ServerSalesOrderPage }>;
+  list(query?: ServerSalesOrderListQuery, signal?: AbortSignal): Promise<{ items: OrderCenterServerListViewModel[]; page: ServerSalesOrderPage }>;
   getById(id: string): Promise<OrderCenterServerDetailViewModel>;
 }
 
@@ -17,8 +17,8 @@ export function createServerSalesOrderReadRepository(
   client: SalesOrderServerClient = salesOrderServerClient,
 ): ServerSalesOrderReadRepository {
   return {
-    async list(query) {
-      const response = await client.list(query);
+    async list(query, signal) {
+      const response = await client.list(query, { signal });
       return { items: response.salesOrders.map(adaptServerSalesOrderListItem), page: response.page };
     },
     async getById(id) {

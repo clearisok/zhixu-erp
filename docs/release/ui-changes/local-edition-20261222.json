@@ -1,0 +1,45 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V2",
+  "pages": [
+    "navigation",
+    "order-list",
+    "order-detail",
+    "material",
+    "quote-list",
+    "quote-new",
+    "quote-detail",
+    "closing-adjustment"
+  ],
+  "paths": [
+    "app/next-desk.css",
+    "features/next-desk/data.ts",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/finder.tsx",
+    "features/next-desk/follow.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/gps-model.ts",
+    "features/next-desk/gps.tsx",
+    "features/next-desk/model.ts",
+    "features/next-desk/operations.tsx",
+    "features/next-desk/workflow.tsx",
+    "features/quote-center/components/quote-base-info.tsx",
+    "features/quote-center/components/server-list-thumbnail.tsx",
+    "features/quote-center/server/list-image-loader.ts",
+    "features/quote-center/server/list-image-policy.ts"
+  ],
+  "visibleDifference": "经本机整合版授权，Next 跟单台、履约、采购、排单、出运与独立台账增加 Cargo-GPS 快照入口、快照时间、筛选、源明细、权限反馈和已筛选批次导出。全局搜索可定位物料。手工台账独立保留。工作区列表按当前显示字段读取，其他预警和详情接口保留。Next 报价详情直接预览受权原图，对单像素图片明确提示尺寸。报价及款式库复用受权缩略图，PNG 数据校验失败时显示明确提示，停止对此类内容错误自动重试，原件仍可下载。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/local-edition-20261222.md"
+  },
+  "evidence": [
+    "docs/tasks/active/local-edition-20261222.md",
+    "server/integration/gps-ui.integration.test.mjs",
+    "server/integration/gps.integration.test.mjs",
+    "tests/next-pagination.test.mjs",
+    "features/quote-center/server/__tests__/list-image-loader.test.ts",
+    "server/integration/attachment-thumbnail.integration.test.ts"
+  ]
+}

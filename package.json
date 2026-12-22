@@ -143,11 +143,13 @@
     "drizzle-orm": "0.45.2",
     "exceljs": "4.4.0",
     "jszip": "3.10.1",
+    "lucide-react": "0.577.0",
     "next": "16.2.6",
     "pg": "8.16.3",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "tailwind-merge": "3.6.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.37.1",

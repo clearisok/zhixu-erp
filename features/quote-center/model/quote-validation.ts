@@ -26,8 +26,7 @@ function result(issues: QuoteValidationIssue[]): QuoteValidationResult {
 
 /** 草稿允许不完整；此入口用于明确区分草稿保存与业务节点校验。 */
 export function validateDraft(revision: QuoteRevision): QuoteValidationResult {
-  void revision;
-  return result([]);
+  return result(validateRevisionUpdate(revision).issues.filter(i=>i.target==="trim-costs"&&i.code.endsWith(".usage.required")));
 }
 
 function validateBaseInfo(revision: QuoteRevision): QuoteValidationIssue[] {
@@ -97,5 +96,11 @@ export function focusQuoteValidationIssue(issue: QuoteValidationIssue): void {
   if (typeof document === "undefined") return;
   const target = document.querySelector<HTMLElement>(`[data-validation-anchor="${issue.target}"]`);
   target?.scrollIntoView({ behavior: "smooth", block: "center" });
-  window.setTimeout(() => target?.querySelector<HTMLElement>("input, select, textarea, button")?.focus(), 260);
+  window.setTimeout(() => {
+    const button=Array.from(target?.querySelectorAll<HTMLButtonElement>("[data-cost-key]")??[]).find(b=>issue.code.startsWith("trim."+b.dataset.costKey+".")||issue.code.startsWith("fabric."+b.dataset.costKey+"."));
+    if(!button)return target?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+    button.click();
+    const field=issue.code.endsWith(".usage.required")?"usage":issue.code.endsWith(".unitPrice.required")?"price":"name";
+    window.requestAnimationFrame(()=>target?.querySelector<HTMLInputElement>(`.ws-entry:not([hidden]) .is-${field} input`)?.focus());
+  },260);
 }

@@ -4,7 +4,7 @@ export const LIST_IMAGE_MAX_PIXELS = 256 * 256;
 export const LIST_IMAGE_MAX_DIMENSION = 256;
 export const LIST_IMAGE_TOTAL_BYTES = 25 * LIST_IMAGE_MAX_BYTES;
 export const LIST_IMAGE_TOTAL_PIXELS = 25 * LIST_IMAGE_MAX_PIXELS;
-export type ListImageFailure = "unavailable" | "too_large" | "budget";
+export type ListImageFailure = "unavailable" | "too_large" | "budget" | "invalid_png";
 export class ListImagePolicyError extends Error {
   constructor(readonly reason: Exclude<ListImageFailure, "budget">) { super(reason); }
 }

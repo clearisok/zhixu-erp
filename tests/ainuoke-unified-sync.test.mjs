@@ -149,7 +149,7 @@ test("unified read fetches all three allowlisted reports and reuses both existin
   const harness = createHarness();
   const preview = await harness.preview();
   assert.deepEqual(harness.reads.map((item) => item.reportKey).sort(), ["material_purchase_statistics", "sales_contract_color_sizes", "sales_contracts"]);
-  assert.ok(harness.reads.every((item) => item.input.query.insideOrderNo === "D1935" && item.input.pageSize === 50 && item.input.maxPages === 100));
+  assert.ok(harness.reads.every((item) => item.input.query.insideOrderNo === "D1935" && item.input.pageSize === 500 && item.input.maxPages === 100));
   assert.equal(preview.contract.sync.report.contractsSeen, 1);
   assert.equal(preview.material.summary.demands, 3);
   assert.equal(preview.summary.contract.salesContractNo, "SC-API-001");

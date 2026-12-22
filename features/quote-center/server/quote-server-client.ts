@@ -12,6 +12,10 @@ export type QuoteServerListItem = {
   version: number;
   /** Only selected styleImage, proven default Revision relation; never an object URL/key. */
   styleImage?: { attachmentId: string; mimeType: string; byteSize: number; sha256: string } | null;
+  schemeQuantities?: Array<string|null>;
+  estimate?:number|null;
+  estimateSource?:string;
+  plans?:Array<{id:string;name:string;target:string|null}>;
   business?: BusinessValues;
   confirmationSources?: Array<{ priceVersionId: string; linkage: "linked" | "unlinked" | "unknown"; termsVersion: number | null }>;
   summary?: { quoteStyleNo: string; styleName: string; brandName: string; salespersonName: string; status: string; quoteType: string; quoteDate: string | null; revisionLabel: string; priceVersionCount: number };
@@ -102,3 +106,11 @@ export function createQuoteServerClient(options: { baseUrl?: string; fetchImpl?:
 }
 
 export const quoteServerClient = createQuoteServerClient({ applicationCache: true });
+
+export async function changeQuote(id:string, expectedVersion:number, command:{action:"delete"}|{action:"copy";styleNo:string}|{action:"default";revisionId:string}){
+  const result=await parseResponse<{quote:QuoteRecord}>(await fetch(`/api/v1/quotes/${encodeURIComponent(id)}/lifecycle`,{
+    method:"POST",credentials:"include",headers:{"Content-Type":"application/json","X-Zhixu-Request":"1"},
+    body:JSON.stringify({...command,expectedVersion})
+  }));
+  return result.quote;
+}

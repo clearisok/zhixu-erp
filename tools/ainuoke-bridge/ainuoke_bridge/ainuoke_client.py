@@ -31,6 +31,16 @@ class UpstreamSchemaError(AinuokeClientError):
     code = "upstream_schema_error"
 
 
+class ReportSchemaError(UpstreamSchemaError):
+    code = 'report_schema_invalid'
+
+    def __init__(self, rule_id, actual, expected, business_evidence=None):
+        super().__init__('upstream_schema_error')
+        self.rule_id, self.actual, self.expected = rule_id, actual, expected
+        self.business_evidence = business_evidence
+        self.scope, self.retryable = 'REPORT', False
+
+
 class JsonTransport(Protocol):
     def request(self, *, url: str, method: str, body: Mapping[str, Any], headers: Mapping[str, str], timeout: float) -> Mapping[str, Any]: ...
 
@@ -180,22 +190,26 @@ def _required_non_negative_int(value: Any) -> int:
 def _parse_report_page(response: Mapping[str, Any], *, requested_page: int, requested_page_size: int) -> tuple[list[Mapping[str, Any]], int, int, int]:
     re_obj = response.get("reObj")
     if not isinstance(re_obj, Mapping) or re_obj.get("isOk") is not True:
-        raise UpstreamSchemaError("upstream_schema_error")
+        raise ReportSchemaError('REPORT.SUCCESS_ENVELOPE',{'isOk':re_obj.get('isOk') if isinstance(re_obj,Mapping) else None},{'isOk':True})
     raw_data_list = response.get("dataList")
     if not isinstance(raw_data_list, str):
-        raise UpstreamSchemaError("upstream_schema_error")
+        raise ReportSchemaError('REPORT.DATA_LIST_TYPE',type(raw_data_list).__name__,'str')
     try:
         parsed = loads(raw_data_list)
-    except JSONDecodeError:
-        raise UpstreamSchemaError("upstream_schema_error") from None
+    except JSONDecodeError as error:
+        raise ReportSchemaError('REPORT.DATA_LIST_JSON',{'length':len(raw_data_list)},'valid JSON object') from error
     if not isinstance(parsed, Mapping):
-        raise UpstreamSchemaError("upstream_schema_error")
+        raise ReportSchemaError('REPORT.DATA_LIST_OBJECT',type(parsed).__name__,'object')
     raw_rows = parsed.get("rows")
     if not isinstance(raw_rows, list) or not all(isinstance(row, Mapping) for row in raw_rows):
-        raise UpstreamSchemaError("upstream_schema_error")
-    total = _required_non_negative_int(response.get("dataCount", parsed.get("total")))
-    page_index = _required_non_negative_int(response.get("pageIndex"))
-    page_size = _required_non_negative_int(response.get("pageSize"))
+        raise ReportSchemaError('REPORT.ROWS_ARRAY',type(raw_rows).__name__,'array of row objects')
+    evidence={'rows':raw_rows,'dataCount':response.get('dataCount',parsed.get('total')),'pageIndex':response.get('pageIndex'),'pageSize':response.get('pageSize')}
+    try:
+        total = _required_non_negative_int(response.get("dataCount", parsed.get("total")))
+        page_index = _required_non_negative_int(response.get("pageIndex"))
+        page_size = _required_non_negative_int(response.get("pageSize"))
+    except UpstreamSchemaError as error:
+        raise ReportSchemaError('REPORT.PAGING_METADATA', {k:v for k,v in evidence.items() if k!='rows'}, 'non-negative integers', evidence) from error
     # getReportObjAndData returns 0/0 for these direct report reads. In that
     # verified sentinel case, the request sqlCdtn is the paging authority.
     if page_index == 0:
@@ -203,5 +217,6 @@ def _parse_report_page(response: Mapping[str, Any], *, requested_page: int, requ
     if page_size == 0:
         page_size = requested_page_size
     if page_index != requested_page or page_size != requested_page_size:
-        raise UpstreamSchemaError("upstream_schema_error")
+        raise ReportSchemaError('REPORT.REQUESTED_PAGINATION',{'page':page_index,'pageSize':page_size},
+                                {'page':requested_page,'pageSize':requested_page_size},evidence)
     return list(raw_rows), total, page_index, page_size

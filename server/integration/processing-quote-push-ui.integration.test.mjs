@@ -82,7 +82,9 @@ test("processing selection, pure labor and synchronized quote push use the real 
   });
   await t.test('processing creation and its price settings show labor fields only',async()=>{
    const actor=await loadExistingBootstrapActor(x.pool,'demo.admin'),master=createQuoteMasterService(x.pool),settings=await master.getGlobalSettings(actor);await master.updateGlobalSettings(actor,settings?.version??0,{defaultUsdCnyRate:'7',defaultMarkupRate:'0.1',defaultLaborCurrency:'CNY',defaultLaborDescription:'Synthetic processing',defaultOtherCost:null,defaultManufacturingPresetId:null,...settings,defaultQuoteType:'processing'});
-   await login('demo.admin');await navigate('/quote-center/new');await click('＋ 新建报价');await has('草稿已创建并保留');await until(()=>evaluate("Boolean(document.querySelector('[aria-label=加工报价工价摘要]'))"),'created processing quote');await click('报价设置');await has('加工币种');const text=await evaluate("document.querySelector('[role=dialog]').innerText");assert.doesNotMatch(text,/成本加成|汇率|成衣销售|运费/u);await click('完成');
+   await login('demo.admin');await navigate('/quote-center/new');await click('＋ 新建报价');
+   await until(() => evaluate("location.pathname === '/quote-center/detail' && !!new URLSearchParams(location.search).get('id') && document.body.innerText.includes('草稿') && document.body.innerText.includes('已最新')"), 'saved draft with persistent id');
+   await until(()=>evaluate("Boolean(document.querySelector('[aria-label=加工报价工价摘要]'))"),'created processing quote');await more('报价设置');await has('加工币种');const text=await evaluate("document.querySelector('[role=dialog]').innerText");assert.doesNotMatch(text,/成本加成|汇率|成衣销售|运费/u);await click('完成');
   });
   assert.deepEqual(errors,[]);assert.deepEqual(x.errors,[]);
  }finally{

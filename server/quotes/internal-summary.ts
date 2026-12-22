@@ -1,3 +1,4 @@
+import { comparisonMaterials, type Comparison } from "../../features/quote-center/model/quote-comparison.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Pool, PoolClient } from "pg";
@@ -28,11 +29,11 @@ export function parseInternalSummary(body: Record<string, unknown>): InternalSum
   return { items: body.items, columns, rowMode: body.rowMode as InternalSummarySelection["rowMode"], estimateColumns: selected };
 }
 const estimateLabels = { estimateTotal: "估算总成本", estimateRevision: "估算成本来源报价版本", estimateDifference: "销售价与估算成本差额" };
-async function readRoots(client: PoolClient, ids: string[]) {
+export async function readRoots(client: PoolClient, ids: string[]) {
   return (await client.query(`SELECT q.id,q.quote_code AS "quoteCode",q.version,q.default_revision_id AS "revisionId",q.metadata->>'aggregateStatus' AS status,r.metadata->>'revisionLabel' AS "revisionLabel",r.metadata->'baseInfo' AS "baseInfo"
     FROM quote_center_quotes q JOIN quote_center_revisions r ON r.quote_id=q.id AND r.id=q.default_revision_id WHERE q.id=ANY($1::text[]) AND q.metadata->>'deletedAt' IS NULL`, [ids])).rows as Array<Omit<BusinessSource, "versions">>;
 }
-async function readEstimates(client: PoolClient, sources: BusinessSource[], keys: EstimateColumn[]) {
+export async function readEstimates(client: PoolClient, sources: BusinessSource[], keys: EstimateColumn[]) {
   const output = new Map<string, BusinessValues>();
   if (!keys.length) return output; // No Estimate query, conversion, cache or builder input.
   const rows = (await client.query(`SELECT e.quote_id,e.id,e.metadata->>'basedOnRevisionId' AS revision_id,e.metadata->>'sourcePriceVersionId' AS source_pv,e.metadata->>'ignoredForRevisionId' AS ignored,r.metadata->>'revisionLabel' AS label
@@ -45,7 +46,7 @@ async function readEstimates(client: PoolClient, sources: BusinessSource[], keys
     const values: BusinessValues = {};
     const cost = e && numeric ? costs.get(JSON.stringify([e.quote_id, "estimate", null, e.id])) : undefined;
     if (e && numeric && !cost) throw new HttpError(409, "quote_business_source_missing", "Selected Estimate source is incomplete");
-    const total = cost ? nullablePriceVersionMetrics(projectForBrowser(cost) as CostSlice).preMarkupTotal : null;
+    const total = cost ? nullablePriceVersionMetrics(projectForBrowser(cost) as CostSlice).garmentSellingPrice : null;
     if (total !== null && !Number.isFinite(total)) throw new HttpError(409, "unsafe_summary_value", "Estimate value cannot be represented safely");
     for (const key of keys) {
       let value: string | number | null = null;
@@ -149,4 +150,37 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
     } catch (error) { await writer.query("ROLLBACK"); throw error; } finally { writer.release(); }
     return { bytes, fileName: result.fileName, sha256, rowCount: rows.length };
   } };
+}
+
+/** One column per plan, using the same authorization and linked-price resolver as summary export. */
+export async function compareQuotes(pool:Pool,actor:TrustedIdentity,body:Record<string,unknown>){
+  const columns:BusinessColumn[]=["fabricCost","trimCost","labor","garmentPrice","confirmedGarment","confirmedLabor"];
+  authorizeBusinessColumns(actor,columns);
+  requirePermission(actor.permissions,"estimate.view");
+  const items=body.items;
+  if(!Array.isArray(items)||items.length<2||items.length>25||items.some(i=>typeof i?.id!=="string"||!Number.isSafeInteger(i.version))||new Set(items.map(i=>i.id)).size!==items.length)
+    throw new HttpError(400,"invalid_selection","请选择 2 至 25 张报价");
+  const c=await pool.connect();
+  try{
+    await c.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const roots=await readRoots(c,items.map(i=>i.id));
+    const {sources}=await readBusinessSources(c,roots,columns);
+    const estimates=await readEstimates(c,sources.filter(s=>s.baseInfo.quoteType!=="processing"),["estimateTotal","estimateRevision"]);
+    const result=items.flatMap(item=>{
+      const s=sources.find(r=>r.id===item.id&&r.version===item.version);
+      if(!s)throw new HttpError(409,"quote_changed","报价已变更，请刷新后重选");
+      return s.versions.map((v):Comparison=>{
+        const facts=businessValues(s,s.baseInfo.quoteType==="processing"?["labor","confirmedLabor"]:columns,v);
+        const estimate=estimates.get(s.id);
+        const total=estimate?.estimateTotal?.value;
+        return {title:s.baseInfo.quoteStyleNo||s.quoteCode,subtitle:s.revisionLabel+" · "+v.name,
+          styleName:s.baseInfo.styleName,brand:s.baseInfo.brandName,quantity:v.quantity,
+          ...comparisonMaterials(s.baseInfo.quoteType==="processing"?null:projectForBrowser(v.cost) as CostSlice),
+          cells:[facts.fabricCost?.display,facts.trimCost?.display,facts.labor?.display,typeof total==="number"?"¥"+total.toFixed(2)+" · "+estimate?.estimateRevision?.display:null,
+            facts.garmentPrice?.display??facts.labor?.display,facts.confirmedGarment?.display??facts.confirmedLabor?.display]};
+      });
+    });
+    await c.query("COMMIT");
+    return result;
+  }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
 }

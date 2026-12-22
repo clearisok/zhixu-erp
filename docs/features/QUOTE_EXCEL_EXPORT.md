@@ -1,5 +1,11 @@
 # Quote Center Excel 报价导出
 
+## 2026-12-20 服务端客户导出本地候选
+
+可下载现有模板，在 Excel 编辑后由具有模板权限的用户上传，服务端校验通过后设为默认。使用单页空白 .xlsx，保留模板必要区域及标题，大小不超过 1.5 MB。校验失败保留原模板。
+
+按已保存的报价版本及价格方案勾选。每个版本一个工作簿，每个方案一个工作表，多工作簿打包 ZIP。经销默认保留成衣报价和确认价，加工保留工价。面辅料单价、分项金额、经销工价、成本加成可独立勾选，未选不写入。客户文件始终排除内部估算和凭证。以下为历史记录。
+
 ## Current explicit Server export (2026-10-09; not deployment)
 
 `POST /api/v1/quotes/:id/customer-export` accepts only expectedVersion and exact Revision/PV selection. It reads saved snapshots, requires quote.view/export/cost.view (historical sources also quote.revision.view), uses the unchanged built-in template and shared pure ExcelJS core. Browser IndexedDB/custom-template/image IO stays in the original Browser adapter. One Revision is one workbook, one/all selected PVs are separate sheets; dirty UI offers saved-source export or save first, with no export after failed save.

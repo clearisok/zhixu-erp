@@ -7,7 +7,7 @@ async function readFileResponse(response:Response):Promise<CustomerExportFile> {
   if (actual !== sha256) throw new Error("Generated file integrity mismatch");
   return { blob, sha256, fileName: decodeURIComponent(response.headers.get("x-zhixu-file-name") ?? ""), warnings: JSON.parse(decodeURIComponent(response.headers.get("x-zhixu-export-warnings") ?? "%5B%5D")) };
 }
-export async function customerExport(quoteId: string, selection: { expectedVersion: number; revisionId: string; priceVersionIds: string[] }): Promise<CustomerExportFile> {
+export async function customerExport(quoteId: string, selection: { expectedVersion: number; revisionId: string; priceVersionIds: string[];fields?:string[] }): Promise<CustomerExportFile> {
   return readFileResponse(await fetch(`/api/v1/quotes/${encodeURIComponent(quoteId)}/customer-export`, { method: "POST", credentials: "include", cache: "no-store",
     headers: { "Content-Type": "application/json", "X-Zhixu-Request": "1" }, body: JSON.stringify(selection) }));
 }

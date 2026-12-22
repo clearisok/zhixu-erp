@@ -1,0 +1,12 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V1",
+  "pages": ["material"],
+  "paths": [
+    "features/next-desk/material-reconciliation.tsx",
+    "features/next-desk/readiness.ts",
+    "features/next-desk/reconciliation.ts"
+  ],
+  "visibleDifference": "恢复物料对账表头与行内判断一致。原先表头显示无权，行内误报未定上线日。现在按表头区分无权、读取失败和无在排窗口。保留已到厂、缺口提示，布局和交互不变。",
+  "evidence": ["docs/tasks/active/phase6-next-fx-20261221.md", "tests/next-reconciliation.test.mjs", "server/integration/next-fulfillment-ui.integration.test.mjs"]
+}

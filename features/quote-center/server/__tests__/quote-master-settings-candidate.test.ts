@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createFabricCostLineFromLibrary, fabricLibraryItemFromCostLine, matchingFabricSource, upsertFabricLibraryItem } from "../../../basic-settings/model/basic-settings";
 import { createServerBasicSettingsAdapter } from "../../../basic-settings/server/server-basic-settings-adapter";
 import { createServerGlobalQuoteSettingsAdapter } from "../../../basic-settings/server/server-global-quote-settings-adapter";
 import { previewMasterSettingsBackup } from "../../../basic-settings/server/master-settings-backup-preview";
@@ -201,4 +202,40 @@ test("backup preview blocks forbidden credential/session fields in selected sour
   const report=await previewMasterSettingsBackup(backupFixture({basic:{brands:[],customerSalespeople:[],fabricLibrary:[],trimLibrary:[],systemDefaults:{sessionToken:"forbidden"}}}));
   assert.deepEqual(report.sensitiveFieldPaths,["source.basicSettings.systemDefaults.sessionToken"]);
   assert.ok(report.preview.blockingErrors.includes("Master/settings source contains forbidden credential/session fields"));
+});
+
+test("a changed fabric creates a separate record, then price edits use its returned server identity", async () => {
+  const client = emptyClient();
+  const original = { id: "source", name: "棉布", composition: "棉", netWidthCm: "120", gsm: "200",
+    defaultLossRate: "0", supplier: "A", unitPrice: "15", purchaseUnit: "meter" as const,
+    version: 3, createdAt: time, updatedAt: time };
+  client.listFabrics = async () => [original];
+  client.createFabric = async input => ({ ...input, id: "created", version: 1, createdAt: time, updatedAt: time });
+  client.updateFabric = async (id, version, input) => {
+    assert.equal(id, "created");
+    assert.equal(version, 1);
+    return { ...input, id, version: 2, createdAt: time, updatedAt: time };
+  };
+  const adapter = createServerBasicSettingsAdapter({ scope: "fabrics", permissions: ["settings.fabric.edit"], client });
+  const state = await adapter.load();
+  const source = state.fabricLibrary[0];
+  const line = createFabricCostLineFromLibrary(source, "line");
+  for (const change of [{ name: "麻布" }, { supplier: "B" }, { composition: "麻" }, { netWidthCm: 160 },
+    { gsm: null }, { purchaseUnit: "kg" as const }, { sourceLibraryItemId: "removed" }]) {
+    assert.equal(matchingFabricSource(state.fabricLibrary, { ...line, ...change }), undefined);
+  }
+  const changed = { ...line, name: "麻布", composition: "麻", supplier: "B" };
+  const match = matchingFabricSource(state.fabricLibrary, changed);
+  const next = upsertFabricLibraryItem(state, fabricLibraryItemFromCostLine(changed, match?.id ?? "local", match));
+  const saved = await adapter.persist(state, next);
+  assert.equal(saved.createdId, "created");
+  assert.equal(saved.state.fabricLibrary.length, 2);
+  assert.deepEqual(saved.state.fabricLibrary[0], source);
+  const repriced = { ...changed, sourceLibraryItemId: saved.createdId!, unitPrice: 0, segmentLengthCm: 180, lossRate: 4 };
+  const linked = matchingFabricSource(saved.state.fabricLibrary, repriced);
+  assert.ok(linked);
+  const updated = await adapter.persist(saved.state, upsertFabricLibraryItem(saved.state, fabricLibraryItemFromCostLine(repriced, linked.id, linked)));
+  assert.equal(updated.state.fabricLibrary.length, 2);
+  assert.equal(updated.state.fabricLibrary[1].unitPrice, 0);
+  assert.deepEqual(updated.state.fabricLibrary[0], source);
 });

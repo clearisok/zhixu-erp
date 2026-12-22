@@ -51,8 +51,10 @@ function fabricWrite(body: Record<string, unknown>, update: boolean): { input: F
   return {input:{name:text(body.name,"name",{required:true,max:200}),composition:text(body.composition,"composition"),netWidthCm:decimal(body.netWidthCm,"netWidthCm"),gsm:decimal(body.gsm,"gsm"),defaultLossRate:decimal(body.defaultLossRate,"defaultLossRate"),supplier:text(body.supplier,"supplier",{max:200}),unitPrice:decimal(body.unitPrice,"unitPrice"),purchaseUnit:body.purchaseUnit},...(update?{expectedVersion:expectedVersion(body.expectedVersion)}:{})};
 }
 function trimWrite(body: Record<string, unknown>, update: boolean): { input: TrimWrite; expectedVersion?: number } {
-  exactObject(body,[...(update?["expectedVersion"]:[]),"name","specification","supplier","unit","defaultLossRate","unitPrice"]);
-  return {input:{name:text(body.name,"name",{required:true,max:200}),specification:text(body.specification,"specification"),supplier:text(body.supplier,"supplier",{max:200}),unit:text(body.unit,"unit",{required:true,max:100}),defaultLossRate:decimal(body.defaultLossRate,"defaultLossRate"),unitPrice:decimal(body.unitPrice,"unitPrice")},...(update?{expectedVersion:expectedVersion(body.expectedVersion)}:{})};
+  exactObject(body,[...(update?["expectedVersion"]:[]),"name","specification","supplier","unit","defaultUsage","defaultLossRate","unitPrice"]);
+  return {input:{name:text(body.name,"name",{required:true,max:200}),specification:text(body.specification,"specification"),supplier:text(body.supplier,"supplier",{max:200}),unit:text(body.unit,"unit",{required:true,max:100}),
+    ...(Object.hasOwn(body,"defaultUsage") ? {defaultUsage:decimal(body.defaultUsage,"defaultUsage")} : {}),
+    defaultLossRate:decimal(body.defaultLossRate,"defaultLossRate"),unitPrice:decimal(body.unitPrice,"unitPrice")},...(update?{expectedVersion:expectedVersion(body.expectedVersion)}:{})};
 }
 function presetWrite(body: Record<string, unknown>, update: boolean): { input: PresetWrite; expectedVersion?: number } {
   exactObject(body,[...(update?["expectedVersion"]:[]),"name","country","laborCurrency","markupRate","includeFreight","freightName","freightAmount","status"]);

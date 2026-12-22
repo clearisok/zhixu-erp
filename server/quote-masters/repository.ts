@@ -12,13 +12,14 @@ type DefaultsRow = {
   default_other_cost_name: string | null;
   default_other_cost_amount: string | null;
 };
-type BrandRow = CommonRow & DefaultsRow & { name: string; normalized_name: string; status: MasterStatus };
+type BrandRow = CommonRow & DefaultsRow & { fx_event_active?:boolean; name: string; normalized_name: string; status: MasterStatus };
 type SalespersonRow = BrandRow & { brand_id: string };
 type FabricRow = CommonRow & {
   name: string; normalized_name: string; composition: string; net_width_cm: string | null; gsm: string | null;
   default_loss_rate: string | null; supplier: string; unit_price: string | null; purchase_unit: "kg" | "meter";
 };
 type TrimRow = CommonRow & {
+  default_usage: string | null;
   name: string; normalized_name: string; specification: string; supplier: string; unit: string;
   default_loss_rate: string | null; unit_price: string | null;
 };
@@ -49,13 +50,13 @@ export async function listDefaultTrims(db: Queryable, owner: Owner): Promise<Def
 }
 
 async function mapBrand(db: Queryable, row: BrandRow): Promise<BrandDto> {
-  return { id: row.id, name: row.name, status: row.status, defaults: { defaultUsdCnyRate: row.default_usd_cny_rate, defaultOtherCost: otherCost(row), defaultTrims: await listDefaultTrims(db, { kind: "brand", id: row.id }) }, ...timestamps(row) };
+  return { ...(row.fx_event_active?{fxEventActive:true}:{}), id: row.id, name: row.name, status: row.status, defaults: { defaultUsdCnyRate: row.default_usd_cny_rate, defaultOtherCost: otherCost(row), defaultTrims: await listDefaultTrims(db, { kind: "brand", id: row.id }) }, ...timestamps(row) };
 }
 async function mapSalesperson(db: Queryable, row: SalespersonRow): Promise<SalespersonDto> {
   return { id: row.id, name: row.name, brandId: row.brand_id, status: row.status, defaults: { defaultUsdCnyRate: row.default_usd_cny_rate, defaultOtherCost: otherCost(row), defaultTrims: await listDefaultTrims(db, { kind: "salesperson", id: row.id }) }, ...timestamps(row) };
 }
 const mapFabric = (row: FabricRow): FabricDto => ({ id: row.id, name: row.name, composition: row.composition, netWidthCm: row.net_width_cm, gsm: row.gsm, defaultLossRate: row.default_loss_rate, supplier: row.supplier, unitPrice: row.unit_price, purchaseUnit: row.purchase_unit, ...timestamps(row) });
-const mapTrim = (row: TrimRow): TrimDto => ({ id: row.id, name: row.name, specification: row.specification, supplier: row.supplier, unit: row.unit, defaultLossRate: row.default_loss_rate, unitPrice: row.unit_price, ...timestamps(row) });
+const mapTrim = (row: TrimRow): TrimDto => ({ id: row.id, name: row.name, specification: row.specification, supplier: row.supplier, unit: row.unit, defaultUsage: row.default_usage, defaultLossRate: row.default_loss_rate, unitPrice: row.unit_price, ...timestamps(row) });
 const mapPreset = (row: PresetRow): ManufacturingPresetDto => ({ id: row.id, name: row.name, country: row.country, laborCurrency: row.labor_currency, markupRate: row.markup_rate, includeFreight: row.include_freight, freightName: row.freight_name, freightAmount: row.freight_amount, status: row.status, ...timestamps(row) });
 
 export async function listBrands(db: Queryable, status?: MasterStatus): Promise<BrandDto[]> {
@@ -132,8 +133,25 @@ export async function updateFabric(db: Queryable, input: Omit<FabricDto,"created
 
 export async function listTrims(db: Queryable, search = ""): Promise<TrimDto[]> { const token=`%${search}%`; const rows=await db.query<TrimRow>(`SELECT * FROM quote_master_trims WHERE $1='' OR normalized_name LIKE $2 OR lower(supplier) LIKE $2 OR lower(specification) LIKE $2 ORDER BY normalized_name,id`,[search,token]); return rows.rows.map(mapTrim); }
 export async function getTrim(db: Queryable,id:string,lock=false):Promise<TrimDto|null>{const row=(await db.query<TrimRow>(`SELECT * FROM quote_master_trims WHERE id=$1${lock?" FOR UPDATE":""}`,[id])).rows[0];return row?mapTrim(row):null;}
-export async function insertTrim(db: Queryable,input:Omit<TrimDto,"version"|"createdAt"|"updatedAt">&{normalizedName:string}):Promise<TrimDto>{const row=(await db.query<TrimRow>(`INSERT INTO quote_master_trims(id,name,normalized_name,specification,supplier,unit,default_loss_rate,unit_price) VALUES($1,$2,$3,$4,$5,$6,$7::numeric,$8::numeric) RETURNING *`,[input.id,input.name,input.normalizedName,input.specification,input.supplier,input.unit,input.defaultLossRate,input.unitPrice])).rows[0];return mapTrim(row);}
-export async function updateTrim(db: Queryable,input:Omit<TrimDto,"createdAt"|"updatedAt">&{expectedVersion:number;normalizedName:string}):Promise<TrimDto|null>{const row=(await db.query<TrimRow>(`UPDATE quote_master_trims SET name=$3,normalized_name=$4,specification=$5,supplier=$6,unit=$7,default_loss_rate=$8::numeric,unit_price=$9::numeric,version=version+1,updated_at=now() WHERE id=$1 AND version=$2 RETURNING *`,[input.id,input.expectedVersion,input.name,input.normalizedName,input.specification,input.supplier,input.unit,input.defaultLossRate,input.unitPrice])).rows[0];return row?mapTrim(row):null;}
+export async function insertTrim(db: Queryable, input: Omit<TrimDto, "version" | "createdAt" | "updatedAt"> & {normalizedName: string}): Promise<TrimDto> {
+  const result = await db.query<TrimRow>(
+    `INSERT INTO quote_master_trims(id,name,normalized_name,specification,supplier,unit,default_loss_rate,unit_price,default_usage)
+     VALUES($1,$2,$3,$4,$5,$6,$7::numeric,$8::numeric,$9::numeric) RETURNING *`,
+    [input.id,input.name,input.normalizedName,input.specification,input.supplier,input.unit,input.defaultLossRate,input.unitPrice,input.defaultUsage ?? null]);
+  return mapTrim(result.rows[0]);
+}
+
+export async function updateTrim(db: Queryable, input: Omit<TrimDto, "createdAt" | "updatedAt"> & {expectedVersion: number; normalizedName: string}): Promise<TrimDto | null> {
+  // An older client omits defaultUsage. Only explicit null should clear a saved value.
+  const result = await db.query<TrimRow>(
+    `UPDATE quote_master_trims SET name=$3,normalized_name=$4,specification=$5,supplier=$6,unit=$7,
+       default_loss_rate=$8::numeric,unit_price=$9::numeric,
+       default_usage=CASE WHEN $10::boolean THEN $11::numeric ELSE default_usage END,
+       version=version+1,updated_at=now() WHERE id=$1 AND version=$2 RETURNING *`,
+    [input.id,input.expectedVersion,input.name,input.normalizedName,input.specification,input.supplier,input.unit,
+      input.defaultLossRate,input.unitPrice,input.defaultUsage !== undefined,input.defaultUsage ?? null]);
+  return result.rows[0] ? mapTrim(result.rows[0]) : null;
+}
 
 export async function listPresets(db: Queryable,status?:MasterStatus,lock=false):Promise<ManufacturingPresetDto[]>{const rows=await db.query<PresetRow>(`SELECT * FROM quote_manufacturing_presets ${status?"WHERE status=$1":""} ORDER BY name,id${lock?" FOR UPDATE":""}`,status?[status]:[]);return rows.rows.map(mapPreset);}
 export async function getPreset(db:Queryable,id:string,lock=false):Promise<ManufacturingPresetDto|null>{const row=(await db.query<PresetRow>(`SELECT * FROM quote_manufacturing_presets WHERE id=$1${lock?" FOR UPDATE":""}`,[id])).rows[0];return row?mapPreset(row):null;}

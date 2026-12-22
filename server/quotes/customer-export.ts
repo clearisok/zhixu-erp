@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import {templateBytes} from "./customer-template.js";
+import {customerFields,selectCustomerFields,type CustomerField} from "../../features/quote-center/export/customer-fields.js";
 import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
 import type { Pool, PoolClient } from "pg";
@@ -18,11 +18,12 @@ import { HttpError } from "../http/errors.js";
 import { createQuoteRepository } from "./repository.js";
 import {resolveConfirmationSource} from '../confirmed-commercial-terms/confirmation-source.js';
 
-export type CustomerExportSelection = { expectedVersion: number; revisionId: string; priceVersionIds: string[] };
+export type CustomerExportSelection = { expectedVersion: number; revisionId: string; priceVersionIds: string[]; fields?:CustomerField[] };
 export const CUSTOMER_EXPORT_MAX_BYTES = 20 * 1024 * 1024;
 const invalid = () => new HttpError(400, "invalid_customer_export", "Invalid customer export selection");
 export function parseCustomerExport(body: Record<string, unknown>): CustomerExportSelection {
-  if (Object.keys(body).some(k => !["expectedVersion", "revisionId", "priceVersionIds"].includes(k))
+  if (Object.keys(body).some(k => !["expectedVersion", "revisionId", "priceVersionIds","fields"].includes(k))
+    || body.fields!==undefined&&(!Array.isArray(body.fields)||body.fields.some(f=>typeof f!=="string"||!Object.hasOwn(customerFields,f)))
     || !Number.isSafeInteger(body.expectedVersion) || Number(body.expectedVersion) < 1
     || typeof body.revisionId !== "string" || !body.revisionId || body.revisionId.length > 200
     || !Array.isArray(body.priceVersionIds) || !body.priceVersionIds.length || body.priceVersionIds.length > 20
@@ -30,7 +31,7 @@ export function parseCustomerExport(body: Record<string, unknown>): CustomerExpo
     || new Set(body.priceVersionIds).size !== body.priceVersionIds.length) throw invalid();
   return body as CustomerExportSelection;
 }
-function image(bytes: Buffer): QuoteExcelImage {
+export function validateImage(bytes: Buffer): QuoteExcelImage {
   let width = 0, height = 0;
   let extension: "png" | "jpeg";
   if (bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) {
@@ -104,13 +105,13 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
           for await(const chunk of loaded.stream){const part=Buffer.from(chunk);size+=part.length;if(size>CUSTOMER_EXPORT_MAX_BYTES)throw new Error("Image too large");chunks.push(part);}
           const bytes=Buffer.concat(chunks);
           if(bytes.length!==loaded.attachment.size || createHash("sha256").update(bytes).digest("hex")!==loaded.attachment.sha256)throw new Error("Image integrity mismatch");
-          styleImage=image(bytes);
+          styleImage=validateImage(bytes);
         }catch(error){
           if(error instanceof HttpError && [401,403].includes(error.status))throw error;
           warnings.push("款式图缺失、损坏或格式暂不支持；文件不含该图。");
         }
       }
-      const template=await readFile(resolve("templates/quote-export-template-v1.xlsx"));
+      const template=await templateBytes(pool);
       const result=await buildQuoteExcel({template:Uint8Array.from(template).buffer,quote:{quoteCode:record.quote.quoteCode},revision,priceVersions:revision.priceVersions,styleImage,
         mapPriceVersion:(pv,rev)=>{
           const mapped=mapPriceVersionForExport(pv,rev),binding=bindings.get(pv.id);
@@ -120,7 +121,7 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
               snapshot:confirmation?{labor:confirmation.confirmedLaborPrice===null?null:String(confirmation.confirmedLaborPrice),sale:confirmation.confirmedGarmentPrice===null?null:String(confirmation.confirmedGarmentPrice),currency:pv.pricingParameters.laborCurrency,confirmedAt:confirmation.confirmedAt}:null});
             mapped.summary.customerConfirmedPrice=resolved.sale===null?null:browserNumberFromExactDecimal(resolved.sale,"resolved customer price");
           }
-          return mapped;
+          return selectCustomerFields(mapped,selection.fields);
         }});
       const bytes=Buffer.from(result.buffer);
       if(!bytes.length||bytes.length>CUSTOMER_EXPORT_MAX_BYTES)throw new HttpError(413,"customer_export_size_limit","Export exceeds technical size limit");
@@ -137,7 +138,7 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
         await appendOperationLog(client,actor,{module:"报价中心",action:"导出报价单",entityType:"Export",entityId:quoteId,quoteId,
           context:{revisionId:source.revisionId,priceVersionIds:selection.priceVersionIds},
           afterData:{quoteCode:record.quote.quoteCode,revisionLabel:source.revisionLabel,values:{sourceVersion:record.version,fileName:result.fileName,byteSize:bytes.length,sha256}},
-          metadata:{workflowAction:"customer.export.generated",sourceVersion:record.version,revisionId:source.revisionId,priceVersionIds:selection.priceVersionIds}});
+          metadata:{workflowAction:"customer.export.generated",sourceVersion:record.version,revisionId:source.revisionId,priceVersionIds:selection.priceVersionIds,fields:selection.fields??[]}});
         await client.query("COMMIT");
       }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
       return {bytes,fileName:result.fileName,sha256,warnings:[...warnings,...result.warnings],revisionId:source.revisionId,priceVersionIds:selection.priceVersionIds,sourceVersion:record.version};

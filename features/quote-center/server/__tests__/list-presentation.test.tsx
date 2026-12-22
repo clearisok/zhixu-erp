@@ -68,3 +68,17 @@ test("group move/resize preserves all IDs and hidden child widths", () => {
   assert.equal(next.columnWidths.salesperson, preferences.columnWidths.salesperson);
   assert.equal(presentedListColumns(next)[0].key, "date");
 });
+
+test("grouped default fits with estimate and target without dropping an authorized column", () => {
+  const defaults = normalizeServerListPreferences("u", [...permissions, "commercial.sale.view", "estimate.view"]);
+  const expected = presentedTablePreference(defaults);
+  for (const width of [1021, 1265]) {
+    const reserved = 76 + 76 + 92;
+    const fitted = fittedPresentedTablePreference(defaults, width, reserved);
+    assert.deepEqual(fitted.columnOrder, expected.columnOrder);
+    assert.equal(Object.values(fitted.columnWidths).reduce((sum, n) => sum + n, reserved), width);
+    assert.ok(fitted.columnWidths.confirmedGarment >= 78);
+    assert.ok(fitted.columnWidths.date >= 100);
+  }
+  assert.deepEqual(presentedTablePreference(defaults), expected);
+});

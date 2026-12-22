@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "190e452deae52f264474308458f83a41d5fe2d6e",
-  "verifiedAt": "2026-12-03",
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "verifiedAt": "2026-12-21",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -6672,6 +6672,119 @@
       "sha256": "75768589a5b894c4f8b21638e4449a980579ebbbea08469cb3e671761a3cae2b",
       "supersedes": "engineering-baseline-20261202-pr178-staging-20261128-issue174-v2-implementation-decisions-20261125",
       "changeReason": "Append user-approved Junto phase A local ops and read-only admission scope. Preserve every earlier decision, hash, screenshot, runtime and deployment boundary; no UI, source activation or target deployment acceptance."
+    },
+    {
+      "id": "next-desk-local-decisions-20261220",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c02baf64e1fdbfc3c92238361b6093f531ad6401",
+      "sha256": "9b70c3e3da802a8b1e76fe463f66ef646bc6cdd2e9be47b238c6a95955da8e1d",
+      "supersedes": "junto-stage-a-decisions-20261203",
+      "changeReason": "Record the isolated local Server edition and the scope of the manual cargo ledger. Existing deployment, approval evidence and source activation are unchanged."
+    },
+    {
+      "id": "next-board-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "67cb6f91aa6d8105a5d11f8248c19de676ac3793",
+      "sha256": "95bf0f1ed094e6bd2fa15957401e3163479d2c89d329ba408c0287978da9c906",
+      "supersedes": "next-desk-local-decisions-20261220",
+      "changeReason": "Document local v2 BoardUI and read-only production exposure from manual shipments. Existing approval history, financial rules, source writes and deployments are unchanged."
+    },
+    {
+      "id": "next-studio-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "be3b9be0d8d3741c9c6d737d7fbcabc2c3cfc7b5",
+      "sha256": "661e6ccfdb6b9078f5c5807a2df4aa146a9c0ff69143fe92321ebd46c3f0de35",
+      "supersedes": "next-board-decisions-20261221",
+      "changeReason": "Document local v3 quote editing and the independent purchase, receipt, issue and allocation journal. Existing approval history, financial rules, source writes and deployments are unchanged."
+    },
+    {
+      "id": "next-follow-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "0d8afb3e047151b79bf3aba1fe01fe52d5bf43b0",
+      "sha256": "1b60f616dc899368957baafc5a3feb57962f3a066dd9cbba760b25e2691d5dd1",
+      "supersedes": "next-studio-decisions-20261221",
+      "changeReason": "Document local v4 order follow-up, keyboard navigation and on-demand quantity entry. Existing approval history, financial rules, source writes and deployments are unchanged."
+    },
+    {
+      "id": "next-flow-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a4a996e5fbae76213128e545019557c11b574a8e",
+      "sha256": "31d85eadc0cd4b5cfb7484d460fd1a5e3f9e36a64b39ba1c33f97edb613b8e13",
+      "supersedes": "next-follow-decisions-20261221",
+      "changeReason": "Document local v5 workflow, consolidated purchases, guarded queue reordering and indicative margin. Existing approval history, financial rules, source writes and deployments are unchanged."
+    },
+    {
+      "id": "ainuoke-reliability-source-20261206-phase1",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SERVER_SOURCE.md",
+      "recordedAtSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "renderedSourceSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "sha256": "246264fc63a80603990c4c9ce8a3cace1913213d65d414afaf9c3e21e0f83821",
+      "supersedes": "directory-recovery-source-20261110",
+      "changeReason": "Append user-authorized D203 reliability engineering scope and phase1 pagination policy. Preserve prior document blobs, decisions, screenshot hashes and deployment/source activation limits; no real deployment or runtime acceptance."
+    },
+    {
+      "id": "ainuoke-reliability-decisions-20261206-phase1",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "renderedSourceSha": "d2ac5328a8afe47f9b20d83ba09ff562269ede93",
+      "sha256": "fc22a91fd811f25c358b11faa34ddeebfdec65a84cbb464e145d7baae4243647",
+      "supersedes": "junto-stage-a-decisions-20261203",
+      "changeReason": "Append user-authorized D203 reliability engineering scope and phase1 pagination policy. Preserve prior document blobs, decisions, screenshot hashes and deployment/source activation limits; no real deployment or runtime acceptance."
+    },
+    {
+      "id": "phase1-integration-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a5f48e726d8a3649506d2505e0401b0190a864a8",
+      "sha256": "987f28de1ccd0af53af49d5f7e4c4c9ef7bd9d1f024b77b2ac381e362b8a7934",
+      "mergeOf": [
+        "next-flow-decisions-20261221",
+        "ainuoke-reliability-decisions-20261206-phase1"
+      ],
+      "changeReason": "Preserve both independent decision histories and document the 0070 migration number in D204. No new deployment, UI approval, activation or business acceptance."
+    },
+    {
+      "id": "phase4-material-reconciliation-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "797fd5100bcd2f9187227a012a6b9f9375a67bd7",
+      "sha256": "02ccd93bfa7f25fbcaa7249de06405a8a2d2dee9939d72a0ee5fb29d38357b80",
+      "supersedes": "phase1-integration-decisions-20261221",
+      "changeReason": "Record D205 for the approved read-only Next purchasing comparison in #197. Preserve source boundaries, prior decisions, screenshots and deployment limits."
+    },
+    {
+      "id": "phase6-fx-scope-decisions-20261221",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "72001251a98a13741c788af08fc480f32878d406",
+      "sha256": "2dc781a93246b131f1b9243cdc516a02b0899a92cfeb106be1c05b7590ec2f75",
+      "supersedes": "phase4-material-reconciliation-decisions-20261221",
+      "changeReason": "Record D206 for the user-approved FX source revision and selected line scope in #199. Preserve older decisions and all historical evidence."
+    },
+    {
+      "id": "local-edition-decisions-20261222",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2b9323823fa903df46192d9ff0008e5e157d8279",
+      "sha256": "6fa67a98655d1dde8829c5d9fa22b6618696cadb81aba85c62ad8120c05c153b",
+      "supersedes": "phase6-fx-scope-decisions-20261221",
+      "changeReason": "Record D207 for the standalone local copy and Cargo-GPS scope in #201. No production authority or screenshot changes."
+    },
+    {
+      "id": "junto-next-decisions-20261222",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c09d537042b21dae02451bc140d159da8fa03910",
+      "sha256": "2fe26ff021d924241e3754ea58955739ad4b5f2cb7eb3255a398bbc55119d5b2",
+      "supersedes": "local-edition-decisions-20261222",
+      "changeReason": "Record D208 for the authorized isolated Junto Next origin in #201. Preserve historic deployments, snapshots and capability attestations."
     }
   ],
   "pages": [
@@ -7019,6 +7132,7 @@
         "app/closing-center/closing-center.css",
         "app/ainuoke-sync/ainuoke-sync.css",
         "app/order-center/style-progress/style-progress.css",
+        "app/next-desk.css",
         "app/foundation.css"
       ]
     },
@@ -7074,7 +7188,11 @@
     "/system-settings/production-infrastructure",
     "/production-scheduling",
     "/closing-center",
-    "/closing-center/detail"
+    "/closing-center/detail",
+    "/workbench",
+    "/styles",
+    "/materials",
+    "/transit"
   ],
   "capabilities": [
     {

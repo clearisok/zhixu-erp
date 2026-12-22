@@ -5,19 +5,20 @@ import {randomUUID} from 'node:crypto';
 import {AsyncResource} from 'node:async_hooks';
 import {backfillExistingSyncAudit} from '../ainuoke-source/audit-backfill.js';
 import ExcelJS from 'exceljs';
-import {startCatalogFixture} from './ainuoke-catalog-fixture.js';
+import {finishInitialBatch,startCatalogFixture} from './ainuoke-catalog-fixture.js';
 import {withSyncAudit,auditAcquired,auditPublished,commitWithSyncAudit,auditCaptureFailure,auditRecordSet,auditRequestHandler,reconcileInterruptedAudit} from '../ainuoke-source/sync-audit.js';
 import {validateRequestDiagnostics} from '../ainuoke-source/sync-diagnostics.js';
 import {parseAuditQuery,querySyncAudit} from '../ainuoke-source/audit-query.js';
 import {captureCatalogOnce} from '../ainuoke-source/catalog-capture.js';
 import {loadCatalogEvidence} from '../ainuoke-source/catalog-evidence.js';
 import {accountFingerprint} from '../ainuoke-source/collector.js';
-import {selectedConfig,selectedWorkerFixture} from './selected-source-fixture.js';
+import {selectedConfig,reliableWorkerFixture} from './selected-source-fixture.js';
 
 test('persistent report ledger follows real queue publication, confirmed commits, rollback, retries, HTTP permissions and Excel',async t=>{
  const f=await startCatalogFixture();
  try{
   await t.test('normal scheduler uses the ledger for directory and every published report',async()=>{
+   await finishInitialBatch(f);
    const result=await f.tick();assert.equal(result.status,'idle');
    const batches=(await f.pool.query('SELECT * FROM ainuoke_sync_audit_batches ORDER BY started_at DESC')).rows;assert.ok(batches.length>=2);
    const rows=(await f.pool.query("SELECT * FROM ainuoke_sync_audit_tables WHERE status='success'")).rows;
@@ -33,7 +34,7 @@ test('persistent report ledger follows real queue publication, confirmed commits
     const captures=[];
     for(const value of [10101,20202]){
      const requestId=randomUUID();
-     await captureCatalogOnce(f.pool,f.actor,selectedConfig,requestId,async()=>selectedWorkerFixture('catalog-discovery',`if report == 6086103: mutate_rows(payload, lambda rows: rows[0].update(${field}=${value}))`,[]));
+     await captureCatalogOnce(f.pool,f.actor,selectedConfig,requestId,async()=>reliableWorkerFixture('catalog-discovery',`if report == 6086103: mutate_rows(payload, lambda rows: rows[0].update(${field}=${value}))`,[]));
      const run=(await f.pool.query('SELECT id::text,capture_evidence_id FROM ainuoke_catalog_runs WHERE source_key=$1 AND request_id=$2',[f.sourceKey,requestId])).rows[0];
      const evidence=await loadCatalogEvidence(f.pool,f.sourceKey,run.capture_evidence_id,accountFingerprint(selectedConfig));
      const source=evidence.discoveryAfter.flatMap(p=>p.rows).find(r=>String(r.values.id)==='1')!;

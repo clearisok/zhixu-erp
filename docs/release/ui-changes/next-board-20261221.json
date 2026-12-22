@@ -1,0 +1,52 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V3",
+  "pages": [
+    "navigation",
+    "quote-list",
+    "quote-new",
+    "quote-detail",
+    "order-list",
+    "order-detail",
+    "material",
+    "closing-adjustment"
+  ],
+  "paths": [
+    "app/next-desk.css",
+    "features/closing-center/components/server-closing-adjustment-page.tsx",
+    "features/closing-center/components/server-closing-period-dialog.tsx",
+    "features/next-desk/boards.tsx",
+    "features/next-desk/order-cargo.tsx",
+    "features/next-desk/readiness.ts",
+    "features/next-desk/timeline.tsx",
+    "features/order-center/components/server-order-center-page.tsx",
+    "features/order-center/components/server-order-workbench.tsx",
+    "features/production-scheduling/components/server-production-plan-fields.tsx",
+    "features/production-scheduling/components/server-production-scheduling-page.tsx",
+    "features/quote-center/components/production-quote-list-page.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "public/manual/03.png",
+    "public/manual/04.png",
+    "public/manual/05.png",
+    "public/manual/06.png",
+    "public/manual/12.png",
+    "public/manual/14.png",
+    "public/manual/16.png",
+    "public/manual/compare2.png",
+    "public/manual/confirm2.png",
+    "public/manual/edit2.png",
+    "public/manual/index.html",
+    "public/manual/preview2.png",
+    "public/manual/proposed2.png",
+    "public/manual/risk2.png"
+  ],
+  "visibleDifference": "本机 v2 统一 BoardUI 界面。报价方案速览与编辑导航、订单履约及发票、生产双周日历与拟排风险、关账月份分布与期间步骤。仅本机手工物料与出运联查，财务和生产计算不变。",
+  "evidence": [
+    "docs/tasks/active/next-board-20261221.md",
+    "docs/features/NEXT_DESK.md"
+  ],
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/next-board-20261221.md"
+  }
+}

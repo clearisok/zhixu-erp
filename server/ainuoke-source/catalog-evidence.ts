@@ -51,7 +51,10 @@ export async function saveCatalogEvidence(c: Database, sourceKey: string, finger
 export async function loadCatalogEvidence(c: Database, sourceKey: string, id: string, fingerprint: string): Promise<AdditionDiscoveryBundle> {
  const row = (await c.query('SELECT account_fingerprint,directory,content_hash FROM ainuoke_catalog_capture_evidence WHERE source_key=$1 AND id=$2', [sourceKey,id])).rows[0];
  if (!row || row.account_fingerprint !== fingerprint || hash(row.directory) !== row.content_hash) throw new SourceError('catalog_evidence_invalid');
- const packed = row.directory as PackedDirectory;
+ return unpackDirectory(c,sourceKey,row.directory);
+}
+
+async function unpackDirectory(c: Database, sourceKey: string, packed: PackedDirectory): Promise<AdditionDiscoveryBundle> {
  if (packed.schemaVersion !== 'ainuoke-packed-directory.v1' || !Array.isArray(packed.discoveryBefore) || !Array.isArray(packed.discoveryAfter)) throw new SourceError('catalog_evidence_invalid');
  const hashes = [...new Set([...packed.discoveryBefore,...packed.discoveryAfter].map(p=>p.rowsHash))];
  const chunks = (await c.query('SELECT content_hash,rows FROM ainuoke_catalog_evidence_chunks WHERE source_key=$1 AND content_hash=ANY($2::text[])', [sourceKey,hashes])).rows;
@@ -108,7 +111,8 @@ export async function hydrateSourceDirectory(c:Database,sourceKey:string,pages:u
   }
   return result as SourceBundle['discoveryAfter'];
  }
- return (await loadCatalogEvidence(c,sourceKey,marker.captureId,p.account_fingerprint)).discoveryAfter;
+ if(!stored || stored.account_fingerprint!==p.account_fingerprint || hash(stored.directory)!==stored.content_hash)throw new SourceError('catalog_evidence_invalid');
+ return (await unpackDirectory(c,sourceKey,stored.directory)).discoveryAfter;
 }
 
 /** A contract-state comparison needs its own original row, not every other

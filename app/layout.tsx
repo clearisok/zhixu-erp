@@ -14,6 +14,7 @@ import "./production-scheduling/production-scheduling.css";
 import "./closing-center/closing-center.css";
 import "./ainuoke-sync/ainuoke-sync.css";
 import "./order-center/style-progress/style-progress.css";
+import "./next-desk.css";
 import "./foundation.css";
 
 const site = siteMetadata(process.env.NEXT_PUBLIC_SITE_URL, process.env.NEXT_PUBLIC_SITE_ENV);

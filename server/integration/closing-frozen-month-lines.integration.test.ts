@@ -7,6 +7,7 @@ import { readClosingPeriodDetail } from '../closing/read-service.js';
 import type { ClosingMonthIntent } from '../closing/month-plan-model.js';
 import { resolve } from 'node:path';
 import { runMigrations } from '../db/migration-runner.js';
+import { migrationFilesAfter } from './current-migration-ledger-fixture.js';
 
 test('owned PostgreSQL: moving another month preserves repeated matched lines in confirmed and locked months', { timeout: 180000 }, async t => {
   const f=await closingFixture(t,50),order=await f.order(),read=async()=>(await readOrderClosingMonthPlan(f.pool,f.editor.actor,order.id)).plan!;
@@ -34,9 +35,10 @@ test('owned PostgreSQL: moving another month preserves repeated matched lines in
     'server_closing_allocation_versions','server_closing_month_financial_links'];
   const history=async()=>Promise.all(retainedTables.map(async table=>(await f.pool.query(`SELECT to_jsonb(r) AS row FROM ${table} r ORDER BY to_jsonb(r)::text`)).rows));
   const beforeUpgrade=await history(),oldMigrations=(await f.pool.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n;
-  await runMigrations(f.pool,resolve('database/migrations'));
+  const pending=migrationFilesAfter(50);
+  assert.deepEqual((await runMigrations(f.pool,resolve('database/migrations'))).applied,pending);
   assert.deepEqual(await history(),beforeUpgrade);
-  assert.equal((await f.pool.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n,oldMigrations+1);
+  assert.equal((await f.pool.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n,oldMigrations+pending.length);
   assert.equal((await f.pool.query('SELECT filename FROM schema_migrations WHERE version=51')).rows[0].filename,'0051_closing_frozen_month_lines.sql');
   const rejectFrozenSql=async(versionId:string,lines:unknown)=>{
     const owned=await f.pool.connect();

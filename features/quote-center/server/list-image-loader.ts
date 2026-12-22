@@ -1,5 +1,5 @@
 import { retryThumbnail } from "./thumbnail-retry";
-import { quoteAttachmentClient } from "./quote-attachment-client";
+import { quoteAttachmentClient, QuoteAttachmentServerError } from "./quote-attachment-client";
 import { inspectListImage, LIST_IMAGE_MAX_BYTES, LIST_IMAGE_MAX_PIXELS, LIST_IMAGE_TOTAL_BYTES, LIST_IMAGE_TOTAL_PIXELS, ListImagePolicyError, type ListImageFailure } from "./list-image-policy";
 import type { QuoteServerListItem } from "./quote-server-client";
 type Reference = { quoteId: string; revisionId: string; image: NonNullable<QuoteServerListItem["styleImage"]> };
@@ -42,7 +42,11 @@ export function createListImageLoader(options: {
           const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(byte => byte.toString(16).padStart(2, "0")).join("");
           if (hash !== sha256) throw new Error("Invalid thumbnail hash");
           if (!disposed && entry.listeners.size && !entry.controller.signal.aborted) entry.url = createURL(blob);
-        } catch (error) { entry.reason = error instanceof ListImagePolicyError ? error.reason : "unavailable"; }
+        } catch (error) {
+          if (error instanceof QuoteAttachmentServerError && error.status === 422 && error.code === "attachment_png_checksum_invalid")
+            entry.reason = "invalid_png";
+          else entry.reason = error instanceof ListImagePolicyError ? error.reason : "unavailable";
+        }
         finally {
           clearTimeout(timer); running--; entry.running = false; entry.settled = true;
           if (!entry.url) free(entry);

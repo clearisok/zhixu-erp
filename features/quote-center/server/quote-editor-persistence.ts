@@ -71,7 +71,7 @@ export function createQuoteEditorPersistence(initial: EditableServerQuoteRecord,
       record = editableRecord(await workflowClient.confirmationWorkflow(record.quote.id, { ...command, expectedVersion: record.expectedVersion }));
       return structuredClone(record);
     }),
-    linkedConfirmation: (target: { revisionId: string; priceVersionId: string; expectedQuoteVersion: number }, input: UpdateConfirmedCommercialTermsInput) => exclusive(async () => {
+    linkedConfirmation: (target: { revisionId: string; priceVersionId: string; expectedQuoteVersion: number }, input: UpdateConfirmedCommercialTermsInput & {businessDate?:string;proof?:string}) => exclusive(async () => {
       if (target.expectedQuoteVersion !== record.expectedVersion) throw new Error("确认来源版本已变化；请显式核对");
       const result = await termsClient.updateByQuote(record.quote.id, target.revisionId, target.priceVersionId, { ...input, expectedQuoteVersion: record.expectedVersion });
       const provenance = result.quoteProvenance;

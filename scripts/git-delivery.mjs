@@ -130,7 +130,14 @@ export async function preflightRemoteEvidence(worktree, branch, run = runCommand
   return { verified: true, sha: exact[0]?.object.sha ?? null, channel: 'github_api', preflight, degraded: true };
 }
 
-export function recoveryCommand(options) {
+export function recoveryCommand(options, platform = process.platform) {
+  if (platform !== 'win32') {
+    const shellQuote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
+    const args = [process.execPath, path.join(options.worktree, 'scripts', 'git-delivery.mjs'),
+      '--worktree', options.worktree, '--branch', options.branch, '--expected-head', options.expectedHead];
+    if (options.expectedDirtyFingerprint) args.push('--expected-dirty-fingerprint', options.expectedDirtyFingerprint);
+    return args.map(shellQuote).join(' ') + ' --execute';
+  }
   const quote = value => `'${String(value).replaceAll("'", "''")}'`;
   return `pwsh -NoProfile -File ${quote(path.join(options.worktree, 'scripts', 'git-delivery.ps1'))} -Worktree ${quote(options.worktree)} -Branch ${quote(options.branch)} -ExpectedHead ${quote(options.expectedHead)}${options.expectedDirtyFingerprint ? ` -ExpectedDirtyFingerprint ${quote(options.expectedDirtyFingerprint)}` : ''} -Execute`;
 }

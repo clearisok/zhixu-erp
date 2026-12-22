@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {startCatalogFixture} from './ainuoke-catalog-fixture.js';
-import {selectedConfig,selectedWorkerFixture} from './selected-source-fixture.js';
+import {finishInitialBatch,startCatalogFixture} from './ainuoke-catalog-fixture.js';
+import {selectedConfig,reliableWorkerFixture} from './selected-source-fixture.js';
 import {SourceError} from '../ainuoke-source/contract.js';
 import {accountFingerprint,type CollectorConfig} from '../ainuoke-source/collector.js';
 import type {SelectedSourceRequest} from '../ainuoke-source/selected-source-once.js';
@@ -13,6 +13,7 @@ import {resumeTransientCatalogBackoff} from '../ainuoke-source/sync-recovery.js'
 
 test('exhausted order timeouts preserve success and allow unrelated due work to continue',{timeout:180000},async()=>{
  const f=await startCatalogFixture();try{
+  await finishInitialBatch(f);
   const now=Date.now()+1000;
   const entries=(await f.pool.query('SELECT source_id,sales_contract_no FROM ainuoke_catalog_entries ORDER BY sales_contract_no')).rows;
   const first=entries[0],second=entries[1];
@@ -22,13 +23,17 @@ test('exhausted order timeouts preserve success and allow unrelated due work to 
   await runSyncTick(f.pool,f.actor,selectedConfig,{automatic:false,now:()=>now,collect:timeout});
   await runSyncTick(f.pool,f.actor,selectedConfig,{automatic:false,now:()=>now+60001,collect:timeout});
   await f.pool.query('UPDATE ainuoke_contract_sync_state SET last_success_at=$3,last_automatic_attempt_at=NULL WHERE source_key=$1 AND source_id=$2',[f.sourceKey,second.source_id,new Date(now-31*60000)]);
-  const abort=new AbortController();let calls=0,owners=0,closed=0;
+  const abort=new AbortController();let calls=0,owners=0,closed=0,ticks=0;
   await runAutomaticSync(f.pool,f.actor,selectedConfig,{signal:abort.signal,adoptNewOrders:false,now:()=>now+360002,
    createCollector:()=>{owners++;return {available:()=>true,close:()=>{closed++;},collect:async(_c:CollectorConfig,request:SelectedSourceRequest)=>{
     calls++;if(calls===1)throw new SourceError('source_timeout');
     assert.equal(request.mode,'catalog-contracts');assert.deepEqual(request.contracts,[second.sales_contract_no]);
-    return selectedWorkerFixture('catalog-contracts','',request.contracts);
-   }};},onTick:async r=>{if(r.status==='processed')abort.abort();}});
+    return reliableWorkerFixture('catalog-contracts','',request.contracts);
+   }};},onTick:async r=>{
+    assert.equal(calls,++ticks);
+    assert.equal(r.status,ticks===1?'failed':'processed');
+    if(ticks===2)abort.abort();
+   }});
   assert.equal(calls,2);assert.equal(owners,1);assert.equal(closed,1);
   const final=(await f.pool.query('SELECT source_id,last_success_at FROM ainuoke_contract_sync_state WHERE source_key=$1',[f.sourceKey])).rows;
   assert.equal(final.find(x=>x.source_id===first.source_id).last_success_at.toISOString(),success.toISOString());

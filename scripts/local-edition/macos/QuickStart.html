@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'">
+<title>WeaveOps 本机整合版 · 使用说明</title>
+<style>
+:root { color-scheme: light; font: 16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; color:#182039; background:#f5f7fa }
+* { box-sizing:border-box }
+body { margin:0 auto; max-width:840px; padding:38px 22px 60px }
+header { display:flex;gap:12px;align-items:center;font-size:1.2rem;font-weight:650 }
+header span { font-weight:400; font-size:.9rem; color:#48566d }
+h1 { font-size:1.8rem;margin:28px 0 18px }
+main { background:white;border:1px solid #dce2ed;border-radius:16px;padding:4px 28px 12px }
+h2 { font-size:1.12rem;margin:0 0 14px }
+section { padding:22px 0 }
+section+section { border-top:1px solid #e1e5ec }
+ol { margin:0;padding-left:1.6em }
+li::marker { color:#445bda; font-weight:bold }
+li+li {margin-top:8px}
+code { font: 500 .93em ui-monospace,monospace; color:#263cad;overflow-wrap:anywhere }
+p,dd {margin:0}
+p+p {margin-top:12px}
+dl { margin:0;display:grid;grid-template-columns:auto 1fr;gap:12px 22px }
+dt { color:#2f428f;font-weight:600 }
+footer { color:#53617a;font-size:.9rem;margin-top:18px }
+@media(max-width:550px){body{padding:20px 12px}main{padding:0 17px}dl{display:block}dd{margin-bottom:12px}h1{font-size:1.45rem}}
+@media print{body{padding:0}main{border:0;padding:0}section{break-inside:avoid}}
+</style></head>
+<body>
+<header><img width="40" height="40" alt="" src="Mark.png">WeaveOps <span>本机整合版</span></header>
+<h1>在这台 Mac 上开始使用</h1>
+<main>
+<section><h2>首次登录</h2>
+<ol>
+<li>打开 <b>WeaveOps.app</b>，点击「复制初始密码」。密码只复制到本机，60 秒后自动清除。退出控制台也会清除尚未被替换的密码。</li>
+<li>点「启动并打开工作台」。在浏览器中输入账号 <code>weaveops.local</code>，粘贴密码登录。修改过密码后请用新密码。</li>
+<li>服务运行时可以通过 <code>http://127.0.0.1:3217/workbench</code> 返回。若显示旧的演示数据，请确认端口为 3217。</li>
+</ol></section>
+<section><h2>查一笔订单</h2>
+<dl>
+<dt>跟单台</dt><dd>按合同号或款号定位订单。进入采购协同查看物料对账，再打开 Cargo-GPS 明细。</dd>
+<dt>物料与出运</dt><dd>按合同或批次核对在途和到厂记录。历史到厂未记日期的记录保留原状态。多条追踪记录分别列出。</dd>
+<dt>生产排单</dt><dd>对照来源计划的备料日期、待核项和风险。本机手工排单独立保存。</dd>
+<dt>报价中心</dt><dd>打开修订版本和价格方案，核对历史附件，再导出报价表。若缩略图提示校验失败，可以从详情核对原件。</dd>
+</dl></section>
+<section><h2>如何理解副本</h2>
+<p>控制台显示两个系统各自的复制时间。请在明细里确认实际采集时间。未匹配代表没有核实到同一来源和合同，不能据此判断没有物料或已经全部到厂。</p>
+<p>本机记录和业务修改只保存在这台 Mac。Cargo-GPS 为只读快照。自动同步保持关闭，本机内容不会回写 Junto。使用本机账号时请留意管理员权限，勿共享密码。</p></section>
+<section><h2>结束与备份</h2>
+<p>先保存编辑内容。关闭浏览器或控制台后服务仍可能运行，可重新打开控制台点「停止服务」。</p>
+<p>要留存恢复点，点击「停止并备份」或「备份数据」。待提示核验完成后，在「备份目录」中查看。备份含业务资料、原附件和本机登录信息，请妥善保管。备份完成后服务保持停止。</p>
+<p>如发现数据缺失、端口冲突或校验失败，保留原目录和备份。恢复只在全新的独立目录核对，避免覆盖正在使用的数据。</p></section>
+</main>
+<footer>WeaveOps · 2026.12.22 · macOS 本机版</footer>
+</body></html>

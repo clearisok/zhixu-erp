@@ -1,11 +1,12 @@
 import test from "node:test";
+import { AINUOKE_PAGE_SIZE, LEGACY_AINUOKE_PAGE_SIZE } from "../../features/ainuoke-api/model/ainuoke-pagination.js";
 import assert from "node:assert/strict";
 import { parseReadinessArguments, probeSource, readinessFingerprint, validateProbeSummary } from "../ainuoke-source/readiness.js";
 import { APPROVED_HTTP_ORIGIN, APPROVED_HTTP_POLICY, parseCollectorConfig } from "../ainuoke-source/collector.js";
 
 const config = { sourceKey: "synthetic", baseUrl: "https://example.invalid", username: "synthetic", password: "Synthetic-Only", operatorUsername: "operator" };
 const summary = () => ({ schemaVersion: "ainuoke-connection-probe.v1", authenticated: true, scope: "first-visible-contract-first-pages-only",
-  reports: [6086103, 6087105, 6087050].map(reportId => ({ reportId, status: "readable", returnedRows: 50, totalRows: 51, complete: false })) });
+  reports: [6086103, 6087105, 6087050].map(reportId => ({ reportId, status: "readable", returnedRows: AINUOKE_PAGE_SIZE, totalRows: AINUOKE_PAGE_SIZE + 1, complete: false })) });
 
 test("readiness arguments require one explicit action and pinned source", () => {
   assert.equal(parseReadinessArguments(["--check", "--config=/private.json"]).action, "check");
@@ -18,6 +19,9 @@ test("readiness arguments require one explicit action and pinned source", () => 
 
 test("summary never upgrades first-page counts to complete coverage", () => {
   assert.deepEqual(validateProbeSummary(summary()), summary());
+  const legacy = summary();
+  Object.assign(legacy.reports[0], { returnedRows: LEGACY_AINUOKE_PAGE_SIZE, totalRows: LEGACY_AINUOKE_PAGE_SIZE + 1 });
+  assert.throws(() => validateProbeSummary(legacy), /source_probe_invalid/);
   const empty = summary();
   Object.assign(empty.reports[0], { returnedRows: 0, totalRows: 0, complete: true });
   const pending = { ...empty, reports: [empty.reports[0], ...empty.reports.slice(1).map(r => ({ ...r, status: "not-probed", returnedRows: null, totalRows: null }))] };
@@ -29,7 +33,7 @@ test("forged, partial or leaking receipts fail closed", () => {
   const corruptions: ((value: ReturnType<typeof summary>) => unknown)[] = [
     v => ({ ...v, authenticated: false }), v => ({ ...v, password: "secret" }), v => ({ ...v, reports: v.reports.slice(1) }),
     v => ({ ...v, reports: [...v.reports].reverse() }), v => { v.reports[0].complete = true; return v; },
-    v => { v.reports[0].returnedRows = 49; return v; }, v => { v.reports[0].totalRows = -1; return v; },
+    v => { v.reports[0].returnedRows = AINUOKE_PAGE_SIZE - 1; return v; }, v => { v.reports[0].totalRows = -1; return v; },
     v => { v.reports[0].totalRows = Number.MAX_SAFE_INTEGER + 1; return v; },
     v => ({ ...v, reports: v.reports.map(r => ({ ...r, rawRows: [] })) }),
     v => ({ ...v, reports: v.reports.map(r => ({ ...r, status: "not-probed", returnedRows: null, totalRows: null })) }),

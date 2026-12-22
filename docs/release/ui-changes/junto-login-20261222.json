@@ -1,0 +1,11 @@
+{
+  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
+  "level": "V1",
+  "paths": ["features/server-auth/components/animated-login-page.tsx"],
+  "pages": ["login"],
+  "visibleDifference": "Junto 站点的登录标题和说明误用了本机试用账号与启动窗口提示。改为 Next 工作台以及 Junto 账号提示，标明手册为本机版操作示例。登录控件、布局和验证不变。",
+  "evidence": [
+    "docs/tasks/active/junto-next-20261222.md",
+    "server/integration/next-fulfillment-ui.integration.test.mjs"
+  ]
+}

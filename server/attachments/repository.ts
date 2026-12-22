@@ -31,7 +31,7 @@ export async function attachmentTransaction<T>(pool: Pool, action: (client: Pool
 
 export async function revisionScope(client: PoolClient, quoteId: string, revisionId: string, forUpdate: boolean): Promise<RevisionScope> {
   const quote = await client.query<{ version: number; default_revision_id: string }>(
-    `SELECT version,default_revision_id FROM quote_center_quotes WHERE id=$1 ${forUpdate ? "FOR UPDATE" : ""}`, [quoteId]);
+    `SELECT version,default_revision_id FROM quote_center_quotes WHERE id=$1 AND metadata->>'deletedAt' IS NULL ${forUpdate ? "FOR UPDATE" : ""}`, [quoteId]);
   if (!quote.rowCount) throw new HttpError(404, "quote_not_found", "Quote was not found");
   const revision = await client.query<{ metadata: { readOnly?: boolean } }>(
     "SELECT metadata FROM quote_center_revisions WHERE quote_id=$1 AND id=$2", [quoteId, revisionId]);

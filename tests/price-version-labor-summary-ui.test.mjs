@@ -154,13 +154,15 @@ test("销售价展示授权不改变成本模型，未填写、零及受限保�
   assert.equal(createQuoteMetricsViewModel(first, false).find(item => item.key === "garment").value, "无权查看");
 });
 
-test("报价设置只允许选择当前 PriceVersion 制作预设，其余参数只读展示", async () => {
+test("报价设置只修改当前 PriceVersion 制作快照", async () => {
   const settings = await read("features/quote-center/components/quote-pricing-settings.tsx");
   assert.match(settings, /为当前价格版本[\s\S]*选择制作方案/);
   assert.match(settings, /<ManufacturingSchemeSelector[\s\S]*disabled=\{readOnly\}/);
   assert.match(settings, /qc-pricing-preset-summary/);
-  assert.match(settings, /制作国家[\s\S]*加工币种[\s\S]*成本加成率[\s\S]*运费规则/);
-  assert.doesNotMatch(settings, /NullableNumberInput|setPricing|onRevisionChange|制作国家[^\n]*<input/);
+  assert.match(settings, /制作国家[\s\S]*加工币种[\s\S]*成本加成率[\s\S]*计入运费[\s\S]*汇率/);
+  assert.match(settings, /<fieldset disabled=\{readOnly\}/);
+  assert.match(settings, /onPriceVersionChange.*pricingParameters:next/);
+  assert.doesNotMatch(settings, /onRevisionChange|saveGlobalQuoteSettings/);
 });
 
 test("Header、Sticky、价格版本卡和加工费区均从当前 PriceVersion 展示制作与币种", async () => {

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import sharp from "sharp";
 import { createListImageLoader } from "../list-image-loader.ts";
+import { createQuoteAttachmentClient } from "../quote-attachment-client.ts";
 import { syntheticPNG } from "./list-image-fixture.ts";
 const png = await sharp(syntheticPNG()).jpeg().toBuffer();
 const bytes = new Blob([png], { type: "image/jpeg" });
@@ -30,4 +31,22 @@ test("unavailable/invalid type/size/hash fails closed with no retry or URL", asy
     const loader=createListImageLoader({download:async()=>{requests++;return {blob,sha256:image.sha256}},createURL:()=>{assert.fail('Invalid image cannot become URL');}});
     loader.acquire(reference,v=>values.push(v));await tick();assert.deepEqual(values,[null]);assert.equal(requests,1);loader.dispose();
   }
+});
+
+test("verified invalid PNG chunk reports a content error once without creating a Blob URL or reading the original", async () => {
+  let requests = 0;
+  const client = createQuoteAttachmentClient({ fetchImpl: async input => {
+    assert.ok(String(input).endsWith("/thumbnail"));
+    requests++;
+    return Response.json({ error: { code: "attachment_png_checksum_invalid" } }, { status: 422 });
+  }});
+  const loader = createListImageLoader({ download: client.thumbnail, createURL: () => assert.fail("unexpected image URL") });
+  const events: unknown[] = [];
+  const release = loader.acquire({ ...reference, image: { ...image, mimeType: "image/png" } },
+    (url, reason) => events.push([url, reason]));
+  try {
+    await until(() => events.length === 1);
+    assert.equal(requests, 1);
+    assert.deepEqual(events, [[null, "invalid_png"]]);
+  } finally { release(); loader.dispose(); }
 });

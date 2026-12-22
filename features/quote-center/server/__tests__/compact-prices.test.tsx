@@ -25,7 +25,9 @@ test('calculated and real confirmed values stay independent through three states
  Object.assign(s.versions[0].confirmation!,{labor:'1',garment:'0',confirmed:true});view=render(s);
  assert.match(view.confirmed,/¥0\.00/);assert.match(view.confirmed,/部分确认/);assert.match(view.confirmed,/查看价格方案/);
  Object.assign(s.versions[1].confirmation!,{labor:'2',garment:'105.25',confirmed:true});view=render(s);
- assert.match(view.confirmed,/¥0\.00 – ¥105\.25/);assert.match(view.confirmed,/全部确认/);assert.doesNotMatch(view.confirmed,/52\.625|9\.9/);
+ assert.match(view.confirmed,/¥0\.00 \/ ¥105\.25/);assert.match(view.confirmed,/全部确认/);assert.doesNotMatch(view.confirmed,/52\.625|9\.9/);
+ s.versions[1].confirmation!.garment='0';
+ assert.match(render(s).confirmed,/¥0\.00 \/ ¥0\.00/);
  assert.equal(serverListHeader(['garmentPrice']),'成衣价格');assert.equal(serverListHeader(['confirmedGarment','confirmationStatus']),'客户确认');
 });
 test('unknown linkage remains explicit, hidden price/source never leaks via a status-only cell',()=>{

@@ -80,10 +80,16 @@ export function businessValues(source: BusinessSource, keys: BusinessColumn[], v
       case "fabricCost": output = range(costs.map(c => c.metrics.fabricCost)); break;
       case "trimCost": output = range(costs.map(c => c.metrics.trimCost)); break;
       case "labor": output = currencyRanges(costs.map(c => ({ value: c.metrics.laborInput, currency: c.cost.pricingParameters.laborCurrency }))); break;
-      case "garmentPrice": output = range(costs.map(c => c.metrics.garmentSellingPrice), "CNY", true); break;
+      case "garmentPrice": output = costs.some(c=>c.cost.pricingParameters.fxOffset!==undefined)
+        ? cell(costs.map(c=>formatFinalGarmentPrice(c.metrics.garmentSellingPrice,"¥",c.cost.pricingParameters.fxOffset===undefined?1:2)).join(" / "))
+        : range(costs.map(c => c.metrics.garmentSellingPrice), "CNY", true); break;
       case "confirmedLabor": case "confirmedGarment": {
         if (versions.some(v => !v.confirmation || v.confirmation.linkage === "unknown")) { output = cell("关联未核实"); break; }
         const facts = versions.map(v => v.confirmation!);
+        if(key==="confirmedGarment" && facts.filter(f=>f.garment!==null).length>1){
+          output=cell(facts.flatMap(f=>f.garment===null?[]:["¥"+browserNumberFromExactDecimal(f.garment,"current garment").toFixed(2)]).join(" / "));
+          break;
+        }
         output = key === "confirmedLabor" ? currencyRanges(facts.map(f => ({ value: f.labor === null ? null : browserNumberFromExactDecimal(f.labor, "current labor"), currency: f.currency })))
           : range(facts.map(f => f.garment === null ? null : browserNumberFromExactDecimal(f.garment, "current garment")));
         break;

@@ -1,0 +1,7 @@
+{
+  "baseUrl": "https://example.invalid",
+  "authMode": "existing-read-session",
+  "sessionIsolationConfirmed": false,
+  "tokenEnvironmentVariable": "AINUOKE_AUDIT_READ_TOKEN",
+  "sourceFingerprint": "REPLACE_WITH_VERIFIED_ACCOUNT_FINGERPRINT"
+}

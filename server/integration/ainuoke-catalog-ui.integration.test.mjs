@@ -4,17 +4,17 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,relative,isAbsolute} from 'node:path';
-import {startCatalogFixture} from './ainuoke-catalog-fixture.ts';
+import {finishInitialBatch,startCatalogFixture} from './ainuoke-catalog-fixture.ts';
 import {waitForChromiumEndpoint} from './chromium-endpoint.mjs';
 import {randomUUID} from 'node:crypto';
-import {captureItMaterialFixture} from './it-material-fixture.ts';
-import {selectedConfig} from './selected-source-fixture.ts';
+import {reliableWorkerFixture,selectedConfig} from './selected-source-fixture.ts';
 import {requestContractSync} from '../ainuoke-source/sync-queue.ts';
 import {runSyncTick} from '../ainuoke-source/sync-worker.ts';
 
 test('built catalogue pages, actor-scoped recovery and single-order refresh in Chromium',{timeout:180000},async t=>{
  const x=await startCatalogFixture(),temp=await mkdtemp(join(tmpdir(),'zhixu-catalog-ui-'));let browser,ws,session,id=0;const pending=new Map(),errors=[];
  try{
+  await finishInitialBatch(x);
   await x.pool.query("UPDATE ainuoke_catalog_entries SET contract_date=CASE WHEN source_id='3' THEN '2023-10-01' ELSE contract_date END,delivery_date=CASE WHEN source_id='3' THEN '2024-01-01' WHEN source_id='2' THEN NULL ELSE delivery_date END");
   const profile=join(temp,'profile');browser=spawn(process.env.CHROME_PATH??(process.platform==='win32'?'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe':'google-chrome'),['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
   const [port,path]=await waitForChromiumEndpoint(profile);ws=new WebSocket('ws://127.0.0.1:'+port+path);await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true});});
@@ -39,7 +39,12 @@ test('built catalogue pages, actor-scoped recovery and single-order refresh in C
   });
   await t.test('IT details show one purchase and matched units on desktop and mobile without header sums',async()=>{
    await requestContractSync(x.pool,x.actor,{sourceKey:x.sourceKey,sourceId:'1',requestId:randomUUID()});
-   await runSyncTick(x.pool,x.actor,{...selectedConfig,materialReport:'6087051'},{automatic:false,collect:async()=>captureItMaterialFixture()});
+   const it = await runSyncTick(x.pool,x.actor,{...selectedConfig,materialReport:'6087051'},{automatic:false,collect:async(_config,request)=>{
+    assert.deepEqual(request,{mode:'catalog-contracts',contracts:['SYN-SALES-1']});
+    return reliableWorkerFixture('catalog-contracts','from test_it_material import mutate_it; mutate_it(report,page,payload)',request.contracts,3,'6087051');
+   }});
+   assert.equal(it.status,'processed');
+   assert.deepEqual(it.jobs.map(job=>job.status),['complete']);
    await click('查看来源资料',"[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('SYN-SALES-1'))");
    await has('合成面料');
    const directory=resolve('outputs/it-material-20261106');await mkdir(directory,{recursive:true});

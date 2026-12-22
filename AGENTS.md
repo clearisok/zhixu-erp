@@ -113,7 +113,7 @@ npm run build
 除非用户明确要求，否则：
 
 1. 不直接在 `main` 上实施大型业务任务。
-2. 每个任务从最新 `origin/main` 建立独立任务分支：
+2. 每个任务从最新 `origin/main` 建立独立任务分支。用户授权连续多阶段整合时，可在同一任务分支按阶段提交，记录每阶段起止 SHA 与工作树状态。承接未合入的前序分支须核对完整提交、main 祖先关系与增量范围：
    - `feat/<task-slug>`
    - `fix/<task-slug>`
    - `chore/<task-slug>`
@@ -157,5 +157,5 @@ npm run build
 4. 起始 fetch 失败仅在用户/可信来源核对的完整 baseline commit 在本地、对象/工作树可验证时继续，注明本次未刷新远端；缺对象仍 BLOCKED，不能退用旧分支猜基线。
 5. authentication/permission denied、rejected/non-fast-forward、分歧、冲突、证书信任/身份异常、未知 dirty 停止相关执行并保护现场。不 force/reset/clean/自动 rebase，不关闭证书验证。不因网络故障覆盖业务工作树，不使用 GitHub 文件 API 伪造原始 commit 的交付。
 6. 不输出 token/Authorization/Cookie/代理密码/credential helper 内容，不读取 gh auth token / git credential fill，不上传 raw trace；网络原因区分 confirmed/suspected/unresolved。共享 common-dir/全局代理/SSH/TLS 配置不得擅改；仅有界进程级对照，持久修改需证据与另行确认。
-7. 首选 `scripts/git-delivery.ps1`：指定 Worktree、任务 Branch、ExpectedHead 完整SHA；默认Dry Run，实际推送须显式 `-Execute`。校验仓库/分支/dirty/远端祖先关系，远端已精确相同不重推；正常push至多一次，无论退出码如何都独立核实远端。DELIVERED_VERIFIED才是送达；LOCAL_PASS_REMOTE_UNVERIFIED不是工程失败或交付PASS。正常PowerShell备用路径运行工具给出的**一条**安全恢复命令，不要求用户拼装多条Git命令。不自动执行恢复命令或更换认证方式。脱敏对照用 `scripts/git-delivery-diagnose.ps1`，只读且不push。工具要求PowerShell7.2+/Node22.13+/Git，gh提供独立API核验；缺运行时STOP，不擅自安装或更改共享环境。
+7. 统一使用 `scripts/git-delivery.mjs` 的校验和送达判定。macOS/Linux 直接用 Node 22.13+ 和 Git，指定 `--worktree`、`--branch`、`--expected-head` 完整 SHA。Windows 保留 PowerShell 7.2+ 包装器 `scripts/git-delivery.ps1`。默认 Dry Run，实际推送显式指定 `--execute` 或 `-Execute`。校验仓库、分支、dirty 和远端祖先关系。已送达不重推，正常 push 至多一次，无论退出码如何都独立核实远端。优先使用已有 gh 核实，缺 gh 时用独立的 Git 只读查询。无法核实则保留本地检查点。只有 DELIVERED_VERIFIED 算送达。故障时提供工具生成的一条对应平台恢复命令，不自动执行恢复命令、更换认证、安装依赖或修改共享环境。只读对照用 `--diagnose` 或原 PowerShell 诊断包装器。缺当前平台所需运行时停止相关交付步骤。
 8. 本协议适用于所有Codex执行者（默认一个主Codex，可选分工），不得各自发明恢复方式。工具使用/限制及历史诊断见 `docs/tasks/active/git-delivery-resilience.md`；分类及临时Git/裸仓库回归见 `scripts/__tests__/git-delivery-state.test.mjs` 和 `scripts/__tests__/git-delivery.test.mjs`。普通用户PowerShell对照未完成时，执行环境差异与根因仍明确标为未验证。

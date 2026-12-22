@@ -33,7 +33,7 @@ import { quoteSnapshotFromBrowser } from "../quotes/model.ts";
 import { runD099ListAcceptance } from "./d099-list-acceptance.mjs";
 import { runD099ImageMemory } from "./d099-image-memory.mjs";
 import { runDirectCreation } from "./direct-creation-ui.mjs";
-import { runSecondAcceptance } from "./pr91-second-acceptance-ui.mjs";
+import { checkListWidths, runSecondAcceptance } from "./pr91-second-acceptance-ui.mjs";
 import { runAttachmentUploadAcceptance } from "./attachment-upload-acceptance.mjs";
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -435,6 +435,67 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       await cleanInterception();
       assert.equal(await evaluate('1+1'),2);assert.equal(failureStatus,0);assert.equal(heldTermsRequest,null);assert.equal(acceptDialogs,true);
     });
+    async function checkCurrencyDrift(t) {
+      await check(t,"actual linked saved currency drift requires human review, no conversion or historical snapshot overwrite",async()=>{
+        const linked=await prepareLinkedQuote();await click("查看 / 更新共享条款");await hasText("客户确认工价");await labelInput("客户确认工价","8.125");await labelInput("客户确认成衣价格","39");await click("保存确认");await hasText("工价 8.125");
+        const changed=await linked.read();changed.quote.revisions[0].priceVersions[0].pricingParameters.laborCurrency="USD";changed.quote.revisions[0].priceVersions[0].pricingParameters.usdCnyRate="6.75";
+        const rejected=await evaluate(`fetch('/api/v1/quotes/${linked.id}',{method:'PUT',headers:{'Content-Type':'application/json','X-Zhixu-Request':'1'},body:JSON.stringify(${JSON.stringify({quote:changed.quote,expectedVersion:changed.version})})}).then(async r=>[r.status,(await r.json()).error?.code])`);
+        assert.deepEqual(rejected,[409,'confirmed_labor_currency_requires_revision']);
+        assert.equal((await linked.read()).version,changed.version);
+        // Synthetic legacy state only. Current saves must never create this mismatch.
+        const legacy=await pool.query(`UPDATE quote_center_cost_snapshots
+          SET pricing_metadata=jsonb_set(pricing_metadata,'{laborCurrency}','"USD"'),usd_cny_rate=6.75
+          WHERE quote_id=$1 AND revision_id=$2 AND price_version_id=$3 AND pricing_metadata->>'laborCurrency'='CNY'`,
+          [linked.id,linked.revisionId,linked.priceVersionId]);
+        assert.equal(legacy.rowCount,1);
+        await navigate(`/quote-center/detail?id=${linked.id}`);await hasText("Server 共享条款已确认");const baseline=await linked.read();
+        await click("查看 / 更新共享条款");await hasText("原共享币种 CNY；已保存 PV 币种 USD");await labelInput("客户确认工价","2.375");const count=requests.filter(r=>r.method==="PATCH"&&r.path===linked.path).length;
+        await click("保存确认");await hasText("请明确核对已保存来源币种");assert.equal(requests.filter(r=>r.method==="PATCH"&&r.path===linked.path).length,count);
+        await evaluate("[...document.querySelectorAll('[role=dialog] input')].find(n=>n.type==='checkbox').click()");await click("保存确认");await until(async()=>(await linked.terms()).current.version===3,"currency-reviewed linked commit");
+        const terms=await linked.terms();assert.equal(terms.current.labor.value.currency,"USD");assert.equal(terms.current.labor.value.price,"2.375");assert.deepEqual(await linked.read(),baseline);await isolated();
+      });
+    }
+    async function checkDefaultColumns(t) {
+      const groupedColumns = ['styleImage','styleIdentity','brand','type','quantity','fabricCost','garmentPrice','confirmedGarment','revision','date','estimate','target','action'];
+      await check(t,"original default grouping, explicit independent view, restore and touch records", async () => {
+        await loginAs('admin'); await navigate('/quote-center'); await hasText('本页 25');
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('thead th')].map(n=>n.dataset.columnKey)"), groupedColumns);
+        assert.ok(await evaluate("document.querySelector('th[data-column-key=brand]').innerText.includes('业务员')"));
+        await command('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false},sessionId);
+        await sleep(200);
+        assert.ok(await evaluate("document.querySelector('.qc-table-wrap').scrollWidth <= document.querySelector('.qc-table-wrap').clientWidth + 1"),'Grouped desktop default fits');
+        const count = await quoteCount();
+        await action('独立字段视图');await hasText('本页 25');
+        assert.equal(await evaluate("document.querySelectorAll('thead th').length"),19);
+        await action('列表页面设置');await hasText('报价列表页面设置');await click('恢复默认布局');await click('保存设置');await hasText('本页 25');
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('thead th')].map(n=>n.dataset.columnKey)"),groupedColumns);
+        await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true},sessionId);
+        await command('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1},sessionId);
+        await command('Emulation.setEmulatedMedia',{features:[{name:'pointer',value:'coarse'},{name:'hover',value:'none'}]},sessionId);
+        await sleep(200);
+        assert.equal(await evaluate("matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches"),true);
+        assert.equal(await evaluate("document.querySelector('.qc-app-shell').dataset.responsiveMode"),'mobile');
+        assert.ok(await evaluate("[...document.querySelectorAll('.qc-responsive-record-list button')].some(n=>n.getClientRects().length && n.textContent.includes('打开报价'))"));
+        assert.equal(await quoteCount(),count);await isolated();
+        await command('Emulation.setTouchEmulationEnabled',{enabled:false},sessionId);
+        await command('Emulation.setEmulatedMedia',{features:[]},sessionId);
+        await command('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false},sessionId);
+        // Leave no artificial saved preference before the existing account-isolation scenario.
+        await action('列表页面设置');await hasText('报价列表页面设置');await click('恢复默认布局');await click('保存设置');
+      });
+    }
+    if (process.env.ZHIXU_QUOTE_WORKSPACE_ACCEPTANCE === '1') {
+      await navigate('/quote-center'); await hasText('忘记密码？请联系系统管理员');
+      await input('input[name=username]','synthetic-ui-admin'); await input('input[name=password]','disposable-ui-password');
+      await click('登录织序'); await hasText('暂无 Server 报价');
+      await evaluate(`(async()=>{for(let i=0;i<26;i++){const r=await fetch('/api/v1/quotes',{method:'POST',headers:{'Content-Type':'application/json','X-Zhixu-Request':'1'},body:'{}'});if(!r.ok)throw Error('Synthetic fixture failed')}})()`);
+      await t.test('confirmed currency protection and historical drift', checkCurrencyDrift);
+      await t.test('default list and touch layout', checkDefaultColumns);
+      const viewport=width=>command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:width===1536?1.25:1,mobile:false},sessionId);
+      await loginAs('admin');
+      await checkListWidths({check:(name,run)=>check(t,name,run),viewport,navigate,hasText,action,click,sleep,evaluate,metrics:[],capture:async()=>{},command,sessionId,labelInput,isolated});
+      return;
+    }
     let quoteId, code, processingQuoteId;
     const record = async () => evaluate(`fetch('/api/v1/quotes/'+${JSON.stringify(quoteId)}).then(r=>r.json()).then(body=>body.quote)`);
     const save = async (version) => { await click("保存草稿"); await until(async () => (await record()).version === version, `saved v${version}`); await hasText(`Server 报价 · v${version}`); };
@@ -491,7 +552,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       await click("＋ 增加行");
       await input('#quote-section-other-costs input[aria-label$="-名称"]', "Synthetic other cost");
       await input('#quote-section-other-costs input[aria-label$="-单价"]', "0");
-      await click("报价设置"); await hasText("请先新增制作方案");
+      await action("报价设置"); await hasText("请先新增制作方案");
       assert.equal(await evaluate("document.querySelectorAll('.qc-pricing-settings-modal [role=radio]').length"), 0);
       await click("完成");
       await save(2);
@@ -548,7 +609,8 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
 
     await check(t,"unsafe numeric draft rejected; 409 retains unsaved draft without retry/fallback", async () => {
       await labelInput("原始工价", "9007199254740993"); await hasText("数值无法安全精确读写");
-      await click("保存草稿"); await sleep(200); assert.equal((await record()).version, 4);
+      assert.ok(await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='请检查输入'&&b.disabled)"));
+      await sleep(200); assert.equal((await record()).version, 4);
       await labelInput("原始工价", "0");
       await labelInput("款式名称", "UNSAVED-CONFLICT-DRAFT");
       const concurrent = await record(); concurrent.quote.revisions[0].baseInfo.note = "Synthetic concurrent write";
@@ -704,7 +766,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       await until(async()=> (await read()).quote.revisions[0].priceVersions.length===1,"PV delete");
       await action("编辑价格版本"); await click("删除价格版本"); await hasText("不能删除最后一个"); await click("取消");
       const source = await read();
-      await click("查看报价历史"); await click("更新"); await click("是");
+      await click("查看报价历史"); await click("更新"); await click("复制后更新");
       await evaluate("[...document.querySelectorAll('label.qc-form-item')].find(n=>n.querySelector('span')?.textContent==='更新原因 *').querySelector('button').click()");
       await click("其他"); await click("确认创建新报价版本");
       await until(async()=> (await read()).quote.revisions.length===2,"Revision V2");
@@ -722,7 +784,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       await labelInput("原始工价", "55"); await click("保存草稿"); await until(async()=> (await read()).quote.revisions[1].priceVersions[0].labor.value==="55","V2 independent edit");
       await click("查看报价历史");
       await evaluate("[...document.querySelectorAll('.qc-revision-pill')].find(n=>n.querySelector('.qc-revision-label')?.textContent==='V1').click()");
-      await click("更新"); await click("是");
+      await click("更新"); await click("复制后更新");
       await evaluate("[...document.querySelectorAll('label.qc-form-item')].find(n=>n.querySelector('span')?.textContent==='更新原因 *').querySelector('button').click()");
       await click("其他"); await click("确认创建新报价版本");
       await until(async()=> (await read()).quote.revisions.length===3,"selected historical branch");
@@ -808,7 +870,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
     });
     });
     const costTab = async () => { await evaluate("document.querySelector('.qc-estimate-pill').click()"); await hasText("估算成本"); };
-    const prepareEstimateQuote = async (type = "distribution") => {
+    async function prepareEstimateQuote(type = "distribution") {
       await navigate("/quote-center/new"); await prepareCreation(type); await click("＋ 新建报价");
       await until(async()=>await evaluate("location.pathname==='/quote-center/detail' && Boolean(new URLSearchParams(location.search).get('id'))"),"new Quote detail ready");await hasText("Server 报价 · v");
       const id = await evaluate("new URLSearchParams(location.search).get('id')");
@@ -867,7 +929,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       assert.notEqual(restored.quote.activeEstimateCost.fabrics[0].id,first.fabrics[0].id);await hasText("当前估算");
       await click("关闭");
       for(let revisionNumber=2;revisionNumber<=3;revisionNumber++){
-        await click("查看报价历史");await click("更新");await click("是");
+        await click("查看报价历史");await click("更新");await click("复制后更新");
         await evaluate("[...document.querySelectorAll('label.qc-form-item')].find(n=>n.querySelector('span')?.textContent==='更新原因 *').querySelector('button').click()");await click("其他");await click("确认创建新报价版本");await until(async()=> (await read()).quote.revisions.length===revisionNumber,"new default Revision");
         await click("查看报价历史");await costTab();await hasText("当前估算成本已过期");
         if(revisionNumber===2){await click("忽略本次提醒");await until(async()=> (await read()).quote.activeEstimateCost.ignoredForRevisionId===(await read()).quote.defaultRevisionId,"scoped ignore");assert.equal(await evaluate("document.body.innerText.includes('当前估算成本已过期')"),false);await click("关闭");}
@@ -1002,7 +1064,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       await loginAs("editor");await navigate(`/quote-center/detail?id=${permissionQuote}`);await hasText("Server 报价 · v");
       await labelInput("款式名称","Quote-only permission edit");await click("保存草稿");await hasText("报价已保存到 Server");
       await assertNoEstimate();
-      await click("查看报价历史");await click("更新");await click("是");
+      await click("查看报价历史");await click("更新");await click("复制后更新");
       await evaluate("[...document.querySelectorAll('label.qc-form-item')].find(n=>n.querySelector('span')?.textContent==='更新原因 *').querySelector('button').click()");await click("其他");await click("确认创建新报价版本");await hasText("版本操作已保存到 Server");
       await assertNoEstimate();
       await loginAs("admin");
@@ -1019,7 +1081,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
     });
     await loginAs("admin");
     });
-    const prepareLinkedQuote = async (type="distribution", currency="CNY", allVersions=false) => {
+    async function prepareLinkedQuote(type="distribution", currency="CNY", allVersions=false) {
       const prepared=await prepareEstimateQuote(type), initial=await prepared.read(), r=initial.quote.revisions[0], p=r.priceVersions[0];
       if(currency!==p.pricingParameters.laborCurrency){p.pricingParameters.laborCurrency=currency;p.pricingParameters.usdCnyRate="6.75";
         await evaluate(`fetch('/api/v1/quotes/${prepared.id}',{method:'PUT',headers:{'Content-Type':'application/json','X-Zhixu-Request':'1'},body:JSON.stringify(${JSON.stringify({quote:initial.quote,expectedVersion:initial.version})})}).then(r=>{if(!r.ok)throw new Error('linked fixture failed')})`);
@@ -1148,22 +1210,13 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
         const paused=heldTermsRequest;await command("Fetch.continueRequest",{requestId:paused.requestId},sessionId);await until(()=>completedRequests.has(paused.networkId),"late first-PV lookup completed");await hasText("工价 22");
       } finally { await command("Fetch.disable",{},sessionId);holdTermsPath=null;heldTermsRequest=null; }
       assert.ok(!(await evaluate("document.querySelector('#quote-section-confirmation').innerText")).includes("工价 11"));
-      await click("查看 / 更新共享条款");await hasText("客户确认工价");assert.equal(await evaluate("[...document.querySelectorAll('[role=dialog] input')].find(n=>n.inputMode==='decimal')?.value"),"22");await click("取消");
+      await click("查看 / 更新共享条款");await hasText("客户确认工价");assert.equal(await evaluate("[...document.querySelectorAll('[role=dialog] .qc-form-item')].find(n=>n.innerText.includes('客户确认工价'))?.querySelector('input')?.value"),"22");await click("取消");
       assert.deepEqual(await linked.read(),initial);assert.deepEqual(await evaluate("unhandledRejections"),[]);await isolated();
     });
-    await check(t,"actual linked saved currency drift requires human review, no conversion or historical snapshot overwrite",async()=>{
-      const linked=await prepareLinkedQuote();await click("查看 / 更新共享条款");await hasText("客户确认工价");await labelInput("客户确认工价","8.125");await labelInput("客户确认成衣价格","39");await click("保存确认");await hasText("工价 8.125");
-      const changed=await linked.read();changed.quote.revisions[0].priceVersions[0].pricingParameters.laborCurrency="USD";changed.quote.revisions[0].priceVersions[0].pricingParameters.usdCnyRate="6.75";
-      await evaluate(`fetch('/api/v1/quotes/${linked.id}',{method:'PUT',headers:{'Content-Type':'application/json','X-Zhixu-Request':'1'},body:JSON.stringify(${JSON.stringify({quote:changed.quote,expectedVersion:changed.version})})}).then(r=>{if(!r.ok)throw new Error('saved currency change failed')})`);
-      await navigate(`/quote-center/detail?id=${linked.id}`);await hasText("Server 共享条款已确认");const baseline=await linked.read();
-      await click("查看 / 更新共享条款");await hasText("原共享币种 CNY；已保存 PV 币种 USD");await labelInput("客户确认工价","2.375");const count=requests.filter(r=>r.method==="PATCH"&&r.path===linked.path).length;
-      await click("保存确认");await hasText("请明确核对已保存来源币种");assert.equal(requests.filter(r=>r.method==="PATCH"&&r.path===linked.path).length,count);
-      await evaluate("[...document.querySelectorAll('[role=dialog] input')].find(n=>n.type==='checkbox').click()");await click("保存确认");await until(async()=>(await linked.terms()).current.version===3,"currency-reviewed linked commit");
-      const terms=await linked.terms();assert.equal(terms.current.labor.value.currency,"USD");assert.equal(terms.current.labor.value.price,"2.375");assert.deepEqual(await linked.read(),baseline);await isolated();
-    });
+    await checkCurrencyDrift(t);
     await check(t,"actual linked customer XLSX and audit show shared current without replacing system cost",async()=>{
       const linked=await prepareLinkedQuote();await click("查看 / 更新共享条款");await hasText("客户确认工价");await labelInput("客户确认工价","1.23456789");await labelInput("客户确认成衣价格","88.25");await click("保存确认");await hasText("Server 共享条款已确认");const before=await linked.read();
-      await openCustomerExport();await click("导出 Excel");await hasText("已生成并提供下载");
+      await openCustomerExport();await downloadCustomerWorkbook();
       const file=await evaluate("(async()=>{const f=generatedDownloads.at(-1);return {name:f.name,bytes:Array.from(new Uint8Array(await f.blob.arrayBuffer()))}})()");
       const bytes=Buffer.from(file.bytes),wb=new ExcelJS.Workbook();await wb.xlsx.load(bytes);const template=new ExcelJS.Workbook();await template.xlsx.load(readFileSync(resolve('templates/quote-export-template-v1.xlsx')));const layout=parseQuoteExportTemplateLayout(template.worksheets[0]),point=layout.summary.customerConfirmedPrice;
       assert.equal(wb.worksheets[0].getCell(point.row,point.column).value,88.25);assert.equal(wb.worksheets[1].getCell(point.row,point.column).value,null);assert.ok(!JSON.stringify(wb.worksheets.map(s=>s.getSheetValues())).includes("1.23456789"),"Shared labor is not substituted for the system cost");
@@ -1181,11 +1234,16 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       assert.deepEqual(await linked.read(),saved);assert.deepEqual((await linked.terms()).current,linked.initialTerms.current);assert.deepEqual(await evaluate("unhandledRejections"),[]);await isolated();
     });
     });
+    async function downloadCustomerWorkbook(){
+      const before=await evaluate('generatedDownloads.length');
+      await click('导出 Excel');
+      await until(async()=>await evaluate('generatedDownloads.length')===before+1,'one customer workbook downloaded');
+    }
     async function openCustomerExport(){
       await action('导出报价');
-      await until(async()=>{const value=await text();return value.includes('发现未确认的价格版本差异')||value.includes('内置正式模板');},'saved export scope ready');
+      await until(async()=>{const value=await text();return value.includes('发现未确认的价格版本差异')||value.includes('经销报价可选信息');},'saved export scope ready');
       if((await text()).includes('发现未确认的价格版本差异'))await click('仍然导出');
-      await hasText('内置正式模板');
+      await hasText('经销报价可选信息');
     }
     const ensureTwoFullPages=async()=>{
       // Explicit disposable fixture preparation, not application Seed. Earlier
@@ -1210,7 +1268,9 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
         await navigate(`/quote-center/detail?id=${id}`);await hasText('Server 报价 · v');
       }
       const before=await read();
-      await openCustomerExport();await click("导出 Excel");await hasText("已生成并提供下载");
+      await openCustomerExport();
+      if(type==="distribution")await evaluate("[...document.querySelectorAll('.qc-quote-export-modal label')].find(n=>n.textContent.includes('面辅料单价')).querySelector('input').click()");
+      await downloadCustomerWorkbook();
       const file=await evaluate("(async()=>{const f=generatedDownloads.at(-1);return {name:f.name,bytes:Array.from(new Uint8Array(await f.blob.arrayBuffer()))}})()");
       const bytes=Buffer.from(file.bytes);assert.ok(bytes.length>1000);assert.match(file.name,/\.xlsx$/);
       const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(bytes);
@@ -1235,7 +1295,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       await navigate(`/quote-center/detail?id=${quoteId}`);await hasText('Server 报价 · v');const before=await record();
       const history=before.quote.revisions.find(r=>r.revisionLabel==='V1');assert.equal(history.readOnly,true);assert.ok(history.styleImageAttachmentId);
       await click('查看报价历史');await evaluate("[...document.querySelectorAll('.qc-revision-pill')].find(n=>n.querySelector('.qc-revision-label')?.textContent==='V1').click()");await click('查看');await hasText('历史只读');
-      await action('导出报价');await hasText('内置正式模板');await evaluate("document.querySelector('input[name=quote-export-scope][value=current]').click()");await click('导出 Excel');await hasText('已生成并提供下载');
+      await action('导出报价');await hasText('经销报价可选信息');await evaluate("document.querySelectorAll('.qc-quote-export-modal fieldset input:checked').forEach((n,i)=>{if(i>0)n.click()})");await downloadCustomerWorkbook();
       const file=await evaluate("(async()=>{const f=generatedDownloads.at(-1);return {name:f.name,bytes:Array.from(new Uint8Array(await f.blob.arrayBuffer()))}})()");
       const bytes=Buffer.from(file.bytes),wb=new ExcelJS.Workbook();await wb.xlsx.load(bytes);assert.equal(wb.worksheets.length,1);assert.equal(wb.worksheets[0].getImages().length,1);assert.ok(JSON.stringify(wb.worksheets[0].getSheetValues()).includes(history.baseInfo.styleName));
       assert.ok(file.name.includes('V1'));assert.deepEqual(await record(),before);await isolated();t.diagnostic(`Historical customer XLSX: ${bytes.length} bytes SHA-256 ${createHash('sha256').update(bytes).digest('hex')} image/source parsed`);
@@ -1244,7 +1304,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       await loginAs('viewer');
       try{
         await navigate(`/quote-center/detail?id=${permissionQuote}`);await hasText('Server 报价 · v');await action('导出报价');
-        if((await text()).includes('发现未确认的价格版本差异'))await click('仍然导出');await hasText('内置正式模板');await click('导出 Excel');await hasText('已生成并提供下载');
+        if((await text()).includes('发现未确认的价格版本差异'))await click('仍然导出');await hasText('经销报价可选信息');await downloadCustomerWorkbook();
         const raw=await evaluate("(async()=>Array.from(new Uint8Array(await generatedDownloads.at(-1).blob.arrayBuffer())))()"),wb=new ExcelJS.Workbook();await wb.xlsx.load(Buffer.from(raw));
         assert.doesNotMatch(JSON.stringify(wb.worksheets.map(s=>s.getSheetValues())),/PRIVATE-ESTIMATE-UI-PROBE|activeEstimateCost|estimateCostHistory/);await assertNoEstimate();
       }finally{await loginAs('admin');}
@@ -1280,7 +1340,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
       await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='查看详情').click()");await hasText('操作详情');await hasText('本次操作记录已完整读取');assert.ok((await text()).includes('after-'));await evaluate("document.querySelector('button[aria-label=\"关闭操作详情\"]').click()");
       await click('下一页');await hasText('本页 25 条');await click('刷新记录');await hasText('本页 25 条');
       assert.doesNotMatch((await evaluate('logResponses')).join(''),/PRIVATE-ESTIMATE-UI-PROBE|estimateHistoryCount|estimate\.generate|estimate\.regenerate/);await isolated();await click('关闭');
-      await navigate('/system-settings/operation-logs');await hasText('查看团队操作与修改前后的记录');await hasText('本页 25 条');await click('下一页');await hasText('本页 25 条');await isolated();
+      await navigate('/system-settings/operation-logs');await hasText('日志关键词');await hasText('本页 25 条');await click('下一页');await hasText('本页 25 条');await isolated();
       await input('input[aria-label="日志关键词"]','Synthetic no matching module');await click('查询');await hasText('暂无匹配的操作记录');await hasText('本页 0 条 / 共 0 条');await input('input[aria-label="日志关键词"]','');await click('查询');await hasText('本页 25 条');
       failureStatus=503;await command('Fetch.enable',{patterns:[{urlPattern:'*/api/v1/operation-logs*',requestStage:'Request'}]},sessionId);
       try{await click('刷新记录');await hasText('操作记录读取失败');await hasText('记录暂时无法读取');}finally{await command('Fetch.disable',{},sessionId);failureStatus=0;}
@@ -1302,31 +1362,7 @@ test("Fresh Server Quote: actual Chromium list/new/detail/masters and save/attac
     };
     await phase("List preferences and internal summary",async t=>{
     await loginAs('admin');await ensureTwoFullPages();
-    await check(t,"original default grouping, explicit independent view, restore and touch records", async () => {
-      await loginAs('admin'); await navigate('/quote-center'); await hasText('本页 25');
-      assert.deepEqual(await evaluate("[...document.querySelectorAll('thead th')].map(n=>n.dataset.columnKey)"), ['styleImage','styleIdentity','brand','type','quantity','fabricCost','garmentPrice','revision','date','action']);
-      assert.ok(await evaluate("document.querySelector('th[data-column-key=brand]').innerText.includes('业务员')"));
-      await command('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false},sessionId);
-      assert.ok(await evaluate("document.querySelector('.qc-table-wrap').scrollWidth <= document.querySelector('.qc-table-wrap').clientWidth + 1"),'Grouped desktop default fits');
-      const count = await quoteCount();
-      await action('独立字段视图');await hasText('本页 25');
-      assert.equal(await evaluate("document.querySelectorAll('thead th').length"),16);
-      await action('列表页面设置');await hasText('报价列表页面设置');await click('恢复默认布局');await click('保存设置');await hasText('本页 25');
-      assert.equal(await evaluate("document.querySelectorAll('thead th').length"),10);
-      await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true},sessionId);
-      await command('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1},sessionId);
-      await command('Emulation.setEmulatedMedia',{features:[{name:'pointer',value:'coarse'},{name:'hover',value:'none'}]},sessionId);
-      await sleep(200);
-      assert.equal(await evaluate("matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches"),true);
-      assert.equal(await evaluate("document.querySelector('.qc-app-shell').dataset.responsiveMode"),'mobile');
-      assert.ok(await evaluate("[...document.querySelectorAll('.qc-responsive-record-list button')].some(n=>n.getClientRects().length && n.textContent.includes('打开报价'))"));
-      assert.equal(await quoteCount(),count);await isolated();
-      await command('Emulation.setTouchEmulationEnabled',{enabled:false},sessionId);
-      await command('Emulation.setEmulatedMedia',{features:[]},sessionId);
-      await command('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false},sessionId);
-      // Leave no artificial saved preference before the existing account-isolation scenario.
-      await action('列表页面设置');await hasText('报价列表页面设置');await click('恢复默认布局');await click('保存设置');
-    });
+    await checkDefaultColumns(t);
     await check(t,"actual trusted-user columns/order/width restore, account separation and permission re-filter", async()=>{
       await loginAs('admin'); await navigate('/quote-center'); await hasText('本页 25');
       await action('列表页面设置'); await hasText('报价列表页面设置');

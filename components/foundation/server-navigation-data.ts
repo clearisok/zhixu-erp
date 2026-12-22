@@ -14,7 +14,7 @@ export function startServerNavigationReads(target: string, userId: string, permi
   try {
   const can = (permission: PermissionKey) => permissions.includes(permission);
   const reads: Array<Promise<unknown>> = [];
-  navigationReadCache.clear();
+  navigationReadCache.beginNavigation();
   if (target === "/quote-center" && can("quote.view")) {
     const preferences = loadServerListPreferences(window.localStorage, userId, permissions);
     const columns = preferences.columnOrder.filter(k => preferences.visibleColumns.includes(k));

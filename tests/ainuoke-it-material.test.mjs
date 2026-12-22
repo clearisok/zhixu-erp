@@ -111,3 +111,57 @@ test('self-purchase demand without a purchase remains; unknown supply is not sel
  assert.equal(view.summary.fabric.demands+view.summary.trim.demands,1);
  assert.ok(view.rows.every(row=>row.purchases.length===0&&row.purchaseShortfall===null));
 });
+
+// Reconstructed shapes from the 2026-11-07 and 2026-11-12 field checks.
+// All identifiers and links here are synthetic. No historical raw file is required.
+test('historical demand counts: repeated movements do not multiply needs or offset factory supply', () => {
+  for (const [count, self, expanded] of [[38,30,38],[15,10,17]]) {
+    const rows = Array.from({length:count}, (_,i)=>({
+      id:1000+i, ExpContractNo:order.salesContractNo, insideorderno:order.insideOrderNo,
+      styleno:order.styleNo, lx:'面料', SupplyType:i<self?'自购':'厂供',
+      GoodsNo:'SYN-'+i,CnName:'合成主布',CnColor:'蓝',StyleColor:'蓝',StyleNum:100,TotalNum:100,
+    }));
+    for (let i=count; i<expanded; i++) rows.push({...rows[0],rkid:i,rkmxid:500+i,rkdh:'SYN-'+i,rknum:10});
+    const view=projectMaterialProgress(order,[main(rows)]);
+    assert.equal(view.sourceStatus,'ready');
+    assert.equal(view.rows.length,count);
+    assert.equal(view.summary.fabric.demands,self);
+    assert.equal(filterProgressRows(view,'厂供','all','all').length,count-self);
+    assert.equal(view.rows.flatMap(row=>row.inbounds).length,expanded-count);
+    assert.equal(view.summary.quantitiesAggregatedAcrossDemands,false);
+  }
+});
+
+test('historical purchase units never certify demand units or a numerical purchasing gap',()=>{
+  for (const [kind,report,quantity,unit] of [
+    ['面料','6086405',1463,'千克'],['面料','6086405',1220,'千克'],
+    ['辅料','6086408',12600,'个'],['辅料','6086408',10500,'个'],
+  ]) {
+    const item={...itRows()[0],lx:kind,SupplyType:'自购',cgnum:quantity};
+    const detail={id:item.cgmxid,PurContractID:item.cgid,PurContractNo:item.cgdh,OrderNum:quantity,QtyUnit:unit};
+    const purchase=page(report,[detail],{insideOrderNo:item.insideorderno});
+    const view=projectMaterialProgress(order,[main([item]),purchase]);
+    assert.equal(view.sourceStatus,'ready');
+    const [row]=view.rows;
+    assert.equal(row.purchases[0].unit,unit);
+    assert.equal(row.purchases[0].quantity,quantity);
+    assert.equal(row.unit,null);
+    assert.equal(row.purchaseShortfall,null);
+    assert.equal(row.purchaseExcess,null);
+    assert.equal(row.status,null);
+  }
+});
+
+test('historical inbound and excess warehouse pairs retain separate quantities',()=>{
+  for(const [inbound,extra] of [[22,3],[340,29],[14063,37]]){
+    const view=projectMaterialProgress(order,[main([{...itRows()[0],SupplyType:'自购',rknum:inbound,num_dyc:extra}])]);
+    assert.equal(view.sourceStatus,'ready');
+    const [row]=view.rows;
+    const [receipt]=row.inbounds;
+    assert.equal(receipt.quantity,inbound);
+    assert.equal(receipt.excessWarehouse.quantity,extra);
+    assert.equal(receipt.excessWarehouse.includedInInbound,false);
+    assert.equal(receipt.excessWarehouse.unit,null);
+    assert.equal(row.status,null);
+  }
+});

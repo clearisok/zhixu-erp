@@ -1,4 +1,6 @@
 "use client";
+import {Orders,SwitchView} from "@/features/next-desk/boards";
+import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
 
 import {ServerSourceCatalog} from './server-source-catalog';
 import {ProcessingBatchDialog} from "./processing-batch-dialog";
@@ -62,6 +64,7 @@ const creationSourceLabels: Record<ServerSalesOrderCreationSource, string> = {
 
 function readError(error: unknown): string {
   if (error instanceof SalesOrderServerReadError) {
+    if (error.code === "order_list_timeout") return error.message;
     return `${error.code}（HTTP ${error.status}）`;
   }
   return "订单服务暂时不可用，请稍后重试。不会切换到 Browser 本地订单。";
@@ -94,6 +97,7 @@ function OrderCenterFrame({
 
 export function ServerOrderCenterPage() {
   const router = useRouter();
+  const [board,setBoard]=useState(nextDeskEnabled);
   const [catalogOpen,setCatalogOpen]=useState(false);
   const serverSession = useServerSession();
   const [items, setItems] = useState<OrderCenterServerListViewModel[]>([]);
@@ -103,6 +107,7 @@ export function ServerOrderCenterPage() {
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const activeRead = useRef<AbortController | null>(null);
   const loadEpoch = useRef(0);
   const [loadedScope,setLoadedScope] = useState('');
   const scopeKey=JSON.stringify([query,serverSession.user?.id,serverSession.permissions]);
@@ -125,12 +130,15 @@ export function ServerOrderCenterPage() {
   const loadList = useCallback(async () => {
     if (serverSession.status !== "authenticated" || !serverSession.hasPermission("order.view")) return;
     const epoch=++loadEpoch.current;
+    activeRead.current?.abort();
+    const controller = new AbortController();
+    activeRead.current = controller;
     setLoading(true);
     setItems([]);
     setListError(null);
     setPermissionDenied(false);
     try {
-      const result = await loadServerOrderCenterPage(serverSalesOrderReadRepository, query);
+      const result = await loadServerOrderCenterPage(serverSalesOrderReadRepository, query, controller.signal);
       if(epoch!==loadEpoch.current)return;
       setItems(result.items);
       setPage(result.page);
@@ -142,15 +150,19 @@ export function ServerOrderCenterPage() {
         setListError(readError(error));
       }
     } finally {
-      if(epoch===loadEpoch.current){setLoadedScope(scopeKey);setLoading(false);}
+      if (epoch === loadEpoch.current) {
+        activeRead.current = null;
+        setLoadedScope(scopeKey);
+        setLoading(false);
+      }
     }
   }, [handleReadFailure, query, serverSession,scopeKey]);
 
   useEffect(() => {
     if (serverSession.status === "authenticated" && serverSession.hasPermission("order.view")) {
-      let active=true;const epochRef=loadEpoch;
+      let active=true;const epochRef=loadEpoch, readRef=activeRead;
       void Promise.resolve().then(()=>{if(active)void loadList();});
-      return()=>{active=false;epochRef.current++;};
+      return()=>{active=false;epochRef.current++;readRef.current?.abort();};
     }
   }, [loadList, serverSession]);
 
@@ -329,9 +341,14 @@ export function ServerOrderCenterPage() {
     );
   }
 
+  const pending = loading || loadedScope !== scopeKey;
+  const status = pending ? "加载中" : listError ? "加载失败" : null;
+  const range = page.total === 0 ? "0" : `${page.offset + 1}–${Math.min(page.offset + items.length, page.total)}`;
+  const pagination = status ?? `${range} / ${page.total}`;
   return (
-    <OrderCenterFrame count={loadedScope===scopeKey?`${page.total} 条${query.includeHistorical?'（含历史记录）':''}`:"—"} actions={<><Button className="oc-catalog-toggle" variant="secondary" onClick={()=>setCatalogOpen(value=>!value)}>{catalogOpen?"当前跟进":"全部合同 / 历史查阅"}</Button><ProcessingBatchDialog key={serverSession.user.id} mode="import" /></>}>
+    <OrderCenterFrame count={status ?? `${page.total} 条${query.includeHistorical?'（含历史记录）':''}`} actions={<>{!nextDeskEnabled()&&<Button className="oc-catalog-toggle" variant="secondary" onClick={()=>setCatalogOpen(value=>!value)}>{catalogOpen?"当前跟进":"全部合同 / 历史查阅"}</Button>}<ProcessingBatchDialog key={serverSession.user.id} mode="import" /></>}>
       {catalogOpen?<ServerSourceCatalog key={serverSession.user.id} canManage={serverSession.hasPermission("ainuoke.bind")} onChanged={()=>void loadList()}/>:<>
+      {nextDeskEnabled()&&<SwitchView label="履约看板" board={board} set={setBoard}><Button variant="secondary" onClick={()=>void loadList()}>刷新</Button></SwitchView>}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -378,18 +395,18 @@ export function ServerOrderCenterPage() {
               </FormItem>
             </>
           )}
-          resultSummary={page.total === 0 ? "0 条" : `${page.offset + 1}–${Math.min(page.offset + items.length, page.total)} / ${page.total}`}
+          resultSummary={!status && page.total === 0 ? "0 条" : pagination}
           mobileFilterTitle="正式订单筛选与排序"
         />
       </form>
       <Card className="oc-list-card oc-order-table oc-server-order-table">
-        <DataTable
+        {nextDeskEnabled()&&board&&loadedScope===scopeKey&&!loading&&!listError?<Orders key={scopeKey} items={items} open={openDetail} state={o=>lifecycleLabels[o.lifecycleState]} alerts={o=><OrderAlertTags alerts={o.alerts}/>}/>:<DataTable
           rows={loadedScope===scopeKey?items:[]}
           columns={columns}
           rowKey={(item) => item.id}
-          loading={loading||loadedScope!==scopeKey}
+          loading={pending}
           loadingLabel="读取 PostgreSQL 正式订单"
-          error={listError}
+          error={pending ? null : listError}
           onRetry={() => void loadList()}
           onRowActivate={openDetail}
           renderRecord={renderRecord}
@@ -397,11 +414,11 @@ export function ServerOrderCenterPage() {
           moduleKey="order-center"
           tableKey="order-center.server-order-list"
           empty={<EmptyState title="没有匹配的正式订单" description="调整搜索或筛选条件后重试。" />}
-        />
+        />}
         <div className="oc-server-pagination" aria-label="正式订单分页">
-          <Button variant="secondary" disabled={query.offset === 0 || loading} onClick={() => setQuery((current) => ({ ...current, offset: Math.max(0, current.offset - SERVER_ORDER_CENTER_PAGE_SIZE) }))}>上一页</Button>
-          <span>{page.total === 0 ? "0" : `${page.offset + 1}–${Math.min(page.offset + items.length, page.total)}`} / {page.total}</span>
-          <Button variant="secondary" disabled={!page.hasMore || loading} onClick={() => setQuery((current) => ({ ...current, offset: current.offset + SERVER_ORDER_CENTER_PAGE_SIZE }))}>下一页</Button>
+          <Button variant="secondary" disabled={query.offset === 0 || pending} onClick={() => setQuery((current) => ({ ...current, offset: Math.max(0, current.offset - SERVER_ORDER_CENTER_PAGE_SIZE) }))}>上一页</Button>
+          <span>{pagination}</span>
+          <Button variant="secondary" disabled={!page.hasMore || pending} onClick={() => setQuery((current) => ({ ...current, offset: current.offset + SERVER_ORDER_CENTER_PAGE_SIZE }))}>下一页</Button>
         </div>
       </Card>
       </>}

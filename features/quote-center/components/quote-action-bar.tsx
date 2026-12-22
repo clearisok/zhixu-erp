@@ -13,6 +13,7 @@ export type QuoteActionDescriptor = {
   label: ReactNode;
   onClick: () => void;
   permission?: PermissionKey;
+  disabled?: boolean;
   variant?: "primary" | "secondary" | "text" | "danger";
   menuVariant?: "primary" | "secondary" | "text" | "danger";
 };
@@ -35,6 +36,7 @@ function ActionButton({ action, inMenu = false, onAfterClick }: {
   const variant = inMenu ? action.menuVariant ?? (action.variant === "danger" ? "danger" : "text") : action.variant ?? "secondary";
   return <Button
     permission={action.permission}
+    disabled={action.disabled}
     variant={variant}
     onClick={() => {
       onAfterClick?.();
@@ -96,6 +98,7 @@ export function QuoteActionBar({
 
   const showNavigation = mode === "compact-navigation";
   const showPrimary = (keepPrimaryVisible || mode !== "minimal") && primaryAction;
+  const menu = mode==="full" ? actions.filter(a=>["settings","delete"].includes(a.id)) : actions;
   const hasMore = actions.length > 0;
 
   return <div
@@ -105,8 +108,8 @@ export function QuoteActionBar({
   >
     <div className="qc-quote-action-visible">
       {leadingAction && <ActionButton action={leadingAction} />}
-      {mode === "full" && actions.map((action) => <ActionButton key={action.id} action={action} />)}
-      {mode !== "full" && hasMore && <FloatingMenu className="qc-secondary-actions qc-quote-action-more" menuClassName="qc-quote-action-menu" label="更多报价操作">{actions.map((action) => <ActionButton key={action.id} action={action} inMenu />)}</FloatingMenu>}
+      {mode === "full" && actions.filter(a=>!menu.includes(a)).map((action) => <ActionButton key={action.id} action={action} />)}
+      {menu.length>0 && <FloatingMenu className="qc-secondary-actions qc-quote-action-more" menuClassName="qc-quote-action-menu" label="更多报价操作">{menu.map((action) => <ActionButton key={action.id} action={action} inMenu />)}</FloatingMenu>}
       {showPrimary && <ActionButton action={primaryAction} />}
       {showNavigation && <QuoteQuickNavigation items={quickNavigationItems} presentation="dropdown" />}
     </div>
@@ -114,7 +117,8 @@ export function QuoteActionBar({
     <div className="qc-quote-action-probes" aria-hidden="true">
       <div ref={(node) => { probeRefs.current.full = node; }} className="qc-quote-action-probe">
         {leadingAction && <ActionProbe action={leadingAction} />}
-        {actions.map((action) => <ActionProbe key={action.id} action={action} />)}
+        {actions.filter(a=>!["settings","delete"].includes(a.id)).map((action) => <ActionProbe key={action.id} action={action} />)}
+        {actions.some(a=>["settings","delete"].includes(a.id))&&<span className="qc-action-probe-summary">··· 更多</span>}
         {primaryAction && <ActionProbe action={primaryAction} />}
       </div>
       <div ref={(node) => { probeRefs.current["compact-navigation"] = node; }} className="qc-quote-action-probe">

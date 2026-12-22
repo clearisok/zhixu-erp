@@ -1,5 +1,40 @@
 # 决策日志
 
+### D208 Junto Next 独立站点
+
+- 2026-12-22 · Active，仅限 [#201 新站授权与实测](tasks/active/junto-next-20261222.md)。原站继续运行。Junto Next 使用同机独立副本，保留原有账号和角色，排除原会话。后续写入、口令和权限变化均不在站点间传播，人员变更须逐站处置。Cargo-GPS 为按合同匹配的只读快照，保持自动采集关闭。本机版继续执行 D207。
+- [运行入口](../server/local-edition/server.ts)仅显式使用独立参数和安装标记才接受[新站固定来源](../server/local-edition/junto.ts)。[服务编排](../ops/junto-next/compose.yml)限本机隧道回源，PG 使用独立 socket，无对外端口。登录令牌与原站和本机版分开。部署运行与公网连通、人工验收分别记录。
+
+### D207 本机整合版与运行环境独立
+
+- 2026-12-22 · Active，仅限 [#201 用户授权的本机整合版](tasks/active/local-edition-20261222.md)。从 Junto 正在运行的 WeaveOps 只读取一次业务快照及配对附件，独立空库向前升级。保留原业务身份、权限、历史与时效，使用本机口令、独立会话和本机附件写入。远端账号的登录材料不迁入。原部署、Browser、演示库和默认 Server 启动方式不变。
+- [独立入口](../server/local-edition/server.ts)复用现有 Server、会话、业务服务与物料只读接口。只允许回环访问，启动不执行迁移或 Seed，不运行同步任务或回写远端。本机操作不代表 Junto 已更新。Cargo-GPS 只读联查严格区分来源与手工登记，不能自动转写采购、库存、到厂、关账或成交。
+
+### D206 汇率调价只联动当前成交来源的同一报价修订版本与方案
+
+- 2026-12-21 · Active，依据 [#199 第六阶段 v1 用户批准](tasks/active/phase6-next-fx-20261221.md)。相同方案 ID 可以出现在不同修订版本，不能单独证明同一成交来源。切换默认版本不重定价，汇率调整也不替订单重新采用新报价版本。
+- [调价入口](../server/quotes/fx.ts)将调整前的来源修订版本纳入预览指纹和新事件计划。[订单匹配](../server/sales-orders/sale-adjustment-service.ts)按当前商业版本、报价、来源修订版本和选中方案核对到行，预览与提交共用并在锁下复核。未选颜色保留实际成交价，来源不明或不一致时拒绝。历史订单、旧事件及原凭证不回写。普通手工议价和独立来源改配继续沿用各自权限与命令。
+
+### D205 Next 单笔物料对账只读并列证据
+
+- 2026-12-21 · Active，仅限 [#197 获批 V2 本机范围](tasks/active/phase4-material-20261221.md)。沿用 D-187 和 D-190。单号相同可以供人比对，不能据此写入关联或合并数量。需求、流水各自证明单位，厂供和客供不抵减自购。
+- [台账读取](../server/cargo/reconciliation.ts)按物理订单切分手工分配。来源、报价及排单保留独立读取边界。[核对逻辑](../features/next-desk/reconciliation.ts)只在已采用的颜色、件数和报价版本可核实时试算。多接口无法保证同一数据库时刻，保留各自时点，订单版本不一致时拒绝对照。无新持久化、来源激活或部署。
+
+### D204 工程整合保留报价迁移身份
+
+- 2026-12-21 · Active · [第一阶段授权与验证](tasks/active/phase1-integration-20261221.md)，仅工程整合，不部署。
+- 本机 Next 账本已验证报价 0068、0069。同步分支仅有一次性验证记录，其新增 SQL 在整合版使用 [0070](../database/migrations/0070_ainuoke_capture_integrity.sql)，内容逐字保留。原两条 Git 历史独立保留。
+- [迁移程序](../server/db/migration-runner.ts) 继续按版本、文件名、校验和严格核验。发现已应用原同步 0068 的库，停止并单独设计向前兼容方案。禁止改账本、覆盖业务库或启动旧版本回退。既有 Next 本机台账范围及 #193 发布限制保持。
+
+### D203 艾诺科同步可靠性与完整性修复授权
+
+- 日期：2026-12-06；状态：Active（工程实施授权，真实发布另批）。
+- 依据：用户本聊天《WeaveOps 艾诺科同步可靠性重构与数据完整性修复》第0–7节；[Issue193](https://github.com/clearisok/zhixu-erp/issues/193)。
+- 决定：500为待实测的统一分页目标，50历史证据显式保留原代际；纯排序不等于内容变化，业务行多重性不得在缺少可靠身份时丢弃。完整性不足不发布、不覆盖上一可信指针；合同/报表故障隔离，真正来源身份/租户/越权及未知提交结果保持强保护；保留有界重试和调度，完整关联受控诊断和只读历史审计。
+- 范围：窄替代D179–D197中的硬编码50及普通合同错误过度全局化技术规则，不改变合同身份、需求/交易ID映射、单位、金额/人工字段或正常R调度；D199–D201保留策略及现有历史保护不变，当前cleanup关闭。
+- 发布边界：不访问Production、不修改Junto，不自动写真实业务库、部署或恢复Worker；没有独立会话真实证据不称500支持或样本审计已通过。历史selected_source_invalid具体原因仍未知，不推断4400历史遗漏。
+- 代码证据：共享pagination-policy.json及ainuoke-pagination.ts、Python分页模块；后续完整实现与验收以[阶段记录](tasks/active/ainuoke-reliability-20261206.md)为准，不用授权条目冒充功能完成。
+
 ### D202 Junto迁移阶段A最小适配授权（不部署）
 
 - 日期：2026-12-03；状态：Active / 阶段A。Codex转录本会话用户决定：“现在立即开始阶段A，不要重新编写迁移方案，不要重复之前已经完成的调研。”[Issue189](https://github.com/clearisok/zhixu-erp/issues/189)记录原授权边界；此前M0–M6压缩为准入/适配、隔离演练、正式切换三个阶段。
@@ -73,6 +108,34 @@
 - 证据：`features/production-scheduling/`、`features/operations-settings/`、schema v9 migration、订单/排单页面和 `tests/production-scheduling.test.mjs`。
 
 ## Active
+
+### NEXT-FLOW-20261221 · 订单范围与跨模块流转
+
+2026-12-21 · Active · 仅 WeaveOps Next 本机版。
+
+[用户决定及证据](tasks/active/next-flow-20261221.md)。六个工作区共享物理订单范围，正式成交依据独立于默认报价。试算不入账。按成交颜色带入用料须核实版本、确认供料与数量。合并自购合同使用现有本地单据，同一事务校验各行，不跨单抵减。拖动进入原重排预览和确认链。缺少成交或版本不符时不估毛利。正式关账与产值按原客户端读取，保持权限和独立币种。代码证据见 features/next-desk/{workflow,commercial,operations,capacity,timeline}.tsx、flow-model.ts 与 server/cargo/service.ts。
+
+### NEXT-FOLLOW-20261221 · 订单跟进与全局搜索
+
+2026-12-21 · Active · WeaveOps Next 本地版。
+
+[用户决定与验收](tasks/active/next-follow-20261221.md)。跟单台直接复用原物料、出运、报价、排单和权限边界。聚焦订单和实际未收明细，逾期、当日、缺预计日期先于普通缺口。排序只用于显示。按业务关联定位，不根据同名款号借用报价或款图。快捷填入数值始终可以修改，仍由操作员保存并触发服务端校验。复制只写剪贴板。导航继续使用未保存保护。代码证据见 features/next-desk/follow.tsx、finder.tsx、model.ts、editor.tsx 以及 components/foundation/app-shell.tsx。
+
+### NEXT-STUDIO-20261221 · 报价工作区与物料单据
+
+2026-12-21 · Active · 仅限本机 WeaveOps Next。
+
+[范围与验收](tasks/active/next-studio-20261221.md)。新版复用原编辑控件与方案计算，改为款式、交期、成本构成与单行编辑。物料需求行独立记录采购、入库和出库单。采购凭证未知时不推算。出库可先于发运，分配到已有出库单的批次不再扣库存。旧批次沿用仓内直发口径，未来直发只占用可用量。保留累计校正、作废记录和原服务端权限。未改变正式 ERP、Quote Center Browser 或 Cargo-GPS 数据。
+
+代码证据见 features/next-desk/quote-studio.tsx、material-ledger.tsx、server/cargo/service.ts 与 scripts/next-local/cargo.sql。
+
+### NEXT-BOARD-20261221 · 上线预览与备料提示
+
+2026-12-21，Active，仅限本地 v2。沿用 NEXT-LOCAL-20261220 的手工台账写入边界。按用户要求在订单、生产队列与排单预览中只读联查本地物料和出运，参考 Cargo-GPS 2.3 的默认提前天数和分批覆盖。计算以服务端给出的计划上线日为准，拆单仍只提示整单需求。预警不改排单、不成为保存前置条件，也不进入报价、财务或收货记录。证据见 [本地验收范围](tasks/active/next-board-20261221.md)、features/next-desk/readiness.ts、features/next-desk/timeline.tsx 和 tests/next-readiness.test.mjs。
+
+### NEXT-LOCAL-20261220 · 本地版隔离与手工跟进
+
+2026-12-20，Active，仅适用明确请求的本地 v1。由显式构建及本机启动器同时启用。款式按报价展示、订单按真实商业版本映射，报价方案数量并列显示。Cargo-GPS 物料出运跟进只写本地独立表，不进入采购来源、成衣出货、排产或关账。证据见 [本地范围](tasks/active/next-desk-20261220.md)、features/next-desk、server/cargo/service.ts、scripts/next-local/cargo.sql。旧部署与业务计算口径不变。
 
 ### LOGIN-20261106 可选保持登录五天
 

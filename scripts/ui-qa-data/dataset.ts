@@ -492,7 +492,10 @@ function distribution<T extends string>(values: T[]): Record<string, number> {
 }
 
 export function createUiQaRepositories(store: LocalDataStore): DatasetRepositories {
-  return { store, quotes: createMockQuoteRepository({ store, legacySessionStorage: null }), orders: createOrderRepository(store), scheduling: createProductionSchedulingRepository(store), closing: createClosingRepository(store), operationsSettings: createOperationsSettingsRepository(store) };
+  return { store, quotes: createMockQuoteRepository({
+    store, legacySessionStorage: null,
+    ownsDevelopmentFixture: quote => quote.id.startsWith("uiqa-quote-") && quoteOwned(quote),
+  }), orders: createOrderRepository(store), scheduling: createProductionSchedulingRepository(store), closing: createClosingRepository(store), operationsSettings: createOperationsSettingsRepository(store) };
 }
 
 export async function cleanupUiQaDataset(repositories?: DatasetRepositories): Promise<UiQaDatasetCleanupReport> {
