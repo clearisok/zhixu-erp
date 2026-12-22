@@ -1,7 +1,9 @@
-# 第十二阶段 · A、B、C 批整体验收
+# 第十三阶段 · 已在 Junto 上线试用
 
-2026-12-22 · chore/phase12-abc-prelaunch · main d8e7cd9908b7deed60f0152953153654a8833f18 · [上次接力](tasks/completed/2026-12-22-before-phase12/AI_HANDOFF.md) · [验收](tasks/active/phase12-abc-acceptance-20261222.md)
+2026-12-22 · chore/phase13-junto-next-release · 运行应用和已核实 main bcf9ae2bf93a687bf4f8dfd49ea255994eb2c076 · [上线及恢复证据](tasks/active/phase13-junto-next-release-20261222.md) · [之前的接力](tasks/completed/2026-12-22-before-phase13/AI_HANDOFF.md)
 
-**工程检查通过。** 验收 #205、#206、#207 合并版本 d8e7cd99。bb60f782 跨批操作前后 64 张业务表摘要一致，f05012b3 补充双来源、权限与原生缩放。干净构建、类型、lint、默认 1097、联合 62、业务专项 77、Junto 与迁移证据 9、本机帮助、发布回归 191 和基线均通过。摘要和复跑见[整体验收](tasks/active/phase12-abc-acceptance-20261222.md)。
+**现场。** [Next](https://next.weaveops.top/) 只更新应用，版本 bcf9ae2b，数据库未重启。e5d470cb 记录切换前备份与禁网恢复。切换后源站、公网、逐表和附件比对、隔离业务复验与回退演练通过。任务分支只更新交付记录，未将演练数据或凭据带入仓库。
 
-**边界。** 本阶段只交付测试与文档。测试提交已核对远端，最终提交与草稿 PR 见 [#203](https://github.com/clearisok/zhixu-erp/issues/203)。不合并、不部署、不恢复同步。实际岗位、实体设备、目标库最新配对备份和异机恢复另行核实。[当前状态](CURRENT_STATE.md)。
+**后续。** [当前状态](CURRENT_STATE.md) · [#203](https://github.com/clearisok/zhixu-erp/issues/203)。用户实际操作与岗位签收待确认，自动同步仍未恢复。原站与 Next 独立，禁止重跑初始化或将演练库指向现网。文档 PR、CI 和最终提交回链需求。
+
+**发布记录。** 843164bc 固定上线后文档版本。发布清单追加决定日志与审计说明的继任证据，保留旧证据。运行版本仍为 bcf9ae2b。

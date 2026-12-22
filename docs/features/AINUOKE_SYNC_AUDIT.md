@@ -1,5 +1,9 @@
 # 艾诺科同步审计台账（D194）
 
+## 2026-12-22 · Junto Next 已上线 C 批
+
+[上线核验](../tasks/active/phase13-junto-next-release-20261222.md)时 Next 仅运行应用与数据库，审计只读。历史副本保留的控制标记不代表当前采集进程，5 个旧排队任务未消费。
+
 ## 2026-12-22 · [第十一阶段 C 批](../tasks/active/phase11-search-help-sync-20261222.md) · 未部署
 
 - GET /api/v1/ainuoke-sync-audit 保留 ainuoke.view 与 audit_log.view 双权限。启用独立副本时按 order.view 附带可选 edition.weaveopsAt，再有 style_progress.read 才附带 gpsAt。没有证据的时间显示不可获取。最近成功提交沿用成功表记录的最大 write_completed_at，与筛选结果和快照时间独立。导出格式不变。

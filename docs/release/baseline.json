@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "d8e7cd9908b7deed60f0152953153654a8833f18",
+  "baselineSha": "bcf9ae2bf93a687bf4f8dfd49ea255994eb2c076",
   "verifiedAt": "2026-12-22",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -6821,6 +6821,24 @@
       "sha256": "a477906ad8512ce2165cd9c1941bd1caa2e0f894dc74193691a8ebc350a3682d",
       "supersedes": "engineering-baseline-20261202-pr178-staging-20261128-issue174-v2-storage-contract-20261125",
       "changeReason": "Document the #203 C read-only audit status, permission-scoped edition timestamps and empty pages. Preserve historical audit and storage evidence."
+    },
+    {
+      "id": "next-junto-live-decisions-20261222",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "843164bc87df2b9d7b4f0e3ced8c874dd4628713",
+      "sha256": "ac4cd95986e737055cbd775f69850856c663dff66b848491622c907bef01bbc2",
+      "supersedes": "next-search-status-decisions-20261222",
+      "changeReason": "Record the verified Junto Next deployment scope of D209 through D211. Preserve the original decisions and D208 data boundaries."
+    },
+    {
+      "id": "next-junto-live-audit-20261222",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "843164bc87df2b9d7b4f0e3ced8c874dd4628713",
+      "sha256": "f89f91cf4cf71aa5c85b8bb98e539a1cc058c19c4f19295ce4fa92c9020066cf",
+      "supersedes": "next-audit-status-20261222",
+      "changeReason": "Record the observed Junto Next audit context after rollout. Historical controls and pending jobs are retained and no worker was started."
     }
   ],
   "pages": [

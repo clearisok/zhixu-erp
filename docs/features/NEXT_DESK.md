@@ -1,3 +1,7 @@
+# Junto Next · 第十三阶段已上线
+
+2026-12-22 · [上线与核验](../tasks/active/phase13-junto-next-release-20261222.md)。Junto 的 bcf9ae2b 已包含第九至十一阶段三批改动。以下候选状态仅描述当时的开发阶段。Mac 本机版未随此次更新。
+
 # 第十一阶段候选 · 2026-12-22 · 未部署
 
 [方案 v1 C 批及验收](../tasks/active/phase11-search-help-sync-20261222.md) · [D211](../DECISION_LOG.md) · [同步记录](AINUOKE_SYNC_AUDIT.md)
