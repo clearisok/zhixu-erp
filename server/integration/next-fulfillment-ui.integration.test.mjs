@@ -56,6 +56,23 @@ test(
           evaluate(
             "performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname).filter(p=>p.startsWith('/api/v1/')).join(' ')",
           );
+        if (build.buildId === "weaveops-next-junto-v5") {
+          for (const width of [1440, 390]) {
+            await command("Emulation.setDeviceMetricsOverride", {
+              width,
+              height: width === 390 ? 844 : 1024,
+              deviceScaleFactor: 1,
+              mobile: width === 390,
+            });
+            await visit("/login");
+            await has("保持登录 5 天");
+            const page = await content();
+            assert.doesNotMatch(page, /登录本地工作台|试用账号|demo|启动窗口/);
+            assert.match(page, /登录 Next 工作台/);
+            assert.match(page, /Junto 版 WeaveOps 账号/);
+            await screen("junto-login-" + width);
+          }
+        }
         for (const width of [1440, 390]) {
           await command("Emulation.setDeviceMetricsOverride", {
             width,
