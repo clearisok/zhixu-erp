@@ -20,7 +20,7 @@ test('approved closing UI uses real built Server, owned synthetic PostgreSQL and
   const x = await closingFixture(t, false, true, { staticDirectory }), seeded = await prepareClosingUiFixture(x);
   const temp = await mkdtemp(join(await realpath(tmpdir()), 'zhixu-closing-ui-browser-')), profile = join(temp, 'profile');
   const evidence = resolve('outputs/closing-adjustment-ui-current-20261027/browser-' + Date.now()); await mkdir(evidence, { recursive: true });
-  const pending = new Map(), errors = [], network = []; let sequence = 0, session, ws, command, cleaned = false;
+  const pending = new Map(), errors = [], network = [], saleResponses = []; let sequence = 0, session, ws, command, cleaned = false;
   const browser = spawn(process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
   const cleanup = async () => { if (cleaned) return; cleaned = true; try { await stopOwnedChromium(browser, { gracefulClose: ws?.readyState === WebSocket.OPEN && command ? () => command('Browser.close', {}, null) : undefined }); }
     finally { ws?.close(); for (const call of pending.values()) clearTimeout(call.timer); } };
@@ -31,6 +31,7 @@ test('approved closing UI uses real built Server, owned synthetic PostgreSQL and
   command = (method, params = {}, sid = session) => new Promise((done, reject) => { const id = ++sequence, timer = setTimeout(() => { pending.delete(id); reject(Error('CDP timeout ' + method)); }, 20000); pending.set(id, { done, reject, timer }); ws.send(JSON.stringify({ id, method, params, ...(sid ? { sessionId: sid } : {}) })); });
   ws.addEventListener('message', ({ data }) => { const event = JSON.parse(String(data)), call = pending.get(event.id); if (call) { pending.delete(event.id); clearTimeout(call.timer); if (event.error) call.reject(Error(JSON.stringify(event.error))); else call.done(event.result); }
     if (event.method === 'Runtime.exceptionThrown') errors.push(event.params.exceptionDetails.text);
+    if (event.method === 'Network.responseReceived' && new URL(event.params.response.url).pathname === '/api/v1/order-price-adjustments') saleResponses.push(event.params.response.status);
     if (event.method === 'Network.requestWillBeSent') network.push({ method: event.params.request.method, path: new URL(event.params.request.url).pathname });
     if (event.method === 'Page.javascriptDialogOpening') void command('Page.handleJavaScriptDialog', { accept: true }); });
   const evaluate = async expression => { const result = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); assert.equal(result.exceptionDetails, undefined, JSON.stringify(result.exceptionDetails)); return result.result.value; };
@@ -224,13 +225,21 @@ test('approved closing UI uses real built Server, owned synthetic PostgreSQL and
       const at=x.editor.cookie.indexOf('=');await command('Network.setCookie',{name:x.editor.cookie.slice(0,at),value:x.editor.cookie.slice(at+1),domain:'127.0.0.1',path:'/',httpOnly:true});
       await command('Page.navigate',{url:x.base+'/quote-center/detail?id='+encodeURIComponent(usdSource.quoteId)});await click('关联订单');await has('统一调整规则');
       const orderNo=(await x.pool.query('SELECT order_no FROM sales_orders WHERE id=$1',[usdOther.id])).rows[0].order_no;await click('选择订单 '+orderNo,'input');await field('input[aria-label=调价规则数值]','-1');await click('预览调整');await has('拟成交价');await field('[role=dialog] textarea','已提交但回执丢失后的撤权保护','HTMLTextAreaElement');
+      const initialVersion=(await readOrderCommercialState(x.pool,usdOther.id)).current.version;
+      const firstResponse=saleResponses.length;
       const key='zhixu.server.order-price.pending.v1.'+x.editor.actor.userId,count=laborPosts();await evaluate('window.dropNextSaleAck=true');await click('确认订单调价');await has('请求结果未确认');assert.equal(await evaluate('window.droppedSaleAcks'),1);
       const raw=await evaluate('sessionStorage.getItem('+JSON.stringify(key)+')');assert.ok(raw);
       await x.pool.query("DELETE FROM app_role_permissions WHERE role_id=$1 AND permission_key='commercial.sale.view'",[x.editor.role]);await click('重试原提交');
-      await until(()=>evaluate("!document.querySelector('[role=dialog] input[aria-label*=拟成交价]')"),'fresh forbidden removes old sale fields');
+      // The pending screen already hides the inputs. Keep access revoked through the actual retry response.
+      await until(()=>saleResponses.length>=firstResponse+2,'original submission and retry responses');
+      assert.deepEqual(saleResponses.slice(firstResponse),[200,403]);
+      await until(()=>evaluate("!document.querySelector('[role=dialog]')"),'revoked permission refresh closes the sale dialog');
+      assert.equal((await readOrderCommercialState(x.pool,usdOther.id)).current.version,initialVersion+1);
       assert.equal(await evaluate('sessionStorage.getItem('+JSON.stringify(key)+')'),raw);assert.equal(laborPosts(),count);
       await x.pool.query("INSERT INTO app_role_permissions VALUES($1,'commercial.sale.view')",[x.editor.role]);
       await command('Page.navigate',{url:x.base+'/quote-center/detail?id='+encodeURIComponent(usdSource.quoteId)});await click('关联订单');await has(JSON.parse(raw).requestId);await click('核对原请求');await has('结束本次操作');await click('结束本次操作');assert.equal(await evaluate('sessionStorage.getItem('+JSON.stringify(key)+')'),null);await click('关闭','[role=dialog] button');
+      assert.deepEqual(saleResponses.slice(firstResponse),[200,403]);
+      assert.equal((await readOrderCommercialState(x.pool,usdOther.id)).current.version,initialVersion+1);
       await setWorker();
     });
     await phase('successful sale POST never clears an original when its GET is not_found or pending',async()=>{
