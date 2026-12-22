@@ -139,6 +139,38 @@ export function moveQueue(
   result.splice(to, 0, ...result.splice(from, 1));
   return result;
 }
+// An explicit edit remains a simulation until reset, even at the same price.
+export function trialBasis(
+  confirmed: number | null | undefined,
+  base: string,
+  edit?: string,
+) {
+  const input = edit ?? String(confirmed ?? (base === "—" ? "" : base));
+  return {
+    input,
+    source:
+      edit !== undefined
+        ? "模拟价"
+        : confirmed != null
+          ? "客户确认价"
+          : "基础报价",
+    sale:
+      input.trim() && Number.isFinite(+input) && +input >= 0 ? +input : null,
+  };
+}
+
+export function adoptedCnyPrice(
+  price: string | number | null,
+  currency: string | null,
+) {
+  return currency === "CNY" &&
+    price != null &&
+    String(price).trim() &&
+    Number.isFinite(+price)
+    ? +price
+    : null;
+}
+
 export function margin(revenue: number | null, cost: number | null) {
   if (
     revenue === null ||

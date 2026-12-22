@@ -1,0 +1,24 @@
+{
+  "baselineSha": "2308243a2ded0a6b1b3e4f7403a2e97300ef871f",
+  "level": "V3",
+  "pages": [
+    "quote-list",
+    "closing-adjustment",
+    "order-detail"
+  ],
+  "paths": [
+    "app/next-desk.css",
+    "features/next-desk/commercial.tsx",
+    "features/next-desk/flow-model.ts"
+  ],
+  "visibleDifference": "Next 报价标注试算售价来源、方案数量及整单亏损。经营核算在全部范围不预选单笔，明确合同后显示单笔预估，全公司年度区独立。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/phase10-finance-mobile-20261222.md"
+  },
+  "evidence": [
+    "docs/tasks/active/phase10-finance-mobile-20261222.md",
+    "server/integration/next-finance-scope-ui.integration.test.mjs",
+    "tests/next-flow.test.mjs"
+  ]
+}

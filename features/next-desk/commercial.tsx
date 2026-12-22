@@ -15,7 +15,7 @@ import type { ClosingYear } from "@/features/closing-center/server/closing-year-
 import { DirectQuoteCreateButton } from "@/features/quote-center/components/quote-direct-create";
 import { Heading, Find, Tools, type Context } from "./flow-tools";
 import { adopted, exportRows } from "./data";
-import { margin, spacePath } from "./flow-model";
+import { adoptedCnyPrice, margin, spacePath, trialBasis } from "./flow-model";
 import { qurl, ourl, status, units, type Order } from "./model";
 const finalPrice = (v: PriceVersion) =>
   formatFinalGarmentPrice(
@@ -226,7 +226,7 @@ function Scenario({ id }: { id: string }) {
       </div>
       {ready(v) ? (
         <Trial
-          key={v.id + ":" + reset}
+          key={JSON.stringify([r.revisionId, v.id, reset])}
           v={v}
           reset={() => bump((n) => n + 1)}
         />
@@ -238,9 +238,7 @@ function Scenario({ id }: { id: string }) {
 }
 function Trial({ v, reset }: { v: PriceVersion; reset: () => void }) {
   const base = metrics(v);
-  const [price, set] = useState(
-      String(v.confirmation?.confirmedGarmentPrice ?? finalPrice(v)),
-    ),
+  const [edit, set] = useState<string>(),
     [diff, adjust] = useState(0),
     [fx, rate] = useState(String(v.pricingParameters.usdCnyRate ?? "")),
     [goal, target] = useState("15");
@@ -258,8 +256,12 @@ function Trial({ v, reset }: { v: PriceVersion; reset: () => void }) {
     },
   });
   const unit = ok ? calc.preMarkupTotal : null;
-  const sale = price && +price >= 0 && Number.isFinite(+price) ? +price : null;
+  const confirmed = v.confirmation?.confirmedGarmentPrice;
+  const quoted = finalPrice(v);
+  const { input: price, source, sale } = trialBasis(confirmed, quoted, edit);
   const { profit, rate: percent } = margin(sale, unit);
+  const total =
+    profit !== null && v.quantity !== null ? profit * v.quantity : null;
   const costs = [
     ["面料", calc.fabricCost],
     ["辅料", calc.trimCost],
@@ -268,6 +270,25 @@ function Trial({ v, reset }: { v: PriceVersion; reset: () => void }) {
   ] as const;
   return (
     <>
+      <div className="v5-basis" aria-live="polite">
+        <b>
+          {sale === null
+            ? "请填写有效售价"
+            : "按" +
+              source +
+              " ¥" +
+              units(sale) +
+              (v.quantity === null
+                ? " · 方案件数待核"
+                : " × 方案 " + units(v.quantity) + " 件试算")}
+        </b>
+        <small>
+          基础报价 {quoted === "—" ? "待核" : "¥" + quoted} ·{" "}
+          {confirmed == null
+            ? "暂无客户确认价"
+            : "客户确认价 ¥" + units(confirmed)}
+        </small>
+      </div>
       <div className="v5-profit">
         <div>
           <small>试算成本 / 件</small>
@@ -282,14 +303,8 @@ function Trial({ v, reset }: { v: PriceVersion; reset: () => void }) {
           <b data-neg={profit !== null && profit < 0}>{pct(percent)}</b>
         </div>
         <div>
-          <small>整单试算毛利</small>
-          <b>
-            {money(
-              profit !== null && v.quantity !== null
-                ? profit * v.quantity
-                : null,
-            )}
-          </b>
+          <small>整单试算毛利{total !== null && total < 0 && " · 亏损"}</small>
+          <b data-neg={total !== null && total < 0}>{money(total)}</b>
         </div>
       </div>
       <div className="v5-adjust">
@@ -314,9 +329,7 @@ function Trial({ v, reset }: { v: PriceVersion; reset: () => void }) {
               <b>{money(ok ? value : null)}</b>
             </div>
           ))}
-          <small>
-            原成本 {money(base.preMarkupTotal)} · 原报价 {"¥" + finalPrice(v)}
-          </small>
+          <small>原成本 {money(base.preMarkupTotal)} / 件</small>
         </div>
         <div>
           <Tools>
@@ -398,8 +411,7 @@ export function Money(c: Context) {
       c.now
     ).slice(0, 4),
   );
-  const o =
-    current?.order || items.find((f) => f.quote)?.order || items[0]?.order;
+  const o = current?.order;
   return (
     <>
       <Heading title="订单毛利与月度关账">
@@ -413,13 +425,21 @@ export function Money(c: Context) {
       <div className="v5-split">
         <article className="v5-panel">
           <Tools>
-            <h2>订单预估</h2>
+            <h2>
+              {o
+                ? (o.salesContractNo || o.orderNo) + " · 单笔预估"
+                : "单笔预估"}
+            </h2>
             {!current && (
               <select
                 aria-label="核算订单"
-                value={o?.id || ""}
+                value=""
+                disabled={!items.length}
                 onChange={(e) => c.goStage("money", e.target.value)}
               >
+                <option value="" disabled>
+                  请选择核算订单
+                </option>
                 {items.map((f) => (
                   <option key={f.order.id} value={f.order.id}>
                     {f.order.styleNo} ·{" "}
@@ -429,7 +449,11 @@ export function Money(c: Context) {
               </select>
             )}
           </Tools>
-          {o ? <OrderProfit key={o.id} o={o} c={c} /> : <p>尚无订单</p>}
+          {o ? (
+            <OrderProfit key={o.id} o={o} c={c} />
+          ) : (
+            !items.length && <p>尚无订单</p>
+          )}
         </article>
         <article className="v5-panel">
           <Tools>
@@ -528,13 +552,12 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
     const v = revision.priceVersions.find((x) => x.id === l.priceVersionId);
     const cost = v && ready(v) ? metrics(v).preMarkupTotal : null;
     const price =
-      l.sale.visibility === "allowed" &&
-      l.sale.value.currency === "CNY" &&
-      l.sale.value.price !== null
-        ? Number(l.sale.value.price)
+      l.sale.visibility === "allowed"
+        ? adoptedCnyPrice(l.sale.value.price, l.sale.value.currency)
         : null;
     return {
       name: l.colorName,
+      currency: l.sale.visibility === "allowed" ? l.sale.value.currency : null,
       quantity: l.quantity === null ? null : Number(l.quantity),
       cost,
       price,
@@ -568,7 +591,7 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
           <b>{money(cost)}</b>
         </div>
         <div>
-          <small>预估毛利</small>
+          <small>预估毛利{profit !== null && profit < 0 && " · 亏损"}</small>
           <b data-neg={profit !== null && profit < 0}>{money(profit)}</b>
         </div>
         <div>
@@ -595,7 +618,11 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
               <tr key={i}>
                 <td>{l.name}</td>
                 <td>{units(l.quantity)}</td>
-                <td>{money(l.price)}</td>
+                <td>
+                  {l.currency && l.currency !== "CNY"
+                    ? l.currency + " · 未折算"
+                    : money(l.price)}
+                </td>
                 <td>{money(l.cost)}</td>
               </tr>
             ))}
@@ -604,7 +631,7 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
       </div>
       {!known && <p>数量、价格或成本未核齐，不能汇总。</p>}
       <label className="v5-extra">
-        模拟额外成本（元 / 整单）
+        模拟额外成本（元 / 整单，不入账）
         <input
           type="number"
           min="0"
@@ -614,7 +641,7 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
         />
       </label>
       <p>
-        单价显示两位小数，合计按原精度计算。成本取采用方案，未扣实际期间费用。模拟金额不入账。
+        单价显示两位小数，合计按原精度计算。成本取采用方案，未扣实际期间费用。
       </p>
       <button
         className="wn-btn"

@@ -3859,7 +3859,19 @@ fieldset:disabled .ws-picker aside > .qc-button {
 .v5-profit small {
   color: #c4d1eb;
 }
-.v5-profit div:last-child b {
+.v5-basis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.v5-basis + .v5-profit {
+  margin-top: 10px;
+}
+.v5-profit div:last-child b:not([data-neg="true"]) {
   color: #72e4ce;
 }
 .v5-profit div b[data-neg="true"] {
