@@ -3,14 +3,7 @@ import { loadExistingBootstrapActor } from "../sales-orders/bootstrap-runner.ts"
 import { createAinuokeSalesOrder } from "../sales-orders/service.ts";
 import { day } from "./next-fulfillment-fixture.mjs";
 
-// Optional diagnostic on the same isolated build. Never assert a machine-specific
-// latency budget, or require a future implementation to keep loading every page.
-export async function measureHandoff(
-  t,
-  fixture,
-  { login, navigate, command, evaluate, has, until, expand, screen },
-) {
-  const { pool, request, primary } = fixture;
+export async function prepareTwoPages({ pool, request }) {
   const admin = await loadExistingBootstrapActor(pool, "demo");
   const list = () => request("follow", "sales-orders?limit=50&offset=0");
   const initial = await list();
@@ -38,6 +31,18 @@ export async function measureHandoff(
   }
   const firstPage = await list();
   assert.equal(firstPage.page.total, 51);
+  return firstPage;
+}
+
+// Optional diagnostic on the same isolated build. Never assert a machine-specific
+// latency budget, or require a future implementation to keep loading every page.
+export async function measureHandoff(
+  t,
+  fixture,
+  { login, navigate, command, evaluate, has, until, expand, screen },
+) {
+  const { request, primary } = fixture;
+  const firstPage = await prepareTwoPages(fixture);
   const focus =
     firstPage.salesOrders.find((order) => order.id === primary) ??
     firstPage.salesOrders[0];

@@ -47,6 +47,7 @@ export function Workflow(
   const query = useSearchParams(),
     { book, go, space } = p;
   const { hasPermission: can } = useServerSession();
+  const [showSteps, setShowSteps] = useState(false);
   const orders = can("order.view"),
     read = orders && can("style_progress.read"),
     edit = !book.partial && read && can("style_progress.edit"),
@@ -68,15 +69,26 @@ export function Workflow(
   const goStage = (s: Space, order = id) => go(spacePath(s, order, "", source));
   const ctx = { ...p, items, current, edit, read, schedule, finance, goStage };
   // A shipment may contain other orders. Global purchasing, capacity and
-  // default finance selections also require the complete order index.
+  // finance order selections also require the complete order index.
   const needsIndex =
     book.partial?.orders &&
     ((id && !current) ||
       (!id && ["buy", "make", "ship", "money"].includes(space)));
   return (
-    <div className="v5">
+    <div className="v5" data-space={space}>
       <div className="v5-nav">
-        <nav aria-label="订单流程">
+        {space === "buy" && (
+          <button
+            type="button"
+            className="v5-step-toggle"
+            aria-expanded={showSteps}
+            aria-controls="v5-workflow-steps"
+            onClick={() => setShowSteps(!showSteps)}
+          >
+            订单流程 <ChevronRight aria-hidden="true" />
+          </button>
+        )}
+        <nav id="v5-workflow-steps" aria-label="订单流程">
           {stageKeys
             .filter((k) => allowed[k])
             .map((k) => {

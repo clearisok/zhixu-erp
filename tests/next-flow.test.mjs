@@ -8,6 +8,8 @@ import {
   followPath,
   totalQty,
   margin,
+  trialBasis,
+  adoptedCnyPrice,
   moveQueue,
   spacePath,
 } from "../features/next-desk/flow-model.ts";
@@ -128,4 +130,36 @@ test("advisory duplicate comparison respects exact quantities and independent de
   for (const demand of ["", "0", "0.0000", "12.00001", "1.2e2", "NaN"]) {
     assert.deepEqual(similarDemands([row], { ...form, demand }), []);
   }
+});
+
+test("quote trial distinguishes missing, zero and edits without rounding unit cost", () => {
+  assert.deepEqual(trialBasis(0, "30.0"), {
+    input: "0",
+    source: "客户确认价",
+    sale: 0,
+  });
+  assert.deepEqual(trialBasis(null, "30.0"), {
+    input: "30.0",
+    source: "基础报价",
+    sale: 30,
+  });
+  assert.equal(trialBasis(undefined, "—").sale, null);
+  assert.equal(trialBasis(29, "30.0", "29").source, "模拟价");
+  for (const value of ["", " ", "NaN", "-2"])
+    assert.equal(trialBasis(29, "30.0", value).sale, null);
+  for (const [edit, expected] of [
+    [undefined, "-104.20"],
+    ["32", "195.80"],
+  ]) {
+    const { sale } = trialBasis(29, "30.0", edit);
+    assert.equal((margin(sale, 30.042).profit * 100).toFixed(2), expected);
+  }
+});
+test("only disclosed CNY values enter an order estimate, with zero distinct from missing", () => {
+  assert.equal(adoptedCnyPrice("0", "CNY"), 0);
+  assert.equal(adoptedCnyPrice("29.018", "CNY"), 29.018);
+  for (const value of [null, undefined, "", " ", "NaN", "Infinity"])
+    assert.equal(adoptedCnyPrice(value, "CNY"), null);
+  for (const currency of [null, "USD", ""])
+    assert.equal(adoptedCnyPrice(29, currency), null);
 });

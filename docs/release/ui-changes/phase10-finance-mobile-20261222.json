@@ -1,0 +1,36 @@
+{
+  "baselineSha": "2308243a2ded0a6b1b3e4f7403a2e97300ef871f",
+  "level": "V3",
+  "pages": [
+    "quote-list",
+    "closing-adjustment",
+    "order-detail",
+    "material",
+    "navigation",
+    "order-list"
+  ],
+  "paths": [
+    "app/next-desk.css",
+    "app/order-center/order-center.css",
+    "components/foundation/toolbar.tsx",
+    "features/next-desk/commercial.tsx",
+    "features/next-desk/flow-model.ts",
+    "features/next-desk/material-reconciliation.tsx",
+    "features/next-desk/reconciliation.ts",
+    "features/next-desk/workflow.tsx",
+    "features/order-center/components/server-order-center-page.tsx"
+  ],
+  "visibleDifference": "Next 报价标注试算售价来源、方案数量及整单亏损。经营核算在全部范围不预选单笔，明确合同后显示单笔预估，全公司年度区独立。手机采购收起流程导航，物料对账按行呈现规格、单位和风险，展开核对各阶段数量、单据与排单。正式订单中心依据查询区域实际宽度收起筛选与排序，保留计数、条件数量与键盘焦点。其他页面沿用原工具栏。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/phase10-finance-mobile-20261222.md"
+  },
+  "evidence": [
+    "docs/tasks/active/phase10-finance-mobile-20261222.md",
+    "server/integration/next-finance-scope-ui.integration.test.mjs",
+    "tests/next-flow.test.mjs",
+    "server/integration/next-mobile-reconciliation-ui.integration.test.mjs",
+    "server/integration/next-fulfillment-ui.integration.test.mjs",
+    "server/integration/next-order-toolbar-ui.integration.test.mjs"
+  ]
+}

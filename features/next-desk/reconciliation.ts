@@ -294,6 +294,13 @@ export function compareJournal(ledger: Ledger, model?: OrderMaterialReadModel) {
         reference: b.invoice,
         kind: "ship",
       });
+  // Group by the physical ledger line, never by material name or invoice alone.
+  const byLine = new Map<string, Reference[]>();
+  for (const doc of manual) {
+    const group = byLine.get(doc.line);
+    if (group) group.push(doc);
+    else byLine.set(doc.line, [doc]);
+  }
   const manualOnly = new Set(manual);
   const source =
     model &&
@@ -408,6 +415,7 @@ export function compareJournal(ledger: Ledger, model?: OrderMaterialReadModel) {
     current,
     demands,
     comparisons,
+    byLine,
     manualOnly: Array.from(manualOnly),
   };
 }

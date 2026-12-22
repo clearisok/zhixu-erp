@@ -51,6 +51,15 @@ test(
             "[...document.querySelectorAll('summary')].find(s=>s.textContent==='物料对账').click()",
           );
         };
+        const openThreadIfCollapsed = async () => {
+          await until(
+            "!!document.querySelector('.v5-risk-row')",
+            "ledger loaded",
+          );
+          await evaluate(
+            "[...document.querySelectorAll('.v5-risk-summary')].find(b=>b.offsetWidth && b.innerText.includes('缝线') && b.getAttribute('aria-expanded')==='false')?.click()",
+          );
+        };
         const content = () => evaluate("document.body.innerText");
         const resources = () =>
           evaluate(
@@ -111,6 +120,7 @@ test(
               await evaluate(
                 "[...document.querySelectorAll('details button')].find(b=>b.textContent.includes('重新核对')).click()",
               );
+              await openThreadIfCollapsed();
               await has("100 / 60 / 40 套");
               await has("无排单查看权限");
               assert.ok(
@@ -185,6 +195,7 @@ test(
         });
         await expand();
         await has("排单读取失败");
+        await openThreadIfCollapsed();
         assert.ok(
           await evaluate(
             "[...document.querySelectorAll('details td')].some(td=>td.textContent.includes('排单读取失败'))",

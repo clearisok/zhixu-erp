@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "28eeda84b37751ed67e5fe927a73ca3feaa50f19",
+  "baselineSha": "2308243a2ded0a6b1b3e4f7403a2e97300ef871f",
   "verifiedAt": "2026-12-22",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -6794,6 +6794,15 @@
       "sha256": "be5c9a107072bffaa08c22cdcc6855c69f0160ffbb2f738caa0927251895a0c5",
       "supersedes": "junto-next-decisions-20261222",
       "changeReason": "Record D209 for #203 batch A. Preserve prior deployment evidence and the separation of journal entries and read-only snapshots."
+    },
+    {
+      "id": "next-finance-scope-decisions-20261222",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b1f27c4132fbfced59944294bac595f5254ec7ce",
+      "sha256": "6b9f6bc4d8c868a2bc30118c9334ea80a573b5c3c4c5f89320cf8588596a0e35",
+      "supersedes": "next-contract-source-decisions-20261222",
+      "changeReason": "Record D210 for #203 batch B. Keep the adopted order revision distinct from the quotation trial and annual closing. Preserve prior evidence."
     }
   ],
   "pages": [
