@@ -38,6 +38,30 @@ export function spacePath(
   if (source) q.set("source", source);
   return "/workbench?" + q;
 }
+
+// Only an explicit order and its source travel between desks. A row, batch,
+// quote or search hit belongs to the page that opened it.
+export function deskLinks(path: string, params: Params, canViewOrders: boolean) {
+  const workbench = path === "/workbench";
+  const ledger = path === "/materials" || path === "/transit";
+  const scoped = canViewOrders && (workbench || ledger);
+  const order = scoped ? params.get(workbench ? "focus" : "order") || "" : "";
+  const source = scoped ? sourceOf(params) : "";
+  const query = new URLSearchParams();
+  if (order) query.set("order", order);
+  if (source) query.set("source", source);
+  const suffix = query.size ? "?" + query : "";
+  return {
+    activeSpace: workbench
+      ? stageKeys.find((key) => key === params.get("space"))
+      : undefined,
+    follow: followPath(order, source),
+    workflow: spacePath(canViewOrders ? "orders" : "pricing", order, "", source),
+    materials: "/materials" + suffix,
+    transit: "/transit" + suffix,
+  };
+}
+
 export const scaleQty = (s: string) => {
   const [a, b = ""] = s.split(".");
   return BigInt(a + b.padEnd(4, "0"));

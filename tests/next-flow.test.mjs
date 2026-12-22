@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  deskLinks,
   purchases,
   sourceOf,
   similarDemands,
@@ -73,6 +74,49 @@ test("null cost never produces profit, zero revenue has no margin", () => {
   assert.equal(
     spacePath("buy", "a & b", "ignored"),
     "/workbench?space=buy&focus=a+%26+b",
+  );
+});
+
+test("desk links keep the selected contract across workbench and ledgers, without stale details", () => {
+  const links = (path, query, orders = true) =>
+    deskLinks(path, new URLSearchParams(query), orders);
+  assert.deepEqual(
+    links(
+      "/workbench",
+      "space=pricing&quote=q&focus=a+%26+b&source=gps&gpsItem=old&gpsAllocation=old",
+    ),
+    {
+      activeSpace: "pricing",
+      follow: "/workbench?focus=a+%26+b&source=gps",
+      workflow: "/workbench?space=orders&focus=a+%26+b&source=gps",
+      materials: "/materials?order=a+%26+b&source=gps",
+      transit: "/transit?order=a+%26+b&source=gps",
+    },
+  );
+  for (const page of ["/materials", "/transit"]) {
+    const scope = links(
+      page,
+      "order=222&focus=670&batch=old&filter=late&space=buy",
+    );
+    assert.equal(scope.activeSpace, undefined);
+    assert.equal(
+      scope.workflow,
+      "/workbench?space=orders&focus=222&source=manual",
+    );
+    assert.equal(scope.materials, "/materials?order=222&source=manual");
+    assert.equal(scope.transit, "/transit?order=222&source=manual");
+  }
+  const all = links("/workbench", "");
+  assert.equal(all.materials, "/materials");
+  assert.equal(all.transit, "/transit");
+  assert.deepEqual(links("/workbench", "space=unknown&order=222"), all);
+  assert.deepEqual(
+    links("/quote-center", "focus=222&order=222&source=gps"),
+    all,
+  );
+  assert.equal(
+    links("/workbench", "focus=222&source=gps", false).workflow,
+    "/workbench?space=pricing",
   );
 });
 

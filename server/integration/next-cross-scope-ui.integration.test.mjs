@@ -113,6 +113,15 @@ test(
               label,
             );
           };
+          const step = async (label) => {
+            if (
+              await evaluate(
+                "!!document.querySelector('.v5-step-toggle[aria-expanded=false]')?.offsetWidth",
+              )
+            )
+              await click(".v5-step-toggle");
+            await click("nav[aria-label=订单流程] button", label);
+          };
           await command("Emulation.setDeviceMetricsOverride", {
             width,
             height: mobile ? 844 : 1000,
@@ -144,7 +153,10 @@ test(
             "!document.querySelector('[role=dialog]') && !location.search.includes('gpsItem') && !location.search.includes('gpsAllocation')",
             "dismiss allocation",
           );
-          await nav("采购协同");
+          await nav("订单流程");
+          await has("本单履约路径");
+          await scope("focus", f.secondary);
+          await step("采购协同");
           await until(
             "document.querySelector('.v5-context')?.innerText.includes('DEMO-222') && document.querySelector('.wg-panel tbody')?.innerText.includes('卡其布')",
             "222 in purchasing",
@@ -157,7 +169,7 @@ test(
             1,
           );
           await screen("abc-buy-" + width);
-          await nav("经营核算");
+          await step("经营核算");
           await finance();
           await screen("abc-money-" + width);
           await evaluate("history.back()");
@@ -166,7 +178,7 @@ test(
             "back to 222",
           );
           await scope("focus", f.secondary);
-          await nav("经营核算");
+          await step("经营核算");
           await finance();
           await evaluate(
             `(()=>{const el=document.querySelector('[aria-label=工作区订单范围]');el.value='${f.primary}';el.dispatchEvent(new Event('change',{bubbles:true}))})()`,

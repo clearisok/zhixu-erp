@@ -9,15 +9,14 @@ import { Drawer } from "./drawer";
 import { ServerUserMenu } from "./server-user-menu";
 import { WeaveOpsBrand } from "./weaveops-brand";
 import { usePermissions } from "@/features/permissions";
-import {followPath,sourceOf,spacePath,stageKeys,stages} from "@/features/next-desk/flow-model";
-import {ShoppingBag} from "lucide-react";
+import { deskLinks, stages } from "@/features/next-desk/flow-model";
 import { buildInfo } from "@/features/runtime/build-info";
 import {Finder} from "@/features/next-desk/finder";
 import { GlobalSearchPalette } from "@/features/global-search";
 import { useServerSession } from "@/features/server-auth";
 import { browserIdentityMode } from "@/features/server-auth/identity-mode";
 import { loadSidebarPreference, saveSidebarPreference } from "./sidebar-preference";
-import { LayoutDashboard, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, Settings2, SlidersHorizontal, Layers, BookOpen } from "lucide-react";
+import { LayoutDashboard, Workflow, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, Settings2, SlidersHorizontal, Layers, BookOpen } from "lucide-react";
 import { nextDeskEnabled, isEnabledServerRoute, quoteAuthority } from "@/features/quote-center/authority/quote-authority";
 import { useProtectedRouter, useServerNavigationControls } from "./server-navigation-protection";
 import { preloadServerNavigationModule } from "./server-navigation-modules";
@@ -101,23 +100,23 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
   if (freshServer) identityMode = "server";
   const router = useProtectedRouter();
   const pathname = usePathname();
-  const nextParams=useSearchParams();
+  const nextParams = useSearchParams();
   const serverSession = useServerSession();
   const navigationControls = useServerNavigationControls();
   const [isNavigating, startNavigation] = useTransition();
-  const canWarmQuotes = serverSession.hasPermission("quote.view");
-  const canWarmOrders = serverSession.hasPermission("order.view");
+  const canViewQuotes = serverSession.hasPermission("quote.view");
+  const canViewOrders = serverSession.hasPermission("order.view");
   useEffect(() => {
     if (!freshServer || serverSession.status !== "authenticated") return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData) return;
     const target = pathname.startsWith("/quote-center") ? "/order-center" : "/quote-center";
-    if (!isEnabledServerRoute(target) || (target === "/order-center" ? !canWarmOrders : !canWarmQuotes)) return;
+    if (!isEnabledServerRoute(target) || (target === "/order-center" ? !canViewOrders : !canViewQuotes)) return;
     // Warm only the other primary workspace's code after the current view settles.
     // There is no RSC/API prefetch and no cross-user data cache to invalidate.
     const timer = window.setTimeout(() => { void preloadServerNavigationModule(target); }, 1500);
     return () => window.clearTimeout(timer);
-  }, [freshServer, serverSession.status, pathname, canWarmOrders, canWarmQuotes]);
+  }, [freshServer, serverSession.status, pathname, canViewOrders, canViewQuotes]);
   const prefetchRoute = (target: string) => {
     if (freshServer && serverSession.status === "authenticated" && target !== pathname && isEnabledServerRoute(target)) void preloadServerNavigationModule(target);
   };
@@ -204,37 +203,30 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
   const next = freshServer && nextDeskEnabled();
   const junto = next && buildInfo.buildId === "weaveops-next-junto-v5";
   const manual = next && <a className="wn-manual" href={junto ? "/manual/web.html" : "/manual/index.html"} target="_blank" rel="noreferrer" aria-label="使用手册"><BookOpen size={18}/><b>使用手册</b></a>;
-  const originalNav = [
-    ...(next ? [{label:"跟单台",symbol:<LayoutDashboard/>,href:"/workbench",active:pathname==="/workbench"},{label:"款式档案",symbol:<Shirt/>,href:"/styles",active:pathname==="/styles"}] : []),
-    { label: "经营工作台", symbol: "⌂", href: "/", active: pathname === "/" },
-    { label: "报价中心", symbol: next ? <Calculator/> : "¥", href: "/quote-center", active: pathname.startsWith("/quote-center") },
-    { label: "订单中心", symbol: next ? <ClipboardList/> : "▣", href: "/order-center", active: pathname.startsWith("/order-center") || pathname.startsWith("/ainuoke-sync") },
-    ...(next ? [{label:"物料追踪",symbol:<Boxes/>,href:"/materials",active:pathname==="/materials"},{label:"出运批次",symbol:<Truck/>,href:"/transit",active:pathname==="/transit"}] : []),
-    { label: "生产排单", symbol: next ? <CalendarRange/> : "▦", href: "/production-scheduling", active: pathname.startsWith("/production-scheduling") },
-    { label: "关账中心", symbol: next ? <Landmark/> : "结", href: "/closing-center", active: pathname.startsWith("/closing-center") },
-  ].filter((route) => !freshServer || next && (route.href==="/workbench" || route.href==="/styles" && serverSession.hasPermission("quote.view") || ["/materials","/transit"].includes(route.href) && serverSession.hasPermission("order.view") && serverSession.hasPermission("style_progress.read")) || route.href === "/quote-center" || route.href === "/order-center" && isEnabledServerRoute(route.href)
-    || route.href === "/production-scheduling" && isEnabledServerRoute(route.href) && serverSession.hasPermission("order.view") && serverSession.hasPermission("schedule.view")
-    || route.href === "/closing-center" && isEnabledServerRoute(route.href) && serverSession.hasPermission("closing.view") && serverSession.hasPermission("order.view") && serverSession.hasPermission("schedule.view"));
-
-  const activeSpace=pathname==="/workbench"?nextParams.get("space"):null
-  const inLedger=pathname==="/materials"||pathname==="/transit"
-  const selectedOrder=pathname==="/workbench"?nextParams.get("focus")||"":inLedger?nextParams.get("order")||"":""
-  const selectedSource=pathname==="/workbench"||inLedger?sourceOf(nextParams):""
-  const nav=next?[
-    {label:"跟单台",symbol:<LayoutDashboard/>,href:followPath(selectedOrder,selectedSource),active:pathname==="/workbench"&&!activeSpace},
-    ...stageKeys.flatMap(k=>{
-      const target={pricing:"/quote-center",orders:"/order-center",buy:"/materials",make:"/production-scheduling",ship:"/transit",money:"/closing-center"}[k]
-      const original=originalNav.find(x=>x.href===target)
-      if(!original||k==="pricing"&&!serverSession.hasPermission("quote.view")||k==="orders"&&!serverSession.hasPermission("order.view"))return []
-      return [{label:stages[k],symbol:k==="buy"?<ShoppingBag/>:original.symbol,href:spacePath(k,selectedOrder,"",selectedSource) ,active:k===activeSpace||k!=="buy"&&k!=="ship"&&original.active}]
-    }),
-    ...originalNav.filter(x=>["/styles","/materials","/transit"].includes(x.href))
-  ]:originalNav
+  const showOrders = !freshServer || (isEnabledServerRoute("/order-center") && (!next || canViewOrders));
+  const showLedgers = next && canViewOrders && serverSession.hasPermission("style_progress.read");
+  const canSchedule = canViewOrders && serverSession.hasPermission("schedule.view");
+  const desk = next ? deskLinks(pathname, nextParams, showOrders) : null;
+  const nav = [
+    { label: "经营工作台", symbol: "⌂", href: "/", active: pathname === "/", visible: !freshServer },
+    { label: "跟单台", symbol: <LayoutDashboard/>, href: desk?.follow ?? "/workbench", active: pathname === "/workbench" && !desk?.activeSpace, visible: next },
+    { label: "订单流程", symbol: <Workflow/>, href: desk?.workflow ?? "/workbench", active: !!desk?.activeSpace, visible: next && (showOrders || canViewQuotes) },
+    { label: "报价中心", symbol: next ? <Calculator/> : "¥", href: "/quote-center", active: pathname.startsWith("/quote-center"), visible: !next || canViewQuotes },
+    { label: "订单中心", symbol: next ? <ClipboardList/> : "▣", href: "/order-center", active: pathname.startsWith("/order-center") || pathname.startsWith("/ainuoke-sync"), visible: showOrders },
+    { label: "物料追踪", symbol: <Boxes/>, href: desk?.materials ?? "/materials", active: pathname === "/materials", visible: showLedgers },
+    { label: "生产排单", symbol: next ? <CalendarRange/> : "▦", href: "/production-scheduling", active: pathname.startsWith("/production-scheduling"),
+      visible: !freshServer || (isEnabledServerRoute("/production-scheduling") && canSchedule) },
+    { label: "出运批次", symbol: <Truck/>, href: desk?.transit ?? "/transit", active: pathname === "/transit", visible: showLedgers },
+    { label: "关账中心", symbol: next ? <Landmark/> : "结", href: "/closing-center", active: pathname.startsWith("/closing-center"),
+      visible: !freshServer || (isEnabledServerRoute("/closing-center") && canSchedule && serverSession.hasPermission("closing.view")) },
+    { label: "款式档案", symbol: <Shirt/>, href: "/styles", active: pathname === "/styles", visible: next && canViewQuotes },
+  ].filter((item) => item.visible);
   // Only static navigation labels are safe in a browser tab. Page titles
   // and URL parameters may contain contract, customer or pricing data.
   const moduleName = visibleSystemRoutes.find((item) => item.href === pathname)?.label
     ?? visibleBasicRoutes.find((item) => item.href === pathname)?.label
-    ?? (pathname === "/workbench" ? nav : originalNav).find((item) => item.active)?.label
+    ?? (desk?.activeSpace && stages[desk.activeSpace])
+    ?? nav.find((item) => item.active)?.label
     ?? "工作台";
   useEffect(() => {
     if (junto) document.title = moduleName + " · WeaveOps Next";
@@ -264,7 +256,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
       {desktopSidebar && <button type="button" className="ops-sidebar-toggle" aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} onClick={toggleSidebar}><span aria-hidden="true">{sidebarCollapsed ? "›" : "‹"}</span><b>{sidebarCollapsed ? "展开" : "收起"}</b></button>}
       <div className="organization"><span>织</span><div><small>当前组织</small><strong>{quoteAuthority() === "server" ? "尚未配置组织" : "苏州织序服饰"}</strong></div></div>
       <nav aria-label="主导航">
-        {!serverSettingsMode && nav.slice(0, next?nav.length:2).map((item) => <button key={item.label} type="button" title={item.label} aria-label={item.label} className={item.active ? "active" : ""} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span>{item.symbol}</span><b>{item.label}</b></button>)}
+        {!serverSettingsMode && nav.slice(0, next?nav.length:2).map((item) => <button key={item.label} type="button" title={item.label} aria-label={item.label} aria-current={next && item.active ? "page" : undefined} className={item.active ? "active" : ""} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span>{item.symbol}</span><b>{item.label}</b></button>)}
         {showSettingsNavigation && <div className="ops-nav-item">
           <button ref={basicTriggerRef} type="button" title="基础设置" aria-label="基础设置" className={basicActive ? "active" : ""} aria-expanded={basicOpen} aria-haspopup="menu" aria-controls="sidebar-basic-menu" onClick={() => { setSystemOpen(false); setBasicOpen((open) => !open); }}><span>{next?<SlidersHorizontal/>:"⚙"}</span><b>基础设置</b><i>{basicOpen ? "⌃" : "⌄"}</i></button>
           {basicOpen && expandedSidebar && <div className="ops-subnav" role="menu" aria-label="基础设置菜单">{basicMenuItems}</div>}

@@ -1,5 +1,10 @@
 # 决策日志
 
+### D212 Next 独立订单流程与管理入口
+
+- 2026-12-22 · Active，限 [#212 用户批准的 v1 导航](tasks/active/issue212-next-navigation-20261222.md)，尚未部署。跟单台保留首页。主导航仅「订单流程」进入原六环节工作区，其他模块直达管理页。原工作区链接与 D209 的明确选单、来源约束继续有效。D210 试算和关账口径、D211 单据定位及静态标题不变。
+- [AppShell](../components/foundation/app-shell.tsx) 共用菜单与导航保护，[deskLinks](../features/next-desk/flow-model.ts) 限定选单与来源参数，[浏览器验证](../server/integration/next-module-navigation-ui.integration.test.mjs)覆盖直达、权限和离开保护。原站和未启用 Next 的入口不变。
+
 **2026-12-22 运行范围更新。** [第十三阶段发布](tasks/active/phase13-junto-next-release-20261222.md)后 D209 至 D211 已在 Junto Next 的 bcf9ae2b 生效。以下各条的候选范围保留为作出决定时的事实。沿用 D208 的独立副本、只读 GPS 和停用采集边界。此次没有新增业务规则。
 
 ### D211 Next 单据定位与同步状态证据

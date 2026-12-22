@@ -1,0 +1,30 @@
+{
+  "baselineSha": "6dd3deb22b49dcd79d9c2014afe52411f10ba27b",
+  "level": "V3",
+  "pages": [
+    "navigation",
+    "quote-list",
+    "order-list",
+    "material",
+    "closing-adjustment"
+  ],
+  "paths": [
+    "components/foundation/app-shell.tsx",
+    "features/next-desk/flow-model.ts",
+    "public/manual/index.html",
+    "public/manual/web.html"
+  ],
+  "visibleDifference": "Next 的六个环节集中在「订单流程」。桌面侧栏、移动抽屉和全局搜索里的管理项直达对应管理页，物料追踪和出运批次各保留一个入口。两份使用手册标明新入口。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue212-next-navigation-20261222.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue212-next-navigation-20261222.md",
+    "tests/next-flow.test.mjs",
+    "server/integration/next-module-navigation-ui.integration.test.mjs",
+    "server/integration/next-contract-scope-ui.integration.test.mjs",
+    "server/integration/next-cross-scope-ui.integration.test.mjs",
+    "server/integration/next-help-ui.integration.test.mjs"
+  ]
+}

@@ -1,9 +1,7 @@
-# 第十三阶段 · 已在 Junto 上线试用
+# Next 导航 · #212 方案 v1
 
-2026-12-22 · chore/phase13-junto-next-release · 运行应用和已核实 main bcf9ae2bf93a687bf4f8dfd49ea255994eb2c076 · [上线及恢复证据](tasks/active/phase13-junto-next-release-20261222.md) · [之前的接力](tasks/completed/2026-12-22-before-phase13/AI_HANDOFF.md)
+2026-12-22 · `feat/next-order-flow-nav` · main `6dd3deb22b49dcd79d9c2014afe52411f10ba27b` · [决定与验收](tasks/active/issue212-next-navigation-20261222.md) · [前一版接力](tasks/completed/2026-12-22-before-issue212/AI_HANDOFF.md)
 
-**现场。** [Next](https://next.weaveops.top/) 只更新应用，版本 bcf9ae2b，数据库未重启。e5d470cb 记录切换前备份与禁网恢复。切换后源站、公网、逐表和附件比对、隔离业务复验与回退演练通过。任务分支只更新交付记录，未将演练数据或凭据带入仓库。
+开发提交 [f70ff32c](https://github.com/clearisok/zhixu-erp/commit/f70ff32c8418b40ec0386b23c5facd208f49b381) 已核对远端，D212 证据绑定该提交。Junto 隔离联测 62/62，本机 Next 13/13，普通 Server 25/25，默认测试 1098/1098，发布基线 191/191。30 张截图与复核命令见验收记录。最终交付与评审回链 [#212](https://github.com/clearisok/zhixu-erp/issues/212)。
 
-**后续。** [当前状态](CURRENT_STATE.md) · [#203](https://github.com/clearisok/zhixu-erp/issues/203)。用户实际操作与岗位签收待确认，自动同步仍未恢复。原站与 Next 独立，禁止重跑初始化或将演练库指向现网。文档 PR、CI 和最终提交回链需求。
-
-**发布记录。** 843164bc 固定上线后文档版本。发布清单追加决定日志与审计说明的继任证据，保留旧证据。运行版本仍为 bcf9ae2b。
+下一步待用户评审。Project #1 已包含需求，字段状态待有权限的连接核对。本次不部署。Junto 上次发布为 bcf9ae2b，原站独立。不要连接业务库、恢复采集或把隔离测试当作用户签收。

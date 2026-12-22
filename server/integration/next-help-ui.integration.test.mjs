@@ -50,6 +50,7 @@ test(
           await link("a.wn-guide");
           await screen("login-" + width);
           await visit(route);
+          await has("打开「订单流程」");
           if (web) {
             await has("权限");
             await title("网页版使用帮助");
@@ -92,9 +93,10 @@ test(
               " button')].find(b=>b.textContent.includes('生产排单')).click()",
           );
           await until(
-            "location.search.includes('space=make')",
-            "navigate to schedule",
+            "location.pathname==='/production-scheduling' && !location.search && !document.querySelector('.v5-nav')",
+            "navigate directly to schedule management",
           );
+          await has("生产计划");
           await title("生产排单");
           await visit("/materials?order=" + f.primary);
           await title("物料追踪");
