@@ -4,6 +4,7 @@ import { columns } from "../features/next-desk/model.ts";
 import {
   amount,
   gpsPriority,
+  followAlerts,
   gpsText,
   materialState,
   mode,
@@ -94,4 +95,36 @@ test("copied summaries retain source, business day, scope and unknown dates", ()
     /Cargo-GPS · 2026-06-15 快照.*\n.*\n.*4\/7 行已记到厂（含 2 行无日期）/,
   );
   assert.match(gpsText({ ...o, failed: true }, "2026-06-15"), /追踪异常/);
+});
+
+test("journal and GPS risk links retain separate dates, priorities and line ownership", () => {
+  const order = {
+    order: { id: "a" },
+    rank: 0,
+    label: "逾期待核",
+    attention: { id: "b", eta: "2026-06-06" },
+  };
+  const calm = { order: order.order, rank: 7, label: "跟进中" };
+  const day = "2026-06-08",
+    snapshot = "2026-06-05";
+  const [manual, gps] = followAlerts(order, { late: 1 }, day, snapshot);
+  assert.equal(manual.href, "/workbench?focus=a&source=manual&batch=b");
+  assert.match(manual.label, /本站 · 逾期 2 天 · 2026-06-06/);
+  assert.equal(gps.href, "/workbench?focus=a&source=gps&gpsRisk=late");
+  assert.match(gps.label, /GPS · 1 批逾期待核 · 2026-06-05/);
+  assert.deepEqual(followAlerts(order, { late: 0 }, day, snapshot), [manual]);
+  assert.deepEqual(followAlerts(calm, { late: 1 }, day, snapshot), [gps]);
+  assert.deepEqual(followAlerts(calm, undefined, day, snapshot), []);
+  assert.deepEqual(followAlerts(order, undefined, day), [manual]);
+  const [bad] = followAlerts(calm, { failed: true, late: 1 }, day, snapshot);
+  assert.match(bad.label, /追踪异常/);
+  assert.doesNotMatch(bad.href, /gpsRisk/);
+  for (const [key, risk] of [
+    ["reviewLines", "review"],
+    ["chase", "chase"],
+    ["needsCheck", "check"],
+  ]) {
+    const [link] = followAlerts(calm, { [key]: 1 }, day, snapshot);
+    assert.equal(link.href, "/workbench?focus=a&source=gps&gpsRisk=" + risk);
+  }
 });

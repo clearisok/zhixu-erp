@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "ab855176ee8721ed7e3e049a69850866b9be9269",
-  "verifiedAt": "2026-12-21",
+  "baselineSha": "28eeda84b37751ed67e5fe927a73ca3feaa50f19",
+  "verifiedAt": "2026-12-22",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -6785,6 +6785,15 @@
       "sha256": "2fe26ff021d924241e3754ea58955739ad4b5f2cb7eb3255a398bbc55119d5b2",
       "supersedes": "local-edition-decisions-20261222",
       "changeReason": "Record D208 for the authorized isolated Junto Next origin in #201. Preserve historic deployments, snapshots and capability attestations."
+    },
+    {
+      "id": "next-contract-source-decisions-20261222",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "494d01605db1892a0827c25da34b433dc2b43067",
+      "sha256": "be5c9a107072bffaa08c22cdcc6855c69f0160ffbb2f738caa0927251895a0c5",
+      "supersedes": "junto-next-decisions-20261222",
+      "changeReason": "Record D209 for #203 batch A. Preserve prior deployment evidence and the separation of journal entries and read-only snapshots."
     }
   ],
   "pages": [

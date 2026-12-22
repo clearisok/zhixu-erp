@@ -9,10 +9,33 @@ export const stages = {
 };
 export type Space = keyof typeof stages;
 export const stageKeys = Object.keys(stages) as Space[];
-export function spacePath(s: Space, order = "", quote = "") {
+export type Source = "manual" | "gps" | "";
+type Params = { get: (name: string) => string | null };
+
+export function sourceOf(q: Params): Source {
+  const source = q.get("source");
+  if (source === "gps" || source === "manual") return source;
+  // Legacy links into the journal already identify a manual line or batch.
+  return q.get("line") || q.get("batch") ? "manual" : "";
+}
+
+export function followPath(id: string, source: Source = "") {
+  const q = new URLSearchParams();
+  if (id) q.set("focus", id);
+  if (source) q.set("source", source);
+  return q.size ? "/workbench?" + q : "/workbench";
+}
+
+export function spacePath(
+  s: Space,
+  order = "",
+  quote = "",
+  source: Source = "",
+) {
   const q = new URLSearchParams({ space: s });
   if (order) q.set("focus", order);
   if (quote && s === "pricing") q.set("quote", quote);
+  if (source) q.set("source", source);
   return "/workbench?" + q;
 }
 export const scaleQty = (s: string) => {
@@ -31,6 +54,33 @@ export function totalQty(values: string[]) {
       : "")
   );
 }
+/** Advisory only. Match the journal's trimmed text and exact numeric(18,4)
+ * quantities, never merge lines or use the procurement grouping as identity. */
+export function similarDemands(lines: Line[], fields: Record<string, unknown>) {
+  const read = (k: string) => String(fields[k] ?? "").trim();
+  const amount = read("demand");
+  if (!/^(0|[1-9]\d{0,13})(\.\d{1,4})?$/.test(amount) || !scaleQty(amount))
+    return [];
+  const keys = ["name", "variant", "supplier", "unit", "supply"] as const;
+  return lines.filter(
+    (line) =>
+      line.order_id === read("order") &&
+      keys.every((key) => line[key].trim() === read(key)) &&
+      scaleQty(line.demand) === scaleQty(amount),
+  );
+}
+
+export function manualLinePath(orderId: string, lineId: string) {
+  return (
+    "/materials?" +
+    new URLSearchParams({
+      order: orderId,
+      source: "manual",
+      line: lineId,
+    })
+  );
+}
+
 export function purchases(lines: Line[]) {
   const groups = new Map<string, Line[]>();
   for (const l of lines) {

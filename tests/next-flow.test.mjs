@@ -2,6 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   purchases,
+  sourceOf,
+  similarDemands,
+  manualLinePath,
+  followPath,
   totalQty,
   margin,
   moveQueue,
@@ -68,4 +72,60 @@ test("null cost never produces profit, zero revenue has no margin", () => {
     spacePath("buy", "a & b", "ignored"),
     "/workbench?space=buy&focus=a+%26+b",
   );
+});
+
+test("stage navigation only carries the chosen order and explicit source", () => {
+  const query = new URLSearchParams(
+    "focus=670&source=manual&line=old&batch=stale&gpsRisk=late",
+  );
+  assert.equal(
+    spacePath("buy", "222", "", sourceOf(query)),
+    "/workbench?space=buy&focus=222&source=manual",
+  );
+  assert.equal(
+    spacePath("buy", "", "", sourceOf(query)),
+    "/workbench?space=buy&source=manual",
+  );
+  assert.equal(followPath("", ""), "/workbench");
+  assert.equal(
+    followPath("a & b", "gps"),
+    "/workbench?focus=a+%26+b&source=gps",
+  );
+  assert.equal(sourceOf(new URLSearchParams("source=other")), "");
+  assert.equal(sourceOf(new URLSearchParams("batch=b")), "manual");
+  assert.equal(
+    manualLinePath("a", "x&y"),
+    "/materials?order=a&source=manual&line=x%26y",
+  );
+});
+
+test("advisory duplicate comparison respects exact quantities and independent demand identity", () => {
+  const row = { ...base, order_id: "one", demand: "120.0000" };
+  const form = { ...base, name: " 拉链 ", order: "one", demand: "120" };
+  assert.deepEqual(similarDemands([row], form), [row]);
+  for (const k of [
+    "name",
+    "variant",
+    "unit",
+    "supply",
+    "supplier",
+    "order",
+    "demand",
+  ]) {
+    assert.deepEqual(
+      similarDemands([row], {
+        ...form,
+        [k]: k === "demand" ? "120.0001" : "other",
+      }),
+      [],
+    );
+  }
+  const large = { ...row, demand: "99999999999999.0001" };
+  assert.equal(
+    similarDemands([large], { ...form, demand: "99999999999999.0002" }).length,
+    0,
+  );
+  for (const demand of ["", "0", "0.0000", "12.00001", "1.2e2", "NaN"]) {
+    assert.deepEqual(similarDemands([row], { ...form, demand }), []);
+  }
 });

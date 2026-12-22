@@ -1,5 +1,10 @@
 # 决策日志
 
+### D209 Next 显式合同、风险来源与独立分批
+
+- 2026-12-22 · Active，限 [#203 方案 v1 A 批](tasks/active/phase9-contract-source-20261222.md)。明确选单用物理订单 ID。自动预览不锁定首行，指定但不可见的合同不得改用另一笔。显式来源独立于合同，提醒保留各自日期、分母与去向，本站数据不写回 Cargo-GPS。
+- [导航](../features/next-desk/flow-model.ts)、[提醒](../features/next-desk/gps-model.ts)、[需求登记](../features/next-desk/editor.tsx)、[台账定位](../features/next-desk/desk.tsx)。同请求重试沿用已有回执。不同请求即使内容相同仍可经确认独立分批，不自动合并，不从相似记录推定库存或采购数量。适用于开发候选，线上仍沿用 D208。
+
 ### D208 Junto Next 独立站点
 
 - 2026-12-22 · Active，仅限 [#201 新站授权与实测](tasks/active/junto-next-20261222.md)。原站继续运行。Junto Next 使用同机独立副本，保留原有账号和角色，排除原会话。后续写入、口令和权限变化均不在站点间传播，人员变更须逐站处置。Cargo-GPS 为按合同匹配的只读快照，保持自动采集关闭。本机版继续执行 D207。

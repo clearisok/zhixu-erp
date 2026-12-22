@@ -13,7 +13,8 @@ import type {
   GpsSchedule,
 } from "../../server/cargo/gps-view";
 import { useServerSession } from "@/features/server-auth";
-import { columns, focusLink, units } from "./model";
+import { columns, units } from "./model";
+import { followPath, sourceOf } from "./flow-model";
 import { exportRows } from "./data";
 import { Badge } from "./boards";
 import { GpsDrawer, type PickGps } from "./gps-details";
@@ -77,7 +78,7 @@ function OrderLink({
 }: { id: string } & Pick<ViewProps, "index" | "go">) {
   const row = index.get(id);
   return row ? (
-    <button className="wn-link" onClick={() => go(focusLink(id))}>
+    <button className="wn-link" onClick={() => go(followPath(id, "gps"))}>
       {row.contract}
       <ArrowUpRight />
     </button>
@@ -86,7 +87,10 @@ function OrderLink({
   );
 }
 function Materials({ orderId, order, index, overview, go, pick }: ViewProps) {
-  const [filter, choose] = useState<GpsFilter>("all");
+  const risk = useSearchParams().get("gpsRisk");
+  const [filter, choose] = useState<GpsFilter>(
+    orderId && (risk === "chase" || risk === "check") ? risk : "all",
+  );
   const [q, find] = useState("");
   const [start, page] = useState(0);
   const params = new URLSearchParams({
@@ -98,6 +102,8 @@ function Materials({ orderId, order, index, overview, go, pick }: ViewProps) {
   if (orderId) params.set("orderId", orderId);
   const req = useGpsQuery<GpsMaterials>("/materials?" + params, q ? 180 : 0);
   const data = req.data;
+  if (orderId && data?.rows.some((line) => line.orderId !== orderId))
+    return <GpsPending retry={req.retry} error="返回物料与当前合同不一致" />;
   const scope = order ? [order] : overview.orders;
   const counts = [
     ["all", "物料", scope.reduce((n, o) => n + o.items, 0)],
@@ -234,12 +240,21 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   const req = useGpsQuery<GpsDetail>(
     orderId ? "/order" + scope(orderId) : null,
   );
+  const risk = useSearchParams().get("gpsRisk");
   const [q, find] = useState(""),
-    [filter, choose] = useState("全部批次");
+    [filter, choose] = useState(
+      orderId && risk === "late"
+        ? "逾期待核实"
+        : orderId && risk === "review"
+          ? "待复核"
+          : "全部批次",
+    );
   const [start, page] = useState(0);
   const [busy, lock] = useState(false),
     [error, fail] = useState("");
   const rows = orderId ? req.data?.shipments : overview.shipments;
+  if (orderId && req.data && req.data.order.id !== orderId)
+    return <GpsPending retry={req.retry} error="返回批次与当前合同不一致" />;
   if (!rows) return <GpsPending {...req} />;
   const actions = ["逾期待核实", "待复核", "待补时效", "今日预计", "部分到厂"];
   const list = rows.filter(
@@ -275,16 +290,21 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
             page(0);
           }}
         >
-          {["全部批次", "需跟进", ...new Set(rows.map((s) => s.phase))].map(
-            (k) => (
-              <option key={k} value={k}>
-                {k}
-                {k === "需跟进"
-                  ? " · " + rows.filter((s) => actions.includes(s.phase)).length
-                  : ""}
-              </option>
-            ),
-          )}
+          {[
+            ...new Set([
+              "全部批次",
+              "需跟进",
+              ...rows.map((s) => s.phase),
+              filter,
+            ]),
+          ].map((k) => (
+            <option key={k} value={k}>
+              {k}
+              {k === "需跟进"
+                ? " · " + rows.filter((s) => actions.includes(s.phase)).length
+                : ""}
+            </option>
+          ))}
         </select>
         <SearchBox
           value={q}
@@ -377,6 +397,8 @@ function Plans({ go, orderId, index, pick }: ViewProps) {
   const req = useGpsQuery<GpsSchedule>("/schedule" + scope(orderId));
   if (!req.data) return <GpsPending {...req} />;
   const { plans } = req.data;
+  if (orderId && plans.some((plan) => plan.orderId !== orderId))
+    return <GpsPending retry={req.retry} error="返回排单与当前合同不一致" />;
   return !plans.length ? (
     <p className="wg-pending">Cargo-GPS 暂无匹配的排单</p>
   ) : (
@@ -490,10 +512,16 @@ export function GpsWorkspace({
 }: GpsNav & { kind: GpsKind; children: ReactNode }) {
   const ctx = useGps();
   const query = useSearchParams();
-  const [active, select] = useState<boolean>();
+  const source = sourceOf(query);
+  const select = (gps: boolean) => {
+    const params = new URLSearchParams(query.toString());
+    params.set("source", gps ? "gps" : "manual");
+    for (const k of ["line", "batch", "gpsRisk", "gpsItem"]) params.delete(k);
+    go("/workbench?" + params);
+  };
   if (!ctx) return children;
   const matched = !orderId || !ctx.data || ctx.index.has(orderId);
-  const on = active ?? (query.get("source") !== "manual" && matched);
+  const on = source ? source === "gps" : matched;
   return (
     <>
       <GpsSource
@@ -516,7 +544,10 @@ export function GpsWorkspace({
 export function GpsCase({ go, orderId }: GpsNav) {
   const ctx = useGps();
   const { hasPermission: can } = useServerSession();
-  const [kind, choose] = useState<GpsKind>("materials");
+  const risk = useSearchParams().get("gpsRisk");
+  const [kind, choose] = useState<GpsKind>(
+    risk === "late" || risk === "review" ? "transit" : "materials",
+  );
   if (!ctx?.data) return ctx ? <GpsPending {...ctx} /> : null;
   const order = ctx.index.get(orderId);
   if (!order) return <GpsMissing />;
@@ -547,7 +578,13 @@ export function GpsCase({ go, orderId }: GpsNav) {
           <button
             className="wf-add"
             onClick={() =>
-              go("/" + kind + "?order=" + encodeURIComponent(orderId))
+              go(
+                "/" +
+                  kind +
+                  "?order=" +
+                  encodeURIComponent(orderId) +
+                  "&source=gps",
+              )
             }
           >
             打开台账

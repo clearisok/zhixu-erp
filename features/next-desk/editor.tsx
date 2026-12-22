@@ -13,6 +13,7 @@ import {
   type Movement,
 } from "./model";
 import { write } from "./data";
+import { similarDemands } from "./flow-model";
 export type Editor =
   | {
       kind: "line" | "ship";
@@ -78,11 +79,12 @@ export function EditorDrawer({
   editor: Editor;
   book: Workbook;
   close: () => void;
-  saved: () => void;
+  saved: (line?: { id: string; order: string }) => void;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [dirty, setDirty] = useState(false);
+  const [duplicate, warn] = useState<{ key: string; message: string }>();
   const guard = useRef(false),
     receipt = useRef({ key: "", requestId: "" });
   const s = "batch" in e ? e.batch : undefined,
@@ -172,14 +174,52 @@ export function EditorDrawer({
         return;
     }
     const key = JSON.stringify(body);
+    if (e.kind === "line") {
+      if (book.partial) return setError("列表尚未读全，请先刷新核对。");
+      const matches = similarDemands(book.lines, body);
+      const first = matches[0];
+      const submitter = (event.nativeEvent as SubmitEvent).submitter;
+      if (
+        first &&
+        (duplicate?.key !== key || !submitter?.hasAttribute("data-split"))
+      ) {
+        const target = orders.find((o) => o.id === first.order_id);
+        setError("");
+        warn({
+          key,
+          message:
+            [
+              target?.salesContractNo || target?.orderNo,
+              first.name,
+              first.variant,
+              first.supply,
+              first.supplier,
+              units(first.demand) + " " + first.unit,
+            ]
+              .filter(Boolean)
+              .join(" · ") +
+            "。本站台账已有 " +
+            matches.length +
+            " 行相同需求。确认分批将另增一行，原记录保留。",
+        });
+        return;
+      }
+    }
     if (receipt.current.key !== key)
       receipt.current = { key, requestId: crypto.randomUUID() };
     guard.current = true;
     setBusy(true);
     setError("");
     try {
-      await write({ ...body, requestId: receipt.current.requestId });
-      saved();
+      const result = await write({
+        ...body,
+        requestId: receipt.current.requestId,
+      });
+      saved(
+        e.kind === "line"
+          ? { id: result.id, order: String(body.order) }
+          : undefined,
+      );
     } catch (err) {
       setError(
         err instanceof TypeError
@@ -205,7 +245,22 @@ export function EditorDrawer({
       }
       onClose={cancel}
     >
-      <form onSubmit={submit} onChange={() => setDirty(true)}>
+      <form
+        onSubmit={submit}
+        onChange={() => {
+          setDirty(true);
+          warn(undefined);
+        }}
+        onKeyDown={(event) => {
+          // Pressing Enter again in an input is not consent to a separate split.
+          if (
+            duplicate &&
+            event.key === "Enter" &&
+            event.target instanceof HTMLInputElement
+          )
+            event.preventDefault();
+        }}
+      >
         <fieldset disabled={busy}>
           {e.kind === "line" && (
             <>
@@ -535,17 +590,42 @@ export function EditorDrawer({
               ))}
             </>
           )}
+          {duplicate && (
+            <p role="alert" id="demand-duplicate">
+              可能重复录入。{duplicate.message}
+            </p>
+          )}
           {error && <p role="alert">{error}</p>}
           <div className="wn-foot">
             <button className="wn-btn" type="button" onClick={cancel}>
               {e.kind === "view" ? "关闭" : "取消"}
             </button>
-            {e.kind !== "view" && (
-              <button className="wn-btn solid" type="submit">
-                {busy
-                  ? "保存中…"
-                  : "保存" + (e.kind === "arrive" ? "到厂记录" : "")}
-              </button>
+            {duplicate ? (
+              <>
+                <button
+                  type="button"
+                  className="wn-btn"
+                  onClick={() => warn(undefined)}
+                >
+                  返回核对
+                </button>
+                <button
+                  type="submit"
+                  data-split
+                  className="wn-btn solid"
+                  aria-describedby="demand-duplicate"
+                >
+                  {busy ? "保存中…" : "确认分批新增"}
+                </button>
+              </>
+            ) : (
+              e.kind !== "view" && (
+                <button className="wn-btn solid" type="submit">
+                  {busy
+                    ? "保存中…"
+                    : "保存" + (e.kind === "arrive" ? "到厂记录" : "")}
+                </button>
+              )
             )}
           </div>
         </fieldset>

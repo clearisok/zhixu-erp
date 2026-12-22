@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Drawer } from "@/components/foundation";
 import type { GpsDetail, GpsShipment } from "../../server/cargo/gps-view";
-import { focusLink } from "./model";
+import { followPath } from "./flow-model";
 import {
   amount,
   lineTitle,
@@ -44,7 +44,7 @@ function Contract({
   go: Nav["go"];
 }) {
   return (
-    <button className="wn-link" onClick={() => go(focusLink(id))}>
+    <button className="wn-link" onClick={() => go(followPath(id, "gps"))}>
       {contract} · {style || "款号待核"} <ArrowUpRight />
     </button>
   );

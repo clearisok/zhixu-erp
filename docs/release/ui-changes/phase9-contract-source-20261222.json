@@ -1,0 +1,40 @@
+{
+  "baselineSha": "28eeda84b37751ed67e5fe927a73ca3feaa50f19",
+  "level": "V3",
+  "pages": [
+    "navigation",
+    "order-list",
+    "order-detail",
+    "material",
+    "quote-list",
+    "closing-adjustment"
+  ],
+  "paths": [
+    "app/next-desk.css",
+    "components/foundation/app-shell.tsx",
+    "features/next-desk/capacity.tsx",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/editor.tsx",
+    "features/next-desk/flow-model.ts",
+    "features/next-desk/follow.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/gps-model.ts",
+    "features/next-desk/gps.tsx",
+    "features/next-desk/material-ledger.tsx",
+    "features/next-desk/operations.tsx",
+    "features/next-desk/workflow.tsx"
+  ],
+  "visibleDifference": "Next 跟单台明确选单后，侧栏、工作区与刷新保持同一合同。本站与 Cargo-GPS 提醒分别标记日期并进入对应批次或物料，手工排单和物流沿用本站来源。新增本站需求后提供手工台账定位，对同合同同内容的再次独立新增给出分批确认，保留 GPS 筛选。错误合同响应拒绝展示。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/phase9-contract-source-20261222.md"
+  },
+  "evidence": [
+    "docs/tasks/active/phase9-contract-source-20261222.md",
+    "server/integration/next-contract-scope-ui.integration.test.mjs",
+    "server/integration/gps-ui.integration.test.mjs",
+    "tests/next-flow.test.mjs",
+    "tests/next-gps.test.mjs"
+  ]
+}

@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import {
   ChevronRight,
   Truck,
@@ -86,6 +86,7 @@ export function Ledger({
   open,
   order,
   selected,
+  locate,
   select,
 }: {
   book: Workbook;
@@ -95,8 +96,16 @@ export function Ledger({
   open: (e: Editor) => void;
   order: (id: string) => ReactNode;
   selected: string;
+  locate?: string;
   select: (id: string) => void;
 }) {
+  const target = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const node = target.current;
+    if (!node) return;
+    node.focus({ preventScroll: true });
+    node.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [locate]);
   if (!rows.length) return <div className="wn-empty">没有匹配的物料需求</div>;
   return (
     <div className="wn-scroll">
@@ -135,6 +144,7 @@ export function Ledger({
                 <tr data-active={expanded}>
                   <td>
                     <button
+                      ref={locate === l.id ? target : undefined}
                       className="wm-item"
                       aria-expanded={expanded}
                       onClick={toggle}

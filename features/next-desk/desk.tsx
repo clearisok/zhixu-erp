@@ -36,7 +36,13 @@ import { Workflow } from "./workflow";
 import { GpsProvider, GpsSource } from "./gps-client";
 import { GpsPanel } from "./gps";
 import { stamp } from "./gps-model";
-import { stageKeys, stages } from "./flow-model";
+import {
+  manualLinePath,
+  sourceOf,
+  stageKeys,
+  stages,
+  totalQty,
+} from "./flow-model";
 import { FollowDesk } from "./follow";
 import {
   stage,
@@ -157,10 +163,13 @@ function tabs(list: string[], active: string, change: (s: string) => void) {
 }
 export function Desk({ page }: { page: Page }) {
   const session = useServerSession();
+  const params = useSearchParams();
+  const locationKey =
+    page === "materials" || page === "transit" ? params.toString() : "";
   if (!nextDeskEnabled() || session.status !== "authenticated") return null;
   return (
     <SessionDesk
-      key={session.user.id + session.permissions.join(",") + page}
+      key={session.user.id + session.permissions.join(",") + page + locationKey}
       page={page}
     />
   );
@@ -173,6 +182,12 @@ function SessionDesk({ page }: { page: Page }) {
     [pending, refresh] = useState(0),
     [notice, setNotice] = useState("");
   const [now, setNow] = useState(todayCN);
+  const [savedLine, setSavedLine] = useState<{
+    id: string;
+    order: string;
+    key: string;
+  }>();
+  const [journalRevision, refreshJournal] = useState(0);
   // SessionDesk is keyed by user, grants and page. Each visible cell releases its own
   // subscription on unmount, including after a development Strict Mode remount.
   const [imageLoader] = useState(() =>
@@ -186,25 +201,30 @@ function SessionDesk({ page }: { page: Page }) {
   const scope = query.get("order") || "";
   const gpsItem = query.get("gpsItem") || "";
   const sourceKey = query.toString();
-  const [selection, change] = useState<{ key: string; gps: boolean }>();
-  const source = selection?.key === sourceKey ? selection.gps : undefined;
-  const setSource = (gps: boolean) => change({ key: sourceKey, gps });
+  const setSource = (gps: boolean) => {
+    const params = new URLSearchParams(sourceKey);
+    params.set("source", gps ? "gps" : "manual");
+    for (const k of ["gpsItem", "line", "batch"]) params.delete(k);
+    router.push("/" + page + "?" + params);
+  };
+  const source = sourceOf(query);
   const hasGps = !!(book?.edition?.gpsAt && read);
   const ledger = page === "materials" || page === "transit";
   const showGps =
     hasGps &&
     ledger &&
-    (source ??
-      (query.get("source") !== "manual" &&
-        !query.has("filter") &&
-        !query.has("q")));
+    (source ? source === "gps" : !query.has("filter") && !query.has("q"));
   const [search, find] = useState(query.get("q") || ""),
     [view, choose] = useState("明细"),
     [filter, setFilter] = useState(query.get("filter") || "全部"),
     [editor, open] = useState<Editor | null>(null);
   const [updating, update] = useState(false);
   const focus = query.get("focus") || "";
-  const [expanded, expand] = useState("");
+  const targetLine =
+    page === "materials" && scope && source === "manual"
+      ? query.get("line") || ""
+      : "";
+  const [expanded, expand] = useState(targetLine);
   const [group, setGroup] = useState("");
   const [selected, select] = useState<Quote | null>(null),
     [comparison, compare] = useState<
@@ -244,7 +264,10 @@ function SessionDesk({ page }: { page: Page }) {
         canQuote,
         initialFocus(),
       );
-      publish(first);
+      // An all-orders view would unmount its GPS filter on a partial index.
+      // During a journal refresh keep that view inert until the remaining
+      // pages settle. Failed pages still publish a retryable partial workbook.
+      if (!journalRevision || !first.partial || initialFocus()) publish(first);
       if (!first.partial || signal.aborted) return;
       let reading = false;
       function resume() {
@@ -262,14 +285,25 @@ function SessionDesk({ page }: { page: Page }) {
     }
     start().catch(failed);
     return () => controller.abort();
-  }, [pending, canQuote, canOrder, page]);
+  }, [pending, journalRevision, canQuote, canOrder, page]);
   useEffect(() => {
     const timer = setInterval(() => setNow(todayCN()), 60000);
     return () => {
       clearInterval(timer);
     };
   }, []);
+  function lineSaved(line: { id: string; order: string }) {
+    open(null);
+    setError("");
+    setNotice("");
+    setSavedLine({ ...line, key: sourceKey });
+    // Refresh the journal without remounting the active GPS filter/search.
+    update(true);
+    refreshJournal((n) => n + 1);
+  }
   function reload(msg = "") {
+    refreshJournal(0);
+    setSavedLine(undefined);
     setError("");
     setNotice(msg);
     open(null);
@@ -291,7 +325,7 @@ function SessionDesk({ page }: { page: Page }) {
       : undefined;
   const title = space ? stages[space] : titles[page];
   const action = (name: string, fn: () => void) => (
-    <button className="wn-btn solid" onClick={fn}>
+    <button className="wn-btn solid" onClick={fn} disabled={updating}>
       <Plus />
       {name}
     </button>
@@ -316,7 +350,9 @@ function SessionDesk({ page }: { page: Page }) {
         edit &&
         read &&
         page === "materials" &&
-        action("新增需求", () => open({ kind: "line", order: scope }))}
+        action(book?.edition ? "新增本站需求" : "新增需求", () =>
+          open({ kind: "line", order: scope }),
+        )}
       {!showGps &&
         edit &&
         read &&
@@ -330,7 +366,10 @@ function SessionDesk({ page }: { page: Page }) {
         <div className="wn-empty">
           {error ? (
             <>
-              <p role="alert">{error}</p>
+              <p role="alert">
+                {savedLine && "需求已保存，重新读取失败。"}
+                {error}
+              </p>
               <button className="wn-btn" onClick={() => reload()}>
                 重试
               </button>
@@ -347,6 +386,14 @@ function SessionDesk({ page }: { page: Page }) {
     .join("、");
   const orderBy = new Map(orders.map((o) => [o.id, o])),
     lineBy = new Map(lines.map((l) => [l.id, l]));
+  const receipt =
+    savedLine && read && savedLine.key === sourceKey ? savedLine : null;
+  const created =
+    receipt &&
+    orderBy.has(receipt.order) &&
+    lineBy.get(receipt.id)?.order_id === receipt.order
+      ? lineBy.get(receipt.id)
+      : null;
   const orderFor = (l: Line) => orderBy.get(l.order_id);
   const match = (...values: unknown[]) =>
     values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
@@ -506,12 +553,16 @@ function SessionDesk({ page }: { page: Page }) {
             </button>
           </div>
         )}
+        {targetLine && !lineList.some((l) => l.id === targetLine) && (
+          <p role="alert">指定需求不在当前合同或筛选范围内，请核对访问权限。</p>
+        )}
         <FlowSummary rows={lineList} />
         <FlowFilters rows={scopedLines} active={filter} choose={setFilter} />
         {view === "明细" ? (
           <Ledger
             open={open}
             selected={expanded}
+            locate={targetLine}
             select={expand}
             rows={lineList}
             book={book!}
@@ -757,6 +808,33 @@ function SessionDesk({ page }: { page: Page }) {
               </button>
             </div>
           )}
+          {receipt && (
+            <div className="wn-notice wn-saved-line" role="status">
+              <Check />
+              {updating ? (
+                "已保存，正在核对本站台账…"
+              ) : created ? (
+                <>
+                  <span>
+                    已存入本站手工台账 ·{" "}
+                    {orderBy.get(receipt.order)?.salesContractNo ||
+                      orderBy.get(receipt.order)?.orderNo}{" "}
+                    · {created.name} {totalQty([created.demand])} {created.unit}
+                  </span>
+                  <button
+                    onClick={() =>
+                      go(manualLinePath(receipt.order, receipt.id))
+                    }
+                  >
+                    查看该行
+                  </button>
+                </>
+              ) : (
+                "已保存，当前范围无法核对该行，请先刷新。"
+              )}
+              <button onClick={() => setSavedLine(undefined)}>关闭</button>
+            </div>
+          )}
           {notice && (
             <div className="wn-notice" role="status">
               <Check />
@@ -823,7 +901,9 @@ function SessionDesk({ page }: { page: Page }) {
               editor={editor}
               close={() => open(null)}
               book={book}
-              saved={() => reload("已保存，记录已更新")}
+              saved={(line) =>
+                line ? lineSaved(line) : reload("已保存，记录已更新")
+              }
             />
           )}
           {selected && (

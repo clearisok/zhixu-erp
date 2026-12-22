@@ -572,6 +572,21 @@
 .wn-notice button {
   margin-left: auto;
 }
+.wn-saved-line {
+  flex-wrap: wrap;
+}
+.wn-saved-line > span {
+  flex: 1 1 16rem;
+  overflow-wrap: anywhere;
+}
+.wn-saved-line button {
+  flex: none;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+.wn-saved-line button + button {
+  margin-left: 0;
+}
 .wn [role="alert"],
 .wn-drawer [role="alert"] {
   background: #fff0ec;
@@ -3050,6 +3065,26 @@ fieldset:disabled .ws-picker aside > .qc-button {
   border-bottom-color: var(--line);
   width: 100%;
   gap: 12px;
+}
+.wf-order:has(> a) > button {
+  padding-bottom: 6px;
+  border-bottom-color: transparent;
+}
+.wf-order > a {
+  display: block;
+  padding: 5px 9px 5px 20px;
+  text-decoration: none;
+}
+.wf-order > a:last-child {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.wf-order > a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.wf-order > a > em {
+  margin-top: 0;
+  overflow-wrap: anywhere;
 }
 .wf-list button:hover,
 .wf-grid-row:hover {

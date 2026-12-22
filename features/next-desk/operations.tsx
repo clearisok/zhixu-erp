@@ -75,7 +75,7 @@ export function Buy(c: Context) {
             onClick={() => open({ kind: "line", order: current?.order.id })}
           >
             <Plus />
-            新增需求
+            {c.book.edition ? "新增本站需求" : "新增需求"}
           </button>
         )}
       </Heading>
