@@ -8,4 +8,4 @@
 
 **验证。** 升级前后原表、序列、附件一致，迁移重跑无新增。初始冷备在独立演练环境恢复，登录、受权读取、附件原件与订单联查通过。公网 HTTPS、重定向、登录页、6 页、46 项资源及匿名和跨来源拒绝已核对。正式站未使用真实账号试写，备份已在同机隔离恢复，异机灾备待验证。[岗位清单](tasks/active/phase7-prelaunch-20261221.md#另列待签收项)仍待签收。
 
-**工程候选。** [A 批](https://github.com/clearisok/zhixu-erp/pull/205) 与 [B 批](https://github.com/clearisok/zhixu-erp/pull/206) 已合入 main，均未部署。[第十一阶段 C 批](tasks/active/phase11-search-help-sync-20261222.md) 在独立分支完成物流搜索定位、网页导读与页签、审计空态和同步证据展示。没有恢复自动同步。历史控制配置不能证明当前任务运行状态。业务签收、合并与部署另行决定。[上次状态](tasks/completed/2026-12-22-before-phase11/CURRENT_STATE.md)。
+**工程候选。** [A 批](https://github.com/clearisok/zhixu-erp/pull/205) 与 [B 批](https://github.com/clearisok/zhixu-erp/pull/206) 已合入 main，均未部署。[第十一阶段 C 批](tasks/active/phase11-search-help-sync-20261222.md) 在独立分支完成物流搜索定位、网页导读与页签、审计空态和同步证据展示。候选 429d39a9 干净构建及 58 项联合验收通过。没有恢复自动同步。历史控制配置不能证明当前任务运行状态。业务签收、合并与部署另行决定。[上次状态](tasks/completed/2026-12-22-before-phase11/CURRENT_STATE.md)。
