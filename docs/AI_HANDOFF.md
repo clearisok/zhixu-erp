@@ -1,7 +1,5 @@
-# 第十二阶段 · A、B、C 批整体验收
+# 第十三阶段 · 完成 Junto Next 备份与隔离恢复
 
-2026-12-22 · chore/phase12-abc-prelaunch · main d8e7cd9908b7deed60f0152953153654a8833f18 · [上次接力](tasks/completed/2026-12-22-before-phase12/AI_HANDOFF.md) · [验收](tasks/active/phase12-abc-acceptance-20261222.md)
+2026-12-22 · chore/phase13-junto-next-release · main bcf9ae2bf93a687bf4f8dfd49ea255994eb2c076 · [恢复与上线核验](tasks/active/phase13-junto-next-release-20261222.md) · [上次接力](tasks/completed/2026-12-22-before-phase13/AI_HANDOFF.md)
 
-**工程检查通过。** 验收 #205、#206、#207 合并版本 d8e7cd99。bb60f782 跨批操作前后 64 张业务表摘要一致，f05012b3 补充双来源、权限与原生缩放。干净构建、类型、lint、默认 1097、联合 62、业务专项 77、Junto 与迁移证据 9、本机帮助、发布回归 191 和基线均通过。摘要和复跑见[整体验收](tasks/active/phase12-abc-acceptance-20261222.md)。
-
-**边界。** 本阶段只交付测试与文档。测试提交已核对远端，最终提交与草稿 PR 见 [#203](https://github.com/clearisok/zhixu-erp/issues/203)。不合并、不部署、不恢复同步。实际岗位、实体设备、目标库最新配对备份和异机恢复另行核实。[当前状态](CURRENT_STATE.md)。
+切换前运行 9878ac13，候选 bcf9ae2b 已通过隔离恢复和联合核验。待单独更新 Next 应用并核验公网及数据。保留旧版本和数据库，不启动同步或 Worker，不执行初始化。详见[当前状态](CURRENT_STATE.md)。
