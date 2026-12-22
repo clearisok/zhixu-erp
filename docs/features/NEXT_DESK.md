@@ -1,4 +1,6 @@
-# Next 导航候选 · 2026-12-22 · 未部署
+# Next 导航 · 2026-12-22 · Junto 已上线 ed3537f2
+
+[发布与数据核验](../tasks/active/issue212-junto-release-20261222.md) · [原候选版本](https://github.com/clearisok/zhixu-erp/blob/ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c/docs/features/NEXT_DESK.md)。原站与 Mac 本机版不变。
 
 [#212 方案 v1 与入口对照](../tasks/active/issue212-next-navigation-20261222.md) · [D212](../DECISION_LOG.md)
 
