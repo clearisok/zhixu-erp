@@ -6848,6 +6848,15 @@
       "sha256": "1014f0302c9b85fe4f5c08c7f94dcf4b25bfc55e27c627e14cba031a7c9d7b67",
       "supersedes": "next-junto-live-decisions-20261222",
       "changeReason": "Record D212 for the approved Next navigation in #212. Keep the historical Junto release and its D209–D211 contract, source and permission boundaries."
+    },
+    {
+      "id": "next-workflow-navigation-live-20261222",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "59f90db1169a38d3b04e775971c8cc943ff171c8",
+      "sha256": "998a3cad3ea4c9884f60989f90631f423589ada56ee6a2d3f6cb5176d8988f35",
+      "supersedes": "next-workflow-navigation-decisions-20261222",
+      "changeReason": "Record the D212 rollout on Junto Next at ed3537f2. Keep the original approval, isolation boundaries, deployment history and user acceptance status."
     }
   ],
   "pages": [
