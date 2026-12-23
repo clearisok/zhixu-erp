@@ -30,18 +30,21 @@ export function useGpsQuery<T>(
   onDenied?: () => void,
   refreshOnFocus = false,
   source: "gps" | "ainuoke" = "gps",
+  directSource = false,
 ) {
+  const parent = useContext(Overview);
+  const direct = directSource || !!parent?.edition.direct;
   const [attempt, again] = useState(0);
   const [result, set] = useState<Result<T>>();
   const key = JSON.stringify([source, path, attempt]);
   // Do not reuse a previous search after permissions or filters change.
   if (result && result.key !== key) set(undefined);
   useEffect(() => {
-    if (!refreshOnFocus || !path) return;
+    if (path===null || (!direct && (!refreshOnFocus || !path))) return;
     const refresh = () => again((n) => n + 1);
     window.addEventListener("focus", refresh);
     const timer =
-      source === "ainuoke"
+      source === "ainuoke" || direct
         ? window.setInterval(() => {
             if (!document.hidden) refresh();
           }, 300000)
@@ -50,7 +53,7 @@ export function useGpsQuery<T>(
       window.removeEventListener("focus", refresh);
       window.clearInterval(timer);
     };
-  }, [path, refreshOnFocus, source]);
+  }, [path, refreshOnFocus, source, direct]);
   const parentDenied = useContext(Denied);
   const denied = onDenied ?? parentDenied;
   useEffect(() => {
@@ -75,7 +78,7 @@ export function useGpsQuery<T>(
                   ? "登录或权限已变更"
                   : source === "ainuoke"
                     ? "艾诺科物料读取失败"
-                    : "来源读取失败",
+                    : direct ? "艾诺科读取失败" : "Cargo-GPS 读取失败",
           });
         });
     }, delay);
@@ -83,7 +86,7 @@ export function useGpsQuery<T>(
       clearTimeout(timer);
       stop.abort();
     };
-  }, [path, delay, key, denied, source]);
+  }, [path, delay, key, denied, source, direct]);
   // Never display the previous contract, page or filter under a new heading.
   const current = result?.key === key ? result : undefined;
   return {
@@ -149,7 +152,7 @@ export function GpsProvider({
 }) {
   const [revoked, change] = useState(false);
   const stop = useMemo(() => () => change(true), []);
-  const request = useGpsQuery<GpsOverview>(edition?.gpsAt ? "" : null, 0, stop);
+  const request = useGpsQuery<GpsOverview>(edition?.gpsAt ? "" : null, 0, stop, false, "gps", edition?.direct);
   const index = useMemo(
     () => new Map(request.data?.orders.map((o) => [o.id, o])),
     [request.data],
