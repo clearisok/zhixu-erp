@@ -1,5 +1,7 @@
-# #214 · Next 物料范围与采集验证
+# #214 · Next 物料试用待评审
 
-2026-12-23 · `feat/214-next-material-trial` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [用户决定与核对表](tasks/active/issue214-material-trial-20261223.md) · [上次接力](tasks/completed/2026-12-23-before-issue214/AI_HANDOFF.md)
+2026-12-23 · `feat/214-next-material-trial` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [用户决定、逐份核对与验收](tasks/active/issue214-material-trial-20261223.md) · [上次接力](tasks/completed/2026-12-23-before-issue214/AI_HANDOFF.md)
 
-首阶段 94707e16 已交付远端。隔离采集和清洗专项 44 项、Next 联合 63 项通过。13 份均匹配，跨时点更新模拟中 3 份保留待核。下一步绑定 D214 提交证据、完成发布基线与常规回归并提交评审。保留原有 D208 运行边界，不上线、不恢复生产采集。
+采集与清洗 94707e16、范围与 D214 96c5e1fb 均已核实远端。专项 44、Next 联合 63、本机 13、默认回归 1098、发布基线 191 项通过。[需求 #214](https://github.com/clearisok/zhixu-erp/issues/214) 仅限隔离开发与验证。当前连接不能改 Project 字段。
+
+下一步是用户评审。跨时点的 3 份缺行合同保留待核。真实采集、合并、部署、扩围和采集方交接须另行明确。保留原站和 Cargo-GPS 现状，Next 继续 D208 独立副本，不消费旧队列。

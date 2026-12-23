@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "6dd3deb22b49dcd79d9c2014afe52411f10ba27b",
-  "verifiedAt": "2026-12-22",
+  "baselineSha": "ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c",
+  "verifiedAt": "2026-12-23",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -6848,6 +6848,15 @@
       "sha256": "1014f0302c9b85fe4f5c08c7f94dcf4b25bfc55e27c627e14cba031a7c9d7b67",
       "supersedes": "next-junto-live-decisions-20261222",
       "changeReason": "Record D212 for the approved Next navigation in #212. Keep the historical Junto release and its D209–D211 contract, source and permission boundaries."
+    },
+    {
+      "id": "next-material-trial-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "96c5e1fbdd3e48eb414fd4a66c0ee976e5f27f6d",
+      "sha256": "5c4b20fda74f4dd7d06f85768e212fcc65a1052197fb83ad30e7738587758058",
+      "supersedes": "next-workflow-navigation-decisions-20261222",
+      "changeReason": "Record D214 for the approved 13-contract Next material trial. Preserve historical capture, production isolation and D212 navigation."
     }
   ],
   "pages": [
