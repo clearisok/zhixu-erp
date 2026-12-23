@@ -1,7 +1,5 @@
-# Next 导航 · #212 方案 v1
+# #214 · 13 份物料试用
 
-2026-12-22 · `feat/next-order-flow-nav` · main `6dd3deb22b49dcd79d9c2014afe52411f10ba27b` · [决定与验收](tasks/active/issue212-next-navigation-20261222.md) · [前一版接力](tasks/completed/2026-12-22-before-issue212/AI_HANDOFF.md)
+2026-12-23 · `feat/214-next-material-trial` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [授权与试验](tasks/active/issue214-material-trial-20261223.md) · [上一版](tasks/completed/2026-12-23-before-issue214/AI_HANDOFF.md)
 
-开发提交 [f70ff32c](https://github.com/clearisok/zhixu-erp/commit/f70ff32c8418b40ec0386b23c5facd208f49b381) 已核对远端，D212 证据绑定该提交。Junto 隔离联测 62/62，本机 Next 13/13，普通 Server 25/25，默认测试 1098/1098，发布基线 191/191。30 张截图与复核命令见验收记录。最终交付与评审回链 [#212](https://github.com/clearisok/zhixu-erp/issues/212)。
-
-下一步待用户评审。Project #1 已包含需求，字段状态待有权限的连接核对。本次不部署。Junto 上次发布为 bcf9ae2b，原站独立。不要连接业务库、恢复采集或把隔离测试当作用户签收。
+首阶段完成隔离双读和同批明细比对。43 项测试通过，分时点模拟更新的 3 份缺行合同保留待核。下一阶段接入 Next 物料范围并验证界面、权限和发布基线。未启用真实采集、未合并或发布。
