@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
@@ -46,8 +47,8 @@ export function SwitchView({
   children?: ReactNode;
 }) {
   return (
-    <div className="wb-row">
-      <div className="wb-tabs">
+    <>
+      <NextHeader slot="views"><div className="wb-tabs" role="group" aria-label="页面视图">
         <button type="button" aria-pressed={board} onClick={() => set(true)}>
           <LayoutDashboard />
           {label}
@@ -56,9 +57,9 @@ export function SwitchView({
           <Table2 />
           明细表
         </button>
-      </div>
-      {children}
-    </div>
+      </div></NextHeader>
+      {children && <NextHeader>{children}</NextHeader>}
+    </>
   );
 }
 function Filters({
@@ -93,12 +94,33 @@ const quotePhase = (q: Quote) =>
     partially_confirmed: "部分确认",
     confirmed: "已确认",
   })[q.summary?.status ?? ""] ?? "待核实";
+function planAmount(row: Quote, field: "price" | "confirmed") {
+  const amounts = row.planAmounts?.map(plan => plan[field] ?? "—");
+  if (!amounts?.length || amounts.every(x => x === "—")) return "—";
+  if (amounts.every(x => x === "关联未核实")) return "关联未核实";
+  return amounts.join(" / ");
+}
+function quoteRowPrice(row: Quote) {
+  return planAmount(row, ["confirmed", "partially_confirmed"].includes(row.summary?.status ?? "")
+    ? "confirmed" : "price");
+}
+
+function unitCostText(row: Quote) {
+  return row.unitCosts?.map(v => v === null ? "—" : "¥" + v.toFixed(2)).join(" / ") || "—";
+}
+
 export function Quotes({
+  onCurrent,
+  onFile,
+  archived,
   rows,
   open,
   picture,
   target,
 }: {
+  onCurrent: (row?: Quote) => void;
+  onFile: (row: Quote) => void;
+  archived: boolean;
   rows: Quote[];
   open: (q: Quote) => void;
   picture: (q: Quote) => ReactNode;
@@ -110,6 +132,10 @@ export function Quotes({
     (q) => filter === "本页全部" || quotePhase(q) === filter,
   );
   const q = list.find((q) => q.id === selected) ?? list[0];
+  useEffect(() => {
+    onCurrent(q);
+    return () => onCurrent(undefined);
+  }, [onCurrent, q]);
   const processing = q?.summary?.quoteType === "processing";
   const field = (k: keyof NonNullable<Quote["business"]>) =>
     q.business?.[k]?.display ?? "—";
@@ -143,13 +169,7 @@ export function Quotes({
               </small>
             </span>
             <span>
-              <b>
-                {r.business?.[
-                  r.summary?.quoteType === "processing"
-                    ? "labor"
-                    : "garmentPrice"
-                ]?.display || "—"}
-              </b>
+              <b>{quoteRowPrice(r)}</b>
               <small>
                 {r.summary?.revisionLabel} ·{" "}
                 {r.summary?.priceVersionCount ?? "—"} 个方案
@@ -169,7 +189,7 @@ export function Quotes({
             <ChevronRight />
           </button>
         ))}
-        {!list.length && <p className="wb-empty">当前筛选没有报价</p>}
+        {!list.length && <p className="wb-empty">{archived && !rows.length ? "暂无归档报价" : "当前筛选没有报价"}</p>}
       </section>
       {q && (
         <aside className="wb-pane wb-inspector">
@@ -188,15 +208,16 @@ export function Quotes({
               </small>
             </div>
           </div>
-          <div className="wb-pair">
+          <div className="wb-pair wn-unit-prices">
+            {!processing && q.unitCosts && <span>单件成本<strong>{unitCostText(q)}</strong></span>}
             <span>
               {processing ? "报价工价" : "成衣报价"}
-              <strong>{field(processing ? "labor" : "garmentPrice")}</strong>
+              <strong>{planAmount(q, "price")}</strong>
             </span>
             <span>
               客户确认
               <strong>
-                {field(processing ? "confirmedLabor" : "confirmedGarment")}
+                {planAmount(q, "confirmed")}
               </strong>
             </span>
           </div>
@@ -226,7 +247,11 @@ export function Quotes({
           </div>
           {Array.from({ length: q.summary?.priceVersionCount || 0 }, (_, i) => (
             <div key={i} className="wb-plan">
-              <b>{q.plans?.[i]?.name || "方案 " + (i + 1)}</b>
+              <b>{q.plans?.[i]?.name || "方案 " + (i + 1)}
+                {q.summary?.status === "partially_confirmed" && q.planAmounts?.[i]?.confirmed &&
+                  <small>{q.planAmounts[i].confirmed === "—" ? "未确认" : q.planAmounts[i].confirmed === "关联未核实"
+                    ? "关联未核实" : "已确认 " + q.planAmounts[i].confirmed}</small>}
+              </b>
               <span>{units(q.schemeQuantities?.[i] ?? null)} 件</span>
               {target && (
                 <span>
@@ -236,9 +261,10 @@ export function Quotes({
               )}
             </div>
           ))}
-          <Button onClick={() => open(q)}>
-            打开报价 <ArrowUpRight size={15} />
-          </Button>
+          <div className="wn-file-buttons">
+            <Button variant="secondary" onClick={() => onFile(q)}>{archived ? "恢复跟进" : "归档报价"}</Button>
+            <Button onClick={() => open(q)}>打开报价 <ArrowUpRight size={15} /></Button>
+          </div>
         </aside>
       )}
     </div>

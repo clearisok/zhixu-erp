@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 import { buildInfo } from "../runtime/build-info";
 import {
   useEffect,
@@ -32,7 +33,9 @@ import { DirectQuoteCreateButton } from "@/features/quote-center/components/quot
 import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authority";
 
 import { StatusDot } from "./board/status-dot";
+import { materialRange } from "./material-range";
 import { Workflow } from "./workflow";
+import { LiveMaterials, showLiveMaterials } from "./live-materials";
 import { GpsProvider, GpsSource } from "./gps-client";
 import { GpsPanel } from "./gps";
 import { stamp } from "./gps-model";
@@ -204,6 +207,7 @@ function SessionDesk({ page }: { page: Page }) {
   const sourceKey = query.toString();
   const setSource = (gps: boolean) => {
     const params = new URLSearchParams(sourceKey);
+    if (query.get("source") === "ainuoke") params.delete("q");
     params.set("source", gps ? "gps" : "manual");
     for (const k of ["gpsItem", "gpsAllocation", "line", "batch"]) params.delete(k);
     router.push("/" + page + "?" + params);
@@ -211,10 +215,11 @@ function SessionDesk({ page }: { page: Page }) {
   const source = sourceOf(query);
   const hasGps = !!(book?.edition?.gpsAt && read);
   const ledger = page === "materials" || page === "transit";
+  const live = hasGps && page === "materials" && showLiveMaterials(book?.edition, query, scope);
   const showGps =
     hasGps &&
     ledger &&
-    (source ? source === "gps" : !query.has("filter") && !query.has("q"));
+    (live || (source ? source === "gps" : !query.has("filter") && !query.has("q")));
   const [search, find] = useState(query.get("q") || ""),
     [view, choose] = useState("明细"),
     [filter, setFilter] = useState(query.get("filter") || "全部"),
@@ -331,10 +336,11 @@ function SessionDesk({ page }: { page: Page }) {
       {name}
     </button>
   );
+  const tracking = page === "materials" && showGps && book?.edition?.materialSync;
   const top = (
-    <div className="wn-tools">
-      {book?.edition && (
-        <small className="wg-edition" title="独立副本，未连接自动同步">
+    <div className={tracking ? "wn-tools wg-track-actions" : "wn-tools"}>
+      {book?.edition && !tracking && (
+        <small className="wg-edition" title={book.edition.materialSync ? "基础数据副本时间，物料采集时间单独显示" : "独立副本，未连接自动同步"}>
           {buildInfo.buildId === "weaveops-next-junto-v5"
             ? "Junto 副本"
             : "本机版"}{" "}
@@ -436,8 +442,14 @@ function SessionDesk({ page }: { page: Page }) {
         .filter((s) => s.items.some((i) => i.line === l.id))
         .map((s) => s.invoice),
     );
+  const range =
+    page === "materials" || space === "buy"
+      ? materialRange(book.edition, query)
+      : null;
   const matched = lines.filter(
-    (l) => (!scope || l.order_id === scope) && matchLine(l),
+    (l) =>
+      (scope ? l.order_id === scope : !range || range.has(l.order_id)) &&
+      matchLine(l),
   );
   const scopedLines = matched.filter(
     (l) =>
@@ -522,11 +534,13 @@ function SessionDesk({ page }: { page: Page }) {
     }
     return (
       <section>
-        <header>
+        <NextHeader slot="views">
           {tabs(["明细", "按订单", "按物料", "按供应商"], view, (k) => {
             setGroup("");
             choose(k);
           })}
+        </NextHeader>
+        <NextHeader>
           <button
             className="wn-btn"
             disabled={!lineList.length}
@@ -540,7 +554,7 @@ function SessionDesk({ page }: { page: Page }) {
             <FileDown />
             导出明细
           </button>
-        </header>
+        </NextHeader>
         {group && (
           <div className="wn-notice">
             {JSON.parse(group).join(" · ")}
@@ -655,6 +669,8 @@ function SessionDesk({ page }: { page: Page }) {
             filter,
             setFilter,
           )}
+          </header>
+        <NextHeader>
           <div className="wn-tools">
             <input
               hidden
@@ -688,7 +704,7 @@ function SessionDesk({ page }: { page: Page }) {
               导出 Excel
             </button>
           </div>
-        </header>
+        </NextHeader>
         {grid(
           [
             "报关发票号",
@@ -766,7 +782,7 @@ function SessionDesk({ page }: { page: Page }) {
         }
       >
         <div className={page === "workbench" ? "wn wf-wrap" : "wn"}>
-          {page !== "workbench" && (
+          {page !== "workbench" && !tracking && (
             <div className="wn-heading">
               <h1>{title}</h1>
               {!showGps && (
@@ -795,7 +811,14 @@ function SessionDesk({ page }: { page: Page }) {
             </div>
           )}
           {hasGps && ledger && (
-            <GpsSource orderId={scope} active={showGps} choose={setSource} />
+            <GpsSource
+              pageLevel
+              orderId={scope}
+              active={showGps}
+              live={live}
+              choose={setSource}
+              materialGo={page === "materials" ? go : undefined}
+            />
           )}
           {scope && (
             <div className="wn-notice">
@@ -858,6 +881,8 @@ function SessionDesk({ page }: { page: Page }) {
           )}
           {(page === "materials" || page === "transit") && !read ? (
             "无权查看物料跟进"
+          ) : live ? (
+            <LiveMaterials key={sourceKey + pending} orderId={scope} />
           ) : showGps && (page === "materials" || page === "transit") ? (
             <GpsPanel
               kind={page}
@@ -903,7 +928,16 @@ function SessionDesk({ page }: { page: Page }) {
             <EditorDrawer
               editor={editor}
               close={() => open(null)}
-              book={book}
+              book={
+                editor.kind === "line" && range
+                  ? {
+                      ...book,
+                      orders: orders.filter(
+                        (o) => range.has(o.id) || o.id === editor.order,
+                      ),
+                    }
+                  : book
+              }
               saved={(line) =>
                 line ? lineSaved(line) : reload("已保存，记录已更新")
               }

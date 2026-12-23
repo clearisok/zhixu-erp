@@ -6,11 +6,18 @@ import { load } from "./data";
 import { focusLink, qurl, type Workbook } from "./model";
 import { Search, CornerDownLeft } from "lucide-react";
 import { Kbd } from "./board/kbd";
+import { useLiveSearch } from "./live-materials";
 import { useGpsSearch } from "./gps-client";
+import { MaterialRange } from "./material-range";
 import { lineTitle } from "./gps-model";
 type Entry = { label: string; href: string };
 type Hit = { kind: string; title: string; detail: string; path: string };
-function results(book: Workbook | undefined, nav: Entry[], text: string) {
+function results(
+  book: Workbook | undefined,
+  nav: Entry[],
+  text: string,
+  trial?: string[],
+) {
   const items: Hit[] = nav.map((n) => ({
     kind: "前往",
     title: n.label,
@@ -36,6 +43,7 @@ function results(book: Workbook | undefined, nav: Entry[], text: string) {
       });
     const lines = new Map(book.lines.map((l) => [l.id, l]));
     for (const l of book.lines) {
+      if (trial && !trial.includes(l.order_id)) continue;
       const o = orders.get(l.order_id);
       if (!o) continue;
       const detail = [
@@ -150,6 +158,8 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
     [error, fail] = useState(""),
     [value, edit] = useState(""),
     [index, choose] = useState(0);
+  const [allMaterials, setAllMaterials] = useState(false);
+  const trial = book?.edition?.trialOrders;
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const c = new AbortController();
@@ -169,8 +179,24 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
   const gps = useGpsSearch(
     !!book?.edition?.gpsAt && order && can("style_progress.read"),
     value,
+    12,
+    !!trial && allMaterials,
   );
-  const rows = results(book, nav, value);
+  const rows = results(book, nav, value, allMaterials ? undefined : trial);
+  const live = useLiveSearch(
+    !!book?.edition?.materialSync && order && can("style_progress.read"),
+    value,
+  );
+  for (const d of live.data?.rows ?? []) {
+    rows.push({
+      kind: "艾诺科",
+      title: [d.item.code, d.item.name].filter(Boolean).join(" "),
+      detail: [d.contract, d.style, d.item.variant].filter(Boolean).join(" · "),
+      path:
+        "/materials?" +
+        new URLSearchParams({ source: "ainuoke", q: d.contract }),
+    });
+  }
   const labels = { invoice: "发票", dispatch: "出运单", issue: "出库单" };
   for (const d of gps.data?.rows ?? []) {
     for (const hit of d.matches?.length ? d.matches : [null]) {
@@ -226,6 +252,15 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
           }}
         />
       </label>
+      {trial && (
+        <MaterialRange
+          all={allMaterials}
+          change={(all) => {
+            setAllMaterials(all);
+            choose(0);
+          }}
+        />
+      )}
       <div
         className="wf-results"
         role="listbox"
@@ -252,6 +287,12 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
         <p role="alert">{error}</p>
       ) : !book ? (
         <p>正在读取单据…</p>
+      ) : live.pending ? (
+        <p role="status">查询艾诺科物料…</p>
+      ) : live.error ? (
+        <p role="alert">
+          {live.error} <button onClick={live.retry}>重试</button>
+        </p>
       ) : gps.pending ? (
         <p role="status">查询 Cargo-GPS…</p>
       ) : gps.error ? (

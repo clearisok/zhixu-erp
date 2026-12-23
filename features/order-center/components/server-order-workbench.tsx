@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 
 import { OrderCargo } from "@/features/next-desk/order-cargo";
 import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authority";
@@ -58,11 +59,11 @@ export function ServerOrderWorkbench({ detail, trustedIdentity, deliveryPlanRefr
         : <p className="ow-help">{materialRead?.status === "loading" ? "正在核对物料数据。" : "暂无已确认的待处理事项。各环节数据是否可用，请查看下方模块。"}</p>}
       {hasAttention && !processing && <Button className="ow-attention-action" variant="text" size="compact" onClick={showMaterial}>查看物料跟进 →</Button>}
     </section>
-    <div className="ow-tabs" role="tablist" aria-label="订单工作台内容" ref={tablist} onKeyDown={event => {
+    <NextHeader slot="views"><div className="ow-tabs" role="tablist" aria-label="订单工作台内容" ref={tablist} onKeyDown={event => {
       const index = tabs.findIndex(item => item.id === tab);
       const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
       if (next === null) return; event.preventDefault(); setTab(tabs[next].id); (tablist.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next])?.focus();
-    }}>{tabs.map(item => <button key={item.id} type="button" role="tab" id={`ow-tab-${item.id}`} aria-controls={`ow-panel-${item.id}`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
+    }}>{tabs.map(item => <button key={item.id} type="button" role="tab" id={`ow-tab-${item.id}`} aria-controls={`ow-panel-${item.id}`} aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onClick={() => setTab(item.id)}>{item.label}</button>)}</div></NextHeader>
     <div id="ow-panel-overview" role="tabpanel" aria-labelledby="ow-tab-overview" hidden={tab !== "overview"}>
       <div className="ow-overview-grid"><div className="ow-main-stack">
         <Card className="oc-server-detail-section ow-delivery"><header><h2>交付计划</h2></header><div className="ow-section-body"><SavedDeliveryPlans orderId={detail.id} active processing={processing} refreshToken={deliveryPlanRefreshToken} compact /></div></Card>

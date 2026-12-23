@@ -8,7 +8,7 @@ import {
 } from "@/features/quote-center/server/quote-server-editor-adapter";
 import { formatFinalGarmentPrice } from "@/features/quote-center/model/final-quote-format";
 import { materialUsage } from "./material-usage";
-import { nullablePriceVersionMetrics as metrics } from "@/features/quote-center/model/quote-presentation";
+import { nullablePriceVersionMetrics as metrics, quoteCostReady as ready } from "@/features/quote-center/model/quote-presentation";
 import type { PriceVersion } from "@/features/quote-center/model/quote-view-model";
 import { createClosingClient } from "@/features/closing-center/server/closing-client";
 import type { ClosingYear } from "@/features/closing-center/server/closing-year-projection";
@@ -32,31 +32,6 @@ const money = (v: number | null) =>
         minimumFractionDigits: 2,
       });
 const pct = (v: number | null) => (v === null ? "—" : v.toFixed(1) + "%");
-function ready(v: PriceVersion) {
-  return (
-    v.labor.value !== null &&
-    (v.pricingParameters.laborCurrency !== "USD" ||
-      Number(v.pricingParameters.usdCnyRate) > 0) &&
-    v.fabrics.every(
-      (l) =>
-        (!l.name && !l.unitPrice) ||
-        (l.unitPrice !== null &&
-          l.segmentLengthCm !== null &&
-          (l.purchaseUnit === "meter" ||
-            (l.gsm !== null && l.netWidthCm !== null))),
-    ) &&
-    v.trims.every(
-      (l) =>
-        (!l.name && !l.unitPrice) || (l.unitPrice !== null && l.usage !== null),
-    ) &&
-    v.otherCosts.every(
-      (l) =>
-        (!l.name && !l.unitPrice) ||
-        l.amount !== null ||
-        (l.unitPrice !== null && l.usage !== null),
-    )
-  );
-}
 function useQuote(id: string) {
   const [data, set] = useState<EditableServerQuoteRecord | null>();
   useEffect(() => {

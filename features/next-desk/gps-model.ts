@@ -12,6 +12,7 @@ import { distance } from "./readiness.ts";
 export const filters: Record<GpsFilter, string> = {
   all: "全部物料",
   chase: "自购待催",
+  follow: "差额待跟进",
   check: "待核对",
   self: "全部自购",
   "missing-unit": "单位待核",
@@ -190,3 +191,10 @@ export function shipmentMatches(
     .toLowerCase();
   return keys.every((k) => text.includes(k));
 }
+
+export const rateText = (rate: number | null) =>
+  rate === null
+    ? "—"
+    : rate < 99 && rate >= 98.995
+      ? "<99%"
+      : rate.toFixed(2) + "%";

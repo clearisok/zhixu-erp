@@ -1,7 +1,5 @@
-# Next 导航 · #212 方案 v1
+# Next 个人报价与顶栏 · #219
 
-2026-12-22 · `feat/next-order-flow-nav` · main `6dd3deb22b49dcd79d9c2014afe52411f10ba27b` · [决定与验收](tasks/active/issue212-next-navigation-20261222.md) · [前一版接力](tasks/completed/2026-12-22-before-issue212/AI_HANDOFF.md)
+2026-12-23 · feat/219-next-quote-workspace · main ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c · [批准、测试及截图](tasks/active/issue219-next-quote-workspace-20261223.md) · [此前接力](tasks/completed/2026-12-23-before-issue219/AI_HANDOFF.md)
 
-开发提交 [f70ff32c](https://github.com/clearisok/zhixu-erp/commit/f70ff32c8418b40ec0386b23c5facd208f49b381) 已核对远端，D212 证据绑定该提交。Junto 隔离联测 62/62，本机 Next 13/13，普通 Server 25/25，默认测试 1098/1098，发布基线 191/191。30 张截图与复核命令见验收记录。最终交付与评审回链 [#212](https://github.com/clearisok/zhixu-erp/issues/212)。
-
-下一步待用户评审。Project #1 已包含需求，字段状态待有权限的连接核对。本次不部署。Junto 上次发布为 bcf9ae2b，原站独立。不要连接业务库、恢复采集或把隔离测试当作用户签收。
+承接未合并的 #216，起点 41d3e85b。1013769b 归档及 d38b9fb9 页面提交已核对远端。隔离检查通过，交付审阅。U1 试查可补 0 行，维持现状。用户仅批准开发验证，未授权合并、部署或真实建表。后续批准后先检查 Next 配对备份和[归档权限](features/QUOTE_CENTER.md#next-个人归档--219)。
