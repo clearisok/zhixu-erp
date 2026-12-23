@@ -1,5 +1,7 @@
-# Next 个人报价与顶栏 · #219
+# Next 个人艾诺科账号配置 · #221
 
-2026-12-23 · feat/219-next-quote-workspace · main ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c · [批准、测试及截图](tasks/active/issue219-next-quote-workspace-20261223.md) · [此前接力](tasks/completed/2026-12-23-before-issue219/AI_HANDOFF.md)
+2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [个人配置授权与验收](tasks/active/issue221-personal-ainuoke-20261223.md) · [#220 合入时的摘要](tasks/completed/2026-12-23-before-issue221/AI_HANDOFF.md)
 
-承接未合并的 #216，起点 41d3e85b。1013769b 归档及 d38b9fb9 页面提交已核对远端。隔离检查通过，交付审阅。U1 试查可补 0 行，维持现状。用户仅批准开发验证，未授权合并、部署或真实建表。后续批准后先检查 Next 配对备份和[归档权限](features/QUOTE_CENTER.md#next-个人归档--219)。
+分支 `feat/221-personal-account-next`。此前实现已在 84d86c211c1c45527bfdf5dde1aab7513e95075d 保存，使用新 main 重建以保留 D218 个人报价归档和全局顶栏。Next 个人配置仅本人可管理，独立于物料 6c825884。未授权使用真实个人密码做验收，未开放令牌借用。
+
+用户已明确授权部署 Next。候选须核对 #220 切换和数据状态，不能覆盖另一发布。保留 #214、原站、历史数据、原有任务及所有其他服务。未合并 #221。人工业务验收和实际席位仍待核实。

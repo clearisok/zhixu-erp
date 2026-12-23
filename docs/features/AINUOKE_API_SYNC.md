@@ -1,5 +1,16 @@
 # 艾诺科个人账号与只读 Direct API
 
+## Junto Next 个人连接 · 2026-12-23
+
+[需求、授权与验收](../tasks/active/issue221-personal-ainuoke-20261223.md)。[设置页](../../features/ainuoke-api/components/personal-account-page.tsx)读取本人状态。服务端用活跃织序会话的用户 UUID 作为唯一主体，不接受代管。旧页面使用校验头和状态版本防止误操作，写入还要经过同源和请求头检查。每个真实 Next 用户均可自助配置，沿用原身份生命周期，不分配新角色或报表权限。
+
+[专用服务](../../server/personal-ainuoke)通过[受限套接字](../../ops/junto-next/compose.personal.yml)独立持锁，使用随机独立密钥和 AES-256-GCM 按身份绑定加密文件。密钥、状态、通道分别使用 0400、0700、0750。网页不挂载密钥或状态。部署后应分开保管密钥和加密状态备份，恢复时核对撤权记录，避免回滚到旧授权。密钥不符拒绝启动。个人密钥不能借用原应用的密钥。风险依据见 [OWASP 密文存储建议](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html)。
+
+[Python 会话](../../tools/ainuoke-bridge/ainuoke_bridge/personal_session.py)仅在内存保管上游会话。用户勾选同意并验证成功后，下一次显式登录织序时异步尝试复用，有明确到期或无会话才登录一次。没有固定八小时上限和保活循环。没有到期提示时，内存存在只表示曾成功建立连接。上游随时可能使会话失效。现阶段无个人业务报表请求，不能据此证明任意业务接口可用。
+
+个人登录间隔至少 8 秒，每人 10 分钟最多 5 次，进程每分钟最多 10 次。被拒或结果不明时保留旧配置并暂停。失败不会阻止织序登录。上游仍为 D109 固定 HTTP，首次保存和更新前提示。解除仅删除本人保存的凭据和内存会话，保留无凭据的防重及节流状态。无上游全局注销。物料 #214、上传助手和旧 Windows 个人桥保持分离。
+
+
 2026-10-13 / 单位候选 PR：用户转述 IT 确认 6087050 `QtyUnit` 是逐需求单位，适用于 `TotalNum`、`cgnum`、入库、物料出运和出库；目标三需求四来源行返回一致的“个”，三行编码已由用户在上游界面确认。Adapter 将 `QtyUnit` 传给共用 Material pipeline，只有只读投影在每条需求所有来源行一致非空时显示；缺失未知，冲突暂停该需求投影汇总，不改变正式计算或持久化 schema。[脱敏核对](../tasks/active/evidence/ainuoke-targeted-diagnostic/qtyunit-confirmed-2026-10-13.md)。工程候选不等于真实激活/部署。
 
 2026-10-12：下文为历史Windows个人Bridge契约。新增Linux首批共享Source快照能力见[AINUOKE_SERVER_SOURCE](AINUOKE_SERVER_SOURCE.md)与D-105；不替换Windows凭据存储，不把Browser mock当作可信身份。新Source默认关闭，未真实激活。

@@ -1,5 +1,9 @@
 # 决策日志
 
+### D221-P Next 每用户个人艾诺科连接
+
+2026-12-23 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/221#issuecomment-7987441403)。仅 Junto Next 使用真实登录主体管理个人账号，保留 D070 个人隔离，独立于 Windows 原型和 D215 物料来源。以[账号管理](../server/personal-ainuoke/accounts.ts)和[本人接口](../server/personal-ainuoke/route.ts)为准。验证通过后加密持久化个人凭据，令牌只留内存。无固定八小时硬上限，保留上游有效性、拒绝暂停及 D109 风险提示。未授权向工具共享令牌或增加真实业务读取。
+
 ### D218 Next 个人报价归档与页头
 
 2026-12-23 · Active，限 [#219 v1 个人版、物料来源在标题后](tasks/active/issue219-next-quote-workspace-20261223.md)，不授权上线。归档是登录账号对报价的个人跟进分类。[单独事件](../server/quotes/personal-archive.ts)只追加，按当前账号独立版本核对。仅报价中心显式请求的列表按此分类，报价本身的确认、可见权限、关联订单、附件及历史不变。新建与旧链接照常可用。页面默认视图按现有用户和浏览器偏好保存。单件成本沿用试算的加成前口径，已确认金额按该报价的有效确认展示。页级视图紧随标题，操作靠右。D217 的跟进参考保持不变，U1 未获可用补充单位。

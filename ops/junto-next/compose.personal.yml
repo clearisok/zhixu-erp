@@ -1,0 +1,37 @@
+# Additional Next-only account service. This overlay does not update the material worker.
+services:
+  personal:
+    image: "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6"
+    pull_policy: never
+    user: "10002:65534"
+    working_dir: /next
+    entrypoint: ["flock", "-n", "/personal-state/owner.lock", "node"]
+    command: ["dist/server/server/personal-ainuoke/daemon.js", "--personal-next"]
+    environment:
+      NODE_ENV: production
+      WEAVEOPS_REVISION: ${WEAVEOPS_REVISION:?required}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 48
+    mem_limit: 256m
+    cpus: 0.5
+    ulimits:
+      core: 0
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s=require('node:net').createConnection('/personal-channel/accounts.sock',()=>s.end());s.on('error',()=>process.exit(1))"]
+      timeout: 5s
+      interval: 20s
+      retries: 3
+    volumes:
+      - ./releases/${WEAVEOPS_REVISION:?required}:/next:ro
+      - ./personal/channel:/personal-channel
+      - ./personal/state:/personal-state
+      - ./personal/key:/private/personal-key:ro
+  app:
+    environment:
+      WEAVEOPS_PERSONAL_ACCOUNTS: "1"
+    volumes:
+      - ./personal/channel:/personal-channel:ro
