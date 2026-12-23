@@ -1,7 +1,7 @@
 # WeaveOps Cost V1 本机接力
 
 <!-- dual -->
-2026-12-23 · [双口径修订及明确授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-7986264129) 从干净的 `1b3fda26f796ca4231400d54ea7f67ce9c2218d1` 继续，main 为下列同一祖先。新增本机只读出库、外协和运费分配，合成测试 5 项与指定款只读取数通过。私有连接暂未切换，下一步验证计算、界面、历史和导出。下文是原采购版验收。
+2026-12-23 · [双口径修订及明确授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-7986264129)。采集 `6905998e239fbe7d5d6033e883b34fbc86664113` 已核实远端，干净工作树进入计算阶段。新结构独立核对出库、美元工价与分配行，汇率重算只追加版本。11 项单测、5 项采集、类型和局部 lint 通过。只读查询曾登录超时，未落库，重新完整查询后各工厂及三种汇总范围与独立试算逐项一致。接下来验证页面与导出、历史恢复和本机整体验收。下文为原采购版验收。
 <!-- end -->
 
 2026-12-23 · [#217](https://github.com/clearisok/zhixu-erp/issues/217) · `feat/cost-tool-v1` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [范围与验证](tasks/active/issue217-cost-v1-20261223.md) · [原接力](tasks/completed/2026-12-23-before-issue217/AI_HANDOFF.md)

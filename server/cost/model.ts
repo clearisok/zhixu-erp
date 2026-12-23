@@ -5,9 +5,11 @@ import {
 import { normalizeSourceUnit } from "../../features/ainuoke-material-progress/confirmed-facts.ts";
 import { materialSupplyScope } from "../../features/ainuoke-material-progress/projection.ts";
 
-type Row = Record<string, string>;
-export type Evidence = {
-  schema: 1;
+import { check, integer, rounded, scaled, decimal, equal } from "./numeric.ts";
+import { reconcile, type Detail, type Supplement } from "./detail.ts";
+export { CostError } from "./numeric.ts";
+export type Row = Record<string, string>;
+export type Evidence = ({ schema: 1 } | Supplement) & {
   contracts: {
     order: Row;
     colors: Row[];
@@ -16,7 +18,7 @@ export type Evidence = {
   }[];
   purchases: Row[];
 };
-export class CostError extends Error {}
+
 export const categories = ["自购面料", "自购辅料", "客供辅料"] as const;
 export type Category = (typeof categories)[number];
 type Purchase = {
@@ -57,9 +59,11 @@ export type Contract = {
   exceptions: Exception[];
   missing: Category[];
   decision?: Decision;
+  detail?: Detail;
 };
 export type Report = {
-  version: 1;
+  version: 1 | 2;
+  exchangeRate?: string;
   id: string;
   at: string;
   syncedAt: string;
@@ -72,39 +76,6 @@ export type HistoryItem = Pick<
   "id" | "at" | "syncedAt" | "style" | "event"
 >;
 
-function check(ok: unknown, message = "单据归属不一致"): asserts ok {
-  if (!ok) throw new CostError(message);
-}
-function integer(n: number) {
-  check(Number.isSafeInteger(n) && n >= 0, "数量或金额超出范围");
-  return n;
-}
-// Decimal inputs stay exact, including purchase prices with six decimal places.
-function decimal(s: string) {
-  check(
-    typeof s === "string" && /^\d{1,16}(?:\.\d{1,12})?$/.test(s),
-    "数量、单价或金额缺失或格式异常",
-  );
-  const [whole, fraction = ""] = s.split(".");
-  return {
-    value: BigInt(whole + fraction),
-    scale: BigInt(10) ** BigInt(fraction.length),
-  };
-}
-function scaled(s: string, factor = 1) {
-  const { value, scale } = decimal(s);
-  const n = value * BigInt(factor);
-  check(n % scale === BigInt(0), "件数或金额精度异常");
-  return integer(Number(n / scale));
-}
-function equal(a: string, b: string) {
-  const left = decimal(a),
-    right = decimal(b);
-  return left.value * right.scale === right.value * left.scale;
-}
-function rounded(n: bigint, d: bigint) {
-  return integer(Number((n + d / BigInt(2)) / d));
-}
 export function perPiece(cents: number, quantity: number) {
   return rounded(BigInt(cents), BigInt(quantity));
 }
@@ -124,7 +95,7 @@ export function basis(c: Contract) {
 }
 export function warnings(c: Contract) {
   const list = [...c.exceptions];
-  if (short(c) && !c.decision?.confirmed)
+  if (!c.detail && short(c) && !c.decision?.confirmed)
     list.unshift({
       label: "未出完",
       detail:
@@ -189,7 +160,10 @@ function extractPurchase(
 }
 
 export function calculate(e: Evidence, previous: Contract[] = []): Contract[] {
-  check(e.schema === 1 && e.contracts.length, "没有可核算的合同");
+  check(
+    (e.schema === 1 || e.schema === 2) && e.contracts.length,
+    "没有可核算的合同",
+  );
   const style = norm(e.contracts[0].order.GoodsDesc);
   const index = new Map(e.purchases.map((p) => [p.category + p.id, p]));
   check(index.size === e.purchases.length, "采购明细编号重复");
@@ -197,156 +171,167 @@ export function calculate(e: Evidence, previous: Contract[] = []): Contract[] {
     bills = new Set<string>(),
     shipIds = new Set<string>(),
     used = new Set<string>();
-  return e.contracts.map(({ order: o, colors, materials, shipments: raw }) => {
-    const id = o.id,
-      number = bill(o.BillNo),
-      factory = norm(o.InsideOrderNo);
-    check(
-      id &&
-        number &&
-        factory &&
-        style &&
-        norm(o.GoodsDesc) === style &&
-        !bills.has(number) &&
-        !ids.has(id),
-    );
-    ids.add(id);
-    bills.add(number);
-    const ordered = scaled(o.Num);
-    check(o.QtyUnit === "件" && ordered > 0, "缺少有效订单件数");
-    check(
-      colors.length &&
-        colors.every((r) => bill(r.BillNo) === number) &&
-        colors.reduce((n, x) => n + scaled(x.SizeNum), 0) === ordered,
-      "订单与色码合计不一致",
-    );
-    const exceptions: Exception[] = [];
-    function flag(label: string, detail: string) {
-      exceptions.push({ label, detail });
-    }
-    if (o.Status !== "生效")
-      flag("合同状态", (o.Status || "未标明") + "，已纳入核算");
-    const shipments = raw
-      .map((s) => {
-        check(
-          s.id &&
-            !shipIds.has(s.id) &&
-            s.billno &&
-            bill(s.ExpContractNo) === number &&
-            norm(s.insideorderno) === factory &&
-            norm(s.GoodsNo) === style &&
-            s.QtyUnit === "件",
-          "出运明细重复、单位异常或归属不一致",
-        );
-        shipIds.add(s.id);
-        if (!s.outdate) flag("缺出运日期", s.billno + "，已按登记数量计入");
-        return {
-          ref: s.id,
-          number: s.billno,
-          quantity: scaled(s.Num),
-          date: s.outdate?.slice(0, 10) || "",
-          registered: s.FDate?.slice(0, 10) || "",
-          color: s.CnColor || "",
-        };
-      })
-      .sort((a, b) => a.ref.localeCompare(b.ref));
-    const shipped = integer(shipments.reduce((n, s) => n + s.quantity, 0));
-    const purchases = new Map<string, Purchase>(),
-      demands = new Map<string, Row>(),
-      linked = new Set<string>();
-    for (const m of materials) {
+  const contracts = e.contracts.map(
+    ({ order: o, colors, materials, shipments: raw }) => {
+      const id = o.id,
+        number = bill(o.BillNo),
+        factory = norm(o.InsideOrderNo);
       check(
-        m.id &&
-          ["面料", "辅料"].includes(m.lx) &&
-          m.ExpContractID === id &&
-          bill(m.ExpContractNo) === number &&
-          norm(m.insideorderno) === factory &&
-          norm(m.styleno) === style,
+        id &&
+          number &&
+          factory &&
+          style &&
+          norm(o.GoodsDesc) === style &&
+          !bills.has(number) &&
+          !ids.has(id),
       );
-      const demand = m.lx + m.id;
-      const old = demands.get(demand);
+      ids.add(id);
+      bills.add(number);
+      const ordered = scaled(o.Num);
+      check(o.QtyUnit === "件" && ordered > 0, "缺少有效订单件数");
       check(
-        !old || old.SupplyType === m.SupplyType,
-        "同一需求存在多个供料方式",
+        colors.length &&
+          colors.every((r) => bill(r.BillNo) === number) &&
+          colors.reduce((n, x) => n + scaled(x.SizeNum), 0) === ordered,
+        "订单与色码合计不一致",
       );
-      demands.set(demand, m);
-      if (!m.cgmxid) {
-        check(!m.cgid && !m.cgdh && !m.goodsamount, "采购缺失明细编号");
-        continue;
+      const exceptions: Exception[] = [];
+      function flag(label: string, detail: string) {
+        exceptions.push({ label, detail });
       }
-      const category = classification(m);
-      if (!category) continue;
-      linked.add(demand);
-      const key = m.lx + m.cgmxid;
-      const line = extractPurchase(m, index.get(key), category, o);
-      const seen = purchases.get(key);
-      if (seen) {
-        check(
-          JSON.stringify(line) === JSON.stringify(seen),
-          "同一采购明细出现冲突",
-        );
-        continue;
-      }
-      check(!used.has(key), "采购明细跨合同，需核实分摊");
-      used.add(key);
-      purchases.set(key, line);
-      if (!line.unit) flag("缺采购单位", line.number + " · " + line.name);
-      if (!line.cents)
-        flag("零金额", line.number + " · " + category + " · " + line.name);
-      if (line.difference)
+      if (o.Status !== "生效")
         flag(
-          "单据金额差异",
-          line.number +
-            " · " +
-            line.name +
-            "，单据比数量乘单价" +
-            (line.difference > 0 ? "高" : "低") +
-            (Math.abs(line.difference) / 100).toFixed(2) +
-            " 元，采用单据金额",
+          "合同状态",
+          (o.Status || "未标明") +
+            (e.schema === 2 ? "，只计算采购口径" : "，已纳入核算"),
         );
-    }
-    const missing: Category[] = [];
-    for (const [k, m] of demands) {
-      const category = classification(m);
-      const item =
-        [m.CnName, m.CnColor].filter(Boolean).join(" · ") +
-        "（需求 " +
-        m.id +
-        "）";
-      if (!category) flag((m.SupplyType || "未知供料") + m.lx + "未计入", item);
-      else if (!linked.has(k)) {
-        missing.push(category);
-        flag(category + "无采购", item);
+      const shipments = raw
+        .map((s) => {
+          check(
+            s.id &&
+              !shipIds.has(s.id) &&
+              s.billno &&
+              bill(s.ExpContractNo) === number &&
+              norm(s.insideorderno) === factory &&
+              norm(s.GoodsNo) === style &&
+              s.QtyUnit === "件",
+            "出运明细重复、单位异常或归属不一致",
+          );
+          shipIds.add(s.id);
+          if (!s.outdate) flag("缺出运日期", s.billno + "，已按登记数量计入");
+          return {
+            ref: s.id,
+            number: s.billno,
+            quantity: scaled(s.Num),
+            date: s.outdate?.slice(0, 10) || "",
+            registered: s.FDate?.slice(0, 10) || "",
+            color: s.CnColor || "",
+          };
+        })
+        .sort((a, b) => a.ref.localeCompare(b.ref));
+      const shipped = integer(shipments.reduce((n, s) => n + s.quantity, 0));
+      const purchases = new Map<string, Purchase>(),
+        demands = new Map<string, Row>(),
+        linked = new Set<string>();
+      for (const m of materials) {
+        check(
+          m.id &&
+            ["面料", "辅料"].includes(m.lx) &&
+            m.ExpContractID === id &&
+            bill(m.ExpContractNo) === number &&
+            norm(m.insideorderno) === factory &&
+            norm(m.styleno) === style,
+        );
+        const demand = m.lx + m.id;
+        const old = demands.get(demand);
+        check(
+          !old || old.SupplyType === m.SupplyType,
+          "同一需求存在多个供料方式",
+        );
+        demands.set(demand, m);
+        if (!m.cgmxid) {
+          check(!m.cgid && !m.cgdh && !m.goodsamount, "采购缺失明细编号");
+          continue;
+        }
+        const category = classification(m);
+        if (!category) continue;
+        linked.add(demand);
+        const key = m.lx + m.cgmxid;
+        const line = extractPurchase(m, index.get(key), category, o);
+        const seen = purchases.get(key);
+        if (seen) {
+          check(
+            JSON.stringify(line) === JSON.stringify(seen),
+            "同一采购明细出现冲突",
+          );
+          continue;
+        }
+        check(!used.has(key), "采购明细跨合同，需核实分摊");
+        used.add(key);
+        purchases.set(key, line);
+        if (!line.unit) flag("缺采购单位", line.number + " · " + line.name);
+        if (!line.cents)
+          flag("零金额", line.number + " · " + category + " · " + line.name);
+        if (line.difference)
+          flag(
+            "单据金额差异",
+            line.number +
+              " · " +
+              line.name +
+              "，单据比数量乘单价" +
+              (line.difference > 0 ? "高" : "低") +
+              (Math.abs(line.difference) / 100).toFixed(2) +
+              " 元，采用单据金额",
+          );
       }
-    }
-    if (!materials.length) flag("缺物料明细", "没有可核算的面辅料");
-    const contract: Contract = {
-      id,
-      number: o.BillNo,
-      style: o.GoodsDesc,
-      factory: o.InsideOrderNo,
-      status: o.Status || "未标明",
-      ordered,
-      shipped,
-      shipments,
-      purchases: [...purchases.values()],
-      exceptions,
-      missing,
-    };
-    const prior = previous.find((c) => c.id === id);
-    if (
-      prior?.decision &&
-      prior.number === contract.number &&
-      prior.factory === contract.factory &&
-      prior.style === contract.style &&
-      prior.ordered === ordered &&
-      JSON.stringify(prior.shipments) === JSON.stringify(shipments)
-    )
-      contract.decision = prior.decision;
-    else if (prior?.decision?.confirmed)
-      flag("短装确认失效", "订单或出运依据已变更，按最新数据重算");
-    return contract;
-  });
+      const missing: Category[] = [];
+      for (const [k, m] of demands) {
+        const category = classification(m);
+        const item =
+          [m.CnName, m.CnColor].filter(Boolean).join(" · ") +
+          "（需求 " +
+          m.id +
+          "）";
+        if (!category)
+          flag((m.SupplyType || "未知供料") + m.lx + "未计入", item);
+        else if (!linked.has(k)) {
+          if (e.schema === 2 && category === "自购辅料") continue;
+          missing.push(category);
+          flag(category + "无采购", item);
+        }
+      }
+      if (!materials.length) flag("缺物料明细", "没有可核算的面辅料");
+      const contract: Contract = {
+        id,
+        number: o.BillNo,
+        style: o.GoodsDesc,
+        factory: o.InsideOrderNo,
+        status: o.Status || "未标明",
+        ordered,
+        shipped,
+        shipments,
+        purchases: [...purchases.values()],
+        exceptions,
+        missing,
+      };
+      if (e.schema === 2) return contract;
+      const prior = previous.find((c) => c.id === id);
+      if (
+        prior?.decision &&
+        prior.number === contract.number &&
+        prior.factory === contract.factory &&
+        prior.style === contract.style &&
+        prior.ordered === ordered &&
+        JSON.stringify(prior.shipments) === JSON.stringify(shipments)
+      )
+        contract.decision = prior.decision;
+      else if (prior?.decision?.confirmed)
+        flag("短装确认失效", "订单或出运依据已变更，按最新数据重算");
+      return contract;
+    },
+  );
+  if (e.schema === 2) reconcile(e, contracts);
+  return contracts;
 }
 
 export const measures = [...categories, "自购合计", "含客供合计"] as const;

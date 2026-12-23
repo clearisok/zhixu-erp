@@ -88,13 +88,25 @@ test("cost • isolated reader rejects errors and truncated output, withholds ra
   );
   set('{"result":{}}', 1);
   await assert.rejects(read("S", () => {}));
-  set('{"done":1,"total":1}\n' + JSON.stringify({ result: fixture() }));
+  set(JSON.stringify({ result: fixture() }));
+  await assert.rejects(
+    read("S", () => {}),
+    /双口径采集/,
+  );
+  const updated = {
+    ...fixture(),
+    schema: 2,
+    issues: [],
+    labor: [],
+    freight: [],
+  };
+  set('{"done":1,"total":1}\n' + JSON.stringify({ result: updated }));
   let progress;
   assert.deepEqual(
     await read("S", (p) => {
       progress = p;
     }),
-    fixture(),
+    updated,
   );
   assert.deepEqual(progress, { done: 1, total: 1 });
 });

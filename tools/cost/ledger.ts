@@ -10,6 +10,8 @@ import {
   type Evidence,
 } from "../../server/cost/model.ts";
 
+import { compareCosts, requireRate } from "../../server/cost/summary.ts";
+
 function match(s: string) {
   return s.normalize("NFKC").trim().toUpperCase();
 }
@@ -36,7 +38,8 @@ export class Ledger {
     const row = this.db.prepare("SELECT body FROM history WHERE id=?").get(id);
     if (!row) throw new CostError("没有找到核算记录");
     const report = JSON.parse(String(row.body)) as Report;
-    if (report.version !== 1) throw new CostError("本机记录版本不匹配");
+    if (report.version !== 1 && report.version !== 2)
+      throw new CostError("本机记录版本不匹配");
     return report;
   }
   private latest(style: string) {
@@ -46,13 +49,15 @@ export class Ledger {
     return row ? this.get(String(row.id)) : null;
   }
   private append(report: Report) {
-    summarize(report.contracts);
+    if (report.version === 2)
+      compareCosts(report.contracts, report.exchangeRate || "");
+    else summarize(report.contracts);
     this.db
       .prepare("INSERT INTO history (id,style,body) VALUES (?,?,?)")
       .run(report.id, match(report.style), JSON.stringify(report));
     return report;
   }
-  sync(e: Evidence, query: string) {
+  sync(e: Evidence, query: string, rate?: unknown) {
     const style = e.contracts[0]?.order.GoodsDesc;
     if (
       !style ||
@@ -65,22 +70,43 @@ export class Ledger {
       )
     )
       throw new CostError("查到的款号与请求不符");
-    const contracts = calculate(e, this.latest(style)?.contracts);
+    const prior = this.latest(style);
+    const contracts = calculate(e, prior?.contracts);
+    const fx = rate === undefined ? prior?.exchangeRate || "" : rate;
     const at = new Date().toISOString();
     return this.append({
-      version: 1,
+      version: e.schema,
+      ...(e.schema === 2
+        ? { exchangeRate: fx === "" ? "" : requireRate(fx) }
+        : {}),
       id: randomUUID(),
       style,
       contracts,
       at,
       syncedAt: at,
-      event: "同步核算",
+      event: e.schema === 2 ? "双口径核算" : "同步核算",
+    });
+  }
+  changeRate(id: string, value: unknown) {
+    const exchangeRate = requireRate(value);
+    const previous = this.get(id);
+    if (previous.version !== 2 || this.latest(previous.style)?.id !== id)
+      throw new CostError("请在最新双口径记录上修改汇率");
+    if (Number(previous.exchangeRate) === Number(exchangeRate)) return previous;
+    return this.append({
+      ...previous,
+      exchangeRate,
+      id: randomUUID(),
+      at: new Date().toISOString(),
+      event: "调整汇率 · " + exchangeRate + " 元/美元",
     });
   }
   decide(id: string, contractId: string, confirmed: boolean, note: string) {
     const previous = this.get(id);
     if (this.latest(previous.style)?.id !== id)
       throw new CostError("此记录已有更新，请查看最新核算");
+    if (previous.version !== 1)
+      throw new CostError("双口径按成衣销售合同状态出清");
     const contract = previous.contracts.find((c) => c.id === contractId);
     if (
       !contract ||

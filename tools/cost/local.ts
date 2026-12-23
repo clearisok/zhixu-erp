@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { CostError, type Report } from "../../server/cost/model.ts";
+import { requireRate } from "../../server/cost/summary.ts";
 import { exportReport } from "./export.ts";
 import type { Ledger } from "./ledger.ts";
 import type { Reader, Progress } from "./connector.ts";
@@ -75,7 +76,11 @@ export function localServer(ledger: Ledger, reader: Reader, assets: Assets) {
         const input = await body(req);
         if (progress)
           return json(409, { error: "正在同步，请等待本次查询结束" });
+        if (path === "/rate" && typeof input.id === "string")
+          return state(ledger.changeRate(input.id, input.exchangeRate));
         if (path === "/sync") {
+          if (input.exchangeRate !== undefined && input.exchangeRate !== "")
+            requireRate(input.exchangeRate);
           const style =
             typeof input.style === "string"
               ? input.style.normalize("NFKC").trim().toUpperCase()
@@ -87,7 +92,7 @@ export function localServer(ledger: Ledger, reader: Reader, assets: Assets) {
             const e = await reader(style, (p) => {
               progress = p;
             });
-            const report = ledger.sync(e, style);
+            const report = ledger.sync(e, style, input.exchangeRate);
             progress = null;
             return state(report);
           } finally {

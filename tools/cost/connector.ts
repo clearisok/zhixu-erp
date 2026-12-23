@@ -73,6 +73,8 @@ export function localReader(home: string): Reader {
       });
       child.on("close", (code) => {
         if (fault || code !== 0 || tail || !result) reject(fault || failure());
+        else if (result.schema !== 2)
+          reject(new CostError("本机连接程序未更新双口径采集，未保存新记录"));
         else resolve(result);
       });
       child.stdin.end(JSON.stringify({ style }) + "\n");
