@@ -21,6 +21,7 @@ import {
   juntoOrigin,
   juntoRequest,
 } from "./junto.js";
+import { accountPort } from "../personal-ainuoke/route.js";
 import { materialFeed } from "./material-feed.js";
 import { loadMaterialScope, loadMaterialTrial } from "./material-trial.js";
 import { localObjects } from "./storage.js";
@@ -156,6 +157,9 @@ async function start(folder: string, port: number, hosted: boolean) {
       localEdition: {
         gps: verifyGpsPhases(await loadGpsSnapshot(root, marker.gps)),
         weaveopsAt: marker.when,
+        ...(hosted && process.env.WEAVEOPS_PERSONAL_ACCOUNTS === "1"
+          ? {personalAccount: accountPort("/personal-channel/accounts.sock")}
+          : {}),
         ...(feed
           ? { materialSync: feed.index }
           : hosted && process.env.WEAVEOPS_NEXT_MATERIAL_TRIAL === "1"

@@ -144,6 +144,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, onReq
     {label:"角色权限",href:"/system-settings/roles"},
     {label:"用户管理",href:"/system-settings/users"},
     {label:"操作日志",href:"/system-settings/operation-logs"},
+    {label:"艾诺科账号配置",href:"/system-settings/ainuoke-account"},
     {label:"艾诺科同步记录",href:"/system-settings/ainuoke-sync-records"},
   ];
   const visibleSystemRoutes = (freshServer ? formalSystemRoutes : serverSettingsMode ? serverSystemRoutes : systemRoutes).filter((route) => (route.href !== "/system-settings/ainuoke-sync-records" || freshServer && serverSession.hasPermission("ainuoke.view") && serverSession.hasPermission("audit_log.view")) && (route.href !== "/system-settings/progress-settings" || freshServer && isEnabledServerRoute(route.href)) && (!freshServer || isEnabledServerRoute(route.href)) && (!localSingleUser || route.href !== "/basic-settings/user-permissions" && route.href !== "/system-settings/roles" && route.href !== "/system-settings/users") && (!freshServer || !["/system-settings/roles","/system-settings/users"].includes(route.href) || serverSession.hasPermission("user_permissions.manage")));

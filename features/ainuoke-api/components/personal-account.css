@@ -1,0 +1,51 @@
+.wo-personal-account {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 760px);
+  min-width: 0;
+  align-content: start;
+}
+.wo-personal-account > * {
+  min-width: 0;
+}
+.wo-personal-account .qc-form-item input {
+  width: 100%;
+  min-width: 0;
+}
+.wo-personal-actions,
+.wo-personal-consent,
+.wo-personal-wide {
+  grid-column: 1 / -1;
+}
+.wo-personal-actions,
+.wo-personal-consent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wo-personal-actions {
+  flex-wrap: wrap;
+}
+.wo-personal-consent {
+  font-size: 13px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.wo-personal-consent .qc-checkbox {
+  flex: none;
+}
+.wo-personal-account [role="status"] {
+  color: var(--forest);
+  font-size: 13px;
+}
+@media (max-width: 599px) {
+  .wo-personal-consent {
+    align-items: flex-start;
+  }
+  .wo-personal-account .qc-page-title-line {
+    flex-wrap: wrap;
+  }
+  .wo-personal-account .qc-form-section-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

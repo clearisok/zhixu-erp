@@ -7275,6 +7275,7 @@
     "/system-settings/quote-settings",
     "/system-settings/operation-logs",
     "/system-settings/ainuoke-sync-records",
+    "/system-settings/ainuoke-account",
     "/basic-settings/user-permissions",
     "/order-center",
     "/order-center/server-detail",

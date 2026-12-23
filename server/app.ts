@@ -3,6 +3,7 @@ import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
 import {setTemplate,templateBytes} from "./quotes/customer-template.js";
 import { contractKeys } from "./cargo/next-materials.js";
+import { routePersonalAccount } from "./personal-ainuoke/route.js";
 import { routeGps, type LocalEdition } from "./cargo/gps-routes.js";
 import { workbenchOrder } from "./local-edition/workbench.js";
 import {routeSyncAudit} from './ainuoke-source/audit-routes.js';
@@ -336,6 +337,10 @@ async function route(
       user: publicIdentity(result.identity),
       permissions: result.identity.permissions,
     });
+    // Only a successful, explicit sign-in can request an opt-in personal connection.
+    // Never couple the response or WeaveOps session to upstream availability.
+    const personal = dependencies.localEdition?.personalAccount;
+    if (personal) void Promise.resolve().then(() => personal(result.identity.userId, {action:"auto"})).catch(() => {});
     return;
   }
 
@@ -366,6 +371,7 @@ async function route(
     return;
   }
 
+  if (path === "/api/v1/me/ainuoke-account" && await routePersonalAccount(request,response,dependencies)) return;
   if (await routeSyncAudit(request,response,dependencies)) return;
 
   if (request.method === "GET" && path === "/api/v1/operation-logs") {

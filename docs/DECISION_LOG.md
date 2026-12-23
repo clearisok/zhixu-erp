@@ -1,5 +1,9 @@
 # 决策日志
 
+### D221-P Next 每用户个人艾诺科连接
+
+2026-12-23 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/221#issuecomment-7987441403)。仅 Junto Next 使用真实登录主体管理个人账号，保留 D070 个人隔离，独立于 Windows 原型和 D215 物料来源。以[账号管理](../server/personal-ainuoke/accounts.ts)和[本人接口](../server/personal-ainuoke/route.ts)为准。验证通过后加密持久化个人凭据，令牌只留内存。无固定八小时硬上限，保留上游有效性、拒绝暂停及 D109 风险提示。未授权向工具共享令牌或增加真实业务读取。
+
 ### D217 Next 物料跟进参考与催料判断
 
 - 2026-12-23 · Active，限 [#214 改版示意和 P0](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7982399137) 的 Next 物料追踪。根据 6087051 同一需求全部行的 QtyUnit 和独立采购明细，建立只读跟进参考单位。没有依据、冲突和跨单位不计算。不将参考单位写入正式需求、收发流、手工账或齐套。D182、D187、D190、D193 的正式来源事实保持不变。不读 Cargo-GPS 在线数据作为应用输入。

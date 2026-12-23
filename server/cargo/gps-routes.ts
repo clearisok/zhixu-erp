@@ -30,6 +30,7 @@ import {
 } from "./gps-view.js";
 
 export type LocalEdition = {
+  personalAccount?: import("../personal-ainuoke/contract.js").PersonalPort;
   gps: GpsSnapshot;
   weaveopsAt: string;
   materialTrial?: TrialContract[];

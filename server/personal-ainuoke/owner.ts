@@ -1,0 +1,109 @@
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { resolve } from "node:path";
+import { createInterface } from "node:readline";
+import type { Owner } from "./accounts.js";
+
+type Request =
+  | { actor: string; action: "view" | "drop" }
+  | { actor: string; action: "login"; username: string; password: string };
+// One private pipe per installation. Only closed status codes cross back to Node.
+export function createOwner(
+  start: typeof spawn = spawn,
+): Owner & { close(): void } {
+  let worker: ChildProcessWithoutNullStreams | null = null;
+  let pending: ((line: string) => void) | null = null;
+  let previous = Promise.resolve();
+  function send(message: Request): Promise<string> {
+    if (!worker && message.action !== "login") return Promise.resolve("idle");
+    if (!worker) {
+      const child = start(
+        "python3",
+        ["-B", "-m", "ainuoke_bridge.personal_session"],
+        {
+          cwd: resolve("tools/ainuoke-bridge"),
+          env: {
+            NODE_ENV: "production",
+            PATH: process.env.PATH,
+            LANG: "C.UTF-8",
+            PYTHONUTF8: "1",
+          },
+          stdio: "pipe",
+        },
+      );
+      worker = child;
+      const stop = () => {
+        if (worker !== child) return;
+        worker = null;
+        child.kill();
+        pending?.("unavailable");
+      };
+      child.on("error", stop).on("exit", stop);
+      child.stdin.on("error", stop);
+      child.stdout.on("error", stop);
+      child.stderr.resume();
+      createInterface({ input: child.stdout }).on("line", (line) => {
+        if (worker !== child) return;
+        if (
+          !pending ||
+          !["idle", "connected", "unavailable", "rejected", "seats"].includes(
+            line,
+          )
+        )
+          stop();
+        else pending(line);
+      });
+    }
+    const current = worker;
+    return new Promise<string>((resolve) => {
+      const timer = setTimeout(() => {
+        if (worker === current) {
+          worker = null;
+          current.kill();
+          pending?.("unavailable");
+        }
+      }, 15500);
+      pending = (line) => {
+        clearTimeout(timer);
+        pending = null;
+        resolve(line);
+      };
+      current.stdin.write(JSON.stringify(message) + "\n");
+    });
+  }
+  function exchange(message: Request) {
+    const call = previous.then(() => send(message));
+    previous = call.then(
+      () => {},
+      () => {},
+    );
+    return call;
+  }
+  return {
+    async login(actor, username, password) {
+      const status = await exchange({
+        actor,
+        action: "login",
+        username,
+        password,
+      });
+      return status === "connected" ||
+        status === "seats" ||
+        status === "rejected"
+        ? status
+        : "unavailable";
+    },
+    async status(actor) {
+      return (await exchange({ actor, action: "view" })) === "connected"
+        ? "connected"
+        : "idle";
+    },
+    async drop(actor) {
+      await exchange({ actor, action: "drop" });
+    },
+    close() {
+      worker?.kill();
+      worker = null;
+      pending?.("unavailable");
+    },
+  };
+}

@@ -1,5 +1,7 @@
 # Next 物料追踪 · 改版 P0 · 2026-12-23
 
+2026-12-23 · 仅 Junto Next 的系统设置增加[艾诺科账号配置](AINUOKE_API_SYNC.md)。每人只管理自己的个人连接。网页和物料页面的刷新均不启动个人登录。其他站点不开放。
+
 [批准与现场核对](../tasks/active/issue214-material-trial-20261223.md#物料追踪改版-p0) · [采集依据](AINUOKE_SYNC_RELIABILITY.md) · [跟进判断](../../server/cargo/material-progress.ts) · [服务端分组](../../server/cargo/next-materials.ts)。
 
 - Junto Next 启用物料采集后，艾诺科和只读快照共用分组表。合同、款号和来源时间分层显示，窄屏按物料重排。点击物料查看判断依据，历史明细保留出运分配、到厂登记和旧链接。采购协同共用同一视图。无权限、非唯一归属和无效订单继续隔离。搜索后统计，再按筛选分页。待核空报表单列，不进入行数。
