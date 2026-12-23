@@ -6857,6 +6857,15 @@
       "sha256": "e086c4bf49dfcb17e1206acaf87d5682ba4c83e63eceb1b4fbf534c994ceaaff",
       "supersedes": "next-workflow-navigation-decisions-20261222",
       "changeReason": "Record D217 for the independent local-only costing tool approved in #217. Production capabilities and acceptance evidence remain unchanged."
+    },
+    {
+      "id": "local-cost-v1-dual-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7741f6f26469b60020996a18325239c50c43e685",
+      "sha256": "733b590a3451a4a757c5d4f08a871d480b18e22426b23a4acb921725a3051a99",
+      "supersedes": "local-cost-v1-decisions-20261223",
+      "changeReason": "Record the approved D217 revision in #217 for purchase and issue costing, usage, labor, freight and manual exchange rates. Preserve existing local history and deployment boundaries."
     }
   ],
   "pages": [

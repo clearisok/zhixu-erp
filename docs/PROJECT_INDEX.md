@@ -1,6 +1,6 @@
 # WeaveOps 工程入口
 
-2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#217 独立成本工具 V1](features/COST_TOOL.md) · [批准与验证](tasks/active/issue217-cost-v1-20261223.md) · [上次索引](tasks/completed/2026-12-23-before-issue217/PROJECT_INDEX.md) · 仅本机。
+2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#217 本机成本 V1 采购和出库双口径](features/COST_TOOL.md) · [批准与验证](tasks/active/issue217-cost-v1-20261223.md) · [原采购版索引](https://github.com/clearisok/zhixu-erp/blob/1b3fda26f796ca4231400d54ea7f67ce9c2218d1/docs/PROJECT_INDEX.md) · [上次索引](tasks/completed/2026-12-23-before-issue217/PROJECT_INDEX.md) · 仅本机。
 
 2026-12-22 · [#212 订单流程与管理页直达](tasks/active/issue212-next-navigation-20261222.md)。
 

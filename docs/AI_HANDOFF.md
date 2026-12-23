@@ -1,11 +1,7 @@
 # WeaveOps Cost V1 本机接力
 
-<!-- dual -->
-2026-12-23 · [双口径修订及明确授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-7986264129)。计算、采集已送达 `f9c4379c789691f62c545671198e1b8d3f241451`，干净工作树进入本机页面及导出阶段。已实测展开所有工厂、单耗、手动汇率试算和恢复、出库及费用、十页导出与重启，旧记录校验无变化。1110 项测试、类型、lint、两项构建、5 项采集与两项浏览器检查通过。下一步核实发布守卫和远端，回链评审。下文为原采购版验收。
-<!-- end -->
+2026-12-23 · [#217](https://github.com/clearisok/zhixu-erp/issues/217) · [PR #218](https://github.com/clearisok/zhixu-erp/pull/218) · `feat/cost-tool-v1` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [原版接力](https://github.com/clearisok/zhixu-erp/blob/1b3fda26f796ca4231400d54ea7f67ce9c2218d1/docs/AI_HANDOFF.md) · [此前接力](tasks/completed/2026-12-23-before-issue217/AI_HANDOFF.md)
 
-2026-12-23 · [#217](https://github.com/clearisok/zhixu-erp/issues/217) · `feat/cost-tool-v1` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [范围与验证](tasks/active/issue217-cost-v1-20261223.md) · [原接力](tasks/completed/2026-12-23-before-issue217/AI_HANDOFF.md)
+[双口径授权、提交与验证](tasks/active/issue217-cost-v1-20261223.md)。程序版本 `7741f6f26469b60020996a18325239c50c43e685` 已核实远端。在本机打开 <http://127.0.0.1:4321/>，按[使用与口径](features/COST_TOOL.md)复查本机历史。指定真实款全部工厂、汇率试算、导出回读、重启与旧记录内容均已核实。双口径适用于新同步，原记录保留原分母。汇率保存另建版本，仅用合成数据测试保存。
 
-已在 Mac 独立运行并从浏览器完成真实同步、各工厂数值比对、导出回读和重启复查。[启动和规则](features/COST_TOOL.md)。仅本机保存真实结果，短装操作只用合成样本验证。待用户核实业务明细及评审，既有发布和任务保留在原接力。
-
-仅本机，保留织序现有系统和历史。私有数据、连接配置和导出留在工作树外。未授权合并、部署或修改线上采集。
+下一步为用户核对客供单列和运费缺项。仅本机试用，私有连接、数据和截图留在工作树外。未授权并入织序、合并、线上采集变更或部署。
