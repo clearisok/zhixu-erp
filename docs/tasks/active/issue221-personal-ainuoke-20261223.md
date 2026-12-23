@@ -35,3 +35,7 @@ v2 个人版仅接入 Junto Next。系统设置增加「艾诺科账号配置」
 ## 主线更新后的发布候选
 
 准备发布时，[PR #220](https://github.com/clearisok/zhixu-erp/pull/220) 已合并，另有独立部署任务。原验证分支保留在 84d86c211c1c45527bfdf5dde1aab7513e95075d，不合并、不用旧包切换。当前发布分支 `feat/221-personal-account-next` 从新 main `d7a5c6855aee39770a436ed5ed7739ee939a1948` 干净建立，仅转入 #221 代码和测试。保留 D218、归档表及授权、版本记录、统一页头和主线证据。#221 无 SQL 增量，不执行其他需求的变更脚本。运行版本、业务数据和恢复基线需要在 #220 完成后再次核对。
+
+[新版实现检查点](https://github.com/clearisok/zhixu-erp/commit/fd3dd9fb3ce2ad864a4607a6747116d92e853d53) 对齐新版顶栏，连接状态随本人配置显示。以下为同一界面源码在候选构建中的合成数据浏览器截图，角标为构建时 HEAD d7a5c685。没有真实密码、单据或用户业务签收。
+
+[桌面配置](evidence/issue221-personal-20261223/account-1440.png) · [手机配置](evidence/issue221-personal-20261223/account-bind-390.png) · [手机已绑定状态](evidence/issue221-personal-20261223/account-390.png)
