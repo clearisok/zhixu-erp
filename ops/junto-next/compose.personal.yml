@@ -9,7 +9,7 @@ services:
     command: ["dist/server/server/personal-ainuoke/daemon.js", "--personal-next"]
     environment:
       NODE_ENV: production
-      WEAVEOPS_REVISION: ${WEAVEOPS_REVISION:?required}
+      WEAVEOPS_REVISION: ${NEXT_PERSONAL_REVISION:-${WEAVEOPS_REVISION:?required}}
     restart: unless-stopped
     init: true
     read_only: true
@@ -26,7 +26,7 @@ services:
       interval: 20s
       retries: 3
     volumes:
-      - ./releases/${WEAVEOPS_REVISION:?required}:/next:ro
+      - ./releases/${NEXT_PERSONAL_REVISION:-${WEAVEOPS_REVISION:?required}}:/next:ro
       - ./personal/channel:/personal-channel
       - ./personal/state:/personal-state
       - ./personal/key:/private/personal-key:ro

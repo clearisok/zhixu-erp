@@ -7,7 +7,7 @@
   "paths": [
     "features/next-desk/live-materials.tsx"
   ],
-  "visibleDifference": "仅 Next 独立采集的艾诺科物料追踪和采购协同，需求列优先展示经申购明细验证的单位，跟进依据增加需求单位来源。保留原始数量、收发单位及既有自购催料规则。",
+  "visibleDifference": "Junto Next 的艾诺科物料追踪和采购协同用面料、辅料申购来源验证需求单位。新增查看厂供面料的筛选入口，在原跟进依据展示核料变更、备注、同规格独立记录和滚条预留待核提示。保留各环节数量和单位，不把厂供加入缺口或催料，不改变其他来源或导航。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue214-u2-20261223.md"

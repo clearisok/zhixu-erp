@@ -180,6 +180,7 @@ type LastGood = {
   view: MaterialProgressView;
   at: string;
   tracking?: TrackingEvidence[];
+  factoryHistory?: import("./factory-review.js").FactoryHistory;
 };
 export type TrialResult = {
   attemptedAt: string;
@@ -434,7 +435,14 @@ async function runCycle(
           current.pages,
           updated.lastGood.at,
         );
-        if (include) linkDemands(view, updated.lastGood.tracking, demands);
+        if (include)
+          updated.lastGood.factoryHistory = linkDemands(
+            view,
+            updated.lastGood.tracking,
+            demands,
+            prior?.factoryHistory,
+            updated.lastGood.at,
+          );
       }
       results.set(t.sourceId, updated);
     } catch (e) {

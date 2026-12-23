@@ -343,6 +343,23 @@ test(
       (await read("/gps/materials?view=tracking&range=all")).counts.all,
       3,
     );
+    const factory = current.contracts[1];
+    for (const [quantity,remark] of [[900,"大身含捆条，首床核料"],[75,"领圈横条一个接头"]]) {
+      factory.lines.push({...factory.lines[0],name:"弹力面料",variant:"藏青",code:"SYN-A",type:"fabric",need:quantity});
+      current.tracking[1].lines.push({...uncertain,demand:{unit:"千克",problem:null,factory:{
+        current:{style:"SYN-21",name:"弹力面料",color:"藏青",composition:"棉",width:"155",gsm:"180",
+          unit:"千克",quantity,remark,created:"2026-12-20 13:00:00",purchase:"未采购",pieces:8000,perPiece:0.1,loss:3,consumption:0.103},
+        versions:[],count:1
+      }}});
+    }
+    const onlyFactory=await read(path+"?filter=factory&limit=1");
+    assert.equal(onlyFactory.total,2);
+    assert.equal(onlyFactory.factoryCount,2);
+    assert.equal(onlyFactory.rows[0].factory.related[0].quantity,75);
+    assert.equal(onlyFactory.rows[0].progress.demandGap,null);
+    assert.equal((await read(path+"?filter=factory&q=领圈")).total,1);
+    assert.equal((await read(path+"?filter=factory&orderId="+f.secondary)).total,0);
+    await read(path+"?filter=factory",403,"finance");
     await withDeskBrowser(
       t,
       { ...f, origin },
@@ -391,6 +408,21 @@ test(
           await has("97.45%");
           await has("99.06%");
           await screen("material-live-" + width);
+          await has("查看厂供面料 2");
+          await evaluate("document.querySelector('.wg-track-summary button').click()");
+          await until("document.querySelectorAll('.wg-track-table tbody tr').length===2 && document.querySelector('.wg-track-table').innerText.includes('900 千克')", "factory subset");
+          await has("75 千克");
+          await screen("factory-lines-"+width);
+          await evaluate("document.querySelector('.wg-track-table tbody button').click()");
+          await has("同规格厂供");
+          await has("领圈横条一个接头");
+          await has("未向工厂发送通知");
+          assert.ok(await evaluate("!document.querySelector('[role=dialog]').innerText.includes('975 千克') && document.documentElement.scrollWidth<=innerWidth+1"));
+          await screen("factory-detail-"+width);
+          await command("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+          await until("!document.querySelector('[role=dialog]')","close factory");
+          await evaluate("document.querySelector('.wg-track-summary button').click()");
+          await has("白色洗标");
           const choose = async (text) =>
             evaluate(
               "[...document.querySelectorAll('.wg-metrics button')].find(b=>b.innerText.includes(" +

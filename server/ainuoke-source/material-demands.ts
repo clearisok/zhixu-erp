@@ -6,8 +6,15 @@ import { normalizeSourceUnit } from "../../features/ainuoke-material-progress/co
 import { inspect } from "./contract.js";
 import type { TrackingEvidence } from "./material-units.js";
 
+import {
+  factoryFact,
+  remember,
+  type FactoryHistory,
+  type FactoryRecord,
+} from "./factory-review.js";
 type Req = Record<string, unknown>;
 export type DemandProof = {
+  factory?: FactoryRecord;
   unit: string | null;
   problem: string | null;
 };
@@ -90,7 +97,10 @@ export function linkDemands(
   view: MaterialProgressView,
   tracking: TrackingEvidence[],
   raw: unknown,
+  previous: FactoryHistory = {},
+  at: string = view.fetchedAt ?? "",
 ) {
+  const history = { ...previous };
   inspect(raw);
   const byId = indexReports(raw, view.rows[0]?.demand.salesContractNo ?? "");
   for (const [i, row] of view.rows.entries()) {
@@ -99,8 +109,20 @@ export function linkDemands(
     );
     const p = tracking[i];
     const demand = verify(row, p, r);
+    if (
+      r &&
+      row.demand.materialType === "fabric" &&
+      row.demand.supplyMethod === "厂供" &&
+      demand.unit &&
+      row.demand.sourceDetailId
+    ) {
+      const fact = factoryFact(r, demand.unit, row.demand.requiredQuantity);
+      if (fact)
+        demand.factory = remember(history, row.demand.sourceDetailId, fact, at);
+    }
     p.demand = demand;
     if (demand.problem && r && demand.problem !== "申购单位待核")
       p.reasons.push(demand.problem);
   }
+  return history;
 }
