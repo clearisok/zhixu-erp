@@ -6929,6 +6929,15 @@
       "sha256": "85f90d75d37fd0b909eab1b2e6edbf6a3828771ecd7e5dc134f1df24be16245e",
       "supersedes": "next-demand-u2-decisions-20261223",
       "changeReason": "Record D224 for Next directory intake, invoice consolidation, latest ETA and dated arrival provenance. Preserve the earlier U2 requisition scope."
+    },
+    {
+      "id": "next-direct-air-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "19fafa6752f9866cb77f46a96256c4ea085c260d",
+      "sha256": "ba40b0027215a8491e6498d8acb31d1a8f7ccddbd6af553cb1ffa8b657523920",
+      "supersedes": "next-direct-invoice-decisions-20261223",
+      "changeReason": "Record the six-day Air rule approved for Next invoice arrival dates under D224-A."
     }
   ],
   "pages": [
