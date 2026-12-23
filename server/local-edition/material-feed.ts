@@ -95,7 +95,7 @@ export function materialFeed(
   }
   // Directory and freight can advance independently from slower unit lookups.
   // Each channel is immutable until the rename of a verified, install-bound pointer.
-  function channel<T>(name: "directory" | "freight") {
+  function channel<T>(name: "directory" | "declared-freight") {
     const path = join(root, "next-" + name + ".json");
     return {
       async write(value: T) {
@@ -142,7 +142,8 @@ export function materialFeed(
   }
   return {
     directory: channel<import("./direct-sync.js").Directory>("directory"),
-    freight: channel<import("./direct-sync.js").Freight>("freight"),
+    // Keep the v2 pointer intact for rollback. A v2 payload has no customs master.
+    freight: channel<import("./direct-sync.js").Freight>("declared-freight"),
     async index() {
       const { index, tracking } = await current();
       const paused = await lstat(join(root, "paused")).then(

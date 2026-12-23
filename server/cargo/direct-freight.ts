@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { validDateOnly } from "../ainuoke-source/sync-schedule.js";
 import {
   validateDataset,
+  declaredNumbers,
   type Freight,
   type Dataset,
 } from "../local-edition/direct-sync.js";
@@ -29,6 +30,7 @@ function date(v: unknown) {
 }
 function transportMode(value: unknown) {
   const mode = str(value);
+  if (/^express$/i.test(mode)) return "Express";
   return /^air$/i.test(mode) ? "Air" : mode;
 }
 function estimate(day: string | null, mode: string) {
@@ -46,11 +48,31 @@ function rows(d: Dataset, report: string, required: string) {
       Object.fromEntries(d.fields.map((k, i) => [k, values[i]])) as Row,
   );
 }
-export const invoiceNumber = (value: string) =>
-  value
-    .trim()
-    .replace(/-[AB]$/u, "")
-    .trim();
+export function invoiceNumber(value: string) {
+  const n = value.trim();
+  const end = n.indexOf("-CX");
+  return end > 0 ? n.slice(0, end + 3) : n.replace(/-[AB]$/u, "").trim();
+}
+
+function allocate(bases: string[], mode: string, day: string | null) {
+  if (bases.length === 1) return { invoice: bases[0] };
+  if (!bases.length) {
+    return {
+      invoice: "",
+      unresolved:
+        mode === "Express"
+          ? ("undeclared-express" as const)
+          : ("pending" as const),
+    };
+  }
+  if (mode === "Express") {
+    if (day) return { invoice: "快递" + day, expressByDay: true };
+  } else {
+    const cx = bases.filter((n) => n.endsWith("-CX"));
+    if (cx.length === 1) return { invoice: cx[0] };
+  }
+  return { invoice: "", unresolved: "ambiguous" as const };
+}
 function byId(entries: Row[], key: string) {
   const map = new Map<string, Row[]>();
   for (const r of entries) {
@@ -128,16 +150,25 @@ function item(
       review = true;
     const originals = distinct([...(invoices.get(match(first)) ?? [])]);
     const bases = distinct(originals.map(invoiceNumber));
-    const invoice = bases.length === 1 ? bases[0] : "";
     const issue = str(first.ckdh),
       dispatch = str(first.cydh);
     const day = date(first.ckrq),
       mode = transportMode(first.TransType);
-    // Unassigned rows have no invoice identity. Keep each document pair
-    // separate from real invoices and never fan out the shipped quantity.
-    const group = invoice
-      ? id("invoice", invoice)
-      : id("unresolved", issue, dispatch, r.lx, bases);
+    const allocation = allocate(bases, mode, day);
+    // A generated label must never join a real invoice with the same spelling.
+    const group = allocation.expressByDay
+      ? id("express-day", day)
+      : allocation.invoice
+        ? id("invoice", allocation.invoice)
+        : id(
+            "unresolved",
+            issue,
+            dispatch,
+            r.lx,
+            bases,
+            mode,
+            !issue || !dispatch ? lineId : null,
+          );
     const b: GpsBatch = {
       id: lineId,
       group,
@@ -145,7 +176,7 @@ function item(
       mode,
       issueDay: day,
       issueMode: mode,
-      invoice,
+      ...allocation,
       originals,
       issue,
       dispatch,
@@ -155,14 +186,7 @@ function item(
       priorEta: null,
       arrived: null,
       undated: false,
-      review: !invoice,
-      ...(!invoice
-        ? {
-            unresolved: bases.length
-              ? ("ambiguous" as const)
-              : ("missing" as const),
-          }
-        : {}),
+      review: !allocation.invoice,
     };
     const all = groups.get(group) ?? [];
     all.push(b);
@@ -230,13 +254,21 @@ export function projectFreight(f: Freight, archive: GpsSnapshot): GpsSnapshot {
   const day = new Date(Date.parse(f.at) + 8 * 3600_000)
     .toISOString()
     .slice(0, 10);
+  const master = declaredNumbers(f.declarations);
   const invoices = new Map<string, Set<string>>();
   for (const r of rows(
     f.invoices,
     "6087119",
     "ckbillno cybillno invoiceno lx",
   )) {
-    if (!str(r.ckbillno) || !str(r.cybillno) || !str(r.lx) || !str(r.invoiceno))
+    // Check the full number first. A valid sibling suffix cannot certify a typo.
+    if (
+      !str(r.ckbillno) ||
+      !str(r.cybillno) ||
+      !str(r.lx) ||
+      !master.has(str(r.invoiceno)) ||
+      !invoiceNumber(str(r.invoiceno))
+    )
       continue;
     const k = match({ ckdh: r.ckbillno, cydh: r.cybillno, lx: r.lx });
     const list = invoices.get(k) ?? new Set<string>();
@@ -292,6 +324,7 @@ export function projectFreight(f: Freight, archive: GpsSnapshot): GpsSnapshot {
     const d = item(entries, track, invoices, groups, owners);
     track.items.push(d);
     for (const b of d.batches) {
+      if (b.expressByDay || !b.invoice) continue;
       const evidence = prior.get(
         id(track.sourceId, track.contract, b.issue, b.dispatch, b.invoice),
       );

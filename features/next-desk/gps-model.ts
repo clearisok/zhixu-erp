@@ -44,8 +44,13 @@ export const range = (days: string[]) =>
   days.length < 2 ? days[0] : days[0] + " 至 " + days[days.length - 1];
 export const lineTitle = (d: Pick<GpsMaterial, "name" | "spec" | "color">) =>
   [d.name || "物料待核", d.color, d.spec].filter(Boolean).join(" · ");
+export function unassignedLabel(value: GpsShipmentSummary["unresolved"]) {
+  if (value === "undeclared-express") return "未报关快递";
+  if (value === "pending") return "暂未报关";
+  return value === "ambiguous" ? "跨票待核" : "发票待匹配";
+}
 export const shipmentTitle = (s: GpsShipmentSummary) =>
-  s.invoices.join(" / ") || (s.unresolved==="ambiguous"?"跨票待核":"发票待匹配");
+  s.invoices.join(" / ") || unassignedLabel(s.unresolved);
 export const shipmentFields = (s: GpsShipmentSummary) => [
   s.invoices.join(" / "),
   s.day || "",
@@ -56,7 +61,7 @@ export const shipmentFields = (s: GpsShipmentSummary) => [
   range(s.eta) || "",
   s.arrivals.join(" / "),
   s.phase,
-  s.undated ? s.undated + " 行历史到厂未录日期" : "",
+  s.expressByDay ? "按出库日归批" : s.unassignedIssue || (s.undated ? s.undated + " 行历史到厂未录日期" : ""),
 ];
 export function materialState(d: GpsMaterial) {
   if (d.excluded) return "来源已排除";
@@ -90,6 +95,7 @@ export function pendingReason(d: GpsMaterial) {
     .join(" · ");
 }
 export function receipt(b: GpsDetail["items"][number]["batches"][number]) {
+  if (b.unresolved) return unassignedLabel(b.unresolved);
   if(b.arrivalSource==="eta")return b.arrived+" · 按预计日补录";
   if(b.arrivalSource==="recorded")return b.arrived+" · 原到厂记录";
   return b.review
@@ -182,7 +188,8 @@ export function shipmentMatches(
     s.mode,
     mode(s.mode),
     s.day,
-    ...s.invoices,
+    shipmentTitle(s),
+    s.unassignedIssue,
     ...(s.originals??[]),
     ...s.orderIds.flatMap((id) => {
       const o = index.get(id);

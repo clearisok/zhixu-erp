@@ -18,7 +18,7 @@
     "features/next-desk/model.ts",
     "features/next-desk/workflow.tsx"
   ],
-  "visibleDifference": "按指定账号可见销售合同展示艾诺科物料和出运。发票主号、原号、最晚预计日、按预计日补录或原到厂记录在列表、详情、检索和导出中一致。保留专用申购核对与独立手工台账。",
+  "visibleDifference": "按指定账号可见销售合同展示艾诺科物料和出运。发票主号、原号、最晚预计日、按预计日补录或原到厂记录在列表、详情、检索和导出中一致。v3 仅展示报关资料核实的候选，区分按出库日归批的快递、未报关快递及暂未报关，更新列表、详情、筛选与导出。保留专用申购核对与独立手工台账。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue224-next.md"

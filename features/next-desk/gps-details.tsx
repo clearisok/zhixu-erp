@@ -14,6 +14,7 @@ import {
   pendingReason,
   receipt,
   shipmentTitle,
+  unassignedLabel,
   stamp,
 } from "./gps-model";
 import {
@@ -153,7 +154,7 @@ function Material({
             className="wn-link"
             onClick={() => pick({ type: "shipment", id: b.group, orderId })}
           >
-            {b.invoice || "发票待匹配"} · {mode(b.issueMode??b.mode)} <ArrowUpRight />
+            {b.invoice || unassignedLabel(b.unresolved)} · {mode(b.issueMode??b.mode)} <ArrowUpRight />
           </button>
           <Facts
             rows={[
@@ -206,7 +207,8 @@ function Shipment({ orderId, id, pick, go }: PickGps & Nav) {
             "统计范围",
             orderId ? lines[0].contract : s.orderIds.length + " 份合同",
           ],
-          ...(s.originals ? [["原发票号",s.originals.join(" / ")||"未匹配"],["整票预计到厂",s.eta[0]||"待核"],["整票到厂日",s.arrivals[0]||"—"],["到厂依据",s.arrivalSource==="eta"?"按预计日补录":s.arrivalSource==="recorded"?"原到厂记录":"—"]] as [string, ReactNode][] : []),
+          ...(s.expressByDay ? [["归批依据", "快递按出库日归批"]] as [string, ReactNode][] : []),
+          ...(s.originals ? [["原发票号",s.originals.join(" / ")||"未匹配"],[s.expressByDay || s.unresolved ? "预计到厂" : "整票预计到厂",s.eta[0]||"待核"],[s.expressByDay || s.unresolved ? "到厂日" : "整票到厂日",s.arrivals[0]||"—"],["到厂依据",s.arrivalSource==="eta"?"按预计日补录":s.arrivalSource==="recorded"?"原到厂记录":"—"]] as [string, ReactNode][] : []),
           [s.originals?"最晚出库日":"出库日", s.day],
           ["运输方式", mode(s.mode)],
           ["来源状态", s.phase],

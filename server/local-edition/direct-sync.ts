@@ -18,6 +18,7 @@ export type Freight = {
   contracts: [string, string, string][];
   materials: Dataset;
   invoices: Dataset;
+  declarations: Dataset;
 };
 type Feed = ReturnType<typeof materialFeed>;
 
@@ -49,6 +50,33 @@ export function validateDataset(input: unknown, id: string): Dataset {
   return d;
 }
 
+// Blank invoice cells occur on unfinished declarations. Never let an
+// empty or malformed master turn the entire shipment ledger into exceptions.
+export function declaredNumbers(input: unknown) {
+  const d = validateDataset(input, "6086020");
+  const bill = d.fields.indexOf("BillNo"),
+    invoice = d.fields.indexOf("InvoiceNo");
+  const ids = new Set<string>(),
+    numbers = new Set<string>();
+  if (bill < 0 || invoice < 0 || d.fields.length !== 2)
+    throw new SourceError("logistics_declarations");
+  for (const row of d.rows) {
+    const id = row[bill],
+      number = row[invoice];
+    if (
+      typeof id !== "string" ||
+      !id.trim() ||
+      ids.has(id.trim()) ||
+      (number != null && typeof number !== "string")
+    )
+      throw new SourceError("logistics_declarations");
+    ids.add(id.trim());
+    if (number?.trim()) numbers.add(number.trim());
+  }
+  if (!numbers.size) throw new SourceError("logistics_declarations");
+  return numbers;
+}
+
 export function directSink(
   feed: Feed,
   cfg: CollectorConfig,
@@ -65,7 +93,10 @@ export function directSink(
         at: checked.capturedAt,
       }),
     );
-    const read = async (name: "materials" | "invoices", report: string) => {
+    const read = async (
+      name: "materials" | "invoices" | "declarations",
+      report: string,
+    ) => {
       const raw = (await owner.collect(
         cfg,
         { mode: "catalog-discovery", contracts: [] },
@@ -80,7 +111,9 @@ export function directSink(
     };
     try {
       const materials = await read("materials", "6087051"),
-        invoices = await read("invoices", "6087119");
+        invoices = await read("invoices", "6087119"),
+        declarations = await read("declarations", "6086020");
+      declaredNumbers(declarations);
       const contracts = checked.rows.map(
         (r) =>
           [r.sourceId, r.salesContractNo, r.styleNo ?? ""] as [
@@ -95,12 +128,14 @@ export function directSink(
         contracts,
         materials,
         invoices,
+        declarations,
         at,
       });
       console.log(
         JSON.stringify({
           logistics: materials.rows.length,
           invoices: invoices.rows.length,
+          declarations: declarations.rows.length,
           at,
         }),
       );
@@ -117,7 +152,7 @@ export function directSink(
         )
       )
         throw e;
-      // The next scheduled cycle can retry this pair. Never publish half a result.
+      // The next scheduled cycle can retry the full set. Never publish half a result.
       console.warn("logistics retained", e.code);
     }
   };

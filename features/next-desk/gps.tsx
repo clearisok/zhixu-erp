@@ -374,16 +374,17 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
       (filter === "全部批次" ||
         (filter === "需跟进"
           ? actions.includes(s.phase)
-          : filter === s.phase)) &&
+          : filter === s.phase || (filter === "待复核" && s.reviewLines > 0))) &&
       shipmentMatches(s, index, q),
   );
-  const unresolved = list.filter(s=>s.unresolved).length;
+  const conflicts = list.filter(s => s.unresolved === "ambiguous").length;
+  const unreported = list.filter(s => s.unresolved && s.unresolved !== "ambiguous").length;
   async function download() {
     lock(true);
     fail("");
     try {
       await exportRows((overview.direct?"艾诺科出运 ":"Cargo-GPS 出运 ") + overview.day, [
-        overview.direct?[...columns,"原发票号","到厂依据"]:columns,
+        overview.direct?["发票号 / 快递批次",...columns.slice(1),"原发票号","到厂依据"]:columns,
         ...list.map(s=>overview.direct?[...shipmentFields(s),s.originals?.join(" / ")||"",s.arrivalSource==="eta"?"按预计日补录":s.arrivalSource==="recorded"?"原到厂记录":""]:shipmentFields(s)),
       ]);
     } catch {
@@ -427,7 +428,11 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           }}
           placeholder="发票、合同、款号、运输方式"
         />
-        <small aria-live="polite">共 {list.length - unresolved} 批{unresolved ? " · " + unresolved + " 组发票待核" : ""}</small>
+        <small aria-live="polite">
+          共 {list.length - conflicts - unreported} 批
+          {unreported ? " · " + unreported + " 组未报关" : ""}
+          {conflicts ? " · " + conflicts + " 组跨票待核" : ""}
+        </small>
         <button
           className="wn-btn"
           disabled={!list.length || busy}
@@ -440,7 +445,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
       <GpsTable
         label={overview.direct?"艾诺科出运":"Cargo-GPS 出运"}
         columns={[
-          "报关发票号",
+          overview.direct ? "发票号 / 快递批次" : "报关发票号",
           overview.direct?"最晚出库日":"出库日",
           "运输方式",
           ...(order ? [] : ["关联合同"]),
@@ -459,7 +464,9 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
               >
                 {shipmentTitle(s)}
               </button>
-              {!!s.unmatched && <small>{s.unmatched} 行未匹配发票</small>}
+              {s.expressByDay && <small>按出库日归批</small>}
+              {s.unassignedIssue ? <small>{s.unassignedIssue}</small> :
+                !!s.unmatched && <small>{s.unmatched} 行未匹配发票</small>}
             </div>,
             s.day || "—",
             mode(s.mode),

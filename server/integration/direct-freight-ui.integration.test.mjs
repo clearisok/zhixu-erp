@@ -57,8 +57,35 @@ test(
         "DEMO-CX-" + (i ? "B" : "A"),
       ]),
     };
+    const declarations = {
+      report: "6086020",
+      fields: ["BillNo", "InvoiceNo"],
+      rows: [
+        ["D1", "DEMO-CX-A"],
+        ["D2", "DEMO-CX-B"],
+        ["D3", "派送1"],
+        ["D4", "派送2"],
+      ],
+    };
+    for (const [i, mode] of ["Express", "Sea", "Express"].entries()) {
+      const row = [...materials.rows[0]];
+      for (const field of ["id", "cgmxid", "rkmxid", "ckmxid", "cymxid"])
+        row[materials.fields.indexOf(field)] = 100 + i;
+      row[materials.fields.indexOf("TransType")] = mode;
+      row[materials.fields.indexOf("ckdh")] = "ISSUE" + i;
+      row[materials.fields.indexOf("cydh")] = "SHIP" + i;
+      materials.rows.push(row);
+    }
+    for (const n of ["派送1", "派送2", "INVALID"])
+      invoices.rows.push(["ISSUE2", "SHIP2", "面料", n]);
     edition.gps = projectFreight(
-      { at: "2026-12-23T06:00:00Z", contracts, materials, invoices },
+      {
+        at: "2026-12-23T06:00:00Z",
+        contracts,
+        materials,
+        invoices,
+        declarations,
+      },
       edition.gps,
     );
     const origin = await f.serve("enabled", edition);
@@ -77,7 +104,11 @@ test(
           await visit("/transit");
           await has("DEMO-CX");
           await has("按预计日补录");
-          await has("共 1 批");
+          await has("共 2 批");
+          await has("快递2026-12-07");
+          await has("按出库日归批");
+          await has("未报关快递");
+          await has("暂未报关");
           assert.doesNotMatch(
             await evaluate("document.body.innerText"),
             /部分到厂|Cargo-GPS/,

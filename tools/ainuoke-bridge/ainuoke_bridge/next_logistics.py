@@ -1,4 +1,4 @@
-"""Two fixed Next reports. Only an existing discovery session can read them."""
+"""Fixed Next reports. Only an existing discovery session can read them."""
 from dataclasses import replace
 from time import monotonic
 from .ainuoke_client import AinuokeClient, AuthExpiredError, AinuokeClientError
@@ -13,7 +13,8 @@ MATERIAL = ("ExpContractNo id lx insideorderno styleno GoodsNo CnName CnColor "
             "cymxid cydh cyrq CYNum TransType").split()
 INVOICE = "ckbillno cybillno invoiceno lx itemno".split()
 REPORTS = {"materials": ("6087051", MATERIAL, 500),
-           "invoices": ("6087119", INVOICE, 1000)}
+           "invoices": ("6087119", INVOICE, 1000),
+           "declarations": ("6086020", ["BillNo", "InvoiceNo"], 300)}
 
 
 class FixedReport:
@@ -76,6 +77,11 @@ def read_pair(name, data, owner, started, transport=None):
         first = one_pass()
         if row_multiset(first) != row_multiset(one_pass()):
             raise ValueError("logistics_changed")
+        if name == "declarations":
+            bills = {str(bill).strip() for bill, _ in first}
+            if (len(bills) != len(first) or "" in bills
+                    or not any(str(n or "").strip() for _, n in first)):
+                raise ValueError("logistics_identity")
         return dict(report=report, rows=first, fields=fields)
     except AuthExpiredError:
         owner.stop()

@@ -77,7 +77,8 @@ type InvoiceEvidence = {
   arrivalSource?: "eta" | "recorded";
   issueDay?: string | null;
   issueMode?: string;
-  unresolved?: "missing" | "ambiguous";
+  unresolved?: "undeclared-express" | "pending" | "ambiguous";
+  expressByDay?: boolean;
 };
 export function decodeGps(input: unknown) {
   const src = record(input);

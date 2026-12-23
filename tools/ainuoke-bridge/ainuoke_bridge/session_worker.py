@@ -21,7 +21,7 @@ def main():
             logistics = data.pop('nextLogistics', None)
             if logistics is not None:
                 if (policy != 'integrity-v2' or data.get('mode') != 'catalog-discovery'
-                        or data.get('contracts') != [] or logistics not in ('materials','invoices')):
+                        or data.get('contracts') != [] or logistics not in ('materials','invoices','declarations')):
                     raise ValueError('logistics_scope')
                 from .next_logistics import read_pair
                 owner.bind(data)
