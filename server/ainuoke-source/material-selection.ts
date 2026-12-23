@@ -16,7 +16,9 @@ function dueDate(entry: Entry) {
   )
     return null;
   const day = raw.slice(0, 10);
-  return validDateOnly(day) && day > "2027-01-01" ? day : null;
+  // Live qualification follows the contract delivery day, independent of the
+  // original thirteen installation pins and the scheduling reference date.
+  return validDateOnly(day) && day > "2026-12-01" ? day : null;
 }
 
 export function matchesOwner(entry: Entry, owner: string) {

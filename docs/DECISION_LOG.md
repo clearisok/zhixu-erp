@@ -1,8 +1,15 @@
 # 决策日志
 
+### D216 Next 物料按销售合同交货期晚于 2026-12-01 筛选
+
+- 2026-12-23 · Active，依据 [#214 日期确认](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7981485865)。仅替代 D215 的实时日期下限。以艾诺科 6086103 DeliveryDate 的日历日比较，12 月 1 日当天排除，12 月 2 日起纳入。ContractDate 仍仅参与调度。保留三栏任一姓名匹配、原始 13 个安装校验样本、已采历史及现有权限。
+- [实时筛选](../server/ainuoke-source/material-selection.ts)、[跨边界回归](../server/integration/material-trial.test.ts)和[单独指定采集版本](../ops/junto-next/compose.material.yml)。仅更新 Next 采集服务，原网站、历史快照、正式订单和人工数据均保留。
+
 ### D215 Next 独立同步符合条件的物料
 
-- 2026-12-23 · Active，依据 [#214 用户追加决定](tasks/active/issue214-material-trial-20261223.md#自动采集)。替代 D214 的固定范围、三栏全部命中和仅隔离验证限制，窄替代 D208、D203 对 Next 本次采集的限制。原 13 份保留为首次身份校验依据。合同目录的 userName、FSingleName、MSingleName 任一去首尾空白后精确等于指定姓名，且销售合同交期严格晚于 2027-01-01，自动纳入。姓名无需限定为经办人。
+日期下限已由 D216 取代，以下保留当时的决定。
+
+- 2026-12-23 · Superseded in part by D216，依据 [#214 用户追加决定](tasks/active/issue214-material-trial-20261223.md#自动采集)。替代 D214 的固定范围、三栏全部命中和仅隔离验证限制，窄替代 D208、D203 对 Next 本次采集的限制。原 13 份保留为首次身份校验依据。合同目录的 userName、FSingleName、MSingleName 任一去首尾空白后精确等于指定姓名，且销售合同交期严格晚于 2027-01-01，自动纳入。姓名无需限定为经办人。
 - [目录筛选](../server/ainuoke-source/material-selection.ts)、[独立进程](../server/local-edition/material-worker.ts) 和[版本留存](../server/local-edition/material-feed.ts)仅适用于 Junto Next。使用同一授权账号的独立普通会话，不接管或复用 Cargo-GPS 会话。只读来源，独立物料结果不改变正式订单、合同归属、人工账和原有同步队列。原始站点、本机、历史 GPS 和其他来源规则不变。实测与上线分开记录。
 
 ### D214 Next 物料试用与独立采集验证

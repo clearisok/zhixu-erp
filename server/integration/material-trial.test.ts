@@ -296,7 +296,7 @@ test(
   },
 );
 
-test("any exact sales contract name qualifies once, with a real date strictly after January 1", () => {
+test("any exact sales contract name qualifies once, with a delivery date strictly after December 1", () => {
   const fields = {
     userName: "other",
     FSingleName: "other",
@@ -308,14 +308,25 @@ test("any exact sales contract name qualifies once, with a real date strictly af
   for (const k of Object.keys(fields))
     assert.deepEqual(choose({ [k]: " SYN " }), [first]);
   for (const date of [
-    "2027-01-01",
-    "2027-01-01 23:59:59",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-01 23:59:59",
     "2027-02-29",
     "2027-1-02",
     null,
     "2027-01-02bad",
   ]) {
     assert.deepEqual(choose({ FSingleName: "SYN", DeliveryDate: date }), []);
+  }
+  for (const day of ["2026-12-02", "2026-12-31", "2027-01-01", "2027-01-02"]) {
+    assert.deepEqual(
+      choose({
+        MSingleName: "SYN",
+        DeliveryDate: day + "T00:00:00+08:00",
+        ContractDate: "2026-11-01",
+      }),
+      [{ ...first, due: day }],
+    );
   }
   assert.equal(choose({ MSingleName: "SYN", userName: "SYN" }).length, 1);
   assert.equal(choose({ MSingleName: "X-SYN", CustomerName: "SYN" }).length, 0);
@@ -347,7 +358,12 @@ test(
     assert.equal(before.active.length, 13);
     assert.equal(before.results.size, 13);
     await feed.publish(before);
-    const a = archive({ ...first, sourceId: "14", contract: "SYN-14" });
+    const a = archive({
+      ...first,
+      sourceId: "14",
+      contract: "SYN-14",
+      due: "2026-12-02",
+    });
     a.entry.userName = a.entry.MSingleName = "different";
     archives.push(a);
     const old = await feed.previous();
@@ -360,6 +376,7 @@ test(
     const page = materialPage(view, [], null, "SYN-14", 0, 10);
     assert.equal(page.total, 1);
     assert.equal(page.rows[0].contract, "SYN-14");
+    assert.equal(page.rows[0].due, "2026-12-02");
     assert.equal(page.rows[0].item.need, 100);
     assert.equal(materialPage(view, [], "no-match", "", 0, 25).total, 0);
     assert.equal(

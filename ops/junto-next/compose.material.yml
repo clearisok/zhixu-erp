@@ -10,7 +10,7 @@ services:
     command: ["--junto-next"]
     environment:
       NODE_ENV: production
-      WEAVEOPS_REVISION: ${WEAVEOPS_REVISION:?required}
+      WEAVEOPS_REVISION: ${NEXT_MATERIAL_REVISION:-${WEAVEOPS_REVISION:?required}}
       WEAVEOPS_NEXT_MATERIAL_SYNC: "1"
     restart: unless-stopped
     init: true
@@ -34,7 +34,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     volumes:
-      - ./releases/${WEAVEOPS_REVISION:?required}:/next:ro
+      - ./releases/${NEXT_MATERIAL_REVISION:-${WEAVEOPS_REVISION:?required}}:/next:ro
       - ./material/feed:/material-feed
       - ./material/pins.json:/private/pins.json:ro
       - ./material/install.json:/private/install.json:ro
