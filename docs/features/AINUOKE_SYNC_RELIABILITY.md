@@ -1,3 +1,11 @@
+## Next 申购附加核对 · #214 U2 v1 · 2026-12-23
+
+[批准与实测](../tasks/active/issue214-u2-20261223.md) · [明细匹配](AINUOKE_IT_MATERIAL_SOURCE.md) · [采集开关](../../server/ainuoke-source/material-trial.ts) · [读取约束](../../tools/ainuoke-bridge/ainuoke_bridge/next_demands.py)
+
+仅实时物料任务 next-material 在单合同读取中启用。沿用同一受限会话、行数、请求及时间预算，按已验证的合同精确查询，只取本单实际存在的类型。每类两次读取都须单页完整、行数一致、ID 唯一、业务字段多重集相同。不请求跨页拼接，不新增登录或重试。未通过的申购记录不提供单位或核料依据。原始采集仍独立执行完整性验证。补充记录不改变合同目录、采集上限、轮询周期、账户或旧报表协议。
+
+[快照](../../server/local-edition/material-feed.ts)将附加依据与原跟进数组按相同合同及行顺序绑定，历史文件只追加。兼容无附加依据的旧版本。新应用和物料进程独立更新，可用 NEXT_PERSONAL_REVISION 固定原个人账号服务版本，缺省仍跟随应用。个人账户不参与物料采集。
+
 ## Next 物料跟进参考 · D217
 
 已批准的 [P0](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7982399137) 只在 Next 独立采集中对已通过完整性与归属验证的报表追加[跟单依据](../../server/ainuoke-source/material-units.ts)。以合同内需求明细为界，所有展开行采购单位一致且独立采购明细匹配才有参考单位。采购、入库各自单位、采购适用性、分摊、流水身份、非负数量和出运日分别校验。明细不明时保留原因。沿用已有去重与出运守恒核对。不跨需求补单位，不做换算，采购参考不改变原始单位、齐套或入账结论。

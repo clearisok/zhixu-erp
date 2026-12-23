@@ -1,5 +1,12 @@
 # 决策日志
 
+### D214-U2 Next 申购单位、厂供核料与滚条预留
+
+2026-12-23 · Active · [用户批准 U2 v1](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7988412920) · [验证与发布](tasks/active/issue214-u2-20261223.md)。保留 D215 的隔离方式、D216 的范围和 D217 的跟进条件。D218 的 U1 试查只覆盖旧报表。#219 上线已有[独立授权和结果](https://github.com/clearisok/zhixu-erp/issues/219#issuecomment-7988138485)。
+
+- [独立采集](../tools/ainuoke-bridge/ainuoke_bridge/next_demands.py)按合同、类型补查面料与辅料申购需求。[逐行对应](../server/ainuoke-source/material-demands.ts)后可在物料追踪显示申购单位。仅限 Next，禁止覆盖采购或入库凭证、跨数量单位推算及按名字猜测。
+- [厂供核对](../server/ainuoke-source/factory-review.ts)保留同 ID 内容变更和同规格的多条原记录。核料变更仅提示可比差额。厂供用途、范围、包含与替代关系均待物控确认。滚条预留不默认追加到原需求，厂供不抵扣自购，未启用对外提醒或自动调整。
+
 ### D221-P Next 每用户个人艾诺科连接
 
 2026-12-23 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/221#issuecomment-7987441403)。仅 Junto Next 使用真实登录主体管理个人账号，保留 D070 个人隔离，独立于 Windows 原型和 D215 物料来源。以[账号管理](../server/personal-ainuoke/accounts.ts)和[本人接口](../server/personal-ainuoke/route.ts)为准。验证通过后加密持久化个人凭据，令牌只留内存。无固定八小时硬上限，保留上游有效性、拒绝暂停及 D109 风险提示。未授权向工具共享令牌或增加真实业务读取。
