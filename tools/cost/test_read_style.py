@@ -62,6 +62,51 @@ class StyleTest(unittest.TestCase):
             with self.assertRaisesRegex(reader.Refusal, "limit"):
                 src.pair("ship", "T1")
 
+    def test_supplement_scope_preserves_allocations_and_both_issue_types(self):
+        orders = [{"GoodsDesc": "S", "InsideOrderNo": "S-01", "BillNo": "B1"}]
+        src = FakeSource()
+        row = {"StyleNo": "S", "InsideOrderNo": "S-01", "id": 4}
+        fee = dict(row, ExpContractNo="B1", FeeAmount="10.234567", CDBM="A")
+        one, two = dict(row, Num="1"), dict(row, Num="2")
+        src.reports.update(
+            fabric=[one, two], fabric_cn=[one], fabric_export=[two], trim=[],
+            labor=[dict(row, GoodsNo="S", ExpContractNo="B1", CurrencyName="USD")],
+            freight=[dict(fee, YFBillNo="F1"), dict(fee, YFBillNo="F2"),
+                     dict(fee, StyleNo="SS", InsideOrderNo="SS-01", ExpContractNo="B10")])
+        payload = reader.details(src, orders)
+        self.assertEqual(len(payload["issues"]), 2)
+        self.assertEqual(len(payload["labor"]), 1)
+        self.assertEqual([f["yfbillno"] for f in payload["freight"]], ["F1", "F2"])
+        self.assertEqual(payload["freight"][0]["feeamount"], "10.234567")
+        self.assertTrue(payload["freight"][1]["department"])
+        self.assertNotIn("cdbm", payload["freight"][1])
+        src.reports["fabric_cn"] = [two]
+        with self.assertRaisesRegex(reader.Refusal, "identity"):
+            reader.details(src, orders)
+        src.reports["fabric_cn"] = [one]
+        src.reports["labor"][0]["ExpContractNo"] = "X"
+        with self.assertRaisesRegex(reader.Refusal, "identity"):
+            reader.details(src, orders)
+
+    def test_fabric_filter_does_not_leak_between_reports(self):
+        with TemporaryDirectory() as base, patch.object(reader.ExactTransport.__bases__[0], "request") as call:
+            for name in ("username", "password"):
+                (Path(base) / name).write_text("SYNTHETIC")
+            call.return_value = {"data": {"isOk": True, "jwtToken": "demo", "sessionId": "id"}}
+            src = reader.Source(Path(base))
+            call.return_value = {"reObj": {"isOk": True}, "dataCount": 0, "pageIndex": 0, "pageSize": 0,
+                                 "dataList": '{"rows":[]}'}
+            for name in ["fabric_cn", "fabric_export", "labor", "freight", "trim", "fabric"]:
+                src.pair(name, "S")
+                query = call.call_args.kwargs["body"]
+                self.assertEqual(str(query["reportId"]), reader.EXTRA[name].report_id)
+                filters = query["sqlCdtn"]["conditionList"]
+                if name in reader.PICK:
+                    self.assertEqual(filters[1]["fieldName"], "CKType")
+                    self.assertEqual(filters[1]["compareValue"], reader.PICK[name])
+                else:
+                    self.assertEqual(len(filters), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,9 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ainuoke-bridge"))
 from ainuoke_bridge.ainuoke_client import (AinuokeClient, AuthExpiredError, InvalidCredentialError,
                                              NetworkAinuokeError, UpstreamSchemaError)
 from ainuoke_bridge.capture_failure import CaptureFault
-from ainuoke_bridge.contracts import resolve_report
+from ainuoke_bridge.contracts import ReportDefinition, resolve_report
 from ainuoke_bridge.garment_report_screening import DEFINITION
-from ainuoke_bridge.pagination import PAGE_SIZE, POLICY
+from ainuoke_bridge.pagination import PAGE_SIZE, POLICY, row_multiset
 from ainuoke_bridge.reliable_capture import check_report_pair
 from ainuoke_bridge.selected_source_once import reject_secret_values
 from ainuoke_bridge.server_source import APPROVED_HTTP_ORIGIN, ProtectedTransport, identity
@@ -39,9 +39,93 @@ def canonical(row, names):
     return {k.lower(): v for k, v in row.items() if k.lower() in names.split() and v is not None}
 
 
+
+# Only these additional definitions can be requested by this local process.
+EXTRA = {
+    key: ReportDefinition(key, code, title, "Cost V1", "inside_order", field, "contains")
+    for key, code, title, field in [
+        ("fabric", "6086913", "面料出库明细表", "InsideOrderNo"),
+        ("fabric_cn", "6086913", "面料出库明细表", "InsideOrderNo"),
+        ("fabric_export", "6086913", "面料出库明细表", "InsideOrderNo"),
+        ("trim", "6086356", "辅料出库明细表", "StyleNo"),
+        ("labor", "6086987", "外协加工明细表", "GoodsNo"),
+        ("freight", "6087062", "出运明细费用分配", "insideorderno"),
+    ]
+}
+PICK = {"fabric_cn": "领料出库(国内)", "fabric_export": "领料出库(出运)"}
+ISSUE = ("id billno fdate status instoreno purcontractno insideorderno styleno cnname cncolor "
+         "qtyunit num num_dyc totalnum currencyname cgprice cgamount cgamountdyc")
+LABOR = "id expcontractno goodsno insideorderno currencyname num price qtyunit billno status customerorderno cncolor"
+FEE = "id expcontractno styleno insideorderno lx feeamount cybillno yfbillno cdbm currencyname currency"
+
+
+def projected(raw, fields):
+    return {k: str(v).strip() for k, v in canonical(raw, fields).items() if str(v).strip()}
+
+
+def details(source, orders):
+    style = orders[0]["GoodsDesc"]
+    factories = {norm(o["InsideOrderNo"]) for o in orders}
+    numbers = {identity(o["BillNo"]) for o in orders}
+    # Some factories don't use a business-style prefix. Partition the contains
+    # search on exact membership so overlapping searches never double count.
+    groups = {}
+    for order in orders:
+        factory = order["InsideOrderNo"]
+        key = style if style in factory else factory
+        groups.setdefault(key, set()).add(norm(factory))
+
+    def rows(kind, fields):
+        scopes = {style: factories} if kind in ("labor", "trim") else groups
+        for key, wanted in scopes.items():
+            for raw in source.pair(kind, key):
+                r = projected(raw, fields)
+                factory = norm(r.get("insideorderno"))
+                business = norm(r.get("styleno") or r.get("goodsno"))
+                if kind in ("labor", "freight"):
+                    belongs = identity(r.get("expcontractno")) in numbers
+                    if not belongs:
+                        require(business != norm(style) and factory not in factories, "identity")
+                        continue
+                    require(business == norm(style) and factory, "identity")
+                    if kind == "labor":
+                        # Some PO suffixes differ. Exact sales contract and
+                        # business style are required again by the calculator.
+                        yield r
+                        continue
+                if factory in wanted:
+                    require(business == norm(style), "identity")
+                    yield r
+                elif factory not in factories:
+                    require(business != norm(style), "identity")
+
+    # Fabric id is a document id, not a unique detail id. The report
+    # omits CKType. Verify the two disjoint filters against the unfiltered
+    # multiset before attaching a domestic/export classification.
+    fabric = list(rows("fabric", ISSUE))
+    picks = [(r, label) for kind, label in PICK.items() for r in rows(kind, ISSUE)]
+    require(row_multiset(fabric) == row_multiset(r for r, _ in picks), "identity")
+    issues = [dict(r, category="面料", cktype=label) for r, label in picks]
+    for r in rows("trim", ISSUE + " cktype"):
+        require(r.get("cktype") in PICK.values(), "identity")
+        issues.append(dict(r, category="辅料"))
+    allocations = []
+    for r in rows("freight", FEE):
+        department = bool(r.pop("cdbm", ""))
+        allocations.append(dict(r, department=department))
+    return dict(issues=issues, labor=list(rows("labor", LABOR)), freight=allocations)
+
+
 class ExactTransport(ProtectedTransport):
     """The SDK checks the envelope. Preserve the source decimals before arithmetic."""
+    pick = None
+
     def request(self, **args):
+        if self.pick and args["method"] == "POST":
+            body = args["body"]
+            require(str(body["reportId"]) == "6086913" and self.pick in PICK.values())
+            filters = body["sqlCdtn"]["conditionList"]
+            filters.append(dict(filters[0], fieldName="CKType", compareType="contains", compareValue=self.pick))
         answer = super().request(**args)
         if args["method"] == "POST":
             self.payload = answer
@@ -69,14 +153,16 @@ class Source:
         self.session = login
         self.protected = (password, login.jwt_token, login.session_id)
         # Separate, bounded directory, material and garment checks. No scheduler calls.
+        self.details = Scope()
         self.directory, self.material, self.garment = Scope(), Scope(), Scope()
 
     def read(self, kind, key=""):
-        definition = DEFINITION if kind == "ship" else resolve_report(kind)
+        definition = DEFINITION if kind == "ship" else EXTRA.get(kind) or resolve_report(kind)
         directory = kind == "order_discovery"
         self.stage = str(definition.report_id)
         self.client.timeout_seconds = 42 if directory else 20
-        budget = self.directory if directory else self.garment if kind in ("ship", "garment_color_size_details") else self.material
+        self.transport.pick = PICK.get(kind)
+        budget = self.details if kind in EXTRA else self.directory if directory else self.garment if kind in ("ship", "garment_color_size_details") else self.material
         query = {} if directory else {
             ("salesContractNo" if definition.query_kind == "sales_contract" else "insideOrderNo"): key}
         size = 100 if kind == "ship" else PAGE_SIZE
@@ -115,7 +201,8 @@ class Source:
 
 
 CONTRACT = "id BillNo InsideOrderNo GoodsDesc Status Num QtyUnit ContractDate DeliveryDate"
-MATERIAL = ("id ExpContractID ExpContractNo insideorderno styleno lx CnName CnColor SupplyType "
+MATERIAL = ("id ExpContractID ExpContractNo insideorderno styleno lx CnName CnColor SupplyType Num picnum QtyUnit "
+            "ckmxid ckdh rkdh OutStoreNum ckhdyc "
             "cgid cgmxid cgdh cgrq cgcnname cgcncolor cgCnComposition cgprice cgnum goodsamount CurrencyName SupplierName")
 SHIP = "id ExpContractNo GoodsNo insideorderno billno CnColor FDate outdate Num QtyUnit isClearing"
 PO = ("id purcontractid purcontractno expcontractno insideorderno styleno ordernum "
@@ -147,7 +234,7 @@ def collect(source, query, progress):
     for index, order in enumerate(orders):
         progress(index, len(orders))
         bill = order["BillNo"]
-        colors = [select(x, "BillNo SizeNum") for x in source.pair("garment_color_size_details", bill)
+        colors = [select(x, "BillNo SizeNum CustomerOrderNo CnColor") for x in source.pair("garment_color_size_details", bill)
                   if identity(x.get("BillNo")) == identity(bill)]
         rows = [select(x, MATERIAL) for x in source.pair("material_contract_statistics", bill)]
         shipments = [select(x, SHIP) for x in source.pair("ship", bill)]
@@ -178,8 +265,9 @@ def collect(source, query, progress):
                 require(ref and (ref not in seen or seen[ref] == line), "identity")
                 seen[ref] = line
         purchases.extend(dict(line, category=category) for line in seen.values())
+    extra = details(source, orders)
     require(orders == directory(source, query), "changed")
-    return {"schema": 1, "contracts": contracts, "purchases": purchases}
+    return {"schema": 2, "contracts": contracts, "purchases": purchases, **extra}
 
 
 def emit(data):
