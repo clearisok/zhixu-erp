@@ -9,7 +9,7 @@ import {
 
 // Opt-in only on the isolated Next runtime. Only server-owned pins survive
 // preflight. No names, discovery rows or source parameters go to the browser.
-export async function loadMaterialTrial(
+export async function loadMaterialScope(
   root: string,
   db: Pool,
   sourceKey: string,
@@ -56,8 +56,14 @@ export async function loadMaterialTrial(
       )
     )
       throw Error("trial_directory_changed");
-    return trial.contracts;
+    return trial;
   } finally {
     await file.close();
   }
+}
+
+export async function loadMaterialTrial(
+  ...args: Parameters<typeof loadMaterialScope>
+) {
+  return (await loadMaterialScope(...args)).contracts;
 }

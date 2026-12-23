@@ -34,6 +34,7 @@ import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authori
 import { StatusDot } from "./board/status-dot";
 import { materialRange } from "./material-range";
 import { Workflow } from "./workflow";
+import { LiveMaterials, showLiveMaterials } from "./live-materials";
 import { GpsProvider, GpsSource } from "./gps-client";
 import { GpsPanel } from "./gps";
 import { stamp } from "./gps-model";
@@ -205,6 +206,7 @@ function SessionDesk({ page }: { page: Page }) {
   const sourceKey = query.toString();
   const setSource = (gps: boolean) => {
     const params = new URLSearchParams(sourceKey);
+    if (query.get("source") === "ainuoke") params.delete("q");
     params.set("source", gps ? "gps" : "manual");
     for (const k of ["gpsItem", "gpsAllocation", "line", "batch"]) params.delete(k);
     router.push("/" + page + "?" + params);
@@ -212,10 +214,11 @@ function SessionDesk({ page }: { page: Page }) {
   const source = sourceOf(query);
   const hasGps = !!(book?.edition?.gpsAt && read);
   const ledger = page === "materials" || page === "transit";
+  const live = hasGps && page === "materials" && showLiveMaterials(book?.edition, query, scope);
   const showGps =
     hasGps &&
     ledger &&
-    (source ? source === "gps" : !query.has("filter") && !query.has("q"));
+    (live || (source ? source === "gps" : !query.has("filter") && !query.has("q")));
   const [search, find] = useState(query.get("q") || ""),
     [view, choose] = useState("明细"),
     [filter, setFilter] = useState(query.get("filter") || "全部"),
@@ -335,7 +338,7 @@ function SessionDesk({ page }: { page: Page }) {
   const top = (
     <div className="wn-tools">
       {book?.edition && (
-        <small className="wg-edition" title="独立副本，未连接自动同步">
+        <small className="wg-edition" title={book.edition.materialSync ? "基础数据副本时间，物料采集时间单独显示" : "独立副本，未连接自动同步"}>
           {buildInfo.buildId === "weaveops-next-junto-v5"
             ? "Junto 副本"
             : "本机版"}{" "}
@@ -805,6 +808,7 @@ function SessionDesk({ page }: { page: Page }) {
             <GpsSource
               orderId={scope}
               active={showGps}
+              live={live}
               choose={setSource}
               materialGo={page === "materials" ? go : undefined}
             />
@@ -870,6 +874,8 @@ function SessionDesk({ page }: { page: Page }) {
           )}
           {(page === "materials" || page === "transit") && !read ? (
             "无权查看物料跟进"
+          ) : live ? (
+            <LiveMaterials key={sourceKey + pending} orderId={scope} />
           ) : showGps && (page === "materials" || page === "transit") ? (
             <GpsPanel
               kind={page}

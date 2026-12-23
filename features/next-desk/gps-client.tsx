@@ -28,25 +28,35 @@ export function useGpsQuery<T>(
   delay = 0,
   onDenied?: () => void,
   refreshOnFocus = false,
+  source: "gps" | "ainuoke" = "gps",
 ) {
   const [attempt, again] = useState(0);
   const [result, set] = useState<Result<T>>();
-  const key = JSON.stringify([path, attempt]);
+  const key = JSON.stringify([source, path, attempt]);
   // Do not reuse a previous search after permissions or filters change.
   if (result && result.key !== key) set(undefined);
   useEffect(() => {
     if (!refreshOnFocus || !path) return;
     const refresh = () => again((n) => n + 1);
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [path, refreshOnFocus]);
+    const timer =
+      source === "ainuoke"
+        ? window.setInterval(() => {
+            if (!document.hidden) refresh();
+          }, 300000)
+        : undefined;
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(timer);
+    };
+  }, [path, refreshOnFocus, source]);
   const parentDenied = useContext(Denied);
   const denied = onDenied ?? parentDenied;
   useEffect(() => {
     if (path === null) return;
     const stop = new AbortController();
     const timer = setTimeout(() => {
-      json("cargo/gps" + path, {
+      json("cargo/" + source + path, {
         signal: AbortSignal.any([stop.signal, AbortSignal.timeout(20000)]),
       })
         .then((data) => {
@@ -62,7 +72,9 @@ export function useGpsQuery<T>(
                 ? "未找到匹配的来源记录"
                 : e.status === 401 || e.status === 403
                   ? "登录或权限已变更"
-                  : "Cargo-GPS 读取失败",
+                  : source === "ainuoke"
+                    ? "艾诺科物料读取失败"
+                    : "Cargo-GPS 读取失败",
           });
         });
     }, delay);
@@ -70,7 +82,7 @@ export function useGpsQuery<T>(
       clearTimeout(timer);
       stop.abort();
     };
-  }, [path, delay, key, denied]);
+  }, [path, delay, key, denied, source]);
   // Never display the previous contract, page or filter under a new heading.
   const current = result?.key === key ? result : undefined;
   return {
@@ -160,12 +172,14 @@ export function GpsSource({
   orderId = "",
   manual = "手工台账",
   materialGo,
+  live = false,
 }: {
   active: boolean;
   choose: (active: boolean) => void;
   orderId?: string;
   manual?: string;
   materialGo?: (path: string) => void;
+  live?: boolean;
 }) {
   const ctx = useGps();
   const path = usePathname(),
@@ -175,14 +189,38 @@ export function GpsSource({
   return (
     <div className="wg-source">
       <div className="wn-tabs" role="group" aria-label="记录来源">
-        <button aria-pressed={active} onClick={() => choose(true)}>
+        {materialGo && ctx.edition.materialSync && (
+          <button
+            aria-pressed={live}
+            onClick={() => {
+              if (live) return;
+              const params = new URLSearchParams(query.toString());
+              for (const k of [
+                "line",
+                "batch",
+                "gpsRisk",
+                "gpsItem",
+                "gpsAllocation",
+                "materialRange",
+                "q",
+                "filter",
+              ])
+                params.delete(k);
+              params.set("source", "ainuoke");
+              materialGo(path + "?" + params);
+            }}
+          >
+            艾诺科
+          </button>
+        )}
+        <button aria-pressed={!live && active} onClick={() => choose(true)}>
           Cargo-GPS
         </button>
-        <button aria-pressed={!active} onClick={() => choose(false)}>
+        <button aria-pressed={!live && !active} onClick={() => choose(false)}>
           {manual}
         </button>
       </div>
-      {materialGo && !orderId && ctx.edition.trialOrders && (
+      {!live && materialGo && !orderId && ctx.edition.trialOrders && (
         <MaterialRange
           all={query.get("materialRange") === "all"}
           change={(all) => {
@@ -194,7 +232,9 @@ export function GpsSource({
         />
       )}
       <small className="wg-stamp">
-        {active ? (
+        {live ? (
+          "仅显示符合采集条件的合同"
+        ) : active ? (
           <>
             <span>只读快照 · {stamp(ctx.edition.gpsAt!)}</span>
             {ctx.data && <span>按 {ctx.data.day} 快照日判断</span>}
@@ -267,7 +307,9 @@ export function GpsPager({
   start,
   size,
   set,
+  label = "Cargo-GPS 翻页",
 }: {
+  label?: string;
   total: number;
   start: number;
   size: number;
@@ -275,7 +317,7 @@ export function GpsPager({
 }) {
   if (total <= size) return null;
   return (
-    <nav className="wg-pages" aria-label="Cargo-GPS 翻页">
+    <nav className="wg-pages" aria-label={label}>
       <span>
         {start + 1}–{Math.min(total, start + size)} / {total}
       </span>

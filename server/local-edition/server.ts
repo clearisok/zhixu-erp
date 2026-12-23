@@ -21,7 +21,8 @@ import {
   juntoOrigin,
   juntoRequest,
 } from "./junto.js";
-import { loadMaterialTrial } from "./material-trial.js";
+import { materialFeed } from "./material-feed.js";
+import { loadMaterialScope, loadMaterialTrial } from "./material-trial.js";
 import { localObjects } from "./storage.js";
 
 async function privateDirectory(dir: string) {
@@ -133,6 +134,20 @@ async function start(folder: string, port: number, hosted: boolean) {
       )
         throw Error("local_attachment_integrity");
     }
+    const live = hosted && process.env.WEAVEOPS_NEXT_MATERIAL_SYNC === "1";
+    const feed = live
+      ? materialFeed(
+          "/material-feed",
+          instance.id,
+          await loadMaterialScope(
+            "/material-config",
+            pool,
+            sourceKey,
+            profiles[0].account_fingerprint,
+          ),
+        )
+      : undefined;
+    if (feed) await feed.index();
     const app = createApp({
       pool,
       security,
@@ -141,16 +156,18 @@ async function start(folder: string, port: number, hosted: boolean) {
       localEdition: {
         gps: verifyGpsPhases(await loadGpsSnapshot(root, marker.gps)),
         weaveopsAt: marker.when,
-        ...(hosted && process.env.WEAVEOPS_NEXT_MATERIAL_TRIAL === "1"
-          ? {
-              materialTrial: await loadMaterialTrial(
-                root,
-                pool,
-                sourceKey,
-                profiles[0].account_fingerprint,
-              ),
-            }
-          : {}),
+        ...(feed
+          ? { materialSync: feed.index }
+          : hosted && process.env.WEAVEOPS_NEXT_MATERIAL_TRIAL === "1"
+            ? {
+                materialTrial: await loadMaterialTrial(
+                  root,
+                  pool,
+                  sourceKey,
+                  profiles[0].account_fingerprint,
+                ),
+              }
+            : {}),
       },
       allowedOrigins: [origin],
       attachmentStorage: storage,
@@ -226,7 +243,9 @@ async function start(folder: string, port: number, hosted: boolean) {
           409,
           "offline_snapshot",
           hosted
-            ? "本站使用独立数据副本，不会向来源系统发起同步。"
+            ? live
+              ? "本站物料按计划自动采集，不支持手动同步。"
+              : "本站使用独立数据副本，不会向来源系统发起同步。"
             : "本机使用独立数据副本，不会向来源系统发起同步。",
           requestId(),
         );

@@ -1,3 +1,13 @@
+# Next 物料追踪 · #214 自动更新 · 2026-12-23
+
+[追加授权及运行证据](../tasks/active/issue214-material-trial-20261223.md#自动采集) · [D215](../DECISION_LOG.md) · [采集与保存](AINUOKE_SYNC_RELIABILITY.md) · [物料追踪](../../features/next-desk/live-materials.tsx)
+
+只有 Junto Next 使用独立物料配置时，物料追踪和订单流程的采购协同无指定订单时默认显示「艾诺科」。按合同号、款号、物料、规格及供应商搜索，逐项显示交货期、供料、独立单位的需求、采购、入库、出库、出运以及采集时间。全局搜索同样能查到新物料。无采购或单位不明不按零补齐。超过一小时未更新、采集暂停及合同待核单独标出。刷新页面、切回窗口和页面停留期间读取已保存的索引，页面查询不会触发源站登录。
+
+[只读接口](../../server/cargo/gps-routes.ts) GET /api/v1/cargo/ainuoke/materials 逐次复核当前会话的 order.view 和 style_progress.read。未建立正式订单的合格合同可独立追踪，明确订单必须核对有效归属、来源 ID 和合同号。授权以外、仅部分匹配和归属不唯一的记录不会跨单显示。不会为物料自动创建或改写正式订单。
+
+「Cargo-GPS」历史快照和「手工台账」仍可分别查看试用或全部有权合同。各自的查询、单据链接和手动操作继续保留。三个来源的结果不相加。未启用自动采集的部署仍使用下述原有路径。
+
 # 物料试用范围 · #214 v2 · 2026-12-23 开发候选
 
 [试用及验收记录](../tasks/active/issue214-material-trial-20261223.md) · [D214](../DECISION_LOG.md) · [范围组件](../../features/next-desk/material-range.tsx)

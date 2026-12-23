@@ -7,7 +7,16 @@ import { requirePermission } from "../auth/permissions.js";
 import { HttpError } from "../http/errors.js";
 import { sendJson } from "../http/responses.js";
 import { identityUuid } from "../sales-orders/identity-model.js";
-import { ownedContracts, trialOrderIds, type OwnedContract } from "./contract-scope.js";
+import {
+  ownedContracts,
+  trialOrderIds,
+  type OwnedContract,
+} from "./contract-scope.js";
+import {
+  contractKeys,
+  materialPage,
+  type MaterialReader,
+} from "./next-materials.js";
 import type { GpsSnapshot } from "./gps-source.js";
 import {
   gpsOverview,
@@ -23,6 +32,7 @@ export type LocalEdition = {
   gps: GpsSnapshot;
   weaveopsAt: string;
   materialTrial?: TrialContract[];
+  materialSync?: MaterialReader;
 };
 const prefix = "/api/v1/cargo/gps";
 function bad(): never {
@@ -55,12 +65,21 @@ export async function routeGps(
     request.url ?? "/",
     "http://localhost",
   );
-  if (pathname !== prefix && !pathname.startsWith(prefix + "/")) return false;
+  const material = pathname === "/api/v1/cargo/ainuoke/materials";
+  if (!material && pathname !== prefix && !pathname.startsWith(prefix + "/"))
+    return false;
+  if (material && !edition.materialSync)
+    throw new HttpError(404, "material_disabled", "未启用艾诺科物料");
+  response.setHeader("Cache-Control", "private, no-store");
   if (deps.identityAuthority.mode !== "session") missing();
   const actor = await deps.identityAuthority.resolve(request);
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
   if (request.method !== "GET")
-    throw new HttpError(405, "gps_read_only", "Cargo-GPS 来源记录仅供核对");
+    throw new HttpError(
+      405,
+      "gps_read_only",
+      material ? "艾诺科物料只读" : "Cargo-GPS 来源记录仅供核对",
+    );
   const access = ["order.view", "style_progress.read"] as const;
   for (const k of access) requirePermission(actor.permissions, k);
   const c = await deps.pool.connect();
@@ -85,10 +104,22 @@ export async function routeGps(
   } finally {
     c.release();
   }
-  const s = edition.gps,
-    linked = matchContracts(s, rows);
   const id = p.get("orderId");
   if (id !== null && !identityUuid.test(id)) bad();
+  if (material && edition.materialSync) {
+    checkQuery(p, ["orderId", "q", "offset", "limit"]);
+    const limit = count(p.get("limit"), 25, 200),
+      offset = count(p.get("offset"), 0, 99999999),
+      q = p.get("q") ?? "";
+    if (!limit || q.length > 160) bad();
+    const index = await edition.materialSync().catch(() => {
+      throw new HttpError(503, "material_unavailable", "艾诺科物料暂不可读");
+    });
+    sendJson(response, 200, materialPage(index, rows, id, q, offset, limit));
+    return true;
+  }
+  const s = edition.gps,
+    linked = matchContracts(s, rows);
   const selected = id === null ? linked : linked.filter((o) => o.id === id);
   const resource = pathname.slice(prefix.length);
   if (resource === "") {
@@ -116,10 +147,16 @@ export async function routeGps(
     checkQuery(p, ["orderId", "q", "filter", "limit", "offset", "range"]);
     const range = p.get("range");
     if (range !== null && range !== "all") bad();
+    const restricted = id === null && range !== "all";
+    const contracts =
+      restricted && edition.materialSync
+        ? await edition
+            .materialSync()
+            .then(contractKeys)
+            .catch(() => [])
+        : edition.materialTrial;
     const scope =
-      edition.materialTrial && id === null && range !== "all"
-        ? new Set(trialOrderIds(rows, edition.materialTrial))
-        : null;
+      restricted && contracts ? new Set(trialOrderIds(rows, contracts)) : null;
     const visible = scope ? selected.filter((o) => scope.has(o.id)) : selected;
     const filter = gpsFilters.find((v) => v === (p.get("filter") ?? "all"));
     const limit = count(p.get("limit"), 50, 200),

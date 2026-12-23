@@ -1,11 +1,7 @@
-# #214 独立实采 · 2026-12-23
+# #214 Next 物料追踪 · 2026-12-23
 
-feat/214-next-material-trial 从 090e7f25 继续，main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c`。[用户追加授权与实测](tasks/active/issue214-material-trial-20261223.md#自动采集)取代下文的范围限制。目录实测匹配 21 份，含全部 13 份。类型和 46 项专项通过。下一步验证实采、物料追踪和受限发布，原站及 Cargo-GPS 不变。
+`feat/214-next-material-trial` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [投产范围及证据](tasks/active/issue214-material-trial-20261223.md#自动采集) · [先前接力](tasks/completed/2026-12-23-before-issue214/AI_HANDOFF.md)
 
-# #214 · Next 物料试用待评审
+[PR #216](https://github.com/clearisok/zhixu-erp/pull/216) 继续原 090e7f25。fbe71f6a 已核实远端，D215 扩展为当前及后续同条件合同。独立实采 21 份中 20 份取得 531 条，1 份空报表待核。含原 13 份的 393 条。Next 原数据库与附件已配对备份并通过独立恢复校验。仅 Next，不接管 Cargo-GPS。未合并。
 
-2026-12-23 · `feat/214-next-material-trial` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [用户决定、逐份核对与验收](tasks/active/issue214-material-trial-20261223.md) · [上次接力](tasks/completed/2026-12-23-before-issue214/AI_HANDOFF.md)
-
-采集与清洗 94707e16、范围与 D214 96c5e1fb 均已核实远端。专项 44、Next 联合 63、本机 13、默认回归 1098、发布基线 191 项通过。[需求 #214](https://github.com/clearisok/zhixu-erp/issues/214) 仅限隔离开发与验证。当前连接不能改 Project 字段。
-
-下一步是用户评审。跨时点的 3 份缺行合同保留待核。真实采集、合并、部署、扩围和采集方交接须另行明确。保留原站和 Cargo-GPS 现状，Next 继续 D208 独立副本，不消费旧队列。
+类型、lint、46 项专项、浏览器 2 项、常规 1098 项、发布基线 191 项通过。后续验证候选构建、演练库和真实 Next 服务。Project #1 写入能力仍受限。

@@ -115,6 +115,7 @@ export function materialPage(
   return {
     checkedAt: index.checkedAt,
     paused: !!index.paused,
+    stale: Date.now() - Date.parse(index.checkedAt) > 3600000,
     contracts: groups.length,
     pending: groups.filter((g) => g.pending).map((g) => g.contract),
     total: rows.length,

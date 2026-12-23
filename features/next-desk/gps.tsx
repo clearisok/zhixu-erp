@@ -17,6 +17,7 @@ import { columns, units } from "./model";
 import { followPath, sourceOf } from "./flow-model";
 import { exportRows } from "./data";
 import { Badge } from "./boards";
+import { LiveMaterials, showLiveMaterials } from "./live-materials";
 import { materialRange } from "./material-range";
 import { GpsDrawer, type PickGps } from "./gps-details";
 import {
@@ -546,11 +547,14 @@ export function GpsWorkspace({
   };
   if (!ctx) return children;
   const matched = !orderId || !ctx.data || ctx.index.has(orderId);
+  const live =
+    kind === "materials" && showLiveMaterials(ctx.edition, query, orderId);
   const on = source ? source === "gps" : matched;
   return (
     <>
       <GpsSource
         active={on}
+        live={live}
         choose={select}
         materialGo={kind === "materials" ? go : undefined}
         orderId={orderId}
@@ -562,8 +566,14 @@ export function GpsWorkspace({
             : "手工台账"
         }
       />
-      {!matched && !on && <GpsMissing />}
-      {on ? <GpsPanel {...{ kind, go, orderId }} /> : children}
+      {!live && !matched && !on && <GpsMissing />}
+      {live ? (
+        <LiveMaterials key={orderId} orderId={orderId} />
+      ) : on ? (
+        <GpsPanel {...{ kind, go, orderId }} />
+      ) : (
+        children
+      )}
     </>
   );
 }

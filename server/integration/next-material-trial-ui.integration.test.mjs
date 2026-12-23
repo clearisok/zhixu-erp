@@ -182,3 +182,184 @@ test(
     assert.deepEqual(await read(""), original);
   },
 );
+
+test(
+  "Next reads Ainuoke separately, including new unmatched contracts, on desktop and mobile",
+  { timeout: 150000 },
+  async (t) => {
+    const f = await startFulfillment(t, { withUi: true });
+    await dispatch(f);
+    const edition = await syntheticEdition(f.pool);
+    const {
+      rows: [pin],
+    } = await f.pool.query(
+      "SELECT sales_contract_no contract,source_id AS \"sourceId\",contract_delivery_date::text due FROM ainuoke_sales_order_contract_mirrors WHERE sales_contract_no='DEMO-222'",
+    );
+    const at = new Date().toISOString();
+    const empty = { state: "empty", unit: null, quantity: null };
+    const item = {
+      type: "fabric",
+      name: "棉质斜纹布",
+      code: "SYN-009",
+      supply: "自购",
+      variant: "海蓝 · 140 cm",
+      suppliers: "合成面料厂",
+      need: 122,
+      unit: null,
+      unitStatus: "missing",
+      purchase: { state: "known", unit: "米", quantity: 169 },
+      inbound: { state: "unit_unknown", unit: null, quantity: 80 },
+      shipment: empty,
+      outbound: empty,
+    };
+    const sample = {
+      ...pin,
+      style: "SYN-21",
+      at,
+      pending: false,
+      lines: [item],
+    };
+    const current = {
+      checkedAt: at,
+      review: 0,
+      contracts: [
+        sample,
+        {
+          ...sample,
+          contract: "NEW-300",
+          sourceId: "974321",
+          due: "2027-04-01",
+          lines: [
+            {
+              ...item,
+              name: "棉布滚边条",
+              supply: "厂供",
+              type: "trim",
+              suppliers: "",
+              purchase: empty,
+              inbound: empty,
+            },
+          ],
+        },
+      ],
+    };
+    const origin = await f.serve("enabled", {
+      ...edition,
+      materialSync: async () => current,
+    });
+    const read = (resource, code = 200, job = "buyer") =>
+      f.request(job, "cargo" + resource, undefined, code, origin);
+    const path = "/ainuoke/materials";
+    const book = await read("");
+    assert.equal(book.edition.materialSync, true);
+    assert.deepEqual(book.edition.trialOrders, [f.secondary]);
+    assert.equal(
+      (await read("", 200, "finance")).edition.materialSync,
+      undefined,
+    );
+    await read(path, 403, "finance");
+    await read(path + "?q=a&q=b", 400);
+    await read(path + "?limit=0", 400);
+    await read(path + "?orderId=unknown", 400);
+    await read(path + "?range=all", 400);
+    assert.equal((await read(path)).total, 2);
+    assert.equal((await read(path + "?orderId=" + f.primary)).total, 0);
+    assert.equal((await read(path + "?orderId=" + f.secondary)).total, 1);
+    assert.equal((await read(path + "?offset=1&limit=1")).rows.length, 1);
+    assert.equal((await read(path + "?q=NEW-300")).rows[0].contract, "NEW-300");
+    assert.equal((await read("/gps/materials")).total, 1);
+    assert.equal((await read("/gps/materials?range=all")).total, 3);
+    await withDeskBrowser(
+      t,
+      { ...f, origin },
+      async ({
+        command,
+        login,
+        visit,
+        until,
+        has,
+        screen,
+        evaluate,
+        errors,
+      }) => {
+        for (const width of [1440, 390]) {
+          await command("Emulation.setDeviceMetricsOverride", {
+            width,
+            height: width === 390 ? 844 : 960,
+            deviceScaleFactor: 1,
+            mobile: width === 390,
+          });
+          await login("buyer");
+          await visit("/materials");
+          await has("2 份合同");
+          await has("棉布滚边条");
+          await has("169 米");
+          await has("80 单位待核");
+          assert.equal(
+            await evaluate(
+              "document.documentElement.scrollWidth<=innerWidth+1",
+            ),
+            true,
+          );
+          await screen("material-live-" + width);
+          await evaluate(
+            "(()=>{const el=document.querySelector('[aria-label=搜索艾诺科物料]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'NEW-300');el.dispatchEvent(new Event('input',{bubbles:true}))})()",
+          );
+          await has("1 份合同");
+          assert.equal(
+            await evaluate(
+              "document.querySelector('.wg-panel').innerText.includes('DEMO-222')",
+            ),
+            false,
+          );
+          const pick = async (label) =>
+            evaluate(
+              "[...document.querySelectorAll('[aria-label=记录来源] button')].find(b=>b.innerText===" +
+                JSON.stringify(label) +
+                ").click()",
+            );
+          await pick("Cargo-GPS");
+          await has("匹配 1 份合同");
+          await pick("手工台账");
+          await has("缝线");
+          await pick("艾诺科");
+          await has("2 份合同");
+          await visit("/materials?source=ainuoke&order=" + f.primary);
+          await has("没有符合条件的记录");
+          await visit("/materials?order=" + f.primary);
+          await until(
+            "document.querySelectorAll('.wg-panel tbody tr').length===2",
+            "legacy order",
+          );
+          await visit("/workbench?space=buy");
+          await has("棉布滚边条");
+          await visit("/workbench?space=orders");
+          await until("!!document.querySelector('.wf-find')", "finder");
+          await evaluate(
+            "document.dispatchEvent(new KeyboardEvent('keydown',{ctrlKey:true,key:'k',bubbles:true}))",
+          );
+          await until(
+            "!!document.querySelector('.wf-input input')",
+            "search open",
+          );
+          await evaluate(
+            "(()=>{const el=document.querySelector('.wf-input input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'NEW-300');el.dispatchEvent(new Event('input',{bubbles:true}))})()",
+          );
+          await until(
+            "document.querySelector('.wf-results').innerText.includes('NEW-300')",
+            "new contract found",
+          );
+          await evaluate(
+            "[...document.querySelectorAll('.wf-results button')].find(b=>b.innerText.includes('NEW-300')).click()",
+          );
+          await has("棉布滚边条");
+          await has("1 份合同");
+        }
+        assert.deepEqual(errors, []);
+      },
+    );
+    assert.deepEqual(await read(""), book);
+    current.paused = true;
+    assert.equal((await read(path)).paused, true);
+  },
+);

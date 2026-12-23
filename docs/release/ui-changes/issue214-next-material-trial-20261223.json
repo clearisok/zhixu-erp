@@ -12,12 +12,13 @@
     "features/next-desk/follow.tsx",
     "features/next-desk/gps-client.tsx",
     "features/next-desk/gps.tsx",
+    "features/next-desk/live-materials.tsx",
     "features/next-desk/material-range.tsx",
     "features/next-desk/model.ts",
     "features/next-desk/operations.tsx",
     "features/next-desk/workflow.tsx"
   ],
-  "visibleDifference": "仅在明确配置试用范围的 Next 中，物料追踪、采购协同及物料搜索默认显示试用合同，可查看全部有权限的合同。明确订单的链接仍只看原单，跟单台、其他模块和未配置环境保持原有范围。",
+  "visibleDifference": "仅 Junto Next 开启独立物料采集后，物料追踪和采购协同默认显示艾诺科合同及其分环节数量、核对时间和待核状态。新增合同可直接搜索。手工台账与 Cargo-GPS 快照独立可选，保留历史范围、既有订单链接、其他模块和未启用环境。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue214-material-trial-20261223.md"

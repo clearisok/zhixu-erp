@@ -6,6 +6,7 @@ import { load } from "./data";
 import { focusLink, qurl, type Workbook } from "./model";
 import { Search, CornerDownLeft } from "lucide-react";
 import { Kbd } from "./board/kbd";
+import { useLiveSearch } from "./live-materials";
 import { useGpsSearch } from "./gps-client";
 import { MaterialRange } from "./material-range";
 import { lineTitle } from "./gps-model";
@@ -182,6 +183,20 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
     !!trial && allMaterials,
   );
   const rows = results(book, nav, value, allMaterials ? undefined : trial);
+  const live = useLiveSearch(
+    !!book?.edition?.materialSync && order && can("style_progress.read"),
+    value,
+  );
+  for (const d of live.data?.rows ?? []) {
+    rows.push({
+      kind: "艾诺科",
+      title: [d.item.code, d.item.name].filter(Boolean).join(" "),
+      detail: [d.contract, d.style, d.item.variant].filter(Boolean).join(" · "),
+      path:
+        "/materials?" +
+        new URLSearchParams({ source: "ainuoke", q: d.contract }),
+    });
+  }
   const labels = { invoice: "发票", dispatch: "出运单", issue: "出库单" };
   for (const d of gps.data?.rows ?? []) {
     for (const hit of d.matches?.length ? d.matches : [null]) {
@@ -272,6 +287,12 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
         <p role="alert">{error}</p>
       ) : !book ? (
         <p>正在读取单据…</p>
+      ) : live.pending ? (
+        <p role="status">查询艾诺科物料…</p>
+      ) : live.error ? (
+        <p role="alert">
+          {live.error} <button onClick={live.retry}>重试</button>
+        </p>
       ) : gps.pending ? (
         <p role="status">查询 Cargo-GPS…</p>
       ) : gps.error ? (

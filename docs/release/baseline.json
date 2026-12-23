@@ -6857,6 +6857,15 @@
       "sha256": "5c4b20fda74f4dd7d06f85768e212fcc65a1052197fb83ad30e7738587758058",
       "supersedes": "next-workflow-navigation-decisions-20261222",
       "changeReason": "Record D214 for the approved 13-contract Next material trial. Preserve historical capture, production isolation and D212 navigation."
+    },
+    {
+      "id": "next-material-live-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "fbe71f6a5b9106da6763cc9040b6366dfa57a6e0",
+      "sha256": "5308f726086ee19b0e0bada6c951907e283a3af87d1d8a12a5ded6cceeac654b",
+      "supersedes": "next-material-trial-decisions-20261223",
+      "changeReason": "D215 records the authorized live material feed and the extended contract selection for Next. Preserve historical evidence and separate manual entries and GPS snapshots."
     }
   ],
   "pages": [

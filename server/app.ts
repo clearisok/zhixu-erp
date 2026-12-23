@@ -2,6 +2,7 @@ import { readReconciliationLedger } from "./cargo/reconciliation.js";
 import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
 import {setTemplate,templateBytes} from "./quotes/customer-template.js";
+import { contractKeys } from "./cargo/next-materials.js";
 import { routeGps, type LocalEdition } from "./cargo/gps-routes.js";
 import { workbenchOrder } from "./local-edition/workbench.js";
 import {routeSyncAudit} from './ainuoke-source/audit-routes.js';
@@ -445,12 +446,16 @@ async function route(
     if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
     if (request.method === "GET") {
       const local = dependencies.localEdition;
-      const { trialOrders, ...journal } = await cargoRead(dependencies.pool, actor, local?.materialTrial);
+      const live = actor.permissions.includes("style_progress.read") && actor.permissions.includes("order.view")
+        ? local?.materialSync : undefined;
+      const range = live ? await live().then(contractKeys).catch(() => []) : local?.materialTrial;
+      const { trialOrders, ...journal } = await cargoRead(dependencies.pool, actor, range);
       sendJson(response, 200, local ? {
         ...journal,
         edition: {
           weaveopsAt: local.weaveopsAt,
           ...(trialOrders ? { trialOrders } : {}),
+          ...(live ? { materialSync: true } : {}),
           ...(actor.permissions.includes("style_progress.read") ? { gpsAt: local.gps.capturedAt } : {}),
         },
       } : journal);
