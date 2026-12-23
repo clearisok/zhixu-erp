@@ -1,0 +1,24 @@
+{
+  "baselineSha": "ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c",
+  "level": "V2",
+  "pages": [
+    "material"
+  ],
+  "paths": [
+    "features/cost-tool/cost.css",
+    "features/cost-tool/details.tsx",
+    "features/cost-tool/index.html",
+    "features/cost-tool/main.tsx"
+  ],
+  "visibleDifference": "仅独立本机页面提供业务款合计展开、工厂款对比、明细抽屉、短装确认、同步核算和历史导出。现有物料、关账、报价和导航页保持原样。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue217-cost-v1-20261223.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue217-cost-v1-20261223.md",
+    "tests/cost-model.test.mjs",
+    "tests/cost-local.test.mjs",
+    "server/integration/cost-tool-ui.integration.test.mjs"
+  ]
+}

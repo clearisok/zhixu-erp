@@ -1,6 +1,8 @@
 # WeaveOps 工程入口
 
-2026-12-22 · main **6dd3deb22b49dcd79d9c2014afe52411f10ba27b** · [#212 Next 订单流程与管理页直达](tasks/active/issue212-next-navigation-20261222.md) · [改动前索引](tasks/completed/2026-12-22-before-issue212/PROJECT_INDEX.md) · 开发候选，未部署。
+2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#217 独立成本工具 V1](features/COST_TOOL.md) · [批准与验证](tasks/active/issue217-cost-v1-20261223.md) · [上次索引](tasks/completed/2026-12-23-before-issue217/PROJECT_INDEX.md) · 仅本机。
+
+2026-12-22 · [#212 订单流程与管理页直达](tasks/active/issue212-next-navigation-20261222.md)。
 
 2026-12-22 · [第十三阶段 Junto Next 上线与恢复](tasks/active/phase13-junto-next-release-20261222.md) · [升级前索引](tasks/completed/2026-12-22-before-phase13/PROJECT_INDEX.md) · [第十二阶段联合验收](tasks/active/phase12-abc-acceptance-20261222.md) · [上次索引](tasks/completed/2026-12-22-before-phase12/PROJECT_INDEX.md) · [第十一阶段 C 批](tasks/active/phase11-search-help-sync-20261222.md) · [第十阶段 B 批](tasks/active/phase10-finance-mobile-20261222.md) · [第九阶段 A 批候选](tasks/active/phase9-contract-source-20261222.md) · [上一版索引](tasks/completed/2026-12-22-before-phase9/PROJECT_INDEX.md) · [Junto Next 部署与域名](tasks/active/junto-next-20261222.md) · [本机整合版与恢复](features/LOCAL_EDITION.md) · [Cargo-GPS 及交付验收](tasks/active/local-edition-20261222.md) · [第七阶段联合验收与待签收项](tasks/active/phase7-prelaunch-20261221.md) · [第六阶段工作区与调价范围](tasks/active/phase6-next-fx-20261221.md) · [第五阶段多岗位演练](tasks/active/phase5-fulfillment-20261221.md) · [第四阶段物料对账](tasks/active/phase4-material-20261221.md) · [第三阶段报价验收](tasks/active/phase3-quote-20261221.md) · [第二阶段同步与订单性能](tasks/active/phase2-20261221.md) · [第一阶段整合与验证](tasks/active/phase1-integration-20261221.md) · 上线应用 **bcf9ae2bf93a687bf4f8dfd49ea255994eb2c076** · [Junto Next](https://next.weaveops.top) 已升级至 bcf9ae2b，岗位待签收。
 
