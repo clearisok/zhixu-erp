@@ -6911,6 +6911,18 @@
       "sha256": "733b590a3451a4a757c5d4f08a871d480b18e22426b23a4acb921725a3051a99",
       "supersedes": "local-cost-v1-decisions-20261223",
       "changeReason": "Record the approved D217 revision in #217 for purchase and issue costing, usage, labor, freight and manual exchange rates. Preserve existing local history and deployment boundaries."
+    },
+    {
+      "id": "cost-v1-next-decisions-merge-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d2b1edc231494256a7bc3e4905e8ebdf899c911b",
+      "sha256": "ed0e41c832bab8c67b5e8bafe88a35a1ffcd59278c63be0ccb529a98d25ab984",
+      "mergeOf": [
+        "local-cost-v1-dual-decisions-20261223",
+        "next-personal-quote-decisions-20261223"
+      ],
+      "changeReason": "Preserve both histories in PR #218. D217-COST identifies the local costing decision separately from Next material tracking D217. Both scopes are unchanged."
     }
   ],
   "pages": [
