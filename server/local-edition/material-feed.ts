@@ -4,7 +4,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzip, gunzip } from "node:zlib";
-import { materialIndex, type MaterialIndex } from "../cargo/next-materials.js";
+import {
+  materialIndex,
+  trackingIndex,
+  type MaterialIndex,
+} from "../cargo/next-materials.js";
 import { hash } from "../ainuoke-source/contract.js";
 import type {
   LiveState,
@@ -21,6 +25,7 @@ type Manifest = {
   file: string;
   digest: string;
   index: MaterialIndex;
+  tracking?: ReturnType<typeof trackingIndex>;
 };
 
 async function read(path: string, shared: boolean) {
@@ -90,7 +95,7 @@ export function materialFeed(
   }
   return {
     async index() {
-      const index = (await current()).index;
+      const { index, tracking } = await current();
       const paused = await lstat(join(root, "paused")).then(
         () => true,
         (e) => {
@@ -98,7 +103,7 @@ export function materialFeed(
           throw e;
         },
       );
-      return { ...index, paused };
+      return { ...index, tracking, paused };
     },
     async previous(): Promise<LiveState | undefined> {
       let m: Manifest;
@@ -120,6 +125,8 @@ export function materialFeed(
       const state: LiveState = { ...raw, results: new Map(raw.results) };
       if (
         state.scope !== hash(["next-material.v1", scope]) ||
+        (m.tracking !== undefined &&
+          hash(trackingIndex(state)) !== hash(m.tracking)) ||
         hash(JSON.parse(JSON.stringify(materialIndex(state)))) !== hash(m.index)
       )
         throw Error("material_history_mismatch");
@@ -141,6 +148,7 @@ export function materialFeed(
         file,
         digest: digest(bytes),
         index: JSON.parse(JSON.stringify(materialIndex(state))),
+        tracking: trackingIndex(state),
       };
       const next = join(root, randomUUID() + ".pending");
       await durable(

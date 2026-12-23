@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { mkdtemp, writeFile, chmod, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { trackingEvidence } from "../ainuoke-source/material-units.js";
 import { selectMaterials } from "../ainuoke-source/material-selection.js";
 import { materialFeed } from "../local-edition/material-feed.js";
 import { materialPage } from "../cargo/next-materials.js";
@@ -378,6 +379,12 @@ test(
     assert.equal(page.rows[0].contract, "SYN-14");
     assert.equal(page.rows[0].due, "2026-12-02");
     assert.equal(page.rows[0].item.need, 100);
+    assert.equal(view.tracking?.length, 14);
+    assert.equal(view.tracking?.[13].lines?.[0].unit, null);
+    assert.match(
+      view.tracking?.[13].lines?.[0].reasons.join("") ?? "",
+      /采购单位/,
+    );
     assert.equal(materialPage(view, [], "no-match", "", 0, 25).total, 0);
     assert.equal(
       materialPage(
@@ -416,3 +423,92 @@ test(
     await assert.rejects(feed.index());
   },
 );
+
+const unitRows = (changes: object = {}, inbound = "米") => {
+  const row = {
+    ...material(),
+    lx: "面料",
+    QtyUnit: " 米 ",
+    cgid: 100,
+    cgmxid: 200,
+    cgdh: "PO-SYN",
+    cgnum: 100,
+    rkid: 300,
+    rkmxid: 400,
+    rkdh: "RK-SYN",
+    rknum: 89,
+    cyid: 500,
+    cymxid: 600,
+    cydh: "CY-SYN",
+    CYNum: 80,
+    cyrq: "2026-12-24",
+    ckid: 700,
+    ckmxid: 800,
+    ckdh: "CK-SYN",
+    OutStoreNum: 80,
+    ...changes,
+  };
+  const extra = (id: string, record: object) => ({
+    ...page(first.contract, [record], id),
+    queryContext: { insideOrderNo: "IN-1" },
+  });
+  const pages = [
+    page(first.contract, [row, row]),
+    extra("6086405", {
+      id: 200,
+      PurContractID: 100,
+      PurContractNo: "PO-SYN",
+      OrderNum: 100,
+      QtyUnit: "米",
+    }),
+    extra("6086875", {
+      id: 400,
+      MainID: 300,
+      FInStoreNo: "RK-SYN",
+      Num: 89,
+      QtyUnit: inbound,
+    }),
+  ] as AinuokeReportSnapshot[];
+  const view = projectTrialMaterials(
+    first,
+    { styleNo: "SYN", insideOrderNo: "IN-1" },
+    pages,
+  );
+  const check = () => trackingEvidence(view, pages, "2026-12-23T15:59:59Z")[0];
+  return { view, pages, check };
+};
+test("tracker corroborates QtyUnit using matched purchases, without changing source facts or double counting joins", () => {
+  const { view, pages, check } = unitRows();
+  assert.deepEqual(check(), {
+    unit: "米",
+    reasons: [],
+    issued: 80,
+    sent: 0,
+    reserved: 80,
+    shipments: 1,
+  });
+  assert.equal(
+    trackingEvidence(view, pages, "2026-12-23T16:00:00Z")[0].sent,
+    80,
+  );
+  assert.equal(view.rows[0].unit, null);
+  assert.equal(view.rows[0].business?.flows.outbound.state, "unit_unknown");
+  assert.equal(view.rows[0].business?.purchaseGap.quantity, null);
+  Object.assign(pages[0].rows[1].values, { QtyUnit: "码" });
+  assert.equal(check().unit, null);
+  assert.match(check().reasons.join(""), /单位冲突/);
+});
+test("no unit guesses or reminders from mismatched, orphan, future or unverified movements", () => {
+  assert.equal(unitRows({ QtyUnit: "千克" }).check().unit, null);
+  assert.equal(unitRows({ QtyUnit: null }).check().unit, null);
+  assert.match(unitRows({}, "千克").check().reasons.join(""), /入库单位冲突/);
+  const { view, check } = unitRows();
+  const r = view.rows[0];
+  r.shipments[0].eventDate = null;
+  assert.equal(check().sent, null);
+  assert.match(check().reasons.join(""), /出运日期/);
+  r.inbounds[0].relation!.status = "shared";
+  assert.match(check().reasons.join(""), /分摊/);
+  r.purchases[0].relation!.problems.push("颜色差异");
+  assert.match(check().reasons.join(""), /规格或颜色/);
+});

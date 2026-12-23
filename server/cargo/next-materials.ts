@@ -53,8 +53,26 @@ export function materialIndex(state: LiveState) {
     }),
   };
 }
+// The v1 index remains byte-compatible. Keep derived evidence alongside it,
+// bound to the same manifest, in the same active-contract and line order.
+export function trackingIndex(state: LiveState) {
+  return state.active.map((t) => {
+    const r = state.results.get(t.sourceId);
+    const pending = !r
+      ? "还未轮到采集"
+      : r.problem === "trial_empty_report"
+        ? "物料报表为空"
+        : r.problem === "trial_missing_demand"
+          ? "本次缺少历史需求"
+          : r.problem || !r.lastGood
+            ? "本次采集未通过核对"
+            : null;
+    return { pending, lines: r?.lastGood?.tracking ?? null };
+  });
+}
 export type MaterialIndex = ReturnType<typeof materialIndex> & {
   paused?: boolean;
+  tracking?: ReturnType<typeof trackingIndex>;
 };
 export type MaterialReader = () => Promise<MaterialIndex>;
 export const contractKeys = (index: MaterialIndex): TrialContract[] =>

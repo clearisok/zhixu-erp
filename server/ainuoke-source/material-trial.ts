@@ -3,6 +3,7 @@ import {
   type MaterialProgressView,
 } from "../../features/ainuoke-material-progress/projection.js";
 import type { AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ainuoke-api.js";
+import { trackingEvidence, type TrackingEvidence } from "./material-units.js";
 import { selectMaterials } from "./material-selection.js";
 import { hash, SourceError } from "./contract.js";
 import {
@@ -174,7 +175,11 @@ export function projectTrialMaterials(
   return view;
 }
 
-type LastGood = { view: MaterialProgressView; at: string };
+type LastGood = {
+  view: MaterialProgressView;
+  at: string;
+  tracking?: TrackingEvidence[];
+};
 export type TrialResult = {
   attemptedAt: string;
   lastGood?: LastGood;
@@ -397,15 +402,20 @@ async function runCycle(
         },
         current.pages,
       );
-      results.set(
-        t.sourceId,
-        trialUpdate(
-          results.get(t.sourceId),
-          view,
-          attemptedAt,
-          result.materials.capturedAt,
-        ),
+      const updated = trialUpdate(
+        results.get(t.sourceId),
+        view,
+        attemptedAt,
+        result.materials.capturedAt,
       );
+      if (live && !updated.problem && updated.lastGood) {
+        updated.lastGood.tracking = trackingEvidence(
+          view,
+          current.pages,
+          updated.lastGood.at,
+        );
+      }
+      results.set(t.sourceId, updated);
     } catch (e) {
       if (
         !(e instanceof SourceError) ||
