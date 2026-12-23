@@ -6884,6 +6884,15 @@
       "sha256": "a017f675b8e92b8e65aa6885ca7899fb442197dcd29f9b37bbf378a46683802b",
       "supersedes": "next-material-delivery-date-decisions-20261223",
       "changeReason": "D217 adds the independent Next tracking reference, gap and 99% follow-up rule. Keep D216 eligibility and the original source units."
+    },
+    {
+      "id": "next-personal-accounts-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "963a2a04f2216ca4b4385babca1fe17e87fcb823",
+      "sha256": "c08262fe738741e0348e99187e7f88ce8c328441bde57ff0fa63771e60b06440",
+      "supersedes": "next-material-tracking-decisions-20261223",
+      "changeReason": "D221-P records the approved Next self-service scope. The personal connection is independent of existing material capture."
     }
   ],
   "pages": [

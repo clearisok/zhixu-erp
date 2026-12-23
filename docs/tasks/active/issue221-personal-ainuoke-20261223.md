@@ -29,3 +29,7 @@ v2 个人版仅接入 Junto Next。系统设置增加「艾诺科账号配置」
 2026-12-23。TypeScript、lint、Junto 网页与服务端构建通过。现有测试 1098/1098，发布回归 191/191，Node 个人连接、会话采集与物料 25/25，Python 个人及现有登录客户端 45/45。第一次使用的测试库缺少扩展，切换至完整的一次性 PostgreSQL 16 后，[真实 Chrome 的合成场景](../../../server/integration/next-personal-account-ui.integration.test.mjs)通过。构建期间同时运行类型检查会遇到产物重建，完成后独立复查通过。界面与决策记录按下一提交追加新的 Git 证据，不改变原冻结版本。
 
 发布前北京时间 17:44:29，在 Junto 的独立备份目录 personal-221-20261223 生成一致快照，清单摘要 8332ffac6dd1369b732e3f4159bd25e6f7fe0b33bd88b239e2b0ad25bd59b6e8。断网恢复到独立新目标，159 表、8 序列、角色、50 附件、3 个状态文件一致。原站无恢复或迁移。
+
+[实现检查点](https://github.com/clearisok/zhixu-erp/commit/963a2a04f2216ca4b4385babca1fe17e87fcb823) 已精确核实远端。下列为同一界面源代码在候选构建中的合成数据浏览器截图，角标为当时 HEAD 41d3e85b。没有真实密码、单据或用户业务验收。
+
+[桌面配置](evidence/issue221-personal-20261223/account-1440.png) · [手机配置](evidence/issue221-personal-20261223/account-bind-390.png) · [手机已绑定状态](evidence/issue221-personal-20261223/account-390.png)
