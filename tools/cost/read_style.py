@@ -6,7 +6,9 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ainuoke-bridge"))
-from ainuoke_bridge.ainuoke_client import AinuokeClient, NetworkAinuokeError
+from ainuoke_bridge.ainuoke_client import (AinuokeClient, AuthExpiredError, InvalidCredentialError,
+                                             NetworkAinuokeError, UpstreamSchemaError)
+from ainuoke_bridge.capture_failure import CaptureFault
 from ainuoke_bridge.contracts import resolve_report
 from ainuoke_bridge.garment_report_screening import DEFINITION
 from ainuoke_bridge.pagination import PAGE_SIZE, POLICY
@@ -58,6 +60,7 @@ class Scope:
 
 class Source:
     def __init__(self, folder):
+        self.stage = 'login'
         self.transport = ExactTransport()
         self.client = AinuokeClient(base_url=APPROVED_HTTP_ORIGIN, transport=self.transport,
                                     network_retries=0, timeout_seconds=20)
@@ -71,6 +74,8 @@ class Source:
     def read(self, kind, key=""):
         definition = DEFINITION if kind == "ship" else resolve_report(kind)
         directory = kind == "order_discovery"
+        self.stage = str(definition.report_id)
+        self.client.timeout_seconds = 42 if directory else 20
         budget = self.directory if directory else self.garment if kind in ("ship", "garment_color_size_details") else self.material
         query = {} if directory else {
             ("salesContractNo" if definition.query_kind == "sales_contract" else "insideOrderNo"): key}
@@ -111,10 +116,10 @@ class Source:
 
 CONTRACT = "id BillNo InsideOrderNo GoodsDesc Status Num QtyUnit ContractDate DeliveryDate"
 MATERIAL = ("id ExpContractID ExpContractNo insideorderno styleno lx CnName CnColor SupplyType "
-            "cgid cgmxid cgdh cgrq cgcnname cgcncolor cgprice cgnum goodsamount CurrencyName SupplierName")
+            "cgid cgmxid cgdh cgrq cgcnname cgcncolor cgCnComposition cgprice cgnum goodsamount CurrencyName SupplierName")
 SHIP = "id ExpContractNo GoodsNo insideorderno billno CnColor FDate outdate Num QtyUnit isClearing"
 PO = ("id purcontractid purcontractno expcontractno insideorderno styleno ordernum "
-      "qtyunit price goodsamount currencyname status")
+      "qtyunit productspec price goodsamount currencyname status")
 
 
 def directory(source, query):
@@ -189,10 +194,19 @@ def run(request, folder):
         result = collect(source, query, lambda done, total: emit(dict(done=done, total=total)))
         reject_secret_values(result, source.protected)
         emit({"result": result})
-    except Refusal as error:
-        emit({"error": error.args[0]})
-    except Exception:
-        emit({"error": "source"})
+    except Exception as error:
+        code = "source"
+        if isinstance(error, Refusal):
+            code = error.args[0]
+        elif isinstance(error, CaptureFault):
+            code = "changed"
+        elif isinstance(error, (AuthExpiredError, InvalidCredentialError)):
+            code = "auth"
+        elif isinstance(error, NetworkAinuokeError):
+            code = "network"
+        elif isinstance(error, UpstreamSchemaError):
+            code = "schema"
+        emit({"error": code, "stage": source.stage if "source" in locals() else "login"})
 
 
 if __name__ == "__main__":
