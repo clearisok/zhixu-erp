@@ -1,0 +1,21 @@
+{
+  "baselineSha": "ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c",
+  "level": "V3",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue219-next-quote-workspace-20261223.md"
+  },
+  "pages": [
+    "quote-list"
+  ],
+  "paths": [
+    "features/next-desk/commercial.tsx",
+    "features/quote-center/model/quote-presentation.ts",
+    "features/quote-center/server/quote-server-client.ts"
+  ],
+  "evidence": [
+    "docs/tasks/active/issue219-next-quote-workspace-20261223.md",
+    "server/integration/next-quote-filing.integration.test.mjs"
+  ],
+  "visibleDifference": "Next 报价中心按账号提供跟进中及已归档范围，工作台独立请求获权字段与加成前单件成本。复用试算的完整性校验。"
+}

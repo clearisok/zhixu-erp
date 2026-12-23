@@ -10,6 +10,8 @@ export type QuoteServerListItem = {
   quoteCode: string;
   defaultRevisionId: string;
   version: number;
+  filingRevision?: number;
+  unitCosts?: (number | null)[] | null;
   /** Only selected styleImage, proven default Revision relation; never an object URL/key. */
   styleImage?: { attachmentId: string; mimeType: string; byteSize: number; sha256: string } | null;
   schemeQuantities?: Array<string|null>;
@@ -48,7 +50,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 export type QuoteServerClient = {
-  list(query?: { limit?: number; offset?: number; search?: string; type?: string; status?: string; columns?: BusinessColumn[] }, options?: { preload?: boolean }): Promise<{ quotes: QuoteServerListItem[]; page: QuoteServerPage }>;
+  list(query?: { limit?: number; offset?: number; search?: string; type?: string; status?: string; columns?: BusinessColumn[]; filing?: "active" | "archived"; board?: boolean }, options?: { preload?: boolean }): Promise<{ quotes: QuoteServerListItem[]; page: QuoteServerPage }>;
   getById(quoteId: string): Promise<QuoteRecord>;
   create(): Promise<QuoteRecord>;
   save(quote: ServerQuote, expectedVersion: number): Promise<QuoteRecord>;
@@ -76,6 +78,8 @@ export function createQuoteServerClient(options: { baseUrl?: string; fetchImpl?:
       if (query.limit !== undefined) params.set("limit", String(query.limit));
       if (query.offset !== undefined) params.set("offset", String(query.offset));
       for (const key of ["search", "type", "status"] as const) if (query[key]) params.set(key, query[key]);
+      if (query.filing) params.set("filing", query.filing);
+      if (query.board) params.set("board", "1");
       if (query.columns) params.set("columns", query.columns.join(","));
       const path = `/api/v1/quotes${params.size ? `?${params}` : ""}`;
       const load = () => request<{ quotes: QuoteServerListItem[]; page: QuoteServerPage }>(path);
@@ -113,4 +117,20 @@ export async function changeQuote(id:string, expectedVersion:number, command:{ac
     body:JSON.stringify({...command,expectedVersion})
   }));
   return result.quote;
+}
+
+export async function fileQuote(row: QuoteServerListItem, archived: boolean, owner: string) {
+  if (row.filingRevision === undefined) throw new Error("missing_personal_scope");
+  try {
+    return await parseResponse<{ archived: boolean; revision: number }>(await fetch(
+      `/api/v1/quotes/${encodeURIComponent(row.id)}/personal-archive`,
+      {
+        method: "POST", credentials: "include", cache: "no-store",
+        headers: { "Content-Type": "application/json", "X-Zhixu-Request": "1" },
+        body: JSON.stringify({ archived, owner, expectedRevision: row.filingRevision, expectedVersion: row.version }),
+      },
+    ));
+  } finally {
+    navigationReadCache.clear();
+  }
 }

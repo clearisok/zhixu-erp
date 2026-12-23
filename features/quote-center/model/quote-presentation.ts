@@ -67,3 +67,29 @@ export function confirmedPriceSummary(revision: QuoteRevision, field: "confirmed
   }
   return formatMoney(revision.priceVersions[0]?.confirmation?.[field] ?? null);
 }
+
+export function quoteCostReady(v: Pick<PriceVersion, "pricingParameters" | "fabrics" | "trims" | "labor" | "otherCosts">) {
+  return (
+    v.labor.value !== null &&
+    (v.pricingParameters.laborCurrency !== "USD" ||
+      Number(v.pricingParameters.usdCnyRate) > 0) &&
+    v.fabrics.every(
+      (l) =>
+        (!l.name && !l.unitPrice) ||
+        (l.unitPrice !== null &&
+          l.segmentLengthCm !== null &&
+          (l.purchaseUnit === "meter" ||
+            (l.gsm !== null && l.netWidthCm !== null))),
+    ) &&
+    v.trims.every(
+      (l) =>
+        (!l.name && !l.unitPrice) || (l.unitPrice !== null && l.usage !== null),
+    ) &&
+    v.otherCosts.every(
+      (l) =>
+        (!l.name && !l.unitPrice) ||
+        l.amount !== null ||
+        (l.unitPrice !== null && l.usage !== null),
+    )
+  );
+}

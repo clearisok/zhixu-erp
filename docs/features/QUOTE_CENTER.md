@@ -326,3 +326,9 @@ Quote Center 是面向成衣报价工作的新版前端模块，提供完整报�
 - 最大字段场景使用业务组合列与 secondary line 展示报价编号、款式、品牌/业务员、类型/状态、数量、成本、成衣价/确认、报价历史/价格方案、日期和操作，Primary Desktop 不再强制隐藏用户选择的 revision 列。
 - “更多”保持单行紧凑按钮；详情 Sticky 在滚入成本区后继续显示款式身份、Revision、PriceVersion、制作国家、报价类型、数量、成衣价、工价、确认与 dirty/save 状态。
 - 2026-09-08 Correction 将两层价格摘要收敛为唯一 Quote Cockpit Bar；Sticky 继续共用原 sentinel/state，只保留滚动时的高价值上下文，不重新渲染第二套大型 Cockpit。
+
+## Next 个人归档 · #219
+
+[批准及验证](../tasks/active/issue219-next-quote-workspace-20261223.md)。仅 Next 的 /api/v1/quotes 显式 filing=active 或 archived 时，以会话账号的最新归档事件限定列表和计数。工作台可附 board=1 独立读取有权的计算与确认字段、按方案的加成前单件成本。无权不返回，缺必要输入和加工报价不提供成衣成本。不影响其他查询或报价版本。
+
+单条 POST /api/v1/quotes/{id}/personal-archive 核对登录账号、quote.view、报价版本及个人归档版本。仅在 Next 单独初始化的 wo_quote_archive_events 追加事件，不更改业务状态。恢复也追加事件。已有实例升级需另获许可，先做配对备份，由库所有者在事务中执行 [Next 初始化 SQL 末段](../../scripts/next-local/cargo.sql) 的新增建表语句及 [权限](../../scripts/local-edition/access.sql) 中该表的 SELECT、INSERT 授权。旧应用可忽略此表，保留所有数据。

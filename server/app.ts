@@ -2,6 +2,7 @@ import { readReconciliationLedger } from "./cargo/reconciliation.js";
 import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
 import {setTemplate,templateBytes} from "./quotes/customer-template.js";
+import { filePersonalQuote } from "./quotes/personal-archive.js";
 import { contractKeys } from "./cargo/next-materials.js";
 import { routeGps, type LocalEdition } from "./cargo/gps-routes.js";
 import { workbenchOrder } from "./local-edition/workbench.js";
@@ -228,9 +229,9 @@ function salesOrderListQuery(requestUrl: string | undefined) {
   };
 }
 
-function quoteListQuery(requestUrl: string | undefined) {
+function quoteListQuery(requestUrl: string | undefined, next: boolean) {
   const params = new URL(requestUrl ?? "/", "http://localhost").searchParams;
-  if ([...params.keys()].some((key) => !["limit", "offset", "search", "type", "status", "columns"].includes(key) || params.getAll(key).length !== 1)) {
+  if ([...params.keys()].some((key) => !["limit", "offset", "search", "type", "status", "columns", ...(next ? ["filing", "board"] : [])].includes(key) || params.getAll(key).length !== 1)) {
     throw new HttpError(400, "invalid_quote_list_query", "Quote list query contains unsupported fields");
   }
   const parse = (key: "limit" | "offset", fallback: number, minimum: number) => {
@@ -249,7 +250,12 @@ function quoteListQuery(requestUrl: string | undefined) {
   if (search.length > 200 || (type && !["processing", "distribution"].includes(type)) || (status && !["draft", "quoting", "partially_confirmed", "confirmed"].includes(status))) throw new HttpError(400, "invalid_quote_list_query", "Quote filters are invalid");
   const rawColumns = params.get("columns");
   if (rawColumns !== null && rawColumns.length > 400) throw new HttpError(400, "invalid_quote_columns", "Column selection is too long");
-  return { limit, offset: parse("offset", 0, 0), search, type, status, ...(rawColumns !== null ? { columns: parseBusinessColumns(rawColumns.split(",")) } : {}) };
+  const filing = params.get("filing");
+  const board = params.get("board");
+  if ((filing !== null && filing !== "active" && filing !== "archived") ||
+      (board !== null && (board !== "1" || !filing)))
+    throw new HttpError(400, "invalid_quote_list_query", "Invalid workspace query");
+  return { ...(filing ? { archived: filing === "archived", board: board === "1" } : {}), limit, offset: parse("offset", 0, 0), search, type, status, ...(rawColumns !== null ? { columns: parseBusinessColumns(rawColumns.split(",")) } : {}) };
 }
 
 function quoteBody(body: Record<string, unknown>): { quote: import("./quotes/quote-response.js").QuoteSaveContent; expectedVersion: number } {
@@ -489,7 +495,7 @@ async function route(
     const identity = await dependencies.identityAuthority.resolve(request);
     if (!identity) throw new HttpError(401, "authentication_required", "Authentication is required");
     requirePermission(identity.permissions, "quote.view");
-    const query = quoteListQuery(request.url);
+    const query = quoteListQuery(request.url, dependencies.localCargo);
     sendJson(response, 200, await listQuoteSummaries(dependencies.pool, query, identity));
     return;
   }
@@ -700,6 +706,14 @@ async function route(
     if(!actor)throw new HttpError(401,"authentication_required","Authentication is required");
     const records=await priceRecords(dependencies.pool,actor,requiredPathIdentity(priceRecordsMatch[1],"quoteId"),await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES));
     sendJson(response,200,{records});return;
+  }
+  const archive = dependencies.localCargo && /^\/api\/v1\/quotes\/([^/]+)\/personal-archive$/.exec(path);
+  if (archive && request.method === "POST") {
+    assertMutationBoundary(request, dependencies.allowedOrigins);
+    const actor = await dependencies.identityAuthority.resolve(request);
+    if (!actor) throw new HttpError(401, "authentication_required", "Authentication is required");
+    sendJson(response, 200, await filePersonalQuote(dependencies.pool, actor, requiredPathIdentity(archive[1], "quoteId"), await readJsonBody(request)));
+    return;
   }
   const lifecycleMatch = /^\/api\/v1\/quotes\/([^/]+)\/lifecycle$/.exec(path);
   if (lifecycleMatch && request.method === "POST") {

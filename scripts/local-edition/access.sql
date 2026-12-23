@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS wo_edition_install (
 );
 GRANT SELECT ON wo_edition_install, wo_cargo_balance_v3 TO quote_trial;
 GRANT SELECT, INSERT ON quote_price_records, quote_customer_templates, quote_fx_events,
-  wo_cargo_history, wo_cargo_issue_links TO quote_trial;
+  wo_cargo_history, wo_cargo_issue_links, wo_quote_archive_events TO quote_trial;
 GRANT SELECT, INSERT, UPDATE ON wo_cargo_lines, wo_cargo_documents, wo_cargo_allocations,
   wo_cargo_shipments TO quote_trial;
 GRANT USAGE, SELECT ON SEQUENCE wo_cargo_history_seq_seq, quote_price_records_id_seq,

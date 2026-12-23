@@ -1,30 +1,56 @@
 import {readEstimates} from "./internal-summary.js";
 import type { Pool } from "pg";
-import { businessValues, type BusinessColumn, type BusinessSource } from "../../features/quote-center/model/quote-business-view.js";
+import { projectForBrowser } from "../../features/quote-center/model/exact-decimal-view.js";
+import { nullablePriceVersionMetrics, quoteCostReady } from "../../features/quote-center/model/quote-presentation.js";
+import { allowedBusinessColumns, businessValues, type CostSlice, type BusinessColumn, type BusinessSource } from "../../features/quote-center/model/quote-business-view.js";
 import { authorizeBusinessColumns, parseBusinessColumns, readBusinessSources } from "./business-source.js";
 import type { TrustedIdentity } from "../auth/session.js";
 import { HttpError } from "../http/errors.js";
 import { UnsafeServerQuoteDecimalError } from "../../features/quote-center/model/exact-decimal-view.js";
-export type QuoteSummaryQuery = { limit: number; offset: number; search?: string; type?: string; status?: string; columns?: BusinessColumn[] };
+export type QuoteSummaryQuery = { limit: number; offset: number; search?: string; type?: string; status?: string; columns?: BusinessColumn[]; archived?: boolean; board?: boolean };
+function unitCosts(source: BusinessSource) {
+  if (source.baseInfo.quoteType === "processing") return null;
+  return source.versions.map(v => {
+    if (!v.cost) return null;
+    const cost = projectForBrowser(v.cost) as CostSlice;
+    if (!quoteCostReady(cost)) return null;
+    const value = nullablePriceVersionMetrics(cost).preMarkupTotal;
+    return value !== null && Number.isFinite(value) ? value : null;
+  });
+}
+
 export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, actor?: TrustedIdentity) {
   if (query.columns) {
     parseBusinessColumns(query.columns);
     if (!actor) throw new HttpError(401, "authentication_required", "Authentication is required");
     authorizeBusinessColumns(actor, query.columns);
   }
+  const personal = query.archived !== undefined;
+  if (personal && !actor) throw new HttpError(401, "authentication_required", "Authentication is required");
+  // Workbench fields must not depend on columns the user hid in the detail table.
+  if (personal && query.board && actor) {
+    const fields = allowedBusinessColumns(actor.permissions).filter(k =>
+      ["styleImage", "fabricCost", "trimCost", "labor", "confirmedLabor", "garmentPrice", "confirmedGarment", "quantity"].includes(k));
+    query = { ...query, columns: [...new Set([...(query.columns ?? []), ...fields])] };
+  }
   const client = await pool.connect();
   const search = `%${(query.search ?? "").replace(/[\\%_]/gu, "\\$&")}%`;
-  const from = `FROM quote_center_quotes q JOIN quote_center_revisions r ON r.quote_id=q.id AND r.id=q.default_revision_id`;
+  const from = `FROM quote_center_quotes q JOIN quote_center_revisions r ON r.quote_id=q.id AND r.id=q.default_revision_id
+    ${personal ? `LEFT JOIN LATERAL (
+      SELECT revision, archived FROM wo_quote_archive_events
+      WHERE user_id=$4 AND quote_id=q.id ORDER BY revision DESC LIMIT 1
+    ) filing ON true` : ""}`;
   const where = `WHERE q.metadata->>'deletedAt' IS NULL
     AND ($1='%%' OR concat_ws(' ',q.quote_code,r.metadata->'baseInfo'->>'quoteStyleNo',r.metadata->'baseInfo'->>'styleName',r.metadata->'baseInfo'->>'brandName',r.metadata->'baseInfo'->>'salespersonName') ILIKE $1)
     AND ($2::text IS NULL OR r.metadata->'baseInfo'->>'quoteType'=$2)
-    AND ($3::text IS NULL OR q.metadata->>'aggregateStatus'=$3)`;
-  const params = [search, query.type ?? null, query.status ?? null];
+    AND ($3::text IS NULL OR q.metadata->>'aggregateStatus'=$3)
+    ${personal ? "AND coalesce(filing.archived, false) = $5" : ""}`;
+  const params = [search, query.type ?? null, query.status ?? null, ...(personal ? [actor!.internalUserId, query.archived] : [])];
   const imageSelected = query.columns?.includes("styleImage") === true;
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const total = (await client.query<{ n: number }>(`SELECT count(*)::int AS n ${from} ${where}`, params)).rows[0].n;
-    const rows = await client.query(`SELECT q.id,q.quote_code,q.default_revision_id,q.version,q.metadata->>'aggregateStatus' AS status,
+    const rows = await client.query(`SELECT q.id,q.quote_code,q.default_revision_id,q.version,${personal ? "coalesce(filing.revision, 0) AS filing_revision," : ""}q.metadata->>'aggregateStatus' AS status,
       r.metadata->>'revisionLabel' AS revision_label,r.metadata->'baseInfo' AS base_info,
       ${imageSelected ? `(SELECT jsonb_build_object('attachmentId',a.id::text,'mimeType',a.mime_type,'byteSize',a.byte_size,'sha256',a.sha256)
         FROM quote_revision_attachments ra JOIN quote_attachments a ON a.quote_id=ra.quote_id AND a.id=ra.attachment_id
@@ -32,7 +58,7 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
           AND a.id::text=r.metadata->>'styleImageAttachmentId' AND a.kind='image' AND a.lifecycle='available'
           AND a.mime_type IN ('image/png','image/jpeg','image/webp')) AS style_image,` : ""}
       (SELECT count(*)::int FROM quote_center_price_versions p WHERE p.quote_id=q.id AND p.revision_id=r.id) AS price_versions
-      ${from} ${where} ORDER BY q.quote_code DESC,q.id ASC LIMIT $4 OFFSET $5`, [...params, query.limit, query.offset]);
+      ${from} ${where} ORDER BY q.quote_code DESC,q.id ASC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`, [...params, query.limit, query.offset]);
     const sources = query.columns ? (await readBusinessSources(client, rows.rows.map(row => ({ id: row.id, quoteCode: row.quote_code, revisionId: row.default_revision_id, version: row.version, status: row.status, revisionLabel: row.revision_label, baseInfo: row.base_info } as Omit<BusinessSource, "versions">)), query.columns)).sources : [];
     const canEstimate=actor?.permissions.includes("estimate.view")&&actor.permissions.includes("quote.cost.view");
     const estimates=canEstimate&&query.columns?await readEstimates(client,sources.filter(s=>s.baseInfo.quoteType!=="processing"),["estimateTotal","estimateRevision"]):new Map();
@@ -40,6 +66,9 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
       FROM quote_price_records t JOIN quote_center_quotes q ON q.id=t.quote_id AND q.default_revision_id=t.revision_id
       WHERE t.kind='target' AND t.quote_id=ANY($1::text[]) ORDER BY t.quote_id,t.price_version_id,t.id DESC`,[sources.map(s=>s.id)])).rows:null;
     const quotes = rows.rows.map((row) => ({ id: row.id as string, quoteCode: row.quote_code as string, defaultRevisionId: row.default_revision_id as string, version: row.version as number,
+      ...(personal ? { filingRevision: row.filing_revision as number } : {}),
+      ...(personal && query.board && actor?.permissions.includes("quote.cost.view")
+        ? { unitCosts: unitCosts(sources.find(s => s.id === row.id)!) } : {}),
       ...(estimates.has(row.id)?{estimate:estimates.get(row.id)?.estimateTotal?.value??null,estimateSource:estimates.get(row.id)?.estimateRevision?.display}:{}),
       ...(targets?{plans:sources.find(s=>s.id===row.id)!.versions.map(p=>({id:p.id,name:p.name,target:targets.find(t=>t.quote_id===row.id&&t.price_version_id===p.id)?.target??null}))}:{}),
       ...(query.columns?.includes("quantity") ? { schemeQuantities: sources.find(s=>s.id===row.id)?.versions.map(p=>p.quantity) } : {}),

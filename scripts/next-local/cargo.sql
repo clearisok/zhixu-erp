@@ -67,3 +67,15 @@ CROSS JOIN LATERAL (
  FROM wo_cargo_allocations x JOIN wo_cargo_shipments s ON s.id=x.shipment
  LEFT JOIN wo_cargo_issue_links USING(shipment,line) WHERE x.line=l.id
 ) a;
+
+-- Next-only personal quote filing. Each action is its own audit record.
+-- No updates to quote status, versions, orders, attachments or previous events.
+CREATE TABLE IF NOT EXISTS wo_quote_archive_events (
+  user_id bigint NOT NULL REFERENCES app_users(id),
+  quote_id text NOT NULL REFERENCES quote_center_quotes(id),
+  revision integer NOT NULL CHECK (revision > 0),
+  archived boolean NOT NULL,
+  quote_version integer NOT NULL CHECK (quote_version > 0),
+  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (user_id, quote_id, revision)
+);
