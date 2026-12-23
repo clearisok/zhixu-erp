@@ -4,6 +4,8 @@
 
 「出运批次」以发票主号跨合同聚合。可搜原号、主号、合同与款号。详情及导出保留原号。每票按最晚预计日和统一到厂日展示，严格早于 2026-12-17 的以预计日覆盖旧日期，明确标注“按预计日补录”。无票或多主号未能分配的行只出现一次，单列待核，不计入发票批数。单合同筛选不改变整票预计日。
 
+[空运时效增量](../DECISION_LOG.md)按每条 Air 的出库日加 6 个自然日，再按整票最晚预计日计算。未识别的运输方式不借用空运天数。部署状态见 [CURRENT_STATE](../CURRENT_STATE.md)。
+
 # Next 物料追踪 · 申购单位与厂供复核 · 2026-12-23
 
 [U2 v1 授权与验证](../tasks/active/issue214-u2-20261223.md) · [申购来源](AINUOKE_IT_MATERIAL_SOURCE.md) · [筛选与详情](../../features/next-desk/live-materials.tsx) · [厂供关联](../../server/ainuoke-source/factory-review.ts)

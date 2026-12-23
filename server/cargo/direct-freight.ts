@@ -14,6 +14,7 @@ const days = new Map([
   ["Land", 10],
   ["Land quickly", 8],
   ["Express", 4],
+  ["Air", 6],
 ]);
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (v == null ? "" : String(v).trim());
@@ -25,6 +26,10 @@ const last = (items: string[]) => distinct(items).at(-1) ?? null;
 function date(v: unknown) {
   const d = str(v).slice(0, 10);
   return validDateOnly(d) ? d : null;
+}
+function transportMode(value: unknown) {
+  const mode = str(value);
+  return /^air$/i.test(mode) ? "Air" : mode;
 }
 function estimate(day: string | null, mode: string) {
   const n = days.get(mode);
@@ -112,7 +117,7 @@ function item(
         (p) =>
           p.CYNum !== qty ||
           match(p) !== match(first) ||
-          p.TransType !== first.TransType ||
+          transportMode(p.TransType) !== transportMode(first.TransType) ||
           date(p.ckrq) !== date(first.ckrq),
       )
     )
@@ -127,7 +132,7 @@ function item(
     const issue = str(first.ckdh),
       dispatch = str(first.cydh);
     const day = date(first.ckrq),
-      mode = str(first.TransType);
+      mode = transportMode(first.TransType);
     // Unassigned rows have no invoice identity. Keep each document pair
     // separate from real invoices and never fan out the shipped quantity.
     const group = invoice

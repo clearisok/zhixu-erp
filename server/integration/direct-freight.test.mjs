@@ -147,10 +147,27 @@ test("different main numbers, missing invoice, and unknown lead never fabricate 
     24,
   );
   const part = sample();
-  part.materials[1].TransType = "Air";
+  part.materials[1].TransType = "Unknown";
   part.archive.orders[0].items[0].batches[0].arrived = null;
   assert.equal(part.project().groups[0].phase, "待复核");
   partsIdentity();
+});
+test("Air adds six calendar days per issue before the invoice cutoff is applied", () => {
+  const { materials, project, archive } = sample(["08", "10"]);
+  materials[0].TransType = " Air ";
+  materials[1].TransType = "air";
+  const [group] = project().groups;
+  assert.equal(group.mode, "Air");
+  assert.deepEqual(group.eta, ["2026-12-16"]);
+  assert.deepEqual(group.arrivals, group.eta);
+  assert.equal(group.confirmed, 2);
+  archive.orders[0].items[0].batches[0].arrived = null;
+  materials[0].ckrq = "2026-12-11";
+  assert.deepEqual(project().groups[0].eta, ["2026-12-17"]);
+  assert.equal(project().groups[0].confirmed, 0);
+  materials[0].ckrq = "2025-11-29";
+  materials[1].ckrq = "2025-11-26";
+  assert.deepEqual(project().groups[0].arrivals, ["2025-12-05"]);
 });
 function partsIdentity() {
   const { project, materials } = sample();
