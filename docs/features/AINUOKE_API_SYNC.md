@@ -2,6 +2,8 @@
 
 ## Junto Next 个人连接 · 2026-12-23
 
+已于 18:03 在 [Junto Next](https://next.weaveops.top/system-settings/ainuoke-account) 发布 22a283be。[隔离验证、发布前后核对和维护](../tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)。运行时使用 compose.yml、compose.material.yml 及 compose.personal.yml。后续保留个人服务的密钥、密文和私有通道。未进行真实员工账号登录。
+
 [需求、授权与验收](../tasks/active/issue221-personal-ainuoke-20261223.md)。[设置页](../../features/ainuoke-api/components/personal-account-page.tsx)读取本人状态。服务端用活跃织序会话的用户 UUID 作为唯一主体，不接受代管。旧页面使用校验头和状态版本防止误操作，写入还要经过同源和请求头检查。每个真实 Next 用户均可自助配置，沿用原身份生命周期，不分配新角色或报表权限。
 
 [专用服务](../../server/personal-ainuoke)通过[受限套接字](../../ops/junto-next/compose.personal.yml)独立持锁，使用随机独立密钥和 AES-256-GCM 按身份绑定加密文件。密钥、状态、通道分别使用 0400、0700、0750。网页不挂载密钥或状态。部署后应分开保管密钥和加密状态备份，恢复时核对撤权记录，避免回滚到旧授权。密钥不符拒绝启动。个人密钥不能借用原应用的密钥。风险依据见 [OWASP 密文存储建议](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html)。

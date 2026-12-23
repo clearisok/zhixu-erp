@@ -2,8 +2,6 @@
 
 2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [个人配置授权与验收](tasks/active/issue221-personal-ainuoke-20261223.md) · [#220 合入时的摘要](tasks/completed/2026-12-23-before-issue221/AI_HANDOFF.md)
 
-分支 `feat/221-personal-account-next`。此前实现已在 84d86c211c1c45527bfdf5dde1aab7513e95075d 保存，使用新 main 重建以保留 D218 个人报价归档和全局顶栏。Next 个人配置仅本人可管理，独立于物料 6c825884。未授权使用真实个人密码做验收，未开放令牌借用。
+分支 `feat/221-personal-account-next`，实现 fd3dd9fb3ce2ad864a4607a6747116d92e853d53，[PR #222](https://github.com/clearisok/zhixu-erp/pull/222) 未合并。Junto Next app 和 personal 已部署 22a283be004bbc4a73ec775e6070f791c936b810。收口只更新文档。#221 在 Staging，下一步等本人业务验收。旧候选 84d86c211c1c45527bfdf5dde1aab7513e95075d 未部署。
 
-用户已明确授权部署 Next。候选须核对 #220 切换和数据状态，不能覆盖另一发布。保留 #214、原站、历史数据、原有任务及所有其他服务。未合并 #221。人工业务验收和实际席位仍待核实。
-
-已对齐 #220，实施检查点 fd3dd9fb3ce2ad864a4607a6747116d92e853d53。首次并行测试遇到新基线文档尚未冻结，待按新提交核验。此前备份和隔离核验见任务记录。
+[部署证据与回退边界](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)。保留 #220、独立采集 6c825884、个人服务的 Compose 清单与持久目录。无迁移、无真实个人试登、无令牌共享。后续先核实现场版本和写入，再处理部署。
