@@ -1,6 +1,7 @@
 """Private NDJSON worker. One serialized capture at a time; token never leaves."""
 import json
 import sys
+from time import monotonic
 from .capture_session import CaptureSession
 from .selected_source_once import collect_selected
 
@@ -15,7 +16,14 @@ def main():
             if len(line) > 32*1024*1024 or not line.endswith(b'\n'):
                 raise ValueError('invalid_input')
             data = json.loads(line)
+            started = monotonic()
             policy = data.pop('capturePolicy', None)
+            demand = data.pop('nextDemands', False)
+            if type(demand) is not bool or demand and (policy != 'integrity-v2'
+                    or data.get('mode') != 'catalog-contracts'
+                    or data.get('materialReport') != '6087051'
+                    or len(data['contracts']) != 1):
+                raise ValueError('invalid_demand_scope')
             if policy not in (None, 'integrity-v2'):
                 raise ValueError('invalid_capture_policy')
             progress = data.pop('catalogProgress', False)
@@ -64,6 +72,9 @@ def main():
                                        request_progress=request_saved if audit_progress else None,
                                        recapture_pages=targets, recapture_progress=recapture_saved if targets else None)
             result = {'schemaVersion':'ainuoke-session-diagnostics.v1','capture':capture,'requests':events}
+            if demand:
+                from .next_demands import next_demands
+                result['nextDemands'] = next_demands(data, capture, owner, started)
             sys.stdout.write(json.dumps(result, ensure_ascii=False) + '\n')
             sys.stdout.flush()
             if owner.stopped:

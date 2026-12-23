@@ -83,9 +83,11 @@ const title = (r: Row) =>
 const need = (r: Row) =>
   amount(r.item.need) +
   " " +
-  (r.item.unit ??
-    r.progress.unit ??
-    (r.item.unitStatus === "conflict" ? "单位冲突" : "单位待核"));
+  (r.demand
+    ? (r.demand.unit ?? "单位待核")
+    : (r.item.unit ??
+      r.progress.unit ??
+      (r.item.unitStatus === "conflict" ? "单位冲突" : "单位待核")));
 function status({ progress: p, item }: Row) {
   if (p.status === "other") return item.supply + "跟踪";
   if (p.status === "chase") return "自购待催";
@@ -132,6 +134,13 @@ function Basis({ row: r, close }: { row: Row; close: () => void }) {
             ["供应商", v.suppliers],
             ["采集时间", stamp(r.at)],
             ["需求", need(r)],
+            [
+              "需求单位依据",
+              r.demand
+                ? (r.demand.problem ??
+                  (v.type === "fabric" ? "面料申购需求" : "辅料申购需求"))
+                : "原快照",
+            ],
             ["采购", quantity(v.purchase)],
             ["入库", p.noReceipt ? "未见入库流水" : quantity(v.inbound)],
             ["需求未入库", gap(p.demandGap)],
@@ -147,7 +156,7 @@ function Basis({ row: r, close }: { row: Row; close: () => void }) {
         />
         {p.unit && (
           <p>
-            {`跟进参考单位为「${p.unit}」，物料报表与采购明细一致。需求、出库和出运按此单位跟进，原始单位保留。`}
+            {`跟进参考单位为「${p.unit}」，物料报表与采购明细一致。出库和出运沿用跟进参考，原始单位保留。`}
           </p>
         )}
         {p.noReceipt && (
@@ -233,7 +242,7 @@ export function LiveMaterials({ orderId }: { orderId: string }) {
             <small aria-live="polite">
               {data.contracts} 份合同 · {amount(data.total)} 条物料需求
             </small>
-            <small>按采购单位跟进 · 最近核对 {stamp(data.checkedAt)}</small>
+            <small>最近核对 {stamp(data.checkedAt)}</small>
           </div>
           {(data.paused || data.stale) && (
             <div className="wn-notice" role="status">

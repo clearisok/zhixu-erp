@@ -253,6 +253,7 @@ export function materialPage(
             at,
             pending,
             item,
+            demand: proof?.demand,
             progress,
             position: j,
           },

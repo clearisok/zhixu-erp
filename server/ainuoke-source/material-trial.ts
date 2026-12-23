@@ -4,6 +4,7 @@ import {
 } from "../../features/ainuoke-material-progress/projection.js";
 import type { AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ainuoke-api.js";
 import { trackingEvidence, type TrackingEvidence } from "./material-units.js";
+import { linkDemands } from "./material-demands.js";
 import { selectMaterials } from "./material-selection.js";
 import { hash, SourceError } from "./contract.js";
 import {
@@ -290,9 +291,21 @@ async function runCycle(
     return reject("trial_scope_invalid");
   const results = new Map(previous?.results);
   const capture = async (request: Request) => {
-    const raw = await owner.collect(cfg, request, {
+    const include =
+      live &&
+      request.mode === "catalog-contracts" &&
+      cfg.operatorUsername === "next-material";
+    let raw = await owner.collect(cfg, request, {
       capturePolicy: "integrity-v2",
+      ...(include ? { nextDemands: true } : {}),
     });
+    // Keep supplemental evidence outside the original integrity-v2 contract.
+    let demands: unknown;
+    if (include && raw && typeof raw === "object" && "nextDemands" in raw) {
+      const { nextDemands, ...validatedSeparately } = raw;
+      demands = nextDemands;
+      raw = validatedSeparately;
+    }
     const { capture } = await validateCatalogDiagnostic(
       raw,
       cfg,
@@ -301,9 +314,12 @@ async function runCycle(
     );
     if (!("integrity" in capture) || !capture.integrity)
       return reject("trial_capture_unverified");
-    return capture;
+    return { capture, demands, include };
   };
-  const discovery = await capture({ mode: "catalog-discovery", contracts: [] });
+  const { capture: discovery } = await capture({
+    mode: "catalog-discovery",
+    contracts: [],
+  });
   if (discovery.mode !== "catalog-discovery")
     return reject("trial_capture_unverified");
   const entries = discovery.bundle.discoveryAfter.flatMap((p) =>
@@ -367,7 +383,11 @@ async function runCycle(
     const prior = results.get(t.sourceId)?.lastGood;
     const keep = (problem: string) =>
       results.set(t.sourceId, { attemptedAt, lastGood: prior, problem });
-    const batch = await capture({
+    const {
+      capture: batch,
+      demands,
+      include,
+    } = await capture({
       mode: "catalog-contracts",
       contracts: [t.contract],
     });
@@ -414,6 +434,7 @@ async function runCycle(
           current.pages,
           updated.lastGood.at,
         );
+        if (include) linkDemands(view, updated.lastGood.tracking, demands);
       }
       results.set(t.sourceId, updated);
     } catch (e) {

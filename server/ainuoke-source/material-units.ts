@@ -9,6 +9,7 @@ import { beijingDate, validDateOnly } from "./sync-schedule.js";
 // Only the independent Next tracker uses this reference. Never assign QtyUnit
 // to the original demand or ledger, and never join by material name or SKU.
 export type TrackingEvidence = {
+  demand?: import("./material-demands.js").DemandProof;
   unit: string | null;
   reasons: string[];
   issued: number | null;
