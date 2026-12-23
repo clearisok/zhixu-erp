@@ -14,6 +14,7 @@ import {
 } from "./contract-scope.js";
 import {
   contractKeys,
+  liveFilters,
   materialPage,
   type MaterialReader,
 } from "./next-materials.js";
@@ -107,7 +108,9 @@ export async function routeGps(
   const id = p.get("orderId");
   if (id !== null && !identityUuid.test(id)) bad();
   if (material && edition.materialSync) {
-    checkQuery(p, ["orderId", "q", "offset", "limit"]);
+    checkQuery(p, ["orderId", "q", "offset", "limit", "filter"]);
+    const filter = liveFilters.find((f) => f === (p.get("filter") ?? "all"));
+    if (!filter) bad();
     const limit = count(p.get("limit"), 25, 200),
       offset = count(p.get("offset"), 0, 99999999),
       q = p.get("q") ?? "";
@@ -115,7 +118,11 @@ export async function routeGps(
     const index = await edition.materialSync().catch(() => {
       throw new HttpError(503, "material_unavailable", "艾诺科物料暂不可读");
     });
-    sendJson(response, 200, materialPage(index, rows, id, q, offset, limit));
+    sendJson(
+      response,
+      200,
+      materialPage(index, rows, id, q, offset, limit, filter),
+    );
     return true;
   }
   const s = edition.gps,
@@ -144,7 +151,16 @@ export async function routeGps(
     if (!shipment) missing();
     sendJson(response, 200, shipment);
   } else if (resource === "/materials") {
-    checkQuery(p, ["orderId", "q", "filter", "limit", "offset", "range"]);
+    const tracking = !!edition.materialSync && p.get("view") === "tracking";
+    checkQuery(p, [
+      "orderId",
+      "q",
+      "filter",
+      "limit",
+      "offset",
+      "range",
+      ...(tracking ? ["view"] : []),
+    ]);
     const range = p.get("range");
     if (range !== null && range !== "all") bad();
     const restricted = id === null && range !== "all";
@@ -163,7 +179,11 @@ export async function routeGps(
       offset = count(p.get("offset"), 0, 99999999);
     const q = p.get("q") ?? "";
     if (!filter || !limit || q.length > 160) bad();
-    sendJson(response, 200, gpsMaterials(s, visible, filter, q, offset, limit));
+    sendJson(
+      response,
+      200,
+      gpsMaterials(s, visible, filter, q, offset, limit, tracking),
+    );
   } else missing();
   return true;
 }

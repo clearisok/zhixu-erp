@@ -6875,6 +6875,15 @@
       "sha256": "c651f970b1771c1a2a5b0ba9142bc9a997abd1acd6b0cf95e03af339b6f85eee",
       "supersedes": "next-material-live-decisions-20261223",
       "changeReason": "D216 applies the confirmed December delivery threshold to future collection in Next. Preserve previous evidence, installation checks and stored history."
+    },
+    {
+      "id": "next-material-tracking-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6c825884816e0e488a75dab7820aa4d74ba8dd83",
+      "sha256": "a017f675b8e92b8e65aa6885ca7899fb442197dcd29f9b37bbf378a46683802b",
+      "supersedes": "next-material-delivery-date-decisions-20261223",
+      "changeReason": "D217 adds the independent Next tracking reference, gap and 99% follow-up rule. Keep D216 eligibility and the original source units."
     }
   ],
   "pages": [

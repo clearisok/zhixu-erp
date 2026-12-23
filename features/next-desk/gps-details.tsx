@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Drawer } from "@/components/foundation";
+
 import type { GpsDetail, GpsShipment } from "../../server/cargo/gps-view";
 import { followPath } from "./flow-model";
 import {
   amount,
+  rateText,
   lineTitle,
   mode,
   pendingReason,
@@ -14,14 +16,20 @@ import {
   shipmentTitle,
   stamp,
 } from "./gps-model";
-import { GpsPager, GpsPending, GpsTable, useGpsQuery } from "./gps-client";
+import {
+  useGps,
+  GpsPager,
+  GpsPending,
+  GpsTable,
+  useGpsQuery,
+} from "./gps-client";
 
 export type PickGps =
   | { type: "item"; orderId: string; id: string; allocationId?: string }
   | { type: "plan"; orderId: string; id: string }
   | { type: "shipment"; orderId: string; id: string };
 type Nav = { go: (path: string) => void; pick: (item: PickGps) => void };
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
+export function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="wg-facts">
       {rows.map(([k, v]) => (
@@ -58,6 +66,7 @@ function Material({
   pick,
   go,
 }: PickGps & Nav & { allocationId?: string }) {
+  const tracking = useGps()?.edition.materialSync;
   const target = useRef<HTMLButtonElement>(null);
   const request = useGpsQuery<GpsDetail>(
     "/order?orderId=" + encodeURIComponent(orderId),
@@ -102,6 +111,30 @@ function Material({
           ["出运（含预约）", amount(d.shipment)],
           ["需求未入库", amount(d.demandGap)],
           ["采购未入库", amount(d.purchaseGap)],
+          ...(tracking
+            ? ([
+                [
+                  "入库率（按采购）",
+                  d.needsCheck || d.rate == null ? "待核" : rateText(d.rate),
+                ],
+                ["已出运（不含预约）", amount(d.sent)],
+                [
+                  "跟进依据",
+                  issue ||
+                    (d.chase
+                      ? "自购入库不足采购量的 99%，入库和已出运都未覆盖需求"
+                      : d.dispatched
+                        ? "已出运量达到需求，仍需单独核对到厂"
+                        : d.stocked
+                          ? "入库量达到需求"
+                          : d.supply === "自购" &&
+                              d.rate !== null &&
+                              d.rate >= 99
+                            ? "已达到采购量的 99%，仍需核对需求差额"
+                            : "按供料方式跟进"),
+                ],
+              ] as [string, ReactNode][])
+            : []),
           ["来源核对", stamp(d.checkedAt)],
           ["已记到厂", d.confirmed + " / " + d.lines + " 行"],
         ]}

@@ -269,6 +269,80 @@ test(
     assert.equal((await read(path + "?q=NEW-300")).rows[0].contract, "NEW-300");
     assert.equal((await read("/gps/materials")).total, 1);
     assert.equal((await read("/gps/materials?range=all")).total, 3);
+    await read(path + "?filter=bad", 400);
+    await read(path + "?filter=all&filter=check", 400);
+    await read(path + "?filter=chase", 403, "finance");
+    await read("/gps/materials?view=bad", 400);
+    const known = (n) => ({ state: "known", quantity: n, unit: "个" });
+    const label = (name, need, qty, code) => ({
+      ...item,
+      type: "trim",
+      name,
+      code,
+      variant: "常规",
+      suppliers: "标签供应商",
+      need,
+      purchase: known(need),
+      inbound: known(qty),
+      outbound: { ...known(qty), state: "unit_unknown", unit: null },
+      shipment: { ...known(qty), state: "unit_unknown", unit: null },
+    });
+    const proof = (n) => ({
+      unit: "个",
+      reasons: [],
+      issued: n,
+      sent: n,
+      reserved: 0,
+      shipments: 1,
+    });
+    const uncertain = {
+      ...proof(null),
+      unit: null,
+      reasons: ["物料报表缺少采购单位"],
+      shipments: 0,
+    };
+    sample.lines.push(
+      label("黑色洗标", 18020, 17560, "SYN-16"),
+      label("白色洗标", 24380, 24152, "SYN-18"),
+      label("吊牌", 2400, 2400, "SYN-20"),
+      label("尺码贴", 1500, 1485, "SYN-23"),
+    );
+    current.tracking = [
+      {
+        pending: null,
+        lines: [
+          { ...uncertain, reasons: ["入库单位待核"] },
+          proof(17560),
+          proof(24152),
+          proof(2400),
+          proof(1485),
+        ],
+      },
+      { pending: null, lines: [uncertain] },
+    ];
+    const first = await read(path + "?limit=1");
+    assert.equal(first.total, 6);
+    assert.deepEqual(first.counts, {
+      all: 6,
+      chase: 1,
+      follow: 2,
+      check: 2,
+      covered: 1,
+      other: 0,
+    });
+    assert.equal(first.rows[0].progress.demandGap, 460);
+    assert.equal(first.rows[0].progress.purchaseGap, 460);
+    assert.equal(
+      (await read(path + "?filter=follow&q=SYN-18")).rows[0].progress.demandGap,
+      228,
+    );
+    assert.equal((await read(path + "?q=SYN-23")).rows[0].progress.rate, 99);
+    assert.equal((await read(path + "?filter=chase&q=SYN-23")).total, 0);
+    assert.equal((await read("/gps/materials?view=tracking")).counts.all, 1);
+    assert.equal(
+      (await read("/gps/materials?view=tracking&range=all")).counts.all,
+      3,
+    );
     await withDeskBrowser(
       t,
       { ...f, origin },
@@ -301,7 +375,40 @@ test(
             ),
             true,
           );
+          assert.equal(await evaluate("document.querySelector('.ops-topbar').getBoundingClientRect().height < 82"),true);
+          await has("97.45%");
+          await has("99.06%");
           await screen("material-live-" + width);
+          const choose = async (text) =>
+            evaluate(
+              "[...document.querySelectorAll('.wg-metrics button')].find(b=>b.innerText.includes(" +
+                JSON.stringify(text) +
+                ")).click()",
+            );
+          await choose("自购待催");
+          await until(
+            "document.querySelectorAll('.wg-track-table tbody tr').length===1 && document.querySelector('.wg-track-table').innerText.includes('黑色洗标')",
+            "chase filter",
+          );
+          await evaluate(
+            "document.querySelector('.wg-track-table tbody button').click()",
+          );
+          await has("跟进依据");
+          await has("460 个");
+          await has("该报表未提供");
+          await screen("material-explain-" + width);
+          await command("Input.dispatchKeyEvent", {
+            type: "keyDown",
+            key: "Escape",
+            code: "Escape",
+            windowsVirtualKeyCode: 27,
+          });
+          await until(
+            "!document.querySelector('[role=dialog]')",
+            "close basis",
+          );
+          await choose("全部");
+          await has("白色洗标");
           await evaluate(
             "(()=>{const el=document.querySelector('[aria-label=搜索艾诺科物料]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'NEW-300');el.dispatchEvent(new Event('input',{bubbles:true}))})()",
           );
@@ -320,6 +427,12 @@ test(
             );
           await pick("Cargo-GPS");
           await has("匹配 1 份合同");
+          await has("到厂待确认");
+          await until(
+            "!!document.querySelector('.wg-track-table tbody .wn-link')",
+            "GPS material table",
+          );
+          await screen("material-snapshot-" + width);
           await pick("手工台账");
           await has("缝线");
           await pick("艾诺科");

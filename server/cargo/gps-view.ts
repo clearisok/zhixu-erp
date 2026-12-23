@@ -1,3 +1,4 @@
+import { materialProgress } from "./material-progress.js";
 import type { GpsBatch, GpsItem, GpsSnapshot, GpsTrack } from "./gps-source.js";
 import { scheduleFor } from "./gps-schedule.js";
 
@@ -170,29 +171,14 @@ function progress(d: GpsItem, day: string) {
     (n, b) => n + (b.day && b.day <= day ? b.qty : 0),
     0,
   );
-  const stocked = valid && d.inbound !== null && d.inbound + 1e-8 >= d.need!;
-  const dispatched = valid && sent + 1e-8 >= d.need!;
-  const gap = (target: number | null) =>
-    valid && target !== null && d.inbound !== null
-      ? Number(Math.max(0, target - d.inbound).toFixed(8))
-      : null;
-  const chase =
-    valid &&
-    d.supply === "自购" &&
-    d.purchase !== null &&
-    d.purchase > 0 &&
-    d.inbound !== null &&
-    d.inbound < d.purchase * 0.99 &&
-    !stocked &&
-    !dispatched;
-  return {
-    sent: Number(sent.toFixed(8)),
-    stocked,
-    dispatched,
-    demandGap: gap(d.need),
-    purchaseGap: gap(d.purchase),
-    chase,
-  };
+  return materialProgress({
+    valid,
+    sent,
+    need: d.need,
+    supply: d.supply,
+    purchase: d.purchase,
+    inbound: d.inbound,
+  });
 }
 function orderSummary(
   o: Linked,
@@ -353,6 +339,7 @@ export const gpsFilters = [
   "all",
   "self",
   "chase",
+  "follow",
   "check",
   "transit",
   "undated",
@@ -390,6 +377,7 @@ export function gpsMaterials(
   q: string,
   offset: number,
   limit: number,
+  tracking = false,
 ) {
   const parts = q
     .normalize("NFKC")
@@ -397,44 +385,19 @@ export function gpsMaterials(
     .trim()
     .split(/\s+/u)
     .filter(Boolean);
-  let total = 0;
+  const counts = { all: 0, chase: 0, follow: 0, transit: 0, check: 0 };
   const rows: (GpsMaterial & { matches?: DocumentHit[] })[] = [];
   const orderIds = new Set<string>();
+  const candidates: {
+    order: Linked;
+    track: GpsTrack;
+    item: GpsItem;
+    rank: number;
+  }[] = [];
+  const groupRank = new Map<string, number>();
   for (const o of orders)
     for (const t of o.tracks)
       for (const d of t.items) {
-        if (filter === "self" && (d.supply !== "自购" || d.excluded)) continue;
-        if (
-          filter === "chase" &&
-          (sourceIssue(t, d) || !progress(d, s.day).chase)
-        )
-          continue;
-        if (filter === "check" && (!sourceIssue(t, d) || d.excluded)) continue;
-        if (filter === "missing-unit" && d.unit && !d.unitConflict) continue;
-        if (filter === "excluded" && !d.excluded) continue;
-        if (
-          filter === "undated" &&
-          !d.batches.some((b) => b.undated && !b.review)
-        )
-          continue;
-        if (
-          filter === "not-shipped" &&
-          (d.excluded ||
-            d.batches.some((b) => b.day && b.day <= s.day && b.qty > 0))
-        )
-          continue;
-        if (
-          filter === "transit" &&
-          !d.batches.some(
-            (b) =>
-              !confirmed(b) &&
-              !b.review &&
-              b.qty > 0 &&
-              b.day &&
-              b.day <= s.day,
-          )
-        )
-          continue;
         if (parts.length) {
           const fields = [
             o.contract,
@@ -452,15 +415,74 @@ export function gpsMaterials(
             .toLowerCase();
           if (!parts.every((p) => fields.includes(p))) continue;
         }
-        // Follow-desk search needs every matching contract, even when its
-        // first matching material sits beyond the current page.
+        const value = progress(d, s.day);
+        const check = !d.excluded && sourceIssue(t, d);
+        const chase = !check && value.chase;
+        const follow =
+          !check &&
+          !chase &&
+          d.supply === "自购" &&
+          !value.stocked &&
+          !value.dispatched &&
+          value.demandGap !== null &&
+          value.demandGap > 0;
+        const transit = d.batches.some(
+          (b) =>
+            !confirmed(b) && !b.review && b.qty > 0 && b.day && b.day <= s.day,
+        );
+        counts.all++;
+        if (check) counts.check++;
+        if (chase) counts.chase++;
+        if (follow) counts.follow++;
+        if (transit) counts.transit++;
+        if (filter === "self" && (d.supply !== "自购" || d.excluded)) continue;
+        if (filter === "chase" && !chase) continue;
+        if (filter === "follow" && !follow) continue;
+        if (filter === "check" && !check) continue;
+        if (filter === "transit" && !transit) continue;
+        if (filter === "missing-unit" && d.unit && !d.unitConflict) continue;
+        if (filter === "excluded" && !d.excluded) continue;
+        if (
+          filter === "undated" &&
+          !d.batches.some((b) => b.undated && !b.review)
+        )
+          continue;
+        if (
+          filter === "not-shipped" &&
+          (d.excluded ||
+            d.batches.some((b) => b.day && b.day <= s.day && b.qty > 0))
+        )
+          continue;
+        // Search needs the full set of matching contracts, including later pages.
         if (parts.length) orderIds.add(o.id);
-        if (total++ >= offset && rows.length < limit) {
-          const row = material(o, t, d, s.day);
-          const matches = parts.length ? documentHits(d, parts) : [];
-          rows.push(matches.length ? { ...row, matches } : row);
-        }
+        const rank = chase ? 0 : follow ? 1 : check ? 2 : transit ? 3 : 4;
+        groupRank.set(o.id, Math.min(groupRank.get(o.id) ?? 4, rank));
+        candidates.push({ order: o, track: t, item: d, rank });
       }
-  return { ...metadata(s), rows, total, offset, limit,orderIds:[...orderIds] };
+  if (tracking)
+    candidates.sort(
+      (a, b) =>
+        groupRank.get(a.order.id)! - groupRank.get(b.order.id)! ||
+        a.order.contract.localeCompare(b.order.contract) ||
+        a.track.style.localeCompare(b.track.style) ||
+        a.rank - b.rank,
+    );
+  for (const { order, track, item } of candidates.slice(
+    offset,
+    offset + limit,
+  )) {
+    const row = material(order, track, item, s.day);
+    const matches = parts.length ? documentHits(item, parts) : [];
+    rows.push(matches.length ? { ...row, matches } : row);
+  }
+  return {
+    ...metadata(s),
+    rows,
+    total: candidates.length,
+    offset,
+    limit,
+    orderIds: [...orderIds],
+    ...(tracking ? { counts } : {}),
+  };
 }
 export type GpsMaterials = ReturnType<typeof gpsMaterials>;

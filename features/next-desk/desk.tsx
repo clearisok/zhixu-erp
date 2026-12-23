@@ -335,9 +335,10 @@ function SessionDesk({ page }: { page: Page }) {
       {name}
     </button>
   );
+  const tracking = page === "materials" && showGps && book?.edition?.materialSync;
   const top = (
-    <div className="wn-tools">
-      {book?.edition && (
+    <div className={tracking ? "wn-tools wg-track-actions" : "wn-tools"}>
+      {book?.edition && !tracking && (
         <small className="wg-edition" title={book.edition.materialSync ? "基础数据副本时间，物料采集时间单独显示" : "独立副本，未连接自动同步"}>
           {buildInfo.buildId === "weaveops-next-junto-v5"
             ? "Junto 副本"
@@ -776,7 +777,7 @@ function SessionDesk({ page }: { page: Page }) {
         }
       >
         <div className={page === "workbench" ? "wn wf-wrap" : "wn"}>
-          {page !== "workbench" && (
+          {page !== "workbench" && !tracking && (
             <div className="wn-heading">
               <h1>{title}</h1>
               {!showGps && (

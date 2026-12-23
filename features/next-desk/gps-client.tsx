@@ -233,11 +233,13 @@ export function GpsSource({
       )}
       <small className="wg-stamp">
         {live ? (
-          "仅显示符合采集条件的合同"
+          "交货期自 2026-12-02 起"
         ) : active ? (
           <>
             <span>只读快照 · {stamp(ctx.edition.gpsAt!)}</span>
-            {ctx.data && <span>按 {ctx.data.day} 快照日判断</span>}
+            {ctx.data && !(materialGo && ctx.edition.materialSync) && (
+              <span>按 {ctx.data.day} 快照日判断</span>
+            )}
             {row && (
               <span>
                 {row.tracks > 1 ? row.tracks + " 条追踪，最早" : "追踪"}核对{" "}
@@ -267,38 +269,57 @@ export function GpsTable({
 }: {
   label: string;
   columns: string[];
-  rows: { id: string; cells: ReactNode[] }[];
+  rows: {
+    id: string;
+    cells: ReactNode[];
+    group?: { id: string; heading: ReactNode };
+  }[];
 }) {
   if (!rows.length) return <p className="wg-pending">没有符合条件的记录</p>;
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const id = row.group?.id ?? "";
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id)!.push(row);
+  }
   return (
     <div
-      className="wn-scroll wg-scroll"
+      className={
+        "wn-scroll wg-scroll" + (rows[0].group ? " wg-track-table" : "")
+      }
       tabIndex={0}
       aria-label={label}
       role="region"
     >
-      <table aria-label={label}>
-        <thead>
-          <tr>
-            {columns.map((c) => (
-              <th key={c} scope="col">
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ id, cells }) => (
-            <tr key={id}>
-              {cells.map((c, j) => (
-                <td key={columns[j]} data-label={columns[j]}>
+      {[...groups].map(([key, items]) => (
+        <table key={key} aria-label={label}>
+          {items[0].group && (
+            <caption>
+              <div className="wg-track-group">{items[0].group.heading}</div>
+            </caption>
+          )}
+          <thead>
+            <tr>
+              {columns.map((c) => (
+                <th key={c} scope="col">
                   {c}
-                </td>
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map(({ id, cells }) => (
+              <tr key={id}>
+                {cells.map((c, j) => (
+                  <td key={columns[j]} data-label={columns[j]}>
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
     </div>
   );
 }

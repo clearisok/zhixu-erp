@@ -11,14 +11,17 @@
     "features/next-desk/finder.tsx",
     "features/next-desk/follow.tsx",
     "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/gps-model.ts",
     "features/next-desk/gps.tsx",
     "features/next-desk/live-materials.tsx",
     "features/next-desk/material-range.tsx",
+    "features/next-desk/material-tracking.tsx",
     "features/next-desk/model.ts",
     "features/next-desk/operations.tsx",
     "features/next-desk/workflow.tsx"
   ],
-  "visibleDifference": "仅 Junto Next 开启独立物料采集后，物料追踪和采购协同默认显示艾诺科合同及其分环节数量、核对时间和待核状态。新增合同可直接搜索。手工台账与 Cargo-GPS 快照独立可选，保留历史范围、既有订单链接、其他模块和未启用环境。",
+  "visibleDifference": "仅 Junto Next 开启独立物料采集后，物料追踪和采购协同默认显示艾诺科合同及其分环节数量、核对时间和待核状态。新增合同可直接搜索。手工台账与 Cargo-GPS 快照独立可选，保留历史范围、既有订单链接、其他模块和未启用环境。 用户批准的 P0 在启用采集的 Next 物料视图按合同和款号分组，合并重复标题、时间，保留搜索、来源和权限。按交期核对自购催料、入库差额与到厂记录，点击物料查看判断依据，窄屏重排。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue214-material-trial-20261223.md"

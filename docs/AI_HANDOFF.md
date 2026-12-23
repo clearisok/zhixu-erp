@@ -6,4 +6,4 @@
 
 类型、lint、46 项专项、浏览器 2 项、常规 1098 项、发布基线 191 项通过。97dfc54b 已核实远端。Next 构建、64 项联合与恢复库的 6 项权限拒绝通过，独立进程已启动。Junto Next 已切换至应用 97dfc54b 与健康检查 bdbfa14e。双备份和双恢复、切换后比对及公网核验通过。用户补充 D216，按销售合同交期严格晚于 2026-12-01。采集服务 fc6cfa4b 于 14:14 [自动更新](tasks/active/issue214-material-trial-20261223.md#自动轮次核验)，匹配 25 份，24 份共 686 行，1 份空报表留待复查。需求单位仍待核实。Project #1 写入能力仍受限。
 
-[改版 P0](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7982399137) 继续同一分支，起点 276fd3e1，干净。仅 Next。D217 清洗和附加依据已完成，48 项专项、类型、Server 编译和 lint 通过。后续核对新旧存档兼容、部署采集端、完成两来源物料视图和验收。
+[改版 P0](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7982399137) 继续同一分支，起点 276fd3e1，干净。仅 Next。D217 清洗和附加依据已完成，48 项专项、类型、Server 编译和 lint 通过。采集端 6c825884 已核对远端并于 14:40 上线，14:50 独立自动采集 686 行，567 行有参考单位。新旧存档交叉读取通过。[分组和催料](features/NEXT_DESK.md)候选已完成，等待发布验证。

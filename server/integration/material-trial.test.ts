@@ -6,7 +6,12 @@ import { tmpdir } from "node:os";
 import { trackingEvidence } from "../ainuoke-source/material-units.js";
 import { selectMaterials } from "../ainuoke-source/material-selection.js";
 import { materialFeed } from "../local-edition/material-feed.js";
-import { materialPage } from "../cargo/next-materials.js";
+import {
+  materialPage,
+  materialIndex,
+  type MaterialIndex,
+  type LiveFilter,
+} from "../cargo/next-materials.js";
 import { loadMaterialTrial } from "../local-edition/material-trial.js";
 import type { AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ainuoke-api.js";
 import { accountFingerprint } from "../ainuoke-source/collector.js";
@@ -511,4 +516,144 @@ test("no unit guesses or reminders from mismatched, orphan, future or unverified
   assert.match(check().reasons.join(""), /分摊/);
   r.purchases[0].relation!.problems.push("颜色差异");
   assert.match(check().reasons.join(""), /规格或颜色/);
+});
+
+test("tracking filters operate before pagination, with self-only gaps and a strict purchase threshold", () => {
+  const day = "2026-12-23T10:00:00+08:00";
+  const now = Date.parse(day);
+  const { view, pages } = unitRows();
+  const index = materialIndex({
+    scope: "fixture",
+    checkedAt: day,
+    known: [first],
+    active: [first],
+    results: new Map([
+      [first.sourceId, { lastGood: { view, at: day }, attemptedAt: day }],
+    ]),
+    review: 0,
+  });
+  const t = index.contracts[0],
+    r = t.lines[0];
+  const proof = trackingEvidence(view, pages, day)[0];
+  const input = { ...index, tracking: [{ pending: null, lines: [proof] }] };
+  const read = (
+    plus: Partial<MaterialIndex> = {},
+    filter: LiveFilter = "all",
+    at = now,
+  ) => materialPage({ ...input, ...plus }, [], null, "", 0, 1, filter, at);
+  const progress = () => read().rows[0].progress;
+  r.need = 108;
+  assert.equal(progress().rate, 89);
+  assert.equal(progress().purchaseGap, 11);
+  assert.equal(progress().demandGap, 19);
+  assert.ok(progress().chase);
+  r.inbound.quantity = 99;
+  assert.equal(progress().status, "follow");
+  assert.equal(read({}, "chase").total, 0);
+  r.purchase.quantity = 0.3;
+  r.inbound.quantity = 0.297;
+  assert.equal(progress().status, "follow");
+  r.purchase.quantity = 100;
+  r.inbound.quantity = 98.999;
+  assert.equal(progress().status, "chase");
+  proof.sent = 108;
+  assert.equal(progress().status, "covered");
+  proof.sent = 0;
+  r.inbound.quantity = 112;
+  assert.equal(progress().demandGap, 0);
+  assert.equal(progress().purchaseGap, 0);
+  r.inbound = { state: "empty", quantity: null, unit: null };
+  r.outbound = { state: "empty", quantity: null, unit: null };
+  r.shipment = { state: "empty", quantity: null, unit: null };
+  Object.assign(proof, {
+    sent: null,
+    issued: null,
+    reserved: null,
+    shipments: 0,
+  });
+  assert.equal(progress().noReceipt, true);
+  assert.equal(progress().chase, true);
+  assert.equal(r.inbound.quantity, null);
+  for (const supply of ["厂供", "客供"]) {
+    r.supply = supply;
+    assert.equal(progress().status, "other");
+    assert.equal(progress().demandGap, null);
+    assert.equal(progress().chase, false);
+  }
+  r.supply = "自购";
+  for (const p of [
+    read({ paused: true }),
+    read({ tracking: undefined }),
+    read({}, "all", now + 3600001),
+  ]) {
+    assert.equal(p.counts.check, 1);
+    assert.equal(p.rows[0].progress.demandGap, null);
+    assert.equal(p.counts.chase, 0);
+  }
+  t.pending = true;
+  assert.equal(progress().status, "check");
+  t.pending = false;
+  t.at = "2026-12-23T08:00:00+08:00";
+  assert.equal(progress().status, "check");
+  t.at = day;
+  r.inbound = { state: "known", unit: "码", quantity: 0 };
+  assert.equal(progress().status, "check");
+  assert.equal(progress().rate, null);
+});
+test("tracking keeps unit evidence with its own contract through sorting, ownership checks and filters", () => {
+  const at = new Date().toISOString();
+  const { view, pages } = unitRows();
+  const other = {
+    ...first,
+    sourceId: "17",
+    contract: "SYN-17",
+    due: "2026-12-20",
+  };
+  const state = {
+    scope: "test",
+    checkedAt: at,
+    known: [first, other],
+    active: [first, other],
+    review: 0,
+    results: new Map(
+      [first, other].map((t) => [
+        t.sourceId,
+        { lastGood: { view, at }, attemptedAt: at },
+      ]),
+    ),
+  };
+  const proof = trackingEvidence(view, pages, at)[0];
+  const index = {
+    ...materialIndex(state),
+    tracking: [
+      { pending: null, lines: [proof] },
+      { pending: null, lines: [{ ...proof, reasons: ["单位冲突"] }] },
+    ],
+  };
+  const a = materialPage(index, [], null, "", 1, 1);
+  assert.equal(a.total, 2);
+  assert.equal(a.counts.chase, 1);
+  assert.equal(a.counts.check, 1);
+  assert.equal(a.rows[0].contract, other.contract);
+  assert.equal(a.rows[0].progress.status, "check");
+  assert.equal(
+    materialPage(
+      index,
+      [{ ...first, sourceId: "bad", id: "wrong" }],
+      null,
+      "",
+      0,
+      10,
+    ).counts.chase,
+    0,
+  );
+  assert.equal(
+    materialPage(index, [], null, "SYN-17 合成线", 0, 1, "check").total,
+    1,
+  );
+  index.tracking[1].lines[0].reasons = [];
+  assert.equal(
+    materialPage(index, [], null, "", 0, 1).rows[0].contract,
+    other.contract,
+  );
 });
