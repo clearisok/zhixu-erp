@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { TrustedIdentity } from "../auth/session.js";
 import { readCurrentActor } from "../auth/current-actor.js";
+import { ownedContracts, trialOrderIds } from "./contract-scope.js";
+import type { TrialContract } from "../ainuoke-source/material-trial.js";
 import { getSalesOrderById } from "../sales-orders/repository.js";
 import { requireVerifiedOrderBusiness } from "../sales-orders/identity-service.js";
 import { requirePermission } from "../auth/permissions.js";
@@ -47,10 +49,7 @@ function qty(x: unknown, zero = false) {
     fail("数量须为有效正数，最多四位小数");
   return v;
 }
-export async function journalRows(
-  c: PoolClient,
-  orderId?: string,
-) {
+export async function journalRows(c: PoolClient, orderId?: string) {
   const params = orderId ? [orderId] : [];
   const lines = (
     await c.query(
@@ -84,7 +83,11 @@ export async function journalRows(
   ).rows;
   return { lines, documents, shipments };
 }
-export async function cargoRead(pool: Pool, actor: TrustedIdentity) {
+export async function cargoRead(
+  pool: Pool,
+  actor: TrustedIdentity,
+  trial?: TrialContract[],
+) {
   requirePermission(actor.permissions, "order.view");
   const c = await pool.connect();
   try {
@@ -97,6 +100,13 @@ export async function cargoRead(pool: Pool, actor: TrustedIdentity) {
         ).rows
       : [];
     const canRead = actor.permissions.includes("style_progress.read");
+    let trialOrders: string[] | undefined;
+    if (canRead && trial) {
+      const current = await readCurrentActor(c, actor);
+      requirePermission(current.permissions, "order.view");
+      requirePermission(current.permissions, "style_progress.read");
+      trialOrders = trialOrderIds(await ownedContracts(c), trial);
+    }
     const { lines, documents, shipments } = canRead
       ? await journalRows(c)
       : { lines: [], documents: [], shipments: [] };
@@ -109,7 +119,7 @@ export async function cargoRead(pool: Pool, actor: TrustedIdentity) {
           ).rows
         : [];
     await c.query("COMMIT");
-    return { links, lines, shipments, documents, history };
+    return { links, lines, shipments, documents, history, trialOrders };
   } catch (e) {
     await c.query("ROLLBACK");
     throw e;

@@ -1,0 +1,56 @@
+{
+  "baselineSha": "ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c",
+  "level": "V3",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue219-next-quote-workspace-20261223.md"
+  },
+  "pages": [
+    "ainuoke-sync-records",
+    "closing-adjustment",
+    "material",
+    "material-progress-settings",
+    "navigation",
+    "order-detail",
+    "order-list",
+    "quote-detail",
+    "quote-list",
+    "quote-new",
+    "quote-settings",
+    "user-permissions"
+  ],
+  "paths": [
+    "app/next-desk.css",
+    "components/foundation/app-shell.tsx",
+    "components/foundation/page.tsx",
+    "features/closing-center/components/server-closing-adjustment-page.tsx",
+    "features/next-desk/boards.tsx",
+    "features/next-desk/commercial.tsx",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/flow-tools.tsx",
+    "features/next-desk/follow.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/workflow.tsx",
+    "features/order-center/components/server-order-workbench.tsx",
+    "features/production-scheduling/components/server-production-scheduling-page.tsx",
+    "features/quote-center/components/production-quote-list-page.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/quote-page-settings.tsx",
+    "features/quote-center/model/quote-presentation.ts",
+    "features/quote-center/server/list-preferences.ts",
+    "features/quote-center/server/quote-server-client.ts"
+  ],
+  "evidence": [
+    "docs/tasks/active/evidence/issue219-next-20261223/material-live-1440.png",
+    "docs/tasks/active/evidence/issue219-next-20261223/material-live-390.png",
+    "docs/tasks/active/evidence/issue219-next-20261223/quote-1440.png",
+    "docs/tasks/active/evidence/issue219-next-20261223/quote-390.png",
+    "docs/tasks/active/evidence/issue219-next-20261223/settings-1440.png",
+    "docs/tasks/active/issue219-next-quote-workspace-20261223.md",
+    "features/quote-center/server/__tests__/list-preferences.test.ts",
+    "server/integration/next-material-trial-ui.integration.test.mjs",
+    "server/integration/next-quote-filing.integration.test.mjs",
+    "server/integration/next-quote-workspace-ui.integration.test.mjs"
+  ],
+  "visibleDifference": "Next 报价中心按账号提供跟进中及已归档范围，工作台独立请求获权字段与加成前单件成本。复用试算的完整性校验。标题右侧承载页级视图和来源，右端是页面操作。覆盖跟单台、订单流程、报价与明细、订单与工作台、物料、生产排单、出运、关账、款式及共用页头的设置页面。窄屏分行。移除物料起始日提示，保留实际筛选。报价个人归档、偏好、确认价和方案单件成本遵守 D218。"
+}

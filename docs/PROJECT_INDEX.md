@@ -1,8 +1,14 @@
+2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [#217 本机成本 V1 采购和出库双口径](features/COST_TOOL.md) · [批准与验证](tasks/active/issue217-cost-v1-20261223.md) · [原采购版索引](https://github.com/clearisok/zhixu-erp/blob/1b3fda26f796ca4231400d54ea7f67ce9c2218d1/docs/PROJECT_INDEX.md) · [上次索引](tasks/completed/2026-12-23-before-issue217/PROJECT_INDEX.md) · 仅本机。
+
+2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#219 Next 个人报价归档、页头及 U1 试查](tasks/active/issue219-next-quote-workspace-20261223.md) · [报价](features/QUOTE_CENTER.md#next-个人归档--219) · [页面](features/NEXT_DESK.md) · 开发验证，未部署。
+
+2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#214 自动纳入后续合格合同及实采](tasks/active/issue214-material-trial-20261223.md#自动采集) · [独立进程](features/AINUOKE_SYNC_RELIABILITY.md) · [物料追踪](features/NEXT_DESK.md)
+
+2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#214 物料试用与独立采集](tasks/active/issue214-material-trial-20261223.md) · [Next 范围](features/NEXT_DESK.md) · [采集与清洗](features/AINUOKE_SYNC_RELIABILITY.md) · [历史索引](tasks/completed/2026-12-23-before-issue214/PROJECT_INDEX.md)
+
 # WeaveOps 工程入口
 
-2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#217 本机成本 V1 采购和出库双口径](features/COST_TOOL.md) · [批准与验证](tasks/active/issue217-cost-v1-20261223.md) · [原采购版索引](https://github.com/clearisok/zhixu-erp/blob/1b3fda26f796ca4231400d54ea7f67ce9c2218d1/docs/PROJECT_INDEX.md) · [上次索引](tasks/completed/2026-12-23-before-issue217/PROJECT_INDEX.md) · 仅本机。
-
-2026-12-22 · [#212 订单流程与管理页直达](tasks/active/issue212-next-navigation-20261222.md)。
+2026-12-22 · main **6dd3deb22b49dcd79d9c2014afe52411f10ba27b** · [#212 Next 订单流程与管理页直达](tasks/active/issue212-next-navigation-20261222.md) · [改动前索引](tasks/completed/2026-12-22-before-issue212/PROJECT_INDEX.md) · 开发候选，未部署。
 
 2026-12-22 · [第十三阶段 Junto Next 上线与恢复](tasks/active/phase13-junto-next-release-20261222.md) · [升级前索引](tasks/completed/2026-12-22-before-phase13/PROJECT_INDEX.md) · [第十二阶段联合验收](tasks/active/phase12-abc-acceptance-20261222.md) · [上次索引](tasks/completed/2026-12-22-before-phase12/PROJECT_INDEX.md) · [第十一阶段 C 批](tasks/active/phase11-search-help-sync-20261222.md) · [第十阶段 B 批](tasks/active/phase10-finance-mobile-20261222.md) · [第九阶段 A 批候选](tasks/active/phase9-contract-source-20261222.md) · [上一版索引](tasks/completed/2026-12-22-before-phase9/PROJECT_INDEX.md) · [Junto Next 部署与域名](tasks/active/junto-next-20261222.md) · [本机整合版与恢复](features/LOCAL_EDITION.md) · [Cargo-GPS 及交付验收](tasks/active/local-edition-20261222.md) · [第七阶段联合验收与待签收项](tasks/active/phase7-prelaunch-20261221.md) · [第六阶段工作区与调价范围](tasks/active/phase6-next-fx-20261221.md) · [第五阶段多岗位演练](tasks/active/phase5-fulfillment-20261221.md) · [第四阶段物料对账](tasks/active/phase4-material-20261221.md) · [第三阶段报价验收](tasks/active/phase3-quote-20261221.md) · [第二阶段同步与订单性能](tasks/active/phase2-20261221.md) · [第一阶段整合与验证](tasks/active/phase1-integration-20261221.md) · 上线应用 **bcf9ae2bf93a687bf4f8dfd49ea255994eb2c076** · [Junto Next](https://next.weaveops.top) 已升级至 bcf9ae2b，岗位待签收。
 

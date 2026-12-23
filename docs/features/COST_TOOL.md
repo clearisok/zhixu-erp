@@ -1,6 +1,6 @@
 # 本机款号成本核算 V1
 
-2026-12-23 · [双口径授权与工程记录](../tasks/active/issue217-cost-v1-20261223.md) · [D217 双口径修订](../DECISION_LOG.md) · [需求 #217](https://github.com/clearisok/zhixu-erp/issues/217)
+2026-12-23 · [双口径授权与工程记录](../tasks/active/issue217-cost-v1-20261223.md) · [D217-COST 双口径修订](../DECISION_LOG.md) · [需求 #217](https://github.com/clearisok/zhixu-erp/issues/217)
 
 ## 使用
 

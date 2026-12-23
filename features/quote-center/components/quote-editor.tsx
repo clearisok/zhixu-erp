@@ -178,6 +178,11 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   } }), [precisionUnsafe]);
   const quoteFrozen = isBrowserQuoteFrozen();
   const router = useRouter();
+  const listParams = useSearchParams();
+  const listView = listParams.get("view");
+  const quoteListHref = nextDeskEnabled() && (listView === "board" || listView === "detail")
+    ? "/quote-center?view=" + listView + (listParams.get("filing") === "archived" ? "&filing=archived" : "")
+    : "/quote-center";
   const q3Authority = masterSettingsAuthority();
   const { can: permissionCan, currentUser } = usePermissions();
   const can: typeof permissionCan = (permission) => !(serverMode && ["quote.revision.delete", "order.create"].includes(permission)) && permissionCan(permission);
@@ -1364,7 +1369,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     <QuoteActionBar {...quoteActionBarProps} keepPrimaryVisible onModeChange={setHeaderActionMode} />
   </div>;
 
-  return <PermissionAuthorityProvider can={can}><NumberPrecisionContext.Provider value={serverMode ? precision : null}><AppShell headerActions={headerActions} title={isNew ? "新建报价" : "款式报价明细"} backTarget={{ href: "/quote-center", label: "返回报价中心" }} onRequestNavigation={requestNavigation} onRequestLogout={requestLogout}><PageContainer className={serverMode ? "qc-server-quote-detail" : undefined}>
+  return <PermissionAuthorityProvider can={can}><NumberPrecisionContext.Provider value={serverMode ? precision : null}><AppShell headerActions={headerActions} title={isNew ? "新建报价" : "款式报价明细"} backTarget={{ href: quoteListHref, label: "返回报价中心" }} onRequestNavigation={requestNavigation} onRequestLogout={requestLogout}><PageContainer className={serverMode ? "qc-server-quote-detail" : undefined}>
     {quoteFrozen && <div role="status" className="qc-form-alert">报价迁移冻结 · 只读。现有报价与附件可查看、下载和导出。</div>}
     {(!serverMode || q3Authority === "frozen") && q3AuthorityNotice}
     {unsafeNumbers.size > 0 && <ErrorState title="数值无法安全精确读写，保存已阻止" description="请修正输入；系统不会舍入后保存。" />}

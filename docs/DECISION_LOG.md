@@ -1,15 +1,43 @@
 # 决策日志
 
-### D217 修订 · 本机款号成本核算 V1 双口径
+### D217-COST 修订 · 本机款号成本核算 V1 双口径
 
 - 2026-12-23 · Active，[本次用户决定](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-7986264129)适用于独立工具后续同步。按销售合同取采购金额除订单数。合同生效即出清，另有实出时同时提供出库金额除成衣出运登记件数，包含国内领料和多余仓。可比汇总限定在同一组合同，另列全部采购。逐厂、逐合同先汇总金额和数量再相除。
 - [明细复核](../server/cost/detail.ts)与[双口径汇总](../server/cost/summary.ts)按各自分母算单耗和工价。工价保留美元，以手填汇率折算。运费含部门承担的全部已填分配，币种暂按人民币，缺额标明待核。客供辅料单列，综合成本不含客供。未执行采购的自购辅料仅作提醒。
 - [本机记录](../tools/cost/ledger.ts)保留既有采购版和所有原始依据。已保存的汇率调整追加记录。详见[使用与口径](features/COST_TOOL.md)。不改变 D210、织序数据、部署与关账范围。
 
-### D217 原版 · 本机款号成本核算 V1
+### D217-COST 原版 · 本机款号成本核算 V1
 
-- 2026-12-23 · Superseded，后续同步由同日 D217 双口径修订替代，既有记录沿用原版。仅限 [#217 已批准的独立工具](tasks/active/issue217-cost-v1-20261223.md)。手动只读查询，按每份销售合同在已出足时用成衣出运登记数，未出或未出完按订单数。短装有依据时本机可确认完结，数量或出运记录变更后重新判断。逐合同确定分母，再按工厂款、业务款汇总金额和件数后相除。
+- 2026-12-23 · Superseded，后续同步由同日 D217-COST 双口径修订替代，既有记录沿用原版。仅限 [#217 已批准的独立工具](tasks/active/issue217-cost-v1-20261223.md)。手动只读查询，按每份销售合同在已出足时用成衣出运登记数，未出或未出完按订单数。短装有依据时本机可确认完结，数量或出运记录变更后重新判断。逐合同确定分母，再按工厂款、业务款汇总金额和件数后相除。
 - [按类型与采购明细去重并复核单据金额](../server/cost/model.ts)，自购面料、辅料与客供辅料单列，缺采购保留待核。仅限已知人民币采购金额。[本机版本](../tools/cost/ledger.ts) 记录同步、确认和撤回，不写入织序、艾诺科或报价数据。D210 试算及关账规则不变。此次未批准部署。
+
+### D218 Next 个人报价归档与页头
+
+2026-12-23 · Active，限 [#219 v1 个人版、物料来源在标题后](tasks/active/issue219-next-quote-workspace-20261223.md)，不授权上线。归档是登录账号对报价的个人跟进分类。[单独事件](../server/quotes/personal-archive.ts)只追加，按当前账号独立版本核对。仅报价中心显式请求的列表按此分类，报价本身的确认、可见权限、关联订单、附件及历史不变。新建与旧链接照常可用。页面默认视图按现有用户和浏览器偏好保存。单件成本沿用试算的加成前口径，已确认金额按该报价的有效确认展示。页级视图紧随标题，操作靠右。D217 的跟进参考保持不变，U1 未获可用补充单位。
+
+### D217 Next 物料跟进参考与催料判断
+
+- 2026-12-23 · Active，限 [#214 改版示意和 P0](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7982399137) 的 Next 物料追踪。根据 6087051 同一需求全部行的 QtyUnit 和独立采购明细，建立只读跟进参考单位。没有依据、冲突和跨单位不计算。不将参考单位写入正式需求、收发流、手工账或齐套。D182、D187、D190、D193 的正式来源事实保持不变。不读 Cargo-GPS 在线数据作为应用输入。
+- [独立核对](../server/ainuoke-source/material-units.ts)和[存档](../server/local-edition/material-feed.ts)同版本绑定。仅在单位可比、归属与规格明确、数据有效时，根据已记录数量显示需求入库缺口和采购未入库。只对明确自购、入库低于采购的 99% 且入库和已出运各自未满足需求的行提示催料，结合销售合同交期。出运日期按上海业务日，预约不计已发。到厂记录独立，缺记录不推断到厂。保留历史快照口径，不自动发消息。
+
+### D216 Next 物料按销售合同交货期晚于 2026-12-01 筛选
+
+- 2026-12-23 · Active，依据 [#214 日期确认](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7981485865)。仅替代 D215 的实时日期下限。以艾诺科 6086103 DeliveryDate 的日历日比较，12 月 1 日当天排除，12 月 2 日起纳入。ContractDate 仍仅参与调度。保留三栏任一姓名匹配、原始 13 个安装校验样本、已采历史及现有权限。
+- [实时筛选](../server/ainuoke-source/material-selection.ts)、[跨边界回归](../server/integration/material-trial.test.ts)和[单独指定采集版本](../ops/junto-next/compose.material.yml)。仅更新 Next 采集服务，原网站、历史快照、正式订单和人工数据均保留。
+
+### D215 Next 独立同步符合条件的物料
+
+日期下限已由 D216 取代，以下保留当时的决定。
+
+- 2026-12-23 · Superseded in part by D216，依据 [#214 用户追加决定](tasks/active/issue214-material-trial-20261223.md#自动采集)。替代 D214 的固定范围、三栏全部命中和仅隔离验证限制，窄替代 D208、D203 对 Next 本次采集的限制。原 13 份保留为首次身份校验依据。合同目录的 userName、FSingleName、MSingleName 任一去首尾空白后精确等于指定姓名，且销售合同交期严格晚于 2027-01-01，自动纳入。姓名无需限定为经办人。
+- [目录筛选](../server/ainuoke-source/material-selection.ts)、[独立进程](../server/local-edition/material-worker.ts) 和[版本留存](../server/local-edition/material-feed.ts)仅适用于 Junto Next。使用同一授权账号的独立普通会话，不接管或复用 Cargo-GPS 会话。只读来源，独立物料结果不改变正式订单、合同归属、人工账和原有同步队列。原始站点、本机、历史 GPS 和其他来源规则不变。实测与上线分开记录。
+
+### D214 Next 物料试用与独立采集验证
+
+范围部分已由 D215 取代，以下保留当时的决定。
+
+- 2026-12-23 · Superseded in part by D215，仅限 [#214 v2 隔离开发与验证](tasks/active/issue214-material-trial-20261223.md)。[试用采集](../server/ainuoke-source/material-trial.ts) 和[合同范围](../server/local-edition/material-trial.ts)绑定 13 份已核对合同。经办人三个候选字段仅用于当前样本交叉验证。严格晚于 2027-01-01，未批准自动加单。保留 D187、D188、D190 和 D203。收发流分开核实，缺失明细保留旧结果，禁止混合 GPS 与织序数量。
+- [物料视图](../features/next-desk/material-range.tsx) 允许切回全部有权合同，显式单据保留原范围。D208 的生产隔离继续有效。此决定未启用线上采集、改写存储、切换采集方或改变原站。上次 [PR #213 发布记录](https://github.com/clearisok/zhixu-erp/issues/212#issuecomment-7956405427) 独立保存。
 
 ### D212 Next 独立订单流程与管理入口
 

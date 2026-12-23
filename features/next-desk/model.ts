@@ -82,7 +82,7 @@ export type Movement = {
   void_reason: string | null;
 };
 export type Cargo = {
-  edition?: { weaveopsAt: string; gpsAt?: string };
+  edition?: { weaveopsAt: string; gpsAt?: string; trialOrders?: string[]; materialSync?: boolean };
   documents?: Movement[];
   lines: Line[];
   shipments: Batch[];
