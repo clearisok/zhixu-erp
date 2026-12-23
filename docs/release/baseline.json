@@ -6866,6 +6866,15 @@
       "sha256": "5308f726086ee19b0e0bada6c951907e283a3af87d1d8a12a5ded6cceeac654b",
       "supersedes": "next-material-trial-decisions-20261223",
       "changeReason": "D215 records the authorized live material feed and the extended contract selection for Next. Preserve historical evidence and separate manual entries and GPS snapshots."
+    },
+    {
+      "id": "next-material-delivery-date-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "fc6cfa4b5ce5ef97cd5206ef4962bf707abecccd",
+      "sha256": "c651f970b1771c1a2a5b0ba9142bc9a997abd1acd6b0cf95e03af339b6f85eee",
+      "supersedes": "next-material-live-decisions-20261223",
+      "changeReason": "D216 applies the confirmed December delivery threshold to future collection in Next. Preserve previous evidence, installation checks and stored history."
     }
   ],
   "pages": [
