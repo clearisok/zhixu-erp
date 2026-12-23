@@ -332,3 +332,7 @@ Quote Center 是面向成衣报价工作的新版前端模块，提供完整报�
 [批准及验证](../tasks/active/issue219-next-quote-workspace-20261223.md)。仅 Next 的 /api/v1/quotes 显式 filing=active 或 archived 时，以会话账号的最新归档事件限定列表和计数。工作台可附 board=1 独立读取有权的计算与确认字段、按方案的加成前单件成本。无权不返回，缺必要输入和加工报价不提供成衣成本。不影响其他查询或报价版本。
 
 单条 POST /api/v1/quotes/{id}/personal-archive 核对登录账号、quote.view、报价版本及个人归档版本。仅在 Next 单独初始化的 wo_quote_archive_events 追加事件，不更改业务状态。恢复也追加事件。已有实例升级需另获许可，先做配对备份，由库所有者在事务中执行 [Next 初始化 SQL 末段](../../scripts/next-local/cargo.sql) 的新增建表语句及 [权限](../../scripts/local-edition/access.sql) 中该表的 SELECT、INSERT 授权。旧应用可忽略此表，保留所有数据。
+
+工作台右侧和明细表逐行均可归档、恢复。顶部范围下拉或「更多」切换跟进中与已归档。列表保留状态、搜索和类型，切换范围清空选择并回第一页，末页移空时自动退页。详情返回沿用当前视图和范围。工作台用默认修订下各方案的有效确认额。部分确认按方案保留空位并标示确认结果。加工仅显示工价及币种，未知关联不代入报价，缺成本权限不返回成本。明细表的报价及确认分列不变。
+
+[齿轮设置](../../features/quote-center/components/quote-page-settings.tsx)通过现有 Server 用户列表偏好保存可选 defaultView，旧偏好未设置时为方案工作台。按登录用户和浏览器隔离，普通切换不改默认值。仅本页使用 view=board 或 detail 及 filing=archived 恢复访问位置。明细列配置与默认视图共用现有存储，Browser Repository 和业务数据不迁移。

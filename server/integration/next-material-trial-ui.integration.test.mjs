@@ -375,7 +375,19 @@ test(
             ),
             true,
           );
-          assert.equal(await evaluate("document.querySelector('.ops-topbar').getBoundingClientRect().height < 82"),true);
+          const layout = await evaluate(`(() => {
+            const rect = s => document.querySelector(".ops-topbar " + s).getBoundingClientRect();
+            const title = rect(".ops-topbar-heading"), source = rect("[aria-label=记录来源]");
+            const refresh = rect("[aria-label=刷新记录]");
+            return { rows: source.top >= title.bottom, right: source.left >= title.right,
+              refresh: refresh.left >= title.right && refresh.top < title.bottom,
+              inside: source.width > 0 && source.right <= innerWidth && refresh.width > 0,
+              height: document.querySelector(".ops-topbar").getBoundingClientRect().height };
+          })()`);
+          assert.ok(layout.inside && layout.refresh, JSON.stringify(layout));
+          assert.ok(width === 390 ? layout.rows && layout.height <= 114 :
+            layout.right && !layout.rows && layout.height < 82, JSON.stringify(layout));
+          assert.equal(await evaluate("document.body.innerText.includes('交货期自')"), false);
           await has("97.45%");
           await has("99.06%");
           await screen("material-live-" + width);

@@ -6884,6 +6884,15 @@
       "sha256": "a017f675b8e92b8e65aa6885ca7899fb442197dcd29f9b37bbf378a46683802b",
       "supersedes": "next-material-delivery-date-decisions-20261223",
       "changeReason": "D217 adds the independent Next tracking reference, gap and 99% follow-up rule. Keep D216 eligibility and the original source units."
+    },
+    {
+      "id": "next-personal-quote-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "1013769b001aadd2ef0525eaf80b79654099ff57",
+      "sha256": "e90154054b5c606db24f2007cc285bf5c695846a15dc301691b3d1d41b9f86af",
+      "supersedes": "next-material-tracking-decisions-20261223",
+      "changeReason": "D218 records the approved personal filing scope and Next page controls. The U1 read-only trial preserves D217."
     }
   ],
   "pages": [

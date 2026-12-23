@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 import type { Space } from "./flow-model";
@@ -29,7 +30,7 @@ export function Heading({
   return (
     <div className="v5-head">
       <h1>{title}</h1>
-      <div>{children}</div>
+      {children && <NextHeader><div className="wn-flow-actions">{children}</div></NextHeader>}
     </div>
   );
 }

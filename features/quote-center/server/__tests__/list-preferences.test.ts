@@ -31,3 +31,18 @@ test("new Server layout is compact but existing explicit columns and widths surv
   assert.deepEqual(existing.columnOrder.slice(0, 2), ["date", "salesperson"]);
   assert.equal(existing.presentation, "fields");
 });
+
+test("default view uses the same user-specific list layout and survives column changes", () => {
+  const values = new Map<string, string>();
+  const store = { getItem(k: string) { return values.get(k) ?? null; }, setItem(k: string, v: string) { values.set(k, v); } };
+  const permissions = ["quote.view"];
+  const original = loadServerListPreferences(store, "me", permissions);
+  assert.equal(original.defaultView, undefined);
+  saveServerListPreferences(store, { ...original, defaultView: "detail" }, permissions);
+  const saved = loadServerListPreferences(store, "me", permissions);
+  assert.deepEqual(saved, { ...original, defaultView: "detail" });
+  assert.equal(loadServerListPreferences(store, "other", permissions).defaultView, undefined);
+  assert.equal(normalizeServerListPreferences("other", permissions, saved).defaultView, undefined);
+  assert.equal(normalizeServerListPreferences("me", permissions, { ...saved, defaultView: "unknown" }).defaultView, undefined);
+  assert.equal(saveServerListPreferences(store, { ...saved, presentation: "fields" }, permissions).defaultView, "detail");
+});

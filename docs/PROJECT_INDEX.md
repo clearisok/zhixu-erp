@@ -1,3 +1,5 @@
+2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#219 Next 个人报价归档、页头及 U1 试查](tasks/active/issue219-next-quote-workspace-20261223.md) · [报价](features/QUOTE_CENTER.md#next-个人归档--219) · [页面](features/NEXT_DESK.md) · 开发验证，未部署。
+
 2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#214 自动纳入后续合格合同及实采](tasks/active/issue214-material-trial-20261223.md#自动采集) · [独立进程](features/AINUOKE_SYNC_RELIABILITY.md) · [物料追踪](features/NEXT_DESK.md)
 
 2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#214 物料试用与独立采集](tasks/active/issue214-material-trial-20261223.md) · [Next 范围](features/NEXT_DESK.md) · [采集与清洗](features/AINUOKE_SYNC_RELIABILITY.md) · [历史索引](tasks/completed/2026-12-23-before-issue214/PROJECT_INDEX.md)

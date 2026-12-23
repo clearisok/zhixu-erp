@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 import { usePathname, useSearchParams } from "next/navigation";
 import { MaterialRange } from "./material-range";
 import { buildInfo } from "../runtime/build-info";
@@ -167,6 +168,7 @@ export function GpsProvider({
 export type GpsKind = "materials" | "transit" | "schedule";
 export type GpsNav = { go: (path: string) => void; orderId: string };
 export function GpsSource({
+  pageLevel = false,
   active,
   choose,
   orderId = "",
@@ -178,6 +180,7 @@ export function GpsSource({
   choose: (active: boolean) => void;
   orderId?: string;
   manual?: string;
+  pageLevel?: boolean;
   materialGo?: (path: string) => void;
   live?: boolean;
 }) {
@@ -186,8 +189,7 @@ export function GpsSource({
     query = useSearchParams();
   if (!ctx) return null;
   const row = ctx.index.get(orderId);
-  return (
-    <div className="wg-source">
+  const tabs = (
       <div className="wn-tabs" role="group" aria-label="记录来源">
         {materialGo && ctx.edition.materialSync && (
           <button
@@ -220,6 +222,12 @@ export function GpsSource({
           {manual}
         </button>
       </div>
+  );
+  return (
+    <>
+      {pageLevel && <NextHeader slot="views"><div className="wg-source">{tabs}</div></NextHeader>}
+      {(!pageLevel || !live) && <div className="wg-source">
+      {!pageLevel && tabs}
       {!live && materialGo && !orderId && ctx.edition.trialOrders && (
         <MaterialRange
           all={query.get("materialRange") === "all"}
@@ -231,10 +239,8 @@ export function GpsSource({
           }}
         />
       )}
-      <small className="wg-stamp">
-        {live ? (
-          "交货期自 2026-12-02 起"
-        ) : active ? (
+      {!live && <small className="wg-stamp">
+        {active ? (
           <>
             <span>只读快照 · {stamp(ctx.edition.gpsAt!)}</span>
             {ctx.data && !(materialGo && ctx.edition.materialSync) && (
@@ -255,8 +261,9 @@ export function GpsSource({
             · 不回写来源
           </>
         )}
-      </small>
-    </div>
+      </small>}
+      </div>}
+    </>
   );
 }
 export function GpsMissing() {

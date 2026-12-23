@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
 import {Badge} from "@/features/next-desk/boards";
 import {ChevronLeft,ChevronRight} from "lucide-react";
@@ -78,10 +79,10 @@ function Workspace() {
   const refresh = () => setRevision(value => value + 1), filter = (run: () => void) => { setOffset(0); setMonth(null); setMove(null); setSourceReview(null); setExecutorMatch(null); run(); };
   const selectedMonth = data?.months.find(row => row.month === month);
   return <PermissionAuthorityProvider can={session.hasPermission}><PageContainer className="sc-adjustment-page">
-    {nextDeskEnabled()?<div className="wb-row"><h2>年度关账</h2><div className="wb-tools">
+    {nextDeskEnabled()?<><div className="wb-row"><h2>年度关账</h2></div><NextHeader><div className="wb-tools">
     <Button variant="secondary" aria-label="上一年" disabled={Number(year)<=1900} onClick={()=>filter(()=>setYear(String(Number(year)-1)))}><ChevronLeft size={16}/></Button>
-    <div className="sc-year-select"><label htmlFor="sc-year">年份</label><input id="sc-year" aria-label="关账年份" type="number" min="1900" max="2199" value={year} onChange={e => filter(() => setYear(e.target.value))} /><Button size="compact" variant="secondary" onClick={refresh}>刷新</Button></div>
-    <Button variant="secondary" aria-label="下一年" disabled={Number(year)>=2199} onClick={()=>filter(()=>setYear(String(Number(year)+1)))}><ChevronRight size={16}/></Button></div></div>:
+    <div className="sc-year-select"><label htmlFor="sc-year">年份</label><input id="sc-year" aria-label="关账年份" type="number" min="1900" max="2199" value={year} onChange={e => filter(() => setYear(e.target.value))} /></div>
+    <Button variant="secondary" aria-label="下一年" disabled={Number(year)>=2199} onClick={()=>filter(()=>setYear(String(Number(year)+1)))}><ChevronRight size={16}/></Button><Button variant="secondary" onClick={refresh}>刷新</Button></div></NextHeader></>:
     <PageHeader eyebrow="CLOSING PLANNING" title="关账调整" description="按订单交期归月，结合制作进度调整；生产和出货只作参考。" actions={<div className="sc-year-select"><label htmlFor="sc-year">年份</label><input id="sc-year" aria-label="关账年份" type="number" min="1900" max="2199" value={year} onChange={e => filter(() => setYear(e.target.value))} /><Button size="compact" variant="secondary" onClick={refresh}>刷新</Button></div>} />}
     {pending && (pending.items.length > 0 || pending.corrupt) && <div className="sc-alert sc-recovery-bar"><strong>有原请求待核对</strong>{pending.items.map(item => <Button key={item.kind} size="compact" variant="secondary" onClick={() => setRecovery(item)}>{item.kind === "month" ? "核对月份调整原请求" : "核对财务原请求"}</Button>)}{pending.corrupt && <p>有本机原请求无法完整读取，原字节已保留；请保留现场，勿清理缓存或重新建单。</p>}</div>}
     <div className="sc-query"><label>汇总及明细范围<select aria-label="汇总及明细范围" value={scope} onChange={e => filter(() => setScope(e.target.value as typeof scope))}><option value="all">全部（内制及外发）</option><option value="internal">仅内制</option><option value="outsource">仅外发</option><option value="unassigned">未分配执行方</option></select></label></div>

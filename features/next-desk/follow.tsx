@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 import { useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
@@ -203,8 +204,8 @@ export function FollowDesk({
   );
   return (
     <div className="wf" data-detail={detail && !!active}>
-      <aside className="wf-queue">
-        <div className="wf-switch">
+      <NextHeader slot="views">
+        <div className="wf-switch" role="group" aria-label="跟单视图">
           {tabs.map((t) => (
             <button key={t} aria-pressed={tab === t} onClick={() => change(t)}>
               {t === "订单" ? <ClipboardList /> : <ReceiptText />}
@@ -218,6 +219,8 @@ export function FollowDesk({
             </button>
           ))}
         </div>
+      </NextHeader>
+      <aside className="wf-queue">
         <label className="wf-search">
           <Search />
           <input

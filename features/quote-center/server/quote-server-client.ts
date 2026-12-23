@@ -12,6 +12,7 @@ export type QuoteServerListItem = {
   version: number;
   filingRevision?: number;
   unitCosts?: (number | null)[] | null;
+  planAmounts?: { price?: string; confirmed?: string }[];
   /** Only selected styleImage, proven default Revision relation; never an object URL/key. */
   styleImage?: { attachmentId: string; mimeType: string; byteSize: number; sha256: string } | null;
   schemeQuantities?: Array<string|null>;

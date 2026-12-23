@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 import { buildInfo } from "../runtime/build-info";
 import {
   useEffect,
@@ -533,11 +534,13 @@ function SessionDesk({ page }: { page: Page }) {
     }
     return (
       <section>
-        <header>
+        <NextHeader slot="views">
           {tabs(["明细", "按订单", "按物料", "按供应商"], view, (k) => {
             setGroup("");
             choose(k);
           })}
+        </NextHeader>
+        <NextHeader>
           <button
             className="wn-btn"
             disabled={!lineList.length}
@@ -551,7 +554,7 @@ function SessionDesk({ page }: { page: Page }) {
             <FileDown />
             导出明细
           </button>
-        </header>
+        </NextHeader>
         {group && (
           <div className="wn-notice">
             {JSON.parse(group).join(" · ")}
@@ -666,6 +669,8 @@ function SessionDesk({ page }: { page: Page }) {
             filter,
             setFilter,
           )}
+          </header>
+        <NextHeader>
           <div className="wn-tools">
             <input
               hidden
@@ -699,7 +704,7 @@ function SessionDesk({ page }: { page: Page }) {
               导出 Excel
             </button>
           </div>
-        </header>
+        </NextHeader>
         {grid(
           [
             "报关发票号",
@@ -807,6 +812,7 @@ function SessionDesk({ page }: { page: Page }) {
           )}
           {hasGps && ledger && (
             <GpsSource
+              pageLevel
               orderId={scope}
               active={showGps}
               live={live}

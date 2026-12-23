@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 import {useSearchParams} from "next/navigation";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
 import {Timeline,PreviewReadiness} from "@/features/next-desk/timeline";
@@ -274,9 +275,10 @@ function Workspace() {
     : state?.editor ? { [state.editor.order.summary.id]: state.editor.order.summary }
       : state?.action?.kind === "cancel" ? { [state.action.order.summary.id]: state.action.order.summary } : {};
 
+  const views = <div className="ps-view-tabs" role="group" aria-label="生产计划视图">{([["groups", "生产组"], ["orders", "未排订单"], ["warnings", "计划异常"]] as const).map(([key, label]) => <button key={key} aria-pressed={state?.view === key} className={state?.view === key ? "active" : ""} onClick={() => chooseView(key)}>{label}</button>)}</div>;
   return <PermissionAuthorityProvider can={session.hasPermission}>
     <PageContainer className="ps-scheduling-page ps-server-scheduling-page">
-      {nextDeskEnabled()?<div className="wb-row"><h2>生产计划</h2><Button variant="secondary" onClick={refresh}>重新读取</Button></div>:<PageHeader eyebrow="PRODUCTION SCHEDULING" title="生产排单" count={directory ? `${directory.total} ${state?.view === "groups" ? "个生产组" : "张订单"}` : undefined}
+      {nextDeskEnabled()?<><div className="wb-row"><h2>生产计划</h2></div><NextHeader><Button variant="secondary" onClick={refresh}>重新读取</Button></NextHeader></>:<PageHeader eyebrow="PRODUCTION SCHEDULING" title="生产排单" count={directory ? `${directory.total} ${state?.view === "groups" ? "个生产组" : "张订单"}` : undefined}
         description="按生产组查看计划队列，再处理未排订单。" secondaryActions={<Button variant="secondary" onClick={refresh}>重新读取</Button>} />}
       {initialGroup&&workParams.get("order")&&state&&session.hasPermission("schedule.create")&&<div className="wn-notice">试排 · 日产 {workParams.get("daily")} 件 · {workParams.get("start")} 起
       <Button disabled={blocked||groupId!==initialGroup||!queue} onClick={()=>void openEditor(workParams.get("order")!,undefined,false,false,{executorId:initialGroup,dailyOutput:workParams.get("daily")||"",startDate:workParams.get("start")||""})}>核对试排订单</Button></div>}
@@ -285,9 +287,10 @@ function Workspace() {
         {state.pending && <Button variant="secondary" disabled={state.busy} onClick={() => void check()}>核对原请求</Button>}
         {canRetry && <Button disabled={state.busy} onClick={() => void send(state.pending!)}>重试原请求</Button>}
       </Card>}
+      {nextDeskEnabled() && <NextHeader slot="views">{views}</NextHeader>}
       <Toolbar className="ps-workspace-toolbar" search={<SearchField label="搜索排单" value={state?.search ?? ""} onChange={search => change(value => ({ ...value, search, offset: 0, groups: undefined, orders: undefined, listError: "" }))}
         placeholder={state?.view === "groups" ? "搜索生产组、地点或日历，空格为且" : "搜索订单、款号或客户，空格为且"} />}
-        actions={<div className="ps-view-tabs">{([["groups", "生产组"], ["orders", "未排订单"], ["warnings", "计划异常"]] as const).map(([key, label]) => <button key={key} className={state?.view === key ? "active" : ""} onClick={() => chooseView(key)}>{label}</button>)}</div>} />
+        actions={nextDeskEnabled() ? undefined : views} />
       {state?.listError && <p role="alert">{state.listError}</p>}
       {state?.view === "groups" && <>{state.groups && !state.groups.items.length ? <Card><EmptyState title={state.search ? "没有匹配的生产组" : "暂无生产组"} description={state.search ? "请调整搜索关键词。" : "请先在基础设置维护生产组和工作日历。"} action={session.hasPermission("settings.production_group.edit") ? <Button variant="secondary" disabled={blocked} onClick={() => router.push("/basic-settings/production-groups")}>维护生产组</Button> : undefined} /></Card> : <><div className="ps-compact-group-picker"><label htmlFor="server-plan-group">当前生产组</label><select id="server-plan-group" className="qc-control" value={groupId ?? ""} onChange={event => change(value => ({ ...value, selectedGroupId: event.target.value, queue: undefined }))}>
         <option value="">请选择</option>{state.groups?.items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.assignmentCount}条计划{item.enabled ? "" : "（已停用）"}</option>)}</select></div>

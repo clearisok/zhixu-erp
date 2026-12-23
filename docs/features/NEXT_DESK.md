@@ -1,3 +1,11 @@
+# Next 顶栏与报价中心 · #219 · 2026-12-23 开发候选
+
+[批准与核对](../tasks/active/issue219-next-quote-workspace-20261223.md) · [D218](../DECISION_LOG.md) · [用户归档与价格](QUOTE_CENTER.md#next-个人归档--219)
+
+[持久外壳](../../components/foundation/app-shell.tsx)的 NextHeader 向标题右侧放置页级视图，向右端放置页面操作。页面卸载时同时移除，保留原权限及导航保护。跟单台、订单流程、报价、订单、物料与出运来源、生产排单、订单工作台沿用各自切换逻辑。关账年度控制及使用 PageHeader 的设置页面操作也进入右上角。窄屏按实际空间换行，页面切换独占下一行。搜索、状态、单行和区块操作留在原内容区。
+
+物料来源在标题右侧。移除艾诺科单独的起始交期文字，保留实际交期规则、最近核对、快照时间和待核提示。U1 对原 25 份合同的只读试查没有发现可验证的缺采购单位回退值。未新增定时读取，无单位继续待核。
+
 # Next 物料追踪 · 改版 P0 · 2026-12-23
 
 [批准与现场核对](../tasks/active/issue214-material-trial-20261223.md#物料追踪改版-p0) · [采集依据](AINUOKE_SYNC_RELIABILITY.md) · [跟进判断](../../server/cargo/material-progress.ts) · [服务端分组](../../server/cargo/next-materials.ts)。

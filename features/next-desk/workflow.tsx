@@ -1,4 +1,5 @@
 "use client";
+import { NextHeader } from "@/components/foundation/app-shell";
 import { useState } from "react";
 import { materialRange } from "./material-range";
 import { useSearchParams } from "next/navigation";
@@ -89,7 +90,7 @@ export function Workflow(
       (!id && ["buy", "make", "ship", "money"].includes(space)));
   return (
     <div className="v5" data-space={space}>
-      <div className="v5-nav">
+      <NextHeader slot="views"><div className="v5-nav" data-space={space}>
         {space === "buy" && (
           <button
             type="button"
@@ -118,6 +119,8 @@ export function Workflow(
               );
             })}
         </nav>
+      </div></NextHeader>
+      <div className="wn-flow-filter">
         {orders && (
           <select
             aria-label="工作区订单范围"

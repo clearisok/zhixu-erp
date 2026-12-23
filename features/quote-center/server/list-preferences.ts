@@ -5,7 +5,7 @@ export const listWidthGroups = {
   "group.cost": ["fabricCost", "trimCost", "labor"], "group.price": ["confirmedGarment", "confirmationStatus"],
   "group.revision": ["revision", "versions"],
 } as const;
-export type ServerListPreferences = { priceColumnsVersion?: 2; userId: string; visibleColumns: BusinessColumn[]; columnOrder: BusinessColumn[]; columnWidths: Record<string, number>; groupWidths: Record<string, number>; presentation: "original" | "fields"; widthMode: "fill" | "manual" };
+export type ServerListPreferences = { defaultView?: "board" | "detail"; priceColumnsVersion?: 2; userId: string; visibleColumns: BusinessColumn[]; columnOrder: BusinessColumn[]; columnWidths: Record<string, number>; groupWidths: Record<string, number>; presentation: "original" | "fields"; widthMode: "fill" | "manual" };
 const key = (id: string) => `zhixu.ui.server.quote-list.v1.${encodeURIComponent(id)}`;
 export const defaultServerListColumns: BusinessColumn[] = ["styleImage", "styleIdentity", "brand", "salesperson", "type", "status", "quantity", "fabricCost", "trimCost", "labor", "garmentPrice", "confirmedGarment", "confirmationStatus", "revision", "versions", "date"];
 const originalWidths: Partial<Record<BusinessColumn, number>> = { styleImage: 56, styleIdentity: 156, brand: 120, salesperson: 104, type: 80, status: 88, quantity: 72, fabricCost: 126, trimCost: 96, labor: 92, garmentPrice: 88, confirmedGarment: 112, confirmationStatus: 112, revision: 88, versions: 108, date: 80 };
@@ -32,7 +32,7 @@ export function normalizeServerListPreferences(userId: string, permissions: read
   if (presentation === "original" && data.priceColumnsVersion !== 2 && visibleColumns.includes("confirmationStatus") && allowed.includes("confirmedGarment") && !visibleColumns.includes("confirmedGarment")) {
     visibleColumns.splice(visibleColumns.indexOf("confirmationStatus"), 0, "confirmedGarment");
   }
-  return { userId, visibleColumns, columnOrder, columnWidths, groupWidths, presentation, widthMode, priceColumnsVersion: 2 };
+  return { ...(data.userId === userId && (data.defaultView === "board" || data.defaultView === "detail") ? { defaultView: data.defaultView } : {}), userId, visibleColumns, columnOrder, columnWidths, groupWidths, presentation, widthMode, priceColumnsVersion: 2 };
 }
 export function loadServerListPreferences(store: Pick<Storage, "getItem">, userId: string, permissions: readonly string[]): ServerListPreferences {
   try { const raw = store.getItem(key(userId)); return normalizeServerListPreferences(userId, permissions, raw ? JSON.parse(raw) : undefined); }

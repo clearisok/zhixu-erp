@@ -8,6 +8,24 @@ import type { TrustedIdentity } from "../auth/session.js";
 import { HttpError } from "../http/errors.js";
 import { UnsafeServerQuoteDecimalError } from "../../features/quote-center/model/exact-decimal-view.js";
 export type QuoteSummaryQuery = { limit: number; offset: number; search?: string; type?: string; status?: string; columns?: BusinessColumn[]; archived?: boolean; board?: boolean };
+/** Keep the order and gaps of the default revision's plans, including mixed
+ * currencies. The list projection is already permission-filtered by the caller. */
+export function boardAmounts(source: BusinessSource, fields: BusinessColumn[]) {
+  const processing = source.baseInfo.quoteType === "processing";
+  const sale = processing ? "labor" : "garmentPrice";
+  const approved = processing ? "confirmedLabor" : "confirmedGarment";
+  const keys = fields.filter(k => k === sale || k === approved);
+  if (!keys.length) return {};
+  const planAmounts = source.versions.map(v => {
+    const values = businessValues(source, keys, v);
+    const verified = v.confirmation?.linkage === "unknown" || v.confirmation?.confirmed;
+    return {
+      ...(values[sale] && { price: values[sale].display }),
+      ...(values[approved] && { confirmed: verified ? values[approved].display : "—" }),
+    };
+  });
+  return { planAmounts };
+}
 function unitCosts(source: BusinessSource) {
   if (source.baseInfo.quoteType === "processing") return null;
   return source.versions.map(v => {
@@ -68,7 +86,10 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
     const quotes = rows.rows.map((row) => ({ id: row.id as string, quoteCode: row.quote_code as string, defaultRevisionId: row.default_revision_id as string, version: row.version as number,
       ...(personal ? { filingRevision: row.filing_revision as number } : {}),
       ...(personal && query.board && actor?.permissions.includes("quote.cost.view")
-        ? { unitCosts: unitCosts(sources.find(s => s.id === row.id)!) } : {}),
+        ? {
+            unitCosts: unitCosts(sources.find(s => s.id === row.id)!),
+            ...boardAmounts(sources.find(s => s.id === row.id)!, query.columns!),
+          } : {}),
       ...(estimates.has(row.id)?{estimate:estimates.get(row.id)?.estimateTotal?.value??null,estimateSource:estimates.get(row.id)?.estimateRevision?.display}:{}),
       ...(targets?{plans:sources.find(s=>s.id===row.id)!.versions.map(p=>({id:p.id,name:p.name,target:targets.find(t=>t.quote_id===row.id&&t.price_version_id===p.id)?.target??null}))}:{}),
       ...(query.columns?.includes("quantity") ? { schemeQuantities: sources.find(s=>s.id===row.id)?.versions.map(p=>p.quantity) } : {}),
