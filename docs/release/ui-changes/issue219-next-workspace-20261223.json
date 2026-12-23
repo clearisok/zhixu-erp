@@ -41,6 +41,11 @@
     "features/quote-center/server/quote-server-client.ts"
   ],
   "evidence": [
+    "docs/tasks/active/evidence/issue219-next-20261223/material-live-1440.png",
+    "docs/tasks/active/evidence/issue219-next-20261223/material-live-390.png",
+    "docs/tasks/active/evidence/issue219-next-20261223/quote-1440.png",
+    "docs/tasks/active/evidence/issue219-next-20261223/quote-390.png",
+    "docs/tasks/active/evidence/issue219-next-20261223/settings-1440.png",
     "docs/tasks/active/issue219-next-quote-workspace-20261223.md",
     "features/quote-center/server/__tests__/list-preferences.test.ts",
     "server/integration/next-material-trial-ui.integration.test.mjs",
