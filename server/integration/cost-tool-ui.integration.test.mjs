@@ -1,3 +1,4 @@
+import { dualFixture } from "../../tests/fixtures/cost-dual.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -133,6 +134,128 @@ test(
         await visit("/");
         await has("短装完结");
         assert.equal(await evaluate("localStorage.length"), 0);
+        assert.deepEqual(errors, []);
+      },
+    );
+  },
+);
+
+test(
+  "cost • comparable factory costs, bill navigation, exchange-rate preview and persisted history",
+  { timeout: 60000 },
+  async (t) => {
+    const db = new Ledger(":memory:");
+    let reads = 0;
+    const app = localServer(
+      db,
+      async () => {
+        reads++;
+        return dualFixture();
+      },
+      await bundle(),
+    );
+    app.listen(0, "127.0.0.1");
+    await once(app, "listening");
+    t.after(() => {
+      app.closeAllConnections();
+      app.close();
+      db.close();
+    });
+    const origin = "http://127.0.0.1:" + app.address().port;
+    await withDeskBrowser(
+      t,
+      { origin },
+      async ({ evaluate, command, until, has, screen, visit, errors }) => {
+        const click = (q) =>
+          evaluate("document.querySelector(" + JSON.stringify(q) + ").click()");
+        const input = async (q, text) => {
+          await evaluate(
+            "document.querySelector(" + JSON.stringify(q) + ").select()",
+          );
+          await command("Input.insertText", { text });
+        };
+        const count = () =>
+          evaluate("document.querySelectorAll('.cost-factory').length");
+        await visit("/");
+        await has("输入业务款号");
+        await input("input[type=search]", "D");
+        await input(".cost-fx input", "7");
+        await click(".cost-tools form button");
+        await has("双口径核算");
+        assert.equal(await count(), 3);
+        await has("10.1823");
+        await has("9.1851");
+        await has("全部生效");
+        await click(".cost-master button");
+        await until("!document.querySelector('.cost-factory')", "collapse");
+        await click(".cost-master button");
+        await has("D-A");
+        await click(".cost-switch button:nth-child(2)");
+        await has("305.47");
+        await click(".cost-switch button:first-child");
+        for (const width of [1440, 1280, 390]) {
+          await command("Emulation.setDeviceMetricsOverride", {
+            width,
+            height: 900,
+            deviceScaleFactor: 1,
+            mobile: width === 390,
+          });
+          await screen("cost-dual-" + width);
+        }
+        await click('.cost-factory th button[aria-label="查看 D-3"]');
+        await has("无实出");
+        await click(".qc-drawer > header button");
+        await click('.cost-factory th button[aria-label="查看 D-A"]');
+        await has("综合成本暂计");
+        for (const [tab, word] of [
+          ["单耗", "海外采购提醒"],
+          ["工价", "外协加工明细表"],
+          ["运费", "出运明细费用分配"],
+          ["自购面料", "含多余仓数量"],
+          ["客供辅料", "出库单号"],
+          ["成衣出运", "成衣出运登记明细表"],
+        ]) {
+          await evaluate(
+            "[...document.querySelectorAll('.cost-tabs button')].find(b=>b.innerText.startsWith(" +
+              JSON.stringify(tab) +
+              ")).click()",
+          );
+          await has(word);
+        }
+        assert.equal(
+          await evaluate("!!document.querySelector('.cost-review')"),
+          false,
+        );
+        await click(".qc-drawer > header button");
+        await input(".cost-fx input", "0");
+        await has("请填写大于");
+        await has("待填汇率");
+        assert.ok(
+          await evaluate("document.querySelector('.cost-fx button').disabled"),
+        );
+        await input(".cost-fx input", "8");
+        await has("11.1490");
+        assert.ok(
+          await evaluate(
+            "document.querySelector('.cost-bar nav button:last-child').disabled",
+          ),
+        );
+        await click(".cost-fx button");
+        await until(
+          "!document.querySelector('.cost-bar nav button:last-child').disabled",
+          "save FX",
+        );
+        assert.equal(reads, 1);
+        assert.equal(db.list().length, 2);
+        await visit("/");
+        await has("11.1490");
+        await click(".cost-bar nav button");
+        await has("核算历史");
+        await click(".cost-record:last-child");
+        await has("10.1823");
+        assert.ok(
+          await evaluate("document.querySelector('.cost-fx input').disabled"),
+        );
         assert.deepEqual(errors, []);
       },
     );

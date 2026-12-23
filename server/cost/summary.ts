@@ -118,8 +118,14 @@ export function costing(
     own === null || labor === null ? null : own + (fees ?? BigInt(0)) + labor;
   const reference = total === null ? null : plus(total, customer);
   const display = (pieces: number) => {
-    const val = (v: bigint | null) =>
-      v === null ? null : rounded(v, BigInt(pieces) * scale) / MICRO;
+    const divisor = BigInt(pieces) * scale;
+    const val = (v: bigint | null) => {
+      if (v === null) return null;
+      // Convert the rounded decimal once. Even a valid FX preview can make
+      // the intermediate number of millionths exceed MAX_SAFE_INTEGER.
+      const micros = (v + divisor / BigInt(2)) / divisor;
+      return Number(micros.toString() + "e-6");
+    };
     return {
       fabric: val(fabric),
       trim: val(trim),

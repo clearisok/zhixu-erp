@@ -1,4 +1,13 @@
-import { useState } from "react";
+import {
+  compareCosts,
+  demandUsage,
+  eligible,
+  basisLabel,
+  validRate,
+  type Costing,
+} from "../../server/cost/summary";
+import { MICRO } from "../../server/cost/detail";
+import { useState, type ReactNode } from "react";
 import { Drawer } from "../../components/foundation/drawer";
 import { StatusTag } from "../../components/foundation/status-tag";
 import {
@@ -39,7 +48,7 @@ export function amount(
   return n === null ? "待核" : money(unit ? perPiece(n, s.quantity) : n);
 }
 const tabs = [...categories, "成衣出运", "待核"] as const;
-export type Panel = (typeof tabs)[number];
+export type Panel = (typeof tabs)[number] | (typeof extraTabs)[number];
 export type MakeDecision = (
   contractId: string,
   confirmed: boolean,
@@ -102,7 +111,7 @@ function Shipment({
           {d.reason}
         </p>
       )}
-      {short(c) && (
+      {!c.detail && short(c) && (
         <form
           className="cost-review"
           onSubmit={(e) => {
@@ -156,7 +165,9 @@ function Purchases({ c, category }: { c: Contract; category: Category }) {
           {items.length
             ? amount(s, category, false) +
               " 元 · " +
-              amount(s, category, true) +
+              (c.detail
+                ? fixed((s.amounts[category] || 0) / 100 / c.ordered)
+                : amount(s, category, true)) +
               " 元/件"
             : "暂无已知金额"}
         </span>
@@ -223,7 +234,279 @@ function Purchases({ c, category }: { c: Contract; category: Category }) {
   );
 }
 
+const extraTabs = ["成本构成", "单耗", "工价", "运费"] as const;
+const fixed = (n: number | null, digits = 4) =>
+  n === null
+    ? "待核"
+    : n.toLocaleString("zh-CN", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+function Grid({ heads, rows }: { heads: string[]; rows: ReactNode[][] }) {
+  return (
+    <div className="cost-scroll cost-drill" tabIndex={0}>
+      <table className="cost-grid">
+        <thead>
+          <tr>
+            {heads.map((h) => (
+              <th key={h} scope="col">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              {r.map((v, j) => (
+                <td key={j}>{v}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+function Breakdown({ c, rate }: { c: Contract; rate: string }) {
+  const { purchase, issue } = compareCosts([c], rate);
+  const parts: [string, keyof Costing["amount"]][] = [
+    ["自购面料", "fabric"],
+    ["自购辅料", "trim"],
+    ["分配运费", "freight"],
+    ["其中有承担部门", "department"],
+    ["工价（美元）", "usd"],
+    ["工价折算", "labor"],
+    ["综合成本暂计", "total"],
+    ["客供辅料", "customer"],
+    ["含客供参考", "reference"],
+  ];
+  const pair = (a: Costing | null, k: keyof Costing["amount"]) => {
+    if (!a) return ["—", "—"];
+    if (a.amount[k] === null) {
+      const missing =
+        k === "freight" || k === "department"
+          ? "待补"
+          : !validRate(rate) && ["labor", "total", "reference"].includes(k)
+            ? "待填汇率"
+            : "待核";
+      return [missing, missing];
+    }
+    return [
+      fixed(a.amount[k], ["freight", "department"].includes(k) ? 4 : 2),
+      fixed(a.unit[k], k === "usd" ? 6 : 4),
+    ];
+  };
+  return (
+    <>
+      <div className="cost-line">
+        <b>综合成本（人民币）</b>
+        <span>
+          汇率 {validRate(rate) ? rate + " 元/美元" : "待填"} · {basisLabel(c)}
+        </span>
+      </div>
+      <Grid
+        heads={["项目", "采购金额", "采购 / 件", "出库金额", "出库 / 件"]}
+        rows={parts.map(([name, k]) => [
+          name,
+          ...pair(purchase, k),
+          ...pair(issue, k),
+        ])}
+      />
+      <p className="cost-note">
+        工价以各口径件数乘美元单价。部门承担已包含在运费中。客供辅料单列。
+      </p>
+    </>
+  );
+}
+function Extra({
+  tab,
+  c,
+  rate,
+}: {
+  tab: (typeof extraTabs)[number];
+  c: Contract;
+  rate: string;
+}) {
+  const d = c.detail!;
+  if (tab === "成本构成") return <Breakdown c={c} rate={rate} />;
+  if (tab === "运费") {
+    const p = compareCosts([c], rate).purchase;
+    return (
+      <>
+        <div className="cost-line">
+          <b>出运明细费用分配 · {d.fees.length} 行</b>
+          <span>
+            {p.amount.freight === null
+              ? "运费待补"
+              : "已填 " +
+                fixed(p.amount.freight) +
+                " 元 · 其中有承担部门 " +
+                fixed(p.amount.department) +
+                " 元"}
+          </span>
+        </div>
+        {d.fees.length > 0 && (
+          <Grid
+            heads={[
+              "出运单号",
+              "费用单号",
+              "分配行号",
+              "物料",
+              "有承担部门",
+              "分配金额（元）",
+            ]}
+            rows={d.fees.map((x) => [
+              x.shipment || "—",
+              x.number || "缺单",
+              x.ref,
+              x.kind,
+              x.department ? "是" : "—",
+              x.micros === null ? "待补" : fixed(x.micros / MICRO, 6),
+            ])}
+          />
+        )}
+        <p className="cost-note">
+          原表未标币种，暂按人民币核算。采用全部已填金额，缺单零值或空白金额未估填。
+        </p>
+      </>
+    );
+  }
+  if (tab === "工价")
+    return (
+      <>
+        <div className="cost-line">
+          <b>外协加工明细表</b>
+          <span>
+            每件{" "}
+            {d.usdMicros === null
+              ? "待核"
+              : fixed(d.usdMicros / MICRO, 4) + " 美元"}
+          </span>
+        </div>
+        {d.work.length > 0 && (
+          <Grid
+            heads={[
+              "外协合同",
+              "原工厂款号",
+              "颜色",
+              "加工件数",
+              "美元 / 件",
+              "外协状态",
+            ]}
+            rows={d.work.map((w) => [
+              w.number,
+              w.sourceFactory,
+              w.color || "—",
+              format(w.quantity),
+              w.price,
+              w.status,
+            ])}
+          />
+        )}
+        <p className="cost-note">
+          同一销售合同取一致的生效工价，按订单或实出件数计算，重复加工数量未累加。应付结算另核。
+        </p>
+        {c.exceptions
+          .filter((x) => x.label.startsWith("外协") || x.label.includes("工价"))
+          .map((x, i) => (
+            <p className="cost-caution" key={i}>
+              {x.detail}
+            </p>
+          ))}
+      </>
+    );
+  const consumption = (x: Costing["usage"]) =>
+    x ? fixed(x.perPiece, 6) + " " + x.unit : "—";
+  return (
+    <>
+      <div className="cost-line">
+        <b>按物料计算单耗</b>
+        <span>
+          海外采购提醒 {d.demands.filter((r) => r.reminder).length} 条
+        </span>
+      </div>
+      <Grid
+        heads={[
+          "物料 / 颜色",
+          "供料",
+          "BOM 单耗",
+          "BOM 总耗",
+          "BOM 单位",
+          "采购 / 件",
+          "出库 / 件",
+        ]}
+        rows={d.demands.map((x) => {
+          const a = demandUsage(c, x);
+          return [
+            <span key="name">
+              {x.name}
+              <small>{x.color}</small>
+            </span>,
+            <span key="type">
+              {x.kind}
+              {x.reminder && (
+                <small className="cost-caution">海外采购提醒</small>
+              )}
+            </span>,
+            x.bom || "—",
+            x.gross || "—",
+            x.unit || "待核",
+            consumption(a.purchase),
+            consumption(a.issue),
+          ];
+        })}
+      />
+    </>
+  );
+}
+function Outbound({ c, category }: { c: Contract; category: Category }) {
+  const lines = c.detail!.issues.filter((x) => x.category === category);
+  const sum = lines.reduce((n, x) => n + x.cents, 0);
+  return (
+    <>
+      <div className="cost-line">
+        <b>{lines.length} 条出库明细（含多余仓）</b>
+        <span>
+          {lines.length ? money(sum) + " 元" : "暂无记录"}
+          {eligible(c) && lines.length
+            ? " · " + fixed(sum / 100 / c.shipped) + " 元/件"
+            : !eligible(c)
+              ? " · 暂不核算出库成本"
+              : ""}
+        </span>
+      </div>
+      {lines.length > 0 && (
+        <Grid
+          heads={[
+            "出库单号",
+            "领料",
+            "物料 / 颜色",
+            "含多余仓数量",
+            "其中多余仓",
+            "单位",
+            "金额（元）",
+          ]}
+          rows={lines.map((x) => [
+            x.number,
+            x.domestic ? "国内" : "出运",
+            <span key="name">
+              {x.name}
+              <small>{x.color}</small>
+            </span>,
+            x.quantity,
+            x.surplus,
+            x.unit,
+            money(x.cents),
+          ])}
+        />
+      )}
+    </>
+  );
+}
+
 export function Details({
+  rate,
   contracts,
   initial,
   onClose,
@@ -231,6 +514,7 @@ export function Details({
   busy,
   error,
 }: {
+  rate: string;
   contracts: Contract[];
   initial: Panel;
   onClose: () => void;
@@ -240,7 +524,16 @@ export function Details({
 }) {
   const [tab, setTab] = useState<Panel>(initial);
   const s = summarize(contracts);
+  const dual = !!contracts[0].detail;
+  const result = dual ? compareCosts(contracts, rate) : null;
   function count(t: Panel) {
+    if (t === "成本构成") return "";
+    if (t === "单耗")
+      return contracts.reduce((n, c) => n + c.detail!.demands.length, 0);
+    if (t === "工价")
+      return contracts.reduce((n, c) => n + c.detail!.work.length, 0);
+    if (t === "运费")
+      return contracts.reduce((n, c) => n + c.detail!.fees.length, 0);
     return contracts.reduce(
       (n, c) =>
         n +
@@ -261,15 +554,40 @@ export function Details({
       onClose={onClose}
     >
       <div className="cost-detail-totals">
-        {columns.map((m) => (
-          <div key={m}>
-            <span>{m} (元)</span>
-            <strong>{amount(s, m, false)}</strong>
-          </div>
-        ))}
+        {result ? (
+          <>
+            <div>
+              <span>采购成本 (元/件)</span>
+              <strong>{fixed(result.purchase.unit.total)}</strong>
+            </div>
+            <div>
+              <span>出库成本 (元/件)</span>
+              <strong>
+                {result.issue ? fixed(result.issue.unit.total) : "—"}
+              </strong>
+            </div>
+            <div>
+              <span>采购客供 (元/件)</span>
+              <strong>{fixed(result.purchase.unit.customer)}</strong>
+            </div>
+            <div>
+              <span>出库客供 (元/件)</span>
+              <strong>
+                {result.issue ? fixed(result.issue.unit.customer) : "—"}
+              </strong>
+            </div>
+          </>
+        ) : (
+          columns.map((m) => (
+            <div key={m}>
+              <span>{m} (元)</span>
+              <strong>{amount(s, m, false)}</strong>
+            </div>
+          ))
+        )}
       </div>
       <div className="cost-tabs" role="group" aria-label="明细分类">
-        {tabs.map((t) => (
+        {(dual ? [...extraTabs, ...tabs] : [...tabs]).map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t} <span>{count(t)}</span>
           </button>
@@ -290,10 +608,20 @@ export function Details({
             <span>订单 {format(c.ordered)} 件</span>
             <span>实出 {format(c.shipped)} 件</span>
             <b>
-              核算 {format(basis(c).quantity)} 件 · {basis(c).label}
+              {dual
+                ? basisLabel(c)
+                : "核算 " +
+                  format(basis(c).quantity) +
+                  " 件 · " +
+                  basis(c).label}
             </b>
           </header>
-          {tab === "成衣出运" ? (
+          {tab === "成本构成" ||
+          tab === "单耗" ||
+          tab === "运费" ||
+          tab === "工价" ? (
+            <Extra tab={tab} c={c} rate={rate} />
+          ) : tab === "成衣出运" ? (
             <Shipment c={c} decide={decide} busy={busy} />
           ) : tab === "待核" ? (
             <>
@@ -317,7 +645,10 @@ export function Details({
               )}
             </>
           ) : (
-            <Purchases c={c} category={tab} />
+            <>
+              {dual && <Outbound c={c} category={tab} />}
+              <Purchases c={c} category={tab} />
+            </>
           )}
         </section>
       ))}

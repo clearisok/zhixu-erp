@@ -1,3 +1,5 @@
+import { exportReport } from "../tools/cost/export.ts";
+import ExcelJS from "exceljs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dualFixture } from "./fixtures/cost-dual.mjs";
@@ -29,6 +31,12 @@ test("cost • independent weighted scopes, clear on effective status even for s
   assert.equal(issue.amount.freight, 2.469146);
   assert.equal(issue.amount.department, 2.469134);
   assert.equal(issue.amount.usd, 27.7);
+  const bulk = structuredClone(c[0]);
+  bulk.ordered = 100000;
+  assert.equal(
+    compareCosts([bulk], "999999").purchase.amount.labor,
+    109999890000,
+  );
   assert.equal(issue.amount.labor, 193.9);
   assert.equal(issue.amount.total, 266.369146);
   assert.equal(issue.amount.reference, 273.369146);
@@ -113,5 +121,40 @@ test("cost • rate edit preserves evidence and historical contract basis, rejec
   e.freight.push(e.freight[0]);
   assert.throws(() => db.sync(e, "D"));
   assert.equal(db.list().length, 4);
+  db.close();
+});
+
+test("cost • exported dual basis retains the selected FX, drill-down sources and customer split", async () => {
+  const db = new Ledger(":memory:");
+  const source = db.sync(dualFixture(), "D", "7");
+  const revised = db.changeRate(source.id, "8");
+  for (const r of [source, revised]) {
+    const w = new ExcelJS.Workbook();
+    await w.xlsx.load(await exportReport(db.get(r.id)));
+    const s = w.getWorksheet("双口径核算");
+    assert.equal(s.getCell("M4").value, Number(r.exchangeRate));
+    assert.equal(s.getCell("F4").value, r === source ? 305.469146 : 334.469146);
+    assert.equal(s.getCell("O4").value, 10);
+    assert.equal(s.getCell("D5").value, 29);
+    assert.equal(s.getCell("J5").value, 2.469134);
+    assert.equal(s.getCell("L5").value, 27.7);
+    assert.equal(w.getWorksheet("出库明细").rowCount, 12);
+    assert.equal(w.getWorksheet("工价明细").rowCount, 8);
+    assert.equal(w.getWorksheet("运费分配").rowCount, 11);
+    assert.equal(
+      w.getWorksheet("单耗明细").getCell("P7").value,
+      "海外采购提醒",
+    );
+    const lookup = new Map(
+      w
+        .getWorksheet("核算依据")
+        .getSheetValues()
+        .slice(4)
+        .map((v) => [v[2], v.slice(6, 8)]),
+    );
+    assert.deepEqual(lookup.get("B1"), [10, 8]);
+    assert.deepEqual(lookup.get("B3"), [6, "不适用"]);
+    assert.deepEqual(lookup.get("B4"), [4, "不适用"]);
+  }
   db.close();
 });

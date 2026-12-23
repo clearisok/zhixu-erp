@@ -1,3 +1,5 @@
+import { DualCompare } from "./dual";
+import { validRate } from "../../server/cost/summary";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import {
@@ -212,6 +214,7 @@ function Compare({
 }
 
 function App() {
+  const [rate, setRate] = useState("");
   const [style, setStyle] = useState("");
   const [report, setReport] = useState<Report>();
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -230,6 +233,7 @@ function App() {
     const r = result.report;
     if (!r) return;
     setStyle(r.style);
+    setRate(r.exchangeRate || "");
     setReport(r);
     setError("");
     setList(false);
@@ -245,7 +249,15 @@ function App() {
     );
     setView(
       factory
-        ? { cs: factory, panel: contractId ? "成衣出运" : "自购面料" }
+        ? {
+            cs: factory,
+            panel:
+              r.version === 2
+                ? "成本构成"
+                : contractId
+                  ? "成衣出运"
+                  : "自购面料",
+          }
         : undefined,
     );
   }
@@ -343,6 +355,17 @@ function App() {
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     });
   const blocked = busy || syncing;
+  const dual = report?.version === 2;
+  const dirty = dual && rate !== (report.exchangeRate || "");
+  const badRate = rate !== "" && !validRate(rate);
+  const saveRate = () =>
+    void run(async () =>
+      display(await request("/rate", { id: report?.id, exchangeRate: rate })),
+    );
+  const open = (cs: Contract[], panel: Panel) => {
+    setError("");
+    setView({ cs, panel });
+  };
   return (
     <div className="ops-shell cost-app" data-next-desk="yes">
       <header className="cost-bar">
@@ -367,7 +390,7 @@ function App() {
           </button>
           <button
             className="qc-button qc-button-secondary"
-            disabled={blocked || !report}
+            disabled={blocked || !report || dirty}
             onClick={download}
           >
             <Download />
@@ -382,7 +405,10 @@ function App() {
               e.preventDefault();
               void run(async () => {
                 setProgress({ done: 0, total: 0 });
-                display(await request("/sync", { style }), normalize(style));
+                display(
+                  await request("/sync", { style, exchangeRate: rate }),
+                  normalize(style),
+                );
               });
             }}
           >
@@ -401,11 +427,40 @@ function App() {
             </label>
             <button
               className="qc-button qc-button-primary"
-              disabled={blocked || !style.trim()}
+              disabled={blocked || !style.trim() || badRate}
             >
               <RefreshCw />
               {syncing ? "同步中" : "同步核算"}
             </button>
+          </form>
+          <form
+            className="cost-fx"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (dirty && latest && validRate(rate)) saveRate();
+            }}
+          >
+            <label>
+              汇率 (元/美元)
+              <input
+                aria-label="汇率 (元/美元)"
+                inputMode="decimal"
+                value={rate}
+                disabled={blocked || !!(dual && !latest)}
+                aria-invalid={badRate}
+                placeholder="手动输入"
+                onChange={(e) => setRate(e.target.value.trim())}
+              />
+            </label>
+            {dual && latest && (
+              <button
+                type="submit"
+                className="qc-button qc-button-secondary"
+                disabled={blocked || !dirty || !validRate(rate)}
+              >
+                保存汇率
+              </button>
+            )}
           </form>
           {report && (
             <span>
@@ -414,12 +469,27 @@ function App() {
             </span>
           )}
         </div>
+        {badRate ? (
+          <p role="alert" className="cost-error">
+            请填写大于 0 的汇率，整数和小数各最多六位。
+          </p>
+        ) : dual && latest && (!rate || dirty) ? (
+          <p className="cost-note" role="status">
+            {!rate
+              ? "请填写汇率以计算综合成本。"
+              : "汇率试算中，保存汇率后可导出新结果。"}
+          </p>
+        ) : report && !dual ? (
+          <p className="cost-note">
+            旧版采购记录 · 同步核算后生成双口径记录，保留原版本。
+          </p>
+        ) : null}
         {progress && (
           <p role="status" className="cost-note">
             {!progress.total
               ? "正在读取订单目录"
               : progress.done === progress.total
-                ? "正在核对采购明细与合同目录"
+                ? "正在核对采购、出库、工价、运费和合同目录"
                 : "正在核对合同 " + progress.done + " / " + progress.total}
             {report && "，下方为上次结果"}
           </p>
@@ -431,14 +501,16 @@ function App() {
           </p>
         )}
         {report ? (
-          <Compare
-            key={report.id}
-            report={report}
-            open={(cs, panel) => {
-              setError("");
-              setView({ cs, panel });
-            }}
-          />
+          dual ? (
+            <DualCompare
+              key={report.syncedAt}
+              report={report}
+              rate={rate}
+              open={open}
+            />
+          ) : (
+            <Compare key={report.id} report={report} open={open} />
+          )
         ) : (
           !blocked &&
           !error && (
@@ -481,6 +553,7 @@ function App() {
         <Details
           key={report?.id}
           contracts={view.cs}
+          rate={rate}
           initial={view.panel}
           error={error}
           busy={blocked}
@@ -488,7 +561,7 @@ function App() {
             setView(undefined);
             setError("");
           }}
-          decide={latest && !syncing ? decide : undefined}
+          decide={!dual && latest && !syncing ? decide : undefined}
         />
       )}
     </div>

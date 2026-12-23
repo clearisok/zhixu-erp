@@ -592,3 +592,180 @@ body,
     display: none;
   }
 }
+
+.cost-tools form.cost-fx {
+  margin-right: auto;
+}
+.cost-tools .cost-fx label {
+  width: 222px;
+  font-size: 13px;
+}
+.cost-fx input {
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cost-fx input[aria-invalid="true"] {
+  color: #936137;
+}
+.cost-dual .cost-compare :is(th, td) {
+  white-space: nowrap;
+  padding-inline: clamp(8px, 0.8vw, 14px);
+}
+.cost-dual .cost-compare thead th {
+  height: 52px;
+}
+.cost-dual .cost-compare .cost-master :is(th, td) {
+  top: 52px;
+  height: 64px;
+  font-size: 13px;
+}
+.cost-dual .cost-compare .cost-master .cost-focus {
+  font-size: 15px;
+}
+.cost-dual .cost-compare th:first-child {
+  padding-left: 16px;
+}
+.cost-dual .cost-compare th button {
+  text-align: left;
+  justify-content: space-between;
+  width: 100%;
+  line-height: 1.55;
+}
+.cost-dual .cost-compare th button small,
+.cost-dual thead th small,
+.cost-drill td small {
+  display: block;
+  font-size: 11px;
+  margin: 0;
+  font-weight: 400;
+}
+.cost-dual th button span {
+  min-width: 0;
+  max-width: 210px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cost-dual .cost-scroll-main {
+  scroll-padding-top: 120px;
+}
+.cost-dual .cost-grid td button {
+  font-variant-numeric: tabular-nums;
+}
+.cost-pair {
+  display: grid;
+  grid-auto-rows: 22px;
+  align-items: center;
+  justify-items: end;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cost-dual .cost-grid .cost-factory :is(th, td) {
+  height: 60px;
+}
+.cost-dual .cost-grid .cost-subtotal :is(th, td) {
+  background: #f7f9fc;
+  height: 38px;
+}
+.cost-dual .cost-grid .cost-subtotal th {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.cost-dual .cost-grid tr td:nth-child(2) {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cost-dual .cost-grid tr td:nth-child(2) .cost-pair span:nth-child(2) {
+  color: var(--forest);
+}
+.cost-dual .cost-grid .cost-focus {
+  font-weight: 650;
+  color: var(--forest-dark);
+}
+.cost-dual .cost-grid .cost-focus button {
+  font-weight: inherit;
+}
+.cost-dual .cost-grid tr :is(td, th):nth-child(11) {
+  border-left: 1px solid var(--line);
+}
+.cost-drill {
+  max-height: 52vh;
+}
+.cost-drill :is(td, th) {
+  white-space: nowrap;
+}
+.cost-drill td:first-child {
+  max-width: 255px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cost-drill td small {
+  margin-top: 3px;
+}
+.cost-drawer .cost-tabs {
+  gap: 18px;
+}
+@media (max-width: 700px) {
+  .cost-tools .cost-fx label {
+    width: auto;
+  }
+  .cost-dual .cost-compare th:first-child {
+    padding-left: 10px;
+  }
+  .cost-dual .cost-compare th button span {
+    max-width: 111px;
+  }
+  .cost-dual .cost-grid :is(td, th) {
+    padding-inline: 6px;
+  }
+  .cost-dual .cost-compare .cost-master .cost-focus {
+    font-size: 14px;
+  }
+  .cost-dual .cost-compare .cost-master :is(td, th) {
+    font-size: 12px;
+  }
+  .cost-dual .cost-grid .cost-subtotal th {
+    white-space: normal;
+    font-size: 11px;
+  }
+  .cost-dual .cost-grid td button {
+    min-height: 48px;
+  }
+  .cost-drawer .cost-tabs {
+    gap: 14px;
+  }
+}
+
+.cost-dual .cost-master th button {
+  justify-content: flex-start;
+}
+
+.cost-dual .cost-compare th button > span {
+  min-width: 92px;
+}
+.cost-dual .cost-factory th button > span {
+  min-width: 88px;
+}
+@media (max-width: 700px) {
+  .cost-dual .cost-compare th:first-child {
+    min-width: 132px;
+  }
+  .cost-dual .cost-compare .cost-factory th button small {
+    display: none;
+  }
+  .cost-dual .cost-compare th button {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .cost-dual .cost-compare th button > span {
+    min-width: 94px;
+    max-width: 104px;
+  }
+  .cost-dual .cost-master th button > span small {
+    font-size: 10px;
+  }
+  .cost-dual .cost-grid .cost-subtotal th {
+    white-space: nowrap;
+  }
+}
