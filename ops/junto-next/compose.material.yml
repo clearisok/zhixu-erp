@@ -14,6 +14,22 @@ services:
       WEAVEOPS_NEXT_MATERIAL_SYNC: "1"
     restart: unless-stopped
     init: true
+    # Override the web image's HTTP check. This service has no listener.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          const fs = require("node:fs");
+          const root = "/material-feed/";
+          const index = JSON.parse(fs.readFileSync(root+"current.json")).manifest.index;
+          const age = Date.now()-Date.parse(index.checkedAt);
+          if(fs.existsSync(root+"paused") || !(age >= 0 && age < 3600000)) process.exit(1);
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 2
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
