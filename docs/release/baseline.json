@@ -6902,6 +6902,24 @@
       "sha256": "012f2f8a7370157a033c46ae07395b6ef4a672de7551def575ad361cfcae3c28",
       "supersedes": "next-personal-quote-decisions-20261223",
       "changeReason": "D221-P adds self-managed personal accounts on Next. Retain D218 filing rules and the isolated material collector."
+    },
+    {
+      "id": "next-demand-u2-sources-20261223",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_IT_MATERIAL_SOURCE.md",
+      "recordedAtSha": "06b2440b55b5b4861cd3d404e3495d35f5b1408e",
+      "sha256": "d17ed80e63e22bae69ee50a9a7c557feab8b17ad977f118d0219b1993690ecd9",
+      "supersedes": "staging-handoff-source-1-20261107",
+      "changeReason": "U2 documents the approved requisition reports and line identity checks for Next, preserving the existing ledger and comparison rules."
+    },
+    {
+      "id": "next-demand-u2-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "06b2440b55b5b4861cd3d404e3495d35f5b1408e",
+      "sha256": "363aa94e243158aa08871209ff63b4e1ff610eacf9eb43f5dc29ab5b4e635559",
+      "supersedes": "next-personal-accounts-after-220-decisions-20261223",
+      "changeReason": "Record D214-U2 for verified demand units and factory review in Next. Keep D221-P personal credentials, D216 contract eligibility and D217 purchase tracking separate."
     }
   ],
   "pages": [
