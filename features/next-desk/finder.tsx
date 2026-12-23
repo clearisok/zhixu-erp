@@ -294,7 +294,7 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
           {live.error} <button onClick={live.retry}>重试</button>
         </p>
       ) : gps.pending ? (
-        <p role="status">查询 Cargo-GPS…</p>
+        <p role="status">查询物料和出运…</p>
       ) : gps.error ? (
         <p role="alert">
           {gps.error} <button onClick={gps.retry}>重试</button>

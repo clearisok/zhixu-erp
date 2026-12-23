@@ -41,7 +41,7 @@ function bad(): never {
   throw new HttpError(400, "invalid_gps_request", "查询条件无效");
 }
 function missing(): never {
-  throw new HttpError(404, "gps_not_found", "没有匹配的 Cargo-GPS 记录");
+  throw new HttpError(404, "gps_not_found", "没有匹配的来源记录");
 }
 function checkQuery(p: URLSearchParams, allowed: string[]) {
   if (
@@ -80,7 +80,7 @@ export async function routeGps(
     throw new HttpError(
       405,
       "gps_read_only",
-      material ? "艾诺科物料只读" : "Cargo-GPS 来源记录仅供核对",
+      material ? "艾诺科物料只读" : "来源记录仅供核对",
     );
   const access = ["order.view", "style_progress.read"] as const;
   for (const k of access) requirePermission(actor.permissions, k);
@@ -164,7 +164,7 @@ export async function routeGps(
     ]);
     const range = p.get("range");
     if (range !== null && range !== "all") bad();
-    const restricted = id === null && range !== "all";
+    const restricted = !s.direct && id === null && range !== "all";
     const contracts =
       restricted && edition.materialSync
         ? await edition

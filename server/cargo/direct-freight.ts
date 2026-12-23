@@ -1,0 +1,335 @@
+import { createHash } from "node:crypto";
+import { validDateOnly } from "../ainuoke-source/sync-schedule.js";
+import {
+  validateDataset,
+  type Freight,
+  type Dataset,
+} from "../local-edition/direct-sync.js";
+import type { GpsSnapshot, GpsItem, GpsBatch, GpsTrack } from "./gps-source.js";
+import { batchPhase } from "./gps-view.js";
+
+const cutoff = "2026-12-17";
+const days = new Map([
+  ["Sea", 18],
+  ["Land", 10],
+  ["Land quickly", 8],
+  ["Express", 4],
+]);
+type Row = Record<string, unknown>;
+const str = (v: unknown) => (v == null ? "" : String(v).trim());
+const id = (...parts: unknown[]) =>
+  createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
+const distinct = (items: string[]) =>
+  [...new Set(items.filter(Boolean))].sort();
+const last = (items: string[]) => distinct(items).at(-1) ?? null;
+function date(v: unknown) {
+  const d = str(v).slice(0, 10);
+  return validDateOnly(d) ? d : null;
+}
+function estimate(day: string | null, mode: string) {
+  const n = days.get(mode);
+  return day && n
+    ? new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
+    : null;
+}
+function rows(d: Dataset, report: string, required: string) {
+  validateDataset(d, report);
+  if (required.split(" ").some((k) => !d.fields.includes(k)))
+    throw Error("direct_fields");
+  return d.rows.map(
+    (values) =>
+      Object.fromEntries(d.fields.map((k, i) => [k, values[i]])) as Row,
+  );
+}
+export const invoiceNumber = (value: string) =>
+  value
+    .trim()
+    .replace(/-[AB]$/u, "")
+    .trim();
+function byId(entries: Row[], key: string) {
+  const map = new Map<string, Row[]>();
+  for (const r of entries) {
+    if (r[key] == null) continue;
+    const k = str(r[key]);
+    if (!/^[1-9][0-9]*$/.test(k)) throw Error("direct_bad_id");
+    const g = map.get(k) ?? [];
+    g.push(r);
+    map.set(k, g);
+  }
+  return map;
+}
+function quantity(v: unknown) {
+  return typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e12
+    ? v
+    : null;
+}
+// A report line joins several ledgers. Sum each ledger by its own source id.
+function sum(entries: Row[], key: string, value: string) {
+  let total = 0;
+  for (const group of byId(entries, key).values()) {
+    const n = quantity(group[0][value]);
+    if (n === null || group.some((r) => r[value] !== n)) return null;
+    total += n;
+  }
+  return Number(total.toFixed(8));
+}
+function match(r: Row) {
+  return JSON.stringify([str(r.ckdh), str(r.cydh), str(r.lx)]);
+}
+function item(
+  entries: Row[],
+  track: GpsTrack,
+  invoices: Map<string, Set<string>>,
+  groups: Map<string, GpsBatch[]>,
+  owners: Map<string, string>,
+) {
+  const r = entries[0],
+    key = id("demand", track.sourceId, r.lx, r.id);
+  const units = distinct(entries.map((v) => str(v.QtyUnit)));
+  const batches: GpsBatch[] = [];
+  const purchase = sum(entries, "cgmxid", "cgnum"),
+    inbound = sum(entries, "rkmxid", "rknum"),
+    outbound = sum(entries, "ckmxid", "OutStoreNum");
+  let review = [purchase, inbound, outbound].some((v) => v === null || v < 0);
+  if (
+    entries.some(
+      (v) =>
+        v.TotalNum !== r.TotalNum ||
+        v.CnName !== r.CnName ||
+        v.CnColor !== r.CnColor,
+    )
+  )
+    throw Error("direct_demand_identity");
+  for (const [line, parts] of byId(entries, "cymxid")) {
+    const first = parts[0],
+      qty = quantity(first.CYNum);
+    const lineId = id("shipment", r.lx, line);
+    if (
+      qty === null ||
+      qty < 0 ||
+      owners.has(lineId) ||
+      parts.some(
+        (p) =>
+          p.CYNum !== qty ||
+          match(p) !== match(first) ||
+          p.TransType !== first.TransType ||
+          date(p.ckrq) !== date(first.ckrq),
+      )
+    )
+      throw Error("direct_shipment_identity");
+    owners.set(lineId, key);
+    const allocated = sum(parts, "ckmxid", "OutStoreNum");
+    if (allocated === null || Math.abs(allocated - qty) > 0.000001)
+      review = true;
+    const originals = distinct([...(invoices.get(match(first)) ?? [])]);
+    const bases = distinct(originals.map(invoiceNumber));
+    const invoice = bases.length === 1 ? bases[0] : "";
+    const issue = str(first.ckdh),
+      dispatch = str(first.cydh);
+    const day = date(first.ckrq),
+      mode = str(first.TransType);
+    // Unassigned rows have no invoice identity. Keep each document pair
+    // separate from real invoices and never fan out the shipped quantity.
+    const group = invoice
+      ? id("invoice", invoice)
+      : id("unresolved", issue, dispatch, r.lx, bases);
+    const b: GpsBatch = {
+      id: lineId,
+      group,
+      day,
+      mode,
+      issueDay: day,
+      issueMode: mode,
+      invoice,
+      originals,
+      issue,
+      dispatch,
+      shipDay: date(first.cyrq),
+      qty,
+      eta: estimate(day, mode),
+      priorEta: null,
+      arrived: null,
+      undated: false,
+      review: !invoice,
+      ...(!invoice
+        ? {
+            unresolved: bases.length
+              ? ("ambiguous" as const)
+              : ("missing" as const),
+          }
+        : {}),
+    };
+    const all = groups.get(group) ?? [];
+    all.push(b);
+    groups.set(group, all);
+    batches.push(b);
+  }
+  const demand = quantity(r.TotalNum);
+  const result: GpsItem = {
+    id: key,
+    name: str(r.CnName),
+    kind: str(r.lx),
+    color: str(r.CnColor),
+    spec: str(r.CnComposition) || str(r.ProductSpec) || str(r.GoodsNo),
+    supplier: distinct(entries.map((v) => str(v.SupplierName))).join(" / "),
+    supply: str(r.SupplyType),
+    unit: units.length === 1 ? units[0] : "",
+    need: demand !== null && demand >= 0 ? demand : null,
+    purchase,
+    inbound,
+    extra: null,
+    outbound,
+    shipment: Number(batches.reduce((a, b) => a + b.qty, 0).toFixed(8)),
+    excluded: false,
+    blocked: review,
+    stale: false,
+    unitConflict: units.length > 1,
+    review,
+    accepted: null,
+    mergeMember: false,
+    batches,
+  };
+  return result;
+}
+
+// Only dated observations with an exact invoice and contract/document match
+// can carry forward. A historical undated flag cannot sign for an entire invoice.
+function previousRecords(archive: GpsSnapshot) {
+  const records = new Map<string, string[]>();
+  for (const track of archive.orders)
+    for (const d of track.items)
+      for (const b of d.batches) {
+        if (!b.arrived || b.review) continue;
+        const bases = distinct(b.invoice.split(" / ").map(invoiceNumber));
+        if (bases.length !== 1) continue;
+        const k = id(
+          track.sourceId,
+          track.contract,
+          b.issue,
+          b.dispatch,
+          bases[0],
+        );
+        const values = records.get(k) ?? [];
+        values.push(b.arrived);
+        records.set(k, values);
+      }
+  return records;
+}
+export function projectFreight(f: Freight, archive: GpsSnapshot): GpsSnapshot {
+  if (
+    !Number.isFinite(Date.parse(f.at)) ||
+    !Array.isArray(f.contracts) ||
+    !f.contracts.length
+  )
+    throw Error("direct_empty");
+  const day = new Date(Date.parse(f.at) + 8 * 3600_000)
+    .toISOString()
+    .slice(0, 10);
+  const invoices = new Map<string, Set<string>>();
+  for (const r of rows(
+    f.invoices,
+    "6087119",
+    "ckbillno cybillno invoiceno lx",
+  )) {
+    if (!str(r.ckbillno) || !str(r.cybillno) || !str(r.lx) || !str(r.invoiceno))
+      continue;
+    const k = match({ ckdh: r.ckbillno, cydh: r.cybillno, lx: r.lx });
+    const list = invoices.get(k) ?? new Set<string>();
+    list.add(str(r.invoiceno));
+    invoices.set(k, list);
+  }
+  const tracks = new Map<string, GpsTrack>(),
+    sourceIds = new Set<string>();
+  for (const [sourceId, contract, style] of f.contracts) {
+    if (
+      !contract ||
+      !sourceId ||
+      sourceIds.has(sourceId) ||
+      tracks.has(contract)
+    )
+      throw Error("direct_contract_identity");
+    sourceIds.add(sourceId);
+    tracks.set(contract, {
+      contract,
+      sourceId,
+      track: id("contract", sourceId, contract),
+      style,
+      checkedAt: f.at,
+      failed: false,
+      active: true,
+      items: [],
+      plans: archive.orders
+        .filter((t) => t.sourceId === sourceId && t.contract === contract)
+        .flatMap((t) => t.plans),
+    });
+  }
+  const demands = new Map<string, Row[]>();
+  for (const r of rows(
+    f.materials,
+    "6087051",
+    "ExpContractNo id lx CnName QtyUnit TotalNum cgmxid cgnum rkmxid rknum ckmxid ckdh ckrq OutStoreNum cymxid cydh cyrq CYNum TransType",
+  )) {
+    const contract = str(r.ExpContractNo);
+    if (!tracks.has(contract)) continue;
+    if (!r.id || !str(r.lx)) throw Error("direct_demand_key");
+    const k = id(contract, r.lx, r.id);
+    const lines = demands.get(k) ?? [];
+    lines.push(r);
+    demands.set(k, lines);
+  }
+  if (!demands.size) throw Error("direct_scope_missing");
+  const groups = new Map<string, GpsBatch[]>(),
+    owners = new Map<string, string>(),
+    prior = previousRecords(archive),
+    recorded = new Map<string, string[]>();
+  for (const entries of demands.values()) {
+    const track = tracks.get(str(entries[0].ExpContractNo))!;
+    const d = item(entries, track, invoices, groups, owners);
+    track.items.push(d);
+    for (const b of d.batches) {
+      const evidence = prior.get(
+        id(track.sourceId, track.contract, b.issue, b.dispatch, b.invoice),
+      );
+      if (evidence)
+        recorded.set(b.group, [...(recorded.get(b.group) ?? []), ...evidence]);
+    }
+  }
+  const phaseCounts: Record<string, number> = {};
+  for (const [group, lines] of groups) {
+    const issue = last(lines.map((b) => b.day ?? ""));
+    const modes = distinct(lines.map((b) => b.mode));
+    const eta = lines.every((b) => b.eta)
+      ? last(lines.map((b) => b.eta!))
+      : null;
+    const auto = !!eta && eta < cutoff && eta <= day;
+    const manual = distinct(recorded.get(group) ?? []);
+    const actual =
+      manual.length === 1 && manual[0] <= day && (!issue || manual[0] >= issue)
+        ? manual[0]
+        : null;
+    for (const b of lines) {
+      b.day = issue;
+      b.mode = modes.length === 1 ? modes[0] : "多种运输方式";
+      b.eta = eta;
+      if (!b.invoice) continue;
+      if (auto) {
+        b.arrived = eta;
+        b.arrivalSource = "eta";
+      } else if (actual) {
+        b.arrived = actual;
+        b.arrivalSource = "recorded";
+      } else if (!eta || manual.length) b.review = true;
+    }
+    const phase = batchPhase(lines, archive.start, day);
+    phaseCounts[phase] = (phaseCounts[phase] ?? 0) + 1;
+  }
+  return {
+    direct: true,
+    capturedAt: f.at,
+    day,
+    start: archive.start,
+    rules: archive.rules,
+    orders: [...tracks.values()],
+    phaseCounts,
+  };
+}

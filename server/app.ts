@@ -468,7 +468,7 @@ async function route(
           weaveopsAt: local.weaveopsAt,
           ...(trialOrders ? { trialOrders } : {}),
           ...(live ? { materialSync: true } : {}),
-          ...(actor.permissions.includes("style_progress.read") ? { gpsAt: local.gps.capturedAt } : {}),
+          ...(actor.permissions.includes("style_progress.read") ? { gpsAt: local.gps.capturedAt, ...(local.gps.direct?{direct:true}:{}) } : {}),
         },
       } : journal);
     } else {

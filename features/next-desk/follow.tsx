@@ -282,7 +282,7 @@ export function FollowDesk({
                           {f.order.salesContractNo || f.order.orderNo}
                         </small>
                         {linked && !alerts.some((a) => a.gps) && (
-                          <small className="wg-linked">Cargo-GPS</small>
+                          <small className="wg-linked">{book.edition?.direct?"艾诺科":"Cargo-GPS"}</small>
                         )}
                         {!alerts.length && (
                           <em
@@ -470,7 +470,7 @@ function Case({
   const active = !!gps && (source ? source === "gps" : !gps.data || !!linked);
   const summary =
     followText(f, now) +
-    (linked && gps?.data ? "\n" + gpsText(linked, gps.data.day) : "");
+    (linked && gps?.data ? "\n" + gpsText(linked, gps.data.day,gps.data.direct) : "");
   const openBatch = (b: Batch) =>
     open({ kind: !write ? "view" : !b.eta ? "eta" : "arrive", batch: b });
   const links = [

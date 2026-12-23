@@ -1,0 +1,32 @@
+{
+  "baselineSha": "d7a5c6855aee39770a436ed5ed7739ee939a1948",
+  "level": "V2",
+  "pages": [
+    "material",
+    "order-list",
+    "order-detail"
+  ],
+  "paths": [
+    "features/next-desk/finder.tsx",
+    "features/next-desk/follow.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/gps-model.ts",
+    "features/next-desk/gps.tsx",
+    "features/next-desk/live-materials.tsx",
+    "features/next-desk/material-range.tsx",
+    "features/next-desk/model.ts",
+    "features/next-desk/workflow.tsx"
+  ],
+  "visibleDifference": "按指定账号可见销售合同展示艾诺科物料和出运。发票主号、原号、最晚预计日、按预计日补录或原到厂记录在列表、详情、检索和导出中一致。保留专用申购核对与独立手工台账。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue224-next.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue224-next.md",
+    "server/integration/direct-freight.test.mjs",
+    "server/integration/direct-freight-ui.integration.test.mjs",
+    "server/integration/next-direct.integration.test.ts"
+  ]
+}

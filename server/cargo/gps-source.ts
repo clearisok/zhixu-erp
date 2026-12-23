@@ -72,6 +72,13 @@ function unique() {
     return id;
   };
 }
+type InvoiceEvidence = {
+  originals?: string[];
+  arrivalSource?: "eta" | "recorded";
+  issueDay?: string | null;
+  issueMode?: string;
+  unresolved?: "missing" | "ambiguous";
+};
 export function decodeGps(input: unknown) {
   const src = record(input);
   check(src.format === "weaveops-cargo-v1" && src.version === "2.3.0");
@@ -108,6 +115,7 @@ export function decodeGps(input: unknown) {
     check(Number(review) + Number(undated) + Number(Boolean(arrived)) <= 1);
     check(!arrived || (arrived <= date && (!d || d <= arrived)));
     return {
+      ...({} as InvoiceEvidence),
       id: batchKey(b.id),
       group,
       day: d,
@@ -210,7 +218,7 @@ export function decodeGps(input: unknown) {
   );
   return { capturedAt, day: date, start, rules, orders, phaseCounts };
 }
-export type GpsSnapshot = ReturnType<typeof decodeGps>;
+export type GpsSnapshot = ReturnType<typeof decodeGps> & { direct?: boolean };
 export type GpsTrack = GpsSnapshot["orders"][number];
 export type GpsItem = GpsTrack["items"][number];
 export type GpsBatch = GpsItem["batches"][number];

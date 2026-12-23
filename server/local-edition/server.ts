@@ -22,6 +22,7 @@ import {
   juntoRequest,
 } from "./junto.js";
 import { accountPort } from "../personal-ainuoke/route.js";
+import {directService} from "./direct-service.js";
 import { materialFeed } from "./material-feed.js";
 import { loadMaterialScope, loadMaterialTrial } from "./material-trial.js";
 import { localObjects } from "./storage.js";
@@ -136,6 +137,7 @@ async function start(folder: string, port: number, hosted: boolean) {
         throw Error("local_attachment_integrity");
     }
     const live = hosted && process.env.WEAVEOPS_NEXT_MATERIAL_SYNC === "1";
+    const direct=live&&process.env.WEAVEOPS_NEXT_DIRECT==="1";
     const feed = live
       ? materialFeed(
           "/material-feed",
@@ -145,17 +147,20 @@ async function start(folder: string, port: number, hosted: boolean) {
             pool,
             sourceKey,
             profiles[0].account_fingerprint,
+            direct,
           ),
         )
       : undefined;
     if (feed) await feed.index();
+    const archive=verifyGpsPhases(await loadGpsSnapshot(root, marker.gps));
+    const source=direct&&feed?await directService(pool,feed,sourceKey,profiles[0].account_fingerprint,archive):undefined;
     const app = createApp({
       pool,
       security,
       identityAuthority,
       localCargo: true,
       localEdition: {
-        gps: verifyGpsPhases(await loadGpsSnapshot(root, marker.gps)),
+        get gps(){ return source?.read()??archive; },
         weaveopsAt: marker.when,
         ...(hosted && process.env.WEAVEOPS_PERSONAL_ACCOUNTS === "1"
           ? {personalAccount: accountPort("/personal-channel/accounts.sock")}
@@ -266,6 +271,7 @@ async function start(folder: string, port: number, hosted: boolean) {
     const shutdown = () => {
       if (closing) return;
       closing = true;
+      source?.stop();
       server.close(() => {
         void pool.end();
       });

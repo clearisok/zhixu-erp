@@ -75,7 +75,7 @@ export function useGpsQuery<T>(
                   ? "登录或权限已变更"
                   : source === "ainuoke"
                     ? "艾诺科物料读取失败"
-                    : "Cargo-GPS 读取失败",
+                    : "来源读取失败",
           });
         });
     }, delay);
@@ -124,7 +124,7 @@ export function GpsPending({
 }) {
   return (
     <div className="wg-pending" role={error ? "alert" : "status"}>
-      {error || "正在读取 Cargo-GPS…"}
+      {error || "正在读取来源数据…"}
       {error && (
         <button className="wn-btn" onClick={retry}>
           重试
@@ -212,11 +212,11 @@ export function GpsSource({
               materialGo(path + "?" + params);
             }}
           >
-            艾诺科
+            {ctx.edition.direct ? "申购核对" : "艾诺科"}
           </button>
         )}
         <button aria-pressed={!live && active} onClick={() => choose(true)}>
-          Cargo-GPS
+          {ctx.edition.direct ? "艾诺科" : "Cargo-GPS"}
         </button>
         <button aria-pressed={!live && !active} onClick={() => choose(false)}>
           {manual}
@@ -228,7 +228,7 @@ export function GpsSource({
       {pageLevel && <NextHeader slot="views"><div className="wg-source">{tabs}</div></NextHeader>}
       {(!pageLevel || !live) && <div className="wg-source">
       {!pageLevel && tabs}
-      {!live && materialGo && !orderId && ctx.edition.trialOrders && (
+      {!live && materialGo && !orderId && !ctx.edition.direct && ctx.edition.trialOrders && (
         <MaterialRange
           all={query.get("materialRange") === "all"}
           change={(all) => {
@@ -242,7 +242,8 @@ export function GpsSource({
       {!live && <small className="wg-stamp">
         {active ? (
           <>
-            <span>只读快照 · {stamp(ctx.edition.gpsAt!)}</span>
+            <span>{ctx.edition.direct ? "艾诺科同步" : "只读快照"} · {stamp(ctx.data?.capturedAt ?? ctx.edition.gpsAt!)}</span>
+            {ctx.edition.direct && ctx.data?.delayed && <span role="alert">同步延迟，显示上次结果</span>}
             {ctx.data && !(materialGo && ctx.edition.materialSync) && (
               <span>按 {ctx.data.day} 快照日判断</span>
             )}
@@ -267,7 +268,7 @@ export function GpsSource({
   );
 }
 export function GpsMissing() {
-  return <p className="wg-pending">该合同未匹配到 Cargo-GPS 记录</p>;
+  return <p className="wg-pending">该合同未匹配到来源记录</p>;
 }
 export function GpsTable({
   label,
@@ -335,7 +336,7 @@ export function GpsPager({
   start,
   size,
   set,
-  label = "Cargo-GPS 翻页",
+  label = "来源记录翻页",
 }: {
   label?: string;
   total: number;

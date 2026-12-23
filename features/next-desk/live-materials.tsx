@@ -20,6 +20,7 @@ export function showLiveMaterials(
   if (!edition?.materialSync) return false;
   const source = query.get("source");
   if (source) return source === "ainuoke";
+  if (edition.direct) return false;
   // Explicit legacy order, ledger and GPS links keep their original source.
   return (
     !order &&

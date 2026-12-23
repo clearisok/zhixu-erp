@@ -99,6 +99,13 @@ function summary(entries: Entry[], s: GpsSnapshot) {
     mode: b[0].mode,
     orderIds: distinct(entries.map((e) => e.order.id)),
     invoices: distinct(b.flatMap((x) => x.invoice.split(" / "))),
+    ...(s.direct
+      ? {
+          originals: distinct(b.flatMap((x) => x.originals ?? [])),
+          arrivalSource: b[0].arrivalSource,
+          unresolved: b[0].unresolved,
+        }
+      : {}),
     unmatched: b.filter((x) => !x.invoice).length,
     ...allocationTotals(b),
     phase: batchPhase(b, s.start, s.day),
@@ -221,7 +228,16 @@ function orderSummary(
   };
 }
 function metadata(s: GpsSnapshot) {
-  return { capturedAt: s.capturedAt, day: s.day };
+  return {
+    capturedAt: s.capturedAt,
+    day: s.day,
+    ...(s.direct
+      ? {
+          direct: true,
+          delayed: Date.now() - Date.parse(s.capturedAt) > 3600000,
+        }
+      : {}),
+  };
 }
 export function gpsOverview(s: GpsSnapshot, orders: Linked[]) {
   return {
@@ -360,7 +376,10 @@ function documentHits(d: GpsItem, parts: string[]) {
   const hits: DocumentHit[] = [];
   for (const batch of d.batches) {
     for (const kind of ["invoice", "dispatch", "issue"] as const) {
-      for (const value of new Set((batch[kind] || "").split(" / "))) {
+      for (const value of new Set([
+        ...(batch[kind] || "").split(" / "),
+        ...(kind === "invoice" ? (batch.originals ?? []) : []),
+      ])) {
         const field = value.normalize("NFKC").toLowerCase();
         if (parts.some((term) => field.includes(term)))
           hits.push({ allocationId: batch.id, kind, value });
@@ -408,7 +427,11 @@ export function gpsMaterials(
             d.supply,
             d.color,
             d.unit,
-            ...d.batches.map((b) => [b.invoice, b.dispatch, b.issue].join(" ")),
+            ...d.batches.map((b) =>
+              [b.invoice, ...(b.originals ?? []), b.dispatch, b.issue].join(
+                " ",
+              ),
+            ),
           ]
             .join(" ")
             .normalize("NFKC")
