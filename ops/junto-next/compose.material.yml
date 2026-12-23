@@ -1,0 +1,32 @@
+# Explicit Junto Next overlay. Bring up the worker first and verify its feed
+# before switching the web application. The worker has no PG socket or app state.
+services:
+  material:
+    image: "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6"
+    pull_policy: never
+    user: "10001:65534"
+    working_dir: /next
+    entrypoint: ["flock", "-n", "/material-feed/worker.lock", "node", "dist/server/server/local-edition/material-worker.js"]
+    command: ["--junto-next"]
+    environment:
+      NODE_ENV: production
+      WEAVEOPS_REVISION: ${WEAVEOPS_REVISION:?required}
+      WEAVEOPS_NEXT_MATERIAL_SYNC: "1"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./releases/${WEAVEOPS_REVISION:?required}:/next:ro
+      - ./material/feed:/material-feed
+      - ./material/pins.json:/private/pins.json:ro
+      - ./material/install.json:/private/install.json:ro
+      - ${NEXT_MATERIAL_AUTH:?required}/username:/private/username:ro
+      - ${NEXT_MATERIAL_AUTH:?required}/password:/private/password:ro
+  app:
+    environment:
+      WEAVEOPS_NEXT_MATERIAL_SYNC: "1"
+    volumes:
+      - ./material/feed:/material-feed:ro
+      - ./material/material-trial.private.json:/material-config/material-trial.private.json:ro

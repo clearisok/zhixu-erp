@@ -3,6 +3,7 @@ import {
   type MaterialProgressView,
 } from "../../features/ainuoke-material-progress/projection.js";
 import type { AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ainuoke-api.js";
+import { selectMaterials } from "./material-selection.js";
 import { hash, SourceError } from "./contract.js";
 import {
   accountFingerprint,
@@ -13,8 +14,8 @@ import type { createSessionCollector } from "./session-collector.js";
 import { validateCatalogDiagnostic } from "./sync-diagnostics.js";
 import { syncSchedule, validDateOnly } from "./sync-schedule.js";
 
-// Fixed first cohort. The three directory labels happen to agree for these
-// contracts. None is an approved stand-alone owner field for future orders.
+// Original pins identify the historical installation. Live discovery also
+// admits later matches, independently of the fixed replay cohort.
 export interface TrialContract {
   sourceId: string;
   contract: string;
@@ -230,8 +231,15 @@ type Request =
   | { mode: "catalog-discovery"; contracts: [] }
   | { mode: "catalog-contracts"; contracts: string[] };
 
-// Only an existing, explicitly provided owner may perform reads. No DB handles,
-// publication hooks, automatic startup, credentials on the client or retry loop.
+type Collector = Pick<ReturnType<typeof createSessionCollector>, "collect">;
+export type LiveState = TrialState & {
+  active: TrialContract[];
+  known: TrialContract[];
+  checkedAt: string;
+  review: number;
+};
+
+// The validation/replay entry point remains fixed to the original cohort.
 export async function runMaterialTrial(
   scope: MaterialTrial,
   config: CollectorConfig,
@@ -239,11 +247,40 @@ export async function runMaterialTrial(
   previous?: TrialState,
   clock: () => number = Date.now,
 ): Promise<TrialState> {
+  const { scope: key, results } = await runCycle(
+    scope,
+    config,
+    owner,
+    previous,
+    clock,
+    false,
+  );
+  return { scope: key, results };
+}
+
+export async function runMaterialSync(
+  scope: MaterialTrial,
+  config: CollectorConfig,
+  owner: Collector,
+  previous?: LiveState,
+  clock: () => number = Date.now,
+) {
+  return runCycle(scope, config, owner, previous, clock, true);
+}
+
+async function runCycle(
+  scope: MaterialTrial,
+  config: CollectorConfig,
+  owner: Collector,
+  previous: TrialState | LiveState | undefined,
+  clock: () => number,
+  live: boolean,
+): Promise<LiveState> {
   const cfg = parseCollectorConfig(config);
   const trial = structuredClone(
     checkMaterialTrial(scope, cfg.sourceKey, accountFingerprint(cfg)),
   );
-  const key = hash(trial);
+  const key = live ? hash(["next-material.v1", trial]) : hash(trial);
   if (cfg.materialReport !== "6087051" || (previous && previous.scope !== key))
     return reject("trial_scope_invalid");
   const results = new Map(previous?.results);
@@ -269,9 +306,38 @@ export async function runMaterialTrial(
   );
   const now = clock(),
     attemptedAt = new Date(now).toISOString();
-  const due = trial.contracts.filter((t) => {
+  const priorKnown =
+    previous && "known" in previous ? previous.known : trial.contracts;
+  const selected = live
+    ? selectMaterials(entries, trial.owner, priorKnown, !previous)
+    : { active: trial.contracts, review: 0 };
+  const { active, review } = selected;
+  if (
+    live &&
+    !trial.contracts.some((t) =>
+      entries.some((r) => String(r.id) === t.sourceId),
+    )
+  )
+    return reject("trial_directory_changed");
+  if (live) {
+    const before = selectMaterials(
+      discovery.bundle.discoveryBefore.flatMap((p) =>
+        p.rows.map((r) => r.values),
+      ),
+      trial.owner,
+      priorKnown,
+      !previous,
+    );
+    const sorted = (rows: TrialContract[]) =>
+      [...rows].sort((a, b) => a.sourceId.localeCompare(b.sourceId));
+    if (hash(sorted(before.active)) !== hash(sorted(active)))
+      return reject("catalog_business_content_changed");
+  }
+  const known = new Map(priorKnown.map((t) => [t.sourceId, t]));
+  for (const t of active) known.set(t.sourceId, t);
+  const due = active.filter((t) => {
     const entry = entries.find((v) => String(v.id) === t.sourceId);
-    if (!entry || !matchesTrialEntry(t, trial.owner, entry))
+    if (!entry || (!live && !matchesTrialEntry(t, trial.owner, entry)))
       return reject("trial_directory_changed");
     const prior = results.get(t.sourceId);
     return syncSchedule({
@@ -287,7 +353,12 @@ export async function runMaterialTrial(
   });
   // Isolate each contract's row, request and validation budgets. Reuse a single
   // session and re-check the actual directory used by each paired detail read.
-  for (const t of due) {
+  due.sort((a, b) =>
+    (results.get(a.sourceId)?.attemptedAt ?? "").localeCompare(
+      results.get(b.sourceId)?.attemptedAt ?? "",
+    ),
+  );
+  for (const t of due.slice(0, 25)) {
     const prior = results.get(t.sourceId)?.lastGood;
     const keep = (problem: string) =>
       results.set(t.sourceId, { attemptedAt, lastGood: prior, problem });
@@ -297,11 +368,20 @@ export async function runMaterialTrial(
     });
     if (batch.mode !== "catalog-contracts")
       return reject("trial_capture_unverified");
-    const entry = batch.directory.bundle.discoveryAfter
-      .flatMap((p) => p.rows)
-      .find((r) => String(r.values.id) === t.sourceId);
-    if (!entry || !matchesTrialEntry(t, trial.owner, entry.values))
-      return reject("trial_directory_changed");
+    const directory = batch.directory.bundle;
+    for (const pages of [directory.discoveryBefore, directory.discoveryAfter]) {
+      const rows = pages.flatMap((p) => p.rows.map((r) => r.values));
+      const entry = rows.find((r) => String(r.id) === t.sourceId);
+      if (
+        !entry ||
+        (live
+          ? !selectMaterials(rows, trial.owner, [t], false).active.some(
+              (c) => c.sourceId === t.sourceId && c.due === t.due,
+            )
+          : !matchesTrialEntry(t, trial.owner, entry))
+      )
+        return reject("trial_directory_changed");
+    }
     const result = batch.contracts[t.contract];
     if ("code" in result) {
       keep(result.code);
@@ -337,5 +417,12 @@ export async function runMaterialTrial(
     }
   }
   verifyOwnership(results);
-  return { scope: key, results };
+  return {
+    scope: key,
+    results,
+    active,
+    known: [...known.values()],
+    review,
+    checkedAt: new Date(clock()).toISOString(),
+  };
 }

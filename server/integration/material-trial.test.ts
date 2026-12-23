@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { mkdtemp, writeFile, chmod, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { selectMaterials } from "../ainuoke-source/material-selection.js";
+import { materialFeed } from "../local-edition/material-feed.js";
+import { materialPage } from "../cargo/next-materials.js";
 import { loadMaterialTrial } from "../local-edition/material-trial.js";
 import type { AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ainuoke-api.js";
 import { accountFingerprint } from "../ainuoke-source/collector.js";
@@ -11,6 +14,7 @@ import {
   matchesTrialEntry,
   projectTrialMaterials,
   runMaterialTrial,
+  runMaterialSync,
   trialUpdate,
 } from "../ainuoke-source/material-trial.js";
 import { selectedConfig } from "./selected-source-fixture.js";
@@ -185,30 +189,32 @@ test("shipment must reconcile with distinct outbound IDs and reference compariso
   );
 });
 
+const archive = (t: typeof first) => ({
+  entry: makeEntry(t),
+  pages: [
+    page(
+      t.contract,
+      [
+        {
+          id: t.sourceId,
+          BillNo: t.contract,
+          insideorderno: "IN-" + t.sourceId,
+          GoodsNo: "SYN",
+          CnColor: "蓝",
+          SizeNum: 10,
+          DeliveryDate: t.due,
+          SizeRule: "M",
+          Size1: 10,
+        },
+      ],
+      "6087105",
+    ),
+    page(t.contract, [material(t)]),
+  ],
+});
+
 test("native offline SDK rereads only the cohort, respects the next slot and isolates one failed contract", async () => {
-  const archives = scope.contracts.map((t) => ({
-    entry: makeEntry(t),
-    pages: [
-      page(
-        t.contract,
-        [
-          {
-            id: t.sourceId,
-            BillNo: t.contract,
-            insideorderno: "IN-" + t.sourceId,
-            GoodsNo: "SYN",
-            CnColor: "蓝",
-            SizeNum: 10,
-            DeliveryDate: t.due,
-            SizeRule: "M",
-            Size1: 10,
-          },
-        ],
-        "6087105",
-      ),
-      page(t.contract, [material(t)]),
-    ],
-  }));
+  const archives = scope.contracts.map(archive);
   archives.push({
     entry: makeEntry({ ...first, contract: "SYN-99", sourceId: "99" }),
     pages: [],
@@ -287,5 +293,109 @@ test(
     await assert.rejects(load(), /trial_directory_changed/);
     await chmod(path, 0o644);
     await assert.rejects(load(), /invalid_trial_file/);
+  },
+);
+
+test("any exact sales contract name qualifies once, with a real date strictly after January 1", () => {
+  const fields = {
+    userName: "other",
+    FSingleName: "other",
+    MSingleName: "other",
+  };
+  const entry = { ...makeEntry(), ...fields };
+  const choose = (v: object) =>
+    selectMaterials([{ ...entry, ...v }], "SYN", [], false).active;
+  for (const k of Object.keys(fields))
+    assert.deepEqual(choose({ [k]: " SYN " }), [first]);
+  for (const date of [
+    "2027-01-01",
+    "2027-01-01 23:59:59",
+    "2027-02-29",
+    "2027-1-02",
+    null,
+    "2027-01-02bad",
+  ]) {
+    assert.deepEqual(choose({ FSingleName: "SYN", DeliveryDate: date }), []);
+  }
+  assert.equal(choose({ MSingleName: "SYN", userName: "SYN" }).length, 1);
+  assert.equal(choose({ MSingleName: "X-SYN", CustomerName: "SYN" }).length, 0);
+  assert.throws(
+    () => selectMaterials([entry, entry], "SYN", [], false),
+    /identity_changed/,
+  );
+  assert.throws(
+    () => selectMaterials([{ ...entry, id: "333" }], "SYN", [first], false),
+    /identity_changed/,
+  );
+});
+
+test(
+  "live feed admits new matches, preserves removed contracts privately, and resumes without duplicates",
+  { skip: process.platform === "win32" },
+  async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), "material-feed-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const feed = materialFeed(dir, "syn-install", scope);
+    const archives = scope.contracts.map(archive);
+    const owner = archiveOwner(archives);
+    const before = await runMaterialSync(
+      scope,
+      replayConfig,
+      owner,
+      await feed.previous(),
+    );
+    assert.equal(before.active.length, 13);
+    assert.equal(before.results.size, 13);
+    await feed.publish(before);
+    const a = archive({ ...first, sourceId: "14", contract: "SYN-14" });
+    a.entry.userName = a.entry.MSingleName = "different";
+    archives.push(a);
+    const old = await feed.previous();
+    assert.ok(old);
+    const next = await runMaterialSync(scope, replayConfig, owner, old);
+    assert.equal(next.results.size, 14);
+    assert.equal(next.results.get("1"), old.results.get("1"));
+    await feed.publish(next);
+    const view = await feed.index();
+    const page = materialPage(view, [], null, "SYN-14", 0, 10);
+    assert.equal(page.total, 1);
+    assert.equal(page.rows[0].contract, "SYN-14");
+    assert.equal(page.rows[0].item.need, 100);
+    assert.equal(materialPage(view, [], "no-match", "", 0, 25).total, 0);
+    assert.equal(
+      materialPage(
+        view,
+        [{ ...first, id: "a", sourceId: "999" }],
+        null,
+        "",
+        0,
+        25,
+      ).total,
+      13,
+    );
+    assert.equal(materialPage(view, [], null, "", 11, 2).rows.length, 2);
+    assert.doesNotMatch(
+      JSON.stringify(page),
+      /sourceId|sourcePricing|accountFingerprint|password|userName|sourceDetailId/,
+    );
+    await assert.rejects(
+      materialFeed(dir, "other", scope).index(),
+      /material_pointer_invalid/,
+    );
+    a.entry.FSingleName = "changed";
+    const after = await runMaterialSync(scope, replayConfig, owner, next);
+    assert.equal(after.active.length, 13);
+    assert.equal(
+      after.results.get("14")?.lastGood,
+      next.results.get("14")?.lastGood,
+    );
+    await feed.publish(after);
+    assert.equal((await feed.index()).contracts.length, 13);
+    assert.equal((await feed.previous())?.results.size, 14);
+    await writeFile(join(dir, "paused"), "");
+    assert.equal((await feed.index()).paused, true);
+    await writeFile(join(dir, "current.json"), "{}");
+    await assert.rejects(feed.previous());
+    await assert.rejects(feed.index());
   },
 );

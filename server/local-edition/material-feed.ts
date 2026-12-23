@@ -1,0 +1,155 @@
+import { constants } from "node:fs";
+import { open, rename, lstat } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { gzip, gunzip } from "node:zlib";
+import { materialIndex, type MaterialIndex } from "../cargo/next-materials.js";
+import { hash } from "../ainuoke-source/contract.js";
+import type {
+  LiveState,
+  MaterialTrial,
+} from "../ainuoke-source/material-trial.js";
+
+const compress = promisify(gzip),
+  decompress = promisify(gunzip);
+const digest = (bytes: Buffer) =>
+  createHash("sha256").update(bytes).digest("hex");
+const budget = 64 * 1024 * 1024;
+type Manifest = {
+  binding: string;
+  file: string;
+  digest: string;
+  index: MaterialIndex;
+};
+
+async function read(path: string, shared: boolean) {
+  const file = await open(
+    path,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
+  try {
+    const s = await file.stat();
+    if (
+      !s.isFile() ||
+      s.size > budget ||
+      s.mode & (shared ? 0o037 : 0o077) ||
+      (s.uid !== process.getuid?.() &&
+        (!shared || s.uid !== 10001 || s.gid !== process.getgid?.()))
+    )
+      throw Error("invalid_material_file");
+    return await file.readFile();
+  } finally {
+    await file.close();
+  }
+}
+export async function privateInput(path: string) {
+  const value = await read(path, false);
+  if (!value.length || value.length > 32768)
+    throw Error("invalid_private_input");
+  return value.toString("utf8").trim();
+}
+async function durable(path: string, data: Buffer, mode: number) {
+  if (data.length > budget) throw Error("material_feed_limit");
+  const file = await open(path, "wx", 0o600);
+  try {
+    await file.writeFile(data);
+    await file.chmod(mode);
+    await file.sync();
+  } finally {
+    await file.close();
+  }
+}
+async function syncDir(path: string) {
+  const dir = await open(path, "r");
+  try {
+    await dir.sync();
+  } finally {
+    await dir.close();
+  }
+}
+
+export function materialFeed(
+  root: string,
+  install: string,
+  scope: MaterialTrial,
+) {
+  const binding = hash(["next-material.v1", install, scope]);
+  const pointer = join(root, "current.json");
+  async function current(): Promise<Manifest> {
+    const envelope = JSON.parse((await read(pointer, true)).toString("utf8"));
+    const m: Manifest = envelope.manifest;
+    if (
+      m.binding !== binding ||
+      !/^\d+-[a-f0-9-]{36}\.json\.gz$/.test(m.file) ||
+      !/^[a-f0-9]{64}$/.test(m.digest) ||
+      hash(m) !== envelope.hash
+    )
+      throw Error("material_pointer_invalid");
+    return m;
+  }
+  return {
+    async index() {
+      const index = (await current()).index;
+      const paused = await lstat(join(root, "paused")).then(
+        () => true,
+        (e) => {
+          if (e.code === "ENOENT") return false;
+          throw e;
+        },
+      );
+      return { ...index, paused };
+    },
+    async previous(): Promise<LiveState | undefined> {
+      let m: Manifest;
+      try {
+        m = await current();
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+        // An interrupted initial write requires review, never silently re-seed.
+        const { readdir } = await import("node:fs/promises");
+        if ((await readdir(root)).some((f) => f.endsWith(".gz")))
+          throw Error("material_pointer_missing");
+        return;
+      }
+      const bytes = await read(join(root, m.file), false);
+      if (digest(bytes) !== m.digest) throw Error("material_history_invalid");
+      const raw = JSON.parse(
+        (await decompress(bytes, { maxOutputLength: budget })).toString("utf8"),
+      );
+      const state: LiveState = { ...raw, results: new Map(raw.results) };
+      if (
+        state.scope !== hash(["next-material.v1", scope]) ||
+        hash(JSON.parse(JSON.stringify(materialIndex(state)))) !== hash(m.index)
+      )
+        throw Error("material_history_mismatch");
+      return state;
+    },
+    async publish(state: LiveState) {
+      if (state.scope !== hash(["next-material.v1", scope]))
+        throw Error("material_scope_mismatch");
+      const raw = Buffer.from(
+        JSON.stringify({ ...state, results: [...state.results] }),
+      );
+      if (raw.length > budget) throw Error("material_feed_limit");
+      const bytes = await compress(raw);
+      const file = Date.now() + "-" + randomUUID() + ".json.gz";
+      await durable(join(root, file), bytes, 0o600);
+      await syncDir(root);
+      const manifest: Manifest = {
+        binding,
+        file,
+        digest: digest(bytes),
+        index: JSON.parse(JSON.stringify(materialIndex(state))),
+      };
+      const next = join(root, randomUUID() + ".pending");
+      await durable(
+        next,
+        Buffer.from(JSON.stringify({ manifest, hash: hash(manifest) })),
+        0o640,
+      );
+      await rename(next, pointer);
+      await syncDir(root);
+    },
+  };
+}

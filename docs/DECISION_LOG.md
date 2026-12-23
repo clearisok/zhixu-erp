@@ -1,8 +1,15 @@
 # 决策日志
 
+### D215 Next 独立同步符合条件的物料
+
+- 2026-12-23 · Active，依据 [#214 用户追加决定](tasks/active/issue214-material-trial-20261223.md#自动采集)。替代 D214 的固定范围、三栏全部命中和仅隔离验证限制，窄替代 D208、D203 对 Next 本次采集的限制。原 13 份保留为首次身份校验依据。合同目录的 userName、FSingleName、MSingleName 任一去首尾空白后精确等于指定姓名，且销售合同交期严格晚于 2027-01-01，自动纳入。姓名无需限定为经办人。
+- [目录筛选](../server/ainuoke-source/material-selection.ts)、[独立进程](../server/local-edition/material-worker.ts) 和[版本留存](../server/local-edition/material-feed.ts)仅适用于 Junto Next。使用同一授权账号的独立普通会话，不接管或复用 Cargo-GPS 会话。只读来源，独立物料结果不改变正式订单、合同归属、人工账和原有同步队列。原始站点、本机、历史 GPS 和其他来源规则不变。实测与上线分开记录。
+
 ### D214 Next 物料试用与独立采集验证
 
-- 2026-12-23 · Active，仅限 [#214 v2 隔离开发与验证](tasks/active/issue214-material-trial-20261223.md)。[试用采集](../server/ainuoke-source/material-trial.ts) 和[合同范围](../server/local-edition/material-trial.ts)绑定 13 份已核对合同。经办人三个候选字段仅用于当前样本交叉验证。严格晚于 2027-01-01，未批准自动加单。保留 D187、D188、D190 和 D203。收发流分开核实，缺失明细保留旧结果，禁止混合 GPS 与织序数量。
+范围部分已由 D215 取代，以下保留当时的决定。
+
+- 2026-12-23 · Superseded in part by D215，仅限 [#214 v2 隔离开发与验证](tasks/active/issue214-material-trial-20261223.md)。[试用采集](../server/ainuoke-source/material-trial.ts) 和[合同范围](../server/local-edition/material-trial.ts)绑定 13 份已核对合同。经办人三个候选字段仅用于当前样本交叉验证。严格晚于 2027-01-01，未批准自动加单。保留 D187、D188、D190 和 D203。收发流分开核实，缺失明细保留旧结果，禁止混合 GPS 与织序数量。
 - [物料视图](../features/next-desk/material-range.tsx) 允许切回全部有权合同，显式单据保留原范围。D208 的生产隔离继续有效。此决定未启用线上采集、改写存储、切换采集方或改变原站。上次 [PR #213 发布记录](https://github.com/clearisok/zhixu-erp/issues/212#issuecomment-7956405427) 独立保存。
 
 ### D212 Next 独立订单流程与管理入口

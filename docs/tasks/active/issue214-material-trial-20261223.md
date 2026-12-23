@@ -65,3 +65,16 @@
 | `npm run check:release-baseline -- --base-sha ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` | 通过，13 页、68 项能力、10 个 UI 路径 |
 
 浏览器验收以构建时的代码工作树运行，界面版本角标是当时的 HEAD 94707e16，界面增量收录于 96c5e1fb。桌面和移动宽度分别保留物料追踪、采购协同、物料搜索 3 张合成数据截图。本机核对表包含合同号及 10 条旧需求，仅本地提供，临时原始数据副本已移除。Project #1 字段因现有连接能力限制未更新。
+
+## 自动采集
+
+2026-12-23 北京时间。继续 [PR #216](https://github.com/clearisok/zhixu-erp/pull/216) 的 feat/214-next-material-trial，起点为已核对远端的 090e7f251d9187ca8ff2e430e9394a209ee1bc4d，工作树干净。main 仍为 ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c。
+
+Codex 转录本次 WeaveOps 会话中的用户决定，授权原文及时间见[实际采集](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7980597516)、[姓名匹配](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7980652049)和[同账号独立会话及恢复隧道](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7980751594)。
+
+> 批准采集，将艾诺科13份合同以及以后符合要求的合同数据自动采集到next，放入物料追踪
+
+销售合同任一姓名栏命中即可。仅限 Next 增设独立物料同步及相应只读来源，保留已有业务数据、手工台账、旧入口和受限筛选。原站与 Cargo-GPS 不变。没有授权自动合并。私有配置、合同号、姓名和原始报表不入库。
+
+- 首次实测普通登录与目录完整双读成功。每遍两页，706 份中匹配 21 份，覆盖全部 13 个固定样本。旧 Next 目录只含原 13 份。Junto 恢复开机后仅启动已有 Cloudflare 服务，未改开机策略。主机重启后原站容器停止的情况单独记录，不在本次操作范围内。
+- 第一阶段，类型检查、Server 编译和 46 项专项通过。覆盖任一姓名、日期边界、一单多栏、新单、资格变动、空报表、缺行、保留最后有效值、读写权限、隔离和重启。
