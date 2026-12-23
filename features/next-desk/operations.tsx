@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import {
   Truck,
@@ -52,16 +53,23 @@ export function Buy(c: Context) {
         g.first.variant,
         g.first.supplier,
         ...g.rows.map((l) => orders.get(l.order_id)?.styleNo),
+        ...(c.book.edition?.trialOrders
+          ? g.rows.map((l) => orders.get(l.order_id)?.salesContractNo)
+          : []),
       ]
         .join(" ")
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
   const group = list.find((g) => g.key === selected) || list[0];
+  const all = useSearchParams().get("materialRange") === "all";
   const url =
     "/materials" +
     (current ? "?order=" + current.order.id : "") +
-    (c.book.edition ? (current ? "&" : "?") + "source=manual" : "");
+    (c.book.edition ? (current ? "&" : "?") + "source=manual" : "") +
+    (c.book.edition?.trialOrders && !current && all
+      ? "&materialRange=all"
+      : "");
   return (
     <>
       <Heading title={c.book.edition ? "采购协同" : "合并采购需求"}>

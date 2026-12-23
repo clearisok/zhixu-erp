@@ -40,3 +40,12 @@
 ### 工程复验
 
 `node --import tsx --test server/integration/material-trial.test.ts server/ainuoke-source/reliable-capture.test.ts server/ainuoke-source/sync-schedule.test.ts tests/ainuoke-it-material.test.mjs features/ainuoke-material-progress/__tests__/business-facts.test.ts tests/next-gps.test.mjs` 共 43 项通过。测试仅用合成样本，覆盖第 14 份排除、日期和经办人边界、失败隔离、订单身份、重复行、分次入库、货量核对和旧结果保护。原始报表、私有配置和明细不进 Git。
+
+## Next 试用界面与范围
+
+此阶段从首个提交 [94707e16](https://github.com/clearisok/zhixu-erp/commit/94707e16ba4db121bc28d9733614202182edec0c) 的干净工作树开始。保留[上次发布](https://github.com/clearisok/zhixu-erp/issues/212#issuecomment-7956405427)后的数据隔离。受限筛选仅在 hosted Next 的 `WEAVEOPS_NEXT_MATERIAL_TRIAL=1` 时读取独立站点私有目录下的 `material-trial.private.json`，文件须属于服务用户、仅本人可读写，内容对应 [MaterialTrial](../../../server/ainuoke-source/material-trial.ts)。核对来源、账号、指定经办人和当前 13 组来源 ID、合同号与交货期，证据不足拒绝使用。不开启任何同步任务。已在 Next 上以默认只读事务、仅计数方式验证目录和订单映射语句，13 个匹配、13 个有效订单。未安装配置。
+
+- [V3 影响](../../release/ui-changes/issue214-next-material-trial-20261223.json) 与[交互说明](../../features/NEXT_DESK.md)。物料追踪、采购协同和全局搜索的物料项默认只显示试用合同，可切换「全部合同」。显式订单继续只看该单，权限复核、历史记录及其他模块的范围保持不变。
+- [浏览器与接口验收](../../../server/integration/next-material-trial-ui.integration.test.mjs)使用独立临时 PostgreSQL、标准种子、合成台账及模拟 GPS。合成示例只开放第二张合同，无真实业务信息。1440 与 390 宽度分别验证 1 行与 3 行切换、跨范围深链接、全量订单选单、物料文本搜索、手工与 GPS、权限、越界分页和错误来源 ID。试验前后台账读取等值。
+- 2026-12-23，范围和清洗专项增加私有配置与冲突保护后 44/44。Next 候选构建、Server 编译、类型检查、lint、联合测试 63/63 通过。联合命令见 [#212](issue212-next-navigation-20261222.md)，加入本次试用浏览器用例。首次常规回归在本次决策绑定提交前报告交接文档基线不一致，统一锚点与版本证据后复验。
+- 仅供后续另行批准的发布。先核对经办人字段、来源唯一性、旧暂停与队列，完成配对备份及隔离恢复验证。停用筛选只需撤下试用配置开关并重启候选服务。隔离采集不写业务数据，不恢复旧库。用户业务验收、实机、合并、部署、真实采集及切换均另行记录。

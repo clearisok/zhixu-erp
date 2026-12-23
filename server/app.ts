@@ -444,12 +444,13 @@ async function route(
     const actor = await dependencies.identityAuthority.resolve(request);
     if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
     if (request.method === "GET") {
-      const journal = await cargoRead(dependencies.pool, actor);
       const local = dependencies.localEdition;
+      const { trialOrders, ...journal } = await cargoRead(dependencies.pool, actor, local?.materialTrial);
       sendJson(response, 200, local ? {
         ...journal,
         edition: {
           weaveopsAt: local.weaveopsAt,
+          ...(trialOrders ? { trialOrders } : {}),
           ...(actor.permissions.includes("style_progress.read") ? { gpsAt: local.gps.capturedAt } : {}),
         },
       } : journal);

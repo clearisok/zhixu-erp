@@ -106,7 +106,12 @@ export function FollowDesk({
       .toLowerCase()
       .split(/\s+/)
       .every((w) => s.toLowerCase().includes(w));
-  const gpsSearch = useGpsSearch(!!gps && tab === "订单", q, 1);
+  const gpsSearch = useGpsSearch(
+    !!gps && tab === "订单",
+    q,
+    1,
+    !!book.edition?.trialOrders,
+  );
   const matching = new Set(gpsSearch.data?.orderIds);
   const candidates = all.filter(
     (f) => matches(f.index) || matching.has(f.order.id),

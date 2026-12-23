@@ -17,6 +17,7 @@ import { columns, units } from "./model";
 import { followPath, sourceOf } from "./flow-model";
 import { exportRows } from "./data";
 import { Badge } from "./boards";
+import { materialRange } from "./material-range";
 import { GpsDrawer, type PickGps } from "./gps-details";
 import {
   amount,
@@ -87,7 +88,9 @@ function OrderLink({
   );
 }
 function Materials({ orderId, order, index, overview, go, pick }: ViewProps) {
-  const risk = useSearchParams().get("gpsRisk");
+  const query = useSearchParams();
+  const risk = query.get("gpsRisk");
+  const edition = useGps()?.edition;
   const [filter, choose] = useState<GpsFilter>(
     orderId && (risk === "chase" || risk === "check") ? risk : "all",
   );
@@ -100,6 +103,8 @@ function Materials({ orderId, order, index, overview, go, pick }: ViewProps) {
     limit: String(size),
   });
   if (orderId) params.set("orderId", orderId);
+  if (!orderId && edition?.trialOrders && query.get("materialRange") === "all")
+    params.set("range", "all");
   const req = useGpsQuery<GpsMaterials>("/materials?" + params, q ? 180 : 0);
   const data = req.data;
   if (orderId && data?.rows.some((line) => line.orderId !== orderId))
@@ -458,6 +463,7 @@ export function GpsPanel({
   clearItem?: () => void;
 }) {
   const ctx = useGps();
+  const query = useSearchParams();
   const [detail, pick] = useState<PickGps | undefined>(() =>
     kind === "materials" &&
     orderId &&
@@ -472,7 +478,13 @@ export function GpsPanel({
       : undefined,
   );
   if (!ctx) return null;
-  const { index, data } = ctx,
+  const range =
+    kind === "materials" && !orderId ? materialRange(ctx.edition, query) : null;
+  const data =
+    range && ctx.data
+      ? { ...ctx.data, orders: ctx.data.orders.filter((o) => range.has(o.id)) }
+      : ctx.data;
+  const { index } = ctx,
     order = index.get(orderId);
   const View = views[kind];
   return (
@@ -488,7 +500,8 @@ export function GpsPanel({
           )}
           {!order && (
             <small className="wg-line">
-              匹配 {index.size} 份合同 · 业务日 {data.day} · 仅统计匹配范围
+              匹配 {data.orders.length} 份合同 · 业务日 {data.day} ·
+              仅统计匹配范围
             </small>
           )}
           <View
@@ -539,6 +552,7 @@ export function GpsWorkspace({
       <GpsSource
         active={on}
         choose={select}
+        materialGo={kind === "materials" ? go : undefined}
         orderId={orderId}
         manual={
           kind === "schedule"

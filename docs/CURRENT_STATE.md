@@ -1,9 +1,9 @@
-# Next 订单流程与管理页直达 · 开发候选
+# Next 物料试用 · 开发候选
 
-2026-12-22 · main **6dd3deb22b49dcd79d9c2014afe52411f10ba27b** · [#212 方案 v1 与验收](tasks/active/issue212-next-navigation-20261222.md) · [上次上线状态](tasks/completed/2026-12-22-before-issue212/CURRENT_STATE.md)
+2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#214 方案、范围和样本核对](tasks/active/issue214-material-trial-20261223.md) · [此前状态](tasks/completed/2026-12-23-before-issue214/CURRENT_STATE.md)
 
-**开发候选。** 跟单台仍是首页。Next 桌面、移动导航和功能搜索单列「订单流程」，其余业务模块直接进入管理页面。原六个环节、选单范围和旧链接保留。f70ff32c 已通过隔离浏览器与回归测试，未改业务接口、权限、数据库或浏览器存储。
+**候选。** 试用范围固定为 13 份合同。双读重放和物料清洗已在隔离环境验证。物料追踪、采购协同和物料搜索可以在试用范围与全部有权合同之间切换。显式订单保留原范围，手工台账和 GPS 记录继续分开。
 
-**已发布版本。** [第十三阶段记录](tasks/active/phase13-junto-next-release-20261222.md)中，Junto Next 使用 bcf9ae2bf93a687bf4f8dfd49ea255994eb2c076。原站、Next、Cargo-GPS 和 Mac 本机版独立。未更新运行版本或启用自动同步，既有备份及后续新增数据继续保留。
+**线上。** Junto Next 沿用 [#213 已发布的版本](https://github.com/clearisok/zhixu-erp/issues/212#issuecomment-7956405427)。原站和 Cargo-GPS 独立运行。本次没有合并、上线、写入业务数据或恢复采集。试用范围开关默认关闭。
 
-**待确认。** [需求 #212](https://github.com/clearisok/zhixu-erp/issues/212) 仅批准开发验证。评审、用户签收、合并与上线分开。此前的[岗位签收与异机恢复](tasks/active/phase7-prelaunch-20261221.md#另列待签收项)仍待验证。
+**待核。** 不同日期的留存报表中，3 份合同缺少原有的 10 条需求，试用更新保留旧结果。真实登录、源站时效、经办人字段含义及交接尚待验证。保留[原岗位签收与异机恢复](tasks/active/phase7-prelaunch-20261221.md#另列待签收项)。

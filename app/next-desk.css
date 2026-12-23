@@ -2894,6 +2894,16 @@ fieldset:disabled .ws-picker aside > .qc-button {
   border: 1px solid #b2c0fe;
   color: #4057d5;
 }
+.wf-command .wn-tabs {
+  margin-top: 12px;
+}
+.wf-command .wn-tabs button {
+  border: 0;
+  cursor: pointer;
+}
+.wf-command .wn-tabs button[aria-pressed="false"] {
+  background: transparent;
+}
 .wf-command .wf-input input {
   width: 100%;
   min-width: 0;

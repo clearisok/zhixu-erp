@@ -1,4 +1,6 @@
 "use client";
+import { usePathname, useSearchParams } from "next/navigation";
+import { MaterialRange } from "./material-range";
 import { buildInfo } from "../runtime/build-info";
 
 import {
@@ -77,12 +79,22 @@ export function useGpsQuery<T>(
     retry: () => again((n) => n + 1),
   };
 }
-export function useGpsSearch(active: boolean, text: string, limit = 12) {
+export function useGpsSearch(
+  active: boolean,
+  text: string,
+  limit = 12,
+  all = false,
+) {
   const q = text.trim();
   const enabled = active && q.length > 0 && q.length <= 160;
   const result = useGpsQuery<GpsMaterials>(
     enabled
-      ? "/materials?" + new URLSearchParams({ q, limit: String(limit) })
+      ? "/materials?" +
+          new URLSearchParams({
+            q,
+            limit: String(limit),
+            ...(all ? { range: "all" } : {}),
+          })
       : null,
     180,
     undefined,
@@ -147,13 +159,17 @@ export function GpsSource({
   choose,
   orderId = "",
   manual = "手工台账",
+  materialGo,
 }: {
   active: boolean;
   choose: (active: boolean) => void;
   orderId?: string;
   manual?: string;
+  materialGo?: (path: string) => void;
 }) {
   const ctx = useGps();
+  const path = usePathname(),
+    query = useSearchParams();
   if (!ctx) return null;
   const row = ctx.index.get(orderId);
   return (
@@ -166,6 +182,17 @@ export function GpsSource({
           {manual}
         </button>
       </div>
+      {materialGo && !orderId && ctx.edition.trialOrders && (
+        <MaterialRange
+          all={query.get("materialRange") === "all"}
+          change={(all) => {
+            const params = new URLSearchParams(query.toString());
+            if (all) params.set("materialRange", "all");
+            else params.delete("materialRange");
+            materialGo(path + (params.size ? "?" + params : ""));
+          }}
+        />
+      )}
       <small className="wg-stamp">
         {active ? (
           <>

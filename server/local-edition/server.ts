@@ -21,6 +21,7 @@ import {
   juntoOrigin,
   juntoRequest,
 } from "./junto.js";
+import { loadMaterialTrial } from "./material-trial.js";
 import { localObjects } from "./storage.js";
 
 async function privateDirectory(dir: string) {
@@ -140,6 +141,16 @@ async function start(folder: string, port: number, hosted: boolean) {
       localEdition: {
         gps: verifyGpsPhases(await loadGpsSnapshot(root, marker.gps)),
         weaveopsAt: marker.when,
+        ...(hosted && process.env.WEAVEOPS_NEXT_MATERIAL_TRIAL === "1"
+          ? {
+              materialTrial: await loadMaterialTrial(
+                root,
+                pool,
+                sourceKey,
+                profiles[0].account_fingerprint,
+              ),
+            }
+          : {}),
       },
       allowedOrigins: [origin],
       attachmentStorage: storage,

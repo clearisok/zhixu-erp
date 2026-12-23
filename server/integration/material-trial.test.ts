@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mkdtemp, writeFile, chmod, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { loadMaterialTrial } from "../local-edition/material-trial.js";
 import type { AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ainuoke-api.js";
 import { accountFingerprint } from "../ainuoke-source/collector.js";
 import {
@@ -231,6 +235,14 @@ test("native offline SDK rereads only the cohort, respects the next slot and iso
   assert.ok(next.results.get("1")?.problem);
   assert.equal(next.results.get("1")?.lastGood?.view, before.lastGood!.view);
   assert.equal(next.results.get("2"), previous.results.get("2"));
+  archives[0].pages[1] = page(first.contract, [
+    { ...material(first), id: "2" },
+    material(first),
+  ]);
+  await assert.rejects(
+    runMaterialTrial(scope, replayConfig, owner, previous),
+    /trial_cross_contract_collision/,
+  );
   archives[0].entry.userName = "OTHER";
   await assert.rejects(
     runMaterialTrial(scope, replayConfig, owner),
@@ -241,3 +253,39 @@ test("native offline SDK rereads only the cohort, respects the next slot and iso
     /trial_scope_invalid/,
   );
 });
+
+test(
+  "private trial configuration is bound to the observed directory and never returned to the client",
+  { skip: process.platform === "win32" },
+  async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), "material-trial-test-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const path = join(dir, "material-trial.private.json");
+    await writeFile(path, JSON.stringify(scope), { mode: 0o600 });
+    const rows = scope.contracts.map((t) => ({ entry: makeEntry(t) }));
+    const database = {
+      query: async (_sql: string, params: unknown[]) => {
+        assert.deepEqual(params, [
+          scope.sourceKey,
+          scope.accountFingerprint,
+          scope.contracts.map((t) => t.sourceId),
+        ]);
+        return { rows };
+      },
+    };
+    const load = () =>
+      loadMaterialTrial(
+        dir,
+        database as unknown as Parameters<typeof loadMaterialTrial>[1],
+        scope.sourceKey,
+        scope.accountFingerprint,
+      );
+    assert.deepEqual(await load(), scope.contracts);
+    rows[0].entry.MSingleName = "different";
+    await assert.rejects(load(), /trial_directory_changed/);
+    rows.shift();
+    await assert.rejects(load(), /trial_directory_changed/);
+    await chmod(path, 0o644);
+    await assert.rejects(load(), /invalid_trial_file/);
+  },
+);

@@ -1,5 +1,5 @@
-# #214 · 13 份物料试用
+# #214 · Next 物料范围与采集验证
 
-2026-12-23 · `feat/214-next-material-trial` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [授权与试验](tasks/active/issue214-material-trial-20261223.md) · [上一版](tasks/completed/2026-12-23-before-issue214/AI_HANDOFF.md)
+2026-12-23 · `feat/214-next-material-trial` · main `ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c` · [用户决定与核对表](tasks/active/issue214-material-trial-20261223.md) · [上次接力](tasks/completed/2026-12-23-before-issue214/AI_HANDOFF.md)
 
-首阶段完成隔离双读和同批明细比对。43 项测试通过，分时点模拟更新的 3 份缺行合同保留待核。下一阶段接入 Next 物料范围并验证界面、权限和发布基线。未启用真实采集、未合并或发布。
+首阶段 94707e16 已交付远端。隔离采集和清洗专项 44 项、Next 联合 63 项通过。13 份均匹配，跨时点更新模拟中 3 份保留待核。下一步绑定 D214 提交证据、完成发布基线与常规回归并提交评审。保留原有 D208 运行边界，不上线、不恢复生产采集。

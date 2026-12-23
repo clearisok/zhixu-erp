@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { materialRange } from "./material-range";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
@@ -62,11 +63,23 @@ export function Workflow(
     money: finance,
   };
   if (!allowed[space]) return <div role="alert">当前账号无权访问此工作区</div>;
-  const items = followOrders(book, p.now);
   const id = query.get("focus") || "";
+  const range = space === "buy" ? materialRange(book.edition, query) : null;
+  const items = followOrders(book, p.now).filter(
+    (f) => !range || range.has(f.order.id) || f.order.id === id,
+  );
   const current = items.find((f) => f.order.id === id);
   const source = sourceOf(query);
-  const goStage = (s: Space, order = id) => go(spacePath(s, order, "", source));
+  const goStage = (s: Space, order = id) => {
+    const suffix =
+      space === "buy" &&
+      s === "buy" &&
+      book.edition?.trialOrders &&
+      query.get("materialRange") === "all"
+        ? "&materialRange=all"
+        : "";
+    go(spacePath(s, order, "", source) + suffix);
+  };
   const ctx = { ...p, items, current, edit, read, schedule, finance, goStage };
   // A shipment may contain other orders. Global purchasing, capacity and
   // finance order selections also require the complete order index.
@@ -111,7 +124,7 @@ export function Workflow(
             value={id}
             onChange={(e) => goStage(space, e.target.value)}
           >
-            <option value="">全部订单</option>
+            <option value="">{range ? "全部试用合同" : "全部订单"}</option>
             {id && !current && (
               <option value={id} disabled>
                 {book.partial?.orders ? "当前订单待读取" : "当前订单不可见"}

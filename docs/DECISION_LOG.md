@@ -1,5 +1,10 @@
 # 决策日志
 
+### D214 Next 物料试用与独立采集验证
+
+- 2026-12-23 · Active，仅限 [#214 v2 隔离开发与验证](tasks/active/issue214-material-trial-20261223.md)。[试用采集](../server/ainuoke-source/material-trial.ts) 和[合同范围](../server/local-edition/material-trial.ts)绑定 13 份已核对合同。经办人三个候选字段仅用于当前样本交叉验证。严格晚于 2027-01-01，未批准自动加单。保留 D187、D188、D190 和 D203。收发流分开核实，缺失明细保留旧结果，禁止混合 GPS 与织序数量。
+- [物料视图](../features/next-desk/material-range.tsx) 允许切回全部有权合同，显式单据保留原范围。D208 的生产隔离继续有效。此决定未启用线上采集、改写存储、切换采集方或改变原站。上次 [PR #213 发布记录](https://github.com/clearisok/zhixu-erp/issues/212#issuecomment-7956405427) 独立保存。
+
 ### D212 Next 独立订单流程与管理入口
 
 - 2026-12-22 · Active，限 [#212 用户批准的 v1 导航](tasks/active/issue212-next-navigation-20261222.md)，尚未部署。跟单台保留首页。主导航仅「订单流程」进入原六环节工作区，其他模块直达管理页。原工作区链接与 D209 的明确选单、来源约束继续有效。D210 试算和关账口径、D211 单据定位及静态标题不变。

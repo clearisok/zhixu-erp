@@ -32,6 +32,7 @@ import { DirectQuoteCreateButton } from "@/features/quote-center/components/quot
 import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authority";
 
 import { StatusDot } from "./board/status-dot";
+import { materialRange } from "./material-range";
 import { Workflow } from "./workflow";
 import { GpsProvider, GpsSource } from "./gps-client";
 import { GpsPanel } from "./gps";
@@ -436,8 +437,14 @@ function SessionDesk({ page }: { page: Page }) {
         .filter((s) => s.items.some((i) => i.line === l.id))
         .map((s) => s.invoice),
     );
+  const range =
+    page === "materials" || space === "buy"
+      ? materialRange(book.edition, query)
+      : null;
   const matched = lines.filter(
-    (l) => (!scope || l.order_id === scope) && matchLine(l),
+    (l) =>
+      (scope ? l.order_id === scope : !range || range.has(l.order_id)) &&
+      matchLine(l),
   );
   const scopedLines = matched.filter(
     (l) =>
@@ -795,7 +802,12 @@ function SessionDesk({ page }: { page: Page }) {
             </div>
           )}
           {hasGps && ledger && (
-            <GpsSource orderId={scope} active={showGps} choose={setSource} />
+            <GpsSource
+              orderId={scope}
+              active={showGps}
+              choose={setSource}
+              materialGo={page === "materials" ? go : undefined}
+            />
           )}
           {scope && (
             <div className="wn-notice">
@@ -903,7 +915,16 @@ function SessionDesk({ page }: { page: Page }) {
             <EditorDrawer
               editor={editor}
               close={() => open(null)}
-              book={book}
+              book={
+                editor.kind === "line" && range
+                  ? {
+                      ...book,
+                      orders: orders.filter(
+                        (o) => range.has(o.id) || o.id === editor.order,
+                      ),
+                    }
+                  : book
+              }
               saved={(line) =>
                 line ? lineSaved(line) : reload("已保存，记录已更新")
               }

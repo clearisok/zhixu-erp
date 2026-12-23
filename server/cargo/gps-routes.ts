@@ -1,15 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pool } from "pg";
+import type { TrialContract } from "../ainuoke-source/material-trial.js";
 import type { IdentityAuthority } from "../auth/identity-authority.js";
 import { readCurrentActor } from "../auth/current-actor.js";
 import { requirePermission } from "../auth/permissions.js";
 import { HttpError } from "../http/errors.js";
 import { sendJson } from "../http/responses.js";
 import { identityUuid } from "../sales-orders/identity-model.js";
-import {
-  effectiveOrderJoins,
-  sourceOwnerSql,
-} from "../sales-orders/effective-order-sql.js";
+import { ownedContracts, trialOrderIds, type OwnedContract } from "./contract-scope.js";
 import type { GpsSnapshot } from "./gps-source.js";
 import {
   gpsOverview,
@@ -19,10 +17,13 @@ import {
   gpsSchedule,
   gpsShipment,
   matchContracts,
-  type ContractLink,
 } from "./gps-view.js";
 
-export type LocalEdition = { gps: GpsSnapshot; weaveopsAt: string };
+export type LocalEdition = {
+  gps: GpsSnapshot;
+  weaveopsAt: string;
+  materialTrial?: TrialContract[];
+};
 const prefix = "/api/v1/cargo/gps";
 function bad(): never {
   throw new HttpError(400, "invalid_gps_request", "查询条件无效");
@@ -63,7 +64,7 @@ export async function routeGps(
   const access = ["order.view", "style_progress.read"] as const;
   for (const k of access) requirePermission(actor.permissions, k);
   const c = await deps.pool.connect();
-  let rows: ContractLink[],
+  let rows: OwnedContract[],
     schedule = false;
   try {
     await c.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
@@ -76,17 +77,7 @@ export async function routeGps(
       requirePermission(actor.permissions, "schedule.view");
       requirePermission(current.permissions, "schedule.view");
     }
-    rows = (
-      await c.query<ContractLink>(`SELECT so.id::text id,l.sales_contract_no contract,l.external_id "sourceId"
-    FROM sales_orders so ${effectiveOrderJoins(true)}
-    JOIN sales_order_source_links l ON l.sales_order_id=${sourceOwnerSql(true)}
-      AND l.source_system='ainuoke' AND l.source_entity_type='sales_contract'
-    JOIN ainuoke_sales_order_contract_mirrors m ON m.sales_order_id=l.sales_order_id
-      AND m.source_id=l.external_id AND m.sales_contract_no=l.sales_contract_no
-    WHERE attribution.effective_order_id=so.id
-      AND (so.creation_source='ainuoke' OR attribution.attribution_change_id IS NOT NULL)
-    ORDER BY so.id,l.id`)
-    ).rows;
+    rows = await ownedContracts(c);
     await c.query("COMMIT");
   } catch (error) {
     await c.query("ROLLBACK").catch(() => undefined);
@@ -122,17 +113,20 @@ export async function routeGps(
     if (!shipment) missing();
     sendJson(response, 200, shipment);
   } else if (resource === "/materials") {
-    checkQuery(p, ["orderId", "q", "filter", "limit", "offset"]);
+    checkQuery(p, ["orderId", "q", "filter", "limit", "offset", "range"]);
+    const range = p.get("range");
+    if (range !== null && range !== "all") bad();
+    const scope =
+      edition.materialTrial && id === null && range !== "all"
+        ? new Set(trialOrderIds(rows, edition.materialTrial))
+        : null;
+    const visible = scope ? selected.filter((o) => scope.has(o.id)) : selected;
     const filter = gpsFilters.find((v) => v === (p.get("filter") ?? "all"));
     const limit = count(p.get("limit"), 50, 200),
       offset = count(p.get("offset"), 0, 99999999);
     const q = p.get("q") ?? "";
     if (!filter || !limit || q.length > 160) bad();
-    sendJson(
-      response,
-      200,
-      gpsMaterials(s, selected, filter, q, offset, limit),
-    );
+    sendJson(response, 200, gpsMaterials(s, visible, filter, q, offset, limit));
   } else missing();
   return true;
 }
