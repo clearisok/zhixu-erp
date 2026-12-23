@@ -6938,6 +6938,15 @@
       "sha256": "ba40b0027215a8491e6498d8acb31d1a8f7ccddbd6af553cb1ffa8b657523920",
       "supersedes": "next-direct-invoice-decisions-20261223",
       "changeReason": "Record the six-day Air rule approved for Next invoice arrival dates under D224-A."
+    },
+    {
+      "id": "next-direct-declared-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "94a73a86a9ab35506d71bd60c54932d057d1ee51",
+      "sha256": "872b1282a70a95ef558b2a64f8aa1373f5eae5ff35c904f24f205a60f62e3dc9",
+      "supersedes": "next-direct-air-decisions-20261223",
+      "changeReason": "Record D224-B for the verified declaration list, CX consolidation and separate date batches for ambiguous Express shipments."
     }
   ],
   "pages": [
