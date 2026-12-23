@@ -93,7 +93,56 @@ export function materialFeed(
       throw Error("material_pointer_invalid");
     return m;
   }
+  // Directory and freight can advance independently from slower unit lookups.
+  // Each channel is immutable until the rename of a verified, install-bound pointer.
+  function channel<T>(name: "directory" | "freight") {
+    const path = join(root, "next-" + name + ".json");
+    return {
+      async write(value: T) {
+        const data = Buffer.from(JSON.stringify(value));
+        if (data.length > budget) throw Error("direct_size");
+        const body = await compress(data);
+        const file = "next-" + name + "-" + randomUUID() + ".gz";
+        const meta = { binding, file, digest: digest(body) };
+        await durable(join(root, file), body, 0o640);
+        await syncDir(root);
+        const pending = join(root, randomUUID() + ".pending");
+        await durable(
+          pending,
+          Buffer.from(JSON.stringify({ meta, hash: hash(meta) })),
+          0o640,
+        );
+        await rename(pending, path);
+        await syncDir(root);
+      },
+      async load(previous?: string) {
+        const x = JSON.parse((await read(path, true)).toString("utf8"));
+        if (
+          !x.meta ||
+          x.meta.binding !== binding ||
+          hash(x.meta) !== x.hash ||
+          !new RegExp("^next-" + name + "-[a-f0-9-]{36}[.]gz$").test(
+            x.meta.file,
+          )
+        )
+          throw Error("direct_manifest");
+        if (previous === x.hash) return;
+        const bytes = await read(join(root, x.meta.file), true);
+        if (digest(bytes) !== x.meta.digest) throw Error("direct_hash");
+        return {
+          key: String(x.hash),
+          value: JSON.parse(
+            (await decompress(bytes, { maxOutputLength: budget })).toString(
+              "utf8",
+            ),
+          ) as T,
+        };
+      },
+    };
+  }
   return {
+    directory: channel<import("./direct-sync.js").Directory>("directory"),
+    freight: channel<import("./direct-sync.js").Freight>("freight"),
     async index() {
       const { index, tracking } = await current();
       const paused = await lstat(join(root, "paused")).then(
@@ -113,7 +162,11 @@ export function materialFeed(
         if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
         // An interrupted initial write requires review, never silently re-seed.
         const { readdir } = await import("node:fs/promises");
-        if ((await readdir(root)).some((f) => f.endsWith(".gz")))
+        if (
+          (await readdir(root)).some(
+            (f) => !f.startsWith("next-") && f.endsWith(".gz"),
+          )
+        )
           throw Error("material_pointer_missing");
         return;
       }

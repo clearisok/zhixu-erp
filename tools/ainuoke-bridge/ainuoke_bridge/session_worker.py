@@ -18,6 +18,20 @@ def main():
             data = json.loads(line)
             started = monotonic()
             policy = data.pop('capturePolicy', None)
+            logistics = data.pop('nextLogistics', None)
+            if logistics is not None:
+                if (policy != 'integrity-v2' or data.get('mode') != 'catalog-discovery'
+                        or data.get('contracts') != [] or logistics not in ('materials','invoices')):
+                    raise ValueError('logistics_scope')
+                from .next_logistics import read_pair
+                owner.bind(data)
+                result = read_pair(logistics, data, owner, started)
+                sys.stdout.write(json.dumps({'schemaVersion':'ainuoke-session-diagnostics.v1',
+                                            'requests':[], 'logistics':result},ensure_ascii=False)+'\n')
+                sys.stdout.flush()
+                if owner.stopped:
+                    return 0
+                continue
             demand = data.pop('nextDemands', False)
             if type(demand) is not bool or demand and (policy != 'integrity-v2'
                     or data.get('mode') != 'catalog-contracts'

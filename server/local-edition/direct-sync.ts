@@ -1,0 +1,157 @@
+import { randomUUID } from "node:crypto";
+import type { Pool } from "pg";
+import type { AdditionDiscoveryBundle } from "../ainuoke-source/additions.js";
+import {
+  previewCatalog,
+  publishNextCatalog,
+} from "../ainuoke-source/catalog.js";
+import { SourceError, inspect } from "../ainuoke-source/contract.js";
+import type { CollectorConfig } from "../ainuoke-source/collector.js";
+import type { createSessionCollector } from "../ainuoke-source/session-collector.js";
+import type { materialFeed } from "./material-feed.js";
+export type Directory = { requestId: string; bundle: AdditionDiscoveryBundle };
+export type DirectSink = (input: AdditionDiscoveryBundle) => Promise<void>;
+export type Dataset = { report: string; fields: string[]; rows: unknown[][] };
+export type Freight = {
+  requestId: string;
+  at: string;
+  contracts: [string, string, string][];
+  materials: Dataset;
+  invoices: Dataset;
+};
+type Feed = ReturnType<typeof materialFeed>;
+
+export function validateDataset(input: unknown, id: string): Dataset {
+  const d = input as Dataset;
+  inspect(input);
+  if (
+    !d ||
+    d.report !== id ||
+    !Array.isArray(d.fields) ||
+    new Set(d.fields).size !== d.fields.length ||
+    !d.fields.every(
+      (k) => typeof k === "string" && /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(k),
+    ) ||
+    !Array.isArray(d.rows) ||
+    !d.rows.length ||
+    d.rows.length > 100000 ||
+    d.rows.some(
+      (r) =>
+        !Array.isArray(r) ||
+        r.length !== d.fields.length ||
+        r.some(
+          (v) =>
+            v != null && !["number", "string", "boolean"].includes(typeof v),
+        ),
+    )
+  )
+    throw new SourceError("direct_report_invalid");
+  return d;
+}
+
+export function directSink(
+  feed: Feed,
+  cfg: CollectorConfig,
+  owner: ReturnType<typeof createSessionCollector>,
+): DirectSink {
+  return async (bundle) => {
+    const checked = await previewCatalog(bundle);
+    if (!checked.rows.length) throw new SourceError("next_catalog_empty");
+    const requestId = randomUUID();
+    await feed.directory.write({ requestId, bundle: checked.bundle });
+    console.log(
+      JSON.stringify({
+        directory: checked.rows.length,
+        at: checked.capturedAt,
+      }),
+    );
+    const read = async (name: "materials" | "invoices", report: string) => {
+      const raw = (await owner.collect(
+        cfg,
+        { mode: "catalog-discovery", contracts: [] },
+        { capturePolicy: "integrity-v2", nextLogistics: name },
+      )) as { logistics?: { problem?: string } };
+      const code = raw.logistics?.problem;
+      if (code)
+        throw new SourceError(
+          /^[a-z_]{1,55}$/.test(code) ? code : "logistics_invalid",
+        );
+      return validateDataset(raw.logistics, report);
+    };
+    try {
+      const materials = await read("materials", "6087051"),
+        invoices = await read("invoices", "6087119");
+      const contracts = checked.rows.map(
+        (r) =>
+          [r.sourceId, r.salesContractNo, r.styleNo ?? ""] as [
+            string,
+            string,
+            string,
+          ],
+      );
+      const at = new Date().toISOString();
+      await feed.freight.write({
+        requestId,
+        contracts,
+        materials,
+        invoices,
+        at,
+      });
+      console.log(
+        JSON.stringify({
+          logistics: materials.rows.length,
+          invoices: invoices.rows.length,
+          at,
+        }),
+      );
+    } catch (e) {
+      if (
+        !(e instanceof SourceError) ||
+        !owner.available() ||
+        !(
+          e.code.startsWith("logistics_") ||
+          [
+            "selected_source_response_limit",
+            "selected_source_timeout",
+          ].includes(e.code)
+        )
+      )
+        throw e;
+      // The next scheduled cycle can retry this pair. Never publish half a result.
+      console.warn("logistics retained", e.code);
+    }
+  };
+}
+
+export async function consumeDirectory(
+  pool: Pool,
+  feed: Feed,
+  key: string,
+  fingerprint: string,
+  previous?: string,
+) {
+  const updated = await feed.directory.load(previous);
+  if (!updated) return previous;
+  const { requestId, bundle } = updated.value;
+  const stored = await pool.query(
+    "SELECT 1 FROM ainuoke_catalog_runs WHERE source_key=$1 AND account_fingerprint=$2 AND request_id=$3",
+    [key, fingerprint, requestId],
+  );
+  if (!stored.rowCount) {
+    const result = await publishNextCatalog(
+      pool,
+      key,
+      fingerprint,
+      requestId,
+      bundle,
+    );
+    console.log(
+      JSON.stringify({
+        catalog: result.contracts,
+        created: result.createdOrders,
+        pending: result.pendingOrders,
+      }),
+    );
+  }
+  return updated.key;
+}

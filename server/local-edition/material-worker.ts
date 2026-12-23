@@ -1,3 +1,4 @@
+import { directSink } from "./direct-sync.js";
 import { lstat, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { join } from "node:path";
@@ -105,7 +106,18 @@ async function main() {
       }
       for (let attempt = 0; ; attempt++) {
         try {
-          const state = await runMaterialSync(scope, cfg, owner, last);
+          const direct =
+            process.env.WEAVEOPS_NEXT_DIRECT === "1"
+              ? directSink(feed, cfg, owner)
+              : undefined;
+          const state = await runMaterialSync(
+            scope,
+            cfg,
+            owner,
+            last,
+            Date.now,
+            direct,
+          );
           if (abort.signal.aborted) return;
           await feed.publish(state);
           last = state;

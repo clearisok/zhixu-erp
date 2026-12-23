@@ -271,8 +271,9 @@ export async function runMaterialSync(
   owner: Collector,
   previous?: LiveState,
   clock: () => number = Date.now,
+  direct?: import("../local-edition/direct-sync.js").DirectSink,
 ) {
-  return runCycle(scope, config, owner, previous, clock, true);
+  return runCycle(scope, config, owner, previous, clock, true,direct);
 }
 
 async function runCycle(
@@ -282,6 +283,7 @@ async function runCycle(
   previous: TrialState | LiveState | undefined,
   clock: () => number,
   live: boolean,
+  direct?: import("../local-edition/direct-sync.js").DirectSink,
 ): Promise<LiveState> {
   const cfg = parseCollectorConfig(config);
   const trial = structuredClone(
@@ -355,6 +357,7 @@ async function runCycle(
     if (hash(sorted(before.active)) !== hash(sorted(active)))
       return reject("catalog_business_content_changed");
   }
+  if(live && direct)await direct(discovery.bundle);
   const known = new Map(priorKnown.map((t) => [t.sourceId, t]));
   for (const t of active) known.set(t.sourceId, t);
   const due = active.filter((t) => {
