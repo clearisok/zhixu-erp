@@ -1,9 +1,10 @@
-# 织序 Next · 物料需求确认 V5 · #226
+# 织序 Next · 当前状态
 
-2026-12-24 · main **143e1c96a5da268cd12363daf880fdd8382be89e** · [用户决定、验证和回退](tasks/active/issue226-demand.md) · [V4 历史状态](tasks/completed/2026-12-24-before-226-v5/CURRENT_STATE.md)
+2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · [Next V5 部署核对](tasks/active/issue226-demand.md#v5-部署核对) · [个人艾诺科账号发布实测](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测) · [V5 评审时状态](tasks/completed/2026-12-24-before-222-records/CURRENT_STATE.md)
 
-分支 feat/226-effective-demand。用户批准开发和验证。Next 当前发布记录为 #227 的 bb442f27，V5 尚未合并、部署或人工验收。沿用现有艾诺科直采，不写回来源。原核对入口保留。
+[PR #228](https://github.com/clearisok/zhixu-erp/pull/228) 已合并。12 月 24 日 21:27 部署时，Junto Next 网页为 96565b5b，独立物料采集为 bb442f27，个人连接为 22a283be。已完成备份、隔离升级、兼容回退演练及发布核对。后续操作前须复核现场，保留 0071 及新增历史记录。
 
-[D226-V5](DECISION_LOG.md) 适用于 Next 物料追踪。在有效订单下持续保存人工选择，申购依据变更后保留原值并提示复核。两项经用户核实的历史采购量只匹配原物料。跨合同、不同完整款号不联动。无法换算的物料保留原行。
+- [物料需求确认 #226](tasks/active/issue226-demand.md) 按 [D226-V5](DECISION_LOG.md) 保存人工选择。申购依据变更后保留原值并提示复核。两项已核实的历史采购量只匹配原物料。跨合同、不同完整款号不联动，无法换算的物料保留原行。艾诺科直采保持只读，保留原核对入口。
+- [个人艾诺科账号 #221](features/AINUOKE_API_SYNC.md) 已随 [#227](https://github.com/clearisok/zhixu-erp/pull/227) 进入 main。个人服务仅管理本人的连接，无固定八小时期限。上游仍有 HTTP 明文及席位风险。上传助手独立运行，未共享令牌。
 
-下一步为 PR 评审。上线需单独授权，先备份、在隔离副本验证 0071 和运行角色，再验证旧应用的兼容回退。历史 HTTP 上游风险仍在。
+两项业务验收均待用户确认。个人连接的[本人验收步骤](tasks/active/issue221-personal-ainuoke-20261223.md#本人业务验收)单独列出，未用真实员工凭据试登。

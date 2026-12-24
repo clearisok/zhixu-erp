@@ -1,11 +1,7 @@
-# 织序 Next · 物料需求确认 V5 · #226
+# 织序 Next · 当前接力
 
-2026-12-24 · main **143e1c96a5da268cd12363daf880fdd8382be89e** · [用户决定、验证和回退](tasks/active/issue226-demand.md) · [V4 历史状态](tasks/completed/2026-12-24-before-226-v5/CURRENT_STATE.md)
+2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · [Next V5 部署核对](tasks/active/issue226-demand.md#v5-部署核对) · [个人艾诺科账号发布实测](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测) · [V5 评审时接力](tasks/completed/2026-12-24-before-222-records/AI_HANDOFF.md)
 
-分支 feat/226-effective-demand。用户批准开发和验证。Next 当前发布记录为 #227 的 bb442f27，V5 尚未合并、部署或人工验收。沿用现有艾诺科直采，不写回来源。原核对入口保留。
-
-[D226-V5](DECISION_LOG.md) 适用于 Next 物料追踪。在有效订单下持续保存人工选择，申购依据变更后保留原值并提示复核。两项经用户核实的历史采购量只匹配原物料。跨合同、不同完整款号不联动。无法换算的物料保留原行。
-
-恢复时核对 [Issue #226](https://github.com/clearisok/zhixu-erp/issues/226)、任务分支、远端 HEAD 及检查记录。[此前接力](tasks/completed/2026-12-24-before-226-v5/AI_HANDOFF.md) 保留 V4 的历史证据。禁止将新副本初始化脚本用于在运行的 Next。保留 0071 及已确认历史。
-
-工程版本 bfe98bf2cc3017a22263eb1eaf7dbe50bd9baf9d 已核实送达，发布证据绑定到该提交。隔离测试及构建见任务记录。下一步通过 PR 审查，部署与业务验收需另行记录。
+- [#221](https://github.com/clearisok/zhixu-erp/issues/221) 的 22a283be 已随 #227 进入主线。[#222](https://github.com/clearisok/zhixu-erp/pull/222) 剩余的 9e95a323 仅涉及文档，首次发布证据已整理到任务记录。旧回退预案已失效。个人连接密钥、密文分开保管，保留独立版本和私有通道。
+- [#226](https://github.com/clearisok/zhixu-erp/issues/226#issuecomment-8034460791) 经 #228 合并并部署。应用、物料、个人服务分别为 96565b5b、bb442f27、22a283be。维护前核实现场及三个 Compose 清单。只用保留 0071、归属核对适配和新增记录的兼容回退包。禁止在已有实例运行新副本初始化脚本。
+- 下一步为业务验收。分别记录个人连接和物料需求确认结果。文档整理未操作生产服务或真实账号。

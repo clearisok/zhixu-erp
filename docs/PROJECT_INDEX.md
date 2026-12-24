@@ -1,3 +1,5 @@
+2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · [Next V5 部署核对](tasks/active/issue226-demand.md#v5-部署核对) · [个人艾诺科账号发布实测](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)
+
 2026-12-24 · main **143e1c96a5da268cd12363daf880fdd8382be89e** · [Next #226 V5 需求确认与更新](tasks/active/issue226-demand.md)
 
 2026-12-24 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [Next #226 V4 物料整页、入库差额和出运建议](tasks/active/issue226-next.md)
@@ -6,9 +8,9 @@
 
 2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [Next #214 U2 v1 申购与厂供复核](tasks/active/issue214-u2-20261223.md) · [物料追踪](features/NEXT_DESK.md) · [申购单位与核料记录](features/AINUOKE_IT_MATERIAL_SOURCE.md) · [采集](features/AINUOKE_SYNC_RELIABILITY.md) · [此前索引](tasks/completed/2026-12-23-before-issue214-u2/PROJECT_INDEX.md)
 
-2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [个人艾诺科账号 #221](tasks/active/issue221-personal-ainuoke-20261223.md) · [个人账号边界](features/AINUOKE_API_SYNC.md) · [此前索引](tasks/completed/2026-12-23-before-issue221/PROJECT_INDEX.md)
+2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [个人艾诺科账号 #221](tasks/active/issue221-personal-ainuoke-20261223.md) · [个人账号边界](features/AINUOKE_API_SYNC.md) · [本人业务验收](tasks/active/issue221-personal-ainuoke-20261223.md#本人业务验收) · [此前索引](tasks/completed/2026-12-23-before-issue221/PROJECT_INDEX.md)
 
-2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#219 Next 个人报价归档、页头及 U1 试查](tasks/active/issue219-next-quote-workspace-20261223.md) · [报价](features/QUOTE_CENTER.md#next-个人归档--219) · [页面](features/NEXT_DESK.md) · 开发验证，未部署。
+2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#219 开发记录 · Next 个人报价归档、页头及 U1 试查](tasks/active/issue219-next-quote-workspace-20261223.md) · [报价](features/QUOTE_CENTER.md#next-个人归档--219) · [页面](features/NEXT_DESK.md) · 此条记录开发阶段，后续见 [#220 发布核对](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)。
 
 2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#214 自动纳入后续合格合同及实采](tasks/active/issue214-material-trial-20261223.md#自动采集) · [独立进程](features/AINUOKE_SYNC_RELIABILITY.md) · [物料追踪](features/NEXT_DESK.md)
 
