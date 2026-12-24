@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Drawer } from "@/components/foundation";
 import { json } from "./data";
 import { SearchBox } from "./gps";
+import { scopeParams, type MaterialScope } from "./order-group-selection";
 import { GpsPager, GpsPending, useGpsQuery } from "./gps-client";
 import { Events, materialId, type Detail, type Setting } from "./material-events";
 import { fmt } from "./material-settings";
@@ -147,7 +148,8 @@ function Preview({
     } catch (error) {
       if (controller.signal.aborted) return;
       const status = (error as { status?: number }).status;
-      if (status === 401 || status === 403) refresh();
+      if (status === 409) set("changed");
+      else if (status === 401 || status === 403) refresh();
       else set("error");
       return;
     }
@@ -197,7 +199,8 @@ function Preview({
 }
 
 export function MaterialFollowUp({
-  orderId,
+  scope,
+  reloadGroups,
   q,
   review,
   overseas,
@@ -209,7 +212,8 @@ export function MaterialFollowUp({
   saved,
   ...settings
 }: Setting & {
-  orderId: string;
+  scope: MaterialScope;
+  reloadGroups: () => void;
   q: string;
   review: boolean;
   overseas: boolean;
@@ -242,7 +246,7 @@ export function MaterialFollowUp({
   const params = new URLSearchParams({
     view: "tracking-v4", follow, filter, page: String(query.page), q: query.q,
   });
-  if (orderId) params.set("orderId", orderId);
+  scopeParams(params, scope);
   if (batch) params.set("batch", batch);
   if (query.overseas) params.set("overseas", "1");
   if (query.review) params.set("review", "1");
@@ -266,6 +270,7 @@ export function MaterialFollowUp({
   const refresh = () => {
     origin.current = null;
     expand(undefined);
+    if (scope.orderGroupId) reloadGroups();
     list.retry();
   };
 
@@ -374,7 +379,7 @@ export function MaterialFollowUp({
         {invalid ? (
           <p className="wg-warning" role="alert">{invalid}</p>
         ) : !data ? (
-          <GpsPending {...list} />
+          <GpsPending {...list} retry={refresh} />
         ) : changed ? (
           <Changed refresh={refresh} />
         ) : (
@@ -407,7 +412,7 @@ export function MaterialFollowUp({
                     </small>
                   </button>
                   {active && (
-                    !group.data ? <GpsPending {...group} /> :
+                    !group.data ? <GpsPending {...group} retry={group.error && scope.orderGroupId ? refresh : group.retry} /> :
                     expanded.preview && group.data.preview ? (
                       <Preview
                         path={path}

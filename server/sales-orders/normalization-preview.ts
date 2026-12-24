@@ -63,6 +63,8 @@ export const NORMALIZATION_REFERENCES = [
  ['production_order_execution_trackings','sales_order_id','id'],
  ['production_order_execution_tracking_versions','sales_order_id','tracking_id'],
  ['material_demand_decisions','sales_order_id','id'],
+ // Declared FK, not execution evidence. See the private preference filter below.
+ ['personal_order_group_members','sales_order_id','sales_order_id'],
  ['material_arrival_demands','sales_order_id','id'],
  ['material_arrival_plans','sales_order_id','id'],
  ['material_arrival_plan_versions','sales_order_id','plan_id'],
@@ -80,6 +82,9 @@ const references=NORMALIZATION_REFERENCES;
 /** Optional only for an unupgraded rehearsal. A partial financial schema fails
  * closed. Observations are reference evidence, never actual bank payments. */
 export async function normalizationReferences(client:PoolClient){
+ const groupTables=['personal_order_groups','personal_order_group_members','personal_order_group_revisions'];
+ const groupCount=(await client.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname=ANY($1::text[])",[groupTables])).rows[0].n;
+ if(groupCount!==0&&groupCount!==groupTables.length)throw new HttpError(503,'order_group_reference_schema_incomplete','Personal order group schema is incomplete');
  const demandTables=['material_demand_decisions','material_demand_unit_rules'];
  const demandCount=(await client.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname=ANY($1::text[])",[demandTables])).rows[0].n;
  if(demandCount!==0&&demandCount!==demandTables.length)throw new HttpError(503,'demand_reference_schema_incomplete','Material demand schema is incomplete');
@@ -94,6 +99,9 @@ export async function normalizationReferences(client:PoolClient){
  const monthFinancialReady=(await client.query("SELECT to_regclass('public.server_closing_month_financial_links') IS NOT NULL AS ready")).rows[0].ready;
  const laborEvidenceReady=(await client.query("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='sales_order_commercial_lines' AND column_name='labor_confirmation_source') AS ready")).rows[0].ready;
  const references=NORMALIZATION_REFERENCES.filter(([table])=>
+  // A personal bookmark stays on the original order. It cannot change business
+  // ownership. Never expose or count these links in shared previews or proofs.
+  table!=='personal_order_group_members'&&
   (demandCount===demandTables.length||table!=='material_demand_decisions')&&
   (catalogCount===catalogTables.length||!catalogTables.includes(table))&&(laborAdoptionsReady||table!=='order_labor_adoption_commands')&&(garmentTargetsReady||table!=='ainuoke_garment_target_commands')&&(garmentCommandsReady||table!=='ainuoke_garment_collection_commands')&&(refreshReady||table!=='ainuoke_order_source_refresh_receipts')&&(planRequestsReady||table!=='sales_order_delivery_plan_requests'));
  const present=(await client.query<{n:number}>(`SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace

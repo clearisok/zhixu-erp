@@ -57,7 +57,7 @@ export function applicablePlan(r: Material, plans: ScheduleHint[]) {
   );
 }
 const index = new WeakMap<Material, string>();
-function matches(r: Material, words: string[]) {
+function matches(r: Material, words: string[], orderTerms: string) {
   if (!words.length) return true;
   let hay = index.get(r);
   if (!hay) {
@@ -86,8 +86,8 @@ function matches(r: Material, words: string[]) {
     /^\d{3}$/.test(w)
       ? colorCode(r.color) === w
       : /^[0-9]{4}$/.test(w)
-        ? normalize(r.style).includes(w)
-        : hay!.includes(w),
+        ? normalize(r.style).includes(w) || orderTerms.includes(w)
+        : hay!.includes(w) || orderTerms.includes(w),
   );
 }
 export type TrackingParams = Options & {
@@ -127,6 +127,7 @@ export function trackingCandidates(
   const words = normalize(p.q).split(/\s+/u).filter(Boolean);
   let pending = false;
   for (const o of linked) {
+    const orderTerms = normalize(o.orderTerms ?? "");
     const stats = (orderStats[o.id] = { fabric: 0, other: 0, source: 0 });
     for (const t of o.tracks) {
       const scope = project ? project(t, o.id) : materialsByTrack.get(t);
@@ -141,7 +142,7 @@ export function trackingCandidates(
         stats.source += r.d.length;
         if (fabric(r)) stats.fabric++;
         else stats.other++;
-        if (!matches(r, words)) continue;
+        if (!matches(r, words, orderTerms)) continue;
         const remaining = p.advice ? available(r, p, s.day) : 0;
         if (
           p.advice &&

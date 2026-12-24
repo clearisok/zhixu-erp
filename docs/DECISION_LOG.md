@@ -1,5 +1,12 @@
 # 决策日志
 
+### D232-P Next 物料追踪的个人订单组
+
+2026-12-24 · Active · [用户批准 v1-P 与验证范围](tasks/active/issue232-personal-groups.md)。同一账号在同一实例内共享个人定义，当前选中组保留在本机。只影响物料详情、出运建议、跟进和催料清单。保持 D230-A 和 D226-V5 的计算、复制和权限。
+
+- [0072](../database/migrations/0072_personal_order_groups.sql)为个人分组、正式订单成员和版本审计增表。[独立接口](../server/cargo/order-groups.ts)沿用会话、写入边界及订单和进度读取权，校验账户、版本、可见目录和有效订单。目录暂时不可见的关联继续保留且不返回。[归属核对](../server/sales-orders/normalization-preview.ts)登记已知外键，排除个人偏好及计数，不以个人分组决定业务归属。
+- [物料路由](../server/cargo/gps-routes.ts)先按完整有权目录排除归属冲突，再按稳定订单主键取并集，先筛后算。空组及失效组不能扩大成全部订单。[跟进预览](../server/cargo/follow-page.ts)绑定版本与有效成员。[切组](../features/next-desk/order-group-selection.ts)只留本机选择，保存草稿不改变原合同、库存、排单或人工需求。
+
 ### D230-A Next 物料跟进与单家催料
 
 2026-12-24 · Active · [用户决定及验收](tasks/active/issue230-follow-up.md)。在 D226-V5 上增加只读视图。替换预计列可能将末批到厂显示为整单到齐的措辞。现有差额、出运建议、原核对及到厂原始记录不变。

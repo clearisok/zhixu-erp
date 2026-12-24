@@ -22,6 +22,8 @@ import {
   type Detail,
 } from "./material-events";
 import { MaterialFollowUp } from "./material-follow-up";
+import { OrderGroupBar } from "./order-group-bar";
+import { scopeParams, usePersonalGroups } from "./order-group-selection";
 import { MaterialSettings, fmt, gapTone } from "./material-settings";
 import { coverage } from "../../server/cargo/follow-coverage";
 import type { TrackingResult } from "../../server/cargo/tracking-page";
@@ -316,6 +318,7 @@ export function MaterialDesk({
   const [draw, show] = useState(""),
     [detail, select] = useState<Detail>();
   const [notice, notify] = useState("");
+  const groups = usePersonalGroups(orderId);
   const { view, flat, advice, q, page, sort, desc, overseas, review, extra } =
     s;
   const change = (delta: Partial<State>) => {
@@ -327,7 +330,7 @@ export function MaterialDesk({
     q,
     page: String(page),
   });
-  if (orderId) params.set("orderId", orderId);
+  scopeParams(params, groups.scope);
   if (sort >= 0) params.set("sort", String(sort));
   for (const [k, v] of Object.entries({
     flat,
@@ -338,7 +341,7 @@ export function MaterialDesk({
     review: review && !advice,
   }))
     if (v) params.set(k, "1");
-  const req = useGpsQuery<TrackingResult>("/materials?" + params, 160);
+  const req = useGpsQuery<TrackingResult>(groups.ready ? "/materials?" + params : null, 160);
   const { data } = req,
     items = data?.items ?? [];
   const selected = items.find((r) => r.order === draw),
@@ -485,6 +488,11 @@ export function MaterialDesk({
         </div>
       </NextHeader>
       <div className="mt-workspace">
+        {!orderId && (!detail || groups.invalid) && <OrderGroupBar state={groups} q={q} reset={(q) => {
+          if (detail) back();
+          show("");
+          change({ q });
+        }} />}
         {notice && (
           <div className="wn-notice" role="status">
             {notice}
@@ -493,11 +501,13 @@ export function MaterialDesk({
             </button>
           </div>
         )}
-        {draw === "follow" && (
+        {draw === "follow" && groups.ready && (
           <MaterialFollowUp
-            key={orderId}
+            key={JSON.stringify(groups.scope)}
+            scope={groups.scope}
+            reloadGroups={groups.refresh}
             {...settings}
-            {...{ orderId, q, review, overseas, detail, select, open, back }}
+            {...{ q, review, overseas, detail, select, open, back }}
             close={() => show("")}
             saved={(message) => {
               notify(message);
@@ -506,7 +516,13 @@ export function MaterialDesk({
             }}
           />
         )}
-        {detail ? (
+        {groups.invalid ? (
+          <div className="wg-pending" role="alert">
+            所选订单组已失效，请重新选择订单组或全部订单
+          </div>
+        ) : !groups.ready ? (
+          <GpsPending error={groups.error} retry={groups.refresh} />
+        ) : detail ? (
           draw === "follow" ? null : !data ? (
             <GpsPending {...req} />
           ) : r ? (
@@ -594,7 +610,10 @@ export function MaterialDesk({
               </div>
             )}
             {!data ? (
-              <GpsPending {...req} />
+              <GpsPending {...req} retry={() => {
+                groups.refresh();
+                req.retry();
+              }} />
             ) : (
               <>
                 {data.pending && (

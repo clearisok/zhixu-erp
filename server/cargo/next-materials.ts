@@ -163,7 +163,7 @@ function followLine(
 
 export function materialPage(
   index: MaterialIndex,
-  orders: OwnedContract[],
+  orders: Pick<OwnedContract, "id" | "sourceId" | "contract" | "due">[],
   id: string | null,
   q: string,
   offset: number,
