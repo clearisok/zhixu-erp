@@ -8,4 +8,4 @@
 
 恢复时核对 [Issue #226](https://github.com/clearisok/zhixu-erp/issues/226)、任务分支、远端 HEAD 及检查记录。[此前接力](tasks/completed/2026-12-24-before-226-v5/AI_HANDOFF.md) 保留 V4 的历史证据。禁止将新副本初始化脚本用于在运行的 Next。保留 0071 及已确认历史。
 
-工程检查点已完成隔离专项 116 项和本地构建。下一步将本次决策文档绑定到该检查点 Git blob，复核发布基线。真实业务验收及部署尚未执行。
+工程版本 bfe98bf2cc3017a22263eb1eaf7dbe50bd9baf9d 已核实送达，发布证据绑定到该提交。隔离测试及构建见任务记录。下一步通过 PR 审查，部署与业务验收需另行记录。

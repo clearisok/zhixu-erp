@@ -6956,6 +6956,15 @@
       "sha256": "ef71ad144d429857253714f00be345f82a18783049a205a2cc132a231f07d46c",
       "supersedes": "next-direct-declared-decisions-20261223",
       "changeReason": "Record D226, the approved Next tracking view, scope of material ledgers, signed receipt balance and scheduling rules."
+    },
+    {
+      "id": "next-demand-decisions-20261224",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bfe98bf2cc3017a22263eb1eaf7dbe50bd9baf9d",
+      "sha256": "6e05f24ac4a5d0663b3805e17463fe3281cf6b92be878349021fb99c4999d8d0",
+      "supersedes": "next-tracking-decisions-20261224",
+      "changeReason": "Record D226-V5. Approved Next material decisions, scoped version review, purchase exceptions, unit handling and immutable history."
     }
   ],
   "pages": [
