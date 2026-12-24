@@ -30,6 +30,7 @@ function sample(
     ["a", "sample1"],
     ["b", "sample2"],
   ],
+  revision = false,
 ) {
   const fields =
     "ExpContractNo id lx CnName QtyUnit TotalNum cgmxid cgnum rkmxid rknum ckmxid ckdh ckrq OutStoreNum cymxid cydh cyrq CYNum TransType insideorderno CnColor SupplyType GoodsNo InStorageNum Brand ckhdyc".split(
@@ -95,6 +96,16 @@ function sample(
   line(1, 5, 80, "厂供", "大身", 0);
   line(1, 6, 10, "厂供", "滚条", 0);
   line(1, 7, 33, "自购", "", 33, false, "800黑色");
+  if (revision === true) line(1, 8, 125, "厂供", "大身", 0);
+  if (revision === "link") {
+    line(1, 9, 29, "厂供", "大身", 0, false, "800黑色");
+    line(1, 10, 36, "厂供", "大身", 0, false, "900绿色");
+    rows.at(-1)[fields.indexOf("GoodsNo")] = "another-sku";
+  }
+  if (revision === "units") {
+    line(1, 11, 9, "厂供", "", 0, false, "910黄色");
+    rows.at(-1)[fields.indexOf("lx")] = "辅料";
+  }
   rows.push(rows[0]);
   const gps = projectFreight(
     {
@@ -112,6 +123,24 @@ function sample(
         rows: [["DECL", "BL-CX-A"]],
       },
       ledgers: {
+        ...(revision === "units"
+          ? {
+              6086257: {
+                fields: [
+                  "ExpContractNo",
+                  "id",
+                  "CnName",
+                  "CnColor",
+                  "SupplyType",
+                  "TotalNum",
+                  "QtyUnit",
+                ],
+                rows: [
+                  [contracts[1][1], 7, "演练面料", "800黑色", "自购", 33, "码"],
+                ],
+              },
+            }
+          : {}),
         6087047: {
           fields: [
             "xshth",
@@ -121,8 +150,9 @@ function sample(
             "SupplyType",
             "TotalNum",
             "PartName",
+            "createTime",
           ],
-          rows: parts,
+          rows: parts.map((p) => [...p, "2026-11-04 09:00:23"]),
         },
       },
     },
@@ -297,7 +327,7 @@ test(
           await screen("events-" + width);
           for (const tab of [
             "需求",
-            "实际需求",
+            "原始申购",
             "采购",
             "入库",
             "出库",
@@ -321,10 +351,10 @@ test(
             "!!document.querySelector('.mt-flat table')",
             "preserved view",
           );
-          await click("全部 22 列");
+          await click("全部 21 列");
           await until(
-            "document.querySelectorAll('.mt-wide th').length===22",
-            "22 columns",
+            "document.querySelectorAll('.mt-wide th').length===21",
+            "21 columns",
           );
           await screen("all-" + width);
           await click("出运建议");
@@ -333,8 +363,224 @@ test(
           await click("原核对");
           await has("返回物料详情");
         }
+        await visit("/materials");
+        await until("!!document.querySelector('[data-field=需求]')", "demand");
+        await evaluate("document.querySelector('[data-field=需求]').click()");
+        await has("选择需求依据");
+        await click("按采购数量");
+        await screen("demand-choice");
+        await click("确认需求");
+        await has("已确认 1 行需求");
+        await has("撤销确认");
+        await screen("demand-saved");
+        await click("撤销确认");
+        await click("确认撤销");
+        await has("已撤销需求确认");
+        await click("返回物料详情");
+        await evaluate(
+          "document.querySelector('[aria-label=物料设置]').click()",
+        );
+        await has("口径设置");
+        await screen("demand-settings");
+        const pairs = [
+          ...new Map(
+            edition.gps.orders.map((o) => [
+              o.sourceId,
+              [o.sourceId, o.contract],
+            ]),
+          ).values(),
+        ];
+        edition.gps = sample(pairs, "link");
+        await command("Emulation.setDeviceMetricsOverride", {
+          width: 1440,
+          height: 1000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await visit("/materials");
+        const first =
+          "[data-field=需求][aria-label*='S-01-1'][aria-label*='711']";
+        await until(
+          "!!document.querySelector(" + JSON.stringify(first) + ")",
+          "linked row",
+        );
+        await evaluate(
+          "document.querySelector(" + JSON.stringify(first) + ").click()",
+        );
+        await has("同批同料");
+        await has("单独勾选");
+        await has("共确认 2 行");
+        await screen("demand-batch");
+        await click("确认需求");
+        await has("已确认 2 行需求");
+        const rows = (await request("buyer", "&flat=1")).items;
+        assert.deepEqual(
+          rows
+            .filter((r) => r.demand.status === "confirmed")
+            .map((r) => r.demand.quantity)
+            .sort(),
+          [29, 80],
+        );
+        assert.equal(
+          rows.find((r) => r.color === "900绿色").demand.status,
+          "auto",
+        );
+        edition.gps = sample(pairs, true);
+        await visit("/materials");
+        await has("有更新");
+        await evaluate(
+          "document.querySelector(" + JSON.stringify(first) + ").click()",
+        );
+        await has("上次采用");
+        await has("新增");
+        await click("采用最新建议");
+        await screen("demand-update");
+        await click("更新需求");
+        await has("已确认 1 行需求");
+        assert.equal(
+          (await request("buyer", "&q=711")).items.find(
+            (r) => r.style === "S-01-1",
+          ).demand.quantity,
+          125,
+        );
         assert.deepEqual(errors, []);
       },
     );
   },
 );
+
+test("Team decisions survive a new snapshot. A new version requires explicit adoption, stale batches cannot overwrite it", async (t) => {
+  const f = await startFulfillment(t);
+  const edition = await syntheticEdition(f.pool);
+  const pairs = [
+    ...new Map(
+      edition.gps.orders.map((o) => [o.sourceId, [o.sourceId, o.contract]]),
+    ).values(),
+  ];
+  edition.gps = sample(pairs);
+  edition.materialSync = async () => {
+    throw Error("unused");
+  };
+  const origin = await f.serve("enabled", edition);
+  const req = (role, path, body, status = 200) =>
+    f.request(role, "cargo/" + path, body, status, origin);
+  const getList = async (suffix = "") =>
+    (await req("buyer", "gps/materials?view=tracking-v4&flat=1" + suffix))
+      .items;
+  await req("finance", "demand", undefined, 403);
+  await req("buyer", "demand?key=bad", undefined, 400);
+  await req("buyer", "demand", { changes: [] }, 400);
+  const all = await getList();
+  const fabric = all.find(
+    (r) => r.style === "S-01-1" && r.color.startsWith("711"),
+  );
+  const path = "demand?orderId=" + fabric.order + "&key=" + fabric.demand.key;
+  const read = () => req("buyer", path);
+  const { row, peers } = await read();
+  assert.equal(row.quantity, 80);
+  assert.equal(row.purchase, 100);
+  assert.equal(peers.length, 1);
+  const change = (
+    { key, orderId, version, fingerprint },
+    selection = { kind: "purchase" },
+  ) => ({ orderId, key, version, fingerprint, selection });
+  const post = (changes, status = 200) =>
+    req("buyer", "demand", { changes }, status);
+  const initial = change(row);
+  await req("follow", "demand", { changes: [initial] }, 403);
+  await post([{ ...initial, quantity: 9999 }], 400);
+  await post(
+    [initial, change(peers[0], { kind: "lines", ids: ["fake"] })],
+    400,
+  );
+  assert.equal((await read()).row.version, 0);
+  await post([initial]);
+  await post([initial], 409);
+  const saved = (await read()).row;
+  assert.equal(saved.status, "confirmed");
+  assert.equal(saved.quantity, 100);
+  const shared = await req("follow", path);
+  assert.equal(shared.canEdit, false);
+  assert.equal(shared.row.quantity, 100);
+  assert.equal(shared.history.length, 0);
+  await post([change(peers[0]), change(saved)], 409);
+  assert.equal((await read()).peers[0].version, 0);
+  edition.gps = sample(pairs);
+  assert.equal((await read()).row.status, "confirmed");
+  edition.gps = sample(pairs, true);
+  const updated = (await read()).row;
+  assert.equal(updated.status, "changed");
+  assert.equal(updated.quantity, 100);
+  assert.deepEqual(updated.recommended, { kind: "lines", ids: ["8"] });
+  assert.equal((await getList("&review=1")).length, 1);
+  await post([change(saved)], 409);
+  await post([change(updated, updated.recommended)]);
+  const approved = await read();
+  assert.equal(approved.row.status, "confirmed");
+  assert.equal(approved.row.quantity, 125);
+  assert.equal(approved.row.version, 2);
+  assert.deepEqual(
+    approved.history.map((h) => h.value.quantity),
+    [125, 100],
+  );
+  assert.equal((await getList("&review=1")).length, 0);
+  assert.equal(
+    values(
+      (await getList()).find((r) => r.demand.key === row.key),
+      opt,
+      edition.gps.day,
+    )[11],
+    -43.1,
+  );
+  await post([change(approved.row, { kind: "undo" })]);
+  assert.equal((await read()).row.status, "review");
+  assert.equal((await req("buyer", "demand")).history[0].value, null);
+});
+
+test("Overseas trims stay available. Unit conversion requires both settings and execution permissions", async (t) => {
+  const f = await startFulfillment(t);
+  const edition = await syntheticEdition(f.pool);
+  const pairs = [
+    ...new Map(
+      edition.gps.orders.map((o) => [o.sourceId, [o.sourceId, o.contract]]),
+    ).values(),
+  ];
+  edition.gps = sample(pairs, "units");
+  edition.materialSync = async () => {
+    throw Error("unused");
+  };
+  const origin = await f.serve("enabled", edition);
+  const req = (role, path, body, status = 200) =>
+    f.request(role, "cargo/" + path, body, status, origin);
+  const list = async (suffix = "") =>
+    (await req("buyer", "gps/materials?view=tracking-v4&flat=1" + suffix))
+      .items;
+  assert.equal((await list()).length, 3);
+  assert.equal((await list("&overseas=1")).length, 4);
+  assert.equal(
+    (await list("&overseas=1&q=海外采购"))[0].demand.status,
+    "overseas",
+  );
+  assert.equal((await list("&review=1"))[0].demand.issue, "单位不统一");
+  const { rules } = await req("buyer", "demand");
+  assert.equal(rules.length, 1);
+  const unit = {
+    kind: "面料",
+    name: "演练面料",
+    from: "码",
+    to: "米",
+    version: 0,
+    factor: 0.9144,
+  };
+  await req("buyer", "demand", { unit }, 403);
+  await f.pool.query(
+    "INSERT INTO app_role_permissions VALUES ('drill-follow','style_progress.settings.edit'),('drill-buyer','style_progress.settings.edit')",
+  );
+  await req("follow", "demand", { unit }, 403);
+  await req("buyer", "demand", { unit: { ...unit, factor: -1 } }, 400);
+  await req("buyer", "demand", { unit });
+  await req("buyer", "demand", { unit }, 409);
+  assert.equal((await list("&q=800"))[0].demand.quantity, 30.1752);
+  await req("buyer", "demand", { unit: { ...unit, factor: null, version: 1 } });
+  assert.equal((await list("&q=800"))[0].demand.issue, "单位不统一");
+});

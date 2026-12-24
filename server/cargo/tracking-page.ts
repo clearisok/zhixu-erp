@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import type { GpsSnapshot } from "./gps-source.js";
+import type { GpsSnapshot, GpsTrack } from "./gps-source.js";
 import type { matchContracts } from "./gps-view.js";
 import { colorKey, materialsByTrack } from "./tracking-index.js";
 import {
@@ -64,6 +64,7 @@ function matches(r: Material, words: string[]) {
       [
         r.name,
         r.kind,
+        r.demand?.status === "overseas" ? "海外采购" : "",
         r.style,
         r.brand,
         r.contract,
@@ -90,6 +91,8 @@ function matches(r: Material, words: string[]) {
 }
 export type TrackingParams = Options & {
   q: string;
+  overseas?: boolean;
+  review?: boolean;
   flat: boolean;
   sort: number;
   desc: boolean;
@@ -102,6 +105,7 @@ export function trackingPage(
   linked: ReturnType<typeof matchContracts>,
   p: TrackingParams,
   plans: ScheduleHint[] | null,
+  project?: (track: GpsTrack, orderId: string) => Material[] | undefined,
 ) {
   const all: {
     r: Material;
@@ -125,9 +129,15 @@ export function trackingPage(
   for (const o of linked) {
     const stats = (orderStats[o.id] = { fabric: 0, other: 0, source: 0 });
     for (const t of o.tracks) {
-      const scope = materialsByTrack.get(t);
+      const scope = project ? project(t, o.id) : materialsByTrack.get(t);
       if (!scope && t.items.length) pending = true;
       for (const r of scope ?? []) {
+        if (!p.overseas && r.demand?.status === "overseas") continue;
+        if (
+          p.review &&
+          !["changed", "review", "blocked"].includes(r.demand?.status ?? "")
+        )
+          continue;
         stats.source += r.d.length;
         if (fabric(r)) stats.fabric++;
         else stats.other++;

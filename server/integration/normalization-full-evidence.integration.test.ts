@@ -4,6 +4,7 @@ import pg from 'pg';
 import {randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
 import {startDisposablePostgres} from './postgres-container.js';
+import {saveDecision} from '../cargo/demand-store.js';
 import {runMigrations} from '../db/migration-runner.js';
 import {createAinuokeSalesOrder} from '../sales-orders/service.js';
 import {createSalesOrder} from '../sales-orders/repository.js';
@@ -47,6 +48,32 @@ test('full normalization evidence fingerprints every declared row and frozen sou
  const client=await pool.connect();try{target=await normalizationTargetFingerprint(client);}finally{client.release();}
  const raw:FrozenBusinessInventory={schemaVersion:'order-business-inventory.v1',targetFingerprint:target,memberOrderIds:pair,sourceKey:'synthetic-frozen-ledger',leaseId:'synthetic-lease',expiresAt:new Date(Date.now()+600000).toISOString(),orders:pair.map(id=>({id,execution:[],financial:[]}))};
  const frozen=()=>validateFrozenBusinessInventory(raw,pair,target);
+ await t.test('freezing order evidence retains immutable demand rows without granting UPDATE',async()=>{
+  const locked=await pool.connect();
+  try{
+   await locked.query('BEGIN');
+   // Synthetic runtime can lock the prior inventory but only read and append to 0071.
+   await locked.query(`CREATE ROLE synthetic_demand_reviewer NOLOGIN;
+    GRANT SELECT, UPDATE ON ALL TABLES IN SCHEMA public TO synthetic_demand_reviewer;
+    REVOKE UPDATE ON material_demand_decisions, material_demand_unit_rules FROM synthetic_demand_reviewer;
+    GRANT INSERT ON material_demand_decisions, material_demand_unit_rules TO synthetic_demand_reviewer;
+    SET LOCAL ROLE synthetic_demand_reviewer`);
+   const prior=await collectFullNormalizationEvidence(locked,caseId,proposal,frozen(),undefined,true);
+   await saveDecision(locked,actor.internalUserId,{orderId:a,key:'a'.repeat(64),version:0,value:{
+    fingerprint:'b'.repeat(64),quantity:101,unit:'kg',label:'purchase',style:'SYN',name:'SYN-FABRIC',color:'blue',
+    sourceIds:['SYN-1'],selection:{kind:'purchase'},reason:'Synthetic demand confirmation'
+   }});
+   await locked.query('SAVEPOINT check_acl');
+   await assert.rejects(locked.query('SELECT id FROM material_demand_decisions FOR SHARE'),{code:'42501'});
+   await locked.query('ROLLBACK TO SAVEPOINT check_acl');
+   const preview=await collectFullNormalizationEvidence(locked,caseId,proposal,frozen());
+   const observed=await collectFullNormalizationEvidence(locked,caseId,proposal,frozen(),undefined,true);
+   assert.equal(observed.evidenceHash,preview.evidenceHash);
+   assert.notEqual(observed.evidenceHash,prior.evidenceHash);
+   assert.equal(observed.references.find(row=>row.relation==='material_demand_decisions'&&row.orderId===a)?.count,1);
+   assert.equal(JSON.stringify(observed).includes('SYN-FABRIC'),false);
+  }finally{await locked.query('ROLLBACK');locked.release();}
+ });
  await t.test('missing external coverage remains unavailable; server zero cannot authorize execution',async()=>{
   const result=await read({coverage:'unavailable',reason:'not-connected'});assert.ok(result.blockers.includes('production_finance_coverage_unavailable'));assert.equal(result.executionAuthorized,false);
   assert.deepEqual((await pool.query('SELECT row_to_json(o) AS row FROM sales_orders o ORDER BY id')).rows,before);

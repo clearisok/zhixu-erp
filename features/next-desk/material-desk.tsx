@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowUp,
   SlidersHorizontal,
+  Check,
 } from "lucide-react";
 import { Drawer } from "@/components/foundation";
 import { NextHeader } from "@/components/foundation/app-shell";
@@ -16,11 +17,11 @@ import type { Order } from "./model";
 import {
   Option,
   Events,
-  fmt,
-  gapTone,
   eventFor,
+  materialId,
   type Detail,
 } from "./material-events";
+import { MaterialSettings, fmt, gapTone } from "./material-settings";
 import type { TrackingResult } from "../../server/cargo/tracking-page";
 import {
   columns,
@@ -39,16 +40,18 @@ import {
 import "./material-desk.css";
 
 const modes = {
-  常用列: [-1, 7, 8, 9, 10, 11, 18, 19, 20],
-  入库: [-1, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+  常用列: [-1, 7, 9, 10, 11, 18, 19, 20],
+  入库: [-1, 6, 7, 9, 10, 11, 12, 13, 14],
   出运: [-1, 6, 14, 15, 16, 17, 18, 19, 20],
-  "全部 22 列": columns.map((_, i) => i),
+  "全部 21 列": columns.map((_, i) => i).filter((i) => i !== 8),
 };
 type View = keyof typeof modes;
 type State = Options & {
   view: View;
   flat: boolean;
   advice: boolean;
+  overseas: boolean;
+  review: boolean;
   sort: number;
   desc: boolean;
   q: string;
@@ -65,6 +68,7 @@ function cell(
   show: (id: string) => void,
   day: string,
 ) {
+  const unit = r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
   if (j === 1)
     return (
       <button
@@ -90,10 +94,22 @@ function cell(
     );
   if (j === 5) return <strong>{v[j]}</strong>;
   if (j < 7 || j === 21)
-    return <span className={"mt-field f" + j}>{v[j] || "—"}</span>;
+    return (
+      <span className={"mt-field f" + j}>{v[j] || (j === 6 ? unit : "—")}</span>
+    );
+  const status = j === 7 ? r.demand?.status : undefined;
+  const attention =
+    status === "review" || status === "changed" || status === "blocked";
+  const hint =
+    status === "changed" ? "有更新" : status === "review" ? "待确认" : "";
   const label = columns[j],
     x = v[j],
-    text = typeof x === "string" ? x : fmt(x);
+    text =
+      j === 11 && x === null && r.demand?.issue
+        ? r.demand.issue
+        : typeof x === "string"
+          ? x
+          : fmt(x);
   const check =
     (j === 18 && missing(r).length > 0) ||
     ((j === 15 || (normal && j === 19)) && draft(r).length > 0);
@@ -102,8 +118,10 @@ function cell(
     ? gapTone(x)
     : check || (j === 20 && text.startsWith("20") && text < day)
       ? "wg-track-short"
-      : j === 7 || j === 8
-        ? "mt-main-num"
+      : j === 7
+        ? attention
+          ? "mt-deficit"
+          : "mt-main-num"
         : x === 0
           ? "mt-0"
           : "";
@@ -117,17 +135,22 @@ function cell(
         label,
         gap ? (x < 0 ? "欠料" : "已满足") : "",
         text,
-        j === 20 ? "" : r.unit,
+        j === 20 ? "" : unit,
+        status === "confirmed" ? "已确认" : hint,
       ]
         .filter(Boolean)
         .join(" ")}
       onClick={() => open(r, j)}
     >
       {text}
+      {status === "confirmed" && (
+        <Check className="mt-confirmed" aria-hidden="true" />
+      )}
+      {normal && j === 7 && <span className="mt-unit"> {unit}</span>}
+      {hint && <span className="mt-review">{hint}</span>}
       {check && (
         <span className="mt-review">{j === 18 ? "待核" : "含草拟"}</span>
       )}
-      {normal && j === 7 && <span className="mt-unit"> {r.unit}</span>}
     </button>
   );
 }
@@ -178,7 +201,7 @@ function Advice({
             eta: string,
             col: number,
           ) => ({
-            id: r.id + ":" + id,
+            id: materialId(r) + ":" + id,
             cells: [
               <div key="m">
                 {r.style}
@@ -274,6 +297,8 @@ export function MaterialDesk({
     view: "常用列",
     flat: false,
     advice: false,
+    overseas: false,
+    review: false,
     sort: -1,
     desc: true,
     q: "",
@@ -283,9 +308,13 @@ export function MaterialDesk({
   });
   const [draw, show] = useState(""),
     [detail, select] = useState<Detail>();
-  const { view, flat, advice, q, page, sort, desc, trim, extra } = s;
-  const change = (delta: Partial<State>) =>
+  const [notice, notify] = useState("");
+  const { view, flat, advice, q, page, sort, desc, overseas, review, extra } =
+    s;
+  const change = (delta: Partial<State>) => {
+    notify("");
     set((o) => ({ ...o, page: 0, ...delta }));
+  };
   const params = new URLSearchParams({
     view: "tracking-v4",
     q,
@@ -293,7 +322,14 @@ export function MaterialDesk({
   });
   if (orderId) params.set("orderId", orderId);
   if (sort >= 0) params.set("sort", String(sort));
-  for (const [k, v] of Object.entries({ flat, advice, desc, extra, trim }))
+  for (const [k, v] of Object.entries({
+    flat,
+    advice,
+    desc,
+    extra,
+    overseas,
+    review: review && !advice,
+  }))
     if (v) params.set(k, "1");
   const req = useGpsQuery<TrackingResult>("/materials?" + params, 160);
   const { data } = req,
@@ -301,10 +337,11 @@ export function MaterialDesk({
   const selected = items.find((r) => r.order === draw),
     order = orders.find((o) => o.id === draw),
     stats = data?.contracts[draw];
-  const r = items.find((t) => t.id === detail?.id);
+  const r = detail && items.find((t) => materialId(t) === detail.id);
   const [origin, remember] = useState<ReturnType<typeof scroll> | null>(null);
   const saved = useRef<ReturnType<typeof scroll> | null>(null);
   const open: Open = (m, j) => {
+    notify("");
     remember(scroll());
     window.history.pushState(
       { ...window.history.state, materialDetails: true },
@@ -348,7 +385,7 @@ export function MaterialDesk({
     }
   }, [inDetail, ready, origin]);
   const area = advice ? "出运建议" : "物料详情";
-  const wide = view === "全部 22 列",
+  const wide = view === "全部 21 列",
     cols = flat && !wide ? [1, ...modes[view]] : modes[view];
   const title = (m: Material) => (
     <>
@@ -400,9 +437,11 @@ export function MaterialDesk({
   };
   const option = (
     <button
-      className={"wn-btn mt-options" + (trim || extra ? " mt-adjusted" : "")}
-      title="试算设置"
-      aria-label="试算设置"
+      className={
+        "wn-btn mt-options" + (overseas || extra ? " mt-adjusted" : "")
+      }
+      title="物料设置"
+      aria-label="物料设置"
       onClick={() => show("rule")}
     >
       <SlidersHorizontal size={15} />
@@ -437,6 +476,14 @@ export function MaterialDesk({
         </div>
       </NextHeader>
       <div className="mt-workspace">
+        {notice && (
+          <div className="wn-notice" role="status">
+            {notice}
+            <button className="wn-link" onClick={() => notify("")}>
+              关闭
+            </button>
+          </div>
+        )}
         {detail ? (
           !data ? (
             <GpsPending {...req} />
@@ -445,6 +492,16 @@ export function MaterialDesk({
               {...settings}
               {...{ items, detail, select, back, r, area }}
               day={data.day}
+              saved={(message) => {
+                notify(message);
+                select((current) =>
+                  current?.id === detail.id
+                    ? { ...current, draft: undefined, merge: false }
+                    : current,
+                );
+                if (review && !advice && history.state?.materialDetails) back();
+                req.retry();
+              }}
             />
           ) : (
             <button className="wn-btn" onClick={back}>
@@ -460,7 +517,17 @@ export function MaterialDesk({
               </div>
             ) : (
               <div className="wg-row wg-track-tools mt-tools">
-                {search}
+                <div className="mt-search">
+                  {search}
+                  <label className="mt-check">
+                    <input
+                      type="checkbox"
+                      checked={review}
+                      onChange={(e) => change({ review: e.target.checked })}
+                    />
+                    仅看待确认
+                  </label>
+                </div>
                 <div
                   className="wn-tabs mt-layout"
                   role="group"
@@ -535,7 +602,7 @@ export function MaterialDesk({
                       rows={items.map((r) => {
                         const v = values(r, s, data.day);
                         return {
-                          id: r.id,
+                          id: materialId(r),
                           group: flat
                             ? undefined
                             : { id: r.style, heading: title(r) },
@@ -599,7 +666,7 @@ export function MaterialDesk({
             <Drawer
               open={!!draw}
               onClose={() => show("")}
-              title={draw === "rule" ? "试算口径" : "销售合同"}
+              title={draw === "rule" ? "物料设置" : "销售合同"}
               className="wn-drawer"
               footer={
                 <button className="wn-btn" onClick={() => show("")}>
@@ -608,20 +675,13 @@ export function MaterialDesk({
               }
             >
               {draw === "rule" ? (
-                <div className="mt-choices">
-                  <div>
-                    <Option kind="trim" {...settings} />
-                    <p>
-                      有厂供大身时可试算单列条料。厂供仅有条料时采用自购需求。
-                    </p>
-                  </div>
-                  <div>
-                    <Option kind="extra" {...settings} />
-                    <p>
-                      出运、预约、未出运和到厂按同一口径计算。入库差额始终为入库数减实际需求。
-                    </p>
-                  </div>
-                </div>
+                <MaterialSettings
+                  overseas={overseas}
+                  setOverseas={(overseas) => change({ overseas })}
+                  refresh={req.retry}
+                >
+                  <Option {...settings} />
+                </MaterialSettings>
               ) : (
                 selected &&
                 stats && (

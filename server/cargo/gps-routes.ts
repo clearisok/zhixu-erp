@@ -1,4 +1,9 @@
-import { trackingPage,trackingPlans,type ScheduleHint } from "./tracking-page.js";
+import { routeDemand, readDemandView } from "./demand-routes.js";
+import {
+  trackingPage,
+  trackingPlans,
+  type ScheduleHint,
+} from "./tracking-page.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pool } from "pg";
 import type { TrialContract } from "../ainuoke-source/material-trial.js";
@@ -61,7 +66,11 @@ function count(value: string | null, fallback: number, max: number) {
 export async function routeGps(
   request: IncomingMessage,
   response: ServerResponse,
-  deps: { pool: Pool; identityAuthority: IdentityAuthority },
+  deps: {
+    pool: Pool;
+    identityAuthority: IdentityAuthority;
+    allowedOrigins?: readonly string[];
+  },
   edition: LocalEdition,
 ) {
   const { pathname, searchParams: p } = new URL(
@@ -69,7 +78,13 @@ export async function routeGps(
     "http://localhost",
   );
   const material = pathname === "/api/v1/cargo/ainuoke/materials";
-  if (!material && pathname !== prefix && !pathname.startsWith(prefix + "/"))
+  const demand = pathname === "/api/v1/cargo/demand";
+  if (
+    !material &&
+    !demand &&
+    pathname !== prefix &&
+    !pathname.startsWith(prefix + "/")
+  )
     return false;
   if (material && !edition.materialSync)
     throw new HttpError(404, "material_disabled", "未启用艾诺科物料");
@@ -77,6 +92,7 @@ export async function routeGps(
   if (deps.identityAuthority.mode !== "session") missing();
   const actor = await deps.identityAuthority.resolve(request);
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
+  if (demand) return routeDemand(request, response, deps, edition, actor, p);
   if (request.method !== "GET")
     throw new HttpError(
       405,
@@ -85,14 +101,36 @@ export async function routeGps(
     );
   const access = ["order.view", "style_progress.read"] as const;
   for (const k of access) requirePermission(actor.permissions, k);
-  const v4=pathname===prefix+"/materials"&&p.get("view")==="tracking-v4";
+  const v4 =
+    pathname === prefix + "/materials" && p.get("view") === "tracking-v4";
   const id = p.get("orderId");
   if (id !== null && !identityUuid.test(id)) bad();
-  let plans:ScheduleHint[]|null=null;
-  if (v4){
-    if(!edition.gps.direct||!edition.gps.tracking||!edition.materialSync)missing();
-    checkQuery(p,["view","q","orderId","page","sort","desc","flat","trim","extra","advice"]);
-    if((p.get("q")??"").length>160||["desc","flat","trim","extra","advice"].some(k=>p.has(k)&&!["0","1"].includes(p.get(k)!)))bad();
+  let view: Awaited<ReturnType<typeof readDemandView>> | undefined;
+  let plans: ScheduleHint[] | null = null;
+  if (v4) {
+    if (!edition.gps.direct || !edition.gps.tracking || !edition.materialSync)
+      missing();
+    checkQuery(p, [
+      "view",
+      "q",
+      "orderId",
+      "page",
+      "sort",
+      "desc",
+      "flat",
+      "trim",
+      "extra",
+      "advice",
+      "review",
+      "overseas",
+    ]);
+    if (
+      (p.get("q") ?? "").length > 160 ||
+      ["desc", "flat", "trim", "extra", "advice", "review", "overseas"].some(
+        (k) => p.has(k) && !["0", "1"].includes(p.get(k)!),
+      )
+    )
+      bad();
   }
   const c = await deps.pool.connect();
   let rows: OwnedContract[],
@@ -109,7 +147,16 @@ export async function routeGps(
       requirePermission(current.permissions, "schedule.view");
     }
     rows = await ownedContracts(c);
-    if (v4&&p.get("advice")==="1"&&schedule)plans=await trackingPlans(c,rows.filter(o=>!id||o.id===id).map(o=>o.id));
+    if (v4)
+      view = await readDemandView(
+        c,
+        rows.filter((o) => !id || o.id === id).map((o) => o.id),
+      );
+    if (v4 && p.get("advice") === "1" && schedule)
+      plans = await trackingPlans(
+        c,
+        rows.filter((o) => !id || o.id === id).map((o) => o.id),
+      );
     await c.query("COMMIT");
   } catch (error) {
     await c.query("ROLLBACK").catch(() => undefined);
@@ -139,11 +186,32 @@ export async function routeGps(
     linked = matchContracts(s, rows);
   const selected = id === null ? linked : linked.filter((o) => o.id === id);
   const resource = pathname.slice(prefix.length);
-  if(v4) {
-    const sort=count(p.get("sort"),-1,20)
-    if(sort!==-1&&sort!==1&&sort<7)bad()
-    const on=(k:string)=>p.get(k)==="1"
-    sendJson(response,200,trackingPage(s,selected,{q:p.get("q")??"",sort,page:count(p.get("page"),0,999999),flat:on("flat"),desc:on("desc"),trim:on("trim"),extra:on("extra"),advice:on("advice")},plans))
+  if (v4) {
+    const sort = count(p.get("sort"), -1, 20);
+    if (sort !== -1 && sort !== 1 && sort < 7) bad();
+    const on = (k: string) => p.get(k) === "1";
+    sendJson(
+      response,
+      200,
+      trackingPage(
+        s,
+        selected,
+        {
+          q: p.get("q") ?? "",
+          sort,
+          page: count(p.get("page"), 0, 999999),
+          flat: on("flat"),
+          desc: on("desc"),
+          trim: on("trim"),
+          extra: on("extra"),
+          advice: on("advice"),
+          review: on("review"),
+          overseas: on("overseas"),
+        },
+        plans,
+        view?.project,
+      ),
+    );
   } else if (resource === "") {
     checkQuery(p, []);
     sendJson(response, 200, {

@@ -40,7 +40,12 @@ export async function collectFullNormalizationEvidence(client:PoolClient,caseId:
   for(const orderId of memberIds){const content=rows.filter(row=>row.order_id===orderId).map(row=>row.payload).sort();references.push({relation,column,orderId,count:content.length,fingerprint:normalizationHash(content)});}
  };
  const availableReferences=await normalizationReferences(client);
- for(const [table,column] of availableReferences)await add(table,column,`SELECT ref.${column}::text AS order_id,to_jsonb(ref)::text AS payload FROM ${table} ref WHERE ref.${column}=ANY($1::uuid[]) ORDER BY payload LIMIT $2 ${freezeRows?'FOR SHARE OF ref':''}`);
+ for(const [table,column] of availableReferences){
+  // 0071 rejects changes to existing rows. Its inserts share the attribution
+  // fence with execution; FOR SHARE would unnecessarily require UPDATE.
+  const lock=freezeRows&&table!=='material_demand_decisions'?'FOR SHARE OF ref':'';
+  await add(table,column,`SELECT ref.${column}::text AS order_id,to_jsonb(ref)::text AS payload FROM ${table} ref WHERE ref.${column}=ANY($1::uuid[]) ORDER BY payload LIMIT $2 ${lock}`);
+ }
  if(availableReferences.some(([table])=>table==='ainuoke_order_followups')){
   await add('ainuoke_followup_receipts','declared_order',`SELECT r.result->>'orderId' AS order_id,to_jsonb(r)::text AS payload FROM ainuoke_followup_receipts r WHERE r.result->>'orderId'=ANY($1::text[]) ORDER BY payload LIMIT $2 ${freezeRows?'FOR SHARE OF r':''}`);
   for(const table of ['ainuoke_catalog_entries','ainuoke_contract_sync_state','ainuoke_sync_jobs','ainuoke_contract_observations'])await add(table,'contract_identity',`SELECT l.sales_order_id::text AS order_id,to_jsonb(r)::text AS payload FROM ${table} r JOIN sales_order_source_links l ON l.external_id=r.source_id AND l.source_system='ainuoke' AND l.source_entity_type='sales_contract' WHERE l.sales_order_id=ANY($1::uuid[]) ORDER BY payload LIMIT $2 ${freezeRows?'FOR SHARE OF r,l':''}`);

@@ -8,13 +8,24 @@ export type Demand = Omit<AmountLine, "no"> & {
   g: string;
   code: string;
   follow: string;
+  rawWay?: string;
+  requestUnit?: string;
+  purchaseUnit?: string;
+  receiptUnit?: string;
+  sourceColor?: string;
+  createdAt?: string;
+  styleColor?: string;
+  sizes?: string;
+  purchaseIds?: string[];
 };
 export type Receipt = AmountLine & {
   e: number | null;
   lot: string;
+  unit?: string;
   buy: string;
 };
 export type Purchase = AmountLine & {
+  unit?: string;
   cap: number | null;
   supplier: string;
   due: string;
@@ -25,6 +36,7 @@ export type Shipment = AmountLine & {
   day: string;
   mode: string;
   inv: string;
+  unit?: string;
   orig: string[];
   eta: string;
   arr: string;
@@ -56,6 +68,10 @@ export type Material = {
   incomplete: boolean;
   unverified: boolean;
   applicable: string;
+  unitStatus?: "missing" | "conflict" | "shipment";
+  unitMixed?: boolean;
+  receiptVoids?: string[];
+  demand?: import("./demand-contract.js").DemandState;
 };
 export type Options = { trim: boolean; extra: boolean };
 export const columns = [
@@ -99,7 +115,9 @@ export const strips = (r: Material) =>
   r.d.filter((d) => d.way === "厂供" && d.part === "捆条");
 export const customer = (r: Material) => r.d[0]?.way === "客供";
 export const ways = (r: Material) =>
-  [...new Set(r.d.map((d) => d.way))].join(" / ");
+  r.demand?.status === "overseas"
+    ? "海外采购"
+    : [...new Set(r.d.map((d) => d.way))].join(" / ");
 export const fabric = (r: Material) => r.kind === "面料";
 export const spec = (r: Material) =>
   [r.spec, r.d[0]?.g && r.d[0].g + " g/m²", r.d[0]?.w && r.d[0].w + " cm"]
@@ -129,6 +147,8 @@ export function values(r: Material, { trim, extra }: Options, today: string) {
         : own.length
           ? req
           : null;
+  const mixedPurchase =
+    r.demand && (r.unitMixed || r.ps.some((p) => p.unit && p.unit !== r.unit));
   const received = r.incomplete ? null : sum(r.i);
   const split = !r.incomplete && r.b.every((t) => t.day);
   const sent = split
@@ -145,8 +165,10 @@ export function values(r: Material, { trim, extra }: Options, today: string) {
     : null;
   const pending = r.b.filter((b) => !b.arr || b.arr > today);
   const stocked = r.incomplete ? null : total(r.i, extra);
+  const mismatch =
+    r.unitStatus === "shipment" || r.review.includes("出库与出运单位不统一");
   const remain =
-    sent === null || stocked === null
+    mismatch || sent === null || stocked === null
       ? null
       : Math.max(0, round(stocked - sent));
   const eta = pending.length
@@ -171,12 +193,17 @@ export function values(r: Material, { trim, extra }: Options, today: string) {
     spec(r),
     r.color,
     r.unit,
-    req,
-    actual,
-    r.incomplete ? null : sum(r.ps),
+    r.demand ? r.demand.quantity : req,
+    r.demand ? r.demand.quantity : actual,
+    r.incomplete || mixedPurchase ? null : sum(r.ps),
     received,
-    balance(received, actual),
-    r.incomplete || !r.ps.length || r.ps.some((t) => t.cap === null)
+    r.demand?.issue
+      ? null
+      : balance(received, r.demand ? r.demand.quantity : actual),
+    r.incomplete ||
+    mixedPurchase ||
+    !r.ps.length ||
+    r.ps.some((t) => t.cap === null)
       ? null
       : sum(r.ps, (t) => t.cap!),
     r.incomplete || r.i.some((t) => t.e === null)
@@ -230,7 +257,9 @@ export function available(r: Material, opt: Options, day: string) {
     pending = total(unresolved, opt.extra);
   if (
     r.incomplete ||
-    r.unverified ||
+    (r.demand
+      ? !!r.demand.issue || r.demand.status === "overseas"
+      : r.unverified) ||
     r.o.some((o) => o.sid && !r.b.some((b) => b.id === o.sid)) ||
     // An unallocated reversal is not a new receipt. Keep it in the
     // reconciliation list until we know which issue it reverses.
