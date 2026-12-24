@@ -37,6 +37,7 @@ import { materialRange } from "./material-range";
 import { Workflow } from "./workflow";
 import { LiveMaterials, showLiveMaterials } from "./live-materials";
 import { GpsProvider, GpsSource } from "./gps-client";
+import { MaterialDesk } from "./material-desk";
 import { GpsPanel } from "./gps";
 import { stamp } from "./gps-model";
 import {
@@ -337,6 +338,10 @@ function SessionDesk({ page }: { page: Page }) {
     </button>
   );
   const tracking = page === "materials" && showGps && book?.edition?.materialSync;
+  const materialPage = !!(
+    tracking && book?.edition?.tracking && !live && !source &&
+    !gpsItem && !gpsAllocation && !query.has("gpsRisk")
+  );
   const top = (
     <div className={tracking ? "wn-tools wg-track-actions" : "wn-tools"}>
       {book?.edition && !tracking && (
@@ -346,6 +351,16 @@ function SessionDesk({ page }: { page: Page }) {
             : "本机版"}{" "}
           · {stamp(book.edition.weaveopsAt)}
         </small>
+      )}
+      {page === "materials" && read && book?.edition?.tracking && (
+        <button className="wn-btn" onClick={() => {
+          const params = new URLSearchParams();
+          if (scope) params.set("order", scope);
+          if (materialPage) params.set("source","gps");
+          go("/materials" + (params.size ? "?" + params : ""));
+        }}>
+          {materialPage ? "原核对" : "返回物料详情"}
+        </button>
       )}
       <button className="wn-btn" aria-label="刷新记录" onClick={() => reload()}>
         <RefreshCw />
@@ -810,7 +825,7 @@ function SessionDesk({ page }: { page: Page }) {
               )}
             </div>
           )}
-          {hasGps && ledger && (
+          {hasGps && ledger && !materialPage && (
             <GpsSource
               pageLevel
               orderId={scope}
@@ -881,6 +896,8 @@ function SessionDesk({ page }: { page: Page }) {
           )}
           {(page === "materials" || page === "transit") && !read ? (
             "无权查看物料跟进"
+          ) : materialPage ? (
+            <MaterialDesk key={scope+":"+pending} orderId={scope} orders={book.orders}/>
           ) : live ? (
             <LiveMaterials key={sourceKey + pending} orderId={scope} />
           ) : showGps && (page === "materials" || page === "transit") ? (

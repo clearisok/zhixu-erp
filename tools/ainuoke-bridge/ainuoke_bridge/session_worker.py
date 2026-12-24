@@ -8,6 +8,7 @@ from .selected_source_once import collect_selected
 
 def main():
     owner = CaptureSession()
+    active, directory = {}, {}
     while True:
         line = sys.stdin.buffer.readline(32*1024*1024+2)
         if not line:
@@ -19,13 +20,27 @@ def main():
             started = monotonic()
             policy = data.pop('capturePolicy', None)
             logistics = data.pop('nextLogistics', None)
+            ledger = data.pop('nextLedger', None)
+            if ledger is not None and logistics != 'materials':
+                raise ValueError('ledger_scope')
             if logistics is not None:
                 if (policy != 'integrity-v2' or data.get('mode') != 'catalog-discovery'
                         or data.get('contracts') != [] or logistics not in ('materials','invoices','declarations')):
                     raise ValueError('logistics_scope')
                 from .next_logistics import read_pair
                 owner.bind(data)
-                result = read_pair(logistics, data, owner, started)
+                from .next_ledger import allowed, read_ledger
+                if ledger is not None:
+                    if isinstance(ledger, dict) and ledger.get("report") == "6087051":
+                        active = {}
+                        result = read_ledger(ledger, directory, data, owner, started)
+                        active = allowed(result)
+                    else:
+                        result = read_ledger(ledger, active, data, owner, started)
+                else:
+                    result = read_pair(logistics, data, owner, started)
+                    if logistics == 'materials':
+                        active = allowed(result)
                 sys.stdout.write(json.dumps({'schemaVersion':'ainuoke-session-diagnostics.v1',
                                             'requests':[], 'logistics':result},ensure_ascii=False)+'\n')
                 sys.stdout.flush()
@@ -85,6 +100,11 @@ def main():
                                        catalog_progress=page_saved if progress else None, catalog_resume=resume,
                                        request_progress=request_saved if audit_progress else None,
                                        recapture_pages=targets, recapture_progress=recapture_saved if targets else None)
+            if policy == "integrity-v2" and data.get("mode") == "catalog-discovery":
+                active = {}
+                directory = {str(row["values"].get("BillNo") or "").strip(): set()
+                             for page in capture["reads"][0]["pages"] for row in page["rows"]
+                             } if capture["result"] == "complete" and capture["reads"] else {}
             result = {'schemaVersion':'ainuoke-session-diagnostics.v1','capture':capture,'requests':events}
             if demand:
                 from .next_demands import next_demands

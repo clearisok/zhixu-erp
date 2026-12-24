@@ -1,0 +1,655 @@
+import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import {
+  ArrowUpRight,
+  ArrowUpDown,
+  ArrowDown,
+  ArrowUp,
+  SlidersHorizontal,
+} from "lucide-react";
+import { Drawer } from "@/components/foundation";
+import { NextHeader } from "@/components/foundation/app-shell";
+import { GpsTable, GpsPager, GpsPending, useGpsQuery } from "./gps-client";
+import { SearchBox } from "./gps";
+import { Badge } from "./boards";
+import { Facts } from "./gps-details";
+import type { Order } from "./model";
+import {
+  Option,
+  Events,
+  fmt,
+  gapTone,
+  eventFor,
+  type Detail,
+} from "./material-events";
+import type { TrackingResult } from "../../server/cargo/tracking-page";
+import {
+  columns,
+  values,
+  available,
+  quantity,
+  route,
+  missing,
+  draft,
+  iname,
+  ways,
+  spec,
+  type Material,
+  type Options,
+} from "../../server/cargo/tracking-values";
+import "./material-desk.css";
+
+const modes = {
+  常用列: [-1, 7, 8, 9, 10, 11, 18, 19, 20],
+  入库: [-1, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+  出运: [-1, 6, 14, 15, 16, 17, 18, 19, 20],
+  "全部 22 列": columns.map((_, i) => i),
+};
+type View = keyof typeof modes;
+type State = Options & {
+  view: View;
+  flat: boolean;
+  advice: boolean;
+  sort: number;
+  desc: boolean;
+  q: string;
+  page: number;
+};
+type Open = (r: Material, col?: number) => void;
+
+function cell(
+  r: Material,
+  v: ReturnType<typeof values>,
+  j: number,
+  normal: boolean,
+  open: Open,
+  show: (id: string) => void,
+  day: string,
+) {
+  if (j === 1)
+    return (
+      <button
+        className="wn-link mt-style-link"
+        aria-label={r.style + " 查看合同 " + r.contract}
+        onClick={() => show(r.order)}
+      >
+        {r.style}
+      </button>
+    );
+  if (j === -1 || j === 2)
+    return (
+      <div className="mt-item">
+        <button type="button" className="wn-link" onClick={() => open(r)}>
+          {j === 2 ? r.name : iname(r)}
+        </button>
+        {j === -1 && (
+          <small>
+            {[r.kind, ways(r), spec(r)].filter(Boolean).join(" · ")}
+          </small>
+        )}
+      </div>
+    );
+  if (j === 5) return <strong>{v[j]}</strong>;
+  if (j < 7 || j === 21)
+    return <span className={"mt-field f" + j}>{v[j] || "—"}</span>;
+  const label = columns[j],
+    x = v[j],
+    text = typeof x === "string" ? x : fmt(x);
+  const check =
+    (j === 18 && missing(r).length > 0) ||
+    ((j === 15 || (normal && j === 19)) && draft(r).length > 0);
+  const gap = j === 11 && typeof x === "number";
+  const cls = gap
+    ? gapTone(x)
+    : check || (j === 20 && text.startsWith("20") && text < day)
+      ? "wg-track-short"
+      : j === 7 || j === 8
+        ? "mt-main-num"
+        : x === 0
+          ? "mt-0"
+          : "";
+  return (
+    <button
+      className={"mt-qty " + cls}
+      data-field={label}
+      aria-label={[
+        r.style,
+        iname(r),
+        label,
+        gap ? (x < 0 ? "欠料" : "已满足") : "",
+        text,
+        j === 20 ? "" : r.unit,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      onClick={() => open(r, j)}
+    >
+      {text}
+      {check && (
+        <span className="mt-review">{j === 18 ? "待核" : "含草拟"}</span>
+      )}
+      {normal && j === 7 && <span className="mt-unit"> {r.unit}</span>}
+    </button>
+  );
+}
+
+function Advice({
+  data,
+  opt,
+  open,
+}: {
+  data: TrackingResult;
+  opt: Options;
+  open: Open;
+}) {
+  const { day } = data;
+  return (
+    <div className="mt-advice">
+      <GpsTable
+        flat
+        label="出运建议"
+        columns={[
+          "款号 / 合同",
+          "品名 / 颜色",
+          "入库数",
+          "已出运",
+          "待办数量",
+          "开工日",
+          "需到厂日",
+          "出运建议",
+          "最迟出运 / 已提日",
+          "预计到柬日期",
+        ]}
+        rows={data.items.flatMap((r) => {
+          const free = available(r, opt, day),
+            plan = route(r.start, day, r.name),
+            v = values(r, opt, day);
+          const action = !data.canPlan
+            ? "无排单权限"
+            : !plan
+              ? "待排单"
+              : plan.mode
+                ? "建议 · " + plan.mode
+                : "快递仍晚，需协调";
+          const row = (
+            id: string,
+            qty: number | null,
+            flag: React.ReactNode,
+            date: string,
+            eta: string,
+            col: number,
+          ) => ({
+            id: r.id + ":" + id,
+            cells: [
+              <div key="m">
+                {r.style}
+                <small>{r.contract}</small>
+              </div>,
+              <button key="r" className="wn-link" onClick={() => open(r, col)}>
+                {iname(r)}
+              </button>,
+              fmt(v[10]),
+              fmt(v[17]),
+              <button key="n" className="wn-link" onClick={() => open(r, col)}>
+                {fmt(qty)} {r.unit}
+              </button>,
+              r.start || "—",
+              plan?.due || "—",
+              flag,
+              date || "—",
+              eta || "—",
+            ],
+          });
+          return [
+            ...(free !== null && free > 0
+              ? [
+                  row(
+                    "need",
+                    free,
+                    <Badge tone={plan?.mode ? "indigo" : "yellow"}>
+                      {action}
+                    </Badge>,
+                    plan?.limit || "",
+                    plan?.eta || "",
+                    10,
+                  ),
+                ]
+              : []),
+            ...r.b
+              .filter((t) => t.day > day)
+              .map((t) =>
+                row(
+                  "held" + t.id,
+                  quantity(t, opt.extra),
+                  <Badge tone="green">已提 · {t.mode || "方式待核"}</Badge>,
+                  t.day,
+                  t.eta,
+                  16,
+                ),
+              ),
+            ...missing(r).map((t) =>
+              row(
+                "issue" + t.id,
+                quantity(t, opt.extra),
+                <Badge tone="yellow">已出库待核</Badge>,
+                "",
+                "",
+                14,
+              ),
+            ),
+            ...draft(r)
+              .filter((t) => t.day <= day)
+              .map((t) =>
+                row(
+                  "draft" + t.id,
+                  quantity(t, opt.extra),
+                  <Badge tone="yellow">草拟待核</Badge>,
+                  t.day,
+                  t.eta,
+                  15,
+                ),
+              ),
+          ];
+        })}
+      />
+    </div>
+  );
+}
+function scroll() {
+  const el = document.querySelector(".ops-workspace");
+  return {
+    el,
+    top: el?.scrollTop || 0,
+    win: window.scrollY,
+    left: document.querySelector(".mt-grid .wg-scroll")?.scrollLeft || 0,
+  };
+}
+export function MaterialDesk({
+  orderId,
+  orders,
+}: {
+  orderId: string;
+  orders: Order[];
+}) {
+  const [s, set] = useState<State>({
+    view: "常用列",
+    flat: false,
+    advice: false,
+    sort: -1,
+    desc: true,
+    q: "",
+    page: 0,
+    trim: false,
+    extra: false,
+  });
+  const [draw, show] = useState(""),
+    [detail, select] = useState<Detail>();
+  const { view, flat, advice, q, page, sort, desc, trim, extra } = s;
+  const change = (delta: Partial<State>) =>
+    set((o) => ({ ...o, page: 0, ...delta }));
+  const params = new URLSearchParams({
+    view: "tracking-v4",
+    q,
+    page: String(page),
+  });
+  if (orderId) params.set("orderId", orderId);
+  if (sort >= 0) params.set("sort", String(sort));
+  for (const [k, v] of Object.entries({ flat, advice, desc, extra, trim }))
+    if (v) params.set(k, "1");
+  const req = useGpsQuery<TrackingResult>("/materials?" + params, 160);
+  const { data } = req,
+    items = data?.items ?? [];
+  const selected = items.find((r) => r.order === draw),
+    order = orders.find((o) => o.id === draw),
+    stats = data?.contracts[draw];
+  const r = items.find((t) => t.id === detail?.id);
+  const [origin, remember] = useState<ReturnType<typeof scroll> | null>(null);
+  const saved = useRef<ReturnType<typeof scroll> | null>(null);
+  const open: Open = (m, j) => {
+    remember(scroll());
+    window.history.pushState(
+      { ...window.history.state, materialDetails: true },
+      "",
+      "#events",
+    );
+    select(eventFor(m, j));
+  };
+  const back = () => {
+    if (history.state?.materialDetails) history.back();
+    else select(undefined);
+  };
+  useEffect(() => {
+    const pop = () => select(undefined);
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && detail) back();
+    };
+    window.addEventListener("popstate", pop);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("popstate", pop);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [detail]);
+  const inDetail = !!detail,
+    ready = !!data;
+  useLayoutEffect(() => {
+    if (inDetail) {
+      saved.current = origin;
+      window.scrollTo(0, 0);
+      document.querySelector(".ops-workspace")?.scrollTo(0, 0);
+      document
+        .querySelector<HTMLButtonElement>(".mt-back")
+        ?.focus({ preventScroll: true });
+    } else if (saved.current && ready) {
+      const a = saved.current;
+      saved.current = null;
+      a.el?.scrollTo(0, a.top);
+      window.scrollTo(0, a.win);
+      document.querySelector(".mt-grid .wg-scroll")?.scrollTo(a.left, 0);
+    }
+  }, [inDetail, ready, origin]);
+  const area = advice ? "出运建议" : "物料详情";
+  const wide = view === "全部 22 列",
+    cols = flat && !wide ? [1, ...modes[view]] : modes[view];
+  const title = (m: Material) => (
+    <>
+      {[
+        ...new Map(
+          items.filter((t) => t.style === m.style).map((t) => [t.order, t]),
+        ).values(),
+      ].map((t) => (
+        <button key={t.order} className="wn-link" onClick={() => show(t.order)}>
+          {t.contract}
+          <ArrowUpRight />
+        </button>
+      ))}
+      <span>款号 {m.style}</span>
+      <span>{m.brand}</span>
+    </>
+  );
+  const header = (c: string) => {
+    const n = columns.findIndex((x) => x === c);
+    if ((n < 7 || n > 20) && !(flat && n === 1)) return { content: c };
+    const Mark = sort === n ? (desc ? ArrowDown : ArrowUp) : ArrowUpDown;
+    return {
+      sort:
+        sort === n
+          ? desc
+            ? ("descending" as const)
+            : ("ascending" as const)
+          : undefined,
+      content: (
+        <button
+          className={"mt-sort" + (sort === n ? " sorted" : "")}
+          aria-label={"按" + c + "排序"}
+          onClick={() =>
+            change({
+              sort: sort === n && !desc ? -1 : n,
+              desc: sort === n ? !desc : true,
+            })
+          }
+        >
+          {c}
+          <Mark aria-hidden="true" size={12} />
+        </button>
+      ),
+    };
+  };
+  const settings = {
+    opt: s,
+    change: (a: Partial<Options>) => set((o) => ({ ...o, ...a })),
+  };
+  const option = (
+    <button
+      className={"wn-btn mt-options" + (trim || extra ? " mt-adjusted" : "")}
+      title="试算设置"
+      aria-label="试算设置"
+      onClick={() => show("rule")}
+    >
+      <SlidersHorizontal size={15} />
+    </button>
+  );
+  const search = (
+    <SearchBox
+      value={q}
+      set={(q) => change({ q })}
+      placeholder="合同、款号、物料、颜色、单号"
+    />
+  );
+  return (
+    <div className="wg-panel">
+      <NextHeader slot="views">
+        <div className="wg-source">
+          <div className="wn-tabs" role="group" aria-label="物料追踪视图">
+            {["物料详情", "出运建议"].map((k) => (
+              <button
+                key={k}
+                aria-pressed={area === k}
+                onClick={() => {
+                  if (detail) back();
+                  if (area !== k)
+                    change({ advice: k === "出运建议", sort: -1 });
+                }}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+        </div>
+      </NextHeader>
+      <div className="mt-workspace">
+        {detail ? (
+          !data ? (
+            <GpsPending {...req} />
+          ) : r ? (
+            <Events
+              {...settings}
+              {...{ items, detail, select, back, r, area }}
+              day={data.day}
+            />
+          ) : (
+            <button className="wn-btn" onClick={back}>
+              物料已变更，返回列表
+            </button>
+          )
+        ) : (
+          <>
+            {advice ? (
+              <div className="wg-row wg-track-tools">
+                {search}
+                {option}
+              </div>
+            ) : (
+              <div className="wg-row wg-track-tools mt-tools">
+                {search}
+                <div
+                  className="wn-tabs mt-layout"
+                  role="group"
+                  aria-label="列表视图"
+                >
+                  {["按款分组", "平铺列表"].map((k, i) => (
+                    <button
+                      key={k}
+                      aria-pressed={flat === !!i}
+                      onClick={() => {
+                        if (flat !== !!i)
+                          change({ flat: !!i, sort: sort === 1 ? -1 : sort });
+                      }}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+                <div
+                  className="wn-tabs mt-columns"
+                  role="group"
+                  aria-label="显示字段"
+                >
+                  {(Object.keys(modes) as View[]).map((k) => (
+                    <button
+                      key={k}
+                      aria-pressed={view === k}
+                      onClick={() => change({ view: k, sort: -1, desc: true })}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+                {option}
+              </div>
+            )}
+            {!data ? (
+              <GpsPending {...req} />
+            ) : (
+              <>
+                {data.pending && (
+                  <p className="wg-warning">
+                    部分合同的物料明细还未就绪，可到原核对查看。
+                  </p>
+                )}
+                {advice ? (
+                  <Advice data={data} opt={s} open={open} />
+                ) : (
+                  <div
+                    className={
+                      "mt-grid " +
+                      (flat ? "mt-flat " : "mt-grouped ") +
+                      (view === "入库"
+                        ? "mt-stock "
+                        : view === "出运"
+                          ? "mt-sent "
+                          : "") +
+                      (wide
+                        ? "mt-wide"
+                        : view === "常用列"
+                          ? "mt-main"
+                          : "mt-more")
+                    }
+                  >
+                    <GpsTable
+                      flat={flat}
+                      header={header}
+                      label="艾诺科物料"
+                      columns={cols.map((j) =>
+                        j === -1 ? "品名 / 颜色" : columns[j],
+                      )}
+                      rows={items.map((r) => {
+                        const v = values(r, s, data.day);
+                        return {
+                          id: r.id,
+                          group: flat
+                            ? undefined
+                            : { id: r.style, heading: title(r) },
+                          cells: cols.map((j) =>
+                            cell(
+                              r,
+                              v,
+                              j,
+                              view === "常用列",
+                              open,
+                              show,
+                              data.day,
+                            ),
+                          ),
+                        };
+                      })}
+                    />
+                    {wide && (
+                      <div className="mt-wide-switch">
+                        <button
+                          className="wn-link"
+                          onClick={() => change({ view: "常用列", sort: -1 })}
+                        >
+                          回到常用列
+                        </button>
+                        {["物料资料", "需求与入库", "出运与到厂"].map(
+                          (v, i) => (
+                            <button
+                              key={v}
+                              className="wn-link"
+                              onClick={() =>
+                                document
+                                  .querySelector(".mt-grid .wg-scroll")
+                                  ?.scrollTo({
+                                    left: [0, 620, 5000][i],
+                                    behavior: "smooth",
+                                  })
+                              }
+                            >
+                              {v}
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <GpsPager
+                  label={data.flat ? "物料翻页" : "款号翻页"}
+                  total={data.total}
+                  start={data.page * data.size}
+                  size={data.size}
+                  set={(v) => {
+                    change({ page: Math.floor(v / data.size) });
+                    window.scrollTo(0, 0);
+                    document.querySelector(".ops-workspace")?.scrollTo(0, 0);
+                  }}
+                />
+              </>
+            )}
+            <Drawer
+              open={!!draw}
+              onClose={() => show("")}
+              title={draw === "rule" ? "试算口径" : "销售合同"}
+              className="wn-drawer"
+              footer={
+                <button className="wn-btn" onClick={() => show("")}>
+                  返回物料
+                </button>
+              }
+            >
+              {draw === "rule" ? (
+                <div className="mt-choices">
+                  <div>
+                    <Option kind="trim" {...settings} />
+                    <p>
+                      有厂供大身时可试算单列条料。厂供仅有条料时采用自购需求。
+                    </p>
+                  </div>
+                  <div>
+                    <Option kind="extra" {...settings} />
+                    <p>
+                      出运、预约、未出运和到厂按同一口径计算。入库差额始终为入库数减实际需求。
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                selected &&
+                stats && (
+                  <Facts
+                    rows={[
+                      ["销售合同", selected.contract],
+                      ["工厂款号", selected.style],
+                      ["品牌", selected.brand],
+                      [
+                        "成衣数量",
+                        order?.quantity != null
+                          ? fmt(order.quantity) + " 件"
+                          : "—",
+                      ],
+                      ["合同交期", order?.contractDeliveryDate || "—"],
+                      ["原始需求", stats.source + " 条"],
+                      [
+                        "面料 / 辅料",
+                        stats.fabric + " 行 / " + stats.other + " 行",
+                      ],
+                    ]}
+                  />
+                )
+              )}
+            </Drawer>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

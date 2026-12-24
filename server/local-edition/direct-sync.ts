@@ -19,6 +19,7 @@ export type Freight = {
   materials: Dataset;
   invoices: Dataset;
   declarations: Dataset;
+  ledgers?: Record<string, Dataset>;
 };
 type Feed = ReturnType<typeof materialFeed>;
 
@@ -96,11 +97,16 @@ export function directSink(
     const read = async (
       name: "materials" | "invoices" | "declarations",
       report: string,
+      contracts?: string[],
     ) => {
       const raw = (await owner.collect(
         cfg,
         { mode: "catalog-discovery", contracts: [] },
-        { capturePolicy: "integrity-v2", nextLogistics: name },
+        {
+          capturePolicy: "integrity-v2",
+          nextLogistics: name,
+          ...(contracts ? { nextLedger: { report, contracts } } : {}),
+        },
       )) as { logistics?: { problem?: string } };
       const code = raw.logistics?.problem;
       if (code)
@@ -110,7 +116,11 @@ export function directSink(
       return validateDataset(raw.logistics, report);
     };
     try {
-      const materials = await read("materials", "6087051"),
+      const materials = await read(
+          "materials",
+          "6087051",
+          checked.rows.map((r) => r.salesContractNo),
+        ),
         invoices = await read("invoices", "6087119"),
         declarations = await read("declarations", "6086020");
       declaredNumbers(declarations);
@@ -122,6 +132,32 @@ export function directSink(
             string,
           ],
       );
+      const active = new Set(
+        materials.rows.map((r) => r[materials.fields.indexOf("ExpContractNo")]),
+      );
+      const scope = contracts.map((c) => c[1]).filter((k) => active.has(k));
+      const ledgers: Record<string, Dataset> = {};
+      if (scope.length && materials.fields.includes("InStorageNum")) {
+        const factory = new Set(
+          materials.rows
+            .filter((r) => r[materials.fields.indexOf("SupplyType")] === "厂供")
+            .map((r) => r[materials.fields.indexOf("ExpContractNo")]),
+        );
+        for (const report of [
+          "6086257",
+          "6086259",
+          "6087047",
+          "6086875",
+          "6086354",
+          "6086930",
+        ]) {
+          const keys =
+            report === "6087047" ? scope.filter((k) => factory.has(k)) : scope;
+          // A report failure keeps the last complete feed. Do not mix generations.
+          if (keys.length)
+            ledgers[report] = await read("materials", report, keys);
+        }
+      }
       const at = new Date().toISOString();
       await feed.freight.write({
         requestId,
@@ -129,6 +165,7 @@ export function directSink(
         materials,
         invoices,
         declarations,
+        ledgers,
         at,
       });
       console.log(
@@ -146,6 +183,7 @@ export function directSink(
         !(
           e.code.startsWith("logistics_") ||
           [
+            "direct_report_invalid",
             "selected_source_response_limit",
             "selected_source_timeout",
           ].includes(e.code)

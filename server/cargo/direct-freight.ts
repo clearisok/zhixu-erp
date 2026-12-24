@@ -7,6 +7,7 @@ import {
   type Dataset,
 } from "../local-edition/direct-sync.js";
 import type { GpsSnapshot, GpsItem, GpsBatch, GpsTrack } from "./gps-source.js";
+import { bindTracking } from "./tracking-index.js";
 import { batchPhase } from "./gps-view.js";
 
 const cutoff = "2026-12-17";
@@ -319,10 +320,12 @@ export function projectFreight(f: Freight, archive: GpsSnapshot): GpsSnapshot {
     owners = new Map<string, string>(),
     prior = previousRecords(archive),
     recorded = new Map<string, string[]>();
+  const origins:Parameters<typeof bindTracking>[1]=[];
   for (const entries of demands.values()) {
     const track = tracks.get(str(entries[0].ExpContractNo))!;
     const d = item(entries, track, invoices, groups, owners);
     track.items.push(d);
+    origins.push({track,item:d,entries});
     for (const b of d.batches) {
       if (b.expressByDay || !b.invoice) continue;
       const evidence = prior.get(
@@ -361,8 +364,10 @@ export function projectFreight(f: Freight, archive: GpsSnapshot): GpsSnapshot {
     const phase = batchPhase(lines, archive.start, day);
     phaseCounts[phase] = (phaseCounts[phase] ?? 0) + 1;
   }
+  if (f.materials.fields.includes('InStorageNum')) bindTracking(f,origins);
   return {
     direct: true,
+    ...(f.materials.fields.includes("InStorageNum") ? {tracking:true} : {}),
     capturedAt: f.at,
     day,
     start: archive.start,

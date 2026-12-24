@@ -10,7 +10,8 @@ from .server_source import ProtectedTransport
 MATERIAL = ("ExpContractNo id lx insideorderno styleno GoodsNo CnName CnColor "
             "CnComposition ProductSpec SupplyType QtyUnit TotalNum SupplierName "
             "cgmxid cgnum rkmxid rknum ckmxid ckdh ckrq OutStoreNum "
-            "cymxid cydh cyrq CYNum TransType").split()
+            "cymxid cydh cyrq CYNum TransType Brand StyleColor MenFu KeZhong "
+            "cgdh cgrq cgjq InStorageNum rkdh rkrq ckhdyc").split()
 INVOICE = "ckbillno cybillno invoiceno lx itemno".split()
 REPORTS = {"materials": ("6087051", MATERIAL, 500),
            "invoices": ("6087119", INVOICE, 1000),
@@ -46,10 +47,10 @@ def read_pair(name, data, owner, started, transport=None):
         result, expected, seen = [], None, set()
         for page in range(1, 101):
             # Each page remains bounded by the same protected transport.
-            budget = BudgetTransport(base, raw, monotonic, 1)
+            budget = BudgetTransport(base, raw, monotonic, 3)
             budget.deadline, budget.authenticated = deadline, True
             client = AinuokeClient(base_url=base, transport=FixedReport(budget, report),
-                                   timeout_seconds=15, network_retries=0)
+                                   timeout_seconds=25, network_retries=2)
             data_page = client.read_report(definition, jwt_token=token, page=page,
                                            page_size=size, query_context={})
             traffic += budget.bytes

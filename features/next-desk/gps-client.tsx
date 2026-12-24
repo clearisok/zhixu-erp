@@ -274,10 +274,13 @@ export function GpsMissing() {
   return <p className="wg-pending">该合同未匹配到来源记录</p>;
 }
 export function GpsTable({
+  flat=false,header,
   label,
   columns,
   rows,
 }: {
+  flat?:boolean;
+  header?:(c:string)=>{content:ReactNode;sort?:"ascending"|"descending"};
   label: string;
   columns: string[];
   rows: {
@@ -296,7 +299,7 @@ export function GpsTable({
   return (
     <div
       className={
-        "wn-scroll wg-scroll" + (rows[0].group ? " wg-track-table" : "")
+        "wn-scroll wg-scroll" + (rows[0].group || flat ? " wg-track-table" : "")
       }
       tabIndex={0}
       aria-label={label}
@@ -311,11 +314,10 @@ export function GpsTable({
           )}
           <thead>
             <tr>
-              {columns.map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
-              ))}
+              {columns.map((c) => {
+                const h=header?.(c);
+                return <th key={c} scope="col" aria-sort={h?.sort}>{h?.content??c}</th>
+              })}
             </tr>
           </thead>
           <tbody>

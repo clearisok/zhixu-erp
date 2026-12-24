@@ -1,0 +1,27 @@
+{
+  "baselineSha": "d7a5c6855aee39770a436ed5ed7739ee939a1948",
+  "level": "V2",
+  "pages": [
+    "material"
+  ],
+  "paths": [
+    "features/next-desk/desk.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps.tsx",
+    "features/next-desk/material-desk.css",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-events.tsx",
+    "features/next-desk/model.ts",
+    "features/next-desk/readiness.ts"
+  ],
+  "visibleDifference": "艾诺科直采就绪后，Next 物料追踪默认显示按款或平铺的 22 列、事件页与排单出运建议。入库数减实际需求，欠量红色负号，零和正值绿色无加号，无法核实显示待核。保留原核对、申购、手工及深链接。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue226-next.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue226-next.md",
+    "server/integration/next-tracking.integration.test.mjs",
+    "tools/ainuoke-bridge/tests/test_next_ledger.py"
+  ]
+}

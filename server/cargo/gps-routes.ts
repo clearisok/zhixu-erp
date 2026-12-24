@@ -1,3 +1,4 @@
+import { trackingPage,trackingPlans,type ScheduleHint } from "./tracking-page.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pool } from "pg";
 import type { TrialContract } from "../ainuoke-source/material-trial.js";
@@ -84,6 +85,15 @@ export async function routeGps(
     );
   const access = ["order.view", "style_progress.read"] as const;
   for (const k of access) requirePermission(actor.permissions, k);
+  const v4=pathname===prefix+"/materials"&&p.get("view")==="tracking-v4";
+  const id = p.get("orderId");
+  if (id !== null && !identityUuid.test(id)) bad();
+  let plans:ScheduleHint[]|null=null;
+  if (v4){
+    if(!edition.gps.direct||!edition.gps.tracking||!edition.materialSync)missing();
+    checkQuery(p,["view","q","orderId","page","sort","desc","flat","trim","extra","advice"]);
+    if((p.get("q")??"").length>160||["desc","flat","trim","extra","advice"].some(k=>p.has(k)&&!["0","1"].includes(p.get(k)!)))bad();
+  }
   const c = await deps.pool.connect();
   let rows: OwnedContract[],
     schedule = false;
@@ -99,6 +109,7 @@ export async function routeGps(
       requirePermission(current.permissions, "schedule.view");
     }
     rows = await ownedContracts(c);
+    if (v4&&p.get("advice")==="1"&&schedule)plans=await trackingPlans(c,rows.filter(o=>!id||o.id===id).map(o=>o.id));
     await c.query("COMMIT");
   } catch (error) {
     await c.query("ROLLBACK").catch(() => undefined);
@@ -106,8 +117,6 @@ export async function routeGps(
   } finally {
     c.release();
   }
-  const id = p.get("orderId");
-  if (id !== null && !identityUuid.test(id)) bad();
   if (material && edition.materialSync) {
     checkQuery(p, ["orderId", "q", "offset", "limit", "filter"]);
     const filter = liveFilters.find((f) => f === (p.get("filter") ?? "all"));
@@ -130,7 +139,12 @@ export async function routeGps(
     linked = matchContracts(s, rows);
   const selected = id === null ? linked : linked.filter((o) => o.id === id);
   const resource = pathname.slice(prefix.length);
-  if (resource === "") {
+  if(v4) {
+    const sort=count(p.get("sort"),-1,20)
+    if(sort!==-1&&sort!==1&&sort<7)bad()
+    const on=(k:string)=>p.get(k)==="1"
+    sendJson(response,200,trackingPage(s,selected,{q:p.get("q")??"",sort,page:count(p.get("page"),0,999999),flat:on("flat"),desc:on("desc"),trim:on("trim"),extra:on("extra"),advice:on("advice")},plans))
+  } else if (resource === "") {
     checkQuery(p, []);
     sendJson(response, 200, {
       ...gpsOverview(s, linked),

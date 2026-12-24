@@ -1,0 +1,239 @@
+// Shared read-only arithmetic. Source lines never change when a user tries a different convention.
+export type AmountLine = { id: string; no: string; date: string; n: number };
+export type Demand = Omit<AmountLine, "no"> & {
+  way: string;
+  part: string;
+  info: string;
+  w: string;
+  g: string;
+  code: string;
+  follow: string;
+};
+export type Receipt = AmountLine & {
+  e: number | null;
+  lot: string;
+  buy: string;
+};
+export type Purchase = AmountLine & {
+  cap: number | null;
+  supplier: string;
+  due: string;
+};
+export type Issue = AmountLine & { e: number | null; rid: string; sid: string };
+export type Shipment = AmountLine & {
+  e: number | null;
+  day: string;
+  mode: string;
+  inv: string;
+  orig: string[];
+  eta: string;
+  arr: string;
+  src: string;
+  status: string;
+  out: string;
+  count: number;
+  group: string;
+  review: boolean;
+};
+export type Material = {
+  id: string;
+  contract: string;
+  order: string;
+  style: string;
+  brand: string;
+  name: string;
+  kind: string;
+  spec: string;
+  color: string;
+  unit: string;
+  supplier: string;
+  d: Demand[];
+  ps: Purchase[];
+  i: Receipt[];
+  o: Issue[];
+  b: Shipment[];
+  review: string[];
+  incomplete: boolean;
+  unverified: boolean;
+  applicable: string;
+};
+export type Options = { trim: boolean; extra: boolean };
+export const columns = [
+  "品牌",
+  "工厂款号",
+  "品名",
+  "采购方式",
+  "规格成分",
+  "颜色",
+  "单位",
+  "需求",
+  "实际需求",
+  "采购",
+  "入库数",
+  "入库差额",
+  "最大入库数",
+  "多余仓",
+  "出库含多余仓",
+  "出运数",
+  "预约出运数",
+  "已出运",
+  "未出运",
+  "已到厂数量",
+  "预计到柬日期",
+  "供应商",
+] as const;
+export const round = (n: number) => Number(n.toFixed(8)) || 0;
+export function sum<T extends { n: number }>(
+  rows: readonly T[],
+  value: (x: T) => number = (x) => x.n,
+) {
+  return round(rows.reduce((s, r) => s + value(r), 0));
+}
+export const missing = (r: Material) =>
+  r.o.filter((o) => !o.sid || !r.b.some((b) => b.id === o.sid));
+export const draft = (r: Material) => r.b.filter((b) => b.status === "草拟");
+export const base = (r: Material) => r.d.filter((d) => d.way !== "厂供");
+export const main = (r: Material) =>
+  r.d.filter((d) => d.way === "厂供" && d.part === "大身");
+export const strips = (r: Material) =>
+  r.d.filter((d) => d.way === "厂供" && d.part === "捆条");
+export const customer = (r: Material) => r.d[0]?.way === "客供";
+export const ways = (r: Material) =>
+  [...new Set(r.d.map((d) => d.way))].join(" / ");
+export const fabric = (r: Material) => r.kind === "面料";
+export const spec = (r: Material) =>
+  [r.spec, r.d[0]?.g && r.d[0].g + " g/m²", r.d[0]?.w && r.d[0].w + " cm"]
+    .filter(Boolean)
+    .join(" · ");
+export const iname = (r: Material) =>
+  r.name + (r.color === "通用" ? "" : " · " + r.color);
+export const quantity = (t: { n: number; e: number | null }, extra = false) =>
+  extra && t.e === null ? null : round(t.n + (extra ? (t.e ?? 0) : 0));
+export function total(rows: { n: number; e: number | null }[], extra: boolean) {
+  return extra && rows.some((t) => t.e === null)
+    ? null
+    : sum(rows, (t) => quantity(t, extra)!);
+}
+export function balance(received: number | null, actual: number | null) {
+  return received === null || actual === null ? null : round(received - actual);
+}
+export function values(r: Material, { trim, extra }: Options, today: string) {
+  const own = base(r),
+    body = main(r);
+  const req = r.incomplete ? null : sum(own.length ? own : r.d);
+  const actual =
+    r.unverified || r.incomplete
+      ? null
+      : body.length
+        ? round(sum(body) + (trim ? sum(strips(r)) : 0))
+        : own.length
+          ? req
+          : null;
+  const received = r.incomplete ? null : sum(r.i);
+  const split = !r.incomplete && r.b.every((t) => t.day);
+  const sent = split
+    ? total(
+        r.b.filter((b) => b.day <= today),
+        extra,
+      )
+    : null;
+  const reserved = split
+    ? total(
+        r.b.filter((b) => b.day > today),
+        extra,
+      )
+    : null;
+  const pending = r.b.filter((b) => !b.arr);
+  const stocked = r.incomplete ? null : total(r.i, extra);
+  const remain =
+    sent === null || stocked === null
+      ? null
+      : Math.max(0, round(stocked - sent));
+  const eta = pending.length
+    ? pending.some((b) => !b.eta)
+      ? "待核"
+      : pending
+          .map((b) => b.eta)
+          .sort()
+          .at(-1)!
+    : !r.b.length
+      ? "—"
+      : remain
+        ? "待出运"
+        : "已到齐";
+  return [
+    r.brand,
+    r.style,
+    r.name,
+    ways(r),
+    spec(r),
+    r.color,
+    r.unit,
+    req,
+    actual,
+    r.incomplete ? null : sum(r.ps),
+    received,
+    balance(received, actual),
+    r.incomplete || !r.ps.length || r.ps.some((t) => t.cap === null)
+      ? null
+      : sum(r.ps, (t) => t.cap!),
+    r.incomplete || r.i.some((t) => t.e === null)
+      ? null
+      : sum(r.i, (t) => t.e!),
+    r.incomplete ? null : total(r.o, true),
+    r.incomplete ? null : total(r.b, extra),
+    reserved,
+    sent,
+    remain,
+    r.incomplete
+      ? null
+      : total(
+          r.b.filter((t) => t.arr && t.arr <= today),
+          extra,
+        ),
+    eta,
+    r.supplier,
+  ] as const;
+}
+export const moveModes = [
+  ["海运", 18],
+  ["陆运", 10],
+  ["快陆", 8],
+  ["快递", 4],
+] as const;
+export const offset = (d: string, n: number) =>
+  new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10);
+export function lead(name: string) {
+  if (/包装|纸箱|胶袋|吊牌|衣架/u.test(name)) return 0;
+  if (/主唛|洗标|洗唛|织标|商标/u.test(name)) return 2;
+  if (/里料|里布|衬里/u.test(name)) return 5;
+  if (/拉链|扣子|钮扣|纽扣|四合扣/u.test(name)) return 3;
+  return 7;
+}
+export function route(start: string, day: string, name: string) {
+  if (!start) return null;
+  const due = offset(start, -lead(name));
+  const mode = moveModes.find(([, n]) => offset(day, n) <= due);
+  const n = mode?.[1] ?? 4;
+  return {
+    due,
+    mode: mode?.[0] ?? "",
+    limit: offset(due, -n),
+    eta: offset(day, n),
+  };
+}
+export function available(r: Material, opt: Options, day: string) {
+  const v = values(r, opt, day),
+    pending = total(missing(r), opt.extra);
+  if (
+    r.incomplete ||
+    r.unverified ||
+    r.o.some((o) => o.sid && !r.b.some((b) => b.id === o.sid)) ||
+    pending === null ||
+    v[18] === null ||
+    v[16] === null ||
+    r.b.some((b) => b.review && !b.day)
+  )
+    return null;
+  return Math.max(0, round(v[18] - v[16] - pending));
+}

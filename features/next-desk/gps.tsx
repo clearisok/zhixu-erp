@@ -54,7 +54,7 @@ type ViewProps = GpsNav & {
 };
 const size = 25;
 const scope = (id: string) => (id ? "?orderId=" + encodeURIComponent(id) : "");
-function SearchBox({
+export function SearchBox({
   value,
   placeholder,
   set,
