@@ -1,5 +1,7 @@
 # Next #232 · 个人订单组
 
-2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · 分支 feat/232-personal-order-groups · [v1-P 授权](https://github.com/clearisok/zhixu-erp/issues/232#issuecomment-8037335287) · [工程范围与回退](tasks/active/issue232-personal-groups.md) · [此前接力](tasks/completed/2026-12-24-before-232/AI_HANDOFF.md)
+2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · 分支 feat/232-personal-order-groups · [用户批准 v1-P](https://github.com/clearisok/zhixu-erp/issues/232#issuecomment-8037335287) · [验收与回退](tasks/active/issue232-personal-groups.md) · [此前接力](tasks/completed/2026-12-24-before-232/AI_HANDOFF.md)
 
-从已核实的 main 创建独立干净工作树，快进到 [#231](https://github.com/clearisok/zhixu-erp/pull/231) 的 eb9c677a0300cdda61412058201406c335ff3930，只在新分支追加 #232。个人组属于当前账户，页面选择按设备分开。隔离数据库与实机工程验证已覆盖跨账户、并发和合并范围。下一步绑定 D232-P 决策证据，核实发布检查及远端 SHA。尚未合并、部署或人工验收。
+[工程提交 9523bead48c124669fafc44b73ddd4bca2c7d6e0](https://github.com/clearisok/zhixu-erp/commit/9523bead48c124669fafc44b73ddd4bca2c7d6e0) 已远端核实。分支线性包含 [#231](https://github.com/clearisok/zhixu-erp/pull/231) 的 eb9c677a0300cdda61412058201406c335ff3930。D232-P 证据向前追加，原文档和截图保留。全量 1,104 项、发布自测 192 项、隔离专项 108 项通过，范围有重叠。最终远端与 PR 见 [#232](https://github.com/clearisok/zhixu-erp/issues/232)。
+
+下一步评审及人工验收。保留账号私有、设备选择隔离、0072 和最小运行权限。尚未合并、部署或调整真实数据库。若 main 变化，按新基线重验，保留所有旧证据。

@@ -21,3 +21,18 @@
 ## 发布边界与回退
 
 新建副本清单追加 0072，运行角色仅在授权配置阶段获得所需表权限。升级现有实例要另行授权并先备份、核实迁移与权限。审计仅追加，不进入共享归属预览。上线前需验证真实目录规模及现有运行账号权限。若需要回退，停止组写入并恢复原应用包，保留新增表、审计、关联及其他人工数据，不执行清库或重跑初始化。旧二进制的归属核对可能将新外键视为未知，应保留本次外键识别逻辑或暂停归属操作，不能跳过未知外键保护。
+
+## 工程与发布检查
+
+[工程提交 9523bead48c124669fafc44b73ddd4bca2c7d6e0](https://github.com/clearisok/zhixu-erp/commit/9523bead48c124669fafc44b73ddd4bca2c7d6e0) 已由交付工具核实远端完整 SHA，见 [#232 进展](https://github.com/clearisok/zhixu-erp/issues/232#issuecomment-8037726817)。增量基点为 #231 的 eb9c677a0300cdda61412058201406c335ff3930。线性保留其发布记录，另附[本次 9 个 V2 路径](../../release/ui-changes/issue232-next-personal-groups-20261224.json)。
+
+- macOS、Node 24.24.0、npm 11.6.2。类型检查、ESLint、默认和 Next 客户端构建、服务端构建通过。使用已有 Next 工程构建参数，未运行真实副本初始化。0072 在临时 PostgreSQL 中完成权限、迁移、再次启动和旧证据回归。应用角色仅能追加私有审计并读取版本，不得查看审计详情。
+- 隔离专项 108 项通过，另在编辑器增加焦点换号保护后重跑个人组接口、跨视图和 Chrome 实机三组 10 项通过，范围重叠。两份独立浏览器配置、两个账号、1440 和 390 像素的合成订单共 9 张截图随本次对话交付。首轮实机脚本等待焦点不足，改为等抽屉就绪后操作。工程截图取自提交前的对应工作树，页脚显示前置提交，不是已部署版本。
+- 专项复现需先构建 Next 客户端、配置隔离 PostgreSQL 和 Chrome，再运行下列命令。
+
+```sh
+node --import tsx --test --test-concurrency=1 server/integration/{next-personal-groups.integration,next-group-scope.integration,personal-order-groups.integration,next-follow-up.integration,next-tracking.integration,next-tracking-index,follow-page,follow-up,demand-model,direct-freight,gps-model}.test.mjs server/integration/{migration-activation,normalization-full-evidence,demand-store,ainuoke-catalog-upgrade,ainuoke-storage-v2}.integration.test.ts server/integration/next-demands.test.ts tests/next-order-group-matching.test.mjs
+```
+
+- 追加 D232-P 后，历史 Git 证据 763 项，共 67,287,652 字节去重内容。发布自测的单次批量读取超过原定 64 MiB。仅在测试夹具中把文档与其他证据分两批读，逐项比对完整原始摘要及键集合。原读取器、生产检查、历史条目、截图和每批上限保持不变。首次分批后 18 项断言指出新增说明改变了冻结的检查手册，故说明保留在本任务，已核对原手册无差异。
+- 最终复测 `npm test` 1,104 项、`npm run test:release-baseline` 192 项均通过，零跳过。两者与专项检查范围重叠。`npm run check:release-baseline -- --base-sha 24e2190c860a8686ef065b9d6a421c5fc7166a7d` 核对 13 页、68 项能力及 11 个界面路径，包含 #231 的先行文件。仅源码和证据检查，不代表真实部署或用户验收。

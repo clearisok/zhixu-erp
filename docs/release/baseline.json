@@ -6974,6 +6974,15 @@
       "sha256": "a75ff94b06cb5c08f74a25be15ae31b1a5d82276eeb1d1082e99f5a9b70581ae",
       "supersedes": "next-demand-decisions-20261224",
       "changeReason": "Record D230-A. Approved Next material follow-up, separate receipt and purchase deficits, single-supplier preview and dated coverage."
+    },
+    {
+      "id": "next-personal-groups-decisions-20261224",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9523bead48c124669fafc44b73ddd4bca2c7d6e0",
+      "sha256": "137084661a904f3272f7fe8777df20c749968b96df5a9d2259b50ef0c1f5bc4d",
+      "supersedes": "next-follow-up-decisions-20261224",
+      "changeReason": "Record D232-P. Account-private order groups, per-device selection and a common authorized set for tracking, shipping advice and follow-up previews."
     }
   ],
   "pages": [
