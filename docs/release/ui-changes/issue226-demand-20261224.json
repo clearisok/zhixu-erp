@@ -1,0 +1,25 @@
+{
+  "baselineSha": "143e1c96a5da268cd12363daf880fdd8382be89e",
+  "level": "V2",
+  "pages": [
+    "material"
+  ],
+  "paths": [
+    "features/next-desk/material-demand.tsx",
+    "features/next-desk/material-desk.css",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-events.tsx",
+    "features/next-desk/material-settings.tsx"
+  ],
+  "visibleDifference": "物料追踪改为一列需求。数字进入依据选择与差额预览，支持同面料联动、手动确认、更新和撤销。物料设置可切换海外采购、维护单位换算及查看确认记录。保留原核对。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue226-demand.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue226-demand.md",
+    "server/integration/next-tracking.integration.test.mjs",
+    "server/integration/demand-model.test.mjs",
+    "server/integration/demand-store.integration.test.ts"
+  ]
+}

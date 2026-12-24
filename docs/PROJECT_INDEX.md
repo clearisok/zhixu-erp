@@ -1,3 +1,5 @@
+2026-12-24 · main **143e1c96a5da268cd12363daf880fdd8382be89e** · [Next #226 V5 需求确认与更新](tasks/active/issue226-demand.md)
+
 2026-12-24 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [Next #226 V4 物料整页、入库差额和出运建议](tasks/active/issue226-next.md)
 
 2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [Next #224 v3 报关资料与整批到厂](tasks/active/issue224-next.md) · [出运展示](features/NEXT_DESK.md) · [持续采集](features/AINUOKE_SYNC_RELIABILITY.md) · [决策](DECISION_LOG.md)

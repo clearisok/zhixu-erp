@@ -1,5 +1,6 @@
 import type { Dataset, Freight } from "../local-edition/direct-sync.js";
 import type { GpsItem, GpsTrack } from "./gps-source.js";
+import { isVoidedReceipt } from "./demand-exceptions.js";
 import { round, sum, type Material } from "./tracking-values.js";
 
 type Raw = Record<string, unknown>;
@@ -15,22 +16,17 @@ const norm = (v: unknown) =>
   str(v).normalize("NFKC").replace(/\s+/gu, "").toUpperCase();
 export const colorKey = (v: unknown) =>
   norm(v).replace(/^(\d{3})[.、:：_\-]+(?=[^\d])/u, "$1");
-function bucket<T>(map: Map<string, T[]>, k: string, r: T) {
-  const group = map.get(k) ?? [];
-  group.push(r);
-  map.set(k, group);
-}
 function lookup(source: Dataset | undefined, by: (r: Raw) => string) {
-  const table = new Map<string, Raw[]>();
+  // A duplicate key cannot prove a match, but still prevents treating a
+  // restored receipt as a previously confirmed void.
+  const table = new Map<string, Raw | undefined>();
   if (source)
     for (const row of source.rows) {
       const r = Object.fromEntries(source.fields.map((k, i) => [k, row[i]]));
-      bucket(table, by(r), r);
+      const k = by(r);
+      table.set(k, table.has(k) ? undefined : r);
     }
-  return (k: string) => {
-    const all = table.get(k);
-    return all?.length === 1 ? all[0] : undefined;
-  };
+  return table;
 }
 const partKey = (
   c: unknown,
@@ -67,8 +63,38 @@ function eventList(r: Material, entries: Raw[], id: string, keys: string[]) {
   }
   return [...seen.values()];
 }
+// Resolve each demand before grouping. A verified receipt can supersede a
+// differing purchase report unit without changing the source quantities.
+function resolveUnits(r: Material, purchaseConflict: boolean) {
+  const d = r.d[0];
+  const units = new Set<string>();
+  for (const i of r.i) if (i.unit) units.add(i.unit);
+  const receiptUnit = units.size === 1 ? [...units][0] : "";
+  d.receiptUnit = receiptUnit;
+  r.unit = receiptUnit || d.purchaseUnit || d.requestUnit || "";
+  if (
+    units.size > 1 ||
+    (receiptUnit && r.i.some((i) => !i.unit) && d.purchaseUnit !== receiptUnit)
+  ) {
+    // Some receipts cannot safely be summed in the same unit.
+    r.unit = "";
+    r.unitStatus = "conflict";
+    r.unitMixed = true;
+    r.incomplete = true;
+    r.review.push("入库单单位不统一");
+  } else if (purchaseConflict || (d.requestUnit && d.requestUnit !== r.unit)) {
+    r.unitStatus = "conflict";
+    if (purchaseConflict) r.unitMixed = true;
+    r.review.push("申购、采购或入库单位不统一");
+  } else if (!r.unit) {
+    r.unitStatus = "missing";
+    r.review.push("缺少单位");
+  }
+  if (r.unitStatus) r.unverified = true;
+}
 function merge(r: Material, t: Material) {
   r.d.push(...t.d);
+  if (t.receiptVoids) (r.receiptVoids ??= []).push(...t.receiptVoids);
   r.incomplete ||= t.incomplete;
   r.unverified ||= t.unverified;
   r.review.push(...t.review);
@@ -91,13 +117,14 @@ function combine(rows: Material[]) {
   for (const line of rows) {
     const d = line.d[0],
       factory = d.way === "厂供";
-    if (factory && d.part === "捆条") {
+    if (factory && line.kind === "面料" && d.part === "捆条") {
       strips.push(line);
       continue;
     }
     const isolate =
       line.incomplete ||
       line.unverified ||
+      (factory && line.kind === "辅料") ||
       d.way === "客供" ||
       !d.code ||
       !line.unit;
@@ -122,10 +149,12 @@ function combine(rows: Material[]) {
         family(m) === family(line) &&
         m.d.some((d) => d.way === "自购" || d.part === "大身"),
     );
-    if (options.length === 1) merge(options[0], line);
+    if (options.length === 1 && !line.unitStatus && !options[0].unitStatus)
+      merge(options[0], line);
     else {
       line.unverified = true;
-      line.review.push("条料缺少唯一对应大身");
+      if (options.length !== 1) line.review.push("条料缺少唯一对应大身");
+      else line.review.push("条料或大身单位待核");
       all.push(line);
     }
   }
@@ -144,6 +173,16 @@ function combine(rows: Material[]) {
     }
     if (r.d[0].way === "厂供" && !r.d.some((d) => d.part === "大身"))
       r.unverified = true;
+    if (
+      r.d.length > 1 &&
+      r.ps.length > 1 &&
+      new Set(r.ps.map((p) => p.unit).filter(Boolean)).size > 1
+    ) {
+      r.unitMixed = true;
+      r.unverified = true;
+      r.unitStatus = "conflict";
+      r.review.push("采购单单位不统一");
+    }
     for (const k of ["ps", "i", "o", "b"] as const) {
       r[k].sort(
         (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
@@ -188,7 +227,7 @@ export function bindTracking(f: Freight, origins: Origin[]) {
     const id = str(
       !cloth && Number(t.id) > 9000000000 ? Number(t.id) - 9000000000 : t.id,
     );
-    const origin = (cloth ? fabric : trim)(key(contract, id));
+    const origin = (cloth ? fabric : trim).get(key(contract, id));
     const paired =
       origin &&
       str(origin.CnName) === m.name &&
@@ -197,9 +236,12 @@ export function bindTracking(f: Freight, origins: Origin[]) {
       qty(origin.TotalNum) === m.need
         ? origin
         : undefined;
-    const unit = m.unit || str(paired?.QtyUnit),
+    const purpose = part.get(
+      partKey(contract, m.name, m.color, m.supply, m.need),
+    );
+    const requestUnit = str(paired?.QtyUnit),
+      createdAt = str(paired?.createTime || purpose?.createTime),
       info = str(paired?.remark);
-    const purpose = part(partKey(contract, m.name, m.color, m.supply, m.need));
     const factory = m.supply === "厂供",
       position = role(str(purpose?.PartName), info);
     let spec = m.spec,
@@ -215,20 +257,15 @@ export function bindTracking(f: Freight, origins: Origin[]) {
     if (size && !/[,，]/.test(size)) spec += " · " + size;
     const incomplete =
       m.need === null ||
-      !unit ||
-      m.unitConflict ||
-      m.inbound === null ||
       m.outbound === null ||
       m.purchase === null ||
-      !!(paired && str(paired.QtyUnit) && unit !== str(paired.QtyUnit)) ||
       entries.some(
         (v) =>
           str(v.insideorderno) !== str(t.insideorderno) ||
           str(v.SupplyType) !== m.supply ||
           str(v.GoodsNo) !== str(t.GoodsNo),
       );
-    const unverified =
-      !m.supply || (factory && !["大身", "捆条"].includes(position));
+    const unverified = factory && cloth && !["大身", "捆条"].includes(position);
     const r: Material = {
       id: m.id,
       contract,
@@ -238,14 +275,21 @@ export function bindTracking(f: Freight, origins: Origin[]) {
       kind: m.kind,
       name: m.name,
       color: color || "通用",
-      unit,
+      unit: m.unit || requestUnit,
       spec,
       supplier: m.supplier,
       d: [
         {
           id,
-          date: date(paired?.createTime || purpose?.createTime),
-          way: m.supply,
+          date: date(createdAt),
+          createdAt,
+          rawWay: m.supply,
+          way: m.supply || "自购",
+          requestUnit,
+          purchaseUnit: m.unit,
+          sourceColor: m.color,
+          styleColor: applies,
+          sizes: size,
           part: position,
           n: m.need ?? 0,
           info,
@@ -264,12 +308,21 @@ export function bindTracking(f: Freight, origins: Origin[]) {
       unverified,
       applicable: cloth ? "" : single,
     };
-    if (incomplete) r.review.push("需求、单位或单据数量不完整");
-    if (unverified) r.review.push(factory ? "厂供用途待核" : "采购方式待核");
+    if (unverified) r.review.push("厂供用途待核");
     if (!paired) r.review.push("申购明细未唯一核实");
     if (!cloth && !paired) r.unverified = true;
     if (m.supply === "客供" && !color)
       r.review.push("客供未标色，按申购单分别核对");
+    // Keep the report's original reference unit on each purchase, even
+    // when verified receipt units take precedence for the displayed row.
+    const purchaseUnits = new Map<string, string>();
+    for (const row of entries) {
+      const k = str(row.cgmxid),
+        unit = str(row.QtyUnit);
+      if (!k || !unit) continue;
+      const prev = purchaseUnits.get(k);
+      purchaseUnits.set(k, prev === undefined || prev === unit ? unit : "");
+    }
     for (const a of eventList(r, entries, "cgmxid", [
       "cgnum",
       "cgdh",
@@ -280,35 +333,71 @@ export function bindTracking(f: Freight, origins: Origin[]) {
         no: str(a.cgdh),
         date: date(a.cgrq),
         n: qty(a.cgnum) ?? 0,
+        unit: purchaseUnits.get(str(a.cgmxid)) || "",
         cap: qty(a.InStorageNum),
         due: date(a.cgjq),
         supplier: str(a.SupplierName),
       });
     }
+    const demand = r.d[0];
+    demand.purchaseIds = r.ps.map((p) => p.id).sort();
+    const incoming = cloth ? fabricIn : trimIn;
     for (const a of eventList(r, entries, "rkmxid", [
       "rknum",
       "rkdh",
       "cgdh",
     ])) {
-      const v = (cloth ? fabricIn : trimIn)(key(t.insideorderno, a.rkmxid));
-      const verified =
+      const receiptKey = key(t.insideorderno, a.rkmxid);
+      // Exclude only the confirmed, still empty placeholder from this view.
+      // Keep its purchase, source identity, and the unmodified original feed.
+      if (
+        a.rknum == null &&
+        !str(a.rkdh) &&
+        !str(a.ckmxid) &&
+        !str(a.cymxid) &&
+        l?.[cloth ? "6086875" : "6086354"] &&
+        !incoming.has(receiptKey) &&
+        isVoidedReceipt(contract, r.style, m.kind, id, str(a.rkmxid)) &&
+        entries.every(
+          (v) =>
+            str(v.rkmxid) !== str(a.rkmxid) ||
+            (v.rknum == null &&
+              !str(v.rkdh) &&
+              !str(v.ckmxid) &&
+              !str(v.cymxid)),
+        )
+      ) {
+        (r.receiptVoids ??= []).push(str(a.rkmxid));
+        continue;
+      }
+      if (qty(a.rknum) === null) r.incomplete = true;
+      const v = incoming.get(receiptKey);
+      const receiptUnit =
         v &&
+        str(a.rkdh) &&
+        str(a.cgdh) &&
         str(v.FInStoreNo || v.BillNo) === str(a.rkdh) &&
         str(v.PurContractNo) === str(a.cgdh) &&
-        str(v.QtyUnit) === unit &&
-        v.Num === a.rknum &&
-        qty(v.TotalNum) !== null;
+        qty(v.Num) !== null &&
+        v.Num === a.rknum
+          ? str(v.QtyUnit)
+          : "";
+      const verified = v && receiptUnit && qty(v.TotalNum) !== null;
       if (!verified) r.review.push("入库多余仓数量待核");
       r.i.push({
         id: str(a.rkmxid),
         no: str(a.rkdh),
         date: date(a.rkrq),
         n: qty(a.rknum) ?? 0,
+        unit: receiptUnit,
         e: verified ? round(Number(v.TotalNum) - Number(v.Num)) : null,
         lot: verified ? str(v.CylinderNo) : "",
         buy: str(a.cgdh),
       });
     }
+    if (m.inbound === null && !r.receiptVoids) r.incomplete = true;
+    resolveUnits(r, m.unitConflict);
+    if (r.incomplete) r.review.push("需求或单据数量不完整");
     for (const a of eventList(r, entries, "ckmxid", [
       "OutStoreNum",
       "ckhdyc",
@@ -333,18 +422,29 @@ export function bindTracking(f: Freight, origins: Origin[]) {
         id = str(a.cymxid),
         out = r.o.filter((v) => v.sid === id),
         matched = sum(out) === round(b.qty);
-      const evidence = shipment(key(contract, id));
-      const status =
+      const evidence = shipment.get(key(contract, id));
+      const verified =
         evidence &&
         evidence.lx === m.kind &&
         evidence.BillNo === b.dispatch &&
-        evidence.Num === b.qty &&
-        evidence.qtyunit === unit
-          ? str(evidence.status)
-          : "";
-      if (!matched || !b.day) {
+        evidence.Num === b.qty;
+      const shipmentUnit = verified ? str(evidence.qtyunit) : "";
+      const status = verified ? str(evidence.status) : "";
+      if (
+        !matched &&
+        out.length &&
+        shipmentUnit &&
+        r.unit &&
+        shipmentUnit !== r.unit
+      ) {
+        r.unitStatus ??= "shipment";
+        r.unverified = true;
+        r.review.push("出库与出运单位不统一");
+      } else if (!matched || !b.day) {
         r.review.push("出运数量或日期待核");
         r.incomplete = true;
+      } else if (shipmentUnit && r.unit && shipmentUnit !== r.unit) {
+        r.review.push("出运单位待核");
       }
       if (status && status !== "生效") r.review.push("出运单状态为" + status);
       if (!status) r.review.push("出运单状态待核");
@@ -356,6 +456,7 @@ export function bindTracking(f: Freight, origins: Origin[]) {
         day: b.day || "",
         mode: modes[b.issueMode || b.mode] ?? b.mode,
         n: b.qty,
+        unit: shipmentUnit,
         e:
           !matched || out.some((x) => x.e === null)
             ? null

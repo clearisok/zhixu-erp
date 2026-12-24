@@ -62,6 +62,7 @@ export const NORMALIZATION_REFERENCES = [
  ['production_schedule_execution_versions','sales_order_id','assignment_id'],
  ['production_order_execution_trackings','sales_order_id','id'],
  ['production_order_execution_tracking_versions','sales_order_id','tracking_id'],
+ ['material_demand_decisions','sales_order_id','id'],
  ['material_arrival_demands','sales_order_id','id'],
  ['material_arrival_plans','sales_order_id','id'],
  ['material_arrival_plan_versions','sales_order_id','plan_id'],
@@ -79,6 +80,9 @@ const references=NORMALIZATION_REFERENCES;
 /** Optional only for an unupgraded rehearsal. A partial financial schema fails
  * closed. Observations are reference evidence, never actual bank payments. */
 export async function normalizationReferences(client:PoolClient){
+ const demandTables=['material_demand_decisions','material_demand_unit_rules'];
+ const demandCount=(await client.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname=ANY($1::text[])",[demandTables])).rows[0].n;
+ if(demandCount!==0&&demandCount!==demandTables.length)throw new HttpError(503,'demand_reference_schema_incomplete','Material demand schema is incomplete');
  const catalogTables=['ainuoke_material_order_heads','ainuoke_order_followups'];
  const catalogCount=(await client.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname=ANY($1::text[])",[catalogTables])).rows[0].n;
  if(catalogCount!==0&&catalogCount!==catalogTables.length)throw new HttpError(503,'catalog_reference_schema_incomplete','Catalogue reference schema is incomplete');
@@ -89,7 +93,9 @@ export async function normalizationReferences(client:PoolClient){
  const laborAdoptionsReady=(await client.query("SELECT to_regclass('public.order_labor_adoption_commands') IS NOT NULL AS ready")).rows[0].ready;
  const monthFinancialReady=(await client.query("SELECT to_regclass('public.server_closing_month_financial_links') IS NOT NULL AS ready")).rows[0].ready;
  const laborEvidenceReady=(await client.query("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='sales_order_commercial_lines' AND column_name='labor_confirmation_source') AS ready")).rows[0].ready;
- const references=NORMALIZATION_REFERENCES.filter(([table])=>(catalogCount===catalogTables.length||!catalogTables.includes(table))&&(laborAdoptionsReady||table!=='order_labor_adoption_commands')&&(garmentTargetsReady||table!=='ainuoke_garment_target_commands')&&(garmentCommandsReady||table!=='ainuoke_garment_collection_commands')&&(refreshReady||table!=='ainuoke_order_source_refresh_receipts')&&(planRequestsReady||table!=='sales_order_delivery_plan_requests'));
+ const references=NORMALIZATION_REFERENCES.filter(([table])=>
+  (demandCount===demandTables.length||table!=='material_demand_decisions')&&
+  (catalogCount===catalogTables.length||!catalogTables.includes(table))&&(laborAdoptionsReady||table!=='order_labor_adoption_commands')&&(garmentTargetsReady||table!=='ainuoke_garment_target_commands')&&(garmentCommandsReady||table!=='ainuoke_garment_collection_commands')&&(refreshReady||table!=='ainuoke_order_source_refresh_receipts')&&(planRequestsReady||table!=='sales_order_delivery_plan_requests'));
  const present=(await client.query<{n:number}>(`SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='public' AND c.relkind='r' AND c.relname IN ('ainuoke_payment_source_targets','ainuoke_payment_snapshots','ainuoke_payment_heads')`)).rows[0].n;
  if(present!==0&&present!==3)throw new HttpError(503,'payment_reference_schema_incomplete','Financial source reference schema is incomplete');

@@ -37,6 +37,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     const mainFiles = CURRENT_MIGRATION_FILES.filter(file => Number(file.slice(0, 4)) <= 67);
     const quoteFiles = [...mainFiles, "0068_quote_trim_default_usage.sql", "0069_quote_price_records.sql"];
     const integrityFile = "0070_ainuoke_capture_integrity.sql";
+    const demandFile = "0071_material_demand_decisions.sql";
     const historicalDirectory = async (files: readonly string[]) => {
       const entries = await Promise.all(files.map(async file => [file, await readFile(join(directory, file), "utf8")]));
       const path = await migrationDirectory(Object.fromEntries(entries));
@@ -44,14 +45,17 @@ test("server migration activation safety uses only a disposable PG16 container",
       return path;
     };
 
-    for (const [label, files] of [["empty", []], ["main", mainFiles], ["quote", quoteFiles]] as const) {
+    for (const [label, files] of [
+      ["empty", []], ["main", mainFiles], ["quote", quoteFiles],
+      ["integrity", [...quoteFiles, integrityFile]],
+    ] as const) {
       const pool = new Pool({ connectionString: await postgres.createDatabase(label) });
       try {
         if (files.length) {
           await runMigrations(pool, await historicalDirectory(files));
           await pool.query("INSERT INTO quote_master_trims(id,name,normalized_name,unit) VALUES ('sample','Trim','trim','m')");
         }
-        if (label === "quote") {
+        if (label === "quote" || label === "integrity") {
           await pool.query(await readFile(resolve("scripts/next-local/cargo.sql"), "utf8"));
           await pool.query(`INSERT INTO wo_cargo_shipments(id,invoice,mode,departed,note)
             VALUES(gen_random_uuid(),'SYN-001','sea','2026-12-01','fixture')`);
@@ -68,7 +72,8 @@ test("server migration activation safety uses only a disposable PG16 container",
         const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
         const before = files.length ? await ledger() : [];
         const pending = CURRENT_MIGRATION_FILES.slice(files.length);
-        assert.ok(pending.includes(integrityFile));
+        if (label === "integrity") assert.deepEqual(pending, [demandFile]);
+        else assert.ok(pending.includes(integrityFile));
         assert.deepEqual((await inspectMigrationStatus(pool, directory)).pending, pending);
         assert.deepEqual((await runMigrations(pool, directory)).applied, pending);
         const after = await ledger();
@@ -81,11 +86,13 @@ test("server migration activation safety uses only a disposable PG16 container",
         await pool.query("SELECT quarantined_job_id FROM ainuoke_contract_sync_state LIMIT 0");
         await pool.query("SELECT attempt_id FROM ainuoke_capture_protocol_evidence LIMIT 0");
         await pool.query("SELECT job_id FROM ainuoke_sync_failure_evidence LIMIT 0");
+        assert.equal((await pool.query("SELECT 1 FROM material_demand_decisions LIMIT 1")).rowCount, 0);
+        assert.equal((await pool.query("SELECT 1 FROM material_demand_unit_rules LIMIT 1")).rowCount, 0);
         if (files.length) {
           const trim = await pool.query("SELECT name,default_usage FROM quote_master_trims WHERE id='sample'");
-          assert.deepEqual(trim.rows, [{ name: "Trim", default_usage: label === "quote" ? "1.125" : null }]);
+          assert.deepEqual(trim.rows, [{ name: "Trim", default_usage: label === "main" ? null : "1.125" }]);
         }
-        if (label === "quote") {
+        if (label === "quote" || label === "integrity") {
           assert.deepEqual((await pool.query("SELECT result FROM quote_fx_events")).rows, [{ result: { sample: true } }]);
         }
       } finally {

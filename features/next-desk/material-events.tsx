@@ -3,26 +3,24 @@ import { ArrowLeft } from "lucide-react";
 import { Badge } from "./boards";
 import { Facts } from "./gps-details";
 import { GpsTable } from "./gps-client";
-import { amount } from "./gps-model";
+import { DemandConfirmation, type DemandDraft } from "./material-demand";
+import { fmt, gapTone } from "./material-settings";
 import {
-  base,
-  main,
-  strips,
   customer,
+  fabric,
   spec,
   iname,
   sum,
   quantity,
   total,
   values,
-  balance,
   type Material,
   type Options,
 } from "../../server/cargo/tracking-values";
 
 const tabs = [
   "需求",
-  "实际需求",
+  "原始申购",
   "采购",
   "入库",
   "出库",
@@ -34,44 +32,38 @@ export type Detail = {
   id: string;
   tab: (typeof tabs)[number];
   source?: string;
+  merge?: boolean;
+  draft?: DemandDraft;
 };
+export const materialId = (r: Material) =>
+  r.demand ? r.order + "/" + r.demand.key : r.id;
 export function eventFor(r: Material, col = 2): Detail {
   const tab =
     col >= 7 && col <= 20
       ? [0, 1, 2, 3, 3, 2, 3, 4, 5, 5, 5, 5, 6, 6][col - 7]
       : 7;
   return {
-    id: r.id,
+    id: materialId(r),
     tab: tabs[tab],
     source:
       col === 16 || col === 17 ? (col === 16 ? "预约出运数" : "已出运") : "",
   };
 }
-export function fmt(n: number | null) {
-  return n === null ? "待核" : n < 0 ? "-" + amount(-n) : amount(n);
-}
-export const gapTone = (n: number | null) =>
-  n === null ? "" : n < 0 ? "mt-deficit" : "mt-met";
 function gap(n: number | null) {
   return <b className={gapTone(n)}>{fmt(n)}</b>;
 }
 
 export type Setting = { opt: Options; change: (s: Partial<Options>) => void };
-export function Option({
-  kind,
-  opt,
-  change,
-}: Setting & { kind: keyof Options }) {
-  const trim = kind === "trim";
+export function Option({ opt, change }: Setting) {
   return (
     <label className="mt-ctrl">
-      {trim ? "需求试算" : "出运口径"}
+      出运口径
       <select
-        value={Number(opt[kind])}
-        onChange={(e) => change({ [kind]: e.target.value === "1" })}
+        value={Number(opt.extra)}
+        onChange={(e) => change({ extra: e.target.value === "1" })}
       >
-        <option value="0">{trim ? "大身已含捆条" : "按出运明细"}</option>
-        <option value="1">{trim ? "大身另加捆条" : "含多余仓实物"}</option>
+        <option value="0">按出运明细</option>
+        <option value="1">含多余仓实物</option>
       </select>
     </label>
   );
@@ -103,27 +95,30 @@ function grid(label: string, head: string[], body: ReactNode[][]) {
   );
 }
 function timeline(r: Material, opt: Options) {
-  const rows: [string, string, string, number | null, string][] = [
-    ...r.d.map((t): [string, string, string, number, string] => [
+  const rows: [string, string, string, number | null, string, string?][] = [
+    ...r.d.map((t): [string, string, string, number, string, string?] => [
       t.date,
       "需求",
       t.id,
       t.n,
       [t.way, t.part].join(" "),
+      t.requestUnit,
     ]),
-    ...r.ps.map((t): [string, string, string, number, string] => [
+    ...r.ps.map((t): [string, string, string, number, string, string?] => [
       t.date,
       "采购",
       t.no,
       t.n,
       t.supplier,
+      t.unit,
     ]),
-    ...r.i.map((t): [string, string, string, number, string] => [
+    ...r.i.map((t): [string, string, string, number, string, string?] => [
       t.date,
       "入库",
       t.no,
       t.n,
       t.buy,
+      t.unit,
     ]),
     ...r.o.map((t): [string, string, string, number | null, string] => [
       t.date,
@@ -140,6 +135,7 @@ function timeline(r: Material, opt: Options) {
       t.no,
       quantity(t, opt.extra),
       [t.mode, t.inv].join(" "),
+      t.unit,
     ]);
     if (t.arr)
       rows.push([
@@ -148,18 +144,19 @@ function timeline(r: Material, opt: Options) {
         t.inv,
         quantity(t, opt.extra),
         t.src === "eta" ? "按预计日补录" : "到厂记录",
+        t.unit,
       ]);
   }
   return grid(
     "全部事件",
-    ["业务日期", "环节", "单据 / 明细号", "数量（" + r.unit + "）", "依据"],
+    ["业务日期", "环节", "单据 / 明细号", "数量", "依据"],
     rows
       .sort((a, b) => (a[0] || "9999").localeCompare(b[0] || "9999"))
-      .map(([date, type, no, n, info]) => [
+      .map(([date, type, no, n, info, unit]) => [
         date || "—",
         type,
         no || "—",
-        fmt(n),
+        fmt(n) + " " + ((unit ?? r.unit) || "缺少单位"),
         info,
       ]),
   );
@@ -172,6 +169,7 @@ export function Events({
   select,
   back,
   area,
+  saved,
   ...settings
 }: Setting & {
   r: Material;
@@ -181,37 +179,28 @@ export function Events({
   select: (t: Detail) => void;
   back: () => void;
   area: string;
+  saved: (message: string) => void;
 }) {
   const { tab, source } = detail,
     { opt } = settings,
-    v = values(r, opt, day),
-    body = main(r),
-    strip = strips(r),
-    own = base(r);
-  const actual = tab === "实际需求";
-  const calc = actual
-    ? body.length
-      ? [...body, ...(opt.trim ? strip : [])]
-      : own
-    : own.length
-      ? own
-      : r.d;
-  const n = "数量（" + r.unit + "）";
+    v = values(r, opt, day);
+  const unit = r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
+  const n = "数量（" + unit + "）";
+  const merge = r.d.length > 1 &&
+    r.demand &&
+    r.demand.status !== "overseas" && (
+      <button
+        className="wn-btn"
+        onClick={() => select({ id: materialId(r), tab: "需求", merge: true })}
+      >
+        合并申购数
+      </button>
+    );
   const ships = source
     ? r.b.filter(
         (b) => b.day && (source === "已出运" ? b.day <= day : b.day > day),
       )
     : r.b;
-  const demandFacts: [string, ReactNode][] = [
-    ["需求", fmt(v[7]) + " " + r.unit],
-    ...(body.length ? [["厂供大身", fmt(sum(body))] as [string, string]] : []),
-    ...(strip.length
-      ? [["单列条料", fmt(sum(strip))] as [string, string]]
-      : []),
-    ["实际需求", fmt(v[8])],
-    ["入库数", fmt(v[10])],
-    ["入库差额", gap(v[11])],
-  ];
   return (
     <div className="mt-events">
       <div className="mt-flex">
@@ -222,11 +211,11 @@ export function Events({
         <label className="mt-ctrl">
           切换物料
           <select
-            value={r.id}
+            value={materialId(r)}
             onChange={(e) => select({ id: e.target.value, tab })}
           >
             {items.map((m) => (
-              <option key={m.id} value={m.id}>
+              <option key={materialId(m)} value={materialId(m)}>
                 {[
                   m.style,
                   iname(m),
@@ -244,7 +233,7 @@ export function Events({
       <div className="mt-eventhead">
         <h2>{iname(r)}</h2>
         <span>
-          {spec(r)} <span className="mt-unit-sep">· {r.unit}</span>
+          {spec(r)} <span className="mt-unit-sep">· {unit}</span>
         </span>
       </div>
       <div className="wg-track-group">
@@ -262,87 +251,81 @@ export function Events({
           <button
             key={t}
             aria-pressed={t === tab}
-            onClick={() => select({ id: r.id, tab: t })}
+            onClick={() => select({ ...detail, tab: t, source: "" })}
           >
             {t}
           </button>
         ))}
       </div>
-      {!!r.review.length && (
+      {!!r.review.length && (tab !== "需求" || !r.demand) && (
         <p className="wg-warning">{r.review.join(" · ")}</p>
       )}
-      {tab === "需求" || actual ? (
+      {tab === "需求" && r.demand ? (
+        <DemandConfirmation
+          key={r.demand.key}
+          orderId={r.order}
+          demandKey={r.demand.key}
+          fabric={fabric(r)}
+          merge={!!detail.merge}
+          draft={detail.draft}
+          edit={(draft) => select({ ...detail, draft })}
+          saved={saved}
+        />
+      ) : tab === "原始申购" || tab === "需求" ? (
         <>
-          <Facts rows={demandFacts} />
-          {body.length && strip.length ? (
-            <div className="mt-inline">
-              <Option kind="trim" {...settings} />
-              <Badge tone="yellow">条料用量待核</Badge>
-            </div>
-          ) : strip.length && own.length && v[8] !== null ? (
-            <div className="mt-inline">
-              <Badge>按自购</Badge>厂供仅有条料，不替代大身用量。
-            </div>
-          ) : null}
+          {merge && <div className="mt-inline">{merge}</div>}
           {grid(
             tab,
             [
               "申购日期 / 明细",
               "采购方式",
               "用量部位",
-              n,
-              "采用依据",
+              "原始数量",
               "规格 / 物料编码",
               "原始备注",
             ],
             r.d.map((d) => [
-              note(d.date, d.id),
-              d.way,
+              note(d.createdAt || d.date, d.id),
+              d.rawWay === "" ? "自购（原单留空）" : d.way,
               d.part || "—",
-              fmt(d.n),
-              v[actual ? 8 : 7] === null ? (
-                "待核"
-              ) : calc.includes(d) ? (
-                <Badge>{actual ? "计入实际需求" : "计入需求"}</Badge>
-              ) : (
-                "对照"
-              ),
+              fmt(d.n) +
+                " " +
+                (d.requestUnit === undefined
+                  ? unit
+                  : d.requestUnit || "缺少单位"),
               note(
-                [d.g && d.g + " g/m²", d.w && d.w + " cm"]
+                [r.spec, d.g && d.g + " g/m²", d.w && d.w + " cm"]
                   .filter(Boolean)
-                  .join(" · ") || r.spec,
+                  .join(" · "),
                 d.code,
               ),
               note(d.info, d.follow && "跟单 " + d.follow),
             ]),
-          )}
-          {actual && body.length > 0 && strip.length > 0 && v[8] !== null && (
-            <div className="mt-comparegap">
-              {[body, [...body, ...strip]].map((a, i) => (
-                <span key={i}>
-                  {i ? "大身另加捆条" : "大身已含捆条"}　{fmt(sum(a))}　入库差额{" "}
-                  {gap(balance(v[10], sum(a)))}
-                </span>
-              ))}
-            </div>
           )}
         </>
       ) : tab === "采购" ? (
         <>
           <Facts
             rows={[
-              ["实际需求", fmt(v[8])],
+              ["需求", fmt(v[7])],
               ["采购", fmt(v[9])],
               ["最大入库数", fmt(v[12])],
             ]}
           />
           {grid(
             tab,
-            ["采购日期", "采购合同 / 明细", n, "最大入库数", "交期", "供应商"],
+            [
+              "采购日期",
+              "采购合同 / 明细",
+              "数量",
+              "最大入库数",
+              "交期",
+              "供应商",
+            ],
             r.ps.map((t) => [
               t.date,
               note(t.no, t.id),
-              fmt(t.n),
+              fmt(t.n) + " " + (t.unit || unit),
               fmt(t.cap),
               t.due,
               t.supplier,
@@ -353,9 +336,9 @@ export function Events({
         <>
           <Facts
             rows={[
-              ["实际需求", fmt(v[8]) + " " + r.unit],
+              ["需求", fmt(v[7]) + " " + unit],
               ["入库数", fmt(v[10])],
-              ["入库差额", gap(v[11])],
+              ["入库差额", r.demand?.issue || gap(v[11])],
               ["多余仓", fmt(v[13])],
               ["入库含多余仓", fmt(r.incomplete ? null : total(r.i, true))],
             ]}
@@ -365,7 +348,7 @@ export function Events({
             [
               "入库日期",
               "入库单号 / 明细",
-              n,
+              "数量",
               "多余仓",
               "累计入库",
               "采购合同",
@@ -374,19 +357,24 @@ export function Events({
             r.i.map((t, i) => [
               t.date,
               note(t.no, t.id),
-              fmt(t.n),
+              fmt(t.n) + " " + (t.unit || unit),
               fmt(t.e),
-              fmt(sum(r.i.slice(0, i + 1))),
+              r.unitMixed ? "单位不统一" : fmt(sum(r.i.slice(0, i + 1))),
               t.buy,
               t.lot || r.spec,
             ]),
+          )}
+          {!!r.receiptVoids?.length && (
+            <p className="mt-inline">
+              已排除撤销或删除的入库明细 {r.receiptVoids.join("、")}
+            </p>
           )}
         </>
       ) : tab === "出库" ? (
         <>
           <Facts
             rows={[
-              ["出库含多余仓", fmt(v[14]) + " " + r.unit],
+              ["出库含多余仓", fmt(v[14]) + " " + unit],
               ["出运数", fmt(v[15])],
             ]}
           />
@@ -416,7 +404,7 @@ export function Events({
         <>
           <Facts
             rows={[
-              ["出运数", fmt(v[15]) + " " + r.unit],
+              ["出运数", fmt(v[15]) + " " + unit],
               ["预约出运数", fmt(v[16])],
               ["已出运", fmt(v[17])],
               ["未出运", fmt(v[18])],
@@ -425,7 +413,7 @@ export function Events({
             ]}
           />
           <div className="mt-inline">
-            <Option kind="extra" {...settings} />
+            <Option {...settings} />
             {source && (
               <>
                 <Badge>{source}</Badge>
@@ -446,7 +434,7 @@ export function Events({
                   "出运单号 / 明细",
                   "出库单号",
                   "发票号 / 批次",
-                  n,
+                  "数量",
                   "多余仓",
                   "运输方式",
                   "单据状态",
@@ -456,7 +444,7 @@ export function Events({
                   note(t.no, t.id),
                   t.out,
                   note(t.inv, t.orig.join(" / ")),
-                  fmt(quantity(t, opt.extra)),
+                  fmt(quantity(t, opt.extra)) + " " + (t.unit || unit),
                   fmt(t.e),
                   t.day > day ? (
                     <Badge tone="green">已提 · {t.mode}</Badge>
@@ -472,7 +460,7 @@ export function Events({
                   "发票号 / 批次",
                   "出运单号",
                   "运输方式",
-                  n,
+                  "数量",
                   "预计到柬日期",
                   "到厂日",
                   "到厂依据",
@@ -481,7 +469,7 @@ export function Events({
                   note(t.inv, t.orig.join(" / ")),
                   t.no,
                   t.mode,
-                  fmt(quantity(t, opt.extra)),
+                  fmt(quantity(t, opt.extra)) + " " + (t.unit || unit),
                   t.eta || "待核",
                   t.arr || "—",
                   t.src === "eta"
@@ -495,7 +483,10 @@ export function Events({
               )}
         </>
       ) : (
-        timeline(r, opt)
+        <>
+          {merge && <div className="mt-inline">{merge}</div>}
+          {timeline(r, opt)}
+        </>
       )}
     </div>
   );
