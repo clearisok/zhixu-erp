@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "143e1c96a5da268cd12363daf880fdd8382be89e",
+  "baselineSha": "24e2190c860a8686ef065b9d6a421c5fc7166a7d",
   "verifiedAt": "2026-12-24",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -6965,6 +6965,15 @@
       "sha256": "6e05f24ac4a5d0663b3805e17463fe3281cf6b92be878349021fb99c4999d8d0",
       "supersedes": "next-tracking-decisions-20261224",
       "changeReason": "Record D226-V5. Approved Next material decisions, scoped version review, purchase exceptions, unit handling and immutable history."
+    },
+    {
+      "id": "next-follow-up-decisions-20261224",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c1d7be009bbaf8d3f171712ea3cba4893c49f8f7",
+      "sha256": "a75ff94b06cb5c08f74a25be15ae31b1a5d82276eeb1d1082e99f5a9b70581ae",
+      "supersedes": "next-demand-decisions-20261224",
+      "changeReason": "Record D230-A. Approved Next material follow-up, separate receipt and purchase deficits, single-supplier preview and dated coverage."
     }
   ],
   "pages": [

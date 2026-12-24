@@ -31,3 +31,9 @@ node --import tsx --test --test-concurrency=1 server/integration/{next-follow-up
 ## 发布与回退
 
 仅复用既有 Next 会话、直采快照、有效订单、V5 需求和正式排单。无新表、迁移、后台任务、凭据或权限调整。尚未进行真实账号或业务数据验收。待另行授权才可上线。若需回退，前后端共同切回此前已验证的 V5 应用包，保留 0071、需求决定和历史、会话、排单及采集进程。禁止回退数据库或重跑初始化。
+
+## 工程交付与发布检查
+
+[工程提交 c1d7be009bbaf8d3f171712ea3cba4893c49f8f7](https://github.com/clearisok/zhixu-erp/commit/c1d7be009bbaf8d3f171712ea3cba4893c49f8f7) 已由送达脚本核实远端完整 SHA，见[检查点](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8035656594)。另用 720 份合成订单的 18,000 条已投影数据检查分页，得到 120 家供应商、25 组物料，单家预览 150 行。仅测内存计算，不含数据库及网络。
+
+首次发布测试在工程提交与证据绑定之间运行，5 个用例发现旧决策摘要或基线与新文档不一致。保留全部旧证据，向前追加 D230-A，登记[四个 V2 页面文件](../../release/ui-changes/issue230-next-follow-up-20261224.json)。npm run check:release-baseline -- --base-sha 24e2190c860a8686ef065b9d6a421c5fc7166a7d 通过，npm run test:release-baseline 复测 191 项全部通过。工程验证与用户认可、真实环境切换分别记录。

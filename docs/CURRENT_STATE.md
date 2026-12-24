@@ -4,4 +4,4 @@
 
 [已记录的 V5 发布](https://github.com/clearisok/zhixu-erp/issues/226#issuecomment-8034460791)与本次开发分开。feat/230-material-follow-up 在物料详情增加「跟进」，可按供应商或物料查缺口、追溯事件、预览单家催料清单。沿用 V5 生效需求及单据明细，批次到厂与需求覆盖分开。见 [D230-A](DECISION_LOG.md) 和 [Next 功能](features/NEXT_DESK.md)。
 
-本次仅 A 开发与隔离验证。过期、来源或采购责任不明时禁止生成催料文案。上游 HTTP 风险仍在。没有新来源、自动发送、迁移或部署。下一步评审并等待用户验收。B 至 D 保留在 [#230](https://github.com/clearisok/zhixu-erp/issues/230)，未获实施授权。
+A 已通过工程和发布基线检查，实机材料来自隔离环境的合成订单。过期、来源或采购责任不明时禁止生成催料文案。上游 HTTP 风险仍在。没有新来源、自动发送、迁移或部署。下一步评审并等待用户验收。B 至 D 保留在 [#230](https://github.com/clearisok/zhixu-erp/issues/230)，未获实施授权。
