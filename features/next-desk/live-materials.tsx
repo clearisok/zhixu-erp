@@ -20,6 +20,7 @@ export function showLiveMaterials(
   if (!edition?.materialSync) return false;
   const source = query.get("source");
   if (source) return source === "ainuoke";
+  if (edition.direct) return false;
   // Explicit legacy order, ledger and GPS links keep their original source.
   return (
     !order &&
@@ -83,10 +84,24 @@ const title = (r: Row) =>
 const need = (r: Row) =>
   amount(r.item.need) +
   " " +
-  (r.item.unit ??
-    r.progress.unit ??
-    (r.item.unitStatus === "conflict" ? "单位冲突" : "单位待核"));
-function status({ progress: p, item }: Row) {
+  (r.demand
+    ? (r.demand.unit ?? "单位待核")
+    : (r.item.unit ??
+      r.progress.unit ??
+      (r.item.unitStatus === "conflict" ? "单位冲突" : "单位待核")));
+function status({ progress: p, item, factory }: Row) {
+  if (factory)
+    return factory.ended
+      ? "厂供已结束"
+      : factory.suspended
+        ? "厂供待核"
+        : factory.difference
+          ? "核料变更待核"
+          : factory.purpose === "含条核料"
+            ? "核料与滚条"
+            : factory.purpose === "用途待核"
+              ? "厂供待核"
+              : factory.purpose + "待核";
   if (p.status === "other") return item.supply + "跟踪";
   if (p.status === "chase") return "自购待催";
   if (p.status === "follow") return "差额待跟进";
@@ -102,6 +117,89 @@ function advice(r: Row) {
   if (p.dispatched) return "已出运量达到需求。到厂情况需要单独确认。";
   if (p.stocked) return "已入库数量达到需求。";
   return "入库已达到采购量的 99%，仍有需求缺口，请核对差额。";
+}
+function FactoryBasis({ row: r }: { row: Row }) {
+  const review = r.factory,
+    record = r.demand?.factory;
+  if (!review || !record) return null;
+  const { current: f, versions, count } = record;
+  const { difference: d } = review;
+  const display = (n: number | null) => (n === null ? "—" : String(n));
+  return (
+    <>
+      <h3>厂供复核 · {review.purpose}</h3>
+      <p className="wg-warning">{review.hint}</p>
+      <Facts
+        rows={[
+          ["申购数量", need(r)],
+          ["成衣数量", amount(f.pieces)],
+          ["采购状态", f.purchase],
+          ["单位来源", "面料申购需求"],
+          ["核对时间", stamp(r.at)],
+          ["单耗", display(f.perPiece)],
+          ["损耗", f.loss === null ? "—" : display(f.loss) + "%"],
+          ["总耗", display(f.consumption)],
+          ["幅宽", f.width],
+          ["克重", f.gsm],
+          ["登记时间", f.created],
+          ["面料成分", f.composition],
+        ]}
+      />
+      <h3>原始备注</h3>
+      <p style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+        {f.remark || "未填写"}
+      </p>
+      {d && (
+        <div className="wn-notice">
+          同规格核料相差 {d.delta > 0 ? "+" : ""}
+          {amount(d.delta)} {f.unit}（{amount(d.before)} → {amount(f.quantity)}
+          ）。替代关系待确认。
+        </div>
+      )}
+      {review.mismatch > 0 && (
+        <p className="wg-warning">
+          同款同色另有 {review.mismatch} 条规格不同或不完整的记录，未合并。
+        </p>
+      )}
+      {review.related.length > 0 && (
+        <>
+          <h3>同规格厂供 · 独立列示</h3>
+          {review.related.map((v, i) => (
+            <div key={i} className="wg-allocation">
+              <b>
+                {v.purpose} · {amount(v.quantity)} {f.unit}
+              </b>
+              <p>
+                {v.created} · {v.purchase}
+              </p>
+              <p style={{ overflowWrap: "anywhere" }}>{v.remark || "未填写"}</p>
+            </div>
+          ))}
+        </>
+      )}
+      {versions.length > 0 && (
+        <>
+          <h3>同一明细的变更 · 共 {count} 版</h3>
+          <p>以下为最近 {versions.length} 个历史版本，按首次核对时间排列。</p>
+          {versions.map(({ fact: v, seen }, i) => (
+            <div key={i} className="wg-allocation">
+              <b>
+                {amount(v.quantity)} {v.unit} · {v.purchase}
+              </b>
+              <p>
+                {stamp(seen)} · {v.color} · 单耗 {display(v.perPiece)} · 总耗{" "}
+                {display(v.consumption)}
+              </p>
+              <p style={{ overflowWrap: "anywhere" }}>{v.remark || "未填写"}</p>
+            </div>
+          ))}
+        </>
+      )}
+      <p>
+        厂供独立核对，滚条预留不追加到需求量，不抵减自购缺口。未向工厂发送通知。
+      </p>
+    </>
+  );
 }
 function Basis({ row: r, close }: { row: Row; close: () => void }) {
   const { item: v, progress: p } = r;
@@ -122,41 +220,57 @@ function Basis({ row: r, close }: { row: Row; close: () => void }) {
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <h3>{status(r)}</h3>
-        <p className={p.reasons.length ? "wg-warning" : undefined}>
-          {advice(r)}
-        </p>
-        <Facts
-          rows={[
-            ["供料", v.supply],
-            ["供应商", v.suppliers],
-            ["采集时间", stamp(r.at)],
-            ["需求", need(r)],
-            ["采购", quantity(v.purchase)],
-            ["入库", p.noReceipt ? "未见入库流水" : quantity(v.inbound)],
-            ["需求未入库", gap(p.demandGap)],
-            ["采购未入库", gap(p.purchaseGap)],
-            ["入库率（按采购）", rateText(p.rate)],
-            ["出库", p.issued === null ? quantity(v.outbound) : gap(p.issued)],
-            ["出运原记录（含预约）", quantity(v.shipment)],
-            ["已出运", gap(p.sent)],
-            ["预约出运", gap(p.reserved)],
-            ["出运记录", p.shipments === null ? "—" : p.shipments + " 笔"],
-            ["到厂记录", "该报表未提供"],
-          ]}
-        />
-        {p.unit && (
-          <p>
-            {`跟进参考单位为「${p.unit}」，物料报表与采购明细一致。需求、出库和出运按此单位跟进，原始单位保留。`}
-          </p>
-        )}
-        {p.noReceipt && (
-          <p>本次完整报表没有入库明细，按已登记入库 0 计算跟进差额。</p>
-        )}
-        {p.demandGap !== null && (
-          <p>
-            需求未入库按需求减入库计算，采购未入库按采购减入库计算。两项最低为零，预约出运不计入已出运。
-          </p>
+        {r.factory ? (
+          <FactoryBasis row={r} />
+        ) : (
+          <>
+            <h3>{status(r)}</h3>
+            <p className={p.reasons.length ? "wg-warning" : undefined}>
+              {advice(r)}
+            </p>
+            <Facts
+              rows={[
+                ["供料", v.supply],
+                ["供应商", v.suppliers],
+                ["采集时间", stamp(r.at)],
+                ["需求", need(r)],
+                [
+                  "需求单位依据",
+                  r.demand
+                    ? (r.demand.problem ??
+                      (v.type === "fabric" ? "面料申购需求" : "辅料申购需求"))
+                    : "原快照",
+                ],
+                ["采购", quantity(v.purchase)],
+                ["入库", p.noReceipt ? "未见入库流水" : quantity(v.inbound)],
+                ["需求未入库", gap(p.demandGap)],
+                ["采购未入库", gap(p.purchaseGap)],
+                ["入库率（按采购）", rateText(p.rate)],
+                [
+                  "出库",
+                  p.issued === null ? quantity(v.outbound) : gap(p.issued),
+                ],
+                ["出运原记录（含预约）", quantity(v.shipment)],
+                ["已出运", gap(p.sent)],
+                ["预约出运", gap(p.reserved)],
+                ["出运记录", p.shipments === null ? "—" : p.shipments + " 笔"],
+                ["到厂记录", "该报表未提供"],
+              ]}
+            />
+            {p.unit && (
+              <p>
+                {`跟进参考单位为「${p.unit}」，物料报表与采购明细一致。出库和出运沿用跟进参考，原始单位保留。`}
+              </p>
+            )}
+            {p.noReceipt && (
+              <p>本次完整报表没有入库明细，按已登记入库 0 计算跟进差额。</p>
+            )}
+            {p.demandGap !== null && (
+              <p>
+                需求未入库按需求减入库计算，采购未入库按采购减入库计算。两项最低为零，预约出运不计入已出运。
+              </p>
+            )}
+          </>
         )}
       </div>
     </Drawer>
@@ -209,7 +323,7 @@ export function LiveMaterials({ orderId }: { orderId: string }) {
           value={q}
           maxLength={160}
           aria-label="搜索艾诺科物料"
-          placeholder="合同、款号、物料、供应商"
+          placeholder="合同、款号、物料、供应商、厂供备注"
           onChange={(e) => {
             page(0);
             find(e.target.value);
@@ -233,8 +347,27 @@ export function LiveMaterials({ orderId }: { orderId: string }) {
             <small aria-live="polite">
               {data.contracts} 份合同 · {amount(data.total)} 条物料需求
             </small>
-            <small>按采购单位跟进 · 最近核对 {stamp(data.checkedAt)}</small>
+            {(!!data.factoryCount || filter === "factory") && (
+              <button
+                className="wn-link"
+                aria-pressed={filter === "factory"}
+                onClick={() => {
+                  page(0);
+                  select(filter === "factory" ? "all" : "factory");
+                }}
+              >
+                {filter === "factory"
+                  ? "返回全部物料"
+                  : "查看厂供面料 " + data.factoryCount}
+              </button>
+            )}
+            <small>最近核对 {stamp(data.checkedAt)}</small>
           </div>
+          {filter === "factory" && (
+            <div className="wn-notice">
+              厂供面料按申购行列示。核料和预留需分别确认，未合并数量。
+            </div>
+          )}
           {(data.paused || data.stale) && (
             <div className="wn-notice" role="status">
               {data.paused ? "采集已暂停" : "超过一小时未更新"}
@@ -287,15 +420,17 @@ export function LiveMaterials({ orderId }: { orderId: string }) {
                       : "待核",
                 arrival: "未提供",
                 status: status(r),
-                tone:
-                  p.chase || p.reasons.length
+                tone: r.factory
+                  ? "indigo"
+                  : p.chase || p.reasons.length
                     ? "yellow"
                     : p.status === "covered"
                       ? "green"
                       : "indigo",
-                note:
-                  p.reasons[0] ||
-                  (p.rate !== null ? "入库率 " + rateText(p.rate) : ""),
+                note: r.factory
+                  ? r.factory.hint
+                  : p.reasons[0] ||
+                    (p.rate !== null ? "入库率 " + rateText(p.rate) : ""),
               };
             })}
           />

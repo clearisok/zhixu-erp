@@ -30,18 +30,21 @@ export function useGpsQuery<T>(
   onDenied?: () => void,
   refreshOnFocus = false,
   source: "gps" | "ainuoke" = "gps",
+  directSource = false,
 ) {
+  const parent = useContext(Overview);
+  const direct = directSource || !!parent?.edition.direct;
   const [attempt, again] = useState(0);
   const [result, set] = useState<Result<T>>();
   const key = JSON.stringify([source, path, attempt]);
   // Do not reuse a previous search after permissions or filters change.
   if (result && result.key !== key) set(undefined);
   useEffect(() => {
-    if (!refreshOnFocus || !path) return;
+    if (path===null || (!direct && (!refreshOnFocus || !path))) return;
     const refresh = () => again((n) => n + 1);
     window.addEventListener("focus", refresh);
     const timer =
-      source === "ainuoke"
+      source === "ainuoke" || direct
         ? window.setInterval(() => {
             if (!document.hidden) refresh();
           }, 300000)
@@ -50,7 +53,7 @@ export function useGpsQuery<T>(
       window.removeEventListener("focus", refresh);
       window.clearInterval(timer);
     };
-  }, [path, refreshOnFocus, source]);
+  }, [path, refreshOnFocus, source, direct]);
   const parentDenied = useContext(Denied);
   const denied = onDenied ?? parentDenied;
   useEffect(() => {
@@ -75,7 +78,7 @@ export function useGpsQuery<T>(
                   ? "登录或权限已变更"
                   : source === "ainuoke"
                     ? "艾诺科物料读取失败"
-                    : "Cargo-GPS 读取失败",
+                    : direct ? "艾诺科读取失败" : "Cargo-GPS 读取失败",
           });
         });
     }, delay);
@@ -83,7 +86,7 @@ export function useGpsQuery<T>(
       clearTimeout(timer);
       stop.abort();
     };
-  }, [path, delay, key, denied, source]);
+  }, [path, delay, key, denied, source, direct]);
   // Never display the previous contract, page or filter under a new heading.
   const current = result?.key === key ? result : undefined;
   return {
@@ -124,7 +127,7 @@ export function GpsPending({
 }) {
   return (
     <div className="wg-pending" role={error ? "alert" : "status"}>
-      {error || "正在读取 Cargo-GPS…"}
+      {error || "正在读取来源数据…"}
       {error && (
         <button className="wn-btn" onClick={retry}>
           重试
@@ -149,7 +152,7 @@ export function GpsProvider({
 }) {
   const [revoked, change] = useState(false);
   const stop = useMemo(() => () => change(true), []);
-  const request = useGpsQuery<GpsOverview>(edition?.gpsAt ? "" : null, 0, stop);
+  const request = useGpsQuery<GpsOverview>(edition?.gpsAt ? "" : null, 0, stop, false, "gps", edition?.direct);
   const index = useMemo(
     () => new Map(request.data?.orders.map((o) => [o.id, o])),
     [request.data],
@@ -212,11 +215,11 @@ export function GpsSource({
               materialGo(path + "?" + params);
             }}
           >
-            艾诺科
+            {ctx.edition.direct ? "申购核对" : "艾诺科"}
           </button>
         )}
         <button aria-pressed={!live && active} onClick={() => choose(true)}>
-          Cargo-GPS
+          {ctx.edition.direct ? "艾诺科" : "Cargo-GPS"}
         </button>
         <button aria-pressed={!live && !active} onClick={() => choose(false)}>
           {manual}
@@ -228,7 +231,7 @@ export function GpsSource({
       {pageLevel && <NextHeader slot="views"><div className="wg-source">{tabs}</div></NextHeader>}
       {(!pageLevel || !live) && <div className="wg-source">
       {!pageLevel && tabs}
-      {!live && materialGo && !orderId && ctx.edition.trialOrders && (
+      {!live && materialGo && !orderId && !ctx.edition.direct && ctx.edition.trialOrders && (
         <MaterialRange
           all={query.get("materialRange") === "all"}
           change={(all) => {
@@ -242,7 +245,8 @@ export function GpsSource({
       {!live && <small className="wg-stamp">
         {active ? (
           <>
-            <span>只读快照 · {stamp(ctx.edition.gpsAt!)}</span>
+            <span>{ctx.edition.direct ? "艾诺科同步" : "只读快照"} · {stamp(ctx.data?.capturedAt ?? ctx.edition.gpsAt!)}</span>
+            {ctx.edition.direct && ctx.data?.delayed && <span role="alert">同步延迟，显示上次结果</span>}
             {ctx.data && !(materialGo && ctx.edition.materialSync) && (
               <span>按 {ctx.data.day} 快照日判断</span>
             )}
@@ -267,13 +271,16 @@ export function GpsSource({
   );
 }
 export function GpsMissing() {
-  return <p className="wg-pending">该合同未匹配到 Cargo-GPS 记录</p>;
+  return <p className="wg-pending">该合同未匹配到来源记录</p>;
 }
 export function GpsTable({
+  flat=false,header,
   label,
   columns,
   rows,
 }: {
+  flat?:boolean;
+  header?:(c:string)=>{content:ReactNode;sort?:"ascending"|"descending"};
   label: string;
   columns: string[];
   rows: {
@@ -292,7 +299,7 @@ export function GpsTable({
   return (
     <div
       className={
-        "wn-scroll wg-scroll" + (rows[0].group ? " wg-track-table" : "")
+        "wn-scroll wg-scroll" + (rows[0].group || flat ? " wg-track-table" : "")
       }
       tabIndex={0}
       aria-label={label}
@@ -307,11 +314,10 @@ export function GpsTable({
           )}
           <thead>
             <tr>
-              {columns.map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
-              ))}
+              {columns.map((c) => {
+                const h=header?.(c);
+                return <th key={c} scope="col" aria-sort={h?.sort}>{h?.content??c}</th>
+              })}
             </tr>
           </thead>
           <tbody>
@@ -335,7 +341,7 @@ export function GpsPager({
   start,
   size,
   set,
-  label = "Cargo-GPS 翻页",
+  label = "来源记录翻页",
 }: {
   label?: string;
   total: number;

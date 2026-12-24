@@ -14,6 +14,7 @@ import {
   pendingReason,
   receipt,
   shipmentTitle,
+  unassignedLabel,
   stamp,
 } from "./gps-model";
 import {
@@ -153,11 +154,11 @@ function Material({
             className="wn-link"
             onClick={() => pick({ type: "shipment", id: b.group, orderId })}
           >
-            {b.invoice || "发票待匹配"} · {mode(b.mode)} <ArrowUpRight />
+            {b.invoice || unassignedLabel(b.unresolved)} · {mode(b.issueMode??b.mode)} <ArrowUpRight />
           </button>
           <Facts
             rows={[
-              ["出库日", b.day],
+              ["出库日", b.issueDay??b.day],
               ["发运日", b.shipDay],
               ["分配量", amount(b.qty) + " " + d.unit],
               ["预计到厂", b.eta],
@@ -187,6 +188,7 @@ function Shipment({ orderId, id, pick, go }: PickGps & Nav) {
       d.supplier,
       lineTitle(d),
       d.batch.invoice,
+      ...(d.batch.originals??[]),
       d.batch.dispatch,
       d.batch.issue,
       receipt(d.batch),
@@ -205,7 +207,9 @@ function Shipment({ orderId, id, pick, go }: PickGps & Nav) {
             "统计范围",
             orderId ? lines[0].contract : s.orderIds.length + " 份合同",
           ],
-          ["出库日", s.day],
+          ...(s.expressByDay ? [["归批依据", "快递按出库日归批"]] as [string, ReactNode][] : []),
+          ...(s.originals ? [["原发票号",s.originals.join(" / ")||"未匹配"],[s.expressByDay || s.unresolved ? "预计到厂" : "整票预计到厂",s.eta[0]||"待核"],[s.expressByDay || s.unresolved ? "到厂日" : "整票到厂日",s.arrivals[0]||"—"],["到厂依据",s.arrivalSource==="eta"?"按预计日补录":s.arrivalSource==="recorded"?"原到厂记录":"—"]] as [string, ReactNode][] : []),
+          [s.originals?"最晚出库日":"出库日", s.day],
           ["运输方式", mode(s.mode)],
           ["来源状态", s.phase],
           ["已记到厂", s.confirmed + " / " + s.lines + " 行"],
@@ -257,7 +261,7 @@ function Shipment({ orderId, id, pick, go }: PickGps & Nav) {
                 {lineTitle(d)}
               </button>
               <small>
-                {[d.batch.invoice, d.batch.issue, d.batch.dispatch]
+                {[d.batch.originals?.join(" / ")||d.batch.invoice, d.batch.issue, d.batch.dispatch,d.batch.issueDay]
                   .filter(Boolean)
                   .join(" · ")}
               </small>
@@ -357,6 +361,7 @@ export function GpsDrawer({
   close: () => void;
   go: Nav["go"];
 }) {
+  const direct = useGps()?.edition.direct;
   const [stack, navigate] = useState([value]);
   const current = stack[stack.length - 1];
   const pick = (item: PickGps) => navigate((list) => [...list.slice(-6), item]);
@@ -371,7 +376,7 @@ export function GpsDrawer({
     <Drawer
       open
       onClose={close}
-      eyebrow="Cargo-GPS · 只读快照"
+      eyebrow={direct?"艾诺科 · 只读":"Cargo-GPS · 只读快照"}
       title={
         current.type === "item"
           ? "物料明细"

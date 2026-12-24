@@ -56,6 +56,8 @@ function min(values: string[]) {
 // A subset of a shared shipment has its own totals, invoices and phase.
 export function batchPhase(lines: GpsBatch[], start: string, date: string) {
   if (!lines.length) throw Error("empty_shipment");
+  if (lines[0].unresolved === "undeclared-express") return "未报关快递";
+  if (lines[0].unresolved === "pending") return "暂未报关";
   if (lines.some((b) => b.review)) return "待复核";
   const pending = lines.filter((b) => !confirmed(b));
   if (!pending.length) return "全部到厂";
@@ -99,6 +101,15 @@ function summary(entries: Entry[], s: GpsSnapshot) {
     mode: b[0].mode,
     orderIds: distinct(entries.map((e) => e.order.id)),
     invoices: distinct(b.flatMap((x) => x.invoice.split(" / "))),
+    ...(s.direct
+      ? {
+          originals: distinct(b.flatMap((x) => x.originals ?? [])),
+          arrivalSource: b[0].arrivalSource,
+          unresolved: b[0].unresolved,
+          expressByDay: b[0].expressByDay,
+          unassignedIssue: b[0].unresolved ? b[0].issue : undefined,
+        }
+      : {}),
     unmatched: b.filter((x) => !x.invoice).length,
     ...allocationTotals(b),
     phase: batchPhase(b, s.start, s.day),
@@ -221,7 +232,16 @@ function orderSummary(
   };
 }
 function metadata(s: GpsSnapshot) {
-  return { capturedAt: s.capturedAt, day: s.day };
+  return {
+    capturedAt: s.capturedAt,
+    day: s.day,
+    ...(s.direct
+      ? {
+          direct: true,
+          delayed: Date.now() - Date.parse(s.capturedAt) > 3600000,
+        }
+      : {}),
+  };
 }
 export function gpsOverview(s: GpsSnapshot, orders: Linked[]) {
   return {
@@ -360,7 +380,10 @@ function documentHits(d: GpsItem, parts: string[]) {
   const hits: DocumentHit[] = [];
   for (const batch of d.batches) {
     for (const kind of ["invoice", "dispatch", "issue"] as const) {
-      for (const value of new Set((batch[kind] || "").split(" / "))) {
+      for (const value of new Set([
+        ...(batch[kind] || "").split(" / "),
+        ...(kind === "invoice" ? (batch.originals ?? []) : []),
+      ])) {
         const field = value.normalize("NFKC").toLowerCase();
         if (parts.some((term) => field.includes(term)))
           hits.push({ allocationId: batch.id, kind, value });
@@ -408,7 +431,11 @@ export function gpsMaterials(
             d.supply,
             d.color,
             d.unit,
-            ...d.batches.map((b) => [b.invoice, b.dispatch, b.issue].join(" ")),
+            ...d.batches.map((b) =>
+              [b.invoice, ...(b.originals ?? []), b.dispatch, b.issue].join(
+                " ",
+              ),
+            ),
           ]
             .join(" ")
             .normalize("NFKC")

@@ -80,11 +80,13 @@ export async function previewCatalog(input:unknown,now=Date.now(),policy?:{relia
 }
 
 /** A complete two-pass directory updates only its Source mirror, never business facts. */
+const nextIntake = Symbol("isolated Next directory");
 async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdentity,'internalUserId'|'userId'>,options:{
  sourceKey:string;accountFingerprint:string;requestId:string;input:unknown;expectedHash:string;adoptNewOrders?:boolean;
  historicalEvidence?:{capturedAt:string;bundleHash:string};
  /** Only fresh authenticated catalog-discovery; never caller JSON/partial IO. */
  confirmLifecycle?:boolean;
+ next?:typeof nextIntake;
 }) {
  if(!/^[0-9a-f-]{36}$/i.test(options.requestId))throw new SourceError('catalog_request_invalid');
  const historical=options.historicalEvidence;
@@ -101,6 +103,14 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
   await requireAdditionProfile(c,options.sourceKey,options.accountFingerprint,true);
   const old=(await c.query('SELECT id,content_hash FROM ainuoke_catalog_runs WHERE source_key=$1 AND request_id=$2',[options.sourceKey,options.requestId])).rows[0];
   if(old){if(old.content_hash!==checked.contentHash)throw new SourceError('catalog_request_conflict');await auditPublished(c,options.sourceKey,old.id,checked.bundle,'',['ainuoke_catalog_runs','ainuoke_catalog_entries','ainuoke_catalog_capture_evidence'],true);await commitWithSyncAudit(c);return {runId:old.id,replayed:true,contracts:checked.rows.length};}
+  if(options.next===nextIntake){
+   const previous=(await c.query(`SELECT r.captured_at,sc.operator_id::text FROM ainuoke_source_profiles p
+    JOIN ainuoke_catalog_runs r ON r.source_key=p.source_key AND r.id=p.catalog_run_id
+    JOIN ainuoke_sync_controls sc ON sc.source_key=p.source_key
+    WHERE p.source_key=$1 AND r.account_fingerprint=$2 AND r.actor_user_id=sc.operator_id`,[options.sourceKey,options.accountFingerprint])).rows[0];
+   if(!previous || previous.operator_id!==String(actor.internalUserId)||!checked.rows.length||
+      Date.parse(checked.capturedAt)<=new Date(previous.captured_at).getTime())throw new SourceError('next_catalog_stale');
+  }
   const saved=(await c.query('SELECT source_id,sales_contract_no FROM ainuoke_catalog_entries WHERE source_key=$1',[options.sourceKey])).rows;
   for(const r of checked.rows)if(saved.some(s=>(s.source_id===r.sourceId)!==(s.sales_contract_no===r.salesContractNo)))throw new SourceError('catalog_identity_changed');
   const links=(await c.query("SELECT external_id,sales_contract_no FROM sales_order_source_links WHERE source_system='ainuoke' AND source_entity_type='sales_contract'")).rows;
@@ -126,7 +136,7 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
     await c.query('SAVEPOINT catalog_order_intake');
     try{
      const candidate=await mapDirectorySalesOrderCandidate(row,checked.bundle.discoveryAfter);
-     const result=await createAinuokeSalesOrderInTransaction(c,actor,candidate);
+     const result=await createAinuokeSalesOrderInTransaction(c,actor,candidate,options.next===nextIntake?{materialPublication:'next_feed'}:undefined);
      await c.query('RELEASE SAVEPOINT catalog_order_intake');
      if(result.created)createdOrders++;
     }catch(error){
@@ -138,6 +148,8 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
      await appendOperationLog(c,actor,{module:'艾诺科同步',action:'更新合同目录',entityType:'AinuokeCatalogRun',entityId:id,
       afterData:{objectName:row.salesContractNo,values:{result:'待建档'}},metadata:{code:'catalog_order_intake_failed',requestId:options.requestId}});
     }
+    // Next publishes its own detailed feed. Never enqueue the paused legacy worker.
+    if(options.next===nextIntake)continue;
     // Both initial creation and a failed intake use the same durable per-order
     // worker. A single business failure cannot discard other new contracts.
     await c.query(`INSERT INTO ainuoke_sync_jobs(id,source_key,source_id,sales_contract_no,kind,status,requested_by)
@@ -196,6 +208,17 @@ export async function readCatalog(pool:Pool,identity:Pick<TrustedIdentity,'inter
    WHERE e.visible=true`)).rows[0];
   await c.query('COMMIT');return {rows:projected,total,offset:query.offset,limit:query.limit,sources:state,syncSummary};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+
+/** Private, verified Next worker publication only. No caller-controlled adoption flags. */
+export async function publishNextCatalog(pool:Pool, sourceKey:string, fingerprint:string, requestId:string, bundle:AdditionDiscoveryBundle){
+ const preview=await previewCatalog(bundle);
+ const operator=(await pool.query(`SELECT u.id::text "internalUserId",u.public_id::text "userId"
+  FROM ainuoke_sync_controls sc JOIN app_users u ON u.id=sc.operator_id AND u.active WHERE sc.source_key=$1`,[sourceKey])).rows[0];
+ if(!operator)throw new SourceError('source_actor_unavailable');
+ return withSyncAudit(pool,{sourceKey,type:'catalog',automatic:true,reports:['6086103'],frequencies:['catalog']},()=>
+  publishCatalogImplementation(pool,operator,{sourceKey,accountFingerprint:fingerprint,requestId,input:preview.bundle,
+   expectedHash:preview.contentHash,adoptNewOrders:true,next:nextIntake,confirmLifecycle:true}));
 }
 
 export async function publishCatalog(...args:Parameters<typeof publishCatalogImplementation>){const pinned=pinSyncCall(args);return withSyncAudit(pinned[0],{sourceKey:pinned[2].sourceKey,type:'historical',historical:true,reports:['6086103']},()=>publishCatalogImplementation(...pinned));}

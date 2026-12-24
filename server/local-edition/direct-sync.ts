@@ -1,0 +1,230 @@
+import { randomUUID } from "node:crypto";
+import type { Pool } from "pg";
+import type { AdditionDiscoveryBundle } from "../ainuoke-source/additions.js";
+import {
+  previewCatalog,
+  publishNextCatalog,
+} from "../ainuoke-source/catalog.js";
+import { SourceError, inspect } from "../ainuoke-source/contract.js";
+import type { CollectorConfig } from "../ainuoke-source/collector.js";
+import type { createSessionCollector } from "../ainuoke-source/session-collector.js";
+import type { materialFeed } from "./material-feed.js";
+export type Directory = { requestId: string; bundle: AdditionDiscoveryBundle };
+export type DirectSink = (input: AdditionDiscoveryBundle) => Promise<void>;
+export type Dataset = { report: string; fields: string[]; rows: unknown[][] };
+export type Freight = {
+  requestId: string;
+  at: string;
+  contracts: [string, string, string][];
+  materials: Dataset;
+  invoices: Dataset;
+  declarations: Dataset;
+  ledgers?: Record<string, Dataset>;
+};
+type Feed = ReturnType<typeof materialFeed>;
+
+export function validateDataset(input: unknown, id: string): Dataset {
+  const d = input as Dataset;
+  inspect(input);
+  if (
+    !d ||
+    d.report !== id ||
+    !Array.isArray(d.fields) ||
+    new Set(d.fields).size !== d.fields.length ||
+    !d.fields.every(
+      (k) => typeof k === "string" && /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(k),
+    ) ||
+    !Array.isArray(d.rows) ||
+    !d.rows.length ||
+    d.rows.length > 100000 ||
+    d.rows.some(
+      (r) =>
+        !Array.isArray(r) ||
+        r.length !== d.fields.length ||
+        r.some(
+          (v) =>
+            v != null && !["number", "string", "boolean"].includes(typeof v),
+        ),
+    )
+  )
+    throw new SourceError("direct_report_invalid");
+  return d;
+}
+
+// Blank invoice cells occur on unfinished declarations. Never let an
+// empty or malformed master turn the entire shipment ledger into exceptions.
+export function declaredNumbers(input: unknown) {
+  const d = validateDataset(input, "6086020");
+  const bill = d.fields.indexOf("BillNo"),
+    invoice = d.fields.indexOf("InvoiceNo");
+  const ids = new Set<string>(),
+    numbers = new Set<string>();
+  if (bill < 0 || invoice < 0 || d.fields.length !== 2)
+    throw new SourceError("logistics_declarations");
+  for (const row of d.rows) {
+    const id = row[bill],
+      number = row[invoice];
+    if (
+      typeof id !== "string" ||
+      !id.trim() ||
+      ids.has(id.trim()) ||
+      (number != null && typeof number !== "string")
+    )
+      throw new SourceError("logistics_declarations");
+    ids.add(id.trim());
+    if (number?.trim()) numbers.add(number.trim());
+  }
+  if (!numbers.size) throw new SourceError("logistics_declarations");
+  return numbers;
+}
+
+export function directSink(
+  feed: Feed,
+  cfg: CollectorConfig,
+  owner: ReturnType<typeof createSessionCollector>,
+): DirectSink {
+  return async (bundle) => {
+    const checked = await previewCatalog(bundle);
+    if (!checked.rows.length) throw new SourceError("next_catalog_empty");
+    const requestId = randomUUID();
+    await feed.directory.write({ requestId, bundle: checked.bundle });
+    console.log(
+      JSON.stringify({
+        directory: checked.rows.length,
+        at: checked.capturedAt,
+      }),
+    );
+    const read = async (
+      name: "materials" | "invoices" | "declarations",
+      report: string,
+      contracts?: string[],
+    ) => {
+      const raw = (await owner.collect(
+        cfg,
+        { mode: "catalog-discovery", contracts: [] },
+        {
+          capturePolicy: "integrity-v2",
+          nextLogistics: name,
+          ...(contracts ? { nextLedger: { report, contracts } } : {}),
+        },
+      )) as { logistics?: { problem?: string } };
+      const code = raw.logistics?.problem;
+      if (code)
+        throw new SourceError(
+          /^[a-z_]{1,55}$/.test(code) ? code : "logistics_invalid",
+        );
+      return validateDataset(raw.logistics, report);
+    };
+    try {
+      const materials = await read(
+          "materials",
+          "6087051",
+          checked.rows.map((r) => r.salesContractNo),
+        ),
+        invoices = await read("invoices", "6087119"),
+        declarations = await read("declarations", "6086020");
+      declaredNumbers(declarations);
+      const contracts = checked.rows.map(
+        (r) =>
+          [r.sourceId, r.salesContractNo, r.styleNo ?? ""] as [
+            string,
+            string,
+            string,
+          ],
+      );
+      const active = new Set(
+        materials.rows.map((r) => r[materials.fields.indexOf("ExpContractNo")]),
+      );
+      const scope = contracts.map((c) => c[1]).filter((k) => active.has(k));
+      const ledgers: Record<string, Dataset> = {};
+      if (scope.length && materials.fields.includes("InStorageNum")) {
+        const factory = new Set(
+          materials.rows
+            .filter((r) => r[materials.fields.indexOf("SupplyType")] === "厂供")
+            .map((r) => r[materials.fields.indexOf("ExpContractNo")]),
+        );
+        for (const report of [
+          "6086257",
+          "6086259",
+          "6087047",
+          "6086875",
+          "6086354",
+          "6086930",
+        ]) {
+          const keys =
+            report === "6087047" ? scope.filter((k) => factory.has(k)) : scope;
+          // A report failure keeps the last complete feed. Do not mix generations.
+          if (keys.length)
+            ledgers[report] = await read("materials", report, keys);
+        }
+      }
+      const at = new Date().toISOString();
+      await feed.freight.write({
+        requestId,
+        contracts,
+        materials,
+        invoices,
+        declarations,
+        ledgers,
+        at,
+      });
+      console.log(
+        JSON.stringify({
+          logistics: materials.rows.length,
+          invoices: invoices.rows.length,
+          declarations: declarations.rows.length,
+          at,
+        }),
+      );
+    } catch (e) {
+      if (
+        !(e instanceof SourceError) ||
+        !owner.available() ||
+        !(
+          e.code.startsWith("logistics_") ||
+          [
+            "direct_report_invalid",
+            "selected_source_response_limit",
+            "selected_source_timeout",
+          ].includes(e.code)
+        )
+      )
+        throw e;
+      // The next scheduled cycle can retry the full set. Never publish half a result.
+      console.warn("logistics retained", e.code);
+    }
+  };
+}
+
+export async function consumeDirectory(
+  pool: Pool,
+  feed: Feed,
+  key: string,
+  fingerprint: string,
+  previous?: string,
+) {
+  const updated = await feed.directory.load(previous);
+  if (!updated) return previous;
+  const { requestId, bundle } = updated.value;
+  const stored = await pool.query(
+    "SELECT 1 FROM ainuoke_catalog_runs WHERE source_key=$1 AND account_fingerprint=$2 AND request_id=$3",
+    [key, fingerprint, requestId],
+  );
+  if (!stored.rowCount) {
+    const result = await publishNextCatalog(
+      pool,
+      key,
+      fingerprint,
+      requestId,
+      bundle,
+    );
+    console.log(
+      JSON.stringify({
+        catalog: result.contracts,
+        created: result.createdOrders,
+        pending: result.pendingOrders,
+      }),
+    );
+  }
+  return updated.key;
+}

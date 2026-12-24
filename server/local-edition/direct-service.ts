@@ -1,0 +1,72 @@
+import type { Pool } from "pg";
+import type { GpsSnapshot } from "../cargo/gps-source.js";
+import { verifyGpsPhases } from "../cargo/gps-view.js";
+import { projectFreight } from "../cargo/direct-freight.js";
+import { consumeDirectory } from "./direct-sync.js";
+import type { materialFeed } from "./material-feed.js";
+
+// App side only. Directory intake does not wait for the slower shipment report.
+// Replace the entire view together so even order-scoped reads see the same ETA.
+export async function directService(
+  pool: Pool,
+  feed: ReturnType<typeof materialFeed>,
+  key: string,
+  fingerprint: string,
+  archive: GpsSnapshot,
+) {
+  let directory: string | undefined,
+    freight: string | undefined,
+    current: GpsSnapshot | undefined;
+  async function refresh() {
+    directory = await consumeDirectory(pool, feed, key, fingerprint, directory);
+    const next = await feed.freight.load(freight);
+    if (!next) return;
+    const f = next.value;
+    const { rows } = await pool.query(
+      `SELECT r.captured_at,e.source_id,e.sales_contract_no FROM ainuoke_catalog_runs r
+    JOIN ainuoke_source_profiles p ON p.source_key=r.source_key AND p.enabled AND p.account_fingerprint=r.account_fingerprint
+    JOIN ainuoke_catalog_entries e ON e.source_key=p.source_key
+    WHERE r.source_key=$1 AND r.account_fingerprint=$2 AND r.request_id=$3`,
+      [key, fingerprint, f.requestId],
+    );
+    const identities = new Map(
+      rows.map((r) => [r.source_id, r.sales_contract_no]),
+    );
+    if (
+      !rows.length ||
+      !f.contracts.every(
+        ([sourceId, contract]) => identities.get(sourceId) === contract,
+      ) ||
+      Date.parse(f.at) < new Date(rows[0].captured_at).getTime() ||
+      Date.parse(f.at) > Date.now() + 60000 ||
+      (current && Date.parse(f.at) <= Date.parse(current.capturedAt))
+    )
+      throw Error("direct_unpublished");
+    const snapshot = verifyGpsPhases(projectFreight(f, archive));
+    current = snapshot;
+    freight = next.key;
+    console.log(
+      JSON.stringify({
+        freight: snapshot.capturedAt,
+        contracts: snapshot.orders.length,
+        phases: snapshot.phaseCounts,
+      }),
+    );
+  }
+  await refresh();
+  if (!current) throw Error("direct_snapshot_missing");
+  let busy = false;
+  const timer = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      await refresh();
+    } catch {
+      console.warn("Next direct refresh retained previous snapshot");
+    } finally {
+      busy = false;
+    }
+  }, 15000);
+  timer.unref();
+  return { read: () => current!, stop: () => clearInterval(timer) };
+}

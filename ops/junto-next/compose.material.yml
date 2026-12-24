@@ -11,6 +11,7 @@ services:
     environment:
       NODE_ENV: production
       WEAVEOPS_REVISION: ${NEXT_MATERIAL_REVISION:-${WEAVEOPS_REVISION:?required}}
+      WEAVEOPS_NEXT_DIRECT: ${WEAVEOPS_NEXT_DIRECT:-0}
       WEAVEOPS_NEXT_MATERIAL_SYNC: "1"
     restart: unless-stopped
     init: true
@@ -42,6 +43,7 @@ services:
       - ${NEXT_MATERIAL_AUTH:?required}/password:/private/password:ro
   app:
     environment:
+      WEAVEOPS_NEXT_DIRECT: ${WEAVEOPS_NEXT_DIRECT:-0}
       WEAVEOPS_NEXT_MATERIAL_SYNC: "1"
     volumes:
       - ./material/feed:/material-feed:ro

@@ -1,3 +1,4 @@
+import { reviewFactory } from "../ainuoke-source/factory-review.js";
 import { materialProgress } from "./material-progress.js";
 import { beijingDate } from "../ainuoke-source/sync-schedule.js";
 import type { TrackingEvidence } from "../ainuoke-source/material-units.js";
@@ -92,6 +93,7 @@ export const liveFilters = [
   "check",
   "covered",
   "other",
+  "factory",
 ] as const;
 export type LiveFilter = (typeof liveFilters)[number];
 const ranks = { chase: 0, follow: 1, check: 2, other: 3, covered: 4 };
@@ -194,6 +196,7 @@ export function materialPage(
     other: 0,
     covered: 0,
   };
+  let factoryCount = 0;
   const pendingDetails: { contract: string; reason: string }[] = [];
   const groups = index.contracts
     .flatMap((t, i) => {
@@ -224,7 +227,19 @@ export function materialPage(
             : [];
       const all = match([contract, style, due]);
       const days = (Date.parse(due) - Date.parse(today)) / 86400000;
+      const aligned =
+        check?.lines?.length === lines.length ? check.lines : undefined;
+      const peers =
+        aligned?.flatMap((p) =>
+          p.demand?.factory ? [p.demand.factory] : [],
+        ) ?? [];
       const rows = lines.flatMap((item, j) => {
+        const proof = aligned?.[j];
+        const fabric = item.type === "fabric" && item.supply === "厂供";
+        const record = fabric ? proof?.demand?.factory : undefined;
+        const factory = record
+          ? reviewFactory(record, peers, hold.length > 0)
+          : undefined;
         if (
           !all &&
           !match([
@@ -236,11 +251,12 @@ export function materialPage(
             item.variant,
             item.supply,
             item.suppliers,
+            factory?.purpose,
+            record?.current.remark,
           ])
         )
           return [];
-        const proof =
-          check?.lines?.length === lines.length ? check.lines[j] : undefined;
+        if (fabric) factoryCount++;
         const progress = followLine(item, proof, hold);
         counts.all++;
         counts[progress.status]++;
@@ -253,6 +269,8 @@ export function materialPage(
             at,
             pending,
             item,
+            demand: proof?.demand,
+            factory,
             progress,
             position: j,
           },
@@ -261,7 +279,11 @@ export function materialPage(
       if (!all && !rows.length) return [];
       if (reason) pendingDetails.push({ contract, reason });
       const visible = rows
-        .filter((r) => filter === "all" || r.progress.status === filter)
+        .filter((r) =>
+          filter === "factory"
+            ? r.item.type === "fabric" && r.item.supply === "厂供"
+            : filter === "all" || r.progress.status === filter,
+        )
         .sort((a, b) => ranks[a.progress.status] - ranks[b.progress.status]);
       if (!visible.length && filter !== "all") return [];
       return [
@@ -288,6 +310,7 @@ export function materialPage(
     stale,
     contracts: groups.length,
     counts,
+    factoryCount,
     pending: pendingDetails.map((v) => v.contract),
     pendingDetails,
     total: rows.length,

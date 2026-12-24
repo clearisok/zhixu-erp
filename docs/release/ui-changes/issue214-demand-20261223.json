@@ -1,0 +1,20 @@
+{
+  "baselineSha": "d7a5c6855aee39770a436ed5ed7739ee939a1948",
+  "level": "V2",
+  "pages": [
+    "material"
+  ],
+  "paths": [
+    "features/next-desk/live-materials.tsx"
+  ],
+  "visibleDifference": "Junto Next 的艾诺科物料追踪和采购协同用面料、辅料申购来源验证需求单位。新增查看厂供面料的筛选入口，在原跟进依据展示核料变更、备注、同规格独立记录和滚条预留待核提示。保留各环节数量和单位，不把厂供加入缺口或催料，不改变其他来源或导航。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue214-u2-20261223.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue214-u2-20261223.md",
+    "server/integration/next-demands.test.ts",
+    "server/integration/next-material-trial-ui.integration.test.mjs"
+  ]
+}

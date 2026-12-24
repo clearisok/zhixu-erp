@@ -1,0 +1,24 @@
+{
+  "baselineSha": "d7a5c6855aee39770a436ed5ed7739ee939a1948",
+  "level": "V3",
+  "pages": [
+    "navigation"
+  ],
+  "paths": [
+    "app/system-settings/ainuoke-account/page.tsx",
+    "components/foundation/app-shell.tsx",
+    "features/ainuoke-api/components/personal-account-page.tsx",
+    "features/ainuoke-api/components/personal-account.css",
+    "features/quote-center/authority/quote-authority.ts"
+  ],
+  "visibleDifference": "仅 Junto Next 的系统设置新增艾诺科账号配置。每个已登录用户只可验证、保存、暂停、恢复与解除本人账号。使用现有表单、风险提示及确认对话框。无固定八小时上限，其他来源和权限保持。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue221-personal-ainuoke-20261223.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue221-personal-ainuoke-20261223.md",
+    "server/integration/next-personal-account-ui.integration.test.mjs",
+    "server/integration/personal-account.test.ts"
+  ]
+}

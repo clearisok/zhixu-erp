@@ -1,0 +1,204 @@
+import type { PoolClient } from "pg";
+import type { GpsSnapshot } from "./gps-source.js";
+import type { matchContracts } from "./gps-view.js";
+import { colorKey, materialsByTrack } from "./tracking-index.js";
+import {
+  available,
+  fabric,
+  spec,
+  values,
+  type Material,
+  type Options,
+} from "./tracking-values.js";
+
+export type ScheduleHint = {
+  order: string;
+  start: string;
+  color: string | null;
+};
+export async function trackingPlans(c: PoolClient, ids: string[]) {
+  if (!ids.length) return [];
+  return (
+    await c.query<ScheduleHint>(
+      `SELECT a.sales_order_id::text "order", a.planned_start_date::text "start",
+   CASE WHEN a.color_id IS NULL THEN NULL ELSE a.color_name_snapshot END color
+   FROM production_schedule_assignments a
+   JOIN production_schedule_resource_snapshots resource ON resource.hash=a.resource_snapshot_hash
+   WHERE a.sales_order_id=ANY($1::uuid[]) AND a.status='planned' AND a.planned_quantity>0
+   ORDER BY a.planned_start_date,a.id`,
+      [ids],
+    )
+  ).rows;
+}
+const normalize = (v: string) => v.normalize("NFKC").trim().toLowerCase();
+function colorCode(s: string) {
+  return /^([0-9]{3})(?!\d)/u.exec(colorKey(s))?.[1];
+}
+export function applicablePlan(r: Material, plans: ScheduleHint[]) {
+  const col = colorKey(r.applicable || r.color);
+  return (
+    plans
+      .filter((p) => {
+        if (p.color === null || !col || col === "通用") return true;
+        if (!p.color.trim()) return false;
+        const c = colorKey(p.color);
+        return (
+          c === col ||
+          c === col.replace(/^\d{3}/u, "") ||
+          col === c.replace(/^\d{3}/u, "") ||
+          (!!colorCode(col) &&
+            colorCode(c) === colorCode(col) &&
+            (!c.slice(3) || !col.slice(3)))
+        );
+      })
+      .map((p) => p.start)
+      .sort()[0] || ""
+  );
+}
+const index = new WeakMap<Material, string>();
+function matches(r: Material, words: string[]) {
+  if (!words.length) return true;
+  let hay = index.get(r);
+  if (!hay) {
+    hay = normalize(
+      [
+        r.name,
+        r.kind,
+        r.style,
+        r.brand,
+        r.contract,
+        r.color,
+        spec(r),
+        r.unit,
+        r.supplier,
+        ...r.d.flatMap((t) => [t.way, t.id, t.code, t.part, t.info]),
+        ...r.i.flatMap((t) => [t.no, t.id, t.lot]),
+        ...r.o.flatMap((t) => [t.no, t.id]),
+        ...r.ps.flatMap((t) => [t.no, t.id]),
+        ...r.b.flatMap((t) => [t.inv, t.mode, t.no, t.id, ...t.orig]),
+      ].join(" "),
+    );
+    index.set(r, hay);
+  }
+  return words.every((w) =>
+    /^\d{3}$/.test(w)
+      ? colorCode(r.color) === w
+      : /^[0-9]{4}$/.test(w)
+        ? normalize(r.style).includes(w)
+        : hay!.includes(w),
+  );
+}
+export type TrackingParams = Options & {
+  q: string;
+  flat: boolean;
+  sort: number;
+  desc: boolean;
+  advice: boolean;
+  page: number;
+};
+export type TrackingResult = ReturnType<typeof trackingPage>;
+export function trackingPage(
+  s: GpsSnapshot,
+  linked: ReturnType<typeof matchContracts>,
+  p: TrackingParams,
+  plans: ScheduleHint[] | null,
+) {
+  const all: {
+    r: Material;
+    order: string;
+    start: string;
+    sortValue: number | string | null;
+  }[] = [];
+  const orderStats: Record<
+    string,
+    { fabric: number; other: number; source: number }
+  > = {};
+  const byOrder = new Map<string, ScheduleHint[]>();
+  for (const plan of plans ?? []) {
+    const a = byOrder.get(plan.order) ?? [];
+    a.push(plan);
+    byOrder.set(plan.order, a);
+  }
+  const words = normalize(p.q).split(/\s+/u).filter(Boolean);
+  const flat = p.flat || p.advice;
+  let pending = false;
+  for (const o of linked) {
+    const stats = (orderStats[o.id] = { fabric: 0, other: 0, source: 0 });
+    for (const t of o.tracks) {
+      const scope = materialsByTrack.get(t);
+      if (!scope && t.items.length) pending = true;
+      for (const r of scope ?? []) {
+        stats.source += r.d.length;
+        if (fabric(r)) stats.fabric++;
+        else stats.other++;
+        if (!matches(r, words)) continue;
+        const remaining = p.advice ? available(r, p, s.day) : 0;
+        if (
+          p.advice &&
+          !(remaining !== null && remaining > 0) &&
+          !r.b.some((b) => b.day > s.day) &&
+          !r.o.some((v) => !v.sid) &&
+          !r.b.some((b) => b.status === "草拟")
+        )
+          continue;
+        all.push({
+          r,
+          order: o.id,
+          start: p.advice ? applicablePlan(r, byOrder.get(o.id) ?? []) : "",
+          sortValue: p.sort < 0 ? null : values(r, p, s.day)[p.sort],
+        });
+      }
+    }
+  }
+  const cmp = new Intl.Collator("zh-CN", { numeric: true }).compare;
+  const strings = (a: string, b: string) => cmp(a, b) || a.localeCompare(b);
+  all.sort((a, b) => {
+    if (!flat && a.r.style !== b.r.style) return strings(b.r.style, a.r.style);
+    if (p.advice && a.start !== b.start)
+      return strings(a.start || "9999", b.start || "9999");
+    if (p.sort >= 0) {
+      const x = a.sortValue,
+        y = b.sortValue;
+      if (x === null || y === null) {
+        if (x !== y) return x === null ? 1 : -1;
+      } else {
+        const diff =
+          typeof x === "number" && typeof y === "number"
+            ? x - y
+            : strings(String(x), String(y));
+        if (diff) return (p.desc ? -1 : 1) * diff;
+      }
+    }
+    return (
+      Number(fabric(b.r)) - Number(fabric(a.r)) ||
+      strings(a.r.name, b.r.name) ||
+      strings(a.r.color, b.r.color) ||
+      strings(b.r.style, a.r.style) ||
+      strings(a.r.spec, b.r.spec) ||
+      strings(a.r.id, b.r.id)
+    );
+  });
+  const styles = flat ? [] : [...new Set(all.map((t) => t.r.style))];
+  const size = flat ? 25 : 2,
+    total = flat ? all.length : styles.length;
+  const page = Math.min(p.page, Math.max(0, Math.ceil(total / size) - 1)),
+    first = page * size;
+  const keys = new Set(styles.slice(first, first + size));
+  const selected = flat
+    ? all.slice(first, first + size)
+    : all.filter((t) => keys.has(t.r.style));
+  return {
+    capturedAt: s.capturedAt,
+    day: s.day,
+    pending,
+    canPlan: plans !== null,
+    flat,
+    page,
+    size,
+    total,
+    contracts: Object.fromEntries(
+      selected.map((t) => [t.order, orderStats[t.order]]),
+    ),
+    items: selected.map((t) => ({ ...t.r, order: t.order, start: t.start })),
+  };
+}

@@ -269,13 +269,13 @@ export function Orders({
                     k === "pricing" && !current.quote && book.partial?.quotes;
                   const text =
                     source && k === "buy"
-                      ? "Cargo-GPS · " +
+                      ? (book.edition?.direct?"艾诺科 · ":"Cargo-GPS · ") +
                         source.items +
                         " 行物料 · " +
                         source.chase +
                         " 行待催"
                       : source && k === "ship"
-                        ? "Cargo-GPS · " +
+                        ? (book.edition?.direct?"艾诺科 · ":"Cargo-GPS · ") +
                           source.batches +
                           " 批 · " +
                           source.late +
@@ -378,7 +378,7 @@ export function Orders({
                   </span>
                   {read && linked && !f.lines.length ? (
                     <div className="v5-track">
-                      <span>Cargo-GPS</span>
+                      <span>{book.edition?.direct?"艾诺科":"Cargo-GPS"}</span>
                       <span>物料 {linked.items}</span>
                       <span>出运 {linked.batches} 批</span>
                       <span>
@@ -434,7 +434,7 @@ export function Orders({
           </div>
           {read && (
             <small>
-              {gps && "Cargo-GPS 显示快照原行数，含历史无日期到厂。手工台账"}
+              {gps && !book.edition?.direct && "Cargo-GPS 显示快照原行数，含历史无日期到厂。手工台账"}
               按物料行统计。采购、入库显示覆盖需求的行数，发运、到厂显示已有记录的行数。厂供单列。
             </small>
           )}

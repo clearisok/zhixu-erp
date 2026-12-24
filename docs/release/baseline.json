@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c",
+  "baselineSha": "d7a5c6855aee39770a436ed5ed7739ee939a1948",
   "verifiedAt": "2026-12-23",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -6893,6 +6893,69 @@
       "sha256": "e90154054b5c606db24f2007cc285bf5c695846a15dc301691b3d1d41b9f86af",
       "supersedes": "next-material-tracking-decisions-20261223",
       "changeReason": "D218 records the approved personal filing scope and Next page controls. The U1 read-only trial preserves D217."
+    },
+    {
+      "id": "next-personal-accounts-after-220-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "fd3dd9fb3ce2ad864a4607a6747116d92e853d53",
+      "sha256": "012f2f8a7370157a033c46ae07395b6ef4a672de7551def575ad361cfcae3c28",
+      "supersedes": "next-personal-quote-decisions-20261223",
+      "changeReason": "D221-P adds self-managed personal accounts on Next. Retain D218 filing rules and the isolated material collector."
+    },
+    {
+      "id": "next-demand-u2-sources-20261223",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_IT_MATERIAL_SOURCE.md",
+      "recordedAtSha": "06b2440b55b5b4861cd3d404e3495d35f5b1408e",
+      "sha256": "d17ed80e63e22bae69ee50a9a7c557feab8b17ad977f118d0219b1993690ecd9",
+      "supersedes": "staging-handoff-source-1-20261107",
+      "changeReason": "U2 documents the approved requisition reports and line identity checks for Next, preserving the existing ledger and comparison rules."
+    },
+    {
+      "id": "next-demand-u2-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "06b2440b55b5b4861cd3d404e3495d35f5b1408e",
+      "sha256": "363aa94e243158aa08871209ff63b4e1ff610eacf9eb43f5dc29ab5b4e635559",
+      "supersedes": "next-personal-accounts-after-220-decisions-20261223",
+      "changeReason": "Record D214-U2 for verified demand units and factory review in Next. Keep D221-P personal credentials, D216 contract eligibility and D217 purchase tracking separate."
+    },
+    {
+      "id": "next-direct-invoice-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "115970a285423cf2550375e7564e6a95c44f6781",
+      "sha256": "85f90d75d37fd0b909eab1b2e6edbf6a3828771ecd7e5dc134f1df24be16245e",
+      "supersedes": "next-demand-u2-decisions-20261223",
+      "changeReason": "Record D224 for Next directory intake, invoice consolidation, latest ETA and dated arrival provenance. Preserve the earlier U2 requisition scope."
+    },
+    {
+      "id": "next-direct-air-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "19fafa6752f9866cb77f46a96256c4ea085c260d",
+      "sha256": "ba40b0027215a8491e6498d8acb31d1a8f7ccddbd6af553cb1ffa8b657523920",
+      "supersedes": "next-direct-invoice-decisions-20261223",
+      "changeReason": "Record the six-day Air rule approved for Next invoice arrival dates under D224-A."
+    },
+    {
+      "id": "next-direct-declared-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "94a73a86a9ab35506d71bd60c54932d057d1ee51",
+      "sha256": "872b1282a70a95ef558b2a64f8aa1373f5eae5ff35c904f24f205a60f62e3dc9",
+      "supersedes": "next-direct-air-decisions-20261223",
+      "changeReason": "Record D224-B for the verified declaration list, CX consolidation and separate date batches for ambiguous Express shipments."
+    },
+    {
+      "id": "next-tracking-decisions-20261224",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "19dac4d740d6f2e99174aecc108b51e7a5cbd2e5",
+      "sha256": "ef71ad144d429857253714f00be345f82a18783049a205a2cc132a231f07d46c",
+      "supersedes": "next-direct-declared-decisions-20261223",
+      "changeReason": "Record D226, the approved Next tracking view, scope of material ledgers, signed receipt balance and scheduling rules."
     }
   ],
   "pages": [
@@ -7284,6 +7347,7 @@
     "/system-settings/quote-settings",
     "/system-settings/operation-logs",
     "/system-settings/ainuoke-sync-records",
+    "/system-settings/ainuoke-account",
     "/basic-settings/user-permissions",
     "/order-center",
     "/order-center/server-detail",

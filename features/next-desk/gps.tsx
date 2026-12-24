@@ -54,7 +54,7 @@ type ViewProps = GpsNav & {
 };
 const size = 25;
 const scope = (id: string) => (id ? "?orderId=" + encodeURIComponent(id) : "");
-function SearchBox({
+export function SearchBox({
   value,
   placeholder,
   set,
@@ -178,7 +178,7 @@ function Materials({ orderId, order, index, overview, go, pick }: ViewProps) {
         <>
           {tracking ? (
             <TrackingTable
-              label="Cargo-GPS 物料"
+              label={overview.direct?"艾诺科物料":"Cargo-GPS 物料"}
               rows={data.rows.map((d) => {
                 const issue = pendingReason(d);
                 const arrival =
@@ -263,7 +263,7 @@ function Materials({ orderId, order, index, overview, go, pick }: ViewProps) {
             />
           ) : (
             <GpsTable
-              label="Cargo-GPS 物料"
+              label={overview.direct?"艾诺科物料":"Cargo-GPS 物料"}
               columns={[
                 ...(order ? [] : ["合同 / 款号"]),
                 "物料 / 规格",
@@ -374,16 +374,18 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
       (filter === "全部批次" ||
         (filter === "需跟进"
           ? actions.includes(s.phase)
-          : filter === s.phase)) &&
+          : filter === s.phase || (filter === "待复核" && s.reviewLines > 0))) &&
       shipmentMatches(s, index, q),
   );
+  const conflicts = list.filter(s => s.unresolved === "ambiguous").length;
+  const unreported = list.filter(s => s.unresolved && s.unresolved !== "ambiguous").length;
   async function download() {
     lock(true);
     fail("");
     try {
-      await exportRows("Cargo-GPS 出运 " + overview.day, [
-        columns,
-        ...list.map(shipmentFields),
+      await exportRows((overview.direct?"艾诺科出运 ":"Cargo-GPS 出运 ") + overview.day, [
+        overview.direct?["发票号 / 快递批次",...columns.slice(1),"原发票号","到厂依据"]:columns,
+        ...list.map(s=>overview.direct?[...shipmentFields(s),s.originals?.join(" / ")||"",s.arrivalSource==="eta"?"按预计日补录":s.arrivalSource==="recorded"?"原到厂记录":""]:shipmentFields(s)),
       ]);
     } catch {
       fail("出运导出失败，请重试");
@@ -426,7 +428,11 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           }}
           placeholder="发票、合同、款号、运输方式"
         />
-        <small aria-live="polite">共 {list.length} 批</small>
+        <small aria-live="polite">
+          共 {list.length - conflicts - unreported} 批
+          {unreported ? " · " + unreported + " 组未报关" : ""}
+          {conflicts ? " · " + conflicts + " 组跨票待核" : ""}
+        </small>
         <button
           className="wn-btn"
           disabled={!list.length || busy}
@@ -437,10 +443,10 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
       </div>
       {error && <p role="alert">{error}</p>}
       <GpsTable
-        label="Cargo-GPS 出运"
+        label={overview.direct?"艾诺科出运":"Cargo-GPS 出运"}
         columns={[
-          "报关发票号",
-          "出库日",
+          overview.direct ? "发票号 / 快递批次" : "报关发票号",
+          overview.direct?"最晚出库日":"出库日",
           "运输方式",
           ...(order ? [] : ["关联合同"]),
           "已记到厂 / 分配",
@@ -458,7 +464,9 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
               >
                 {shipmentTitle(s)}
               </button>
-              {!!s.unmatched && <small>{s.unmatched} 行未匹配发票</small>}
+              {s.expressByDay && <small>按出库日归批</small>}
+              {s.unassignedIssue ? <small>{s.unassignedIssue}</small> :
+                !!s.unmatched && <small>{s.unmatched} 行未匹配发票</small>}
             </div>,
             s.day || "—",
             mode(s.mode),
@@ -484,7 +492,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
               {!!s.undated && <small>其中 {s.undated} 行无日期</small>}
             </div>,
             range(s.eta) || "—",
-            range(s.arrivals) || (s.undated ? "未录日期" : "—"),
+            s.arrivalSource?<div key="arrival">{s.arrivals[0]}<small>{s.arrivalSource==="eta"?"按预计日补录":"原到厂记录"}</small></div>:range(s.arrivals) || (s.undated ? "未录日期" : "—"),
             <Badge
               key="status"
               tone={
@@ -512,10 +520,10 @@ function Plans({ go, orderId, index, pick }: ViewProps) {
   if (orderId && plans.some((plan) => plan.orderId !== orderId))
     return <GpsPending retry={req.retry} error="返回排单与当前合同不一致" />;
   return !plans.length ? (
-    <p className="wg-pending">Cargo-GPS 暂无匹配的排单</p>
+    <p className="wg-pending">暂无匹配的排单</p>
   ) : (
     <GpsTable
-      label="Cargo-GPS 排单"
+      label="排单备料"
       columns={[
         "合同 / 款号",
         "工厂 / 产线",

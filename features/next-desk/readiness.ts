@@ -11,13 +11,8 @@ export const risks = [
   "预计按时",
   "已记到厂",
 ];
-export function lead(name: string) {
-  if (/包装|纸箱|胶袋|吊牌|衣架/.test(name)) return 0;
-  if (/主唛|洗标|洗唛|织标|商标/.test(name)) return 2;
-  if (/里料|里布|衬里/.test(name)) return 5;
-  if (/拉链|扣子|钮扣|纽扣|四合扣/.test(name)) return 3;
-  return 7;
-}
+import { lead } from "../../server/cargo/tracking-values.ts";
+export { lead };
 export const shift = (date: string, n: number) =>
   new Date(Date.parse(date + "T00:00:00Z") + 86400000 * n)
     .toISOString()

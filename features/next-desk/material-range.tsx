@@ -5,7 +5,7 @@ export function materialRange(
   edition: Cargo["edition"],
   query: { get(name: string): string | null },
 ) {
-  if (!edition?.trialOrders || query.get("materialRange") === "all")
+  if (edition?.direct || !edition?.trialOrders || query.get("materialRange") === "all")
     return null;
   return new Set(edition.trialOrders);
 }

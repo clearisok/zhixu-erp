@@ -4,6 +4,7 @@ import {
 } from "../../features/ainuoke-material-progress/projection.js";
 import type { AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ainuoke-api.js";
 import { trackingEvidence, type TrackingEvidence } from "./material-units.js";
+import { linkDemands } from "./material-demands.js";
 import { selectMaterials } from "./material-selection.js";
 import { hash, SourceError } from "./contract.js";
 import {
@@ -179,6 +180,7 @@ type LastGood = {
   view: MaterialProgressView;
   at: string;
   tracking?: TrackingEvidence[];
+  factoryHistory?: import("./factory-review.js").FactoryHistory;
 };
 export type TrialResult = {
   attemptedAt: string;
@@ -269,8 +271,9 @@ export async function runMaterialSync(
   owner: Collector,
   previous?: LiveState,
   clock: () => number = Date.now,
+  direct?: import("../local-edition/direct-sync.js").DirectSink,
 ) {
-  return runCycle(scope, config, owner, previous, clock, true);
+  return runCycle(scope, config, owner, previous, clock, true,direct);
 }
 
 async function runCycle(
@@ -280,6 +283,7 @@ async function runCycle(
   previous: TrialState | LiveState | undefined,
   clock: () => number,
   live: boolean,
+  direct?: import("../local-edition/direct-sync.js").DirectSink,
 ): Promise<LiveState> {
   const cfg = parseCollectorConfig(config);
   const trial = structuredClone(
@@ -290,9 +294,21 @@ async function runCycle(
     return reject("trial_scope_invalid");
   const results = new Map(previous?.results);
   const capture = async (request: Request) => {
-    const raw = await owner.collect(cfg, request, {
+    const include =
+      live &&
+      request.mode === "catalog-contracts" &&
+      cfg.operatorUsername === "next-material";
+    let raw = await owner.collect(cfg, request, {
       capturePolicy: "integrity-v2",
+      ...(include ? { nextDemands: true } : {}),
     });
+    // Keep supplemental evidence outside the original integrity-v2 contract.
+    let demands: unknown;
+    if (include && raw && typeof raw === "object" && "nextDemands" in raw) {
+      const { nextDemands, ...validatedSeparately } = raw;
+      demands = nextDemands;
+      raw = validatedSeparately;
+    }
     const { capture } = await validateCatalogDiagnostic(
       raw,
       cfg,
@@ -301,9 +317,12 @@ async function runCycle(
     );
     if (!("integrity" in capture) || !capture.integrity)
       return reject("trial_capture_unverified");
-    return capture;
+    return { capture, demands, include };
   };
-  const discovery = await capture({ mode: "catalog-discovery", contracts: [] });
+  const { capture: discovery } = await capture({
+    mode: "catalog-discovery",
+    contracts: [],
+  });
   if (discovery.mode !== "catalog-discovery")
     return reject("trial_capture_unverified");
   const entries = discovery.bundle.discoveryAfter.flatMap((p) =>
@@ -338,6 +357,7 @@ async function runCycle(
     if (hash(sorted(before.active)) !== hash(sorted(active)))
       return reject("catalog_business_content_changed");
   }
+  if(live && direct)await direct(discovery.bundle);
   const known = new Map(priorKnown.map((t) => [t.sourceId, t]));
   for (const t of active) known.set(t.sourceId, t);
   const due = active.filter((t) => {
@@ -367,7 +387,11 @@ async function runCycle(
     const prior = results.get(t.sourceId)?.lastGood;
     const keep = (problem: string) =>
       results.set(t.sourceId, { attemptedAt, lastGood: prior, problem });
-    const batch = await capture({
+    const {
+      capture: batch,
+      demands,
+      include,
+    } = await capture({
       mode: "catalog-contracts",
       contracts: [t.contract],
     });
@@ -414,6 +438,14 @@ async function runCycle(
           current.pages,
           updated.lastGood.at,
         );
+        if (include)
+          updated.lastGood.factoryHistory = linkDemands(
+            view,
+            updated.lastGood.tracking,
+            demands,
+            prior?.factoryHistory,
+            updated.lastGood.at,
+          );
       }
       results.set(t.sourceId, updated);
     } catch (e) {

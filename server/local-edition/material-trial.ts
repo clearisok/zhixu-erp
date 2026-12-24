@@ -14,6 +14,7 @@ export async function loadMaterialScope(
   db: Pool,
   sourceKey: string,
   fingerprint: string,
+  direct = false,
 ) {
   const file = await open(
     join(root, "material-trial.private.json"),
@@ -33,6 +34,26 @@ export async function loadMaterialScope(
       sourceKey,
       fingerprint,
     );
+    if (direct) {
+      // A moving directory may change the pinned installation cohort's dates
+      // and personnel. Preserve the immutable source + contract pair check.
+      const matches = await db.query(
+        `SELECT e.source_id,e.sales_contract_no FROM ainuoke_catalog_entries e
+        JOIN ainuoke_source_profiles p ON p.source_key=e.source_key AND p.enabled
+        WHERE e.source_key=$1 AND p.account_fingerprint=$2 AND e.source_id=ANY($3::text[])`,
+        [sourceKey, fingerprint, trial.contracts.map((t) => t.sourceId)],
+      );
+      if (
+        !trial.contracts.every((t) =>
+          matches.rows.some(
+            (r) =>
+              r.source_id === t.sourceId && r.sales_contract_no === t.contract,
+          ),
+        )
+      )
+        throw Error("invalid_trial_binding");
+      return trial;
+    }
     const { rows } = await db.query<{ entry: Record<string, unknown> }>(
       `
       SELECT r->'values' AS entry
