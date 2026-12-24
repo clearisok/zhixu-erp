@@ -143,7 +143,7 @@ export function values(r: Material, { trim, extra }: Options, today: string) {
         extra,
       )
     : null;
-  const pending = r.b.filter((b) => !b.arr);
+  const pending = r.b.filter((b) => !b.arr || b.arr > today);
   const stocked = r.incomplete ? null : total(r.i, extra);
   const remain =
     sent === null || stocked === null
@@ -158,9 +158,11 @@ export function values(r: Material, { trim, extra }: Options, today: string) {
           .at(-1)!
     : !r.b.length
       ? "—"
-      : remain
-        ? "待出运"
-        : "已到齐";
+      : remain === null
+        ? "待核"
+        : remain > 0
+          ? "待出运"
+          : "已到齐";
   return [
     r.brand,
     r.style,
@@ -224,11 +226,15 @@ export function route(start: string, day: string, name: string) {
 }
 export function available(r: Material, opt: Options, day: string) {
   const v = values(r, opt, day),
-    pending = total(missing(r), opt.extra);
+    unresolved = missing(r),
+    pending = total(unresolved, opt.extra);
   if (
     r.incomplete ||
     r.unverified ||
     r.o.some((o) => o.sid && !r.b.some((b) => b.id === o.sid)) ||
+    // An unallocated reversal is not a new receipt. Keep it in the
+    // reconciliation list until we know which issue it reverses.
+    unresolved.some((o) => o.n < 0 || (quantity(o, opt.extra) ?? 0) < 0) ||
     pending === null ||
     v[18] === null ||
     v[16] === null ||

@@ -174,6 +174,22 @@ test("Full styles, original identities and normalized colors. Signed balance als
     1137.1,
   );
   assert.equal(available(short, { ...opt, extra: true }, gps.day), null);
+  const reversed = { ...short, o: [...short.o, { n: -8, e: 0, sid: "" }] };
+  assert.equal(available(reversed, opt, gps.day), null);
+  const excessShipment = {
+    ...reversed,
+    i: [{ n: 4, e: 0 }],
+    b: short.b.map((t) => ({ ...t, day: gps.day, arr: gps.day, e: 0 })),
+  };
+  for (const extra of [false, true]) {
+    const choice = { ...opt, extra };
+    assert.equal(values(excessShipment, choice, gps.day)[18], 0);
+    assert.equal(available(excessShipment, choice, gps.day), null);
+    assert.equal(
+      values({ ...excessShipment, incomplete: true }, choice, gps.day)[20],
+      "待核",
+    );
+  }
   assert.equal(trackingPage(gps, [], opt, null).total, 0);
   assert.ok(!JSON.stringify(gps.orders).includes("后包领条"));
   assert.equal(materialsByTrack.get(gps.orders[0]).length, 1);
