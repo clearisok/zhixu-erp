@@ -212,11 +212,15 @@ export async function routeGps(
   const selected = linked.filter((o) =>
     (!id || o.id === id) && (!members || members.has(o.id)),
   );
-  if (v4 && p.get("q")) {
+  if (v4 && (p.get("q") || follow?.keys.size)) {
     // The order picker uses the formal style and brand. Material rows may
     // only carry a factory style, so the same order must remain searchable.
-    const terms = new Map(rows.map((o) => [o.id, [o.style, o.factoryStyle, o.brand].join(" ")]));
-    for (const o of selected) o.orderTerms = terms.get(o.id);
+    const byId = new Map(rows.map((o) => [o.id, o]));
+    for (const o of selected) {
+      const row = byId.get(o.id)!;
+      o.styleNumbers = [row.style, row.factoryStyle];
+      o.orderTerms = [...o.styleNumbers, row.brand].join(" ");
+    }
   }
   const resource = pathname.slice(prefix.length);
   if (follow && view) {

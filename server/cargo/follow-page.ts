@@ -171,12 +171,20 @@ export function followPage(
     view.project,
   );
   const unmatched = new Map(p.keys);
+  // Batch lookup accepts exact identifiers, never a brand or a partial term.
+  const aliases = new Map<string, string[]>();
+  if (p.keys.size) {
+    for (const o of linked)
+      aliases.set(o.id, (o.styleNumbers ?? []).map(normalize).filter((key) => p.keys.has(key)));
+  }
   const buckets = new Map<string, Group>();
   for (const { r, order, start } of all) {
     if (p.keys.size) {
       const contract = normalize(r.contract),
         style = normalize(r.style);
-      if (!p.keys.has(contract) && !p.keys.has(style)) continue;
+      const matched = aliases.get(order);
+      if (!p.keys.has(contract) && !p.keys.has(style) && !matched?.length) continue;
+      for (const key of matched ?? []) unmatched.delete(key);
       unmatched.delete(contract);
       unmatched.delete(style);
     }

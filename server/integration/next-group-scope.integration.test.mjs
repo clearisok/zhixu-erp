@@ -60,6 +60,19 @@ test("personal order scopes precede tracking, shipping, pagination, aggregation 
   await read(scope, "finance", 403);
 
   const grouped = await read({ ...scope, follow: "material" });
+  const pasted = {
+    ...scope, follow: "supplier", batch: "FX-670,in-0,DEMO-670,FX-67,JK-318,IN-4",
+  };
+  const exact = await read(pasted);
+  assert.deepEqual(exact.unmatched, ["FX-67", "JK-318", "IN-4"]);
+  assert.deepEqual(exact.groups.map((g) => g.count), [1]);
+  const formal = { ...scope, follow: "supplier", batch: "fx-670" };
+  const single = await read(formal);
+  assert.deepEqual(single.unmatched, []);
+  const onePO = await read({
+    ...formal, group: single.groups[0].id, revision: single.revision, preview: 1,
+  });
+  assert.deepEqual(onePO.preview.text.match(/PO-\d+/g), ["PO-101"]);
   assert.deepEqual(
     grouped.groups.map((g) => g.count),
     [3],

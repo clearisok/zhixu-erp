@@ -3,7 +3,13 @@ import type { GpsBatch, GpsItem, GpsSnapshot, GpsTrack } from "./gps-source.js";
 import { scheduleFor } from "./gps-schedule.js";
 
 export type ContractLink = { id: string; contract: string; sourceId: string };
-type Linked = { id: string; contract: string; tracks: GpsTrack[]; orderTerms?: string };
+type Linked = {
+  id: string;
+  contract: string;
+  tracks: GpsTrack[];
+  orderTerms?: string;
+  styleNumbers?: string[];
+};
 type Entry = { order: Linked; track: GpsTrack; item: GpsItem; batch: GpsBatch };
 
 export function matchContracts(
