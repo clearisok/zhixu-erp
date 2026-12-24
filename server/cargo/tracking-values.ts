@@ -135,6 +135,25 @@ export function total(rows: { n: number; e: number | null }[], extra: boolean) {
 export function balance(received: number | null, actual: number | null) {
   return received === null || actual === null ? null : round(received - actual);
 }
+// Only used when every batch has an arrival date through today. The V4
+// ledger includes historical ETA entries, which are not recorded arrivals.
+function arrivalLabel(r: Material) {
+  if (
+    r.unitMixed ||
+    r.b.some(
+      (b) =>
+        b.review ||
+        b.status !== "生效" ||
+        !b.unit ||
+        b.unit !== r.unit ||
+        b.n <= 0 ||
+        b.arr < b.day ||
+        (b.src !== "recorded" && b.src !== "eta"),
+    )
+  )
+    return "待核";
+  return r.b.some((b) => b.src === "eta") ? "含预计日补录" : "已发批次均到厂";
+}
 export function values(r: Material, { trim, extra }: Options, today: string) {
   const own = base(r),
     body = main(r);
@@ -184,7 +203,7 @@ export function values(r: Material, { trim, extra }: Options, today: string) {
         ? "待核"
         : remain > 0
           ? "待出运"
-          : "已到齐";
+          : arrivalLabel(r);
   return [
     r.brand,
     r.style,

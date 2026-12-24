@@ -1,3 +1,4 @@
+import { followPage, followQuery } from "./follow-page.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
 import {
   trackingPage,
@@ -103,6 +104,7 @@ export async function routeGps(
   for (const k of access) requirePermission(actor.permissions, k);
   const v4 =
     pathname === prefix + "/materials" && p.get("view") === "tracking-v4";
+  const follow = v4 && p.has("follow") ? followQuery(p) : null;
   const id = p.get("orderId");
   if (id !== null && !identityUuid.test(id)) bad();
   let view: Awaited<ReturnType<typeof readDemandView>> | undefined;
@@ -115,12 +117,9 @@ export async function routeGps(
       "q",
       "orderId",
       "page",
-      "sort",
-      "desc",
-      "flat",
-      "trim",
-      "extra",
-      "advice",
+      ...(follow
+        ? ["follow", "batch", "filter", "group", "part", "revision", "preview"]
+        : ["sort", "desc", "flat", "trim", "extra", "advice"]),
       "review",
       "overseas",
     ]);
@@ -142,7 +141,7 @@ export async function routeGps(
     schedule = [actor, current].every((a) =>
       a.permissions.includes("schedule.view"),
     );
-    if (pathname === prefix + "/schedule") {
+    if (pathname === prefix + "/schedule" || follow?.filter === "risk") {
       requirePermission(actor.permissions, "schedule.view");
       requirePermission(current.permissions, "schedule.view");
     }
@@ -152,7 +151,7 @@ export async function routeGps(
         c,
         rows.filter((o) => !id || o.id === id).map((o) => o.id),
       );
-    if (v4 && p.get("advice") === "1" && schedule)
+    if (v4 && (follow || p.get("advice") === "1") && schedule)
       plans = await trackingPlans(
         c,
         rows.filter((o) => !id || o.id === id).map((o) => o.id),
@@ -186,7 +185,9 @@ export async function routeGps(
     linked = matchContracts(s, rows);
   const selected = id === null ? linked : linked.filter((o) => o.id === id);
   const resource = pathname.slice(prefix.length);
-  if (v4) {
+  if (follow && view) {
+    sendJson(response, 200, followPage(s, selected, follow, plans, view));
+  } else if (v4) {
     const sort = count(p.get("sort"), -1, 20);
     if (sort !== -1 && sort !== 1 && sort < 7) bad();
     const on = (k: string) => p.get(k) === "1";

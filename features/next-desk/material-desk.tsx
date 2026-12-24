@@ -21,7 +21,9 @@ import {
   materialId,
   type Detail,
 } from "./material-events";
+import { MaterialFollowUp } from "./material-follow-up";
 import { MaterialSettings, fmt, gapTone } from "./material-settings";
+import { coverage } from "../../server/cargo/follow-coverage";
 import type { TrackingResult } from "../../server/cargo/tracking-page";
 import {
   columns,
@@ -113,6 +115,10 @@ function cell(
   const check =
     (j === 18 && missing(r).length > 0) ||
     ((j === 15 || (normal && j === 19)) && draft(r).length > 0);
+  const shortage = j === 20 && text === "已发批次均到厂"
+    ? coverage(r, day, "").arrivalGap
+    : null;
+  const arrivalHint = shortage && shortage > 0 ? "尚差 " + fmt(shortage) + " " + unit : "";
   const gap = j === 11 && typeof x === "number";
   const cls = gap
     ? gapTone(x)
@@ -135,7 +141,7 @@ function cell(
         label,
         gap ? (x < 0 ? "欠料" : "已满足") : "",
         text,
-        j === 20 ? "" : unit,
+        j === 20 ? arrivalHint : unit,
         status === "confirmed" ? "已确认" : hint,
       ]
         .filter(Boolean)
@@ -143,6 +149,7 @@ function cell(
       onClick={() => open(r, j)}
     >
       {text}
+      {arrivalHint && <small className="mt-arrival-hint">{arrivalHint}</small>}
       {status === "confirmed" && (
         <Check className="mt-confirmed" aria-hidden="true" />
       )}
@@ -465,8 +472,10 @@ export function MaterialDesk({
                 aria-pressed={area === k}
                 onClick={() => {
                   if (detail) back();
-                  if (area !== k)
+                  if (area !== k) {
+                    show("");
                     change({ advice: k === "出运建议", sort: -1 });
+                  }
                 }}
               >
                 {k}
@@ -484,8 +493,21 @@ export function MaterialDesk({
             </button>
           </div>
         )}
+        {draw === "follow" && (
+          <MaterialFollowUp
+            key={orderId}
+            {...settings}
+            {...{ orderId, q, review, overseas, detail, select, open, back }}
+            close={() => show("")}
+            saved={(message) => {
+              notify(message);
+              req.retry();
+              back();
+            }}
+          />
+        )}
         {detail ? (
-          !data ? (
+          draw === "follow" ? null : !data ? (
             <GpsPending {...req} />
           ) : r ? (
             <Events
@@ -527,6 +549,13 @@ export function MaterialDesk({
                     />
                     仅看待确认
                   </label>
+                  <button
+                    className="wn-btn mt-follow-open"
+                    aria-haspopup="dialog"
+                    onClick={() => show("follow")}
+                  >
+                    跟进
+                  </button>
                 </div>
                 <div
                   className="wn-tabs mt-layout"
@@ -664,7 +693,7 @@ export function MaterialDesk({
               </>
             )}
             <Drawer
-              open={!!draw}
+              open={!!draw && draw !== "follow"}
               onClose={() => show("")}
               title={draw === "rule" ? "物料设置" : "销售合同"}
               className="wn-drawer"

@@ -1,3 +1,5 @@
+2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · [Next #230 物料跟进 A](tasks/active/issue230-follow-up.md) · [功能入口](features/NEXT_DESK.md) · [决策](DECISION_LOG.md)
+
 2026-12-24 · main **143e1c96a5da268cd12363daf880fdd8382be89e** · [Next #226 V5 需求确认与更新](tasks/active/issue226-demand.md)
 
 2026-12-24 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [Next #226 V4 物料整页、入库差额和出运建议](tasks/active/issue226-next.md)
