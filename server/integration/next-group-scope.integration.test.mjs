@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { startGroupFixture } from "./personal-groups-fixture.mjs";
+
+test("personal order scopes precede tracking, shipping, pagination, aggregation and copy", async (t) => {
+  const { origin, contracts, login, request } = await startGroupFixture(t);
+  const role = "follow";
+  const get = (path, actor = role, status = 200) =>
+    request(actor, path, undefined, status, origin);
+  const read = (params, actor, status) =>
+    get("cargo/gps/materials?view=tracking-v4&" + new URLSearchParams(params), actor, status);
+  const { ownerId, scopeHash, orders } = await get("cargo/order-groups");
+  const [a, b, c, d] = contracts.map((name) => orders.find((o) => o.contract === name).id);
+  const first = { id: randomUUID(), name: "首批", ids: [a, b] };
+  const next = { id: randomUUID(), name: "补单", ids: [b, c] };
+  const empty = { id: randomUUID(), name: "空组", ids: [] };
+  const save = async (version, groups) => {
+    const res = await fetch(origin + "/api/v1/cargo/order-groups", {
+      method: "PUT",
+      headers: {
+        Cookie: await login(role, origin),
+        Origin: origin,
+        "Content-Type": "application/json",
+        "X-Zhixu-Request": "1",
+      },
+      body: JSON.stringify({ ownerId, version, scopeHash, groups }),
+    });
+    const data = await res.json();
+    assert.equal(res.status, 200, data.error?.message);
+    return data.version;
+  };
+  const version = await save(0, [first, next, empty]);
+  const scope = { orderGroupId: [first.id, next.id].join(","), orderGroupVersion: version };
+  const checkIds = (rows, ids) =>
+    assert.deepEqual(rows.map((r) => r.order).sort(), ids.slice().sort());
+  const one = await read(scope);
+  const two = await read({ ...scope, page: 1 });
+  assert.equal(one.total, 3);
+  assert.equal(two.page, 1);
+  checkIds([...one.items, ...two.items], [a, b, c]);
+  checkIds((await read({ ...scope, flat: 1 })).items, [a, b, c]);
+  checkIds((await read({ ...scope, advice: 1 })).items, [a, b, c]);
+  checkIds((await read({ ...scope, q: "FX-670" })).items, [a]);
+  checkIds((await read({ ...scope, q: "IN-2" })).items, [b]);
+  assert.equal((await read({ ...scope, q: "FX-670", follow: "material" })).groups[0].count, 1);
+  checkIds((await read({ ...scope, orderGroupId: "ungrouped", flat: 1 })).items, [d]);
+  checkIds((await read({ orderId: d })).items, [d]);
+  assert.equal((await read({ ...scope, q: contracts[3] })).total, 0);
+  assert.equal((await read({ ...scope, orderGroupId: empty.id })).total, 0);
+  assert.equal(
+    (await read({ ...scope, orderGroupId: empty.id, follow: "supplier" })).groups.length,
+    0,
+  );
+  await read({ ...scope, orderId: a }, role, 400);
+  await read({ orderGroupId: first.id }, role, 400);
+  await read({ ...scope, orderGroupId: "" }, role, 400);
+  await read({ ...scope, orderGroupId: first.id + "," + randomUUID() }, role, 409);
+  await read({ ...scope, orderGroupVersion: 0 }, "buyer", 409);
+  await read(scope, "finance", 403);
+
+  const grouped = await read({ ...scope, follow: "material" });
+  const pasted = {
+    ...scope, follow: "supplier", batch: "FX-670,in-0,DEMO-670,FX-67,JK-318,IN-4",
+  };
+  const exact = await read(pasted);
+  assert.deepEqual(exact.unmatched, ["FX-67", "JK-318", "IN-4"]);
+  assert.deepEqual(exact.groups.map((g) => g.count), [1]);
+  const formal = { ...scope, follow: "supplier", batch: "fx-670" };
+  const single = await read(formal);
+  assert.deepEqual(single.unmatched, []);
+  const onePO = await read({
+    ...formal, group: single.groups[0].id, revision: single.revision, preview: 1,
+  });
+  assert.deepEqual(onePO.preview.text.match(/PO-\d+/g), ["PO-101"]);
+  assert.deepEqual(
+    grouped.groups.map((g) => g.count),
+    [3],
+  );
+  assert.deepEqual(grouped.groups[0].gaps, [{ unit: "米", gap: 60 }]);
+  const follow = { ...scope, follow: "supplier", batch: contracts.join(",") };
+  const list = await read(follow);
+  assert.deepEqual(list.unmatched, [contracts[3]]);
+  const preview = { ...follow, group: list.groups[0].id, revision: list.revision, preview: 1 };
+  const result = (await read(preview)).preview;
+  assert.equal(result.count, 3);
+  assert.deepEqual(result.text.match(/PO-\d+/g).sort(), ["PO-101", "PO-102", "PO-103"]);
+  assert.equal((await read({ ...preview, orderGroupId: first.id })).changed, true);
+
+  // Editing a group on another device, even just its name, revokes the old preview.
+  const current = await save(version, [{ ...first, name: "首批新名" }, next, empty]);
+  await read(preview, role, 409);
+  assert.equal((await read({ ...preview, orderGroupVersion: current })).changed, true);
+  await save(current, [next]);
+  await read({ ...scope, orderGroupVersion: current + 1 }, role, 409);
+  checkIds((await read({ flat: 1 })).items, [a, b, c, d]);
+});

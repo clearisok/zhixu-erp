@@ -4,6 +4,7 @@ import { Badge } from "./boards";
 import { Facts } from "./gps-details";
 import { GpsTable } from "./gps-client";
 import { DemandConfirmation, type DemandDraft } from "./material-demand";
+import { coverage, effectiveNeed } from "../../server/cargo/follow-coverage";
 import { fmt, gapTone } from "./material-settings";
 import {
   customer,
@@ -161,6 +162,23 @@ function timeline(r: Material, opt: Options) {
       ]),
   );
 }
+function ArrivalCoverage({ r, day }: { r: Material; day: string }) {
+  const { arrived, arrivalGap, covered, expected } = coverage(r, day, "");
+  const need = effectiveNeed(r);
+  return (
+    <div className="mt-inline">
+      <span>
+        已记到厂 {fmt(arrived)} / {fmt(need)} {r.unit}
+        {arrivalGap === null
+          ? "，缺口待核"
+          : arrivalGap > 0 && "，尚差 " + fmt(arrivalGap) + " " + r.unit}
+      </span>
+      {covered && <span>登记覆盖日 {covered}</span>}
+      {expected && <span>预计覆盖日 {expected}</span>}
+    </div>
+  );
+}
+
 export function Events({
   r,
   items,
@@ -412,6 +430,7 @@ export function Events({
               ["预计到柬日期", v[20]],
             ]}
           />
+          {tab === "到厂" && <ArrivalCoverage r={r} day={day} />}
           <div className="mt-inline">
             <Option {...settings} />
             {source && (

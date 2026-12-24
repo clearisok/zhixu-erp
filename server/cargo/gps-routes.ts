@@ -1,3 +1,5 @@
+import { followPage, followQuery } from "./follow-page.js";
+import { routeOrderGroups, readPersonalGroups } from "./order-groups.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
 import {
   trackingPage,
@@ -79,9 +81,11 @@ export async function routeGps(
   );
   const material = pathname === "/api/v1/cargo/ainuoke/materials";
   const demand = pathname === "/api/v1/cargo/demand";
+  const groups = pathname === "/api/v1/cargo/order-groups";
   if (
     !material &&
     !demand &&
+    !groups &&
     pathname !== prefix &&
     !pathname.startsWith(prefix + "/")
   )
@@ -92,6 +96,7 @@ export async function routeGps(
   if (deps.identityAuthority.mode !== "session") missing();
   const actor = await deps.identityAuthority.resolve(request);
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
+  if (groups) return routeOrderGroups(request, response, deps, edition, actor, p);
   if (demand) return routeDemand(request, response, deps, edition, actor, p);
   if (request.method !== "GET")
     throw new HttpError(
@@ -103,8 +108,18 @@ export async function routeGps(
   for (const k of access) requirePermission(actor.permissions, k);
   const v4 =
     pathname === prefix + "/materials" && p.get("view") === "tracking-v4";
+  const follow = v4 && p.has("follow") ? followQuery(p) : null;
   const id = p.get("orderId");
   if (id !== null && !identityUuid.test(id)) bad();
+  const groupId = p.get("orderGroupId");
+  const version = p.get("orderGroupVersion");
+  if (groupId !== null || version !== null) {
+    if (!v4 || id !== null || !groupId || !version || !/^(0|[1-9]\d*)$/.test(version))
+      bad();
+    if (groupId !== "ungrouped" && groupId.split(",").some((k) => !identityUuid.test(k)))
+      bad();
+  }
+  let members: Set<string> | undefined;
   let view: Awaited<ReturnType<typeof readDemandView>> | undefined;
   let plans: ScheduleHint[] | null = null;
   if (v4) {
@@ -114,13 +129,12 @@ export async function routeGps(
       "view",
       "q",
       "orderId",
+      "orderGroupId",
+      "orderGroupVersion",
       "page",
-      "sort",
-      "desc",
-      "flat",
-      "trim",
-      "extra",
-      "advice",
+      ...(follow
+        ? ["follow", "batch", "filter", "group", "part", "revision", "preview"]
+        : ["sort", "desc", "flat", "trim", "extra", "advice"]),
       "review",
       "overseas",
     ]);
@@ -142,21 +156,30 @@ export async function routeGps(
     schedule = [actor, current].every((a) =>
       a.permissions.includes("schedule.view"),
     );
-    if (pathname === prefix + "/schedule") {
+    if (pathname === prefix + "/schedule" || follow?.filter === "risk") {
       requirePermission(actor.permissions, "schedule.view");
       requirePermission(current.permissions, "schedule.view");
     }
     rows = await ownedContracts(c);
+    if (groupId) {
+      const saved = await readPersonalGroups(c, current.internalUserId);
+      const selected = new Set(groupId.split(","));
+      const ungrouped = groupId === "ungrouped";
+      const groups = saved.groups.filter((g) => ungrouped || selected.has(g.id));
+      if (String(saved.version) !== version || (!ungrouped && selected.size !== groups.length))
+        throw new HttpError(409, "order_group_changed", "订单组已变更，请刷新后重新选择");
+      const union = new Set(groups.flatMap((g) => g.ids));
+      members = ungrouped
+        ? new Set(rows.map((o) => o.id).filter((k) => !union.has(k)))
+        : union;
+    }
+    const ids = rows
+      .filter((o) => (!id || o.id === id) && (!members || members.has(o.id)))
+      .map((o) => o.id);
     if (v4)
-      view = await readDemandView(
-        c,
-        rows.filter((o) => !id || o.id === id).map((o) => o.id),
-      );
-    if (v4 && p.get("advice") === "1" && schedule)
-      plans = await trackingPlans(
-        c,
-        rows.filter((o) => !id || o.id === id).map((o) => o.id),
-      );
+      view = await readDemandView(c, ids);
+    if (v4 && (follow || p.get("advice") === "1") && schedule)
+      plans = await trackingPlans(c, ids);
     await c.query("COMMIT");
   } catch (error) {
     await c.query("ROLLBACK").catch(() => undefined);
@@ -184,9 +207,25 @@ export async function routeGps(
   }
   const s = edition.gps,
     linked = matchContracts(s, rows);
-  const selected = id === null ? linked : linked.filter((o) => o.id === id);
+  // Match ownership against the complete catalog first. Filtering earlier
+  // could hide a conflicting owner and incorrectly admit a contract.
+  const selected = linked.filter((o) =>
+    (!id || o.id === id) && (!members || members.has(o.id)),
+  );
+  if (v4 && (p.get("q") || follow?.keys.size)) {
+    // The order picker uses the formal style and brand. Material rows may
+    // only carry a factory style, so the same order must remain searchable.
+    const byId = new Map(rows.map((o) => [o.id, o]));
+    for (const o of selected) {
+      const row = byId.get(o.id)!;
+      o.styleNumbers = [row.style, row.factoryStyle];
+      o.orderTerms = [...o.styleNumbers, row.brand].join(" ");
+    }
+  }
   const resource = pathname.slice(prefix.length);
-  if (v4) {
+  if (follow && view) {
+    sendJson(response, 200, followPage(s, selected, follow, plans, view));
+  } else if (v4) {
     const sort = count(p.get("sort"), -1, 20);
     if (sort !== -1 && sort !== 1 && sort < 7) bad();
     const on = (k: string) => p.get(k) === "1";

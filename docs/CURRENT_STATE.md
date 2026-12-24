@@ -1,9 +1,7 @@
-# 织序 Next · 物料需求确认 V5 · #226
+# 织序 Next · 个人订单组 · #232
 
-2026-12-24 · main **143e1c96a5da268cd12363daf880fdd8382be89e** · [用户决定、验证和回退](tasks/active/issue226-demand.md) · [V4 历史状态](tasks/completed/2026-12-24-before-226-v5/CURRENT_STATE.md)
+2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · [实施与验收](tasks/active/issue232-personal-groups.md) · [此前状态](tasks/completed/2026-12-24-before-232/CURRENT_STATE.md)
 
-分支 feat/226-effective-demand。用户批准开发和验证。Next 当前发布记录为 #227 的 bb442f27，V5 尚未合并、部署或人工验收。沿用现有艾诺科直采，不写回来源。原核对入口保留。
+[此前的 V5 发布](https://github.com/clearisok/zhixu-erp/issues/226#issuecomment-8034460791)、[物料跟进 A](https://github.com/clearisok/zhixu-erp/pull/231) 与 [#232](https://github.com/clearisok/zhixu-erp/issues/232) 分开记录。本分支在 A 上增加个人订单组。物料详情、出运建议、跟进和催料清单先取可见成员并集。选择失效时等待重新选择。分组、成员和版本保存在同一实例的 PostgreSQL，选择只记在本设备的当前账号下。
 
-[D226-V5](DECISION_LOG.md) 适用于 Next 物料追踪。在有效订单下持续保存人工选择，申购依据变更后保留原值并提示复核。两项经用户核实的历史采购量只匹配原物料。跨合同、不同完整款号不联动。无法换算的物料保留原行。
-
-下一步为 PR 评审。上线需单独授权，先备份、在隔离副本验证 0071 和运行角色，再验证旧应用的兼容回退。历史 HTTP 上游风险仍在。
+需要新增 0072 和对应最小运行权限。工程使用隔离临时数据库和合成订单。真实副本未更新，上游 HTTP 风险仍在。下一步独立评审、人工验收和另行授权发布。未合并、未部署，不含团队共享或 #230 的其余阶段。

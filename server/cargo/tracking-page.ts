@@ -30,7 +30,8 @@ export async function trackingPlans(c: PoolClient, ids: string[]) {
     )
   ).rows;
 }
-const normalize = (v: string) => v.normalize("NFKC").trim().toLowerCase();
+export const normalize = (v: string) =>
+  v.normalize("NFKC").trim().toLowerCase();
 function colorCode(s: string) {
   return /^([0-9]{3})(?!\d)/u.exec(colorKey(s))?.[1];
 }
@@ -56,7 +57,7 @@ export function applicablePlan(r: Material, plans: ScheduleHint[]) {
   );
 }
 const index = new WeakMap<Material, string>();
-function matches(r: Material, words: string[]) {
+function matches(r: Material, words: string[], orderTerms: string) {
   if (!words.length) return true;
   let hay = index.get(r);
   if (!hay) {
@@ -85,8 +86,8 @@ function matches(r: Material, words: string[]) {
     /^\d{3}$/.test(w)
       ? colorCode(r.color) === w
       : /^[0-9]{4}$/.test(w)
-        ? normalize(r.style).includes(w)
-        : hay!.includes(w),
+        ? normalize(r.style).includes(w) || orderTerms.includes(w)
+        : hay!.includes(w) || orderTerms.includes(w),
   );
 }
 export type TrackingParams = Options & {
@@ -100,7 +101,7 @@ export type TrackingParams = Options & {
   page: number;
 };
 export type TrackingResult = ReturnType<typeof trackingPage>;
-export function trackingPage(
+export function trackingCandidates(
   s: GpsSnapshot,
   linked: ReturnType<typeof matchContracts>,
   p: TrackingParams,
@@ -124,9 +125,9 @@ export function trackingPage(
     byOrder.set(plan.order, a);
   }
   const words = normalize(p.q).split(/\s+/u).filter(Boolean);
-  const flat = p.flat || p.advice;
   let pending = false;
   for (const o of linked) {
+    const orderTerms = normalize(o.orderTerms ?? "");
     const stats = (orderStats[o.id] = { fabric: 0, other: 0, source: 0 });
     for (const t of o.tracks) {
       const scope = project ? project(t, o.id) : materialsByTrack.get(t);
@@ -141,7 +142,7 @@ export function trackingPage(
         stats.source += r.d.length;
         if (fabric(r)) stats.fabric++;
         else stats.other++;
-        if (!matches(r, words)) continue;
+        if (!matches(r, words, orderTerms)) continue;
         const remaining = p.advice ? available(r, p, s.day) : 0;
         if (
           p.advice &&
@@ -154,12 +155,30 @@ export function trackingPage(
         all.push({
           r,
           order: o.id,
-          start: p.advice ? applicablePlan(r, byOrder.get(o.id) ?? []) : "",
+          start: plans ? applicablePlan(r, byOrder.get(o.id) ?? []) : "",
           sortValue: p.sort < 0 ? null : values(r, p, s.day)[p.sort],
         });
       }
     }
   }
+  return { all, orderStats, pending };
+}
+
+export function trackingPage(
+  s: GpsSnapshot,
+  linked: ReturnType<typeof matchContracts>,
+  p: TrackingParams,
+  plans: ScheduleHint[] | null,
+  project?: (track: GpsTrack, orderId: string) => Material[] | undefined,
+) {
+  const { all, orderStats, pending } = trackingCandidates(
+    s,
+    linked,
+    p,
+    p.advice ? plans : null,
+    project,
+  );
+  const flat = p.flat || p.advice;
   const cmp = new Intl.Collator("zh-CN", { numeric: true }).compare;
   const strings = (a: string, b: string) => cmp(a, b) || a.localeCompare(b);
   all.sort((a, b) => {

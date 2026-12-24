@@ -49,12 +49,21 @@ const modes: Record<string, string> = {
   Air: "空运",
   Express: "快递",
 };
+export const supplierConflict = "同一采购明细的供应商不一致";
 function eventList(r: Material, entries: Raw[], id: string, keys: string[]) {
   const seen = new Map<string, Raw>();
   for (const raw of entries) {
     const k = str(raw[id]);
     if (!k) continue;
     const old = seen.get(k);
+    // An inconsistent supplier blocks contacting either party. Keep the V5
+    // amount intact when the purchase number and quantity themselves agree.
+    if (
+      old &&
+      id === "cgmxid" &&
+      str(old.SupplierName) !== str(raw.SupplierName)
+    )
+      r.review.push(supplierConflict);
     if (old && keys.some((f) => old[f] !== raw[f])) {
       r.incomplete = true;
       r.review.push("同一单据明细的数量或单号不一致");

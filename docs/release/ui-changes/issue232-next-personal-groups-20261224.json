@@ -1,0 +1,30 @@
+{
+  "baselineSha": "24e2190c860a8686ef065b9d6a421c5fc7166a7d",
+  "level": "V2",
+  "pages": [
+    "material"
+  ],
+  "paths": [
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-follow-up.tsx",
+    "features/next-desk/order-group-bar.css",
+    "features/next-desk/order-group-bar.tsx",
+    "features/next-desk/order-group-editor.css",
+    "features/next-desk/order-group-editor.tsx",
+    "features/next-desk/order-group-matching.ts",
+    "features/next-desk/order-group-selection.ts"
+  ],
+  "visibleDifference": "物料追踪增加个人组快捷多选、未分组和组外命中，双栏抽屉支持勾选、批量粘贴、从组复制及删除确认。沿用原物料表格，出运、跟进和复制共用范围。失效选择与并发更改须重新核对。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue232-personal-groups.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue232-personal-groups.md",
+    "server/integration/next-personal-groups.integration.test.mjs",
+    "server/integration/next-group-scope.integration.test.mjs",
+    "server/integration/personal-order-groups.integration.test.mjs",
+    "tests/next-order-group-matching.test.mjs"
+  ]
+}

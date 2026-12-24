@@ -7,6 +7,7 @@ import { HttpError } from "../http/errors.js";
 import { assertMutationBoundary, readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
 import { identityUuid } from "../sales-orders/identity-model.js";
+import { digest } from "./demand-exceptions.js";
 import { ownedContracts } from "./contract-scope.js";
 import { matchContracts } from "./gps-view.js";
 import type { LocalEdition } from "./gps-routes.js";
@@ -125,7 +126,17 @@ function command(input: unknown) {
 }
 
 export async function readDemandView(c: PoolClient, ids: string[]) {
-  return demandView(await readDecisions(c, ids), await readUnits(c));
+  const decisions = await readDecisions(c, ids);
+  const units = await readUnits(c);
+  return {
+    ...demandView(decisions, units),
+    // Include undo/reconfirmation and same-value changes to unit conversions.
+    revision: () =>
+      digest([
+        decisions.map((d) => [d.orderId, d.key, d.version]),
+        units.map((u) => [ruleKey(u), u.version]),
+      ]),
+  };
 }
 
 export async function routeDemand(

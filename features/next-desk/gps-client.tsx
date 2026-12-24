@@ -72,7 +72,9 @@ export function useGpsQuery<T>(
           set({
             key,
             error:
-              e.status === 404
+              e.status === 409 && path.includes("orderGroupId=")
+                ? "订单组已变更，请刷新"
+                : e.status === 404
                 ? "未找到匹配的来源记录"
                 : e.status === 401 || e.status === 403
                   ? "登录或权限已变更"
