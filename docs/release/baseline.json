@@ -7010,6 +7010,15 @@
       "sha256": "6acb1fc207beef0021d326aa430645cb9548eb8e4cf22443c3f205d2583c432b",
       "supersedes": "next-material-recovery-decisions-20261225",
       "changeReason": "Record D238 for complete batch receipts and material coverage, retaining D236."
+    },
+    {
+      "id": "next-material-fields-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "4f6bf9b5d120c42215412451b16a7a2f46d33d34",
+      "sha256": "417477e92ed1a7459b709555eaad5e41f109ef6e6caec25d0776d59bc05e557e",
+      "supersedes": "next-batch-arrivals-20261225",
+      "changeReason": "Record D239-P for per-account, ordered field definitions and local view selection."
     }
   ],
   "pages": [
