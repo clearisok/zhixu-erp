@@ -81,6 +81,7 @@ export function materialFeed(
 ) {
   const binding = hash(["next-material.v1", install, scope]);
   const pointer = join(root, "current.json");
+  const cooldown = join(root, "next-material-retry.json");
   async function current(): Promise<Manifest> {
     const envelope = JSON.parse((await read(pointer, true)).toString("utf8"));
     const m: Manifest = envelope.manifest;
@@ -141,6 +142,35 @@ export function materialFeed(
     };
   }
   return {
+    // Separate from the last-good manifest. A restart cannot skip the wait
+    // or report an attempted capture as a successful one.
+    async defer(until: number, code: string) {
+      const pending = join(root, randomUUID() + ".pending");
+      await durable(
+        pending,
+        Buffer.from(JSON.stringify({ binding, until, code })),
+        0o600,
+      );
+      await rename(pending, cooldown);
+      await syncDir(root);
+    },
+    async deferredUntil(): Promise<number> {
+      try {
+        const value = JSON.parse(
+          (await read(cooldown, false)).toString("utf8"),
+        );
+        if (
+          value.binding !== binding ||
+          !Number.isSafeInteger(value.until) ||
+          value.until <= 0
+        )
+          throw Error("invalid_material_cooldown");
+        return value.until;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") return 0;
+        throw e;
+      }
+    },
     directory: channel<import("./direct-sync.js").Directory>("directory"),
     // Keep the v2 pointer intact for rollback. A v2 payload has no customs master.
     freight: channel<import("./direct-sync.js").Freight>("declared-freight"),

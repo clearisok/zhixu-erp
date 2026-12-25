@@ -1,5 +1,9 @@
 # 决策日志
 
+### D236 · Next 工厂款号随可信目录更新
+
+2026-12-25 · Active · [批准 v3](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8053816008)。仅对 Next 物料进程和直采应用，前向替代 D180、D194 相关的工厂款号漂移即停规则。来源 ID 和销售合同号仍须双键一致。工厂款号是可变业务属性。同一批读数变化时拒绝该批，已核实的正常业务变化或短时请求故障按原两次重试后至少等一周期。其他来源保护、历史暂停和非 Next 路径不变。现行业务读取采用已接收目录，不回填历史。代码见 [重读](../server/ainuoke-source/material-recapture.ts)、[进程](../server/local-edition/material-worker.ts)和[当前查询](../server/sales-orders/effective-order-sql.ts)。
+
 ### D232-P Next 物料追踪的个人订单组
 
 2026-12-24 · Active · [用户批准 v1-P 与验证范围](tasks/active/issue232-personal-groups.md)。同一账号在同一实例内共享个人定义，当前选中组保留在本机。只影响物料详情、出运建议、跟进和催料清单。保持 D230-A 和 D226-V5 的计算、复制和权限。

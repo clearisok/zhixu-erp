@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { supportsEffectiveAttribution, requireEffectiveOrderForWrite, lockEffectiveAttribution } from "./effective-attribution.js";
-import { effectiveOrderJoins, sourceOwnerSql } from "./effective-order-sql.js";
+import { currentFactoryStyleSql, effectiveOrderJoins, sourceOwnerSql } from "./effective-order-sql.js";
 import { projectColorSizeEvidence, projectColorSourceEvidence } from "./source-evidence.js";
 import type {
   AinuokeColorMirrorInput,
@@ -191,7 +191,7 @@ function readModelSelect(includeIdentity:boolean,attributed:boolean,colors=false
  ${attributed?'attribution.effective_order_id':'so.id'}::text AS effective_order_id,
  ${attributed?'attribution.attribution_change_id::text':'NULL::text'} AS attribution_change_id,
  ${attributed?'attribution.attribution_version':'0'} AS attribution_version,${owner}::text AS source_owner_order_id,
- sl.sales_contract_no,sl.inside_order_no,mirror.lifecycle_status_raw,
+ sl.sales_contract_no,${includeIdentity ? currentFactoryStyleSql("order") : "sl.inside_order_no"} AS inside_order_no,mirror.lifecycle_status_raw,
  ${sourceLifecycle?`(SELECT jsonb_agg(jsonb_build_object('state',e.source_lifecycle_state,'deletedAt',e.source_deleted_at,'version',e.lifecycle_version))
    FROM ainuoke_catalog_entries e JOIN ainuoke_source_profiles p ON p.source_key=e.source_key AND p.enabled=true
    WHERE e.sales_contract_no=sl.sales_contract_no AND e.source_id=sl.external_id AND (${trusted})
@@ -473,7 +473,7 @@ export async function listSalesOrders(
   };
   if (options.search) {
     const search = addValue(`%${options.search}%`);
-    where.push(`concat_ws(' ', so.order_no, sl.sales_contract_no, sl.inside_order_no,
+    where.push(`concat_ws(' ', so.order_no, sl.sales_contract_no, ${currentFactoryStyleSql("order")},
       mirror.style_no, mirror.company_name_snapshot, mirror.customer_name_snapshot,
       mirror.brand_name_snapshot, processing_batch.customer_name, processing_batch.business_style_no, processing_batch.customer_reference) ILIKE ${search}`);
   }

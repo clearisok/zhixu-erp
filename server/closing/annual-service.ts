@@ -1,3 +1,4 @@
+import {currentFactoryStyleSql} from "../sales-orders/effective-order-sql.js";
 import type {Pool,PoolClient} from 'pg';
 import type {TrustedIdentity} from '../auth/session.js';
 import {readCurrentActor} from '../auth/current-actor.js';
@@ -41,7 +42,7 @@ function orderLabel(order:PlanOrderSummary,status:Item['order']['productionStatu
 }
 async function candidateIds(client:PoolClient,query:ClosingYearQuery){
  const args:unknown[]=[query.year],tokens=query.search.toLowerCase().split(' ').filter(Boolean),filters=tokens.map(token=>{args.push(token);
-  return `strpos(lower(concat_ws(' ',o.order_no,m.style_no,m.inside_order_no,m.customer_name_snapshot,m.brand_name_snapshot,m.sales_contract_no,b.business_style_no,b.customer_name,b.customer_reference)),$${args.length})>0`;});
+  return `strpos(lower(concat_ws(' ',o.order_no,m.style_no,${currentFactoryStyleSql("mirror")},m.customer_name_snapshot,m.brand_name_snapshot,m.sales_contract_no,b.business_style_no,b.customer_name,b.customer_reference)),$${args.length})>0`;});
  const rows=(await client.query<{id:string}>(`WITH candidates AS (
   SELECT p.sales_order_id FROM server_closing_month_plans p JOIN server_closing_month_plan_heads h ON h.sales_order_id=p.sales_order_id
    JOIN server_closing_month_plan_versions v ON v.id=h.current_version_id

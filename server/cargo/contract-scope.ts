@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import type { TrialContract } from "../ainuoke-source/material-trial.js";
 import type { ContractLink } from "./gps-view.js";
 import {
+  currentFactoryStyleSql,
   effectiveOrderJoins,
   sourceOwnerSql,
 } from "../sales-orders/effective-order-sql.js";
@@ -17,7 +18,7 @@ export type OwnedContract = ContractLink & {
 export async function ownedContracts(c: PoolClient) {
   return (
     await c.query<OwnedContract>(`SELECT so.id::text id,l.sales_contract_no contract,l.external_id "sourceId",m.contract_delivery_date::text due,
-      COALESCE(m.style_no,'') style, COALESCE(l.inside_order_no,'') "factoryStyle",
+      COALESCE(m.style_no,'') style, COALESCE(${currentFactoryStyleSql("cargo")},'') "factoryStyle",
       COALESCE(m.brand_name_snapshot,'') brand, m.quantity::float8 quantity,
       CASE so.lifecycle_state
         WHEN 'draft' THEN '草稿' WHEN 'confirmed' THEN '已确认' WHEN 'active' THEN '执行中'

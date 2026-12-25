@@ -14,10 +14,7 @@ import {
   runMaterialSync,
 } from "../ainuoke-source/material-trial.js";
 import { createSessionCollector } from "../ainuoke-source/session-collector.js";
-import {
-  CatalogDiagnosticValidationError,
-  retryableCapture,
-} from "../ainuoke-source/sync-diagnostics.js";
+import { materialRetry } from "../ainuoke-source/material-recapture.js";
 import { DEFAULT_SYNC_POLICY } from "../ainuoke-source/sync-schedule.js";
 import { materialFeed, privateInput } from "./material-feed.js";
 import { assertJuntoBuild, juntoHost } from "./junto.js";
@@ -31,6 +28,18 @@ const safe = (e: unknown) =>
     ? e.code
     : "worker_stopped";
 const abort = new AbortController();
+async function checkPause() {
+  if (
+    await lstat(marker).then(
+      () => true,
+      (e) => {
+        if (e.code === "ENOENT") return false;
+        throw e;
+      },
+    )
+  )
+    throw Error("paused");
+}
 async function main() {
   process.umask(0o077);
   const once = process.argv[2] === "--once";
@@ -54,16 +63,7 @@ async function main() {
     dir.mode & 0o027
   )
     throw Error("invalid_output");
-  if (
-    await lstat(marker).then(
-      () => true,
-      (e) => {
-        if (e.code === "ENOENT") return false;
-        throw e;
-      },
-    )
-  )
-    throw Error("paused");
+  await checkPause();
   const target = JSON.parse(await privateInput("/private/install.json"));
   if (
     target.target !== juntoHost ||
@@ -97,14 +97,21 @@ async function main() {
   try {
     let last = await feed.previous();
     while (!abort.signal.aborted) {
-      if (last) {
-        const delay = Date.parse(last.checkedAt) + interval - Date.now();
+      {
+        const delay =
+          Math.max(
+            last ? Date.parse(last.checkedAt) + interval : 0,
+            await feed.deferredUntil(),
+          ) - Date.now();
         if (delay > 0) {
           if (once) return;
           await sleep(delay, undefined, { signal: abort.signal });
         }
       }
+      let allowDeferral = true;
       for (let attempt = 0; ; attempt++) {
+        await checkPause();
+        if (!owner.available()) owner = createSessionCollector();
         try {
           const direct =
             process.env.WEAVEOPS_NEXT_DIRECT === "1"
@@ -119,6 +126,7 @@ async function main() {
             direct,
           );
           if (abort.signal.aborted) return;
+          await checkPause();
           await feed.publish(state);
           last = state;
           const active = state.active.map((t) => state.results.get(t.sourceId));
@@ -140,23 +148,28 @@ async function main() {
           break;
         } catch (e) {
           if (abort.signal.aborted) return;
-          if (
-            attempt >= 2 ||
-            !(e instanceof SourceError) ||
-            e.failure?.scope === "SOURCE" ||
-            !retryableCapture(
-              e.code,
-              e instanceof CatalogDiagnosticValidationError
-                ? e.diagnostics
-                : null,
-            )
-          )
-            throw e;
+          const decision = materialRetry(
+            e,
+            attempt,
+            owner.available(),
+            allowDeferral,
+          );
+          if (!decision) throw e;
+          allowDeferral = decision.canDefer;
+          const { delay } = decision;
+          if (delay === null) {
+            const until = Date.now() + interval;
+            await feed.defer(until, safe(e));
+            console.warn(
+              "material deferred",
+              safe(e),
+              new Date(until).toISOString(),
+            );
+            if (once) process.exitCode = 1;
+            break;
+          }
           console.warn("material retry", safe(e));
-          await sleep(attempt === 0 ? 60000 : 300000, undefined, {
-            signal: abort.signal,
-          });
-          if (!owner.available()) owner = createSessionCollector();
+          await sleep(delay, undefined, { signal: abort.signal });
         }
       }
       if (once) return;
