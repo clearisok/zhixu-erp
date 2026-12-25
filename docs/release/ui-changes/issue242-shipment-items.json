@@ -4,13 +4,15 @@
   "paths": [
     "app/next-desk.css",
     "features/next-desk/batch-arrival.tsx",
+    "features/next-desk/gps.tsx",
     "features/next-desk/shipment-items.tsx"
   ],
   "pages": ["material", "order-list", "order-detail"],
-  "visibleDifference": "艾诺科确认到厂弹窗收起合同号，逐行展示款号、品名、颜色、本批数量及单位，整批明细未核对时不可提交。",
+  "visibleDifference": "艾诺科批次增加关联物料摘要和按当前范围查看的只读表。确认到厂弹窗收起合同号，逐行展示款号、品名、颜色、本批数量及单位，整批明细未核对时不可提交。",
   "approval": {"status": "user-approved", "reference": "docs/tasks/active/issue242-shipment-items.md"},
   "evidence": [
     "docs/tasks/active/issue242-shipment-items.md",
-    "server/integration/direct-freight-ui.integration.test.mjs"
+    "server/integration/direct-freight-ui.integration.test.mjs",
+    "server/integration/direct-freight.test.mjs"
   ]
 }

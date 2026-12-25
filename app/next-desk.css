@@ -5143,3 +5143,17 @@ fieldset:disabled .ws-picker aside > .qc-button {
   .wg-shipment-modal th:last-child { width: 27%; }
   .wg-shipment-modal .wg-scroll { max-height: min(310px, 44dvh); }
 }
+.wn .wg-scroll .wg-shipment-preview {
+  max-width: min(100%, 15em);
+}
+.wg-shipment-preview > span:first-child {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.wg-shipment-preview > span + span {
+  flex: none;
+  white-space: nowrap;
+}

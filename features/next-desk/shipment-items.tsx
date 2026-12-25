@@ -1,11 +1,22 @@
 "use client";
 
-import type { GpsShipment, GpsShipmentSummary } from "../../server/cargo/gps-view";
+import { Modal } from "@/components/foundation/modal";
+import type {
+  GpsShipment,
+  GpsShipmentSummary,
+} from "../../server/cargo/gps-view";
 import { GpsPending, GpsTable, useGpsQuery } from "./gps-client";
-import { amount } from "./gps-model";
+import { Facts } from "./gps-details";
+import { amount, shipmentTitle } from "./gps-model";
 
-export function useShipmentItems(batch: GpsShipmentSummary, capturedAt?: string) {
-  const request = useGpsQuery<GpsShipment>("/shipment?group=" + batch.id);
+export function useShipmentItems(
+  batch: GpsShipmentSummary,
+  capturedAt?: string,
+  orderId?: string,
+) {
+  const params = new URLSearchParams({ group: batch.id });
+  if (orderId) params.set("orderId", orderId);
+  const request = useGpsQuery<GpsShipment>("/shipment?" + params);
   const detail = request.data;
   if (!detail) return { ...request, lines: undefined, changed: false };
 
@@ -23,6 +34,37 @@ export function useShipmentItems(batch: GpsShipmentSummary, capturedAt?: string)
     lines: matches ? detail.lines : undefined,
     changed: !matches,
   };
+}
+
+export function ShipmentItemsDialog({
+  batch,
+  capturedAt,
+  orderId,
+  close,
+}: {
+  batch: GpsShipmentSummary;
+  capturedAt: string;
+  orderId?: string;
+  close: () => void;
+}) {
+  const items = useShipmentItems(batch, capturedAt, orderId);
+  return (
+    <Modal open title="关联物料" className="wg-shipment-modal" onClose={close}>
+      <Facts
+        rows={[
+          [batch.expressByDay ? "快递批次" : "发票号", shipmentTitle(batch)],
+          [
+            "查看范围",
+            orderId
+              ? items.lines?.[0]?.contract
+              : batch.orderIds.length + " 份合同",
+          ],
+          ["分配行数", batch.lines],
+        ]}
+      />
+      <ShipmentItems items={items} />
+    </Modal>
+  );
 }
 
 export function ShipmentItems({

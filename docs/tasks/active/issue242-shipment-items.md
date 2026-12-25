@@ -12,3 +12,32 @@
 [弹窗](../../../features/next-desk/batch-arrival.tsx) 使用[明细表](../../../features/next-desk/shipment-items.tsx)和现有 GPS 批次明细接口。确认不传 orderId，防止单合同视角遗漏整票。读取期间、失败、快照时间不符、合同集合或行数不一致、签名变化均不能提交。重试会重新读取。原 POST 仅提交批次、签名和日期，服务器继续按 D238 复核。
 
 [真实 Chrome 回归](../../../server/integration/direct-freight-ui.integration.test.mjs) 用隔离 PostgreSQL 16 和合成数据，在 1440 及 390 像素验证 2 份合同 371 行，数量与单位逐行保留，合同展开、滚动固定表头、取消均正常。从单合同进入，模拟读取失败和重试返回旧快照，提交仍禁用。重新打开后验证日期限制和整批写入。运行方式沿用 [#237](issue237-next-ledger-focus.md)。实际业务验收待用户决定，回退只需还原应用，已登记事实不动。
+
+## 关联物料
+
+以 #242 完成的 dfeb74bf1c6edbee62870b8507190d72f4d5f072 为本阶段起点，工作区干净。与 main 的增量限于同一份评审的 #242 弹窗、测试和文档。沿用相同的 [V2 影响记录](../../release/ui-changes/issue242-shipment-items.json)。
+
+[出运汇总](../../../server/cargo/gps-view.ts) 从当前可见分配提取品名，去除首尾空白，按非空品名去重并排序，仅附前两个品名和不同品名数。列表没有为每批额外请求明细。所有品名缺失时显示「品名待核」。[出运列表](../../../features/next-desk/gps.tsx) 点品名后才请求逐行明细；单合同带上 orderId。沿用原订单和进度读取权限，未改写入范围、导出或手工台账。
+
+1. 在全局清单对照品名重复、缺失、长品名和多种物料。摘要最多两行，点开列出本批全部分配，不做数量汇总。关闭后可继续打开原发票详情。
+2. 在合同页及单合同出运筛选下，只显示当前合同的品名与分配行。对照 #242 确认仍显示全部相关合同。实际登记仅在隔离库演练。
+3. 在只读账号下可打开物料表，无日期输入和提交动作。用原有批次、快递和未归批记录验证。回退需一起还原前端与摘要投影，无数据库变更。
+
+[汇总测试](../../../server/integration/direct-freight.test.mjs)和上述 Chrome 回归验证全局 371 行、单合同 186 行、只读查看、列表零明细请求、点击一次只取一次明细。读取失败或快照变化时，关闭并刷新后再核对。
+
+## 评审验证
+
+2026-12-25 上海时间，macOS、Node 24.24.0，独立 PostgreSQL 16、真实 Chrome 和合成订单。分支第二阶段的应用代码通过类型检查、ESLint、默认构建、Next 前端构建及服务端编译。常规 1,108 项、基线自测 192 项、隔离联合 67 项通过，套件有重叠。发布检查以本页开头的 main 为基线，精确覆盖 4 个界面文件。截图来自真实应用的隔离测试，作为本次评审材料单独提供，不替换已冻结的视觉证据。
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+sh ops/junto-next/build.sh
+npm run check:release-baseline -- --base-sha 03c8d6c7837263493ac75c5a12eb166724d8cc61
+npm run test:release-baseline
+WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=1 server/integration/{next-follow-up.integration.test.mjs,direct-freight-ui.integration.test.mjs,migration-activation.integration.test.ts,ainuoke-storage-v2.integration.test.ts,direct-freight.test.mjs,next-direct.integration.test.ts,next-tracking.integration.test.mjs,follow-up.test.mjs,follow-page.test.mjs,personal-order-groups.integration.test.mjs,material-field-groups.integration.test.mjs,next-field-groups.integration.test.mjs,next-personal-groups.integration.test.mjs,next-group-scope.integration.test.mjs,next-factory-style-ui.integration.test.mjs,gps-ui.integration.test.mjs,next-ledger-loading-ui.integration.test.mjs,next-source-boundaries-ui.integration.test.mjs}
+```
+
+使用 [#237 运行环境](issue237-next-ledger-focus.md) 的 PostgreSQL、客户端和 Chrome 路径。Next 构建在干净提交上运行，开发时使用相同构建变量。实际业务页为 Junto Next 的 /transit，本次评审候选未上线。

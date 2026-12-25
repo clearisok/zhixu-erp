@@ -1,4 +1,4 @@
-2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [Next #242 确认到厂逐行核对](tasks/active/issue242-shipment-items.md) · [页面](features/NEXT_DESK.md)
+2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [Next #242 逐行确认到厂和 #243 关联物料](tasks/active/issue242-shipment-items.md) · [页面](features/NEXT_DESK.md)
 
 2026-12-25 · main **5fddc5b44d9dc492daf1885da13fc5c83b236930** · [#239 个人字段组](tasks/active/issue239-material-fields.md) · [#238 整批到厂](tasks/active/issue238-batch-arrivals.md) · [Next #237 切窗稳定性](tasks/active/issue237-next-ledger-focus.md) · [页面](features/NEXT_DESK.md)
 
