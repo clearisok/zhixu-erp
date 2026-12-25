@@ -1,7 +1,8 @@
+import { routeChanges } from "./change-routes.js";
 import { routeFieldGroups } from "./field-groups.js";
 import { applyArrivals, readArrivals, routeArrival } from "./batch-arrivals.js";
 import { followPage, followQuery } from "./follow-page.js";
-import { routeOrderGroups, readPersonalGroups } from "./order-groups.js";
+import { routeOrderGroups, selectedMembers } from "./order-groups.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
 import {
   trackingPage,
@@ -83,12 +84,14 @@ export async function routeGps(
     "http://localhost",
   );
   const material = pathname === "/api/v1/cargo/ainuoke/materials";
+  const changes = /^\/api\/v1\/cargo\/(material-notes|material-changes(?:\/(?:read|[a-f0-9]{64}))?)$/.exec(pathname)?.[1];
   const demand = pathname === "/api/v1/cargo/demand";
   const arrival = pathname === "/api/v1/cargo/arrivals";
   const fields = pathname === "/api/v1/cargo/field-groups";
   const groups = pathname === "/api/v1/cargo/order-groups";
   if (
     !material &&
+    !changes &&
     !demand &&
     !arrival &&
     !fields &&
@@ -103,6 +106,7 @@ export async function routeGps(
   if (deps.identityAuthority.mode !== "session") missing();
   const actor = await deps.identityAuthority.resolve(request);
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
+  if (changes) return routeChanges(request, response, deps, edition, actor, p, changes);
   if (arrival) return routeArrival(request, response, deps, edition, actor, p);
   if (fields) return routeFieldGroups(request, response, deps, edition, actor, p);
   if (groups) return routeOrderGroups(request, response, deps, edition, actor, p);
@@ -157,6 +161,7 @@ export async function routeGps(
   }
   const c = await deps.pool.connect();
   let receipts: Awaited<ReturnType<typeof readArrivals>> = [];
+  let history = false;
   let editor: string | undefined;
   let rows: OwnedContract[],
     schedule = false;
@@ -164,6 +169,7 @@ export async function routeGps(
     await c.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const current = await readCurrentActor(c, actor);
     for (const k of access) requirePermission(current.permissions, k);
+    history = !!edition.changes && [actor, current].every(a => a.permissions.includes("style_progress.view_history"));
     schedule = [actor, current].every((a) =>
       a.permissions.includes("schedule.view"),
     );
@@ -177,18 +183,7 @@ export async function routeGps(
       if (pathname === prefix && [actor, current].every(a => a.permissions.includes("style_progress.edit")))
         editor = current.userId;
     }
-    if (groupId) {
-      const saved = await readPersonalGroups(c, current.internalUserId);
-      const selected = new Set(groupId.split(","));
-      const ungrouped = groupId === "ungrouped";
-      const groups = saved.groups.filter((g) => ungrouped || selected.has(g.id));
-      if (String(saved.version) !== version || (!ungrouped && selected.size !== groups.length))
-        throw new HttpError(409, "order_group_changed", "订单组已变更，请刷新后重新选择");
-      const union = new Set(groups.flatMap((g) => g.ids));
-      members = ungrouped
-        ? new Set(rows.map((o) => o.id).filter((k) => !union.has(k)))
-        : union;
-    }
+    if (groupId) members = await selectedMembers(c, current.internalUserId, groupId, version!, rows);
     const ids = rows
       .filter((o) => (!id || o.id === id) && (!members || members.has(o.id)))
       .map((o) => o.id);
@@ -241,7 +236,7 @@ export async function routeGps(
   }
   const resource = pathname.slice(prefix.length);
   if (follow && view) {
-    sendJson(response, 200, followPage(s, selected, follow, plans, view));
+    sendJson(response, 200, { ...followPage(s, selected, follow, plans, view), ...(history ? { history } : {}) });
   } else if (v4) {
     const sort = count(p.get("sort"), -1, 20);
     if (sort !== -1 && sort !== 1 && sort < 7) bad();

@@ -49,3 +49,48 @@ export type ChangeHealth = {
   gapTo: string | null;
   interrupted: boolean;
 };
+export type ChangeStep = {
+  id: string;
+  at: string;
+  old: number | null;
+  after: number | null;
+  flag: Evidence["flag"];
+  doc: string;
+  unit: string;
+  previousUnit: string;
+};
+export type ChangeGroup = {
+  id: string;
+  day: string;
+  field: Field;
+  order: string;
+  contract: string;
+  name: string;
+  color: string;
+  style: string;
+  supplier: string;
+  unit: string;
+  steps: ChangeStep[];
+  unread: string[];
+  net: number | null;
+  alert: boolean;
+};
+export type ChangePage = {
+  ownerId: string;
+  health: ChangeHealth;
+  groups: ChangeGroup[];
+  total: number;
+  size: number;
+  page: number;
+  suppliers: string[];
+  unread: number;
+  ids: string[];
+  token: string;
+  version: string;
+};
+export type MaterialNotes = {
+  ownerId: string;
+  anchor: string;
+  canWrite: boolean;
+  notes: { id: string; body: string; by: string; at: string }[];
+};
