@@ -6,7 +6,12 @@
 
 2026-12-25 · [接入范围](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056898384)。Next 登录后从出运批次与关账中心之间的「成本核算」进入 `/costing`。业务款与工厂款均按整款读取，要求 `costing.calculate`、`order.view` 和 `commercial.labor.view`。报价和关账权限不授予整款成本。旧账号不自动增权。仅在回环的会话服务中配置绝对路径 `WEAVEOPS_COST_HOME`，使用属主私有目录下固定的 reader。默认不启用采集，托管服务不接入本机连接。
 
-[织序接口](../../server/cost/routes.ts)统一使用同源 `/api/v1/costing`。每个安装使用独立私有目录，按账号在 zhixu 子目录隔离核算历史。同步只接受款号和可选汇率，完成前复核会话与权限。历史、进度、报价以外的核算明细、汇率版本及 Excel 均限当前账号。旧工具的 SQLite 文件保持独立。没有自动同步、共享历史或回写业务库。
+[织序接口](../../server/cost/routes.ts)统一使用同源 `/api/v1/costing`。每个安装使用独立私有目录，按账号在 zhixu 子目录隔离核算历史。同步只接受款号和可选汇率，完成前复核会话与权限。历史、进度、核算明细、汇率版本及 Excel 均限当前账号。旧工具的 SQLite 文件保持独立。没有自动同步、共享历史或回写业务库。
+
+本机验收通过 [打开织序验收版.command](../../tools/cost/打开织序验收版.command) 启动，或直接打开 <http://127.0.0.1:3217/costing>。登录后输入款号、汇率，点击「同步核算」。左栏为实际模块，⌘ K 沿用织序全局搜索。点击业务款收展工厂明细，输入工厂款会定位到相应明细。账号切换或失权后须重新核实登录。可从历史打开旧记录，汇率试算需保存才能按新值导出。
+
+- 启动器适用于已准备的 Mac 验收环境。复用邻近本机版的 Node 和 PostgreSQL 可执行文件，只打开核算专属的 next 子目录和端口。缺少构建或验收库时退出。验收登录信息与连接留在本机，不写入仓库。独立预览继续使用原入口。
+- 复测先执行 `scripts/next-local/build.sh` 完成 Next 构建。指定本机 CHROME_PATH 后执行 `node --import tsx --test server/integration/costing.integration.test.mjs server/integration/costing-ui.integration.test.mjs server/integration/cost-tool-ui.integration.test.mjs`。自动化使用合成数据，真实来源须在本机手动同步。
 
 ## 独立工具的织序页面预览
 

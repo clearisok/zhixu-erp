@@ -16,11 +16,11 @@ export function nextDeskEnabled(){
   return typeof __ZHIXU_BUILD_INFO__ !== "undefined" && __ZHIXU_BUILD_INFO__.nextDesk === true;
 }
 export function isServerQuoteRoute(path: string): boolean {
-  return ["/", "/quote-center", "/quote-center/new", "/quote-center/detail", "/basic-settings/brands", "/basic-settings/customer-salespeople", "/basic-settings/fabrics", "/basic-settings/trims", "/system-settings/quote-settings", "/system-settings/operation-logs", "/system-settings/ainuoke-sync-records", "/system-settings/ainuoke-account", "/basic-settings/user-permissions", "/order-center", "/order-center/server-detail", "/order-center/style-progress/detail", "/system-settings/progress-settings", "/system-settings/roles", "/system-settings/users", "/basic-settings/production-groups", "/basic-settings/outsource-factories", "/system-settings/production-infrastructure", "/production-scheduling", "/closing-center", "/closing-center/detail", "/workbench", "/styles", "/materials", "/transit"].includes(path);
+  return ["/", "/quote-center", "/quote-center/new", "/quote-center/detail", "/basic-settings/brands", "/basic-settings/customer-salespeople", "/basic-settings/fabrics", "/basic-settings/trims", "/system-settings/quote-settings", "/system-settings/operation-logs", "/system-settings/ainuoke-sync-records", "/system-settings/ainuoke-account", "/basic-settings/user-permissions", "/order-center", "/order-center/server-detail", "/order-center/style-progress/detail", "/system-settings/progress-settings", "/system-settings/roles", "/system-settings/users", "/basic-settings/production-groups", "/basic-settings/outsource-factories", "/system-settings/production-infrastructure", "/production-scheduling", "/closing-center", "/closing-center/detail", "/workbench", "/styles", "/materials", "/transit", "/costing"].includes(path);
 }
 
 export function isEnabledServerRoute(path:string):boolean {
   if (path === "/system-settings/ainuoke-account" && (!nextDeskEnabled() || __ZHIXU_BUILD_INFO__.buildId !== "weaveops-next-junto-v5")) return false;
-  if (["/workbench","/styles","/materials","/transit"].includes(path) && !nextDeskEnabled()) return false;
+  if (["/workbench","/styles","/materials","/transit","/costing"].includes(path) && !nextDeskEnabled()) return false;
   return isServerQuoteRoute(path) && (!(isOrderReadRoute(path) || path === "/production-scheduling" || path.startsWith("/closing-center")) || orderReadEnabled());
 }

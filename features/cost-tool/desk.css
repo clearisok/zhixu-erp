@@ -1,7 +1,12 @@
-.cost-next .ops-workspace {
+.cost-next .ops-workspace,
+.ops-workspace:has(> .cost-next) {
   display: flex;
   flex-direction: column;
 }
+.ops-workspace > .cost-next {
+  display: contents;
+}
+.ops-workspace:has(> .cost-next) > .ops-topbar,
 .cost-next .ops-topbar {
   flex: none;
 }
@@ -155,11 +160,11 @@
   .cost-next .cost-ledger {
     --cost-gap: 12px;
   }
-  .cost-next .ops-page-actions .wn-btn {
+  :is(.cost-next .ops-page-actions, .cost-actions) .wn-btn {
     width: 40px;
     padding: 0;
   }
-  .cost-next .ops-page-actions .wn-btn span {
+  :is(.cost-next .ops-page-actions, .cost-actions) .wn-btn span {
     display: none;
   }
   .cost-next .cost-tools form {

@@ -7058,6 +7058,15 @@
       "sha256": "44f30b9bcbd4012282312a9436fa94078cab84bb53987ff83196743df0b2ac20",
       "mergeOf": ["next-material-fields-20261225", "cost-v1-next-decisions-merge-20261223"],
       "changeReason": "Keep both decision histories for the local Next presentation of #217. Only local presentation changes, with the same ledger and costing rules."
+    },
+    {
+      "id": "cost-next-integration-decisions-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ae5b7338a2dd78a1c9f0442d9c2c4753f6006d21",
+      "sha256": "974561bfaa386c5fc341e8aee2a228b1d465ff2c9063a232a77020e4cc8f4681",
+      "supersedes": "cost-v1-next-page-decisions-20261225",
+      "changeReason": "Authorize #217 in the Next shell with a session-bound ledger and new local read-only acceptance. Keep standalone history and previous release evidence."
     }
   ],
   "pages": [
@@ -7466,7 +7475,8 @@
     "/workbench",
     "/styles",
     "/materials",
-    "/transit"
+    "/transit",
+    "/costing"
   ],
   "capabilities": [
     {

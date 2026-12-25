@@ -106,12 +106,16 @@ const storage = {
         "Content-Type": "text/plain",
         "Cache-Control": "no-store",
       });
-      return res.end("weaveops-next-local");
+      return res.end(trial ? "weaveops-next-cost" : "weaveops-next-local");
     }
     app(req, res);
   });
   server.listen(port, "127.0.0.1", () =>
-    console.log("Weaveops 本地演示已就绪 " + base + "/workbench"),
+    console.log(
+      trial
+        ? "织序本机验收已就绪 " + base + "/costing"
+        : "Weaveops 本地演示已就绪 " + base + "/workbench",
+    ),
   );
   for (const s of ["SIGTERM", "SIGINT", "SIGHUP"])
     process.once(s, () => {

@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { CostFrameProps } from "./main";
+import { useEffect, useState } from "react";
 import {
   Boxes,
   Calculator,
@@ -46,16 +47,9 @@ function focusQuery() {
 export function CostDesk({
   actions,
   children,
-  unit,
-  changeUnit,
+  views,
   blocked,
-}: {
-  actions: ReactNode;
-  children: ReactNode;
-  unit?: boolean;
-  changeUnit: (v: boolean) => void;
-  blocked: boolean;
-}) {
+}: CostFrameProps) {
   const mode = useResponsiveMode();
   const touch = mode === "mobile" || mode === "tablet";
   const [collapsed, setCollapsed] = useState(false);
@@ -190,18 +184,7 @@ export function CostDesk({
               </strong>
             </div>
           </div>
-          {unit !== undefined && (
-            <div className="ops-page-views">
-              <div className="wn-tabs" role="group" aria-label="金额口径">
-                <button aria-pressed={unit} onClick={() => changeUnit(true)}>
-                  单件成本
-                </button>
-                <button aria-pressed={!unit} onClick={() => changeUnit(false)}>
-                  总金额
-                </button>
-              </div>
-            </div>
-          )}
+          {views && <div className="ops-page-views">{views}</div>}
           <div className="topbar-actions">
             <div className="ops-page-actions">
               <div className="wn-tools">{actions}</div>

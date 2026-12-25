@@ -1,8 +1,13 @@
-import { CostDesk } from "./desk";
+"use client";
 import { DualCompare } from "./dual";
 import { validRate } from "../../server/cost/summary";
-import { createRoot } from "react-dom/client";
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -30,14 +35,6 @@ import {
   type Panel,
   type MakeDecision,
 } from "./details";
-import "../../app/globals.css";
-import "../../app/quote-center/quote-center.css";
-import "../../app/foundation.css";
-import "../../app/next-desk.css";
-import "./cost.css";
-import "./desk.css";
-
-const desk = window.location.pathname === "/zhixu";
 
 type Progress = { done: number; total: number };
 type ResponseData = {
@@ -45,15 +42,41 @@ type ResponseData = {
   report?: Report;
   progress: Progress | null;
 };
-const headers = { "x-weaveops-cost": "1", "content-type": "application/json" };
-async function request(path: string, input?: unknown): Promise<ResponseData> {
-  const response = await fetch(path, {
-    headers,
-    ...(input ? { method: "POST", body: JSON.stringify(input) } : {}),
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
-  return data;
+export type CostFrameProps = {
+  actions: ReactNode;
+  children: ReactNode;
+  views: ReactNode;
+  blocked: boolean;
+};
+
+function createClient(userId?: string, denied?: (reason: string) => void) {
+  async function send(path: string, input?: unknown) {
+    const response = await fetch((userId ? "/api/v1/costing" : "") + path, {
+      headers: {
+        "content-type": "application/json",
+        ...(userId
+          ? { "x-zhixu-request": "1", "x-costing-user": userId }
+          : { "x-weaveops-cost": "1" }),
+      },
+      ...(input ? { method: "POST", body: JSON.stringify(input) } : {}),
+    });
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403)
+        denied?.("登录或核算权限已变更，请刷新页面");
+      const data = await response.json().catch(() => null);
+      if (data?.error?.code === "costing_unavailable")
+        denied?.(data.error.message);
+      throw new Error(
+        data?.error?.message ||
+          (typeof data?.error === "string" ? data.error : "核算服务暂不可用"),
+      );
+    }
+    return response;
+  }
+  async function request(path: string, input?: unknown): Promise<ResponseData> {
+    return (await send(path, input)).json();
+  }
+  return { request, send };
 }
 function message(error: unknown) {
   return error instanceof Error && !(error instanceof TypeError)
@@ -217,7 +240,20 @@ function Compare({
   );
 }
 
-function App() {
+export function CostWorkspace({
+  Frame,
+  userId,
+  denied,
+}: {
+  Frame?: ComponentType<CostFrameProps>;
+  userId?: string;
+  denied?: (reason: string) => void;
+}) {
+  const desk = !!Frame;
+  const { request, send } = useMemo(
+    () => createClient(userId, denied),
+    [userId, denied],
+  );
   const [unit, setUnit] = useState(true);
   const [rate, setRate] = useState("");
   const [style, setStyle] = useState("");
@@ -287,7 +323,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [request]);
   const syncing = progress !== null;
   useEffect(() => {
     if (!syncing) return;
@@ -317,7 +353,7 @@ function App() {
       active = false;
       clearInterval(id);
     };
-  }, [syncing, busy, report?.id]);
+  }, [syncing, busy, report?.id, request]);
   async function run(work: () => Promise<void>) {
     if (busy || syncing) return;
     setBusy(true);
@@ -347,8 +383,7 @@ function App() {
   const download = () =>
     void run(async () => {
       if (!report) return;
-      const response = await fetch("/export/" + report.id, { headers });
-      if (!response.ok) throw new Error("导出失败，请重新打开记录");
+      const response = await send("/export/" + report.id);
       const link = document.createElement("a");
       link.download =
         report.style.replace(/[^\p{L}\p{N}._-]/gu, "-") +
@@ -524,15 +559,25 @@ function App() {
   );
   return (
     <>
-      {desk ? (
-        <CostDesk
+      {Frame ? (
+        <Frame
           actions={actions}
-          unit={dual ? unit : undefined}
-          changeUnit={setUnit}
+          views={
+            dual ? (
+              <div className="wn-tabs" role="group" aria-label="金额口径">
+                <button aria-pressed={unit} onClick={() => setUnit(true)}>
+                  单件成本
+                </button>
+                <button aria-pressed={!unit} onClick={() => setUnit(false)}>
+                  总金额
+                </button>
+              </div>
+            ) : null
+          }
           blocked={blocked}
         >
           {content}
-        </CostDesk>
+        </Frame>
       ) : (
         <div className="ops-shell cost-app" data-next-desk="yes">
           <header className="cost-bar">
@@ -557,7 +602,7 @@ function App() {
             {error}
           </p>
         )}
-        {!history.length && <p className="cost-empty">暂无本机记录</p>}
+        {!history.length && <p className="cost-empty">暂无核算记录</p>}
         {history.map((h) => (
           <button
             className="cost-record"
@@ -595,4 +640,3 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
