@@ -1,14 +1,54 @@
 """Private NDJSON worker. One serialized capture at a time; token never leaves."""
 import json
 import sys
+import uuid
 from time import monotonic
 from .capture_session import CaptureSession
 from .selected_source_once import collect_selected
 
 
+class NextWindow:
+    """One owner, one fresh directory pair. No cache across processes or discovery attempts."""
+    def __init__(self, key):
+        if not isinstance(key, str) or str(uuid.UUID(key, version=4)) != key:
+            raise ValueError('invalid_next_window')
+        self.key = key
+        self.reset()
+
+    def reset(self):
+        self.lookup = {}
+        self.expires = 0
+        self.owner = None
+
+    def remember(self, before, after, owner, now):
+        from .pagination import row_multiset
+        from .server_source import identity
+        def values(pages):
+            return [r['values'] for p in pages for r in p['rows']]
+        rows = values(after)
+        if not rows or row_multiset(values(before)) != row_multiset(rows):
+            return
+        ids = set()
+        lookup = {}
+        for r in rows:
+            sid, bill = str(r.get('id') or '').strip(), identity(r.get('BillNo'))
+            if not sid or not bill or sid in ids or bill in lookup:
+                return
+            ids.add(sid)
+            lookup[bill] = {'id': sid, 'inside': str(r.get('InsideOrderNo') or '').strip()}
+        self.lookup, self.owner, self.expires = lookup, owner, now + 600
+
+    def require(self, checked, owner, now):
+        if (owner is not self.owner or not owner.valid() or owner.stopped or now >= self.expires
+                or checked.get('materialReport') != '6087051' or len(checked['contracts']) != 1
+                or checked['contracts'][0] not in self.lookup):
+            raise ValueError('invalid_next_window')
+
+
 def main():
     owner = CaptureSession()
     active, directory = {}, {}
+    window = None
     while True:
         line = sys.stdin.buffer.readline(32*1024*1024+2)
         if not line:
@@ -19,7 +59,10 @@ def main():
             data = json.loads(line)
             started = monotonic()
             policy = data.pop('capturePolicy', None)
+            key = data.pop('nextWindow', None)
             logistics = data.pop('nextLogistics', None)
+            if key is not None and (policy != 'integrity-v2' or logistics is not None):
+                raise ValueError('invalid_next_window')
             ledger = data.pop('nextLedger', None)
             if ledger is not None and logistics != 'materials':
                 raise ValueError('ledger_scope')
@@ -67,6 +110,12 @@ def main():
                 raise ValueError('invalid_catalog_checkpoint')
             if data.get('mode') not in ('catalog-contracts', 'catalog-discovery'):
                 raise ValueError('invalid_mode')
+            if data['mode'] == 'catalog-discovery':
+                window = NextWindow(key) if key is not None else None
+            elif key is not None and (not demand or not window or key != window.key):
+                raise ValueError('invalid_next_window')
+            elif key is None:
+                window = None
             events = []
             def page_saved(phase, page):
                 from .selected_source_once import reject_secret_values
@@ -97,6 +146,7 @@ def main():
             else:
                 collect = collect_selected
             capture = collect(data, diagnostics=events, session_owner=owner,
+                                       **({'next_window': window} if window else {}),
                                        catalog_progress=page_saved if progress else None, catalog_resume=resume,
                                        request_progress=request_saved if audit_progress else None,
                                        recapture_pages=targets, recapture_progress=recapture_saved if targets else None)
@@ -104,7 +154,7 @@ def main():
                 active = {}
                 directory = {str(row["values"].get("BillNo") or "").strip(): set()
                              for page in capture["reads"][0]["pages"] for row in page["rows"]
-                             } if capture["result"] == "complete" and capture["reads"] else {}
+                             } if capture["result"] == "complete" and capture["reads"] and (not window or window.lookup) else {}
             result = {'schemaVersion':'ainuoke-session-diagnostics.v1','capture':capture,'requests':events}
             if demand:
                 from .next_demands import next_demands

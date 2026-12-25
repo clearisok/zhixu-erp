@@ -1,3 +1,4 @@
+import type {NextWindow} from './next-directory.js';
 import {validateReliableCapture,RELIABLE_CAPTURE_VERSION} from './reliable-capture.js';
 import type { Pool, PoolClient } from 'pg';
 import { collectWithPython, parseCollectorConfig, type CollectorConfig } from './collector.js';
@@ -18,20 +19,21 @@ const outcomes=new Set(['complete','http_error','timeout','dns_error','tls_error
  * checked request trace, not its raw response, credentials or unverified metrics. */
 export class CatalogDiagnosticValidationError extends SourceError {
  readonly diagnostics:RequestDiagnostic[];
- constructor(code:string,diagnostics:RequestDiagnostic[],readonly catalogChange?:CatalogChangeDiagnostic,readonly differences:CatalogFieldDifference[]=[],readonly recaptured:CatalogPage[]=[],cause?:SourceError) {
-  super(code,cause?.failure,{cause});this.diagnostics=validateRequestDiagnostics(diagnostics);
+ constructor(code:string,diagnostics:RequestDiagnostic[],readonly catalogChange?:CatalogChangeDiagnostic,readonly differences:CatalogFieldDifference[]=[],readonly recaptured:CatalogPage[]=[],cause?:SourceError,wide=false) {
+  super(code,cause?.failure,{cause});this.diagnostics=validateRequestDiagnostics(diagnostics,wide);
  }
 }
-export function validateRequestDiagnostics(input:unknown):RequestDiagnostic[] {
+export function validateRequestDiagnostics(input:unknown,wide=false):RequestDiagnostic[] {
  if(!Array.isArray(input)||input.length>81)throw new SourceError('sync_diagnostics_invalid');
  return input.map(value=>{
   if(!value||typeof value!=='object'||!['elapsedMs,httpStatus,kind,outcome,page,reportId','elapsedMs,httpStatus,kind,loginEvidence,outcome,page,reportId','elapsedMs,httpStatus,kind,loginDetails,loginEvidence,outcome,page,reportId'].includes(Object.keys(value).filter(k=>!['startedAt','finishedAt','responseIsOk','receivedRows','pageSize'].includes(k)).sort().join(',')))throw new SourceError('sync_diagnostics_invalid');
   const d=value as RequestDiagnostic;
-  if(d.pageSize!==undefined&&(![50,500].includes(d.pageSize)||d.kind!=='report'))throw new SourceError('sync_diagnostics_invalid');
+  const directory=wide&&d.reportId===6086103;
+  if(d.pageSize!==undefined&&(!(directory?[1000]:[50,500]).includes(d.pageSize)||d.kind!=='report'))throw new SourceError('sync_diagnostics_invalid');
   if([d.startedAt,d.finishedAt].some(t=>t!==undefined&&(typeof t!=='string'||t.length>40||!Number.isFinite(Date.parse(t))))
    ||d.startedAt&&d.finishedAt&&Date.parse(d.finishedAt)<Date.parse(d.startedAt)
    ||d.responseIsOk!==undefined&&d.responseIsOk!==null&&typeof d.responseIsOk!=='boolean'
-   ||d.responseIsOk===false&&d.outcome==='complete'||d.receivedRows!==undefined&&(!Number.isSafeInteger(d.receivedRows)||d.receivedRows<0||d.receivedRows>500))throw new SourceError('sync_diagnostics_invalid');
+   ||d.responseIsOk===false&&d.outcome==='complete'||d.receivedRows!==undefined&&(!Number.isSafeInteger(d.receivedRows)||d.receivedRows<0||d.receivedRows>(directory?1000:500)))throw new SourceError('sync_diagnostics_invalid');
   if(!['login','report'].includes(d.kind)||!outcomes.has(d.outcome)||!Number.isSafeInteger(d.elapsedMs)||d.elapsedMs<0||d.elapsedMs>180000
    ||d.httpStatus!==null&&(!Number.isSafeInteger(d.httpStatus)||d.httpStatus<100||d.httpStatus>599)
    ||d.kind==='login'&&(d.reportId!==null||d.page!==null)
@@ -81,24 +83,27 @@ export async function collectCatalogDiagnostic(config:CollectorConfig,request:Se
  }
  return checked;
 }
-export async function validateCatalogDiagnostic(value:unknown,cfg:CollectorConfig,request:SelectedSourceRequest,now:number,resumePages:readonly CatalogPage[]=[],recapturePages:readonly number[]=[]) {
+export async function validateCatalogDiagnostic(value:unknown,cfg:CollectorConfig,request:SelectedSourceRequest,now:number,resumePages:readonly CatalogPage[]=[],recapturePages:readonly number[]=[],window?:NextWindow) {
  if(!value||typeof value!=='object'||Object.keys(value).sort().join(',')!=='capture,requests,schemaVersion')throw new SourceError('sync_diagnostics_invalid');
  const wrapped=value as {schemaVersion:string;capture:unknown;requests:unknown};
  const sessionReuse=wrapped.schemaVersion==='ainuoke-session-diagnostics.v1';
  if(!sessionReuse&&wrapped.schemaVersion!=='ainuoke-request-diagnostics.v1')throw new SourceError('sync_diagnostics_invalid');
- const diagnostics=validateRequestDiagnostics(wrapped.requests);
+ const wide=!!window&&request.mode==='catalog-discovery';
+ if(window&&!sessionReuse)throw new SourceError('selected_source_scope_mismatch');
+ const diagnostics=validateRequestDiagnostics(wrapped.requests,wide);
  let capture;
  const reliable=!!wrapped.capture&&typeof wrapped.capture==='object'&&'schemaVersion' in wrapped.capture&&wrapped.capture.schemaVersion===RELIABLE_CAPTURE_VERSION;
- try {capture=reliable?await validateReliableCapture(wrapped.capture,cfg,request,now):await validateSelectedSourceOnce(wrapped.capture,cfg,request,now,sessionReuse,resumePages,recapturePages);}
+ if(window&&!reliable)throw new SourceError('sync_diagnostics_invalid');
+ try {capture=reliable?await validateReliableCapture(wrapped.capture,cfg,request,now,window):await validateSelectedSourceOnce(wrapped.capture,cfg,request,now,sessionReuse,resumePages,recapturePages);}
  catch(error){
   // A retryable domain rejection occurs only after envelope/metrics validation.
   // Do not let a contradictory transport trace turn auth/schema failures into retries.
   if(error instanceof SourceError&&['catalog_business_content_changed','catalog_additions_observed','catalog_non_identity_content_changed'].includes(error.code)){
    const metrics=(wrapped.capture as {metrics:{httpAttempts:number}}).metrics;
    if(diagnostics.length!==metrics.httpAttempts||diagnostics.some(d=>d.outcome!=='complete'))
-    throw new CatalogDiagnosticValidationError('sync_diagnostics_invalid',diagnostics);
+    throw new CatalogDiagnosticValidationError('sync_diagnostics_invalid',diagnostics,undefined,[],[],undefined,wide);
   }
-  if(error instanceof SourceError)throw new CatalogDiagnosticValidationError(error.code,diagnostics,error instanceof CatalogConsistencyError?error.catalogChange:undefined,error instanceof CatalogConsistencyError?error.differences:[],error instanceof CatalogConsistencyError?error.recaptured:[],error);
+  if(error instanceof SourceError)throw new CatalogDiagnosticValidationError(error.code,diagnostics,error instanceof CatalogConsistencyError?error.catalogChange:undefined,error instanceof CatalogConsistencyError?error.differences:[],error instanceof CatalogConsistencyError?error.recaptured:[],error,wide);
   throw error;
  }
  const errors=diagnostics.filter(d=>d.outcome!=='complete');
