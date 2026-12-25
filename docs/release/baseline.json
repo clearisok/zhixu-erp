@@ -7001,6 +7001,15 @@
       "sha256": "9252563950d9aafe2924ccf0f922363f035bdca11ddcf8aecde51adcf2e7814d",
       "supersedes": "next-personal-groups-decisions-20261224",
       "changeReason": "Record D236 for the approved factory style projection and recovery policy on Next."
+    },
+    {
+      "id": "next-batch-arrivals-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5db9d6ca71378bf9830f450a0b76ce0dce08b789",
+      "sha256": "6acb1fc207beef0021d326aa430645cb9548eb8e4cf22443c3f205d2583c432b",
+      "supersedes": "next-material-recovery-decisions-20261225",
+      "changeReason": "Record D238 for complete batch receipts and material coverage, retaining D236."
     }
   ],
   "pages": [
