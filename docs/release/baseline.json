@@ -7049,6 +7049,15 @@
         "next-personal-quote-decisions-20261223"
       ],
       "changeReason": "Preserve both histories in PR #218. D217-COST identifies the local costing decision separately from Next material tracking D217. Both scopes are unchanged."
+    },
+    {
+      "id": "cost-v1-next-page-decisions-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2d05981588cd3f52a5c738962bbc2be23f446af1",
+      "sha256": "44f30b9bcbd4012282312a9436fa94078cab84bb53987ff83196743df0b2ac20",
+      "mergeOf": ["next-material-fields-20261225", "cost-v1-next-decisions-merge-20261223"],
+      "changeReason": "Keep both decision histories for the local Next presentation of #217. Only local presentation changes, with the same ledger and costing rules."
     }
   ],
   "pages": [
