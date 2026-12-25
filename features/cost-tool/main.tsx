@@ -1,3 +1,4 @@
+import { CostDesk } from "./desk";
 import { DualCompare } from "./dual";
 import { validRate } from "../../server/cost/summary";
 import { createRoot } from "react-dom/client";
@@ -34,6 +35,9 @@ import "../../app/quote-center/quote-center.css";
 import "../../app/foundation.css";
 import "../../app/next-desk.css";
 import "./cost.css";
+import "./desk.css";
+
+const desk = window.location.pathname === "/zhixu";
 
 type Progress = { done: number; total: number };
 type ResponseData = {
@@ -214,6 +218,7 @@ function Compare({
 }
 
 function App() {
+  const [unit, setUnit] = useState(true);
   const [rate, setRate] = useState("");
   const [style, setStyle] = useState("");
   const [report, setReport] = useState<Report>();
@@ -366,158 +371,181 @@ function App() {
     setError("");
     setView({ cs, panel });
   };
-  return (
-    <div className="ops-shell cost-app" data-next-desk="yes">
-      <header className="cost-bar">
-        <div>
-          <WeaveOpsBrand />
-          <h1>成本核算</h1>
-          <span>本机版</span>
-        </div>
-        <nav>
-          <button
-            className="qc-button qc-button-text"
-            disabled={blocked}
-            onClick={() =>
-              void run(async () => {
-                setHistory((await request("/history")).history);
-                setList(true);
-              })
-            }
-          >
-            <History />
-            历史记录
-          </button>
-          <button
-            className="qc-button qc-button-secondary"
-            disabled={blocked || !report || dirty}
-            onClick={download}
-          >
-            <Download />
-            导出 Excel
-          </button>
-        </nav>
-      </header>
-      <main>
-        <div className="cost-tools">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(async () => {
-                setProgress({ done: 0, total: 0 });
-                display(
-                  await request("/sync", { style, exchangeRate: rate }),
-                  normalize(style),
-                );
-              });
-            }}
-          >
-            <label>
-              <Search />
-              <input
-                type="search"
-                aria-label={brand}
-                placeholder={brand}
-                maxLength={100}
-                required
-                value={style}
-                disabled={blocked}
-                onChange={(e) => setStyle(e.target.value)}
-              />
-            </label>
-            <button
-              className="qc-button qc-button-primary"
-              disabled={blocked || !style.trim() || badRate}
-            >
-              <RefreshCw />
-              {syncing ? "同步中" : "同步核算"}
-            </button>
-          </form>
-          <form
-            className="cost-fx"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (dirty && latest && validRate(rate)) saveRate();
-            }}
-          >
-            <label>
-              汇率 (元/美元)
-              <input
-                aria-label="汇率 (元/美元)"
-                inputMode="decimal"
-                value={rate}
-                disabled={blocked || !!(dual && !latest)}
-                aria-invalid={badRate}
-                placeholder="手动输入"
-                onChange={(e) => setRate(e.target.value.trim())}
-              />
-            </label>
-            {dual && latest && (
-              <button
-                type="submit"
-                className="qc-button qc-button-secondary"
-                disabled={blocked || !dirty || !validRate(rate)}
-              >
-                保存汇率
-              </button>
-            )}
-          </form>
-          {report && (
-            <span>
-              {!latest && <b>历史版本 · </b>}艾诺科只读 ·{" "}
-              {date(report.syncedAt)} 同步
-            </span>
-          )}
-        </div>
-        {badRate ? (
-          <p role="alert" className="cost-error">
-            请填写大于 0 的汇率，整数和小数各最多六位。
-          </p>
-        ) : dual && latest && (!rate || dirty) ? (
-          <p className="cost-note" role="status">
-            {!rate
-              ? "请填写汇率以计算综合成本。"
-              : "汇率试算中，保存汇率后可导出新结果。"}
-          </p>
-        ) : report && !dual ? (
-          <p className="cost-note">
-            旧版采购记录 · 同步核算后生成双口径记录，保留原版本。
-          </p>
-        ) : null}
-        {progress && (
-          <p role="status" className="cost-note">
-            {!progress.total
-              ? "正在读取订单目录"
-              : progress.done === progress.total
-                ? "正在核对采购、出库、工价、运费和合同目录"
-                : "正在核对合同 " + progress.done + " / " + progress.total}
-            {report && "，下方为上次结果"}
-          </p>
-        )}
-        {error && !list && !view && (
-          <p className="cost-error" role="alert">
-            {error}
-            {report && "。下方保留原核算结果"}
-          </p>
-        )}
-        {report ? (
-          dual ? (
-            <DualCompare
-              key={report.syncedAt}
-              report={report}
-              rate={rate}
-              open={open}
+  const actions = (
+    <>
+      <button
+        className={desk ? "wn-btn" : "qc-button qc-button-text"}
+        aria-label="历史记录"
+        disabled={blocked}
+        onClick={() =>
+          void run(async () => {
+            setHistory((await request("/history")).history);
+            setList(true);
+          })
+        }
+      >
+        <History />
+        <span>历史记录</span>
+      </button>
+      <button
+        className={desk ? "wn-btn" : "qc-button qc-button-secondary"}
+        aria-label="导出 Excel"
+        disabled={blocked || !report || dirty}
+        onClick={download}
+      >
+        <Download />
+        <span>导出 Excel</span>
+      </button>
+    </>
+  );
+  const content = (
+    <>
+      <div className="cost-tools">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              setProgress({ done: 0, total: 0 });
+              display(
+                await request("/sync", { style, exchangeRate: rate }),
+                normalize(style),
+              );
+            });
+          }}
+        >
+          <label>
+            <Search />
+            <input
+              type="search"
+              id="cost-query"
+              aria-label={brand}
+              placeholder={brand}
+              maxLength={100}
+              required
+              value={style}
+              disabled={blocked}
+              onChange={(e) => setStyle(e.target.value)}
             />
-          ) : (
-            <Compare key={report.id} report={report} open={open} />
-          )
-        ) : (
-          !blocked &&
-          !error && (
-            <p className="cost-empty">输入业务款号或工厂款号，同步艾诺科数据</p>
-          )
+          </label>
+          <button
+            className={desk ? "wn-btn solid" : "qc-button qc-button-primary"}
+            disabled={blocked || !style.trim() || badRate}
+          >
+            <RefreshCw />
+            {syncing ? "同步中" : "同步核算"}
+          </button>
+        </form>
+        <form
+          className="cost-fx"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (dirty && latest && validRate(rate)) saveRate();
+          }}
+        >
+          <label>
+            汇率 (元/美元)
+            <input
+              aria-label="汇率 (元/美元)"
+              inputMode="decimal"
+              value={rate}
+              disabled={blocked || !!(dual && !latest)}
+              aria-invalid={badRate}
+              placeholder="手动输入"
+              onChange={(e) => setRate(e.target.value.trim())}
+            />
+          </label>
+          {dual && latest && (
+            <button
+              type="submit"
+              className={desk ? "wn-btn" : "qc-button qc-button-secondary"}
+              disabled={blocked || !dirty || !validRate(rate)}
+            >
+              保存汇率
+            </button>
+          )}
+        </form>
+        {report && (
+          <span>
+            {!latest && <b>历史版本 · </b>}
+            {desk ? "艾诺科" : "艾诺科只读"} · {date(report.syncedAt)} 同步
+          </span>
         )}
-      </main>
+      </div>
+      {badRate ? (
+        <p role="alert" className="cost-error">
+          请填写大于 0 的汇率，整数和小数各最多六位。
+        </p>
+      ) : dual && latest && (!rate || dirty) ? (
+        <p className="cost-note" role="status">
+          {!rate
+            ? "请填写汇率以计算综合成本。"
+            : "汇率试算中，保存汇率后可导出新结果。"}
+        </p>
+      ) : report && !dual ? (
+        <p className="cost-note">
+          旧版采购记录 · 同步核算后生成双口径记录，保留原版本。
+        </p>
+      ) : null}
+      {progress && (
+        <p role="status" className="cost-note">
+          {!progress.total
+            ? "正在读取订单目录"
+            : progress.done === progress.total
+              ? "正在核对采购、出库、工价、运费和合同目录"
+              : "正在核对合同 " + progress.done + " / " + progress.total}
+          {report && "，下方为上次结果"}
+        </p>
+      )}
+      {error && !list && !view && (
+        <p className="cost-error" role="alert">
+          {error}
+          {report && "。下方保留原核算结果"}
+        </p>
+      )}
+      {report ? (
+        dual ? (
+          <DualCompare
+            key={report.syncedAt}
+            deskUnit={desk ? unit : undefined}
+            report={report}
+            rate={rate}
+            open={open}
+          />
+        ) : (
+          <Compare key={report.id} report={report} open={open} />
+        )
+      ) : (
+        !blocked &&
+        !error && (
+          <p className="cost-empty">输入业务款号或工厂款号，同步艾诺科数据</p>
+        )
+      )}
+    </>
+  );
+  return (
+    <>
+      {desk ? (
+        <CostDesk
+          actions={actions}
+          unit={dual ? unit : undefined}
+          changeUnit={setUnit}
+          blocked={blocked}
+        >
+          {content}
+        </CostDesk>
+      ) : (
+        <div className="ops-shell cost-app" data-next-desk="yes">
+          <header className="cost-bar">
+            <div>
+              <WeaveOpsBrand />
+              <h1>成本核算</h1>
+              <span>本机版</span>
+            </div>
+            <nav>{actions}</nav>
+          </header>
+          <main>{content}</main>
+        </div>
+      )}
       <Drawer
         title="核算历史"
         open={list}
@@ -564,7 +592,7 @@ function App() {
           decide={!dual && latest && !syncing ? decide : undefined}
         />
       )}
-    </div>
+    </>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

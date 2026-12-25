@@ -35,6 +35,9 @@ export async function bundle(): Promise<Assets> {
       mime: "image/png",
       data: readFileSync(join("public/branding", file)),
     });
+  const index = assets.get("/");
+  if (!index) throw new Error("找不到本机核算入口");
+  assets.set("/zhixu", index);
   return assets;
 }
 
@@ -56,7 +59,9 @@ async function main() {
     ledger.close();
   });
   app.listen(4321, "127.0.0.1", () =>
-    console.log("WeaveOps Cost  http://127.0.0.1:4321/"),
+    console.log(
+      "织序页面版  http://127.0.0.1:4321/zhixu\n独立版  http://127.0.0.1:4321/",
+    ),
   );
 }
 if (process.argv[1]?.endsWith("/tools/cost/start.ts")) void main();

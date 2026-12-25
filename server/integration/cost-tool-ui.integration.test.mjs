@@ -141,6 +141,144 @@ test(
 );
 
 test(
+  "cost • Next page and standalone entry share data, controls, export and history",
+  { timeout: 60000 },
+  async (t) => {
+    const db = new Ledger(":memory:");
+    let reads = 0;
+    const app = localServer(
+      db,
+      async (style) => {
+        assert.equal(style, "D");
+        reads++;
+        return dualFixture();
+      },
+      await bundle(),
+    );
+    app.listen(0, "127.0.0.1");
+    await once(app, "listening");
+    t.after(() => {
+      app.closeAllConnections();
+      app.close();
+      db.close();
+    });
+    const origin = "http://127.0.0.1:" + app.address().port;
+    await withDeskBrowser(
+      t,
+      { origin },
+      async ({ evaluate, command, until, has, screen, visit, errors }) => {
+        const click = (q) =>
+          evaluate("document.querySelector(" + JSON.stringify(q) + ").click()");
+        const input = async (q, text) => {
+          await evaluate(
+            "document.querySelector(" + JSON.stringify(q) + ").select()",
+          );
+          await command("Input.insertText", { text });
+        };
+        const size = (width) =>
+          command("Emulation.setDeviceMetricsOverride", {
+            width,
+            height: 850,
+            deviceScaleFactor: 1,
+            mobile: width < 600,
+          });
+        const rows = () =>
+          evaluate(
+            "[...document.querySelectorAll('.cost-factory')].map(r=>r.textContent)",
+          );
+        const main = () =>
+          evaluate("document.querySelector('.cost-master').textContent");
+        await size(1440);
+        await visit("/zhixu");
+        await has("输入业务款号");
+        await click(".wf-find");
+        assert.equal(await evaluate("document.activeElement.id"), "cost-query");
+        await input("#cost-query", "D");
+        await input(".cost-fx input", "7");
+        await click(".cost-tools .solid");
+        await has("10.1823");
+        assert.equal(reads, 1);
+        const all = await rows(),
+          summary = await main();
+        assert.equal(all.length, 3);
+        await click(".cost-scopes button:nth-child(2)");
+        await has("仅筛选明细");
+        assert.equal((await rows()).length, 1);
+        assert.equal(await main(), summary);
+        await click(".cost-scopes button:last-child");
+        assert.equal((await rows()).length, 2);
+        assert.equal(await main(), summary);
+        await click(".cost-master button");
+        assert.equal((await rows()).length, 0);
+        await click(".cost-scopes button:first-child");
+        assert.deepEqual(await rows(), all);
+        await click(".ops-page-views button:last-child");
+        await has("305.47");
+        await click(".ops-page-views button:first-child");
+        await has("10.1823");
+        await click(".ops-sidebar-toggle");
+        await until(
+          'document.querySelector(".cost-next").dataset.sidebarState==="collapsed"',
+          "collapse sidebar",
+        );
+        await click(".ops-sidebar-toggle");
+        await click(".cost-factory .cost-focus button");
+        await has("综合成本暂计");
+        await click(".cost-drawer header button");
+        for (const width of [1440, 1280, 1100, 900, 390, 320]) {
+          await size(width);
+          await screen("cost-next-" + width);
+          assert.ok(
+            await evaluate(
+              "document.querySelector('.ops-workspace').scrollWidth<=document.querySelector('.ops-workspace').clientWidth+1",
+            ),
+          );
+        }
+        await click(".ops-mobile-menu-trigger");
+        await has("织序 · 本机版");
+        await click(".ops-touch-navigation .active");
+        await until(
+          "!document.querySelector('.ops-navigation-drawer')",
+          "close mobile menu",
+        );
+        await input(".cost-fx input", "8");
+        await has("11.1490");
+        assert.equal(
+          await evaluate(
+            "document.querySelector('.ops-page-actions button:last-child').disabled",
+          ),
+          true,
+        );
+        await click(".cost-fx button");
+        await until(
+          "!document.querySelector('.ops-page-actions button:last-child').disabled",
+          "saved exchange rate",
+        );
+        assert.equal(db.list().length, 2);
+        await click(".ops-page-actions button:first-child");
+        await has("核算历史");
+        await click(".cost-record:last-child");
+        await has("10.1823");
+        assert.deepEqual(await rows(), all);
+        assert.equal(
+          await evaluate("document.querySelector('.cost-fx input').disabled"),
+          true,
+        );
+        await visit("/");
+        await has("11.1490");
+        assert.equal(
+          await evaluate("!!document.querySelector('.cost-next')"),
+          false,
+        );
+        assert.equal(await evaluate("localStorage.length"), 0);
+        assert.equal(reads, 1);
+        assert.deepEqual(errors, []);
+      },
+    );
+  },
+);
+
+test(
   "cost • comparable factory costs, bill navigation, exchange-rate preview and persisted history",
   { timeout: 60000 },
   async (t) => {

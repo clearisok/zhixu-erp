@@ -8,6 +8,7 @@ import {
 } from "../../server/cost/model";
 import {
   compareCosts,
+  eligible,
   validRate,
   type Costing,
 } from "../../server/cost/summary";
@@ -44,15 +45,28 @@ export function DualCompare({
   report,
   rate,
   open,
+  deskUnit,
 }: {
+  deskUnit?: boolean;
   report: Report;
   rate: string;
   open: (cs: Contract[], tab: Panel) => void;
 }) {
   const [expanded, setExpanded] = useState(true);
-  const [unit, setUnit] = useState(true);
+  const [localUnit, setUnit] = useState(true);
+  const unit = deskUnit ?? localUnit;
+  const [scope, setScope] = useState<"all" | "comparable" | "purchase">("all");
   const groups = byFactory(report.contracts);
   const result = compareCosts(report.contracts, rate);
+  const comparable = result.comparable?.factories ?? 0;
+  const visible = groups.filter(
+    (cs) => scope === "all" || cs.some(eligible) === (scope === "comparable"),
+  );
+  const scopes = [
+    ["all", "全部工厂", groups.length],
+    ["comparable", "可对比", comparable],
+    ["purchase", "仅采购", groups.length - comparable],
+  ] as const;
   const each = unit ? "元/件" : "元";
   const master = result.comparable || result.purchase;
   function row(
@@ -150,17 +164,44 @@ export function DualCompare({
         <div>
           <h2>双口径核算</h2>
           <span>
-            {groups.length} 个工厂款 · {report.contracts.length} 份合同
+            {deskUnit === undefined && groups.length + " 个工厂款 · "}
+            {scope === "all"
+              ? report.contracts.length + " 份合同"
+              : "仅筛选明细，汇总与导出不变"}
           </span>
         </div>
-        <div className="cost-switch" role="group" aria-label="金额口径">
-          <button aria-pressed={unit} onClick={() => setUnit(true)}>
-            单件成本 (元/件)
-          </button>
-          <button aria-pressed={!unit} onClick={() => setUnit(false)}>
-            总金额 (元)
-          </button>
-        </div>
+        {deskUnit !== undefined ? (
+          <div
+            className="cost-scopes"
+            role="group"
+            aria-label="筛选工厂明细，不改变业务款汇总"
+          >
+            {scopes.map(([key, label, count]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={scope === key}
+                disabled={!count}
+                onClick={() => {
+                  setScope(key);
+                  setExpanded(true);
+                }}
+              >
+                {label}
+                <span>{count}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="cost-switch" role="group" aria-label="金额口径">
+            <button aria-pressed={unit} onClick={() => setUnit(true)}>
+              单件成本 (元/件)
+            </button>
+            <button aria-pressed={!unit} onClick={() => setUnit(false)}>
+              总金额 (元)
+            </button>
+          </div>
+        )}
       </header>
       <div className="cost-alert">
         <TriangleAlert />
@@ -171,6 +212,7 @@ export function DualCompare({
         </span>
       </div>
       <div
+        key={scope}
         className="cost-scroll cost-scroll-main"
         tabIndex={0}
         role="region"
@@ -209,8 +251,12 @@ export function DualCompare({
                 <span>
                   {report.style}
                   <small>
-                    {result.comparable ? "生效且有实出" : "全部采购"} ·{" "}
-                    {master.factories} 款
+                    {result.comparable
+                      ? deskUnit === undefined
+                        ? "生效且有实出"
+                        : "生效且实出"
+                      : "全部采购"}{" "}
+                    · {master.factories} 款
                   </small>
                 </span>
               </button>,
@@ -232,7 +278,7 @@ export function DualCompare({
           </tbody>
           <tbody>
             {expanded &&
-              groups.map((cs) => {
+              visible.map((cs) => {
                 const factory = cs[0].factory;
                 const [name] = factory.split(/[（(]/);
                 const a = compareCosts(cs, rate);
