@@ -25,3 +25,25 @@ B2 已核实远端 ec585abb8c59fa608ba0774f28dec7937756cdbe。A 仍按供应商�
 ### B3 复查
 
 GitHub 已核实 a5011de3e3a92b49a2eda5029becd6c698c857e8。隔离浏览器复核发现窄屏会继承旧布局对 time 的隐藏规则，在变更明细局部恢复并增加可见性断言。首轮界面验证按实际合同选择备注行，同一账号第二个设备先核实仅剩一条未读，再打开今日变化。旧页面与团队授权专项 23 项，订单归属与 RBAC 专项 38 项通过。0074 合成旧库升级后仅指定三种角色获新权限。增加 quote_trial 限制写入验证，禁止修改原历史。生产切换需应用和物料进程使用同一新候选，停用开关同步到二者。
+
+## 工程验收 · 2026-12-25
+
+源提交 dd3ee4d5a06dade4e41df17dd20b4ca5086a56cd 已核实远端。Node 24、隔离 PostgreSQL 16、本机 Chrome 独立临时配置。订单、人员、直采轮次均为合成数据。
+
+| 范围 | 结果 |
+| --- | --- |
+| 类型、lint、默认构建、Next 会话构建及服务端构建 | 通过。首次类型检查与构建同时读取 dist 时文件被重建，改为串行复核通过。 |
+| npm test | 1,108 项通过 |
+| 发布基线 | 核实 main 03c8d6c7837263493ac75c5a12eb166724d8cc61，5 个 UI 文件、13 个页面和 68 项能力。首次索引仍引用旧基线，前向更新后检查及 192 项回归通过。保留旧决策证据与截图。 |
+| 专项 | 18 个测试文件共 144 项通过。新增 [回放](../../../server/integration/material-changes-replay.integration.test.mjs)、[读写、角色与 ACL](../../../server/integration/material-changes.integration.test.mjs)。包含升级、目录、V5、跟进、个人偏好、订单归属、团队角色和现有存储。 |
+| Next 页面 | [物料变更](../../../server/integration/next-material-changes.integration.test.mjs)、[A 跟进](../../../server/integration/next-follow-up.integration.test.mjs)、[订单组](../../../server/integration/next-personal-groups.integration.test.mjs)、[字段组](../../../server/integration/next-field-groups.integration.test.mjs) 共 6 项通过。 |
+| 运行边界 | 检查 Compose YAML 与双服务停用开关。当前机器没有 Docker，未运行容器编排。未演练真实数据量、硬件断电、物理手机、真实岗位或真实部署。 |
+
+在干净工作树运行 sh ops/junto-next/build.sh，按既有测试环境配置隔离 PG、Chrome 及 WEAVEOPS_DRILL_EVIDENCE=1。用 node --import tsx --test server/integration/next-material-changes.integration.test.mjs 可复核 1440、390 和 320 像素键盘与触屏交互。
+
+1. 进入物料详情的跟进，默认按供应商，切换变更与今日变化。确认同一入库明细 100 → 80 → 100 米，净变 0 仍提示回退后恢复。另一个合同缺行，未记成零。
+2. 展开并查看 09:05 的凭证，核对当时的 80 米。返回原按钮，核对 10:28 的恢复记录。手机也显示两个时间。
+3. 写备注，同合同 A 行与另一经理可读，供应商预览无备注。只有历史与需求编辑权的用户可读，不能追加。
+4. 仅异常下确认本页 3 条，另一次登录只剩 1 条未读，今日仍有已读项。中断显示最后记录。首轮只建基准，关闭功能后原跟进仍可用。
+
+上线前另行授权。确认快照和发布文件配对、磁盘预算、应用及物料进程的实际 revision、运行角色权限。0075 不回填历史，不把旧版可执行文件当作兼容新迁移的回退包。真实岗位与业务结论由用户验收，保留 #230。
