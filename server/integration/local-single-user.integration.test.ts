@@ -49,7 +49,35 @@ test("local identity uses one technical FK actor without login and keeps busines
   const permissions = await fetch(`${baseUrl}/api/v1/auth/permissions`);
   assert.equal(permissions.status, 200);
   assert.deepEqual((await permissions.json()).permissions, [...PERMISSION_KEYS]);
-  assert.equal(PERMISSION_KEYS.length, 67);
+  assert.equal(PERMISSION_KEYS.length, 68);
+  assert.ok(PERMISSION_KEYS.includes("style_progress.note.append"));
+
+  await t.test("the full local catalogue does not authorize session-only material history or notes", async () => {
+    const restricted = createServer(createApp({
+      pool, identityAuthority, allowedOrigins: [origin], localCargo: true,
+      localEdition: {
+        weaveopsAt: new Date().toISOString(),
+        changes: { binding: "0".repeat(64), interrupted: () => false },
+        get gps(): never { throw new Error("reject before reading the source"); },
+      },
+    }));
+    await new Promise<void>(done => restricted.listen(0, "127.0.0.1", done));
+    try {
+      const socket = restricted.address();
+      assert.ok(socket && typeof socket === "object");
+      for (const [path, method] of [["material-changes", "GET"], ["material-notes", "GET"], ["material-notes", "POST"], ["material-changes/read", "POST"]]) {
+        const response = await fetch(`http://127.0.0.1:${socket.port}/api/v1/cargo/${path}`, {
+          method, headers: { Origin: origin, "Content-Type": "application/json", "X-Zhixu-Request": "1" },
+          ...(method === "POST" ? { body: "{}" } : {}),
+        });
+        assert.equal(response.status, 404, method + " " + path);
+        assert.equal((await response.json()).error.code, "gps_not_found");
+      }
+      assert.equal((await pool.query("SELECT 1 FROM material_follow_notes")).rowCount, 0);
+    } finally {
+      await new Promise<void>(done => restricted.close(() => done()));
+    }
+  });
 
   for (const path of [
     "/api/v1/quote-masters/brands", "/api/v1/quote-masters/customer-salespeople",
