@@ -1,7 +1,7 @@
-# 织序 Next · 物料和出运 · #237 / #238 / #239
+# 织序 Next · 出运物料核对
 
-2026-12-25 · main **5fddc5b44d9dc492daf1885da13fc5c83b236930** · [修复与验收](tasks/active/issue237-next-ledger-focus.md) · [此前状态](tasks/completed/2026-12-25-before-ledgers/CURRENT_STATE.md)
+2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [工作记录](tasks/active/issue242-shipment-items.md) · [此前状态](tasks/completed/2026-12-25-before-shipment-items/CURRENT_STATE.md)
 
-[已发布的 #234](https://github.com/clearisok/zhixu-erp/issues/234#issuecomment-8053335354) 优化了完整清单的读取。切窗核对会话，定时读取同一查询时保留表格。权限或身份不符仍停止展示。[整批到厂](tasks/active/issue238-batch-arrivals.md) 仅在织序追加记录（0073），同一批次的分配行共享实际日期。保持原补录和上游只读。[个人字段组](tasks/active/issue239-material-fields.md)按账号保存字段和顺序（0074），本机保留选择。
+Junto Next [#241 部署与校验](https://github.com/clearisok/zhixu-erp/pull/241#issuecomment-8055624099) 已完成，运行 8f6a0188，0073 和 0074 已应用。用户已在 Windows 验收 [#237](https://github.com/clearisok/zhixu-erp/issues/237#issuecomment-8055801178)、[#238](https://github.com/clearisok/zhixu-erp/issues/238#issuecomment-8055801530) 和 [#239](https://github.com/clearisok/zhixu-erp/issues/239#issuecomment-8055801883)，三项已关闭。
 
-未合并或部署本次修复。真实 Windows Alt+Tab、W0007 与岗位验收待确认。物料进程另见 [#236](https://github.com/clearisok/zhixu-erp/issues/236)。发布前另行核实目标、备份、0073–0074 和运行角色权限。
+本次候选在确认到厂前逐行显示整批分配和单位。保留上游只读、原到厂范围和日期约束。未合并、未部署，开发验收使用合成订单。
