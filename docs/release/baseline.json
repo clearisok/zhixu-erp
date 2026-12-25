@@ -6983,6 +6983,24 @@
       "sha256": "137084661a904f3272f7fe8777df20c749968b96df5a9d2259b50ef0c1f5bc4d",
       "supersedes": "next-follow-up-decisions-20261224",
       "changeReason": "Record D232-P. Account-private order groups, per-device selection and a common authorized set for tracking, shipping advice and follow-up previews."
+    },
+    {
+      "id": "next-material-recovery-audit-20261225",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "26ed31dc319b2090b09e01b387a8fde13243b920",
+      "sha256": "aeb698ae6882aafa8dc129c7f322bced5032daa9d13b024c094dcb69fce4d998",
+      "supersedes": "next-junto-live-audit-20261222",
+      "changeReason": "Document bounded retries, deferred retries and retained pause evidence for the Next material worker."
+    },
+    {
+      "id": "next-material-recovery-decisions-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "26ed31dc319b2090b09e01b387a8fde13243b920",
+      "sha256": "9252563950d9aafe2924ccf0f922363f035bdca11ddcf8aecde51adcf2e7814d",
+      "supersedes": "next-personal-groups-decisions-20261224",
+      "changeReason": "Record D236 for the approved factory style projection and recovery policy on Next."
     }
   ],
   "pages": [
