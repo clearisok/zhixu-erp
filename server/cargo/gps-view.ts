@@ -249,9 +249,10 @@ function metadata(s: GpsSnapshot) {
       : {}),
   };
 }
-export function gpsOverview(s: GpsSnapshot, orders: Linked[]) {
+export function gpsOverview(s: GpsSnapshot, orders: Linked[], arrivals?: import("./batch-arrivals.js").ArrivalOptions) {
   return {
     ...metadata(s),
+    ...(arrivals ? { arrivals } : {}),
     orders: orders.map((o) => orderSummary(o, s, grouped([o], s).shipments)),
     shipments: grouped(orders, s).shipments,
   };

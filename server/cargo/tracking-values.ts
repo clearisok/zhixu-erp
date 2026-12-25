@@ -148,7 +148,7 @@ function arrivalLabel(r: Material) {
         b.unit !== r.unit ||
         b.n <= 0 ||
         b.arr < b.day ||
-        (b.src !== "recorded" && b.src !== "eta"),
+        (b.src !== "recorded" && b.src !== "manual" && b.src !== "eta"),
     )
   )
     return "待核";
@@ -182,7 +182,7 @@ export function values(r: Material, { trim, extra }: Options, today: string) {
         extra,
       )
     : null;
-  const pending = r.b.filter((b) => !b.arr || b.arr > today);
+  const pending = r.b.filter((b) => !b.arr || (b.src !== "manual" && b.arr > today));
   const stocked = r.incomplete ? null : total(r.i, extra);
   const mismatch =
     r.unitStatus === "shipment" || r.review.includes("出库与出运单位不统一");
@@ -236,7 +236,7 @@ export function values(r: Material, { trim, extra }: Options, today: string) {
     r.incomplete
       ? null
       : total(
-          r.b.filter((t) => t.arr && t.arr <= today),
+          r.b.filter((t) => t.arr && (t.src === "manual" || t.arr <= today)),
           extra,
         ),
     eta,

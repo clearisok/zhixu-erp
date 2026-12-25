@@ -1,5 +1,9 @@
 # 决策日志
 
+### D238 Next 艾诺科出运整批到厂
+
+2026-12-25 · Active · [用户批准 v1](tasks/active/issue238-batch-arrivals.md)。补充 D224 及 D230-A。对已归批且全体成员可核实的出运，在[织序独立追加人工到厂记录](../database/migrations/0073_batch_arrivals.sql)。[登记与投影](../server/cargo/batch-arrivals.ts)以整票或按出库日合并的快递为单位，绑定当时有效的合同、来源分配明细与日期，排除重复登记和过期提交。仅成员一致时显示，既有日期或历史补录优先保留。人工实际日期可晚于来源快照，不能晚于上海当天。[跟进覆盖](../server/cargo/follow-coverage.ts)仅在原生效、单位与数量条件成立时计入，不把预计日补录计入实际覆盖。
+
 ### D236 · Next 工厂款号随可信目录更新
 
 2026-12-25 · Active · [批准 v3](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8053816008)。仅对 Next 物料进程和直采应用，前向替代 D180、D194 相关的工厂款号漂移即停规则。来源 ID 和销售合同号仍须双键一致。工厂款号是可变业务属性。同一批读数变化时拒绝该批，已核实的正常业务变化或短时请求故障按原两次重试后至少等一周期。其他来源保护、历史暂停和非 Next 路径不变。现行业务读取采用已接收目录，不回填历史。代码见 [重读](../server/ainuoke-source/material-recapture.ts)、[进程](../server/local-edition/material-worker.ts)和[当前查询](../server/sales-orders/effective-order-sql.ts)。

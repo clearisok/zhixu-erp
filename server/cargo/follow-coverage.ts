@@ -49,10 +49,10 @@ export function coverage(r: Material, day: string, start: string): Coverage {
       continue;
     if (b.arr) {
       if (
-        b.src === "recorded" &&
+        (b.src === "manual" || b.src === "recorded") &&
         validDateOnly(b.arr) &&
         b.arr >= b.day &&
-        b.arr <= day
+        (b.src === "manual" || b.arr <= day)
       )
         dates.push({ date: b.arr, n: b.n, logged: true });
     } else if (validDateOnly(b.eta) && b.eta >= day) {

@@ -1,0 +1,21 @@
+{
+  "baselineSha": "5fddc5b44d9dc492daf1885da13fc5c83b236930",
+  "level": "V2",
+  "pages": ["material", "order-list", "order-detail"],
+  "paths": [
+    "features/next-desk/batch-arrival.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/gps-model.ts",
+    "features/next-desk/gps.tsx",
+    "features/next-desk/material-events.tsx"
+  ],
+  "visibleDifference": "出运实际到厂列提供确认入口或受限原因。弹窗核对完整合同、分配数和实际日期，确认后保留所在列表，标明人工登记并反馈到物料事件、跟进和导出。",
+  "approval": {"status":"user-approved","reference":"docs/tasks/active/issue238-batch-arrivals.md"},
+  "evidence": [
+    "docs/tasks/active/issue238-batch-arrivals.md",
+    "server/integration/direct-freight-ui.integration.test.mjs",
+    "server/integration/next-follow-up.integration.test.mjs",
+    "server/integration/direct-freight.test.mjs"
+  ]
+}

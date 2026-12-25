@@ -264,7 +264,7 @@ function Confirm({
   const prior = row.saved;
   const changed = row.status === "changed";
   const initial = changed ? null : (prior?.selection ?? row.recommended);
-  // Tracking refetches when focus returns. Keep the working selection only
+  // Tracking polls in the background. Keep the working selection only
   // while the current sources, peer versions and permission still match.
   const revision = JSON.stringify([
     canEdit,

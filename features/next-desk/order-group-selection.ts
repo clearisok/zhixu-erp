@@ -78,7 +78,7 @@ export function usePersonalGroups(orderId: string) {
             return;
           }
           // Keep the editor's original version for the compare-and-swap.
-          // A focus refresh may verify the identity, never rebase a draft.
+          // Polls must never rebase a draft. SessionDesk handles focus checks.
           if (!editing) update(data);
           fail("");
         })
@@ -95,13 +95,9 @@ export function usePersonalGroups(orderId: string) {
         });
     };
     read();
-    window.addEventListener("focus", read);
-    document.addEventListener("visibilitychange", read);
     const timer = window.setInterval(read, 300000);
     return () => {
       pending?.abort();
-      window.removeEventListener("focus", read);
-      document.removeEventListener("visibilitychange", read);
       window.clearInterval(timer);
     };
   }, [user, orderId, ticket, editing]);

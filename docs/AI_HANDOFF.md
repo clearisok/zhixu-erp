@@ -1,5 +1,9 @@
-# Next #236 · 工厂款号和物料同步
+# Next #237 · 切窗不重读台账 · #238 整批到厂
 
-2026-12-25 · main **184fea93b4f50cb9cbba8198c69c8f2365608ad1** · fix/236-next-material-recapture · [此前接力](tasks/completed/2026-12-25-before-236/AI_HANDOFF.md)
+2026-12-25 · main **5fddc5b44d9dc492daf1885da13fc5c83b236930** · feat/237-239-next-ledgers · [此前接力](tasks/completed/2026-12-25-before-ledgers/AI_HANDOFF.md)
 
-[批准 v3](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8053816008) 覆盖检查通过后合并并更新 Junto Next 应用和物料进程。先读[诊断与核验](tasks/active/issue236-next-material-recovery.md)和 [#236 最新记录](https://github.com/clearisok/zhixu-erp/issues/236)。人工恢复原版和发布新版分别记录。保留原暂停凭据、完整采集历史和互斥锁，不提前推进成功日期或打断采集。用户验收后才可关闭。
+[修复范围与隔离验证](tasks/active/issue237-next-ledger-focus.md)。按 [#237](https://github.com/clearisok/zhixu-erp/issues/237) 复核物料、出运的输入、位置、切换账号和撤权。保留全局搜索与非独立台账的焦点策略。真实 Windows 验收、合并和部署另行确认。不要将 [#236](https://github.com/clearisok/zhixu-erp/issues/236) 的发布范围沿用到此分支。
+
+[#238 v1](tasks/active/issue238-batch-arrivals.md) 开发候选新增 0073 及 quote_trial 的受限授权。只用合成订单演练。未在真实实例执行。后续 [#239 v1-P](https://github.com/clearisok/zhixu-erp/issues/239) 按账号保存字段配置。
+
+#240 已进主线。在新主线的独立评审分支上接入 11fc0164 和 7e80d43b。重叠限项目文档和发布清单。整合前记录另见 [#237](tasks/completed/2026-12-25-before-237/AI_HANDOFF.md) 和 [#236](tasks/completed/2026-12-25-before-ledgers/AI_HANDOFF.md)。主线和部署均未改动。

@@ -7,6 +7,9 @@ CREATE TABLE IF NOT EXISTS wo_edition_install (
   source_digest text NOT NULL CHECK (source_digest ~ '^[a-f0-9]{64}$')
 );
 GRANT SELECT ON wo_edition_install, wo_cargo_balance_v3 TO quote_trial;
+GRANT SELECT (group_key, fingerprint, arrived),
+  INSERT (group_key, fingerprint, members, captured_at, departed, arrived, actor_id)
+  ON cargo_batch_arrivals TO quote_trial;
 GRANT SELECT, INSERT ON material_demand_decisions, material_demand_unit_rules TO quote_trial;
 GRANT SELECT, INSERT, UPDATE (name, ordinal), DELETE ON personal_order_groups TO quote_trial;
 GRANT SELECT, INSERT, DELETE ON personal_order_group_members TO quote_trial;
