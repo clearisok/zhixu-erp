@@ -1,5 +1,9 @@
-# Next #230 B · 物料变更与内部跟进
+# 织序 Next · 当前接力
 
-2026-12-25 · feat/230-material-changes · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [此前接力](tasks/completed/2026-12-25-before-230b/AI_HANDOFF.md)
+2026-12-25 · feat/230-material-changes · main **f7fc9b39469cbceeae0977275200f2346f07fc95** · [当前状态](CURRENT_STATE.md) · [#241 评审时接力](tasks/completed/2026-12-25-before-229/AI_HANDOFF.md) · [#229 与 #246 同步前记录](tasks/completed/2026-12-25-before-246-sync.md)
 
-[B v2 与独立备注权](tasks/active/issue230-material-changes.md) 工程候选 dd3ee4d5a06dade4e41df17dd20b4ca5086a56cd，隔离验证通过。[PR #246](https://github.com/clearisok/zhixu-erp/pull/246) 首轮来源 CI 暴露旧权限数量断言。已补单机身份隔离与空库精确权限键验证，11 项通过。为新增请求显式标注 Response 后类型检查通过。见 [#230](https://github.com/clearisok/zhixu-erp/issues/230) 的最新评审记录核对 PR、授权和交付。保留原 A 验收与个人组权限边界。未部署 B，未采集真实数据。后续如获授权，先核对配对备份、离线恢复、0075、运行 ACL、应用与物料进程版本和岗位验收。
+- [#230 B v2 与独立备注权](tasks/active/issue230-material-changes.md)在 [PR #246](https://github.com/clearisok/zhixu-erp/pull/246) 等待评审。[本次授权](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8058546966)仅涵盖同步分支、保留双方记录、复核基线和更新原 PR。原 A 验收与个人组权限边界不变。未发布 B。
+- 如另获部署授权，先核对配对备份、离线恢复、0075、运行角色授权、应用和物料进程版本及真实岗位。
+- [#241 发布记录](https://github.com/clearisok/zhixu-erp/pull/241#issuecomment-8055624099)对应网页构建 8f6a0188。切窗、整批到厂和个人字段组已通过 Windows 验收。核对现场时保留 0073、0074、运行角色授权及新增记录。物料同步另见 [#236](https://github.com/clearisok/zhixu-erp/issues/236)。
+- [#221](https://github.com/clearisok/zhixu-erp/issues/221) 的 22a283be 已随 #227 进入主线。[#222 已关闭](https://github.com/clearisok/zhixu-erp/pull/222#issuecomment-8034923310)，仅余的验收文档由 [#229](https://github.com/clearisok/zhixu-erp/pull/229) 承接。[个人艾诺科账号首次发布](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)和[V5 部署核对](tasks/active/issue226-demand.md#v5-部署核对)均为历史记录。真实账号仍待本人验证。
+- 发布前分别核实网页、物料、个人服务的版本、挂载和最新迁移。保留个人连接私有通道，分开保管密钥和密文。禁用首次发布的旧回退预案，不在已有实例运行新副本初始化脚本。

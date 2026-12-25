@@ -53,3 +53,11 @@ GitHub 已核实 a5011de3e3a92b49a2eda5029becd6c698c857e8。隔离浏览器复�
 首轮 [来源集成检查](https://github.com/clearisok/zhixu-erp/actions/runs/51731117617/job/159920144992) 揭示本地开发身份测试仍要求 67 个权限。0075 后目录为 68。空库迁移结束、启动同步前，由 0024 与 0075 预登记的技术键恰好是 style_progress.settings.edit 和 style_progress.note.append。现精确核对这两个键与全部其他表的原有白名单。没有增加业务种子或改动权限实现。
 
 本地单机开发身份仍能枚举完整技术目录。新增测试同时启用物料路由，验证无 Server 会话时变更、已读、备注查询和写入在接触来源前均拒绝，未产生备注。两个测试文件在隔离 PG 共 11 项通过。以 [PR #246](https://github.com/clearisok/zhixu-erp/pull/246) 最新提交的 CI 状态为准。
+
+### PR #246 · 同步 #229 后的主线
+
+2026-12-25 14:33（上海时间）· [Codex 转录用户决定](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8058546966)，来自本次 WeaveOps 对话。
+
+> 授权同步主线，解决三份文档冲突，保留双方记录，复核发布基线后更新PR #246。
+
+从干净的 feat/230-material-changes `2d720c85a2bf6731df22ae14eb6ec1d98582771a` 同步已核实的 origin/main `f7fc9b39469cbceeae0977275200f2346f07fc95`。[双方原始记录](../completed/2026-12-25-before-246-sync.md)保留 #229 的发布和验收事实、#230 的独立权限与工程验证。项目索引沿用完整主线并保留 B 入口。原始 D230-B 决策与截图保持不变，发布清单在双亲提交上追加同一文档的证据。新结果见 [PR #246](https://github.com/clearisok/zhixu-erp/pull/246)。此次不含业务代码、合入主线或部署。
