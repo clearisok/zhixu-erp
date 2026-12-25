@@ -7028,6 +7028,15 @@
       "sha256": "f1b7eadcf9b9f0093ca384755ea1daa7f1a8716553c2d5f6227abedd1142831f",
       "supersedes": "next-material-fields-20261225",
       "changeReason": "Record D230-B for verified material events, per-user receipts and independently authorized internal notes."
+    },
+    {
+      "id": "next-material-changes-main-sync-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "99f90120c24eb60e6697363705678b9784c1abcb",
+      "sha256": "f1b7eadcf9b9f0093ca384755ea1daa7f1a8716553c2d5f6227abedd1142831f",
+      "supersedes": "next-material-changes-20261225",
+      "changeReason": "Preserve D230-B unchanged at the two-parent integration of #229 into #246. Both release history and the independent note permission remain intact."
     }
   ],
   "pages": [
