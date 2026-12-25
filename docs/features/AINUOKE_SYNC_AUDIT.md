@@ -1,5 +1,9 @@
 # 艾诺科同步审计台账（D194）
 
+## 2026-12-25 · Next #236 v3
+
+[D236](../DECISION_LOG.md)仅对 Next 物料实时读取调整工厂款号漂移的处置。变动中的双读仍不采用。仅已核验的业务变动和短时故障允许限次重读后转入下一周期。脱敏的 material retry、material deferred 和 material sync paused 分别表示短时重试、保留上次结果并等下一周期、等待人工处理。成功时间只随实际发布推进，不以延迟记录代替成功。旧版采集和数据库审计语义不变。详见[同步规则](AINUOKE_SYNC_RELIABILITY.md)。
+
 ## 2026-12-22 · Junto Next 已上线 C 批
 
 [上线核验](../tasks/active/phase13-junto-next-release-20261222.md)时 Next 仅运行应用与数据库，审计只读。历史副本保留的控制标记不代表当前采集进程，5 个旧排队任务未消费。

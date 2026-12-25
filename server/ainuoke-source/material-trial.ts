@@ -13,7 +13,7 @@ import {
   type CollectorConfig,
 } from "./collector.js";
 import type { createSessionCollector } from "./session-collector.js";
-import { validateCatalogDiagnostic } from "./sync-diagnostics.js";
+import { validateMaterialCapture } from "./material-recapture.js";
 import { syncSchedule, validDateOnly } from "./sync-schedule.js";
 
 // Original pins identify the historical installation. Live discovery also
@@ -309,11 +309,12 @@ async function runCycle(
       demands = nextDemands;
       raw = validatedSeparately;
     }
-    const { capture } = await validateCatalogDiagnostic(
+    const { capture } = await validateMaterialCapture(
       raw,
       cfg,
       request,
       clock(),
+      live,
     );
     if (!("integrity" in capture) || !capture.integrity)
       return reject("trial_capture_unverified");

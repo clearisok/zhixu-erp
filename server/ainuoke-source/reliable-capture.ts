@@ -12,7 +12,7 @@ export const RELIABLE_CAPTURE_VERSION='ainuoke-reliable-capture.v2';
 export type ReliableRead={reportId:string;contract:string|null;phase:'primary'|'verification';queryContext:Record<string,string>;
  startedAt:string;finishedAt:string;outcome:'complete'|'failed';pages:AinuokeReportSnapshot[];requestCount:number;rowsReceived:number;
  failure?:CaptureFailure;rejectedResponse?:unknown};
-type Envelope={schemaVersion:typeof RELIABLE_CAPTURE_VERSION;mode:string;sourceFingerprint:string;selectedContracts:string[];
+export type ReliableEnvelope={schemaVersion:typeof RELIABLE_CAPTURE_VERSION;mode:string;sourceFingerprint:string;selectedContracts:string[];
  pagination:{version:string;pageSize:number};databaseAccess:'none';sourceActivation:'not-activated';reads:ReliableRead[];
  contractFailures:Record<string,CaptureFailure>;result:'complete'|'failed';failure:CaptureFailure|null;resumePolicy:'fresh-report-only';
  metrics:SelectedSourceMetrics&{sourceRows:number}};
@@ -69,11 +69,61 @@ function rejectSecret(value:unknown,secret:string):void{
  else if(value&&typeof value==='object')for(const[k,v]of Object.entries(value)){rejectSecret(k,secret);rejectSecret(v,secret);}
 }
 
+// A directory mismatch precedes normal detail validation. The Next worker
+// also checks these proofs before it can classify that mismatch as transient.
+export function checkContractReports<T extends {insideOrderNo:string}>(value:ReliableEnvelope,contract:string,scopedRow:T|undefined,cfg:CollectorConfig,now:number){
+   const reads=value.reads.filter(r=>r.contract===contract);
+   for(const read of reads)checkRead(read,now);
+   const scopedUnits=new Set<string>();
+   for(const read of reads.filter(r=>r.reportId==='6087051'))for(const p of read.pages)for(const row of p.rows){
+    if(contractNo(row.values.ExpContractNo)!==contract)refuse('REPORT.ROW_CONTRACT','foreign material row',contract,'SOURCE','source_scope_mismatch');
+    const inside=text(row.values.insideorderno),prefix=row.values.lx==='面料'?'fabric':row.values.lx==='辅料'?'trim':null;
+    if(inside&&prefix){if(row.values.cgmxid)scopedUnits.add(canonical([prefix==='fabric'?'6086405':'6086408',{insideOrderNo:inside}]));if(row.values.rkmxid)scopedUnits.add(canonical([prefix==='fabric'?'6086875':'6086354',{insideOrderNo:inside}]));}
+   }
+   for(const read of reads){
+    const expected=read.reportId==='6087105'||read.reportId==='6087051'?{salesContractNo:contract}:read.reportId==='6087050'&&scopedRow?{insideOrderNo:scopedRow.insideOrderNo}:null;
+    if(expected?hash(read.queryContext)!==hash(expected):!scopedUnits.has(canonical([read.reportId,read.queryContext])))refuse('REPORT.QUERY_SCOPE',read.queryContext,'bound report query','SOURCE','selected_source_query_refused');
+    if(read.reportId==='6087105'&&read.pages.some(p=>p.rows.some(r=>contractNo(r.values.BillNo)!==contract)))refuse('REPORT.ROW_CONTRACT','foreign colour row',contract,'SOURCE','source_scope_mismatch');
+   }
+   const recorded=value.contractFailures[contract];
+   if(recorded){const f=validateCaptureFailure(recorded,'CONTRACT');throw new SourceError(f.code,f);}
+   const groups=new Map<string,ReliableRead[]>();
+   for(const r of reads){const key=canonical([r.reportId,r.queryContext]);groups.set(key,[...(groups.get(key)??[]),r]);}
+   if(!groups.size)refuse('CONTRACT.REPORT_SET','empty','required colour/material reports','CONTRACT','source_contract_incomplete');
+   const primary:ReliableRead[]=[];
+   for(const group of groups.values()){
+    const a=group.filter(r=>r.phase==='primary'),b=group.filter(r=>r.phase==='verification');
+    if(a.length!==1||b.length!==1)refuse('REPORT.EXACT_PAIR',group.length,'one primary and one verification','REPORT','report_incomplete');
+    verifyReportPair(a[0],b[0]);primary.push(a[0]);
+   }
+   const row=scopedRow;
+   if(!row)refuse('CONTRACT.DIRECTORY_MEMBERSHIP',contract,'visible contract','CONTRACT','source_contract_not_visible');
+   const mainId=cfg.materialReport??'6087050',main=primary.filter(r=>r.reportId===mainId),colours=primary.filter(r=>r.reportId==='6087105');
+   if(main.length!==1||colours.length!==1)refuse('CONTRACT.REQUIRED_REPORTS',{main:main.length,colours:colours.length},'one material and colour query','CONTRACT','source_contract_incomplete');
+   const unitQueries=new Set<string>();
+   if(mainId==='6087051')for(const p of main[0].pages)for(const r of p.rows){
+    if(contractNo(r.values.ExpContractNo)!==contract)refuse('REPORT.ROW_CONTRACT',contractNo(r.values.ExpContractNo),contract,'SOURCE','source_scope_mismatch');
+    const inside=text(r.values.insideorderno),fabric=r.values.lx==='面料',trim=r.values.lx==='辅料';
+    if(inside&&(fabric||trim)){
+     if(r.values.cgmxid)unitQueries.add(canonical([fabric?'6086405':'6086408',{insideOrderNo:inside}]));
+     if(r.values.rkmxid)unitQueries.add(canonical([fabric?'6086875':'6086354',{insideOrderNo:inside}]));
+    }
+   }
+   for(const read of reads){
+    const expectedQuery=read.reportId==='6087105'||read.reportId==='6087051'?{salesContractNo:contract}:read.reportId==='6087050'?{insideOrderNo:row.insideOrderNo}:null;
+    if(expectedQuery?hash(read.queryContext)!==hash(expectedQuery):!unitQueries.has(canonical([read.reportId,read.queryContext])))
+     refuse('REPORT.QUERY_SCOPE',read.queryContext,'fixed scoped query','SOURCE','selected_source_query_refused');
+    if(read.reportId==='6087105'&&read.pages.some(p=>p.rows.some(r=>contractNo(r.values.BillNo)!==contract)))
+     refuse('REPORT.ROW_CONTRACT','foreign colour row',contract,'SOURCE','source_scope_mismatch');
+   }
+   return {primary,colours,row};
+}
+
 export async function validateReliableCapture(input:unknown,config:CollectorConfig,request:SelectedSourceRequest,now=Date.now()){
  const cfg=parseCollectorConfig(config);
  if(!input||typeof input!=='object'||Buffer.byteLength(JSON.stringify(input))>32*1024*1024)refuse('CAPTURE.ENVELOPE_BYTES','invalid envelope','bounded object');
  inspect(input);rejectSecret(input,cfg.password);
- const value=structuredClone(input) as Envelope;
+ const value=structuredClone(input) as ReliableEnvelope;
  const requested=request.mode==='catalog-discovery'?[]:'contracts'in request?[...request.contracts].sort():request.targets.map(t=>t.salesContractNo).sort();
  if(requested.some(c=>typeof c!=='string'))refuse('CAPTURE.CONTRACT_IDS','invalid contract','nonempty strings');
  const selected=requested as string[];
@@ -110,51 +160,8 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
  for(const key of Object.keys(value.contractFailures))if(!selected.includes(key))refuse('FAILURE.CONTRACT_SCOPE',key,selected,'SOURCE','source_scope_mismatch');
  for(const contract of selected){
   try{
-   const reads=value.reads.filter(r=>r.contract===contract);
-   for(const read of reads)checkRead(read,now);
    const scopedRow=directory.rows.find(r=>r.salesContractNo===contract);
-   const scopedUnits=new Set<string>();
-   for(const read of reads.filter(r=>r.reportId==='6087051'))for(const p of read.pages)for(const row of p.rows){
-    if(contractNo(row.values.ExpContractNo)!==contract)refuse('REPORT.ROW_CONTRACT','foreign material row',contract,'SOURCE','source_scope_mismatch');
-    const inside=text(row.values.insideorderno),prefix=row.values.lx==='面料'?'fabric':row.values.lx==='辅料'?'trim':null;
-    if(inside&&prefix){if(row.values.cgmxid)scopedUnits.add(canonical([prefix==='fabric'?'6086405':'6086408',{insideOrderNo:inside}]));if(row.values.rkmxid)scopedUnits.add(canonical([prefix==='fabric'?'6086875':'6086354',{insideOrderNo:inside}]));}
-   }
-   for(const read of reads){
-    const expected=read.reportId==='6087105'||read.reportId==='6087051'?{salesContractNo:contract}:read.reportId==='6087050'&&scopedRow?{insideOrderNo:scopedRow.insideOrderNo}:null;
-    if(expected?hash(read.queryContext)!==hash(expected):!scopedUnits.has(canonical([read.reportId,read.queryContext])))refuse('REPORT.QUERY_SCOPE',read.queryContext,'bound report query','SOURCE','selected_source_query_refused');
-    if(read.reportId==='6087105'&&read.pages.some(p=>p.rows.some(r=>contractNo(r.values.BillNo)!==contract)))refuse('REPORT.ROW_CONTRACT','foreign colour row',contract,'SOURCE','source_scope_mismatch');
-   }
-   const recorded=value.contractFailures[contract];
-   if(recorded){const f=validateCaptureFailure(recorded,'CONTRACT');throw new SourceError(f.code,f);}
-   const groups=new Map<string,ReliableRead[]>();
-   for(const r of reads){const key=canonical([r.reportId,r.queryContext]);groups.set(key,[...(groups.get(key)??[]),r]);}
-   if(!groups.size)refuse('CONTRACT.REPORT_SET','empty','required colour/material reports','CONTRACT','source_contract_incomplete');
-   const primary:ReliableRead[]=[];
-   for(const group of groups.values()){
-    const a=group.filter(r=>r.phase==='primary'),b=group.filter(r=>r.phase==='verification');
-    if(a.length!==1||b.length!==1)refuse('REPORT.EXACT_PAIR',group.length,'one primary and one verification','REPORT','report_incomplete');
-    verifyReportPair(a[0],b[0]);primary.push(a[0]);
-   }
-   const row=directory.rows.find(r=>r.salesContractNo===contract);
-   if(!row)refuse('CONTRACT.DIRECTORY_MEMBERSHIP',contract,'visible contract','CONTRACT','source_contract_not_visible');
-   const mainId=cfg.materialReport??'6087050',main=primary.filter(r=>r.reportId===mainId),colours=primary.filter(r=>r.reportId==='6087105');
-   if(main.length!==1||colours.length!==1)refuse('CONTRACT.REQUIRED_REPORTS',{main:main.length,colours:colours.length},'one material and colour query','CONTRACT','source_contract_incomplete');
-   const unitQueries=new Set<string>();
-   if(mainId==='6087051')for(const p of main[0].pages)for(const r of p.rows){
-    if(contractNo(r.values.ExpContractNo)!==contract)refuse('REPORT.ROW_CONTRACT',contractNo(r.values.ExpContractNo),contract,'SOURCE','source_scope_mismatch');
-    const inside=text(r.values.insideorderno),fabric=r.values.lx==='面料',trim=r.values.lx==='辅料';
-    if(inside&&(fabric||trim)){
-     if(r.values.cgmxid)unitQueries.add(canonical([fabric?'6086405':'6086408',{insideOrderNo:inside}]));
-     if(r.values.rkmxid)unitQueries.add(canonical([fabric?'6086875':'6086354',{insideOrderNo:inside}]));
-    }
-   }
-   for(const read of reads){
-    const expectedQuery=read.reportId==='6087105'||read.reportId==='6087051'?{salesContractNo:contract}:read.reportId==='6087050'?{insideOrderNo:row.insideOrderNo}:null;
-    if(expectedQuery?hash(read.queryContext)!==hash(expectedQuery):!unitQueries.has(canonical([read.reportId,read.queryContext])))
-     refuse('REPORT.QUERY_SCOPE',read.queryContext,'fixed scoped query','SOURCE','selected_source_query_refused');
-    if(read.reportId==='6087105'&&read.pages.some(p=>p.rows.some(r=>contractNo(r.values.BillNo)!==contract)))
-     refuse('REPORT.ROW_CONTRACT','foreign colour row',contract,'SOURCE','source_scope_mismatch');
-   }
+   const {primary,colours,row}=checkContractReports(value,contract,scopedRow,cfg,now);
    const colourPages=colours[0].pages as unknown as AdditionBundle['colors'][string];
    const addition:AdditionBundle={...directory.bundle,schemaVersion:'ainuoke-order-addition.v1',colors:{[contract]:colourPages}};
    addition.schemaVersion='ainuoke-order-addition.v1';

@@ -364,6 +364,14 @@ test(
     assert.equal(before.active.length, 13);
     assert.equal(before.results.size, 13);
     await feed.publish(before);
+    assert.equal(await feed.deferredUntil(), 0);
+    const until = Date.now() + 1800000;
+    await feed.defer(until, "material_factory_style_changed");
+    const restarted = materialFeed(dir, "syn-install", scope);
+    assert.equal(await restarted.deferredUntil(), until);
+    assert.equal((await restarted.previous())?.checkedAt, before.checkedAt);
+    assert.equal((await restarted.index()).paused, false);
+    await assert.rejects(materialFeed(dir, "other", scope).deferredUntil(), /invalid_material_cooldown/);
     const a = archive({
       ...first,
       sourceId: "14",
