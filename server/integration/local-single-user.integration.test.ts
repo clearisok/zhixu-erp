@@ -66,7 +66,7 @@ test("local identity uses one technical FK actor without login and keeps busines
       const socket = restricted.address();
       assert.ok(socket && typeof socket === "object");
       for (const [path, method] of [["material-changes", "GET"], ["material-notes", "GET"], ["material-notes", "POST"], ["material-changes/read", "POST"]]) {
-        const response = await fetch(`http://127.0.0.1:${socket.port}/api/v1/cargo/${path}`, {
+        const response: Response = await fetch(`http://127.0.0.1:${socket.port}/api/v1/cargo/${path}`, {
           method, headers: { Origin: origin, "Content-Type": "application/json", "X-Zhixu-Request": "1" },
           ...(method === "POST" ? { body: "{}" } : {}),
         });
