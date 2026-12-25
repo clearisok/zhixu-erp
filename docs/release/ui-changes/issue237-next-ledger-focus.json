@@ -1,0 +1,17 @@
+{
+  "baselineSha": "184fea93b4f50cb9cbba8198c69c8f2365608ad1",
+  "level": "V1",
+  "paths": [
+    "features/next-desk/desk.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/material-demand.tsx",
+    "features/next-desk/order-group-selection.ts"
+  ],
+  "pages": ["material", "order-list"],
+  "visibleDifference": "修复独立物料与出运台账在窗口重新聚焦时清空表格、筛选与详情的问题。相同查询定时重读保留原表格，身份或权限失效时隔离并允许重新核对。无布局变化。",
+  "evidence": [
+    "docs/tasks/active/issue237-next-ledger-focus.md",
+    "server/integration/next-tracking.integration.test.mjs",
+    "server/integration/next-personal-groups.integration.test.mjs"
+  ]
+}

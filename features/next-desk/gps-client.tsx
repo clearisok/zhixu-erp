@@ -30,11 +30,14 @@ export function useGpsQuery<T>(
   onDenied?: () => void,
   refreshOnFocus = false,
   source: "gps" | "ainuoke" = "gps",
-  directSource = false,
+  root?: { edition: Cargo["edition"]; ledger: boolean },
 ) {
   const parent = useContext(Overview);
-  const direct = directSource || !!parent?.edition.direct;
+  const scope = root ?? parent;
+  const direct = !!scope?.edition?.direct;
+  const ledger = !!scope?.ledger;
   const [attempt, again] = useState(0);
+  const [poll, tick] = useState(0);
   const [result, set] = useState<Result<T>>();
   const key = JSON.stringify([source, path, attempt]);
   // Do not reuse a previous search after permissions or filters change.
@@ -42,18 +45,21 @@ export function useGpsQuery<T>(
   useEffect(() => {
     if (path===null || (!direct && (!refreshOnFocus || !path))) return;
     const refresh = () => again((n) => n + 1);
-    window.addEventListener("focus", refresh);
+    if (!ledger) window.addEventListener("focus", refresh);
     const timer =
       source === "ainuoke" || direct
         ? window.setInterval(() => {
-            if (!document.hidden) refresh();
+            if (document.hidden) return;
+            // A same-query poll must not tear down the grid or its open drawer.
+            if (ledger) tick((n) => n + 1);
+            else refresh();
           }, 300000)
         : undefined;
     return () => {
       window.removeEventListener("focus", refresh);
       window.clearInterval(timer);
     };
-  }, [path, refreshOnFocus, source, direct]);
+  }, [path, refreshOnFocus, source, direct, ledger]);
   const parentDenied = useContext(Denied);
   const denied = onDenied ?? parentDenied;
   useEffect(() => {
@@ -88,7 +94,7 @@ export function useGpsQuery<T>(
       clearTimeout(timer);
       stop.abort();
     };
-  }, [path, delay, key, denied, source, direct]);
+  }, [path, delay, key, denied, source, direct, poll]);
   // Never display the previous contract, page or filter under a new heading.
   const current = result?.key === key ? result : undefined;
   return {
@@ -141,20 +147,31 @@ export function GpsPending({
 
 type Context = ReturnType<typeof useGpsQuery<GpsOverview>> & {
   edition: NonNullable<Cargo["edition"]>;
+  ledger: boolean;
   index: Map<string, GpsOrderSummary>;
 };
 const Overview = createContext<Context | null>(null);
 export const useGps = () => useContext(Overview);
+
 export function GpsProvider({
   edition,
+  ledger = false,
   children,
 }: {
   edition: Cargo["edition"];
+  ledger?: boolean;
   children: ReactNode;
 }) {
   const [revoked, change] = useState(false);
   const stop = useMemo(() => () => change(true), []);
-  const request = useGpsQuery<GpsOverview>(edition?.gpsAt ? "" : null, 0, stop, false, "gps", edition?.direct);
+  const request = useGpsQuery<GpsOverview>(
+    edition?.gpsAt && !revoked ? "" : null,
+    0,
+    stop,
+    false,
+    "gps",
+    { edition, ledger },
+  );
   const index = useMemo(
     () => new Map(request.data?.orders.map((o) => [o.id, o])),
     [request.data],
@@ -163,7 +180,7 @@ export function GpsProvider({
   if (revoked) return <p role="alert">登录或权限已变更，请重新登录后查看。</p>;
   return (
     <Denied.Provider value={stop}>
-      <Overview.Provider value={{ ...request, edition, index }}>
+      <Overview.Provider value={{ ...request, edition, index, ledger }}>
         {children}
       </Overview.Provider>
     </Denied.Provider>

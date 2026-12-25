@@ -1,3 +1,5 @@
+2026-12-25 · main **184fea93b4f50cb9cbba8198c69c8f2365608ad1** · [Next #237 切窗稳定性](tasks/active/issue237-next-ledger-focus.md) · [页面](features/NEXT_DESK.md)
+
 2026-12-25 · main **66af83748d225a77c19c87333a1418cba1ce8e72** · [Next #234 出运批次读取与验证](tasks/active/issue234-next-ledger-loading.md) · [页面](features/NEXT_DESK.md)
 
 2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · [Next #232 个人订单组](tasks/active/issue232-personal-groups.md) · [功能入口](features/NEXT_DESK.md) · [决策](DECISION_LOG.md)
