@@ -1,7 +1,7 @@
-# 织序 Next · 工厂款号和物料同步 · #236
+# 织序 Next · 物料和出运 · #237 / #238 / #239
 
-2026-12-25 · main **184fea93b4f50cb9cbba8198c69c8f2365608ad1** · [实施与验证](tasks/active/issue236-next-material-recovery.md) · [此前状态](tasks/completed/2026-12-25-before-236/CURRENT_STATE.md)
+2026-12-25 · main **5fddc5b44d9dc492daf1885da13fc5c83b236930** · [修复与验收](tasks/active/issue237-next-ledger-focus.md) · [此前状态](tasks/completed/2026-12-25-before-ledgers/CURRENT_STATE.md)
 
-[#235](https://github.com/clearisok/zhixu-erp/pull/235) 已更新 Junto Next 应用 c7de9313，W0007 岗位验收仍待用户确认。物料进程原版在现场复核后恢复，10:44 完整成功。#236 v3 让当前工厂款号跟随已接收目录，并对已证实的短时故障保留上次结果，延迟重读。来源身份异常仍需人工复核。
+[已发布的 #234](https://github.com/clearisok/zhixu-erp/issues/234#issuecomment-8053335354) 优化了完整清单的读取。切窗核对会话，定时读取同一查询时保留表格。权限或身份不符仍停止展示。[整批到厂](tasks/active/issue238-batch-arrivals.md) 仅在织序追加记录（0073），同一批次的分配行共享实际日期。保持原补录和上游只读。[个人字段组](tasks/active/issue239-material-fields.md)按账号保存字段和顺序（0074），本机保留选择。
 
-[授权和发布记录](https://github.com/clearisok/zhixu-erp/issues/236)限定检查通过后合并，仅更新 Junto Next 应用和物料进程。保留 0072、权限、个人账号、历史和其他环境。发布与首轮真实结果以 Issue 实证为准，最终业务验收待用户确认。
+未合并或部署本次修复。真实 Windows Alt+Tab、W0007 与岗位验收待确认。物料进程另见 [#236](https://github.com/clearisok/zhixu-erp/issues/236)。发布前另行核实目标、备份、0073–0074 和运行角色权限。

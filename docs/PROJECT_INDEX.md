@@ -1,3 +1,5 @@
+2026-12-25 · main **5fddc5b44d9dc492daf1885da13fc5c83b236930** · [#239 个人字段组](tasks/active/issue239-material-fields.md) · [#238 整批到厂](tasks/active/issue238-batch-arrivals.md) · [Next #237 切窗稳定性](tasks/active/issue237-next-ledger-focus.md) · [页面](features/NEXT_DESK.md)
+
 2026-12-25 · main **184fea93b4f50cb9cbba8198c69c8f2365608ad1** · [Next #236 工厂款号和采集恢复](tasks/active/issue236-next-material-recovery.md) · [同步规则](features/AINUOKE_SYNC_RELIABILITY.md)
 
 2026-12-25 · main **66af83748d225a77c19c87333a1418cba1ce8e72** · [Next #234 出运批次读取与验证](tasks/active/issue234-next-ledger-loading.md) · [页面](features/NEXT_DESK.md)

@@ -64,6 +64,8 @@ try {
     "0070_ainuoke_capture_integrity.sql",
     "0071_material_demand_decisions.sql",
     "0072_personal_order_groups.sql",
+    "0073_batch_arrivals.sql",
+    "0074_material_field_groups.sql",
   ]);
   const sql = await Promise.all(
     ["scripts/next-local/cargo.sql", "scripts/local-edition/access.sql"].map(

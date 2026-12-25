@@ -125,7 +125,7 @@ async function fixture(t, withUi) {
     app.request(role, path, body, status, origin);
   const read = (role, params, status) =>
     request(role, route + new URLSearchParams(params), undefined, status);
-  return { ...app, origin, read, request, refresh };
+  return { ...app, origin, read, request, refresh, edition };
 }
 
 test("Follow-up rechecks access, scope, full-filter PO allocation and demand version before copying", async (t) => {
@@ -427,3 +427,131 @@ test(
     );
   },
 );
+
+test("Batch arrival uses current grants and whole membership, survives reordering, and feeds material coverage once", async (t) => {
+  const { pool, request, read, edition, refresh, origin, login } =
+    await fixture(t, false);
+  const api = "cargo/arrivals";
+  const overview = () => request("buyer", "cargo/gps");
+  const initial = await overview();
+  const group = initial.shipments[0].id;
+  const draft = {
+    group,
+    signature: initial.arrivals[group].signature,
+    arrived: day(),
+  };
+  assert.equal(initial.arrivals[group].today, day());
+  assert.equal((await request("follow", "cargo/gps")).arrivals, undefined);
+  await request("follow", api, draft, 403);
+  await request("finance", api, draft, 403);
+  await request("buyer", api, undefined, 405);
+  for (const arrived of [day(-2), day(1), "2026-02-29", ""])
+    await request("buyer", api, { ...draft, arrived }, 400);
+  await request("buyer", api, { ...draft, owner: 1 }, 400);
+  const denied = await fetch(origin + "/api/v1/" + api, {
+    method: "POST",
+    headers: {
+      Cookie: await login("buyer", origin),
+      Origin: "https://invalid.example",
+      "Content-Type": "application/json",
+      "X-Zhixu-Request": "1",
+    },
+    body: JSON.stringify(draft),
+  });
+  assert.equal(denied.status, 403);
+  const { gps } = edition;
+  const raw = gps.orders[0].items[0].batches[0];
+  for (const patch of [
+    { issueDay: null },
+    { day: day(1) },
+    { review: true },
+    { unresolved: "pending" },
+    { unresolved: "ambiguous" },
+    { arrivalSource: "eta", arrived: day(-1) },
+    { arrivalSource: "recorded", arrived: day(-1) },
+  ]) {
+    const backup = { ...raw };
+    Object.assign(raw, patch);
+    assert.equal((await overview()).arrivals[group]?.signature, undefined);
+    await request("buyer", api, draft, 409);
+    for (const k of Object.keys(patch)) raw[k] = backup[k];
+  }
+  gps.orders.push({
+    ...gps.orders[0],
+    sourceId: "unmatched",
+    contract: "HIDDEN",
+  });
+  const hidden = await overview();
+  assert.equal(hidden.arrivals[group].reason, "合同范围待核");
+  assert.doesNotMatch(JSON.stringify(hidden), /HIDDEN/);
+  await request("buyer", api, draft, 409);
+  gps.orders.pop();
+  refresh();
+  await request("buyer", api, draft, 409);
+  const current = {
+    ...draft,
+    signature: (await overview()).arrivals[group].signature,
+  };
+  const cookie = await login("buyer", origin);
+  const submit = async () =>
+    (
+      await fetch(origin + "/api/v1/" + api, {
+        method: "POST",
+        headers: {
+          Cookie: cookie,
+          Origin: origin,
+          "Content-Type": "application/json",
+          "X-Zhixu-Request": "1",
+        },
+        body: JSON.stringify(current),
+      })
+    ).status;
+  assert.deepEqual(
+    (await Promise.all([submit(), submit()])).sort(),
+    [200, 409],
+  );
+  await request("buyer", api, current, 409);
+  const saved = await pool.query(
+    "SELECT members, arrived::text, u.username FROM cargo_batch_arrivals r JOIN app_users u ON u.id=r.actor_id",
+  );
+  assert.equal(saved.rowCount, 1);
+  assert.equal(saved.rows[0].username, "drill-buyer");
+  assert.equal(saved.rows[0].members[0].quantity, 60);
+  assert.equal(saved.rows[0].arrived, day());
+  for (const sql of [
+    "UPDATE cargo_batch_arrivals SET arrived=arrived",
+    "DELETE FROM cargo_batch_arrivals",
+    "TRUNCATE cargo_batch_arrivals",
+  ])
+    await assert.rejects(pool.query(sql), /immutable/);
+
+  refresh();
+  edition.gps.orders.reverse();
+  const stored = await request("follow", "cargo/gps/shipment?group=" + group);
+  assert.equal(stored.shipment.arrivalSource, "manual");
+  assert.equal(stored.lines[0].batch.arrived, day());
+  const params = { follow: "supplier", filter: "all", batch };
+  const data = await read("follow", params);
+  const details = await read("follow", {
+    ...params,
+    group: data.groups.find((g) => g.name === supplier).id,
+    revision: data.revision,
+    part: 0,
+  });
+  const active = details.detail.rows.find(
+    ({ material }) => material.ps[0].no === "PO-101",
+  );
+  assert.equal(active.facts.arrived, 60);
+  assert.equal(active.facts.arrivalGap, 40);
+  assert.equal(active.facts.transit, false);
+  const batchLine = edition.gps.orders
+    .flatMap((o) => o.items)
+    .flatMap((d) => d.batches)[0];
+  assert.equal(batchLine.arrived, null);
+  batchLine.qty++;
+  const drifted = await overview();
+  assert.equal(drifted.shipments[0].phase, "待复核");
+  assert.equal(drifted.shipments[0].confirmed, 0);
+  assert.equal(drifted.arrivals[group].signature, undefined);
+  await request("buyer", api, current, 409);
+});

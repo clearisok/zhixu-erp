@@ -584,3 +584,173 @@ test("Overseas trims stay available. Unit conversion requires both settings and 
   await req("buyer", "demand", { unit: { ...unit, factor: null, version: 1 } });
   assert.equal((await list("&q=800"))[0].demand.issue, "单位不统一");
 });
+
+test(
+  "Next ledgers keep the same rows on focus, blank clicks and same-query polls but hide revoked access",
+  { timeout: 60000 },
+  async (t) => {
+    const f = await startFulfillment(t, { withUi: true });
+    const edition = await syntheticEdition(f.pool);
+    edition.gps = sample([
+      ...new Map(
+        edition.gps.orders.map((o) => [o.sourceId, [o.sourceId, o.contract]]),
+      ).values(),
+    ]);
+    edition.materialSync = async () => {
+      throw Error("unexpected legacy query");
+    };
+    const origin = await f.serve("enabled", edition);
+    await withDeskBrowser(
+      t,
+      { ...f, origin },
+      async ({
+        login,
+        visit,
+        command,
+        evaluate,
+        has,
+        until,
+        errors,
+        screen,
+      }) => {
+        await login("buyer");
+        await command("Emulation.setDeviceMetricsOverride", {
+          width: 1440,
+          height: 945,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        // Trigger the real five-minute callbacks without waiting five minutes.
+        await command("Page.addScriptToEvaluateOnNewDocument", {
+          source: `{
+          const interval = window.setInterval.bind(window);
+          window.polls = new Map();
+          const clear = window.clearInterval.bind(window);
+          window.setInterval = (fn, ms, ...args) => {
+            const id = interval(fn, ms, ...args);
+            if (ms === 300000) window.polls.set(id, fn);
+            return id;
+          };
+          window.clearInterval = id => { window.polls.delete(id); clear(id) };
+        }`,
+        });
+        const reads = `performance.getEntriesByType('resource')
+        .map(r => new URL(r.name).pathname).filter(p=>p.startsWith('/api/v1/'))`;
+        const refocus = `
+        window.dispatchEvent(new Event('blur'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'))`;
+        for (const page of ["transit", "materials"]) {
+          const transit = page === "transit";
+          await visit("/" + page);
+          await has(transit ? "BL-CX" : "演练面料");
+          const input =
+            "document.querySelector('.wg-panel input[type=search]')";
+          await evaluate(input + ".focus()");
+          await command("Input.insertText", {
+            text: transit ? "BL-CX" : "演练",
+          });
+          if (!transit) {
+            await until(
+              `${reads}.filter(p=>p.endsWith('/gps/materials')).length >= 2`,
+              "filtered rows",
+            );
+            await evaluate(
+              "[...document.querySelectorAll('.mt-columns button')].at(-1).click()",
+            );
+            await until("!!document.querySelector('.mt-wide th')", "wide view");
+          }
+          await until("!!document.querySelector('.wg-scroll table')", "ledger");
+          await evaluate(`window.grid = document.querySelector('.wg-scroll');
+          grid.scrollLeft=360;
+          window.savedLeft=grid.scrollLeft;
+          window.savedText=${input}.value;
+          performance.clearResourceTimings()`);
+          if (!transit) assert.ok(await evaluate("savedLeft>0"));
+          const stable = `grid.isConnected && grid.scrollLeft===savedLeft &&
+          ${input}?.value===savedText && !!savedText`;
+          const point = await evaluate(`(() => {
+          const box=document.querySelector('.wg-panel').getBoundingClientRect();
+          return {x:box.x+3, y:box.y+3};
+        })()`);
+          for (const type of ["mousePressed", "mouseReleased"])
+            await command("Input.dispatchMouseEvent", {
+              ...point,
+              type,
+              button: "left",
+              clickCount: 1,
+            });
+          await evaluate(
+            "new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))",
+          );
+          assert.equal(await evaluate(stable), true);
+          assert.deepEqual(
+            await evaluate(`${reads}.filter(p=>p.includes('/cargo/'))`),
+            [],
+          );
+          await evaluate(refocus);
+          await until(
+            `${reads}.includes('/api/v1/auth/permissions') && ${reads}.includes('/api/v1/auth/me')`,
+            "focus checks",
+          );
+          const paths = await evaluate(reads);
+          t.diagnostic(
+            JSON.stringify({ page, paths, stable: await evaluate(stable) }),
+          );
+          assert.deepEqual(
+            paths.filter((p) => p.includes("/cargo/")),
+            [],
+          );
+          assert.equal(await evaluate(stable), true);
+          await screen("ledger-focus-" + page);
+          await evaluate(
+            "performance.clearResourceTimings(); polls.forEach(fn=>fn())",
+          );
+          await until(
+            `${reads}.includes('/api/v1/cargo/gps')`,
+            "overview poll",
+          );
+          if (!transit)
+            await until(
+              `${reads}.includes('/api/v1/cargo/gps/materials')`,
+              "materials poll",
+            );
+          assert.equal(await evaluate(stable), true);
+          if (transit) {
+            await evaluate("grid.querySelector('button').click()");
+            await has("BL-CX-A");
+            await evaluate(
+              `window.detailPanel=document.querySelector('[role=dialog]'); performance.clearResourceTimings(); ${refocus}`,
+            );
+            await until(
+              `${reads}.includes('/api/v1/auth/permissions')`,
+              "drawer focus",
+            );
+            assert.equal(
+              await evaluate("detailPanel.isConnected && grid.isConnected"),
+              true,
+            );
+            assert.deepEqual(
+              await evaluate(`${reads}.filter(p=>p.includes('/cargo/'))`),
+              [],
+            );
+            await evaluate(
+              "document.querySelector('[aria-label=刷新记录]').click()",
+            );
+            await until(
+              "!grid.isConnected && !!document.querySelector('.wg-scroll')",
+              "manual reload",
+            );
+          }
+        }
+        await f.pool.query(
+          "DELETE FROM app_role_permissions WHERE role_id='drill-buyer' AND permission_key='style_progress.read'",
+        );
+        await evaluate(refocus);
+        await has("登录或权限已变更");
+        assert.equal(await evaluate("grid.isConnected"), false);
+        assert.deepEqual(errors, []);
+      },
+    );
+  },
+);

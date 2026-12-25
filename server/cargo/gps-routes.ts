@@ -1,3 +1,5 @@
+import { routeFieldGroups } from "./field-groups.js";
+import { applyArrivals, readArrivals, routeArrival } from "./batch-arrivals.js";
 import { followPage, followQuery } from "./follow-page.js";
 import { routeOrderGroups, readPersonalGroups } from "./order-groups.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
@@ -81,10 +83,14 @@ export async function routeGps(
   );
   const material = pathname === "/api/v1/cargo/ainuoke/materials";
   const demand = pathname === "/api/v1/cargo/demand";
+  const arrival = pathname === "/api/v1/cargo/arrivals";
+  const fields = pathname === "/api/v1/cargo/field-groups";
   const groups = pathname === "/api/v1/cargo/order-groups";
   if (
     !material &&
     !demand &&
+    !arrival &&
+    !fields &&
     !groups &&
     pathname !== prefix &&
     !pathname.startsWith(prefix + "/")
@@ -96,6 +102,8 @@ export async function routeGps(
   if (deps.identityAuthority.mode !== "session") missing();
   const actor = await deps.identityAuthority.resolve(request);
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
+  if (arrival) return routeArrival(request, response, deps, edition, actor, p);
+  if (fields) return routeFieldGroups(request, response, deps, edition, actor, p);
   if (groups) return routeOrderGroups(request, response, deps, edition, actor, p);
   if (demand) return routeDemand(request, response, deps, edition, actor, p);
   if (request.method !== "GET")
@@ -147,6 +155,8 @@ export async function routeGps(
       bad();
   }
   const c = await deps.pool.connect();
+  let receipts: Awaited<ReturnType<typeof readArrivals>> = [];
+  let editor: string | undefined;
   let rows: OwnedContract[],
     schedule = false;
   try {
@@ -161,6 +171,11 @@ export async function routeGps(
       requirePermission(current.permissions, "schedule.view");
     }
     rows = await ownedContracts(c);
+    if (!material && edition.gps.direct) {
+      receipts = await readArrivals(c);
+      if (pathname === prefix && [actor, current].every(a => a.permissions.includes("style_progress.edit")))
+        editor = current.userId;
+    }
     if (groupId) {
       const saved = await readPersonalGroups(c, current.internalUserId);
       const selected = new Set(groupId.split(","));
@@ -207,6 +222,7 @@ export async function routeGps(
   }
   const s = edition.gps,
     linked = matchContracts(s, rows);
+  const arrivals = applyArrivals(s, linked, receipts, editor);
   // Match ownership against the complete catalog first. Filtering earlier
   // could hide a conflicting owner and incorrectly admit a contract.
   const selected = linked.filter((o) =>
@@ -254,7 +270,7 @@ export async function routeGps(
   } else if (resource === "") {
     checkQuery(p, []);
     sendJson(response, 200, {
-      ...gpsOverview(s, linked),
+      ...gpsOverview(s, linked, editor ? arrivals : undefined),
       weaveopsAt: edition.weaveopsAt,
     });
   } else if (resource === "/schedule") {

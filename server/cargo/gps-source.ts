@@ -74,7 +74,7 @@ function unique() {
 }
 type InvoiceEvidence = {
   originals?: string[];
-  arrivalSource?: "eta" | "recorded";
+  arrivalSource?: "eta" | "recorded" | "manual";
   issueDay?: string | null;
   issueMode?: string;
   unresolved?: "undeclared-express" | "pending" | "ambiguous";
@@ -219,7 +219,7 @@ export function decodeGps(input: unknown) {
   );
   return { capturedAt, day: date, start, rules, orders, phaseCounts };
 }
-export type GpsSnapshot = ReturnType<typeof decodeGps> & { direct?: boolean; tracking?: boolean };
+export type GpsSnapshot = ReturnType<typeof decodeGps> & { direct?: boolean; tracking?: boolean; incompleteBatches?: Set<string> };
 export type GpsTrack = GpsSnapshot["orders"][number];
 export type GpsItem = GpsTrack["items"][number];
 export type GpsBatch = GpsItem["batches"][number];
