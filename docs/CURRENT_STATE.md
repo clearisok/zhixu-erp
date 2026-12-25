@@ -1,7 +1,11 @@
-# 织序 Next · 物料和出运 · #237 / #238 / #239
+# 织序 Next · 当前状态
 
-2026-12-25 · main **5fddc5b44d9dc492daf1885da13fc5c83b236930** · [修复与验收](tasks/active/issue237-next-ledger-focus.md) · [此前状态](tasks/completed/2026-12-25-before-ledgers/CURRENT_STATE.md)
+2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [#241 发布记录](https://github.com/clearisok/zhixu-erp/pull/241#issuecomment-8055624099) · [#241 评审时状态](tasks/completed/2026-12-25-before-229/CURRENT_STATE.md)
+
+12 月 25 日 12:13，Junto Next 网页切换到 8f6a0188，与主线合并提交的源码树一致。0073、0074 及运行角色授权已核对。物料同步和个人账号服务未重启。12:22 用户确认 Windows 上的[切窗稳定性](https://github.com/clearisok/zhixu-erp/issues/237#issuecomment-8055801178)、[整批到厂](https://github.com/clearisok/zhixu-erp/issues/238#issuecomment-8055801530)及[个人字段组](https://github.com/clearisok/zhixu-erp/issues/239#issuecomment-8055801883)通过。
 
 [已发布的 #234](https://github.com/clearisok/zhixu-erp/issues/234#issuecomment-8053335354) 优化了完整清单的读取。切窗核对会话，定时读取同一查询时保留表格。权限或身份不符仍停止展示。[整批到厂](tasks/active/issue238-batch-arrivals.md) 仅在织序追加记录（0073），同一批次的分配行共享实际日期。保持原补录和上游只读。[个人字段组](tasks/active/issue239-material-fields.md)按账号保存字段和顺序（0074），本机保留选择。
 
-未合并或部署本次修复。真实 Windows Alt+Tab、W0007 与岗位验收待确认。物料进程另见 [#236](https://github.com/clearisok/zhixu-erp/issues/236)。发布前另行核实目标、备份、0073–0074 和运行角色权限。
+[物料采集](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8055597989)独立运行。[V5 部署核对](tasks/active/issue226-demand.md#v5-部署核对)保留 12 月 24 日的版本和演练结果。后续维护须先核实实际挂载、版本和迁移账本。
+
+[个人艾诺科账号](features/AINUOKE_API_SYNC.md)已随 [#227](https://github.com/clearisok/zhixu-erp/pull/227) 进入 main。仅本人能管理连接，无固定八小时上限。上游仍有 HTTP 明文及席位风险。上传助手独立运行，未共享令牌。[首次发布实测](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)已归档，真实员工绑定、席位及续登仍待[本人验收](tasks/active/issue221-personal-ainuoke-20261223.md#本人业务验收)。
