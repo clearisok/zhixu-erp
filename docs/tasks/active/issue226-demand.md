@@ -42,4 +42,6 @@
 
 21:08 完成一致性备份。断网恢复、0070 到 0071 升级、重跑零新增、实际运行角色验证及带 V5 记录的兼容回退演练通过。线上前向应用 [0071](../../../database/migrations/0071_material_demand_decisions.sql)，两张新历史表仅授予运行角色查询、插入权限。21:27:23 至 21:27:28 仅切换 Next 网页。物料采集、个人连接和数据库容器启动标识未变。健康检查、公网登录页、前端产物、匿名访问边界及指定两色只读复核通过。未借用员工会话，人工业务验收待确认。
 
-如需回退，仅切换经演练的兼容应用包，保留 0071 账本、[归属预览](../../../server/sales-orders/normalization-preview.ts)、[归属完整核对](../../../server/sales-orders/normalization-full-evidence.ts)所需适配和全部新增记录。原始 V4 包不能直接用于已升级的库。保留[个人连接的密钥、密文和通道](issue221-personal-ainuoke-20261223.md#后续发布与维护)。
+当晚的回退方案仅切换经演练的兼容应用包，保留 0071 账本、[归属预览](../../../server/sales-orders/normalization-preview.ts)、[归属完整核对](../../../server/sales-orders/normalization-full-evidence.ts)所需适配和全部新增记录。原始 V4 包不能直接用于已升级的库。保留[个人连接的密钥、密文和通道](issue221-personal-ainuoke-20261223.md#后续发布与维护)。
+
+上述应用包和回退条件限于 12 月 24 日的 V5 发布。12 月 25 日的[#241 发布记录](https://github.com/clearisok/zhixu-erp/pull/241#issuecomment-8055624099)已涉及 0073 和 0074。后续操作先核对[当前状态](../../CURRENT_STATE.md)及现场迁移记录，不能直接沿用 V5 的回退包。

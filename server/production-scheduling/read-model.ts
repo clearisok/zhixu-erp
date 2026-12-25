@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import { productionGroupsForMasterData } from "../../features/operations-settings/model/master-data-presentation.js";
 import { canonicalDecimal } from "../quotes/decimal-projection.js";
 import { verifiedOrderBusinessSql } from "../sales-orders/business-verification-sql.js";
-import { effectiveOrderJoins, sourceOwnerSql } from "../sales-orders/effective-order-sql.js";
+import { currentFactoryStyleSql, effectiveOrderJoins, sourceOwnerSql } from "../sales-orders/effective-order-sql.js";
 import { planPageInfo, type PlanAllocationState, type PlanListQuery } from "./read-contract.js";
 import { planFail } from "./repository.js";
 
@@ -30,7 +30,7 @@ const orderProjection = (restricted = false) => `WITH planned AS (
     COALESCE(p.completed,0) AS completed_quantity,COALESCE(p.outstanding,0) AS outstanding_quantity,
     COALESCE(p.completed,0)+COALESCE(p.outstanding,0) AS accounted_quantity,
     COALESCE(p.assignment_count,0) AS "assignmentCount",COALESCE(h.version,0) AS "planVersion",
-    COALESCE(m.style_no,b.business_style_no) AS "styleNo",m.inside_order_no AS "factoryStyleNo",
+    COALESCE(m.style_no,b.business_style_no) AS "styleNo",${currentFactoryStyleSql("mirror")} AS "factoryStyleNo",
     COALESCE(m.customer_name_snapshot,b.customer_name) AS "customerName",m.brand_name_snapshot AS "brandName",
     m.sales_contract_no AS "contractNo",b.customer_reference AS "customerReference",
     COALESCE(m.contract_delivery_date,b.delivery_date)::text AS "deliveryDate"

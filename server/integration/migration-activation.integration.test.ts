@@ -38,6 +38,13 @@ test("server migration activation safety uses only a disposable PG16 container",
     const quoteFiles = [...mainFiles, "0068_quote_trim_default_usage.sql", "0069_quote_price_records.sql"];
     const integrityFile = "0070_ainuoke_capture_integrity.sql";
     const demandFile = "0071_material_demand_decisions.sql";
+    const groupsFile = "0072_personal_order_groups.sql";
+    const arrivalsFile = "0073_batch_arrivals.sql";
+    const fieldsFile = "0074_material_field_groups.sql";
+    // Check the expected pending ledger without running the deployment script.
+    const initializer = await readFile(resolve("ops/junto-next/initialize.mjs"), "utf8");
+    const declared = [...initializer.matchAll(/"(\d{4}_[a-z0-9_]+\.sql)"/gu)].map((match) => match[1]);
+    assert.deepEqual(declared, CURRENT_MIGRATION_FILES.slice(mainFiles.length));
     const historicalDirectory = async (files: readonly string[]) => {
       const entries = await Promise.all(files.map(async file => [file, await readFile(join(directory, file), "utf8")]));
       const path = await migrationDirectory(Object.fromEntries(entries));
@@ -48,6 +55,9 @@ test("server migration activation safety uses only a disposable PG16 container",
     for (const [label, files] of [
       ["empty", []], ["main", mainFiles], ["quote", quoteFiles],
       ["integrity", [...quoteFiles, integrityFile]],
+      ["arrivals", [...quoteFiles, integrityFile, demandFile, groupsFile, arrivalsFile]],
+      ["groups", [...quoteFiles, integrityFile, demandFile, groupsFile]],
+      ["demand", [...quoteFiles, integrityFile, demandFile]],
     ] as const) {
       const pool = new Pool({ connectionString: await postgres.createDatabase(label) });
       try {
@@ -55,7 +65,7 @@ test("server migration activation safety uses only a disposable PG16 container",
           await runMigrations(pool, await historicalDirectory(files));
           await pool.query("INSERT INTO quote_master_trims(id,name,normalized_name,unit) VALUES ('sample','Trim','trim','m')");
         }
-        if (label === "quote" || label === "integrity") {
+        if (files.length >= quoteFiles.length) {
           await pool.query(await readFile(resolve("scripts/next-local/cargo.sql"), "utf8"));
           await pool.query(`INSERT INTO wo_cargo_shipments(id,invoice,mode,departed,note)
             VALUES(gen_random_uuid(),'SYN-001','sea','2026-12-01','fixture')`);
@@ -72,7 +82,10 @@ test("server migration activation safety uses only a disposable PG16 container",
         const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
         const before = files.length ? await ledger() : [];
         const pending = CURRENT_MIGRATION_FILES.slice(files.length);
-        if (label === "integrity") assert.deepEqual(pending, [demandFile]);
+        if (label === "arrivals") assert.deepEqual(pending, [fieldsFile]);
+        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile]);
+        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile]);
+        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile]);
         else assert.ok(pending.includes(integrityFile));
         assert.deepEqual((await inspectMigrationStatus(pool, directory)).pending, pending);
         assert.deepEqual((await runMigrations(pool, directory)).applied, pending);
@@ -92,7 +105,10 @@ test("server migration activation safety uses only a disposable PG16 container",
           const trim = await pool.query("SELECT name,default_usage FROM quote_master_trims WHERE id='sample'");
           assert.deepEqual(trim.rows, [{ name: "Trim", default_usage: label === "main" ? null : "1.125" }]);
         }
-        if (label === "quote" || label === "integrity") {
+        for (const table of ["personal_material_field_revisions", "cargo_batch_arrivals", "personal_order_groups", "personal_order_group_members", "personal_order_group_revisions"]) {
+          assert.equal((await pool.query(`SELECT 1 FROM ${table} LIMIT 1`)).rowCount, 0);
+        }
+        if (files.length >= quoteFiles.length) {
           assert.deepEqual((await pool.query("SELECT result FROM quote_fx_events")).rows, [{ result: { sample: true } }]);
         }
       } finally {

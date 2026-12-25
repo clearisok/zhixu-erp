@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "24e2190c860a8686ef065b9d6a421c5fc7166a7d",
-  "verifiedAt": "2026-12-24",
+  "baselineSha": "03c8d6c7837263493ac75c5a12eb166724d8cc61",
+  "verifiedAt": "2026-12-25",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -6965,6 +6965,60 @@
       "sha256": "6e05f24ac4a5d0663b3805e17463fe3281cf6b92be878349021fb99c4999d8d0",
       "supersedes": "next-tracking-decisions-20261224",
       "changeReason": "Record D226-V5. Approved Next material decisions, scoped version review, purchase exceptions, unit handling and immutable history."
+    },
+    {
+      "id": "next-follow-up-decisions-20261224",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c1d7be009bbaf8d3f171712ea3cba4893c49f8f7",
+      "sha256": "a75ff94b06cb5c08f74a25be15ae31b1a5d82276eeb1d1082e99f5a9b70581ae",
+      "supersedes": "next-demand-decisions-20261224",
+      "changeReason": "Record D230-A. Approved Next material follow-up, separate receipt and purchase deficits, single-supplier preview and dated coverage."
+    },
+    {
+      "id": "next-personal-groups-decisions-20261224",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9523bead48c124669fafc44b73ddd4bca2c7d6e0",
+      "sha256": "137084661a904f3272f7fe8777df20c749968b96df5a9d2259b50ef0c1f5bc4d",
+      "supersedes": "next-follow-up-decisions-20261224",
+      "changeReason": "Record D232-P. Account-private order groups, per-device selection and a common authorized set for tracking, shipping advice and follow-up previews."
+    },
+    {
+      "id": "next-material-recovery-audit-20261225",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "26ed31dc319b2090b09e01b387a8fde13243b920",
+      "sha256": "aeb698ae6882aafa8dc129c7f322bced5032daa9d13b024c094dcb69fce4d998",
+      "supersedes": "next-junto-live-audit-20261222",
+      "changeReason": "Document bounded retries, deferred retries and retained pause evidence for the Next material worker."
+    },
+    {
+      "id": "next-material-recovery-decisions-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "26ed31dc319b2090b09e01b387a8fde13243b920",
+      "sha256": "9252563950d9aafe2924ccf0f922363f035bdca11ddcf8aecde51adcf2e7814d",
+      "supersedes": "next-personal-groups-decisions-20261224",
+      "changeReason": "Record D236 for the approved factory style projection and recovery policy on Next."
+    },
+    {
+      "id": "next-batch-arrivals-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5db9d6ca71378bf9830f450a0b76ce0dce08b789",
+      "sha256": "6acb1fc207beef0021d326aa430645cb9548eb8e4cf22443c3f205d2583c432b",
+      "supersedes": "next-material-recovery-decisions-20261225",
+      "changeReason": "Record D238 for complete batch receipts and material coverage, retaining D236."
+    },
+    {
+      "id": "next-material-fields-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "4f6bf9b5d120c42215412451b16a7a2f46d33d34",
+      "sha256": "417477e92ed1a7459b709555eaad5e41f109ef6e6caec25d0776d59bc05e557e",
+      "supersedes": "next-batch-arrivals-20261225",
+      "changeReason": "Record D239-P for per-account, ordered field definitions and local view selection."
     }
   ],
   "pages": [

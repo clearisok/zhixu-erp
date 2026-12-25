@@ -74,6 +74,12 @@ function allocate(bases: string[], mode: string, day: string | null) {
   }
   return { invoice: "", unresolved: "ambiguous" as const };
 }
+function declaredGroup(allocation: ReturnType<typeof allocate>, day: string | null) {
+  // A generated label must never join a real invoice with the same spelling.
+  return allocation.expressByDay
+    ? id("express-day", day)
+    : allocation.invoice ? id("invoice", allocation.invoice) : null;
+}
 function byId(entries: Row[], key: string) {
   const map = new Map<string, Row[]>();
   for (const r of entries) {
@@ -156,20 +162,8 @@ function item(
     const day = date(first.ckrq),
       mode = transportMode(first.TransType);
     const allocation = allocate(bases, mode, day);
-    // A generated label must never join a real invoice with the same spelling.
-    const group = allocation.expressByDay
-      ? id("express-day", day)
-      : allocation.invoice
-        ? id("invoice", allocation.invoice)
-        : id(
-            "unresolved",
-            issue,
-            dispatch,
-            r.lx,
-            bases,
-            mode,
-            !issue || !dispatch ? lineId : null,
-          );
+    const group = declaredGroup(allocation, day) ??
+      id("unresolved", issue, dispatch, r.lx, bases, mode, !issue || !dispatch ? lineId : null);
     const b: GpsBatch = {
       id: lineId,
       group,
@@ -302,13 +296,23 @@ export function projectFreight(f: Freight, archive: GpsSnapshot): GpsSnapshot {
     });
   }
   const demands = new Map<string, Row[]>();
+  const incompleteBatches = new Set<string>();
   for (const r of rows(
     f.materials,
     "6087051",
     "ExpContractNo id lx CnName QtyUnit TotalNum cgmxid cgnum rkmxid rknum ckmxid ckdh ckrq OutStoreNum cymxid cydh cyrq CYNum TransType",
   )) {
     const contract = str(r.ExpContractNo);
-    if (!tracks.has(contract)) continue;
+    if (!tracks.has(contract)) {
+      // Out-of-catalog rows stay private but cannot silently shrink a receipt.
+      if (r.cymxid != null) {
+        const bases = distinct([...(invoices.get(match(r)) ?? [])].map(invoiceNumber));
+        const day = date(r.ckrq);
+        const group = declaredGroup(allocate(bases, transportMode(r.TransType), day), day);
+        if (group) incompleteBatches.add(group);
+      }
+      continue;
+    }
     if (!r.id || !str(r.lx)) throw Error("direct_demand_key");
     const k = id(contract, r.lx, r.id);
     const lines = demands.get(k) ?? [];
@@ -367,6 +371,7 @@ export function projectFreight(f: Freight, archive: GpsSnapshot): GpsSnapshot {
   if (f.materials.fields.includes('InStorageNum')) bindTracking(f,origins);
   return {
     direct: true,
+    ...(incompleteBatches.size ? { incompleteBatches } : {}),
     ...(f.materials.fields.includes("InStorageNum") ? {tracking:true} : {}),
     capturedAt: f.at,
     day,

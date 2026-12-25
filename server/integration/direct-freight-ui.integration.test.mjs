@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { syntheticEdition } from "./gps-fixture.mjs";
-import { startFulfillment } from "./next-fulfillment-fixture.mjs";
+import { day, startFulfillment } from "./next-fulfillment-fixture.mjs";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { projectFreight } from "../cargo/direct-freight.ts";
 
@@ -78,9 +78,19 @@ test(
     }
     for (const n of ["派送1", "派送2", "INVALID"])
       invoices.rows.push(["ISSUE2", "SHIP2", "面料", n]);
+    for (const [i, row] of materials.rows.slice(0, 2).entries()) {
+      const extra = [...row];
+      for (const field of ["id", "cgmxid", "rkmxid", "ckmxid", "cymxid"])
+        extra[materials.fields.indexOf(field)] = 200 + i;
+      extra[materials.fields.indexOf("ckrq")] = day(-2 + i);
+      extra[materials.fields.indexOf("ckdh")] = "NEW" + i;
+      materials.rows.push(extra);
+      invoices.rows.push(["NEW" + i, "SHIP" + i, "面料", "NEW-CX"]);
+    }
+    declarations.rows.push(["D5", "NEW-CX"]);
     edition.gps = projectFreight(
       {
-        at: "2026-12-23T06:00:00Z",
+        at: new Date().toISOString(),
         contracts,
         materials,
         invoices,
@@ -92,7 +102,16 @@ test(
     await withDeskBrowser(
       t,
       { ...f, origin },
-      async ({ command, evaluate, login, visit, has, screen, errors }) => {
+      async ({
+        command,
+        evaluate,
+        until,
+        login,
+        visit,
+        has,
+        screen,
+        errors,
+      }) => {
         await login("buyer");
         for (const width of [1440, 390]) {
           await command("Emulation.setDeviceMetricsOverride", {
@@ -104,7 +123,7 @@ test(
           await visit("/transit");
           await has("DEMO-CX");
           await has("按预计日补录");
-          await has("共 2 批");
+          await has("共 3 批");
           await has("快递2026-12-07");
           await has("按出库日归批");
           await has("未报关快递");
@@ -115,6 +134,23 @@ test(
           );
           await screen("invoice-" + width);
           await evaluate(
+            "[...document.querySelectorAll('button')].find(b=>b.textContent==='确认到厂').click()",
+          );
+          await has("确认整批到厂");
+          await has("2 份合同 · 2 行分配");
+          assert.equal(
+            await evaluate(
+              "document.querySelector('[role=dialog] input').value",
+            ),
+            day(),
+          );
+          await screen("arrival-" + width);
+          await evaluate(
+            "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='取消').click()",
+          );
+          await until("!document.querySelector('[role=dialog]')", "cancel");
+
+          await evaluate(
             "[...document.querySelectorAll('button')].find(b=>b.textContent.includes('DEMO-CX')).click()",
           );
           await has("DEMO-CX-A / DEMO-CX-B");
@@ -124,6 +160,37 @@ test(
           await has("染色布");
           await screen("materials-" + width);
         }
+        await visit("/transit?order=" + f.primary);
+        await has("确认到厂");
+        await evaluate(
+          "[...document.querySelectorAll('button')].find(b=>b.textContent==='确认到厂').click()",
+        );
+        await has("2 份合同 · 2 行分配");
+        await has("DEMO-222");
+        const setDate = (date) =>
+          evaluate(`(() => {
+          const e=document.querySelector('[role=dialog] input');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'${date}');
+          e.dispatchEvent(new Event('input',{bubbles:true}));
+        })()`);
+        await setDate(day(-2));
+        await has("请选择最晚出库日");
+        await setDate(day(-1));
+        await evaluate(
+          "document.querySelector('[role=dialog] .solid').click()",
+        );
+        await has("人工登记");
+        await visit("/transit");
+        await has("人工登记");
+        await has("2 / 2 行");
+        await evaluate(
+          "[...document.querySelectorAll('button')].find(b=>b.textContent.includes('NEW-CX')).click()",
+        );
+        await until(
+          "document.querySelector('[role=dialog]')?.innerText.includes('人工登记')",
+          "arrival provenance",
+        );
+        await screen("arrival-detail");
         assert.deepEqual(errors, []);
       },
     );

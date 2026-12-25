@@ -21,7 +21,14 @@ import {
   materialId,
   type Detail,
 } from "./material-events";
+import { MaterialFollowUp } from "./material-follow-up";
+import { GroupEditor } from "./order-group-editor";
+import { useMaterialFields } from "./material-field-groups";
+import { fieldColumns, fieldModes as modes } from "../../server/cargo/material-fields";
+import { OrderGroupBar } from "./order-group-bar";
+import { scopeParams, usePersonalGroups } from "./order-group-selection";
 import { MaterialSettings, fmt, gapTone } from "./material-settings";
+import { coverage } from "../../server/cargo/follow-coverage";
 import type { TrackingResult } from "../../server/cargo/tracking-page";
 import {
   columns,
@@ -39,13 +46,13 @@ import {
 } from "../../server/cargo/tracking-values";
 import "./material-desk.css";
 
-const modes = {
-  常用列: [-1, 7, 9, 10, 11, 18, 19, 20],
-  入库: [-1, 6, 7, 9, 10, 11, 12, 13, 14],
-  出运: [-1, 6, 14, 15, 16, 17, 18, 19, 20],
-  "全部 21 列": columns.map((_, i) => i).filter((i) => i !== 8),
-};
 type View = keyof typeof modes;
+const gridClass: Record<View, string> = {
+  常用列: "mt-main",
+  入库: "mt-stock mt-more",
+  出运: "mt-sent mt-more",
+  "全部 21 列": "mt-wide",
+};
 type State = Options & {
   view: View;
   flat: boolean;
@@ -113,6 +120,10 @@ function cell(
   const check =
     (j === 18 && missing(r).length > 0) ||
     ((j === 15 || (normal && j === 19)) && draft(r).length > 0);
+  const shortage = j === 20 && text === "已发批次均到厂"
+    ? coverage(r, day, "").arrivalGap
+    : null;
+  const arrivalHint = shortage && shortage > 0 ? "尚差 " + fmt(shortage) + " " + unit : "";
   const gap = j === 11 && typeof x === "number";
   const cls = gap
     ? gapTone(x)
@@ -135,7 +146,7 @@ function cell(
         label,
         gap ? (x < 0 ? "欠料" : "已满足") : "",
         text,
-        j === 20 ? "" : unit,
+        j === 20 ? arrivalHint : unit,
         status === "confirmed" ? "已确认" : hint,
       ]
         .filter(Boolean)
@@ -143,6 +154,7 @@ function cell(
       onClick={() => open(r, j)}
     >
       {text}
+      {arrivalHint && <small className="mt-arrival-hint">{arrivalHint}</small>}
       {status === "confirmed" && (
         <Check className="mt-confirmed" aria-hidden="true" />
       )}
@@ -309,6 +321,8 @@ export function MaterialDesk({
   const [draw, show] = useState(""),
     [detail, select] = useState<Detail>();
   const [notice, notify] = useState("");
+  const groups = usePersonalGroups(orderId);
+  const fields = useMaterialFields(draw === "fields");
   const { view, flat, advice, q, page, sort, desc, overseas, review, extra } =
     s;
   const change = (delta: Partial<State>) => {
@@ -320,7 +334,7 @@ export function MaterialDesk({
     q,
     page: String(page),
   });
-  if (orderId) params.set("orderId", orderId);
+  scopeParams(params, groups.scope);
   if (sort >= 0) params.set("sort", String(sort));
   for (const [k, v] of Object.entries({
     flat,
@@ -331,7 +345,7 @@ export function MaterialDesk({
     review: review && !advice,
   }))
     if (v) params.set(k, "1");
-  const req = useGpsQuery<TrackingResult>("/materials?" + params, 160);
+  const req = useGpsQuery<TrackingResult>(groups.ready ? "/materials?" + params : null, 160);
   const { data } = req,
     items = data?.items ?? [];
   const selected = items.find((r) => r.order === draw),
@@ -385,8 +399,13 @@ export function MaterialDesk({
     }
   }, [inDetail, ready, origin]);
   const area = advice ? "出运建议" : "物料详情";
-  const wide = view === "全部 21 列",
-    cols = flat && !wide ? [1, ...modes[view]] : modes[view];
+  const custom = fields.current && fieldColumns(fields.current.ids, flat);
+  const wide = !custom && view === "全部 21 列";
+  const cols = custom ?? (flat && !wide ? [1, ...modes[view]] : modes[view]);
+  const switchFields = (id: string, preset: View = "常用列") => {
+    fields.select(id);
+    set((o) => ({ ...o, view: preset, sort: -1, desc: true }));
+  };
   const title = (m: Material) => (
     <>
       {[
@@ -465,8 +484,10 @@ export function MaterialDesk({
                 aria-pressed={area === k}
                 onClick={() => {
                   if (detail) back();
-                  if (area !== k)
+                  if (area !== k) {
+                    show("");
                     change({ advice: k === "出运建议", sort: -1 });
+                  }
                 }}
               >
                 {k}
@@ -476,6 +497,17 @@ export function MaterialDesk({
         </div>
       </NextHeader>
       <div className="mt-workspace">
+        {!orderId && (!detail || groups.invalid) && (
+          <OrderGroupBar
+            state={groups}
+            q={q}
+            reset={(q) => {
+              if (detail) back();
+              show("");
+              change({ q });
+            }}
+          />
+        )}
         {notice && (
           <div className="wn-notice" role="status">
             {notice}
@@ -484,8 +516,29 @@ export function MaterialDesk({
             </button>
           </div>
         )}
-        {detail ? (
-          !data ? (
+        {draw === "follow" && groups.ready && (
+          <MaterialFollowUp
+            key={JSON.stringify(groups.scope)}
+            scope={groups.scope}
+            reloadGroups={groups.refresh}
+            {...settings}
+            {...{ q, review, overseas, detail, select, open, back }}
+            close={() => show("")}
+            saved={(message) => {
+              notify(message);
+              req.retry();
+              back();
+            }}
+          />
+        )}
+        {groups.invalid ? (
+          <div className="wg-pending" role="alert">
+            所选订单组已失效，请重新选择订单组或全部订单
+          </div>
+        ) : !groups.ready ? (
+          <GpsPending error={groups.error} retry={groups.refresh} />
+        ) : detail ? (
+          draw === "follow" ? null : !data ? (
             <GpsPending {...req} />
           ) : r ? (
             <Events
@@ -527,12 +580,15 @@ export function MaterialDesk({
                     />
                     仅看待确认
                   </label>
+                  <button
+                    className="wn-btn mt-follow-open"
+                    aria-haspopup="dialog"
+                    onClick={() => show("follow")}
+                  >
+                    跟进
+                  </button>
                 </div>
-                <div
-                  className="wn-tabs mt-layout"
-                  role="group"
-                  aria-label="列表视图"
-                >
+                <div className="wn-tabs mt-layout" role="group" aria-label="列表视图">
                   {["按款分组", "平铺列表"].map((k, i) => (
                     <button
                       key={k}
@@ -547,31 +603,68 @@ export function MaterialDesk({
                   ))}
                 </div>
                 <div
-                  className="wn-tabs mt-columns"
+                  className={
+                    "wn-tabs mt-columns" + (fields.groups.length ? " mt-has-fields" : "")
+                  }
                   role="group"
                   aria-label="显示字段"
                 >
                   {(Object.keys(modes) as View[]).map((k) => (
                     <button
                       key={k}
-                      aria-pressed={view === k}
-                      onClick={() => change({ view: k, sort: -1, desc: true })}
+                      aria-pressed={!custom && view === k}
+                      onClick={() => switchFields("", k)}
                     >
                       {k}
                     </button>
                   ))}
+                  {fields.groups.slice(0, 2).map((g) => (
+                    <button
+                      key={g.id}
+                      title={g.name}
+                      className="mt-field-tab"
+                      aria-pressed={fields.current?.id === g.id}
+                      onClick={() => switchFields(g.id)}
+                    >
+                      {g.name}
+                    </button>
+                  ))}
+                  {fields.groups.length > 2 && (
+                    <select
+                      aria-label="更多字段组"
+                      value={
+                        fields.groups.slice(2).some((g) => g.id === fields.current?.id)
+                          ? fields.current?.id
+                          : ""
+                      }
+                      onChange={(e) => switchFields(e.target.value)}
+                    >
+                      <option value="" disabled>
+                        更多字段组
+                      </option>
+                      {fields.groups.slice(2).map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 {option}
               </div>
             )}
-            {!data ? (
-              <GpsPending {...req} />
+            {!data || (!advice && fields.restoring) ? (
+              <GpsPending
+                {...req}
+                retry={() => {
+                  groups.refresh();
+                  req.retry();
+                }}
+              />
             ) : (
               <>
                 {data.pending && (
-                  <p className="wg-warning">
-                    部分合同的物料明细还未就绪，可到原核对查看。
-                  </p>
+                  <p className="wg-warning">部分合同的物料明细还未就绪，可到原核对查看。</p>
                 )}
                 {advice ? (
                   <Advice data={data} opt={s} open={open} />
@@ -580,38 +673,25 @@ export function MaterialDesk({
                     className={
                       "mt-grid " +
                       (flat ? "mt-flat " : "mt-grouped ") +
-                      (view === "入库"
-                        ? "mt-stock "
-                        : view === "出运"
-                          ? "mt-sent "
-                          : "") +
-                      (wide
-                        ? "mt-wide"
-                        : view === "常用列"
-                          ? "mt-main"
-                          : "mt-more")
+                      (custom ? "mt-wide mt-custom" : gridClass[view])
                     }
                   >
                     <GpsTable
                       flat={flat}
                       header={header}
                       label="艾诺科物料"
-                      columns={cols.map((j) =>
-                        j === -1 ? "品名 / 颜色" : columns[j],
-                      )}
+                      columns={cols.map((j) => (j === -1 ? "品名 / 颜色" : columns[j]))}
                       rows={items.map((r) => {
                         const v = values(r, s, data.day);
                         return {
                           id: materialId(r),
-                          group: flat
-                            ? undefined
-                            : { id: r.style, heading: title(r) },
+                          group: flat ? undefined : { id: r.style, heading: title(r) },
                           cells: cols.map((j) =>
                             cell(
                               r,
                               v,
                               j,
-                              view === "常用列",
+                              !custom && view === "常用列",
                               open,
                               show,
                               data.day,
@@ -628,24 +708,20 @@ export function MaterialDesk({
                         >
                           回到常用列
                         </button>
-                        {["物料资料", "需求与入库", "出运与到厂"].map(
-                          (v, i) => (
-                            <button
-                              key={v}
-                              className="wn-link"
-                              onClick={() =>
-                                document
-                                  .querySelector(".mt-grid .wg-scroll")
-                                  ?.scrollTo({
-                                    left: [0, 620, 5000][i],
-                                    behavior: "smooth",
-                                  })
-                              }
-                            >
-                              {v}
-                            </button>
-                          ),
-                        )}
+                        {["物料资料", "需求与入库", "出运与到厂"].map((v, i) => (
+                          <button
+                            key={v}
+                            className="wn-link"
+                            onClick={() =>
+                              document.querySelector(".mt-grid .wg-scroll")?.scrollTo({
+                                left: [0, 620, 5000][i],
+                                behavior: "smooth",
+                              })
+                            }
+                          >
+                            {v}
+                          </button>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -663,8 +739,24 @@ export function MaterialDesk({
                 />
               </>
             )}
+            {draw === "fields" && (
+              <GroupEditor
+                fields
+                groups={fields.groups}
+                initial={fields.current?.id || ""}
+                saving={fields.saving}
+                error={fields.saveError}
+                onClose={() => show("rule")}
+                onSave={async (draft, focus) => {
+                  if (await fields.save(draft, focus)) {
+                    set((o) => ({ ...o, view: "常用列", sort: -1, desc: true }));
+                    show("");
+                  }
+                }}
+              />
+            )}
             <Drawer
-              open={!!draw}
+              open={!!draw && draw !== "follow" && draw !== "fields"}
               onClose={() => show("")}
               title={draw === "rule" ? "物料设置" : "销售合同"}
               className="wn-drawer"
@@ -676,6 +768,21 @@ export function MaterialDesk({
             >
               {draw === "rule" ? (
                 <MaterialSettings
+                  fields={
+                    <button
+                      disabled={!fields.ready && !fields.error}
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        if (fields.error) fields.refresh();
+                        else {
+                          fields.resetError();
+                          show("fields");
+                        }
+                      }}
+                    >
+                      {fields.error ? fields.error + "，重试" : "字段配置"}
+                    </button>
+                  }
                   overseas={overseas}
                   setOverseas={(overseas) => change({ overseas })}
                   refresh={req.retry}
@@ -692,16 +799,11 @@ export function MaterialDesk({
                       ["品牌", selected.brand],
                       [
                         "成衣数量",
-                        order?.quantity != null
-                          ? fmt(order.quantity) + " 件"
-                          : "—",
+                        order?.quantity != null ? fmt(order.quantity) + " 件" : "—",
                       ],
                       ["合同交期", order?.contractDeliveryDate || "—"],
                       ["原始需求", stats.source + " 条"],
-                      [
-                        "面料 / 辅料",
-                        stats.fabric + " 行 / " + stats.other + " 行",
-                      ],
+                      ["面料 / 辅料", stats.fabric + " 行 / " + stats.other + " 行"],
                     ]}
                   />
                 )

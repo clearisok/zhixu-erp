@@ -1,3 +1,4 @@
+import { applyArrivals } from "../cargo/batch-arrivals.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { projectFreight, invoiceNumber } from "../cargo/direct-freight.ts";
@@ -293,4 +294,20 @@ test("reject absent, empty, malformed and duplicate declaration identities", () 
   const p = sample();
   p.declarations.fields[1] = "Wrong";
   assert.throws(p.project);
+});
+
+test("Rows outside the catalog block signing a visible part of an invoice", () => {
+  const { project, archive, materials } = sample(["10", "10"]);
+  archive.orders[0].items[0].batches[0].arrived = null;
+  materials[1].ExpContractNo = "MISSING";
+  const {
+    s,
+    linked,
+    groups: [group],
+  } = project();
+  assert.equal(group.lines, 1);
+  assert.equal(
+    applyArrivals(s, linked, [], "buyer")[group.id].reason,
+    "合同范围待核",
+  );
 });

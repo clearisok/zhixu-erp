@@ -1,0 +1,12 @@
+{
+  "baselineSha": "66af83748d225a77c19c87333a1418cba1ce8e72",
+  "level": "V0",
+  "paths": ["features/next-desk/data.ts", "features/next-desk/desk.tsx"],
+  "pages": ["material", "order-list", "navigation"],
+  "visibleDifference": "none",
+  "evidence": [
+    "docs/tasks/active/issue234-next-ledger-loading.md",
+    "tests/next-pagination.test.mjs",
+    "server/integration/next-ledger-loading-ui.integration.test.mjs"
+  ]
+}

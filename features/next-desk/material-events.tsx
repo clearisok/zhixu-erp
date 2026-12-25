@@ -1,9 +1,11 @@
 import { type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
+import { arrivalLabel } from "./gps-model";
 import { Badge } from "./boards";
 import { Facts } from "./gps-details";
 import { GpsTable } from "./gps-client";
 import { DemandConfirmation, type DemandDraft } from "./material-demand";
+import { coverage, effectiveNeed } from "../../server/cargo/follow-coverage";
 import { fmt, gapTone } from "./material-settings";
 import {
   customer,
@@ -143,7 +145,7 @@ function timeline(r: Material, opt: Options) {
         "到厂",
         t.inv,
         quantity(t, opt.extra),
-        t.src === "eta" ? "按预计日补录" : "到厂记录",
+        arrivalLabel(t.src) || "到厂记录",
         t.unit,
       ]);
   }
@@ -161,6 +163,23 @@ function timeline(r: Material, opt: Options) {
       ]),
   );
 }
+function ArrivalCoverage({ r, day }: { r: Material; day: string }) {
+  const { arrived, arrivalGap, covered, expected } = coverage(r, day, "");
+  const need = effectiveNeed(r);
+  return (
+    <div className="mt-inline">
+      <span>
+        已记到厂 {fmt(arrived)} / {fmt(need)} {r.unit}
+        {arrivalGap === null
+          ? "，缺口待核"
+          : arrivalGap > 0 && "，尚差 " + fmt(arrivalGap) + " " + r.unit}
+      </span>
+      {covered && <span>登记覆盖日 {covered}</span>}
+      {expected && <span>预计覆盖日 {expected}</span>}
+    </div>
+  );
+}
+
 export function Events({
   r,
   items,
@@ -412,6 +431,7 @@ export function Events({
               ["预计到柬日期", v[20]],
             ]}
           />
+          {tab === "到厂" && <ArrivalCoverage r={r} day={day} />}
           <div className="mt-inline">
             <Option {...settings} />
             {source && (
@@ -472,10 +492,8 @@ export function Events({
                   fmt(quantity(t, opt.extra)) + " " + (t.unit || unit),
                   t.eta || "待核",
                   t.arr || "—",
-                  t.src === "eta"
-                    ? "按预计日补录"
-                    : t.arr
-                      ? "到厂记录"
+                  t.arr
+                      ? arrivalLabel(t.src) || "到厂记录"
                       : t.review
                         ? "待核"
                         : "未到厂",

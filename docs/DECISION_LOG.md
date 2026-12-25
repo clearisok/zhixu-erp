@@ -1,5 +1,32 @@
 # 决策日志
 
+### D239-P Next 物料追踪的个人字段组
+
+2026-12-25 · Active · [用户批准 v1-P](tasks/active/issue239-material-fields.md)。延续 D232-P 的个人使用范围，字段配置只影响物料详情的显示列及顺序，四个内置视图保留。复用[分组编辑器](../features/next-desk/order-group-editor.tsx)，[字段键](../server/cargo/material-fields.ts)限定已有 21 列。品名保留明细入口，平铺时保留工厂款号。[0074](../database/migrations/0074_material_field_groups.sql)和[读写路由](../server/cargo/field-groups.ts)按当前账号追加版本，拒绝过期覆盖。[本机偏好](../features/next-desk/material-field-groups.ts)仅保留已选组 ID，切窗不触发重读。保持订单组与 D226、D230-A 的计算口径。
+
+### D238 Next 艾诺科出运整批到厂
+
+2026-12-25 · Active · [用户批准 v1](tasks/active/issue238-batch-arrivals.md)。补充 D224 及 D230-A。对已归批且全体成员可核实的出运，在[织序独立追加人工到厂记录](../database/migrations/0073_batch_arrivals.sql)。[登记与投影](../server/cargo/batch-arrivals.ts)以整票或按出库日合并的快递为单位，绑定当时有效的合同、来源分配明细与日期，排除重复登记和过期提交。仅成员一致时显示，既有日期或历史补录优先保留。人工实际日期可晚于来源快照，不能晚于上海当天。[跟进覆盖](../server/cargo/follow-coverage.ts)仅在原生效、单位与数量条件成立时计入，不把预计日补录计入实际覆盖。
+
+### D236 · Next 工厂款号随可信目录更新
+
+2026-12-25 · Active · [批准 v3](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8053816008)。仅对 Next 物料进程和直采应用，前向替代 D180、D194 相关的工厂款号漂移即停规则。来源 ID 和销售合同号仍须双键一致。工厂款号是可变业务属性。同一批读数变化时拒绝该批，已核实的正常业务变化或短时请求故障按原两次重试后至少等一周期。其他来源保护、历史暂停和非 Next 路径不变。现行业务读取采用已接收目录，不回填历史。代码见 [重读](../server/ainuoke-source/material-recapture.ts)、[进程](../server/local-edition/material-worker.ts)和[当前查询](../server/sales-orders/effective-order-sql.ts)。
+
+### D232-P Next 物料追踪的个人订单组
+
+2026-12-24 · Active · [用户批准 v1-P 与验证范围](tasks/active/issue232-personal-groups.md)。同一账号在同一实例内共享个人定义，当前选中组保留在本机。只影响物料详情、出运建议、跟进和催料清单。保持 D230-A 和 D226-V5 的计算、复制和权限。
+
+- [0072](../database/migrations/0072_personal_order_groups.sql)为个人分组、正式订单成员和版本审计增表。[独立接口](../server/cargo/order-groups.ts)沿用会话、写入边界及订单和进度读取权，校验账户、版本、可见目录和有效订单。目录暂时不可见的关联继续保留且不返回。[归属核对](../server/sales-orders/normalization-preview.ts)登记已知外键，排除个人偏好及计数，不以个人分组决定业务归属。
+- [物料路由](../server/cargo/gps-routes.ts)先按完整有权目录排除归属冲突，再按稳定订单主键取并集，先筛后算。空组及失效组不能扩大成全部订单。[跟进预览](../server/cargo/follow-page.ts)绑定版本与有效成员。[切组](../features/next-desk/order-group-selection.ts)只留本机选择，保存草稿不改变原合同、库存、排单或人工需求。
+
+### D230-A Next 物料跟进与单家催料
+
+2026-12-24 · Active · [用户决定及验收](tasks/active/issue230-follow-up.md)。在 D226-V5 上增加只读视图。替换预计列可能将末批到厂显示为整单到齐的措辞。现有差额、出运建议、原核对及到厂原始记录不变。
+
+- [分组](../server/cargo/follow-page.ts)在[现有路由](../server/cargo/gps-routes.ts)复核会话、订单归属、订单和款式进度读取权后使用 V5 生效需求。跨合同只累加可靠同料、同规格、同色同单位的正缺口。多余仓及其他合同的盈余不抵扣。
+- [催料](../server/cargo/follow-up.ts)限明确自购、采购量为正、净入库严格低于采购的 99%，且净入库与上海当日已发各自都未覆盖需求。未来预约不算已发。按可唯一归属的采购单扣净入库，只列正余量。需求待核、来源过期、归属或单位不明不能催。仅预览一家，可复制全部匹配页，复制前重验权限及版本。
+- [覆盖](../server/cargo/follow-coverage.ts)分开计算可信到厂登记和预计累计首次满足需求的日期。历史补录不作实收。仅有排单查看权时按最早适用正式排单和既有提前期提示风险。[跟进抽屉](../features/next-desk/material-follow-up.tsx)复用已有事件详情，不写回来源或排单。
+
 ### D226-V5 Next 物料的最终需求、确认和更新
 
 2026-12-24 · Active · [用户决定及范围](tasks/active/issue226-demand.md)。取代 D226 在 Next 追踪页的双需求列及条料试算，原核对、接入范围、批次与到厂和差额符号继续适用。上线待另行授权。

@@ -2,14 +2,28 @@ import type { PoolClient } from "pg";
 import type { TrialContract } from "../ainuoke-source/material-trial.js";
 import type { ContractLink } from "./gps-view.js";
 import {
+  currentFactoryStyleSql,
   effectiveOrderJoins,
   sourceOwnerSql,
 } from "../sales-orders/effective-order-sql.js";
 
-export type OwnedContract = ContractLink & { due: string | null };
+export type OwnedContract = ContractLink & {
+  due: string | null;
+  style: string;
+  factoryStyle: string;
+  brand: string;
+  status: string;
+  quantity: number | null;
+};
 export async function ownedContracts(c: PoolClient) {
   return (
-    await c.query<OwnedContract>(`SELECT so.id::text id,l.sales_contract_no contract,l.external_id "sourceId",m.contract_delivery_date::text due
+    await c.query<OwnedContract>(`SELECT so.id::text id,l.sales_contract_no contract,l.external_id "sourceId",m.contract_delivery_date::text due,
+      COALESCE(m.style_no,'') style, COALESCE(${currentFactoryStyleSql("cargo")},'') "factoryStyle",
+      COALESCE(m.brand_name_snapshot,'') brand, m.quantity::float8 quantity,
+      CASE so.lifecycle_state
+        WHEN 'draft' THEN '草稿' WHEN 'confirmed' THEN '已确认' WHEN 'active' THEN '执行中'
+        WHEN 'completed' THEN '已完成' WHEN 'cancelled' THEN '已取消' ELSE '待核实'
+      END status
     FROM sales_orders so ${effectiveOrderJoins(true)}
     JOIN sales_order_source_links l ON l.sales_order_id=${sourceOwnerSql(true)}
       AND l.source_system='ainuoke' AND l.source_entity_type='sales_contract'

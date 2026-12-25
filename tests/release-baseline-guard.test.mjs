@@ -11,8 +11,23 @@ import { validateBaseline, manifestPath, cssImports, isUiPath, readEvidenceBlob,
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const original = JSON.parse(readFileSync(path.join(repository, manifestPath), 'utf8'));
 const commits = new Set([original.baselineSha, ...original.evidence.flatMap(item => [item.recordedAtSha, item.renderedSourceSha]), ...original.runtimeSnapshots.map(item => item.sourceSha), ...original.capabilities.flatMap(item => Object.values(item.statusEvidence).map(claim => claim.sourceSha))].filter(Boolean));
-const frozenBlobs = readEvidenceBlobs(repository, original.evidence);
+// The repository's document history and screenshots together exceed a single
+// 64 MiB payload. Use exactly two bounded reads, without changing the reader.
+const frozenBlobs = new Map([
+  ...readEvidenceBlobs(repository, original.evidence.filter(item => item.kind === 'document')),
+  ...readEvidenceBlobs(repository, original.evidence.filter(item => item.kind !== 'document')),
+]);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+
+test('the two frozen input batches preserve every historical blob and digest', () => {
+  const keys = new Set();
+  for (const item of original.evidence) {
+    const key = `${item.recordedAtSha}:${item.path}`;
+    keys.add(key);
+    assert.equal(hash(frozenBlobs.get(key)), item.sha256, item.id);
+  }
+  assert.equal(frozenBlobs.size, keys.size);
+});
 
 function fixture(t) {
   const parent = realpathSync(tmpdir());

@@ -56,7 +56,7 @@ v2 个人版仅接入 Junto Next。系统设置增加「艾诺科账号配置」
 
 12 月 23 日 18:28 至 18:29，[#214 U2](https://github.com/clearisok/zhixu-erp/issues/214#issuecomment-7989163217) 将应用与采集推进到 9adaed02a794cc120d4941dcb28692955b14b041，个人服务保留 22a283be。[18:43 复核](https://github.com/clearisok/zhixu-erp/issues/221#issuecomment-7989493280)确认本人配置页及登录源码无变化，五个个人服务模块的编译产物一致，私有通道只读检查通过。公网配置页返回 200，匿名配置请求返回 401 并禁止缓存。
 
-12 月 24 日核对 Git 历史，22a283be 已随 [#227](https://github.com/clearisok/zhixu-erp/pull/227) 进入 main。[#222](https://github.com/clearisok/zhixu-erp/pull/222) 此后仅余 9e95a323 的五份文档差异。[#228 发布记录](issue226-demand.md#v5-部署核对)列出三个服务的独立版本及 0071 兼容回退条件。维护前核实现场的版本、挂载、协议与新增写入，保留三个 Compose 文件和私有通道。
+12 月 24 日核对 Git 历史，22a283be 已随 [#227](https://github.com/clearisok/zhixu-erp/pull/227) 进入 main。[#222](https://github.com/clearisok/zhixu-erp/pull/222) 仅余 9e95a323 的五份文档差异，已按[用户决定](https://github.com/clearisok/zhixu-erp/issues/221#issuecomment-8034903638)[关闭旧 PR](https://github.com/clearisok/zhixu-erp/pull/222#issuecomment-8034923310)。[文档 PR #229](https://github.com/clearisok/zhixu-erp/pull/229) 承接验收记录。[#228 发布记录](issue226-demand.md#v5-部署核对)列出当时三个服务的独立版本及 0071 兼容回退条件。12 月 25 日的[#241 发布记录](https://github.com/clearisok/zhixu-erp/pull/241#issuecomment-8055624099)确认网页单独更新，个人连接进程未重启。维护前核实现场的版本、挂载、协议与新增写入，保留三个 Compose 文件和私有通道。
 
 启用前的两份快照均无法恢复启用后的个人凭据。密钥与密文分开备份保管，密钥丢失时禁止自行初始化覆盖。恢复时须核实撤权记录，禁止回灌业务库或恢复已撤销的授权。
 

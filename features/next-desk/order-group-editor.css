@@ -1,0 +1,439 @@
+.qc-foundation-portal .qc-drawer.wn-drawer.oge-drawer {
+  width: min(960px, 100vw);
+  max-width: 100vw;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: white;
+}
+.oge-drawer,
+.oge-drawer * {
+  box-sizing: border-box;
+}
+.qc-drawer.oge-drawer > header {
+  align-items: center;
+  padding: 15px 22px;
+}
+.qc-drawer.oge-drawer > header h2 {
+  font:
+    650 18px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    sans-serif;
+  margin: 0;
+}
+.qc-drawer.oge-drawer > header > button {
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 21px;
+}
+.qc-drawer.oge-drawer > footer {
+  align-items: center;
+  padding-inline: 22px;
+}
+.oge-drawer > footer .wn-btn {
+  min-width: 76px;
+}
+.oge-drawer > footer [role="alert"] {
+  background: none;
+  margin-right: auto;
+  font-size: 13px;
+}
+.qc-drawer.oge-drawer > .qc-drawer-body {
+  display: flex;
+  flex-flow: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 22px;
+  overflow-y: auto;
+}
+.oge-drawer.oge-saving > header > button {
+  display: none;
+}
+.wn-drawer.oge-drawer fieldset.oge-edit {
+  display: block;
+  flex: none;
+  padding: 0;
+  margin: 0;
+}
+.oge-drawer .oge-edit .oge-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wn-drawer.oge-drawer .wg-pages {
+  padding: 10px 14px;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  margin-top: auto;
+}
+.wn-drawer.oge-drawer .wg-pages .wn-btn {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 5px 9px;
+}
+.wn-drawer.oge-drawer .wg-pages span {
+  margin-right: auto;
+}
+.wn-drawer.oge-drawer footer [role="alert"] {
+  padding: 0;
+  max-height: 20dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.oge-drawer .wn-btn {
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+.oge-drawer button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.oge-drawer button:focus-visible,
+.oge-drawer textarea:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+.oge-drawer
+  :is(.oge-tools, .oge-line, .oge-options, .oge-pane-head, .oge-all, .oge-record, .oge-confirm) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.oge-drawer label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  min-width: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.oge-drawer :is(input:not([type="checkbox"]), select, textarea) {
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  background: #fff;
+  border: 1px solid var(--qc-line);
+  border-radius: 8px;
+  padding: 0 9px;
+  font: inherit;
+  line-height: 1.4;
+}
+.oge-drawer input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--forest);
+  flex: none;
+  margin: 0;
+  cursor: pointer;
+}
+.oge-drawer .oge-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: end;
+}
+.oge-drawer .oge-top label {
+  white-space: nowrap;
+  gap: 9px;
+  cursor: default;
+}
+.oge-drawer .oge-top label > * {
+  flex: 1 1 0;
+}
+.oge-drawer .oge-danger {
+  color: #a52d21;
+}
+.oge-drawer .oge-confirm {
+  border-radius: 8px;
+  padding: 12px;
+  flex-wrap: wrap;
+}
+.oge-drawer .oge-confirm span {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.oge-drawer .oge-tools {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.oge-drawer .oge-tools .wn-btn,
+.oge-drawer .oge-pane-head .wn-btn {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 5px 9px;
+}
+.oge-drawer .oge-tools [aria-expanded="true"],
+.oge-drawer .oge-pane-head .wn-btn:enabled {
+  background: var(--mint);
+  color: var(--forest-dark);
+  border-color: var(--mint);
+}
+.oge-drawer .oge-tools span {
+  margin-left: auto;
+  color: var(--forest);
+  font-size: 12px;
+}
+.oge-drawer .oge-panel {
+  display: grid;
+  padding: 12px;
+  gap: 10px;
+  background: var(--cream);
+  border-radius: 8px;
+  min-width: 0;
+}
+.oge-drawer .oge-line {
+  justify-content: space-between;
+}
+.oge-drawer .oge-options {
+  max-height: 180px;
+  overflow: auto;
+  padding: 3px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.oge-drawer .oge-options label {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.oge-drawer textarea {
+  height: 60px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+.oge-drawer .oge-panel [role="status"] {
+  max-height: 160px;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.oge-drawer .oge-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+.oge-drawer .oge-pane {
+  display: flex;
+  flex-flow: column;
+  min-width: 0;
+  padding: 0;
+  background: white;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.oge-drawer .oge-pane-head {
+  padding: 13px 14px 10px;
+}
+.oge-drawer .oge-pane-head strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.oge-drawer .oge-pane-head span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.oge-drawer .oge-pane-head button {
+  margin-left: auto;
+}
+.oge-drawer .oge-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 98px 98px;
+  gap: 6px;
+  padding: 0 14px 12px;
+}
+.oge-drawer .oge-filters :is(input:not([type="checkbox"]), select) {
+  font-size: 12px;
+  height: 34px;
+  padding-inline: 7px;
+}
+.oge-drawer .oge-all {
+  padding: 5px 14px;
+  min-height: 39px;
+  background: var(--cream);
+  border-block: 1px solid var(--line);
+  justify-content: space-between;
+}
+.oge-drawer .oge-all label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.oge-drawer .oge-list {
+  max-height: clamp(198px, calc(100dvh - 430px), 680px);
+  min-height: 190px;
+  overflow-y: auto;
+}
+.oge-drawer .oge-record {
+  min-height: 67px;
+  padding: 8px 14px;
+  gap: 12px;
+}
+.oge-drawer .oge-record + .oge-record {
+  border-top: 1px solid var(--line);
+}
+.oge-drawer .oge-record label {
+  gap: 10px;
+  flex: 1;
+}
+.oge-drawer .oge-record:hover {
+  background: var(--cream);
+}
+.oge-drawer .oge-record[data-picked="true"] {
+  background: var(--mint);
+}
+.oge-drawer .oge-record b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.oge-drawer .oge-info,
+.oge-drawer .oge-qty {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.oge-drawer .oge-qty {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+  flex: none;
+}
+.oge-drawer .oge-record small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.oge-drawer .oge-link {
+  font-weight: 550;
+  line-height: 1.5;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--forest);
+  border: 0;
+  background: none;
+  padding: 5px 0;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 28px;
+}
+.oge-drawer .oge-link:hover {
+  text-decoration: underline;
+}
+.oge-drawer .oge-empty {
+  padding: 42px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 820px) {
+  .oge-drawer .oge-top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+  .oge-drawer .oge-top label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .oge-drawer .oge-top .wn-btn {
+    width: 100%;
+  }
+  .oge-drawer .oge-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oge-drawer .oge-filters input {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 735px) {
+  .qc-drawer.oge-drawer > header,
+  .qc-drawer.oge-drawer > footer {
+    padding-inline: 14px;
+  }
+  .qc-drawer.oge-drawer > .qc-drawer-body {
+    padding: 14px;
+    gap: 12px;
+  }
+  .oge-drawer .oge-panes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .oge-drawer .oge-list {
+    max-height: 270px;
+    min-height: 80px;
+  }
+  .oge-drawer .oge-tools span {
+    margin-left: 0;
+  }
+  .oge-drawer .oge-panel .oge-line {
+    flex-wrap: wrap;
+  }
+  .oge-drawer .oge-panel .oge-line .wn-btn {
+    margin-left: auto;
+  }
+  .oge-drawer .oge-record {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .oge-drawer .oge-record label {
+    gap: 8px;
+  }
+  .oge-drawer .oge-qty small {
+    max-width: 77px;
+    white-space: normal;
+  }
+  .oge-drawer .oge-link {
+    min-height: 34px;
+  }
+  .oge-drawer .oge-all,
+  .oge-drawer .oge-pane-head,
+  .oge-drawer .oge-filters {
+    padding-inline: 10px;
+  }
+  .oge-drawer .oge-all {
+    gap: 4px;
+  }
+}
+@media (min-width: 400px) and (max-width: 735px) {
+  .oge-drawer .oge-filters {
+    grid-template-columns: minmax(0, 1fr) 90px 90px;
+  }
+  .oge-drawer .oge-filters input {
+    grid-column: auto;
+  }
+}
+
+.oge-drawer .oge-fields .oge-filters {
+  grid-template-columns: minmax(0, 1fr);
+}
+.oge-drawer .oge-fields .oge-record {
+  min-height: 44px;
+  padding-block: 4px;
+  gap: 4px;
+}
+.oge-drawer .oge-fields .oge-record button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+.oge-drawer .oge-fields .oge-record button:enabled:hover {
+  background: var(--mint);
+  border-radius: 8px;
+}
+@media (min-width: 736px) {
+  .oge-drawer .oge-fields .oge-list {
+    max-height: clamp(198px, calc(100dvh - 358px), 680px);
+  }
+}

@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
 import {startDisposablePostgres} from './postgres-container.js';
 import {saveDecision} from '../cargo/demand-store.js';
+import {savePersonalGroups} from '../cargo/order-group-store.js';
 import {runMigrations} from '../db/migration-runner.js';
 import {createAinuokeSalesOrder} from '../sales-orders/service.js';
 import {createSalesOrder} from '../sales-orders/repository.js';
@@ -48,6 +49,24 @@ test('full normalization evidence fingerprints every declared row and frozen sou
  const client=await pool.connect();try{target=await normalizationTargetFingerprint(client);}finally{client.release();}
  const raw:FrozenBusinessInventory={schemaVersion:'order-business-inventory.v1',targetFingerprint:target,memberOrderIds:pair,sourceKey:'synthetic-frozen-ledger',leaseId:'synthetic-lease',expiresAt:new Date(Date.now()+600000).toISOString(),orders:pair.map(id=>({id,execution:[],financial:[]}))};
  const frozen=()=>validateFrozenBusinessInventory(raw,pair,target);
+ await t.test('private group links are known but invisible to shared previews and frozen business evidence',async()=>{
+  const c=await pool.connect();
+  try{
+   await c.query('BEGIN');
+   const preview=await collectNormalizationEvidenceInTransaction(c,pair);
+   const evidence=await collectFullNormalizationEvidence(c,caseId,proposal,frozen());
+   assert.deepEqual(preview.unknownReferences,[]);
+   assert.deepEqual(evidence.unknownReferences,[]);
+   await savePersonalGroups(c,actor.internalUserId,{version:0,groups:[]},[{id:randomUUID(),name:'Private',ids:[a]}]);
+   // A business reviewer needs neither row locks nor visibility into preferences.
+   await c.query(`CREATE ROLE synthetic_group_reviewer NOLOGIN;
+    GRANT SELECT, UPDATE ON ALL TABLES IN SCHEMA public TO synthetic_group_reviewer;
+    REVOKE ALL ON personal_order_groups, personal_order_group_members, personal_order_group_revisions FROM synthetic_group_reviewer;
+    SET LOCAL ROLE synthetic_group_reviewer`);
+   assert.deepEqual(await collectNormalizationEvidenceInTransaction(c,pair),preview);
+   assert.deepEqual(await collectFullNormalizationEvidence(c,caseId,proposal,frozen(),undefined,true),evidence);
+  }finally{await c.query('ROLLBACK');c.release();}
+ });
  await t.test('freezing order evidence retains immutable demand rows without granting UPDATE',async()=>{
   const locked=await pool.connect();
   try{

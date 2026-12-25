@@ -1,0 +1,105 @@
+.wn .og-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  font-size: 13px;
+}
+.wn .og-bar .og-quick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  border-radius: 8px;
+  padding: 5px 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 520;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.wn .og-quick span {
+  max-width: min(12em, 50vw);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wn .og-bar .og-quick:hover {
+  background: var(--cream);
+}
+.wn .og-bar .og-quick[aria-pressed="true"] {
+  color: var(--forest-dark);
+  background: color-mix(in srgb, var(--forest) 9%, white);
+  border-color: color-mix(in srgb, var(--forest) 23%, white);
+  font-weight: 650;
+}
+.wn .og-bar .og-edit {
+  margin-left: auto;
+  color: var(--forest-dark);
+}
+.wn .og-count,
+.wn .og-quick small,
+.og-list small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wn .og-count,
+.wn .og-outside {
+  padding-inline: 6px;
+}
+.wn .og-bar button:focus-visible,
+.og-list :focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+.qc-drawer.og-drawer {
+  width: min(440px, 100vw);
+}
+.wn.og-foot,
+.wn.og-list .og-summary,
+.wn.og-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wn.og-foot {
+  justify-content: flex-end;
+}
+.wn.og-list {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.wn.og-list .og-summary {
+  justify-content: space-between;
+  color: var(--muted);
+}
+.wn.og-list input[type="search"] {
+  width: 100%;
+}
+.wn.og-list input[type="checkbox"] {
+  accent-color: var(--forest);
+}
+.wn.og-list label {
+  cursor: pointer;
+  min-height: 40px;
+  border-bottom: 1px solid var(--line);
+}
+.wn.og-list label span {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+@media (max-width: 600px) {
+  .wn .og-bar {
+    gap: 4px;
+  }
+  .wn .og-bar .og-quick {
+    min-height: 36px;
+    padding-inline: 7px;
+  }
+}

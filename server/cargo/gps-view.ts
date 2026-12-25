@@ -3,7 +3,13 @@ import type { GpsBatch, GpsItem, GpsSnapshot, GpsTrack } from "./gps-source.js";
 import { scheduleFor } from "./gps-schedule.js";
 
 export type ContractLink = { id: string; contract: string; sourceId: string };
-type Linked = { id: string; contract: string; tracks: GpsTrack[] };
+type Linked = {
+  id: string;
+  contract: string;
+  tracks: GpsTrack[];
+  orderTerms?: string;
+  styleNumbers?: string[];
+};
 type Entry = { order: Linked; track: GpsTrack; item: GpsItem; batch: GpsBatch };
 
 export function matchContracts(
@@ -243,9 +249,10 @@ function metadata(s: GpsSnapshot) {
       : {}),
   };
 }
-export function gpsOverview(s: GpsSnapshot, orders: Linked[]) {
+export function gpsOverview(s: GpsSnapshot, orders: Linked[], arrivals?: import("./batch-arrivals.js").ArrivalOptions) {
   return {
     ...metadata(s),
+    ...(arrivals ? { arrivals } : {}),
     orders: orders.map((o) => orderSummary(o, s, grouped([o], s).shipments)),
     shipments: grouped(orders, s).shipments,
   };

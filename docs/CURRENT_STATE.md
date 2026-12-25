@@ -1,10 +1,11 @@
 # 织序 Next · 当前状态
 
-2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · [Next V5 部署核对](tasks/active/issue226-demand.md#v5-部署核对) · [个人艾诺科账号发布实测](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测) · [V5 评审时状态](tasks/completed/2026-12-24-before-222-records/CURRENT_STATE.md)
+2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [#241 发布记录](https://github.com/clearisok/zhixu-erp/pull/241#issuecomment-8055624099) · [#241 评审时状态](tasks/completed/2026-12-25-before-229/CURRENT_STATE.md)
 
-[PR #228](https://github.com/clearisok/zhixu-erp/pull/228) 已合并。12 月 24 日 21:27 部署时，Junto Next 网页为 96565b5b，独立物料采集为 bb442f27，个人连接为 22a283be。已完成备份、隔离升级、兼容回退演练及发布核对。后续操作前须复核现场，保留 0071 及新增历史记录。
+12 月 25 日 12:13，Junto Next 网页切换到 8f6a0188，与主线合并提交的源码树一致。0073、0074 及运行角色授权已核对。物料同步和个人账号服务未重启。12:22 用户确认 Windows 上的[切窗稳定性](https://github.com/clearisok/zhixu-erp/issues/237#issuecomment-8055801178)、[整批到厂](https://github.com/clearisok/zhixu-erp/issues/238#issuecomment-8055801530)及[个人字段组](https://github.com/clearisok/zhixu-erp/issues/239#issuecomment-8055801883)通过。
 
-- [物料需求确认 #226](tasks/active/issue226-demand.md) 按 [D226-V5](DECISION_LOG.md) 保存人工选择。申购依据变更后保留原值并提示复核。两项已核实的历史采购量只匹配原物料。跨合同、不同完整款号不联动，无法换算的物料保留原行。艾诺科直采保持只读，保留原核对入口。
-- [个人艾诺科账号 #221](features/AINUOKE_API_SYNC.md) 已随 [#227](https://github.com/clearisok/zhixu-erp/pull/227) 进入 main。个人服务仅管理本人的连接，无固定八小时期限。上游仍有 HTTP 明文及席位风险。上传助手独立运行，未共享令牌。
+[已发布的 #234](https://github.com/clearisok/zhixu-erp/issues/234#issuecomment-8053335354) 优化了完整清单的读取。切窗核对会话，定时读取同一查询时保留表格。权限或身份不符仍停止展示。[整批到厂](tasks/active/issue238-batch-arrivals.md) 仅在织序追加记录（0073），同一批次的分配行共享实际日期。保持原补录和上游只读。[个人字段组](tasks/active/issue239-material-fields.md)按账号保存字段和顺序（0074），本机保留选择。
 
-两项业务验收均待用户确认。个人连接的[本人验收步骤](tasks/active/issue221-personal-ainuoke-20261223.md#本人业务验收)单独列出，未用真实员工凭据试登。
+[物料采集](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8055597989)独立运行。[V5 部署核对](tasks/active/issue226-demand.md#v5-部署核对)保留 12 月 24 日的版本和演练结果。后续维护须先核实实际挂载、版本和迁移账本。
+
+[个人艾诺科账号](features/AINUOKE_API_SYNC.md)已随 [#227](https://github.com/clearisok/zhixu-erp/pull/227) 进入 main。仅本人能管理连接，无固定八小时上限。上游仍有 HTTP 明文及席位风险。上传助手独立运行，未共享令牌。[首次发布实测](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)已归档，真实员工绑定、席位及续登仍待[本人验收](tasks/active/issue221-personal-ainuoke-20261223.md#本人业务验收)。
