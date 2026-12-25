@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useServerSession } from "@/features/server-auth";
+import { Changes, FollowModes, NoteButton } from "./material-changes";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Drawer } from "@/components/foundation";
 import { json } from "./data";
@@ -41,10 +43,12 @@ type Query = {
 
 function FollowRow({
   row: { material: r, facts: f },
+  ctx,
   day,
   drill,
 }: {
   row: Row;
+  ctx?: React.ComponentProps<typeof FollowModes>["ctx"];
   day: string;
   drill: (r: Material, column: number, target: HTMLButtonElement) => void;
 }) {
@@ -94,6 +98,7 @@ function FollowRow({
         </div>
       )}
       {!!notes.length && <div className="wg-line">{notes.join(" · ")}</div>}
+      {ctx && r.demand && <NoteButton ctx={ctx} demandKey={r.demand.key} />}
     </div>
   );
 }
@@ -224,6 +229,11 @@ export function MaterialFollowUp({
   close: () => void;
   saved: (message: string) => void;
 }) {
+  const session = useServerSession();
+  const owner = session.status === "authenticated" ? session.user.id : "";
+  const [changes, showChanges] = useState(false);
+  const [revoked, deny] = useState(false);
+  const revoke = useCallback(() => { deny(true); showChanges(false); }, []);
   const [query, set] = useState<Query>({
     follow: "supplier", filter: "all", batch: "", page: 0, q, review, overseas,
   });
@@ -296,6 +306,15 @@ export function MaterialFollowUp({
     return () => cancelAnimationFrame(frame);
   }, [detail, page, data, changed]);
 
+  const ctx = owner && !revoked && data?.history && session.hasPermission("style_progress.view_history")
+    ? { scope, owner, revoke } : undefined;
+  const choose = (mode: "supplier" | "material" | "changes") => {
+    showChanges(mode === "changes");
+    if (mode !== "changes" && mode !== follow) update({ follow: mode });
+  };
+  if (changes && ctx)
+    return <Changes key={JSON.stringify([owner,scope])} ctx={ctx} filters={query} select={choose} close={close} reloadGroups={reloadGroups}/>;
+
   if (detail) {
     const items = page?.rows.map(({ material }) => material) ?? [];
     const r = items.find((m) => materialId(m) === detail.id);
@@ -330,17 +349,7 @@ export function MaterialFollowUp({
     <Drawer open title="物料跟进" className="wn-drawer wg-drawer" onClose={close}>
       <div className="wn wg-detail mt-follow" ref={body}>
         <div className="wg-row">
-          <div className="wn-tabs" role="group" aria-label="跟进分组">
-            {(["supplier", "material"] as const).map((key) => (
-              <button
-                key={key}
-                aria-pressed={follow === key}
-                onClick={() => follow !== key && update({ follow: key })}
-              >
-                {key === "supplier" ? "按供应商" : "按物料"}
-              </button>
-            ))}
-          </div>
+          <FollowModes mode={follow} select={choose} ctx={ctx} filters={query} />
           <select
             aria-label="跟进状态"
             value={filter}
@@ -429,7 +438,7 @@ export function MaterialFollowUp({
                           </button>
                         )}
                         {page.rows.map((row) => (
-                          <FollowRow key={materialId(row.material)} row={row} day={data.day} drill={drill} />
+                          <FollowRow key={materialId(row.material)} row={row} day={data.day} drill={drill} ctx={ctx} />
                         ))}
                         <GpsPager
                           label="物料明细翻页"
