@@ -1,0 +1,185 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import {
+  fieldColumns,
+  fieldModes,
+  materialFields,
+} from "../cargo/material-fields.ts";
+import { startGroupFixture } from "./personal-groups-fixture.mjs";
+
+test("Fields use the visible 21 columns, ordered by stable keys with a detail entry", () => {
+  assert.equal(materialFields.length, 21);
+  assert.deepEqual(
+    fieldColumns(
+      materialFields.map((f) => f.id),
+      true,
+    ),
+    Array.from({ length: 22 }, (_, i) => i).filter((i) => i !== 8),
+  );
+  assert.deepEqual(fieldColumns(["name", "eta", "color"], true), [1, 2, 20, 5]);
+  assert.deepEqual(fieldColumns(["name", "style", "color"], true), [2, 1, 5]);
+  for (const ids of [
+    [],
+    ["supplier"],
+    ["name", "name"],
+    ["name", "actual"],
+    ["name", 8],
+    ["name", "__proto__"],
+  ])
+    assert.equal(fieldColumns(ids, false), null);
+});
+
+test("Personal material fields are versioned per user across devices with guarded PUT and no change to order groups", async (t) => {
+  const { login, origin, pool, edition } = await startGroupFixture(t);
+  const first = await login("follow", origin);
+  const second = await login("follow", origin);
+  const other = await login("buyer", origin);
+  const finance = await login("finance", origin);
+  const send = (cookie, body, path = "cargo/field-groups", override = {}) =>
+    fetch(origin + "/api/v1/" + path, {
+      method: body ? "PUT" : "GET",
+      headers: {
+        Cookie: cookie,
+        Origin: origin,
+        "Content-Type": "application/json",
+        "X-Zhixu-Request": "1",
+        ...override,
+      },
+      body: JSON.stringify(body),
+    });
+  async function get(cookie, body, status = 200) {
+    const res = await send(cookie, body);
+    const x = await res.json();
+    assert.equal(res.status, status, x.error?.message);
+    assert.match(res.headers.get("Cache-Control"), /no-store/);
+    return x;
+  }
+  const empty = await get(first);
+  assert.deepEqual(empty.groups, []);
+  assert.equal(empty.version, 0);
+  const before = await (
+    await send(first, undefined, "cargo/order-groups")
+  ).json();
+  const group = {
+    name: "到厂进度",
+    id: randomUUID(),
+    ids: ["name", "eta", "arrived", "color"],
+  };
+  const command = { ...empty, groups: [group] };
+  await get(finance, undefined, 403);
+  await get(finance, command, 403);
+  await get(other, command, 403);
+  assert.equal(
+    (
+      await send(first, command, undefined, {
+        Origin: "https://invalid.example",
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await send(
+        other,
+        undefined,
+        "cargo/field-groups?ownerId=" + empty.ownerId,
+      )
+    ).status,
+    400,
+  );
+  for (const draft of [
+    { ...command, account: "x" },
+    { ...command, version: -1 },
+    ...["", "\n", "A".repeat(41), ...Object.keys(fieldModes)].map((name) => ({
+      ...empty,
+      groups: [{ ...group, name }],
+    })),
+    ...[
+      ["color"],
+      [],
+      ["name", "name"],
+      ["name", "actual"],
+      ["name", 8],
+      ["name", null],
+    ].map((ids) => ({ ...empty, groups: [{ ...group, ids }] })),
+    { ...command, groups: [group, { ...group, name: "另一组" }] },
+    {
+      ...command,
+      groups: [group, { ...group, id: randomUUID(), name: " 到厂进度 " }],
+    },
+    { ...command, groups: [{ ...group, id: "invalid" }] },
+  ])
+    await get(first, draft, 400);
+  assert.deepEqual(await get(second), empty);
+  const saved = await get(first, command);
+  assert.equal(saved.version, 1);
+  assert.deepEqual(saved.groups, [group]);
+  assert.deepEqual(await get(second), saved);
+  await get(second, command, 409);
+  const buyer = await get(other);
+  assert.deepEqual(buyer.groups, []);
+  assert.notEqual(buyer.ownerId, saved.ownerId);
+  await get(other, { ...buyer, groups: [group] });
+  const renamed = {
+    ...saved,
+    groups: [{ ...group, name: "到厂情况", ids: ["name", "color", "eta"] }],
+  };
+  const results = await Promise.all([
+    send(first, renamed),
+    send(second, renamed),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  const latest = await get(first);
+  assert.deepEqual(latest.groups, renamed.groups);
+  await get(second, { ...latest, groups: [] });
+  assert.deepEqual((await get(first)).groups, []);
+  assert.deepEqual((await get(other)).groups, [group]);
+  assert.deepEqual(
+    await (await send(first, undefined, "cargo/order-groups")).json(),
+    before,
+  );
+  await assert.rejects(
+    pool.query("DELETE FROM personal_material_field_revisions"),
+    /immutable/,
+  );
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN; CREATE ROLE quote_trial NOLOGIN");
+    await c.query(await readFile("scripts/local-edition/access.sql", "utf8"));
+    const owner = (
+      await c.query("SELECT id FROM app_users WHERE username='drill-planner'")
+    ).rows[0].id;
+    await c.query("SET LOCAL ROLE quote_trial");
+    await c.query(
+      "INSERT INTO personal_material_field_revisions(owner_id,version,groups) VALUES($1,1,'[]') ON CONFLICT DO NOTHING",
+      [owner],
+    );
+    await c.query(
+      "SELECT version,groups FROM personal_material_field_revisions WHERE owner_id=$1",
+      [owner],
+    );
+    await c.query(
+      "INSERT INTO cargo_batch_arrivals(group_key,fingerprint,members,captured_at,departed,arrived,actor_id) VALUES(repeat('a',32),repeat('a',64),'[{}]',now(),current_date-1,current_date-1,$1) ON CONFLICT DO NOTHING",
+      [owner],
+    );
+    await c.query(
+      "SELECT group_key,fingerprint,arrived FROM cargo_batch_arrivals",
+    );
+    for (const sql of [
+      "UPDATE personal_material_field_revisions SET groups='[]'",
+      "SELECT members FROM cargo_batch_arrivals",
+      "DELETE FROM cargo_batch_arrivals",
+    ]) {
+      await c.query("SAVEPOINT acl");
+      await assert.rejects(c.query(sql), { code: "42501" });
+      await c.query("ROLLBACK TO SAVEPOINT acl");
+    }
+  } finally {
+    await c.query("ROLLBACK");
+    c.release();
+  }
+  edition.gps.tracking = false;
+  await get(first, undefined, 404);
+});

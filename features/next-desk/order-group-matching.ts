@@ -26,15 +26,15 @@ export function groupId() {
   ].join("-");
 }
 
-export function nameError(groups: Group[]) {
-  const seen = new Set<string>();
+export function nameError(groups: Group[], label = "订单组", reserved: string[] = []) {
+  const seen = new Set(reserved);
   for (const group of groups) {
     const name = group.name.trim();
-    if (!name) return "请输入订单组名称";
-    if ([...name].length > 40) return "订单组名称不能超过 40 个字符";
-    if (/[\p{Cc}\p{Cs}]/u.test(name)) return "订单组名称含有无效字符";
+    if (!name) return "请输入" + label + "名称";
+    if ([...name].length > 40) return label + "名称不能超过 40 个字符";
+    if (/[\p{Cc}\p{Cs}]/u.test(name)) return label + "名称含有无效字符";
     const key = name.normalize("NFKC").toLowerCase();
-    if (seen.has(key)) return "订单组名称重复";
+    if (seen.has(key)) return label + "名称重复";
     seen.add(key);
   }
   return "";

@@ -1,3 +1,4 @@
+import { routeFieldGroups } from "./field-groups.js";
 import { applyArrivals, readArrivals, routeArrival } from "./batch-arrivals.js";
 import { followPage, followQuery } from "./follow-page.js";
 import { routeOrderGroups, readPersonalGroups } from "./order-groups.js";
@@ -83,11 +84,13 @@ export async function routeGps(
   const material = pathname === "/api/v1/cargo/ainuoke/materials";
   const demand = pathname === "/api/v1/cargo/demand";
   const arrival = pathname === "/api/v1/cargo/arrivals";
+  const fields = pathname === "/api/v1/cargo/field-groups";
   const groups = pathname === "/api/v1/cargo/order-groups";
   if (
     !material &&
     !demand &&
     !arrival &&
+    !fields &&
     !groups &&
     pathname !== prefix &&
     !pathname.startsWith(prefix + "/")
@@ -100,6 +103,7 @@ export async function routeGps(
   const actor = await deps.identityAuthority.resolve(request);
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
   if (arrival) return routeArrival(request, response, deps, edition, actor, p);
+  if (fields) return routeFieldGroups(request, response, deps, edition, actor, p);
   if (groups) return routeOrderGroups(request, response, deps, edition, actor, p);
   if (demand) return routeDemand(request, response, deps, edition, actor, p);
   if (request.method !== "GET")

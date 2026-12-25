@@ -2,6 +2,8 @@
 import { useRef, useState, useMemo } from "react";
 import { Plus, ArrowRight, ArrowLeft, ClipboardList, Copy, Trash2 } from "lucide-react";
 import { Drawer } from "@/components/foundation";
+import { FieldTransfer } from "./material-field-transfer";
+import { fieldModes, fieldDefaults } from "../../server/cargo/material-fields";
 import { GpsPager } from "./gps-client";
 import {
   copyPreview,
@@ -17,12 +19,11 @@ export type { Group, GroupOrder };
 type Props = {
   groups: Group[];
   initial: string;
-  orders: GroupOrder[];
   onSave: (groups: Group[], focusId: string) => void;
   onClose: () => void;
   saving: boolean;
   error?: string;
-};
+} & ({ orders: GroupOrder[]; fields?: false } | { fields: true; orders?: never });
 const empty = { q: "", brand: "", status: "", start: 0 };
 const pageSize = 20;
 const unique = (items: string[]) => Array.from(new Set(items));
@@ -374,15 +375,27 @@ function Transfer({
   );
 }
 
-export function GroupEditor({ groups, initial, orders, onSave, onClose, saving, error }: Props) {
-  const [draft, setDraft] = useState(() => groups.map((g) => ({ ...g, ids: unique(g.ids) })));
+export function GroupEditor({
+  groups,
+  initial,
+  orders,
+  fields,
+  onSave,
+  onClose,
+  saving,
+  error,
+}: Props) {
+  const [draft, setDraft] = useState(() =>
+    groups.map((g) => ({ ...g, ids: unique(g.ids) })),
+  );
   const [focus, setFocus] = useState(
     groups.find((g) => g.id === initial)?.id || groups[0]?.id || "",
   );
   const [deleting, setDeleting] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const group = draft.find((g) => g.id === focus);
-  const invalid = nameError(draft);
+  const label = fields ? "字段组" : "订单组";
+  const invalid = nameError(draft, label, fields ? Object.keys(fieldModes) : []);
   function close() {
     if (!saving) onClose();
   }
@@ -393,9 +406,12 @@ export function GroupEditor({ groups, initial, orders, onSave, onClose, saving, 
   function create() {
     const names = new Set(draft.map((g) => g.name.trim().normalize("NFKC")));
     let n = 1;
-    while (names.has("新订单组 " + n)) n++;
+    while (names.has("新" + label + " " + n)) n++;
     const id = groupId();
-    setDraft([...draft, { id, name: "新订单组 " + n, ids: [] }]);
+    setDraft([
+      ...draft,
+      { id, name: "新" + label + " " + n, ids: fields ? [...fieldDefaults] : [] },
+    ]);
     select(id);
     requestAnimationFrame(() => nameField.current?.select());
   }
@@ -410,7 +426,7 @@ export function GroupEditor({ groups, initial, orders, onSave, onClose, saving, 
   return (
     <Drawer
       open
-      title="编辑订单组"
+      title={fields ? "字段配置" : "编辑订单组"}
       className={"wn-drawer oge-drawer" + (saving ? " oge-saving" : "")}
       onClose={close}
       footer={
@@ -438,16 +454,17 @@ export function GroupEditor({ groups, initial, orders, onSave, onClose, saving, 
         <div className="oge-body">
           <div className="oge-top">
             <label>
-              订单组
+              {label}
               <select
                 value={focus}
                 disabled={!group || !!invalid || deleting}
                 onChange={(e) => select(e.target.value)}
               >
-                {!group && <option value="">暂无订单组</option>}
+                {!group && <option value="">暂无{label}</option>}
                 {draft.map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.name.trim() || "未命名订单组"}（{g.ids.length} 单）
+                    {g.name.trim() || "未命名" + label}（{g.ids.length}{" "}
+                    {fields ? "列" : "单"}）
                   </option>
                 ))}
               </select>
@@ -466,7 +483,7 @@ export function GroupEditor({ groups, initial, orders, onSave, onClose, saving, 
             )}
             <button className="wn-btn" disabled={!!invalid || deleting} onClick={create}>
               <Plus />
-              新建订单组
+              新建{label}
             </button>
             {group && (
               <button
@@ -475,15 +492,17 @@ export function GroupEditor({ groups, initial, orders, onSave, onClose, saving, 
                 onClick={() => setDeleting(!deleting)}
               >
                 <Trash2 />
-                删除订单组
+                删除{label}
               </button>
             )}
           </div>
           {deleting && group && (
             <div className="oge-confirm" role="alert">
               <span>
-                删除「{group.name.trim() || "未命名订单组"}
-                」？仅删除分组，保留全部订单。保存后生效。
+                删除「{group.name.trim() || "未命名" + label}
+                」？
+                {fields ? "仅删除该字段组，保留全部物料。" : "仅删除分组，保留全部订单。"}
+                保存后生效。
               </span>
               <button className="wn-btn" onClick={() => setDeleting(false)}>
                 保留
@@ -493,7 +512,9 @@ export function GroupEditor({ groups, initial, orders, onSave, onClose, saving, 
               </button>
             </div>
           )}
-          {group ? (
+          {group && fields ? (
+            <FieldTransfer key={focus} ids={group.ids} update={(ids) => update({ ids })} />
+          ) : group && orders ? (
             <Transfer
               key={focus}
               group={group}
@@ -502,7 +523,7 @@ export function GroupEditor({ groups, initial, orders, onSave, onClose, saving, 
               update={(ids) => update({ ids })}
             />
           ) : (
-            <div className="oge-empty">暂无订单组</div>
+            <div className="oge-empty">暂无{label}</div>
           )}
         </div>
       </fieldset>

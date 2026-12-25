@@ -413,3 +413,27 @@
     grid-column: auto;
   }
 }
+
+.oge-drawer .oge-fields .oge-filters {
+  grid-template-columns: minmax(0, 1fr);
+}
+.oge-drawer .oge-fields .oge-record {
+  min-height: 44px;
+  padding-block: 4px;
+  gap: 4px;
+}
+.oge-drawer .oge-fields .oge-record button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+.oge-drawer .oge-fields .oge-record button:enabled:hover {
+  background: var(--mint);
+  border-radius: 8px;
+}
+@media (min-width: 736px) {
+  .oge-drawer .oge-fields .oge-list {
+    max-height: clamp(198px, calc(100dvh - 358px), 680px);
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "baselineSha": "5fddc5b44d9dc492daf1885da13fc5c83b236930",
+  "level": "V2",
+  "pages": ["material"],
+  "paths": [
+    "features/next-desk/material-desk.css",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-field-groups.ts",
+    "features/next-desk/material-field-transfer.tsx",
+    "features/next-desk/material-settings.tsx",
+    "features/next-desk/order-group-editor.css",
+    "features/next-desk/order-group-editor.tsx",
+    "features/next-desk/order-group-matching.ts"
+  ],
+  "visibleDifference": "物料设置增加字段配置，沿用订单组抽屉。个人字段组支持搜索、批量移入移出及上下排序。个人快捷组与四种固定视图共存，窄屏使用上下两栏，保留物料明细和合同入口。",
+  "approval": {"status":"user-approved","reference":"docs/tasks/active/issue239-material-fields.md"},
+  "evidence": [
+    "docs/tasks/active/issue239-material-fields.md",
+    "server/integration/next-field-groups.integration.test.mjs",
+    "server/integration/material-field-groups.integration.test.mjs",
+    "server/integration/next-personal-groups.integration.test.mjs"
+  ]
+}

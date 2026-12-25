@@ -1664,3 +1664,77 @@
   gap: 4px 14px;
   margin-bottom: 4px;
 }
+
+.wn .mt-tools .mt-columns.mt-has-fields {
+  flex-wrap: wrap;
+  max-width: min(54cqw, 680px);
+}
+.wn .mt-tools .mt-columns .mt-field-tab {
+  display: block;
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wn .mt-tools .mt-columns select {
+  max-width: 9em;
+  min-height: 30px;
+  padding-block: 5px;
+}
+@container logistics (max-width: 1120px) {
+  .wn .mt-workspace > .mt-tools:has(.mt-has-fields) {
+    grid-template-columns: minmax(0, 1fr) auto 40px;
+    gap: 8px;
+  }
+  .wn .mt-tools:has(.mt-has-fields) .mt-options {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .wn .mt-workspace > .mt-tools .mt-columns.mt-has-fields {
+    grid-column: 1 / -1;
+    max-width: 100%;
+    margin-left: 0;
+    justify-self: start;
+  }
+}
+@container logistics (max-width: 690px) {
+  .wn .mt-workspace > .mt-tools:has(.mt-has-fields) .mt-layout {
+    grid-column: 1 / -1;
+    width: fit-content;
+  }
+  .wn .mt-tools .mt-columns.mt-has-fields button.mt-field-tab {
+    display: block;
+  }
+}
+
+/* The 21-column preset has fixed sticky offsets. Personal groups can place
+   any field at any position, so keep the header sticky only vertically. */
+@container logistics (min-width: 881px) {
+  .wn .mt-workspace .mt-grid.mt-wide.mt-custom .wg-track-table table {
+    min-width: 100%;
+    width: max-content;
+  }
+  .wn .mt-workspace .mt-grid.mt-wide.mt-custom .wg-track-table tr :is(td, th):nth-child(n) {
+    left: auto;
+    min-width: 100px;
+    max-width: none;
+    width: auto;
+    border-right: 0;
+    text-align: left;
+  }
+  .wn .mt-workspace .mt-grid.mt-wide.mt-custom .wg-track-table tbody tr td:nth-child(n) {
+    position: static;
+    background: inherit;
+  }
+  .wn .mt-grid.mt-custom .wg-track-table th:has(.mt-sort),
+  .wn .mt-grid.mt-custom .wg-track-table tr td:has(.mt-qty) {
+    text-align: right;
+  }
+}
+@container logistics (max-width: 880px) {
+  .wn .mt-workspace .mt-grid.mt-custom.mt-wide .wg-track-table tr td:nth-child(n) {
+    grid-column: auto;
+  }
+  .wn .mt-workspace .mt-grid.mt-custom.mt-wide .wg-track-table tr td[data-label="品名"] {
+    grid-column: 1 / -1;
+  }
+}

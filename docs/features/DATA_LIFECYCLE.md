@@ -1,5 +1,9 @@
 # 开发数据保护与非破坏性迁移
 
+## Next 到厂和个人字段组（D238、D239-P，2026-12-25）
+
+织序 PostgreSQL 0073 保留整批到厂、实际操作者与成员依据，0074 保存当前账号的个人字段组版本。都只追加。旧版回退保留新表和原有记录。[本机显示选择](../../features/next-desk/material-field-groups.ts)只使用独立键 `zhixu.server.material.field-selection.v1.<public-user-id>` 保存个人组 ID，选固定视图时仅移除此账号的该键。字段定义从当前会话读，失效时回常用列，不以偏好过滤合同或替代权限。不操作旧订单组键、Quote Center 数据、IndexedDB 或来源文件。
+
 ## Next 物料个人订单组（D232-P，2026-12-24）
 
 同一实例的 PostgreSQL 0072 保存个人组、成员、版本审计。[本机选择](../../features/next-desk/order-group-selection.ts)使用独立 localStorage 偏好 `zhixu.server.material.group-selection.v1.<public-user-id>`，仅有已选组 ID 数组或未分组标识。恢复时按当前用户重新读取授权目录和组，失效需用户重选。禁止据此恢复服务端成员或扩大订单范围。不读写 Quote Center 账本、Seed、IndexedDB 或备份，不批量清理任何已有键。

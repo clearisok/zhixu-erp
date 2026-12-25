@@ -1,5 +1,9 @@
 # 决策日志
 
+### D239-P Next 物料追踪的个人字段组
+
+2026-12-25 · Active · [用户批准 v1-P](tasks/active/issue239-material-fields.md)。延续 D232-P 的个人使用范围，字段配置只影响物料详情的显示列及顺序，四个内置视图保留。复用[分组编辑器](../features/next-desk/order-group-editor.tsx)，[字段键](../server/cargo/material-fields.ts)限定已有 21 列。品名保留明细入口，平铺时保留工厂款号。[0074](../database/migrations/0074_material_field_groups.sql)和[读写路由](../server/cargo/field-groups.ts)按当前账号追加版本，拒绝过期覆盖。[本机偏好](../features/next-desk/material-field-groups.ts)仅保留已选组 ID，切窗不触发重读。保持订单组与 D226、D230-A 的计算口径。
+
 ### D238 Next 艾诺科出运整批到厂
 
 2026-12-25 · Active · [用户批准 v1](tasks/active/issue238-batch-arrivals.md)。补充 D224 及 D230-A。对已归批且全体成员可核实的出运，在[织序独立追加人工到厂记录](../database/migrations/0073_batch_arrivals.sql)。[登记与投影](../server/cargo/batch-arrivals.ts)以整票或按出库日合并的快递为单位，绑定当时有效的合同、来源分配明细与日期，排除重复登记和过期提交。仅成员一致时显示，既有日期或历史补录优先保留。人工实际日期可晚于来源快照，不能晚于上海当天。[跟进覆盖](../server/cargo/follow-coverage.ts)仅在原生效、单位与数量条件成立时计入，不把预计日补录计入实际覆盖。
