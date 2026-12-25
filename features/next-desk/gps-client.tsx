@@ -100,6 +100,7 @@ export function useGpsQuery<T>(
   return {
     data: current?.data,
     error: current?.error,
+    refresh: () => tick((n) => n + 1),
     retry: () => again((n) => n + 1),
   };
 }

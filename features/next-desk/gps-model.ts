@@ -94,10 +94,15 @@ export function pendingReason(d: GpsMaterial) {
     .filter(Boolean)
     .join(" · ");
 }
+export function arrivalLabel(source?: string) {
+  if (source === "manual") return "人工登记";
+  if (source === "eta") return "按预计日补录";
+  if (source === "recorded") return "原到厂记录";
+  return "";
+}
 export function receipt(b: GpsDetail["items"][number]["batches"][number]) {
   if (b.unresolved) return unassignedLabel(b.unresolved);
-  if(b.arrivalSource==="eta")return b.arrived+" · 按预计日补录";
-  if(b.arrivalSource==="recorded")return b.arrived+" · 原到厂记录";
+  if (b.arrivalSource) return b.arrived + " · " + arrivalLabel(b.arrivalSource);
   return b.review
     ? "待复核"
     : b.arrived || (b.undated ? "历史已记，日期未录" : "未记到厂");

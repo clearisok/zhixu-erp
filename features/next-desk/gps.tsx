@@ -20,6 +20,7 @@ import { Badge } from "./boards";
 import { TrackingTable, TrackingFilters } from "./material-tracking";
 import { LiveMaterials, showLiveMaterials } from "./live-materials";
 import { materialRange } from "./material-range";
+import { BatchArrival, type ArrivalDraft } from "./batch-arrival";
 import { GpsDrawer, type PickGps } from "./gps-details";
 import {
   amount,
@@ -30,6 +31,7 @@ import {
   mode,
   pendingReason,
   range,
+  arrivalLabel,
   shipmentTitle,
   shipmentFields,
   shipmentMatches,
@@ -352,6 +354,26 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   const req = useGpsQuery<GpsDetail>(
     orderId ? "/order" + scope(orderId) : null,
   );
+  const ctx = useGps();
+  const [draft, setDraft] = useState<ArrivalDraft>();
+  function arrival(s: GpsOverview["shipments"][number]) {
+    if (s.arrivalSource) return <div key="arrival">{s.arrivals[0]}<small>{arrivalLabel(s.arrivalSource)}</small></div>;
+    if (!overview.direct || !ctx?.ledger || s.confirmed)
+      return range(s.arrivals) || (s.undated ? "未录日期" : "—");
+    if (s.unresolved) return <small key="arrival">待归批</small>;
+    const option = overview.arrivals?.[s.id];
+    const batch = overview.shipments.find(b => b.id === s.id);
+    if (!overview.arrivals) return <small key="arrival">无登记权限</small>;
+    if (!batch || !option || "reason" in option)
+      return <small key="arrival">{option && "reason" in option ? option.reason : "批次已变更"}</small>;
+    return (
+      <button key="arrival" className="wn-link" onClick={() => setDraft({
+        batch, ...option, contracts: batch.orderIds.map(id => index.get(id)!.contract).sort(),
+      })}>
+        确认到厂
+      </button>
+    );
+  }
   const risk = useSearchParams().get("gpsRisk");
   const [q, find] = useState(""),
     [filter, choose] = useState(
@@ -385,7 +407,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
     try {
       await exportRows((overview.direct?"艾诺科出运 ":"Cargo-GPS 出运 ") + overview.day, [
         overview.direct?["发票号 / 快递批次",...columns.slice(1),"原发票号","到厂依据"]:columns,
-        ...list.map(s=>overview.direct?[...shipmentFields(s),s.originals?.join(" / ")||"",s.arrivalSource==="eta"?"按预计日补录":s.arrivalSource==="recorded"?"原到厂记录":""]:shipmentFields(s)),
+        ...list.map(s=>overview.direct?[...shipmentFields(s),s.originals?.join(" / ")||"",arrivalLabel(s.arrivalSource)]:shipmentFields(s)),
       ]);
     } catch {
       fail("出运导出失败，请重试");
@@ -492,7 +514,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
               {!!s.undated && <small>其中 {s.undated} 行无日期</small>}
             </div>,
             range(s.eta) || "—",
-            s.arrivalSource?<div key="arrival">{s.arrivals[0]}<small>{s.arrivalSource==="eta"?"按预计日补录":"原到厂记录"}</small></div>:range(s.arrivals) || (s.undated ? "未录日期" : "—"),
+            arrival(s),
             <Badge
               key="status"
               tone={
@@ -509,6 +531,12 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
         }))}
       />
       <GpsPager total={list.length} start={start} size={size} set={page} />
+      {draft && (
+        <BatchArrival draft={draft} close={() => setDraft(undefined)} refresh={() => {
+          ctx?.refresh();
+          if (orderId) req.refresh();
+        }} />
+      )}
     </>
   );
 }

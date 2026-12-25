@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
+import { arrivalLabel } from "./gps-model";
 import { Badge } from "./boards";
 import { Facts } from "./gps-details";
 import { GpsTable } from "./gps-client";
@@ -144,7 +145,7 @@ function timeline(r: Material, opt: Options) {
         "到厂",
         t.inv,
         quantity(t, opt.extra),
-        t.src === "eta" ? "按预计日补录" : "到厂记录",
+        arrivalLabel(t.src) || "到厂记录",
         t.unit,
       ]);
   }
@@ -491,10 +492,8 @@ export function Events({
                   fmt(quantity(t, opt.extra)) + " " + (t.unit || unit),
                   t.eta || "待核",
                   t.arr || "—",
-                  t.src === "eta"
-                    ? "按预计日补录"
-                    : t.arr
-                      ? "到厂记录"
+                  t.arr
+                      ? arrivalLabel(t.src) || "到厂记录"
                       : t.review
                         ? "待核"
                         : "未到厂",

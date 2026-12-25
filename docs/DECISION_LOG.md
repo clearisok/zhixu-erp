@@ -1,5 +1,9 @@
 # 决策日志
 
+### D238 Next 艾诺科出运整批到厂
+
+2026-12-25 · Active · [用户批准 v1](tasks/active/issue238-batch-arrivals.md)。补充 D224 及 D230-A。对已归批且全体成员可核实的出运，在[织序独立追加人工到厂记录](../database/migrations/0073_batch_arrivals.sql)。[登记与投影](../server/cargo/batch-arrivals.ts)以整票或按出库日合并的快递为单位，绑定当时有效的合同、来源分配明细与日期，排除重复登记和过期提交。仅成员一致时显示，既有日期或历史补录优先保留。人工实际日期可晚于来源快照，不能晚于上海当天。[跟进覆盖](../server/cargo/follow-coverage.ts)仅在原生效、单位与数量条件成立时计入，不把预计日补录计入实际覆盖。
+
 ### D232-P Next 物料追踪的个人订单组
 
 2026-12-24 · Active · [用户批准 v1-P 与验证范围](tasks/active/issue232-personal-groups.md)。同一账号在同一实例内共享个人定义，当前选中组保留在本机。只影响物料详情、出运建议、跟进和催料清单。保持 D230-A 和 D226-V5 的计算、复制和权限。
