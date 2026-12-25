@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "5fddc5b44d9dc492daf1885da13fc5c83b236930",
+  "baselineSha": "03c8d6c7837263493ac75c5a12eb166724d8cc61",
   "verifiedAt": "2026-12-25",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7019,6 +7019,36 @@
       "sha256": "417477e92ed1a7459b709555eaad5e41f109ef6e6caec25d0776d59bc05e557e",
       "supersedes": "next-batch-arrivals-20261225",
       "changeReason": "Record D239-P for per-account, ordered field definitions and local view selection."
+    },
+    {
+      "id": "local-cost-v1-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "4d374e47d619ddf58a08f04bb2acc1199f399f2d",
+      "sha256": "e086c4bf49dfcb17e1206acaf87d5682ba4c83e63eceb1b4fbf534c994ceaaff",
+      "supersedes": "next-workflow-navigation-decisions-20261222",
+      "changeReason": "Record D217 for the independent local-only costing tool approved in #217. Production capabilities and acceptance evidence remain unchanged."
+    },
+    {
+      "id": "local-cost-v1-dual-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7741f6f26469b60020996a18325239c50c43e685",
+      "sha256": "733b590a3451a4a757c5d4f08a871d480b18e22426b23a4acb921725a3051a99",
+      "supersedes": "local-cost-v1-decisions-20261223",
+      "changeReason": "Record the approved D217 revision in #217 for purchase and issue costing, usage, labor, freight and manual exchange rates. Preserve existing local history and deployment boundaries."
+    },
+    {
+      "id": "cost-v1-next-decisions-merge-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d2b1edc231494256a7bc3e4905e8ebdf899c911b",
+      "sha256": "ed0e41c832bab8c67b5e8bafe88a35a1ffcd59278c63be0ccb529a98d25ab984",
+      "mergeOf": [
+        "local-cost-v1-dual-decisions-20261223",
+        "next-personal-quote-decisions-20261223"
+      ],
+      "changeReason": "Preserve both histories in PR #218. D217-COST identifies the local costing decision separately from Next material tracking D217. Both scopes are unchanged."
     }
   ],
   "pages": [

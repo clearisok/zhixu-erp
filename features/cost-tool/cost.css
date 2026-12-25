@@ -1,0 +1,771 @@
+body,
+.cost-app {
+  background: #f5f7fb;
+}
+.cost-app {
+  --edge: var(--foundation-content-gutter);
+  min-height: 100dvh;
+  padding-bottom: var(--edge);
+  font-size: 14px;
+}
+.cost-app main {
+  max-width: var(--foundation-page-max);
+  margin: auto;
+  padding: 0 var(--edge);
+}
+.cost-bar,
+.cost-bar > div,
+.cost-bar nav,
+.cost-tools,
+.cost-tools form,
+.cost-tools label,
+.cost-head,
+.cost-head > div,
+.cost-alert,
+.cost-grid button,
+.cost-tabs,
+.cost-issue,
+.cost-line,
+.cost-section header,
+.cost-record {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cost-bar,
+.cost-tools,
+.cost-head,
+.cost-line {
+  justify-content: space-between;
+}
+.cost-bar {
+  background: white;
+  border-bottom: 1px solid var(--line);
+  padding: 0 var(--edge);
+  min-height: 64px;
+}
+.cost-bar .ops-weaveops-brand {
+  padding: 0;
+  display: flex;
+  min-height: 0;
+}
+.cost-bar .ops-brand-full {
+  display: none;
+}
+.cost-bar .ops-brand-mark {
+  height: 34px;
+  width: 34px;
+  display: block;
+}
+.cost-bar h1,
+.cost-head h2 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0.01em;
+  font-weight: 650;
+}
+.cost-bar > div > span,
+.cost-tools > span,
+.cost-head span,
+.cost-line span,
+.cost-record small,
+.cost-record span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.cost-bar > div > span {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+.cost-app .qc-button,
+.cost-drawer .qc-button {
+  font-size: 14px;
+  min-height: 38px;
+}
+.cost-app svg:not(.ops-brand-mark),
+.cost-history svg {
+  height: 16px;
+  width: 16px;
+  flex: none;
+  stroke-width: 1.85;
+}
+.cost-tools {
+  padding: 22px 0 18px;
+  flex-wrap: wrap;
+}
+.cost-tools label {
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--muted);
+  height: 40px;
+  border-radius: 8px;
+  padding: 0 12px;
+  width: clamp(280px, 26vw, 380px);
+}
+.cost-tools input {
+  background: transparent;
+  border: 0;
+  outline: none;
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+  color: var(--ink);
+}
+.cost-tools label:focus-within {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 3px var(--mint);
+}
+.cost-tools button.qc-button {
+  min-height: 40px;
+}
+.cost-sheet {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--foundation-radius);
+  overflow: hidden;
+  box-shadow: 0 3px 7px #354eb308;
+}
+.cost-head {
+  padding: 14px 20px;
+}
+.cost-head h2 {
+  font-size: 16px;
+}
+.cost-head .cost-switch {
+  background: var(--cream);
+  padding: 3px;
+  border-radius: 8px;
+  gap: 2px;
+}
+.cost-switch button,
+.cost-grid button,
+.cost-tabs button,
+.cost-record {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.cost-switch button {
+  font-size: 13px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.cost-switch button[aria-pressed="true"] {
+  color: var(--forest);
+  background: white;
+  box-shadow: 0 1px 4px #354eb326;
+  font-weight: 600;
+}
+.cost-alert,
+.cost-note,
+.cost-error {
+  padding: 10px 20px;
+  line-height: 1.5;
+  font-size: 13px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cost-alert,
+.cost-warnings,
+.cost-caution,
+.cost-issue b {
+  color: #936137;
+}
+.cost-alert {
+  background: #fff8ed;
+  gap: 7px;
+}
+.cost-error,
+.cost-note {
+  border-radius: 8px;
+  margin: 0 0 14px;
+}
+.cost-error {
+  background: #fff0ec;
+  color: #a52d21;
+}
+.cost-note {
+  background: var(--mint);
+  color: var(--forest-dark);
+}
+.cost-scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.cost-scroll-main {
+  scroll-padding-top: 92px;
+  max-height: max(310px, calc(100dvh - 292px));
+  min-height: 0;
+}
+.cost-grid {
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  min-width: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.cost-grid :is(th, td) {
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: right;
+  background: white;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  height: 45px;
+  padding: 0 clamp(9px, 1vw, 16px);
+}
+.cost-grid thead th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #f7f9fc;
+  height: 41px;
+}
+.cost-grid td small {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 2px 0 0;
+}
+.cost-grid td small.cost-caution {
+  color: #936137;
+}
+.cost-compare th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  text-align: left;
+  padding-left: 20px;
+}
+.cost-compare thead th:first-child {
+  z-index: 4;
+}
+.cost-compare :is(th, td):last-child {
+  padding-right: 20px;
+}
+.cost-grid tr:hover > :is(td, th) {
+  background: #f7f9fc;
+}
+.cost-compare .cost-master :is(td, th) {
+  position: sticky;
+  top: 41px;
+  z-index: 1;
+  background: var(--mint);
+  color: var(--forest-dark);
+  font-weight: 650;
+  height: 49px;
+  font-size: 14px;
+  border-color: #dae2fb;
+}
+.cost-compare .cost-master th:first-child {
+  z-index: 3;
+}
+.cost-compare th button {
+  gap: 5px;
+  font-weight: 600;
+  min-height: 42px;
+}
+.cost-compare th button:hover,
+.cost-compare th button:hover small {
+  color: var(--forest);
+}
+.cost-compare th button svg {
+  color: var(--muted);
+}
+.cost-compare th button small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.cost-master th button small {
+  color: var(--forest);
+  font-size: 12px;
+  margin-left: 4px;
+}
+.cost-grid .cost-value,
+.cost-grid .cost-warnings,
+.cost-grid .cost-basis {
+  min-height: 40px;
+  justify-content: flex-end;
+  width: 100%;
+}
+.cost-grid td button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cost-grid .cost-focus {
+  font-weight: 650;
+  color: var(--forest-dark);
+}
+.cost-grid .cost-warnings {
+  color: #936137;
+  gap: 5px;
+}
+.cost-basis:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.cost-grid .cost-basis {
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cost-grid .cost-basis[data-kind="实出"] {
+  color: #276d57;
+}
+.cost-grid .cost-basis[data-kind="未出完"] {
+  color: #936137;
+}
+.cost-grid .cost-basis[data-kind="短装完结"] {
+  color: var(--forest);
+}
+.cost-empty {
+  margin: 0;
+  padding: 60px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.cost-detail-totals {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.cost-detail-totals span,
+.cost-detail-totals strong {
+  display: block;
+}
+.cost-detail-totals span {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.cost-detail-totals strong {
+  font-size: 17px;
+}
+.cost-detail-totals div:nth-child(3) strong {
+  color: var(--forest);
+}
+.qc-drawer.cost-drawer {
+  width: min(1020px, 100vw);
+}
+.cost-drawer h2,
+.cost-history h2 {
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 600;
+}
+.cost-tabs {
+  overflow: auto;
+  gap: 24px;
+  position: sticky;
+  top: -20px;
+  z-index: 5;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.cost-tabs button {
+  white-space: nowrap;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  height: 46px;
+  font-size: 14px;
+}
+.cost-tabs button[aria-pressed="true"] {
+  color: var(--forest);
+  font-weight: 600;
+  border-color: currentColor;
+}
+.cost-tabs span {
+  font-size: 12px;
+}
+.cost-section header {
+  margin: 16px 0 0;
+  padding: 13px;
+  flex-wrap: wrap;
+  background: var(--cream);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.cost-section header .qc-status-tag {
+  font-size: 11px;
+}
+.cost-line {
+  margin: 18px 0 12px;
+  flex-wrap: wrap;
+}
+.cost-issue {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.cost-issue b {
+  flex: 0 0 124px;
+}
+.cost-section .cost-grid :is(th, td) {
+  height: 40px;
+  font-size: 13px;
+  padding: 9px 10px;
+}
+.cost-section .cost-grid :is(th, td):first-child,
+.cost-purchases :is(th, td):nth-child(2),
+.cost-purchases :is(th, td):nth-child(3) {
+  text-align: left;
+}
+.cost-purchases td:is(:nth-child(2), :nth-child(3)) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 120px;
+  max-width: 225px;
+}
+.cost-review {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.cost-review textarea {
+  border-radius: 8px;
+  padding: 10px;
+  resize: vertical;
+  width: 100%;
+}
+.cost-review button {
+  justify-self: start;
+}
+.cost-section .cost-note {
+  margin: 18px 0;
+}
+.cost-record {
+  width: 100%;
+  text-align: left;
+  line-height: 1.5;
+  padding: 15px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.cost-record div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cost-record small {
+  display: block;
+}
+.cost-record:hover,
+.cost-record[aria-current="true"] {
+  background: var(--mint);
+  color: var(--forest);
+}
+@media (max-width: 1340px) {
+  .cost-compare :is(th, td) {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 1190px) {
+  .cost-compare th:first-child {
+    padding-left: 12px;
+    box-shadow: 1px 0 var(--line);
+  }
+  .cost-compare th button small {
+    display: none;
+  }
+  .cost-master th button small {
+    display: inline;
+  }
+  .cost-scroll-main {
+    max-height: max(280px, calc(100dvh - 306px));
+  }
+}
+@media (max-width: 700px) {
+  .cost-app {
+    --edge: 12px;
+  }
+  .cost-bar {
+    min-height: 58px;
+  }
+  .cost-bar,
+  .cost-bar > div,
+  .cost-bar nav,
+  .cost-tools form,
+  .cost-tools,
+  .cost-head {
+    gap: 6px;
+  }
+  .cost-bar h1 {
+    font-size: 16px;
+  }
+  .cost-bar > div > span {
+    display: none;
+  }
+  .cost-bar .ops-brand-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .cost-app .qc-button {
+    padding-inline: 8px;
+    font-size: 13px;
+    min-height: 44px;
+    white-space: nowrap;
+    gap: 5px;
+  }
+  .cost-tools form {
+    width: 100%;
+  }
+  .cost-tools {
+    padding: 12px 0;
+    gap: 9px;
+  }
+  .cost-tools label {
+    min-width: 0;
+    flex: 1;
+    height: 44px;
+    gap: 6px;
+  }
+  .cost-tools button.qc-button {
+    min-height: 44px;
+  }
+  .cost-tools > span {
+    font-size: 11px;
+  }
+  .cost-head {
+    padding: 10px 12px;
+    flex-wrap: wrap;
+  }
+  .cost-head > div:first-child {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .cost-switch {
+    width: 100%;
+  }
+  .cost-switch button {
+    flex: auto;
+    min-height: 38px;
+  }
+  .cost-alert {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+  .cost-compare th button,
+  .cost-grid td button {
+    min-height: 44px;
+  }
+  .cost-scroll-main {
+    max-height: max(310px, calc(100dvh - 314px));
+  }
+  .cost-tabs {
+    top: -16px;
+    gap: 7px;
+    justify-content: space-between;
+  }
+  .cost-tabs button {
+    font-size: 13px;
+  }
+  .cost-detail-totals {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .cost-detail-totals strong {
+    font-size: 15px;
+  }
+  .cost-issue {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cost-issue b {
+    flex: 0 0 100%;
+  }
+  .cost-line span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .cost-bar nav .qc-button svg {
+    display: none;
+  }
+}
+
+.cost-tools form.cost-fx {
+  margin-right: auto;
+}
+.cost-tools .cost-fx label {
+  width: 222px;
+  font-size: 13px;
+}
+.cost-fx input {
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cost-fx input[aria-invalid="true"] {
+  color: #936137;
+}
+.cost-dual .cost-compare :is(th, td) {
+  white-space: nowrap;
+  padding-inline: clamp(8px, 0.8vw, 14px);
+}
+.cost-dual .cost-compare thead th {
+  height: 52px;
+}
+.cost-dual .cost-compare .cost-master :is(th, td) {
+  top: 52px;
+  height: 64px;
+  font-size: 13px;
+}
+.cost-dual .cost-compare .cost-master .cost-focus {
+  font-size: 15px;
+}
+.cost-dual .cost-compare th:first-child {
+  padding-left: 16px;
+}
+.cost-dual .cost-compare th button {
+  text-align: left;
+  justify-content: space-between;
+  width: 100%;
+  line-height: 1.55;
+}
+.cost-dual .cost-compare th button small,
+.cost-dual thead th small,
+.cost-drill td small {
+  display: block;
+  font-size: 11px;
+  margin: 0;
+  font-weight: 400;
+}
+.cost-dual th button span {
+  min-width: 0;
+  max-width: 210px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cost-dual .cost-scroll-main {
+  scroll-padding-top: 120px;
+}
+.cost-dual .cost-grid td button {
+  font-variant-numeric: tabular-nums;
+}
+.cost-pair {
+  display: grid;
+  grid-auto-rows: 22px;
+  align-items: center;
+  justify-items: end;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cost-dual .cost-grid .cost-factory :is(th, td) {
+  height: 60px;
+}
+.cost-dual .cost-grid .cost-subtotal :is(th, td) {
+  background: #f7f9fc;
+  height: 38px;
+}
+.cost-dual .cost-grid .cost-subtotal th {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.cost-dual .cost-grid tr td:nth-child(2) {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cost-dual .cost-grid tr td:nth-child(2) .cost-pair span:nth-child(2) {
+  color: var(--forest);
+}
+.cost-dual .cost-grid .cost-focus {
+  font-weight: 650;
+  color: var(--forest-dark);
+}
+.cost-dual .cost-grid .cost-focus button {
+  font-weight: inherit;
+}
+.cost-dual .cost-grid tr :is(td, th):nth-child(11) {
+  border-left: 1px solid var(--line);
+}
+.cost-drill {
+  max-height: 52vh;
+}
+.cost-drill :is(td, th) {
+  white-space: nowrap;
+}
+.cost-drill td:first-child {
+  max-width: 255px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cost-drill td small {
+  margin-top: 3px;
+}
+.cost-drawer .cost-tabs {
+  gap: 18px;
+}
+@media (max-width: 700px) {
+  .cost-tools .cost-fx label {
+    width: auto;
+  }
+  .cost-dual .cost-compare th:first-child {
+    padding-left: 10px;
+  }
+  .cost-dual .cost-compare th button span {
+    max-width: 111px;
+  }
+  .cost-dual .cost-grid :is(td, th) {
+    padding-inline: 6px;
+  }
+  .cost-dual .cost-compare .cost-master .cost-focus {
+    font-size: 14px;
+  }
+  .cost-dual .cost-compare .cost-master :is(td, th) {
+    font-size: 12px;
+  }
+  .cost-dual .cost-grid .cost-subtotal th {
+    white-space: normal;
+    font-size: 11px;
+  }
+  .cost-dual .cost-grid td button {
+    min-height: 48px;
+  }
+  .cost-drawer .cost-tabs {
+    gap: 14px;
+  }
+}
+
+.cost-dual .cost-master th button {
+  justify-content: flex-start;
+}
+
+.cost-dual .cost-compare th button > span {
+  min-width: 92px;
+}
+.cost-dual .cost-factory th button > span {
+  min-width: 88px;
+}
+@media (max-width: 700px) {
+  .cost-dual .cost-compare th:first-child {
+    min-width: 132px;
+  }
+  .cost-dual .cost-compare .cost-factory th button small {
+    display: none;
+  }
+  .cost-dual .cost-compare th button {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .cost-dual .cost-compare th button > span {
+    min-width: 94px;
+    max-width: 104px;
+  }
+  .cost-dual .cost-master th button > span small {
+    font-size: 10px;
+  }
+  .cost-dual .cost-grid .cost-subtotal th {
+    white-space: nowrap;
+  }
+}

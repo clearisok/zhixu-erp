@@ -1,3 +1,5 @@
+2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [#217 织序页面版](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056508654) · [本机工具](features/COST_TOOL.md)
+
 2026-12-25 · main **5fddc5b44d9dc492daf1885da13fc5c83b236930** · [#239 个人字段组](tasks/active/issue239-material-fields.md) · [#238 整批到厂](tasks/active/issue238-batch-arrivals.md) · [Next #237 切窗稳定性](tasks/active/issue237-next-ledger-focus.md) · [页面](features/NEXT_DESK.md)
 
 2026-12-25 · main **184fea93b4f50cb9cbba8198c69c8f2365608ad1** · [Next #236 工厂款号和采集恢复](tasks/active/issue236-next-material-recovery.md) · [同步规则](features/AINUOKE_SYNC_RELIABILITY.md)

@@ -1,0 +1,26 @@
+{
+  "baselineSha": "03c8d6c7837263493ac75c5a12eb166724d8cc61",
+  "level": "V2",
+  "pages": [
+    "material"
+  ],
+  "paths": [
+    "features/cost-tool/cost.css",
+    "features/cost-tool/details.tsx",
+    "features/cost-tool/dual.tsx",
+    "features/cost-tool/index.html",
+    "features/cost-tool/main.tsx"
+  ],
+  "visibleDifference": "仅本机工具。原记录保留原采购视图。新同步按合同生效和实出分组，展开业务款逐厂对照采购和出库。提供单耗、美元工价、全部分配运费、客供辅料及手填汇率试算和保存。历史和导出按选定版本。未修改物料、关账、报价和导航页。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue217-cost-v1-20261223.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue217-cost-v1-20261223.md",
+    "tests/cost-model.test.mjs",
+    "tests/cost-dual.test.mjs",
+    "tests/cost-local.test.mjs",
+    "server/integration/cost-tool-ui.integration.test.mjs"
+  ]
+}

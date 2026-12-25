@@ -1,5 +1,20 @@
 # 决策日志
 
+### D217-COST 织序页面版
+
+2026-12-25 · Active，依据 [#217 本机页面要求](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056508654)，允许以当前 Next 页面的布局和组件提供另一种本机呈现。沿用原有 [双口径](../server/cost/summary.ts)、[本机历史](../tools/cost/ledger.ts)与只读边界。D210 单笔试算、正式导航、权限、关账和部署范围不变。
+
+### D217-COST 修订 · 本机款号成本核算 V1 双口径
+
+- 2026-12-23 · Active，[本次用户决定](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-7986264129)适用于独立工具后续同步。按销售合同取采购金额除订单数。合同生效即出清，另有实出时同时提供出库金额除成衣出运登记件数，包含国内领料和多余仓。可比汇总限定在同一组合同，另列全部采购。逐厂、逐合同先汇总金额和数量再相除。
+- [明细复核](../server/cost/detail.ts)与[双口径汇总](../server/cost/summary.ts)按各自分母算单耗和工价。工价保留美元，以手填汇率折算。运费含部门承担的全部已填分配，币种暂按人民币，缺额标明待核。客供辅料单列，综合成本不含客供。未执行采购的自购辅料仅作提醒。
+- [本机记录](../tools/cost/ledger.ts)保留既有采购版和所有原始依据。已保存的汇率调整追加记录。详见[使用与口径](features/COST_TOOL.md)。不改变 D210、织序数据、部署与关账范围。
+
+### D217-COST 原版 · 本机款号成本核算 V1
+
+- 2026-12-23 · Superseded，后续同步由同日 D217-COST 双口径修订替代，既有记录沿用原版。仅限 [#217 已批准的独立工具](tasks/active/issue217-cost-v1-20261223.md)。手动只读查询，按每份销售合同在已出足时用成衣出运登记数，未出或未出完按订单数。短装有依据时本机可确认完结，数量或出运记录变更后重新判断。逐合同确定分母，再按工厂款、业务款汇总金额和件数后相除。
+- [按类型与采购明细去重并复核单据金额](../server/cost/model.ts)，自购面料、辅料与客供辅料单列，缺采购保留待核。仅限已知人民币采购金额。[本机版本](../tools/cost/ledger.ts) 记录同步、确认和撤回，不写入织序、艾诺科或报价数据。D210 试算及关账规则不变。此次未批准部署。
+
 ### D239-P Next 物料追踪的个人字段组
 
 2026-12-25 · Active · [用户批准 v1-P](tasks/active/issue239-material-fields.md)。延续 D232-P 的个人使用范围，字段配置只影响物料详情的显示列及顺序，四个内置视图保留。复用[分组编辑器](../features/next-desk/order-group-editor.tsx)，[字段键](../server/cargo/material-fields.ts)限定已有 21 列。品名保留明细入口，平铺时保留工厂款号。[0074](../database/migrations/0074_material_field_groups.sql)和[读写路由](../server/cargo/field-groups.ts)按当前账号追加版本，拒绝过期覆盖。[本机偏好](../features/next-desk/material-field-groups.ts)仅保留已选组 ID，切窗不触发重读。保持订单组与 D226、D230-A 的计算口径。
