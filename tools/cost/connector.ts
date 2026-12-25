@@ -2,6 +2,16 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { CostError, type Evidence } from "../../server/cost/model.ts";
 
+export function costStyle(value: unknown) {
+  const style =
+    typeof value === "string"
+      ? value.normalize("NFKC").trim().toUpperCase()
+      : "";
+  if (!/^[\p{L}\p{N} ./()+_&-]{1,100}$/u.test(style))
+    throw new CostError("请输入完整业务款号或工厂款号");
+  return style;
+}
+
 export type Progress = { done: number; total: number };
 export type Reader = (
   style: string,

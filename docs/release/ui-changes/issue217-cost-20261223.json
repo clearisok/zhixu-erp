@@ -6,15 +6,17 @@
     "navigation"
   ],
   "paths": [
+    "features/cost-tool/access.ts",
     "features/cost-tool/cost.css",
     "features/cost-tool/desk.css",
     "features/cost-tool/desk.tsx",
     "features/cost-tool/details.tsx",
     "features/cost-tool/dual.tsx",
     "features/cost-tool/index.html",
-    "features/cost-tool/main.tsx"
+    "features/cost-tool/main.tsx",
+    "features/permissions/model/permissions.ts"
   ],
-  "visibleDifference": "V1 本机工具增加织序页面版，使用 Next 的侧栏、视图、操作栏和抽屉。工厂明细可按出库核算条件筛选。保留独立版、旧版记录和口径。两个本机入口共用核算及导出，正式页面、路由和权限不变。",
+  "visibleDifference": "保留 V1 和独立工具的织序预览，织序增加整款成本核算权限及按账号隔离的双口径核算。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue217-cost-v1-20261223.md"
@@ -24,6 +26,7 @@
     "tests/cost-model.test.mjs",
     "tests/cost-dual.test.mjs",
     "tests/cost-local.test.mjs",
-    "server/integration/cost-tool-ui.integration.test.mjs"
+    "server/integration/cost-tool-ui.integration.test.mjs",
+    "server/integration/costing.integration.test.mjs"
   ]
 }

@@ -156,6 +156,8 @@ async function start(folder: string, port: number, hosted: boolean) {
     const source=direct&&feed?await directService(pool,feed,sourceKey,profiles[0].account_fingerprint,archive):undefined;
     const app = createApp({
       pool,
+      costing: !hosted && process.env.WEAVEOPS_COST_HOME
+        ? (await import("../cost/routes.js")).createCosting(process.env.WEAVEOPS_COST_HOME) : undefined,
       security,
       identityAuthority,
       localCargo: true,

@@ -3,7 +3,7 @@ import { CostError, type Report } from "../../server/cost/model.ts";
 import { requireRate } from "../../server/cost/summary.ts";
 import { exportReport } from "./export.ts";
 import type { Ledger } from "./ledger.ts";
-import type { Reader, Progress } from "./connector.ts";
+import { costStyle, type Reader, type Progress } from "./connector.ts";
 
 export type Assets = Map<string, { mime: string; data: string | Uint8Array }>;
 async function body(req: IncomingMessage) {
@@ -81,12 +81,7 @@ export function localServer(ledger: Ledger, reader: Reader, assets: Assets) {
         if (path === "/sync") {
           if (input.exchangeRate !== undefined && input.exchangeRate !== "")
             requireRate(input.exchangeRate);
-          const style =
-            typeof input.style === "string"
-              ? input.style.normalize("NFKC").trim().toUpperCase()
-              : "";
-          if (!/^[\p{L}\p{N} ./()+_&-]{1,100}$/u.test(style))
-            throw new CostError("请输入完整业务款号或工厂款号");
+          const style = costStyle(input.style);
           progress = { done: 0, total: 0 };
           try {
             const e = await reader(style, (p) => {

@@ -2,7 +2,13 @@
 
 2026-12-23 · [双口径授权与工程记录](../tasks/active/issue217-cost-v1-20261223.md) · [D217-COST 双口径修订](../DECISION_LOG.md) · [需求 #217](https://github.com/clearisok/zhixu-erp/issues/217)
 
-## 织序页面版
+## 织序正式入口
+
+2026-12-25 · [接入范围](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056898384)。Next 登录后从出运批次与关账中心之间的「成本核算」进入 `/costing`。业务款与工厂款均按整款读取，要求 `costing.calculate`、`order.view` 和 `commercial.labor.view`。报价和关账权限不授予整款成本。旧账号不自动增权。仅在回环的会话服务中配置绝对路径 `WEAVEOPS_COST_HOME`，使用属主私有目录下固定的 reader。默认不启用采集，托管服务不接入本机连接。
+
+[织序接口](../../server/cost/routes.ts)统一使用同源 `/api/v1/costing`。每个安装使用独立私有目录，按账号在 zhixu 子目录隔离核算历史。同步只接受款号和可选汇率，完成前复核会话与权限。历史、进度、报价以外的核算明细、汇率版本及 Excel 均限当前账号。旧工具的 SQLite 文件保持独立。没有自动同步、共享历史或回写业务库。
+
+## 独立工具的织序页面预览
 
 2026-12-25，双击 [打开织序成本核算.command](../../tools/cost/打开织序成本核算.command) 或在本机工具运行时打开 <http://127.0.0.1:4321/zhixu>。左侧「打开独立版」可在另一标签页比较原界面。两页共用本机服务与核算记录，在另一页保存后可从「历史记录」重新选择。尚未保存的试算只在当前页有效。
 

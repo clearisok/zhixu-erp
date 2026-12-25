@@ -63,6 +63,8 @@ try {
         () => process.stderr.write(`${JSON.stringify({event:'material_confirmation_unavailable'})}\n`)) : undefined;
       server = createServer(createApp({
         pool,
+        costing: config.host === "127.0.0.1" && config.identityMode === "session" && process.env.WEAVEOPS_COST_HOME
+          ? (await import("./cost/routes.js")).createCosting(process.env.WEAVEOPS_COST_HOME) : undefined,
         allowedOrigins: config.allowedOrigins,
         security: {
           secureCookies: config.secureCookies,

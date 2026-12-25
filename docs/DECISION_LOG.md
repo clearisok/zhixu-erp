@@ -1,8 +1,14 @@
 # 决策日志
 
+### D217-COST 织序正式接入
+
+2026-12-25 · Active · [用户选定页面并批准正式接入](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056898384)。在 Next 的出运批次与关账中心之间接入成本核算，沿用 D217-COST 双口径，限本机只读重新采集和验收。独立工具及预览保留。未授权上线或更改关账、报价、订单。
+
+[同源核算接口](../server/cost/routes.ts)使用织序可信会话。来源按完整业务款读取，可能横跨多个工厂，须有[整款核算授权](../features/cost-tool/access.ts)、订单查看和工价查看。已有角色不批量授权。仅在显式配置的本机环境启用，按登录账号隔离追加记录，复用原 [Ledger](../tools/cost/ledger.ts)，不导入旧工具历史。采集完成时复核身份和权限，通过后才保存。
+
 ### D217-COST 织序页面版
 
-2026-12-25 · Active，依据 [#217 本机页面要求](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056508654)，允许以当前 Next 页面的布局和组件提供另一种本机呈现。沿用原有 [双口径](../server/cost/summary.ts)、[本机历史](../tools/cost/ledger.ts)与只读边界。D210 单笔试算、正式导航、权限、关账和部署范围不变。
+2026-12-25 · Superseded，正式接入范围由同日 D217-COST 织序正式接入替代。依据 [#217 本机页面要求](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056508654)，允许以当前 Next 页面的布局和组件提供另一种本机呈现。沿用原有 [双口径](../server/cost/summary.ts)、[本机历史](../tools/cost/ledger.ts)与只读边界。D210 单笔试算、正式导航、权限、关账和部署范围不变。
 
 ### D217-COST 修订 · 本机款号成本核算 V1 双口径
 
