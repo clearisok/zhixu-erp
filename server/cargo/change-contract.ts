@@ -36,6 +36,7 @@ export type Evidence = Proof & {
   flag: "新增" | "缺行" | "回退" | "确认" | "更正" | "撤销" | "待核" | "";
   segment: string;
   before?: Proof;
+  previousAt?: string;
 };
 export type ChangeEvent = ChangeTarget & {
   id: string;

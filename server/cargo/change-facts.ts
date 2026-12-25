@@ -2,6 +2,7 @@ import type { GpsSnapshot, GpsTrack } from "./gps-source.js";
 import type { Material } from "./tracking-values.js";
 import { demandView } from "./demand-model.js";
 import { digest } from "./demand-exceptions.js";
+import { supplierConflict } from "./tracking-index.js";
 import { matchContracts } from "./gps-view.js";
 import type { OwnedContract } from "./contract-scope.js";
 import type {
@@ -16,8 +17,7 @@ export const anchorFor = (source: string, r: Material) =>
   digest([source, r.contract, r.kind, r.d.map((d) => d.id).sort()]);
 export function uniqueSupplier(r: Material) {
   const suppliers = new Set(r.ps.map((p) => p.supplier));
-  return suppliers.size === 1 &&
-    !r.review.includes("同一采购明细的供应商不一致")
+  return suppliers.size === 1 && !r.review.includes(supplierConflict)
     ? r.ps[0].supplier || "待核"
     : "待核";
 }
@@ -79,7 +79,11 @@ export function collectFacts(publication: string) {
       const key = digest([r.kind, field, line]);
       const names = new Set(rows.map((x) => str(x.SupplierName)));
       const buys = new Set(rows.map((x) => str(x.cgdh)));
-      const supplier = (names.size === 1 && [...names][0]) || "待核";
+      const supplier =
+        (!r.review.includes(supplierConflict) &&
+          names.size === 1 &&
+          [...names][0]) ||
+        "待核";
       const buy = buys.size === 1 ? [...buys][0] : "";
       const proof: Proof = {
         style: r.style,
@@ -128,6 +132,10 @@ export function collectFacts(publication: string) {
         "rkdh",
         "cgdh",
       ]);
+    // A verified void may be hidden from A while its source ID is still present.
+    // Keep a non-comparable cell so it never turns into a source deletion.
+    for (const id of r.receiptVoids ?? [])
+      add("入库", id, parts("rkmxid", id), "rknum", undefined, "", "", []);
     for (const o of r.o)
       add(
         "出库",
@@ -186,6 +194,7 @@ export function compareFacts(
   next: Baseline,
   key: string,
   at: string,
+  previousAt?: string,
 ) {
   const events: ChangeEvent[] = [];
   for (const [scope, { cells, ...target }] of Object.entries(next)) {
@@ -223,7 +232,7 @@ export function compareFacts(
           flag,
           old: a?.n ?? null,
           after: b?.n ?? null,
-          ...(a ? { before: a.proof } : {}),
+          ...(a ? { before: a.proof, previousAt } : {}),
         },
       });
     }

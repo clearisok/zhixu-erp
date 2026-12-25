@@ -108,6 +108,7 @@ test("offline app replays all verified publications, retries after rollback and 
     await feed.directory.write({ requestId, bundle });
     quantity(f, n);
     await feed.freight.write({ ...f, requestId, at: new Date().toISOString() });
+    assert.equal(feed.publishedInRound(), true);
     await feed.endRound();
     return (await feed.freight.manifest()).hash;
   }

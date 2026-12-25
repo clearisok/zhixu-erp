@@ -36,17 +36,8 @@ test("daily segments keep Shanghai boundaries, independent identities and a same
   assert.equal(summarize(many, true).length, 15000);
 });
 test("history, material notes and explicit read receipts are scoped to the current account and order", async (t) => {
-  const {
-    origin,
-    login,
-    pool,
-    primary,
-    secondary,
-    edition,
-    binding,
-    key,
-    at,
-  } = await changeFixture(t);
+  const { origin, login, pool, primary, secondary, edition, binding, key, at } =
+    await changeFixture(t);
   const one = await login("follow", origin),
     two = await login("follow", origin),
     peer = await login("planner", origin),
@@ -233,4 +224,58 @@ test("history, material notes and explicit read receipts are scoped to the curre
   edition.changes = undefined;
   await api(peer, path, undefined, 404);
   await api(one, "gps/materials?view=tracking-v4&follow=supplier");
+});
+
+test("quote_trial can advance checkpoints, append notes, events and receipts but cannot rewrite history", async (t) => {
+  const { pool, binding, events } = await changeFixture(t);
+  const c = await pool.connect();
+  const { readFile } = await import("node:fs/promises");
+  try {
+    await c.query("BEGIN; CREATE ROLE quote_trial NOLOGIN");
+    await c.query(await readFile("scripts/local-edition/access.sql", "utf8"));
+    const {
+      rows: [actor],
+    } = await c.query("SELECT id FROM app_users WHERE username='drill-follow'");
+    const event = events[0];
+    await c.query("SET LOCAL ROLE quote_trial");
+    await c.query(
+      "UPDATE material_change_heads SET initial=false WHERE binding=$1",
+      [binding],
+    );
+    await appendChanges(c, binding, [{ ...event, id: digest("extra") }]);
+    await c.query(
+      "INSERT INTO material_change_reads(owner_id,event_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
+      [actor.id, event.id],
+    );
+    await c.query(
+      "SELECT owner_id,event_id FROM material_change_reads WHERE owner_id=$1",
+      [actor.id],
+    );
+    await c.query(
+      "INSERT INTO material_follow_notes(binding,sales_order_id,source_id,contract,anchor,actor_id,request_id,body) VALUES($1,$2,$3,$4,$5,$6,$7,'合成备注') ON CONFLICT(actor_id,request_id) DO NOTHING",
+      [
+        binding,
+        event.order,
+        event.sourceId,
+        event.contract,
+        event.anchor,
+        actor.id,
+        randomUUID(),
+      ],
+    );
+    for (const sql of [
+      "DELETE FROM material_change_reads",
+      "DELETE FROM material_change_events",
+      "UPDATE material_follow_notes SET body='覆盖'",
+      "DELETE FROM material_change_heads",
+      "UPDATE material_change_events SET evidence='{}'",
+    ]) {
+      await c.query("SAVEPOINT acl");
+      await assert.rejects(c.query(sql), { code: "42501" });
+      await c.query("ROLLBACK TO SAVEPOINT acl");
+    }
+  } finally {
+    await c.query("ROLLBACK");
+    c.release();
+  }
 });

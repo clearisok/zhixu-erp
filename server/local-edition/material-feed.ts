@@ -116,6 +116,7 @@ export function materialFeed(
   };
   type Meta = { binding: string; file: string; digest: string; link?: Link };
   let round: Round | undefined;
+  let completed = false;
   let checkedDirectory:
     | { key: string; checked: number; request: string }
     | undefined;
@@ -211,6 +212,7 @@ export function materialFeed(
             throw Error("unverified_publish");
         }
         await atomic(path, bytes);
+        if (round && name === "declared-freight") completed = true;
         if (name === "directory")
           checkedDirectory = {
             key,
@@ -224,7 +226,9 @@ export function materialFeed(
     channel<import("./direct-sync.js").Freight>("declared-freight");
   return {
     binding,
+    publishedInRound: () => !!round && completed,
     async beginRound() {
+      completed = false;
       const last = await freight.manifest().catch(() => undefined);
       const prior = await readRound().catch(() => undefined);
       const published = last?.meta.link?.round;

@@ -118,6 +118,7 @@ export async function replayChanges(
         (head && head.captured_at.getTime() >= Date.parse(snapshot.capturedAt))
       )
         throw Error("change_head_moved");
+      await c.query("SELECT lock_order_attribution_write_guard()");
       const baseline = facts.finish(snapshot, await ownedContracts(c));
       const continuous =
         head &&
@@ -128,7 +129,13 @@ export async function replayChanges(
         const before = JSON.parse(
           (await decode(head.baseline)).toString(),
         ) as Baseline;
-        const events = compareFacts(before, baseline, key, snapshot.capturedAt);
+        const events = compareFacts(
+          before,
+          baseline,
+          key,
+          snapshot.capturedAt,
+          head.captured_at.toISOString(),
+        );
         await appendChanges(c, binding, events);
       }
       const gap = head && !continuous;

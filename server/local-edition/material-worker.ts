@@ -108,7 +108,7 @@ async function main() {
           await sleep(delay, undefined, { signal: abort.signal });
         }
       }
-      if (process.env.WEAVEOPS_NEXT_DIRECT === "1") {
+      if (process.env.WEAVEOPS_NEXT_DIRECT === "1" && process.env.WEAVEOPS_DISABLE_MATERIAL_CHANGES !== "1") {
         await checkPause();
         await feed.beginRound();
       }

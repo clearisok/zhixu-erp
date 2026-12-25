@@ -76,6 +76,10 @@ test("server migration activation safety uses only a disposable PG16 container",
           await pool.query(`INSERT INTO quote_fx_events(id,actor_id,new_rate,plan,result)
             SELECT gen_random_uuid(),id,6.5,'{}','{"sample":true}' FROM app_users WHERE username='fixture'`);
         }
+        const presets = ["role-server-admin", "role-team-material-manager", "role-team-merchandising-manager"];
+        if (label === "fields")
+          await pool.query("INSERT INTO app_roles(id,name) SELECT id,id FROM unnest($1::text[]) AS id ON CONFLICT DO NOTHING",
+            [[...presets, "role-team-production-manager", "custom-read-only"]]);
         const tables = await pool.query<{ tablename: string }>(
           "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> 'schema_migrations' ORDER BY tablename",
         );
@@ -98,6 +102,10 @@ test("server migration activation safety uses only a disposable PG16 container",
         assert.deepEqual((await runMigrations(pool, directory)).applied, []);
         assert.deepEqual(await ledger(), after);
         await verifyMigrationsCurrent(pool, directory);
+        if (label === "fields") {
+          const added = await pool.query("SELECT role_id FROM app_role_permissions WHERE permission_key='style_progress.note.append'");
+          assert.deepEqual(added.rows.map(r => r.role_id).sort(), presets.sort());
+        }
         const upgraded = await snapshot();
         for (const t of upgraded) {
           if (t.table === "app_permissions" || t.table === "app_role_permissions")

@@ -86,11 +86,24 @@ test(
             });
             await open(mobile);
             await click(change, mobile);
-            await has("回退后恢复");
+            if (width === 320) {
+              await has("120 米");
+              assert.equal(
+                await evaluate("document.querySelectorAll('.cb-row').length"),
+                1,
+              );
+            } else await has("回退后恢复");
             await click(button("今日变化"), mobile);
             await has("净变 0 米");
             await click(row, mobile);
             await has("IN-101");
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            assert.deepEqual(
+              await evaluate(
+                "[...document.querySelectorAll('.cb-step time')].filter(n=>n.offsetWidth&&n.offsetHeight).map(n=>n.innerText)",
+              ),
+              ["09:05", "10:28"],
+            );
             await screen("changes-" + width);
             assert.ok(
               await evaluate(
@@ -118,11 +131,15 @@ test(
               await has("备注已追加");
             }
             await has(noteText);
+            await new Promise((resolve) => setTimeout(resolve, 250));
             await screen("notes-" + width);
             if (width === 1440) {
               await click(button("按供应商"), false);
               await click(selector(".mt-follow-title"), false);
-              await click(selector(".mt-follow-row .cb-notes button"), false);
+              await click(
+                "Array.from(document.querySelectorAll('.mt-follow-row')).find(r=>r.innerText.includes('DEMO-670'))?.querySelector('.cb-notes button')",
+                false,
+              );
               await has(noteText);
               await click(button("预览催料清单"), false);
               const preview = selector("textarea[aria-label=催料清单]");
@@ -155,6 +172,19 @@ test(
             await evaluate("!!" + selector(".cb-notes textarea")),
             false,
           );
+          app.edition.changes.interrupted = () => true;
+          await open(true);
+          await click(change, true);
+          await has("同步中断");
+          await has("回退后恢复");
+          app.edition.changes.interrupted = () => false;
+          await app.pool.query("UPDATE material_change_heads SET initial=true");
+          await open(true);
+          await click(change, true);
+          await has("回退后恢复");
+          await click(selector(".cb-info button"), true);
+          await click(button("确认"), true);
+          await has("首轮已建立基准");
           app.edition.changes = undefined;
           await open(true);
           assert.equal(await evaluate("!!" + change), false);

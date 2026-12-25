@@ -285,16 +285,18 @@ export function NoteButton({
 }
 
 function Evidence({
+  filters,
   ctx,
   id,
   back,
 }: {
+  filters: Filters;
   ctx: Context;
   id: string;
   back: () => void;
 }) {
   const state = useHistory<{ ownerId: string; event: ChangeEvent }>(
-    "/" + id + "?" + params(ctx.scope),
+    "/" + id + "?" + params(ctx.scope, filters),
     ctx,
   );
   const event = state.data?.event;
@@ -341,6 +343,9 @@ function Evidence({
                 : "缺行，待核对"
               : fmt(v.after) + " " + v.unit,
           ],
+          ...(v.flag === "缺行" && v.previousAt
+            ? [["上次采集", stamp(v.previousAt) + "（上海）"]]
+            : []),
           ["记录时间", stamp(event.at) + "（上海）"],
         ]
       : [];
@@ -662,7 +667,7 @@ export function Changes({
     >
       <div ref={body} className="wn wg-detail mt-follow cb-main">
         {doc ? (
-          <Evidence ctx={ctx} id={doc} back={back} />
+          <Evidence ctx={ctx} id={doc} back={back} filters={q} />
         ) : (
           <>
             <div className="cb-tools">
