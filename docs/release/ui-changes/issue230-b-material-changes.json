@@ -1,0 +1,9 @@
+{
+  "baselineSha": "03c8d6c7837263493ac75c5a12eb166724d8cc61",
+  "level": "V2",
+  "pages": ["material"],
+  "paths": ["features/permissions/model/permissions.ts"],
+  "visibleDifference": "权限清单增加独立的追加物料跟进备注，经理可记录处理结果，原需求编辑权不变。",
+  "approval": {"status":"user-approved","reference":"docs/tasks/active/issue230-material-changes.md"},
+  "evidence": ["docs/tasks/active/issue230-material-changes.md","server/integration/material-changes-replay.integration.test.mjs"]
+}

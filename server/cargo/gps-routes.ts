@@ -40,6 +40,7 @@ import {
 } from "./gps-view.js";
 
 export type LocalEdition = {
+  changes?: { binding: string; interrupted: () => boolean };
   personalAccount?: import("../personal-ainuoke/contract.js").PersonalPort;
   gps: GpsSnapshot;
   weaveopsAt: string;

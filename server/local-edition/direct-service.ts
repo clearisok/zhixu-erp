@@ -1,3 +1,4 @@
+import { replayChanges } from "./change-replay.js";
 import type { Pool } from "pg";
 import type { GpsSnapshot } from "../cargo/gps-source.js";
 import { verifyGpsPhases } from "../cargo/gps-view.js";
@@ -53,20 +54,48 @@ export async function directService(
       }),
     );
   }
+  let replayed: string | undefined;
+  let interrupted = true;
+  async function history() {
+    if (!freight || process.env.WEAVEOPS_DISABLE_MATERIAL_CHANGES === "1")
+      return;
+    try {
+      if (replayed !== freight) {
+        await replayChanges(pool, feed, archive, freight);
+        replayed = freight;
+      }
+      interrupted = !!(await feed.interrupted());
+    } catch {
+      interrupted = true;
+      console.warn("Material history retained last verified checkpoint");
+    }
+  }
   await refresh();
   if (!current) throw Error("direct_snapshot_missing");
-  let busy = false;
+  let busy = true;
+  void history().finally(() => {
+    busy = false;
+  });
   const timer = setInterval(async () => {
     if (busy) return;
     busy = true;
     try {
       await refresh();
+      await history();
     } catch {
+      interrupted = true;
       console.warn("Next direct refresh retained previous snapshot");
     } finally {
       busy = false;
     }
   }, 15000);
   timer.unref();
-  return { read: () => current!, stop: () => clearInterval(timer) };
+  return {
+    read: () => current!,
+    changes: {
+      binding: feed.binding,
+      interrupted: () => interrupted || replayed !== freight,
+    },
+    stop: () => clearInterval(timer),
+  };
 }

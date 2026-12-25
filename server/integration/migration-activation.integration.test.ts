@@ -40,6 +40,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     const demandFile = "0071_material_demand_decisions.sql";
     const groupsFile = "0072_personal_order_groups.sql";
     const arrivalsFile = "0073_batch_arrivals.sql";
+    const changesFile = "0075_material_changes.sql";
     const fieldsFile = "0074_material_field_groups.sql";
     // Check the expected pending ledger without running the deployment script.
     const initializer = await readFile(resolve("ops/junto-next/initialize.mjs"), "utf8");
@@ -55,6 +56,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     for (const [label, files] of [
       ["empty", []], ["main", mainFiles], ["quote", quoteFiles],
       ["integrity", [...quoteFiles, integrityFile]],
+      ["fields", [...quoteFiles, integrityFile, demandFile, groupsFile, arrivalsFile, fieldsFile]],
       ["arrivals", [...quoteFiles, integrityFile, demandFile, groupsFile, arrivalsFile]],
       ["groups", [...quoteFiles, integrityFile, demandFile, groupsFile]],
       ["demand", [...quoteFiles, integrityFile, demandFile]],
@@ -82,10 +84,11 @@ test("server migration activation safety uses only a disposable PG16 container",
         const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
         const before = files.length ? await ledger() : [];
         const pending = CURRENT_MIGRATION_FILES.slice(files.length);
-        if (label === "arrivals") assert.deepEqual(pending, [fieldsFile]);
-        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile]);
-        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile]);
-        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile]);
+        if (label === "fields") assert.deepEqual(pending, [changesFile]);
+        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile]);
+        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile]);
+        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile]);
+        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile]);
         else assert.ok(pending.includes(integrityFile));
         assert.deepEqual((await inspectMigrationStatus(pool, directory)).pending, pending);
         assert.deepEqual((await runMigrations(pool, directory)).applied, pending);
@@ -95,7 +98,14 @@ test("server migration activation safety uses only a disposable PG16 container",
         assert.deepEqual((await runMigrations(pool, directory)).applied, []);
         assert.deepEqual(await ledger(), after);
         await verifyMigrationsCurrent(pool, directory);
-        assert.deepEqual(await snapshot(), originalRows);
+        const upgraded = await snapshot();
+        for (const t of upgraded) {
+          if (t.table === "app_permissions" || t.table === "app_role_permissions")
+            t.rows = t.rows.filter(r => JSON.parse(r.payload)[t.table === "app_permissions" ? "key" : "permission_key"] !== "style_progress.note.append");
+        }
+        assert.deepEqual(upgraded, originalRows);
+        assert.equal((await pool.query("SELECT 1 FROM material_change_events")).rowCount, 0);
+        assert.equal((await pool.query("SELECT 1 FROM app_permissions WHERE key='style_progress.note.append'")).rowCount, 1);
         await pool.query("SELECT quarantined_job_id FROM ainuoke_contract_sync_state LIMIT 0");
         await pool.query("SELECT attempt_id FROM ainuoke_capture_protocol_evidence LIMIT 0");
         await pool.query("SELECT job_id FROM ainuoke_sync_failure_evidence LIMIT 0");
