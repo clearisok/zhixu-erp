@@ -262,7 +262,7 @@ function SessionDesk({ page }: { page: Page }) {
     async function start() {
       // Exports and the cross-order ledgers require complete indexes.
       if (page !== "workbench") {
-        publish(await load(signal, canOrder, canQuote));
+        publish(await load(signal, canOrder, canQuote && !ledger));
         return;
       }
       const { first, finish } = await openWorkbook(
@@ -292,7 +292,7 @@ function SessionDesk({ page }: { page: Page }) {
     }
     start().catch(failed);
     return () => controller.abort();
-  }, [pending, journalRevision, canQuote, canOrder, page]);
+  }, [pending, journalRevision, canQuote, canOrder, ledger, page]);
   useEffect(() => {
     const timer = setInterval(() => setNow(todayCN()), 60000);
     return () => {

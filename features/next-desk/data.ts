@@ -30,14 +30,15 @@ function cursor<T extends { id: string }>(
   key: string,
   enabled: boolean,
   signal: AbortSignal,
+  bulk = false,
 ) {
+  const limit = bulk ? 200 : 50;
   const rows: T[] = [];
   const seen = new Set<string>();
   let total: number | undefined = enabled ? undefined : 0;
   const remaining = () => total === undefined || rows.length < total;
-  async function next() {
-    if (!remaining()) return;
-    const result = await json(path + "limit=50&offset=" + rows.length, {
+  async function readPage(offset: number) {
+    const result = await json(path + "limit=" + limit + "&offset=" + offset, {
       ...(key === "salesOrders"
         ? { headers: { "X-WeaveOps-View": "workbench" } }
         : {}),
@@ -51,17 +52,37 @@ function cursor<T extends { id: string }>(
       !Number.isSafeInteger(page?.total) ||
       page.total < 0 ||
       (total !== undefined && page.total !== total) ||
-      (page.offset !== undefined && page.offset !== rows.length) ||
-      rows.length + batch.length > page.total ||
-      (!batch.length && rows.length < page.total)
+      ((bulk || page.offset !== undefined) && page.offset !== offset) ||
+      (bulk && batch.length !== Math.min(limit, page.total - offset)) ||
+      offset + batch.length > page.total ||
+      (!batch.length && offset < page.total)
     )
       throw new ListChanged();
-    for (const row of batch) {
-      if (!row.id || seen.has(row.id)) throw new ListChanged();
-      seen.add(row.id);
+    return { batch, count: page.total as number };
+  }
+  async function next() {
+    if (!remaining()) return;
+    // Only complete order indexes fan out, after the first page establishes
+    // the total. Promise.all preserves offset order even on a slow connection.
+    const offsets = [rows.length];
+    if (bulk && total !== undefined) {
+      for (
+        let i = rows.length + limit;
+        i < total && offsets.length < 3;
+        i += limit
+      )
+        offsets.push(i);
     }
-    rows.push(...batch);
-    total = page.total;
+    const pages = await Promise.all(offsets.map(readPage));
+    signal.throwIfAborted();
+    for (const { batch, count } of pages) {
+      for (const row of batch) {
+        if (!row?.id || seen.has(row.id)) throw new ListChanged();
+        seen.add(row.id);
+      }
+      rows.push(...batch);
+      total = count;
+    }
   }
   async function finish() {
     while (remaining()) await next();
@@ -84,12 +105,14 @@ export async function openWorkbook(
   canOrder: boolean,
   canQuote: boolean,
   focus = "",
+  mode: "progressive" | "complete" = "progressive",
 ) {
   const orders = cursor<Order>(
     "sales-orders?",
     "salesOrders",
     canOrder,
     signal,
+    mode === "complete",
   );
   const quotes = cursor<Quote>(
     "quotes?columns=styleImage&",
@@ -161,7 +184,13 @@ export async function load(
   canOrder: boolean,
   canQuote: boolean,
 ): Promise<Workbook> {
-  const { first, finish } = await openWorkbook(signal, canOrder, canQuote);
+  const { first, finish } = await openWorkbook(
+    signal,
+    canOrder,
+    canQuote,
+    "",
+    "complete",
+  );
   const book = first.partial ? await finish() : first;
   if (book.partial) throw Error("无法读取全部记录，请重试");
   return book;

@@ -138,7 +138,7 @@ test(
         await has("2026-06-05");
         await screen("abc-gps-plan");
         await visit("/workbench?space=buy&source=gps&focus=" + unmatched);
-        await has("该合同未匹配到 Cargo-GPS 记录");
+        await has("该合同未匹配到来源记录");
         assert.equal(
           await evaluate(
             "document.querySelectorAll('.wg-panel tbody tr').length",
@@ -153,7 +153,7 @@ test(
         await has("Cargo-GPS 读取失败");
         assert.doesNotMatch(
           await evaluate("document.body.innerText"),
-          /未匹配到 Cargo-GPS|暂无匹配的排单|共 0 行|示范厂/,
+          /未匹配到来源记录|暂无匹配的排单|共 0 行|示范厂/,
         );
         await screen("abc-gps-unavailable");
         await command("Network.setBlockedURLs", { urls: [] });

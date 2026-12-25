@@ -29,7 +29,14 @@ function mock(t, read) {
     const offset = Number(url.searchParams.get("offset"));
     calls.push([key, offset]);
     const answer =
-      key === "cargo" ? cargo : await read(key, offset, options.signal);
+      key === "cargo"
+        ? cargo
+        : await read(
+            key,
+            offset,
+            options.signal,
+            Number(url.searchParams.get("limit")),
+          );
     return answer instanceof Response ? answer : Response.json(answer);
   });
   return calls;
@@ -134,4 +141,98 @@ test("detail fallback never injects a duplicate or another contract", async (t) 
     );
     assert.equal(first.orders.length, 50);
   }
+});
+
+const orderPage = (offset, total) =>
+  page(
+    "salesOrders",
+    offset,
+    total,
+    Array.from({ length: Math.min(200, total - offset) }, (_, i) => ({
+      id: String(offset + i),
+    })),
+  );
+
+test("716 orders require two rounds, preserve ordering and never wait on quotes for ledgers", async (t) => {
+  const pending = new Map();
+  const calls = mock(t, (key, offset, signal, limit) => {
+    assert.equal(key, "sales-orders");
+    assert.equal(limit, 200);
+    if (!offset) return orderPage(0, 716);
+    return new Promise((resolve) => pending.set(offset, resolve));
+  });
+  const result = load(new AbortController().signal, true, false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([...pending.keys()], [200, 400, 600]);
+  for (const offset of [600, 400, 200])
+    pending.get(offset)(orderPage(offset, 716));
+  const book = await result;
+  assert.equal(calls.length, 5);
+  assert.equal(book.partial, undefined);
+  assert.deepEqual(
+    book.orders.map((o) => o.id),
+    Array.from({ length: 716 }, (_, i) => String(i)),
+  );
+  assert.deepEqual(book.quotes, []);
+});
+
+test("large complete reads cap order concurrency at three and still load authorized quotes", async (t) => {
+  let active = 0,
+    peak = 0;
+  const calls = mock(t, async (key, offset, signal, limit) => {
+    if (key === "quotes") {
+      assert.equal(limit, 50);
+      return page("quotes", offset, 51);
+    }
+    peak = Math.max(peak, ++active);
+    await new Promise((resolve) => setImmediate(resolve));
+    active--;
+    return orderPage(offset, 1401);
+  });
+  const book = await load(new AbortController().signal, true, true);
+  assert.equal(peak, 3);
+  assert.equal(book.orders.length, 1401);
+  assert.equal(book.quotes.length, 51);
+  assert.deepEqual(
+    calls.filter(([key]) => key === "sales-orders").map(([, offset]) => offset),
+    [0, 200, 400, 600, 800, 1000, 1200, 1400],
+  );
+});
+
+test("full ledgers refuse missing, inconsistent or forbidden parallel pages", async (t) => {
+  let broken;
+  mock(t, (_, offset) => (offset === 400 ? broken : orderPage(offset, 716)));
+  const duplicate = orderPage(400, 716);
+  duplicate.salesOrders[0].id = "250";
+  const short = orderPage(400, 716);
+  short.salesOrders.pop();
+  for (broken of [
+    short,
+    duplicate,
+    orderPage(200, 716),
+    orderPage(400, 717),
+    { ...orderPage(400, 716), page: { total: 716 } },
+    new Response("", { status: 401 }),
+    new Response("", { status: 403 }),
+    new Response("", { status: 503 }),
+  ]) {
+    await assert.rejects(
+      load(new AbortController().signal, true, false),
+      broken.status === 401 || broken.status === 403
+        ? { status: broken.status }
+        : /分页数据已变化|无法读取全部记录/,
+    );
+  }
+});
+
+test("leaving the ledger cancels the active requests without fetching another round", async (t) => {
+  const controller = new AbortController();
+  const calls = mock(t, (_, offset) => {
+    if (offset === 400) controller.abort();
+    return orderPage(offset, 1200);
+  });
+  await assert.rejects(load(controller.signal, true, false), {
+    name: "AbortError",
+  });
+  assert.ok(calls.every(([, offset]) => offset < 800));
 });
