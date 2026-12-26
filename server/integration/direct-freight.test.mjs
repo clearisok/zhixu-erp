@@ -12,6 +12,7 @@ import {
 } from "../cargo/gps-view.ts";
 import {
   shipmentMatches,
+  compareShipments,
   shipmentTitle,
   shipmentFields,
   receipt,
@@ -327,4 +328,34 @@ test("Rows outside the catalog block signing a visible part of an invoice", () =
     applyArrivals(s, linked, [], "buyer")[group.id].reason,
     "合同范围待核",
   );
+});
+
+test("direct list and export prioritize follow-up across pages, with stable numeric ties", () => {
+  const batch = (phase, id, date, day = "2026-12-18") => ({
+    phase, id, day, invoices: [id], eta: date ? [date] : [],
+    arrivals: phase === "全部到厂" && date ? [date] : [],
+  });
+  const rows = [
+    batch("全部到厂", "old", "2026-11-20"),
+    batch("全部到厂", "new", "2026-12-23"),
+    batch("在途", "later", "2027-01-02"),
+    batch("在途", "near", "2026-12-31"),
+    batch("暂未报关", "absent", null, null),
+    { ...batch("暂未报关", "a"), unassignedIssue: "OUT-10" },
+    { ...batch("暂未报关", "b"), unassignedIssue: "OUT-2" },
+    batch("今日预计", "today", "2026-12-26"),
+    batch("逾期待核实", "INV-10", "2026-12-21"),
+    batch("逾期待核实", "INV-2", "2026-12-21"),
+    batch("逾期待核实", "first", "2026-12-20"),
+  ];
+  const expected = ["first", "INV-2", "INV-10", "today", "b", "a", "absent", "near", "later", "new", "old"];
+  for (const input of [rows, [...rows].reverse()]) {
+    assert.deepEqual([...input].sort(compareShipments).map(r => r.id), expected);
+  }
+  const fill = Array.from({length: 26}, (_, i) => batch("在途", "N" + (26-i), "2026-12-29"));
+  const list = [...fill, ...rows].filter(r => r.phase !== "暂未报关").sort(compareShipments);
+  const exported = list.map(shipmentFields);
+  assert.deepEqual(exported.slice(24, 27).map(r => r[0]), ["N21", "N22", "N23"]);
+  assert.equal(exported[0][0], "first");
+  assert.equal(exported.at(-1)[0], "old");
 });

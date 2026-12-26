@@ -36,6 +36,7 @@ import {
   shipmentTitle,
   shipmentFields,
   shipmentMatches,
+  compareShipments,
 } from "./gps-model";
 import {
   GpsPending,
@@ -401,6 +402,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           : filter === s.phase || (filter === "待复核" && s.reviewLines > 0))) &&
       shipmentMatches(s, index, q),
   );
+  if (overview.direct) list.sort(compareShipments);
   const conflicts = list.filter(s => s.unresolved === "ambiguous").length;
   const unreported = list.filter(s => s.unresolved && s.unresolved !== "ambiguous").length;
   async function download() {

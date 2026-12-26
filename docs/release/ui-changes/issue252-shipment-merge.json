@@ -1,0 +1,15 @@
+{
+  "baselineSha": "88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2",
+  "level": "V2",
+  "paths": [
+    "features/next-desk/gps-model.ts",
+    "features/next-desk/gps.tsx"
+  ],
+  "pages": ["material", "order-list", "order-detail"],
+  "visibleDifference": "艾诺科出运列表从按最近出库调整为逾期、当日预计和未报关等跟进优先，同等条件按单号自然排序。",
+  "approval": {"status": "user-approved", "reference": "docs/tasks/active/issue252-shipment-merge.md"},
+  "evidence": [
+    "docs/tasks/active/issue252-shipment-merge.md",
+    "server/integration/direct-freight.test.mjs"
+  ]
+}
