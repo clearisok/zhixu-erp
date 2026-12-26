@@ -291,11 +291,13 @@ function Advice({
 }
 function scroll() {
   const el = document.querySelector(".ops-workspace");
+  const grid = document.querySelector(".wg-ledger .wg-scroll");
   return {
     el,
     top: el?.scrollTop || 0,
     win: window.scrollY,
-    left: document.querySelector(".mt-grid .wg-scroll")?.scrollLeft || 0,
+    left: grid?.scrollLeft || 0,
+    gridTop: grid?.scrollTop || 0,
   };
 }
 export function MaterialDesk({
@@ -395,7 +397,7 @@ export function MaterialDesk({
       saved.current = null;
       a.el?.scrollTo(0, a.top);
       window.scrollTo(0, a.win);
-      document.querySelector(".mt-grid .wg-scroll")?.scrollTo(a.left, 0);
+      document.querySelector(".wg-ledger .wg-scroll")?.scrollTo(a.left, a.gridTop);
     }
   }, [inDetail, ready, origin]);
   const area = advice ? "出运建议" : "物料详情";
@@ -474,7 +476,7 @@ export function MaterialDesk({
     />
   );
   return (
-    <div className="wg-panel">
+    <div className={detail ? "wg-panel" : "wg-panel wg-ledger"}>
       <NextHeader slot="views">
         <div className="wg-source">
           <div className="wn-tabs" role="group" aria-label="物料追踪视图">

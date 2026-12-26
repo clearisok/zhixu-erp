@@ -1,9 +1,11 @@
 # 织序 Next · 当前状态
 
-2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [PR #244](https://github.com/clearisok/zhixu-erp/pull/244) · [出运物料核对](tasks/active/issue242-shipment-items.md) · [用户合并与上线授权](https://github.com/clearisok/zhixu-erp/pull/244#issuecomment-8082844094)
+2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [Next #249 v1 第一批](tasks/active/issue249-next-workspace.md) · [此前状态、历史发布与限制](tasks/completed/2026-12-26-before-249/CURRENT_STATE.md)
 
-[#246 上线与首个基准](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8081767292) 的应用 80d67b89、迁移 0075 与 [#247 采集实测](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8082438707) 的独立采集 d26efb00 已分别上线。个人账号服务独立运行。保留物料发布链、现有权限和手工记录。
+## 当前评审
 
-[原主线当前状态](tasks/completed/2026-12-26-before-244-sync/main-CURRENT_STATE.md) · [原评审当前状态](tasks/completed/2026-12-26-before-244-sync/review-CURRENT_STATE.md) · [#241 Windows 验收](https://github.com/clearisok/zhixu-erp/issues/238#issuecomment-8055801530)
+[#249](https://github.com/clearisok/zhixu-erp/issues/249) 仅为本地候选。报价工作台行尾箭头直达，编辑时保存保留分区与选中行，USD 换算并列显示汇率。图片在预览窗内缩放。直采物料和出运表按视口分配高度。待用户核对桌面、窄屏效果。尚未部署。差额、含余口径、合计、字段配置与导航保持原状。
 
-本次在原分支合入最新主线，保留双方记录。#243 关联物料按当前合同范围查看。#242 确认到厂逐行显示整批分配和单位。上线只需升级应用，先备份并演练恢复。实际版本和验证见 [#242](https://github.com/clearisok/zhixu-erp/issues/242) 和 [#243](https://github.com/clearisok/zhixu-erp/issues/243)，Windows 验收由用户完成。
+## 既有主线和运行边界
+
+[#244](https://github.com/clearisok/zhixu-erp/pull/244) 已合入 88c4dec6，出运关联物料与到厂四列明细沿用该版本。[#246 发布](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8081767292) 的 80d67b89 与 0075、[#247 独立采集](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8082438707) 的 d26efb00 分开记录。个人连接仍为独立服务。本批未操作这些环境，实际版本需按相应发布记录单独核对。

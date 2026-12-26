@@ -1,3 +1,5 @@
+2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [Next #249 v1 第一批](tasks/active/issue249-next-workspace.md) · [报价](features/QUOTE_CENTER.md) · [工作台及直采表](features/NEXT_DESK.md) · [接力](AI_HANDOFF.md)
+
 2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [PR #244](https://github.com/clearisok/zhixu-erp/pull/244) · [出运物料核对](tasks/active/issue242-shipment-items.md) · [用户合并与上线授权](https://github.com/clearisok/zhixu-erp/pull/244#issuecomment-8082844094)
 
 2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [Next #242 逐行确认到厂和 #243 关联物料](tasks/active/issue242-shipment-items.md) · [页面](features/NEXT_DESK.md)

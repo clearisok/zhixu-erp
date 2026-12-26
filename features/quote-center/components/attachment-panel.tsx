@@ -18,6 +18,8 @@ import {
 import type { AttachmentReference, QuoteRevision } from "../model/quote-view-model";
 import { browserQuoteAttachmentController, uploadStyleImage, type AttachmentSnapshot, type QuoteAttachmentController } from "../model/quote-attachment-controller";
 import { isBrowserQuoteFrozen } from "../authority/quote-writer-mode";
+import { nextDeskEnabled } from "../authority/quote-authority";
+import { NextAttachmentPreview } from "./attachment-preview";
 
 type AttachmentAsset = { attachment: AttachmentViewModel; url: string };
 
@@ -110,14 +112,20 @@ function AttachmentPreviewModal({ openId, images, onChange, onClose, controller,
     if (id) onChange(id);
   };
 
-  return <Modal open={Boolean(attachment)} className="qc-attachment-preview-modal" title={attachment?.name ?? "图片预览"} description={attachment ? `${index + 1} / ${images.length}` : undefined} onClose={onClose} footer={<>
+  const footer = <>
     <Button variant="secondary" onClick={() => move(-1)} disabled={images.length <= 1}>上一张</Button>
     <Button variant="secondary" onClick={() => move(1)} disabled={images.length <= 1}>下一张</Button>
     <Button onClick={() => { if (attachment) void downloadAttachment(attachment, controller).catch(onDownloadError); }}>下载</Button>
-  </>}>
+  </>;
+  const arrows = images.length > 1 && <><button type="button" className="qc-preview-arrow is-left" onClick={() => move(-1)} aria-label="上一张">‹</button><button type="button" className="qc-preview-arrow is-right" onClick={() => move(1)} aria-label="下一张">›</button></>;
+  if (nextDeskEnabled() && attachment) {
+    return <NextAttachmentPreview src={asset?.url} title={attachment.name} description={`${index + 1} / ${images.length}`}
+      onClose={onClose} footer={footer} arrows={arrows} />;
+  }
+  return <Modal open={Boolean(attachment)} className="qc-attachment-preview-modal" title={attachment?.name ?? "图片预览"} description={attachment ? `${index + 1} / ${images.length}` : undefined} onClose={onClose} footer={footer}>
     <div className="qc-attachment-preview-stage">
       {asset ? <Image src={asset.url} alt={attachment?.name ?? "图片预览"} fill sizes="90vw" unoptimized /> : <span>正在载入图片…</span>}
-      {images.length > 1 && <><button type="button" className="qc-preview-arrow is-left" onClick={() => move(-1)} aria-label="上一张">‹</button><button type="button" className="qc-preview-arrow is-right" onClick={() => move(1)} aria-label="下一张">›</button></>}
+      {arrows}
     </div>
   </Modal>;
 }
@@ -133,6 +141,7 @@ type QuoteAttachmentPanelProps = {
   stylePasteRef?: Ref<StylePasteHandle>;
   revision: QuoteRevision;
   readOnly: boolean;
+  pendingEdit?: boolean;
   createdBy: string;
   previewAttachmentId: string | null;
   onPreviewAttachmentIdChange: (id: string | null) => void;
@@ -145,7 +154,7 @@ type QuoteAttachmentPanelProps = {
   onBusyChange?: (busy: boolean) => void;
 };
 
-export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: requestedReadOnly, createdBy, previewAttachmentId, onPreviewAttachmentIdChange, onChange, onAttachmentRemoved, notify, controller = browserQuoteAttachmentController, onServerSnapshot, onMutationError, onBusyChange }: QuoteAttachmentPanelProps) {
+export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: requestedReadOnly, pendingEdit = false, createdBy, previewAttachmentId, onPreviewAttachmentIdChange, onChange, onAttachmentRemoved, notify, controller = browserQuoteAttachmentController, onServerSnapshot, onMutationError, onBusyChange }: QuoteAttachmentPanelProps) {
   const readOnly = requestedReadOnly || (controller.mode === "browser" && isBrowserQuoteFrozen());
   const [tab, setTab] = useState<AttachmentKind>("image");
   const [attachments, setAttachments] = useState<AttachmentViewModel[]>([]);
@@ -340,15 +349,15 @@ export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: reques
   const active = tab === "image" ? images : files;
 
   return <Card className="qc-attachment-card">
-    <header><div><span className="qc-section-index">03</span><div><h2>附件</h2><p>图片与报价资料随报价版本保存引用快照；历史版本始终只读。</p></div></div>{!readOnly && <div className="qc-attachment-header-actions">{tab === "image" ? <><Button title="上传图片" variant="secondary" disabled={uploading} onClick={() => imageInputRef.current?.click()}>{uploading ? "正在上传…" : "从相册选择"}</Button><Button variant="secondary" disabled={uploading} onClick={() => cameraInputRef.current?.click()}>拍照上传</Button></> : <Button variant="secondary" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{uploading ? "正在上传…" : "上传文件"}</Button>}</div>}</header>
+    <header><div><span className="qc-section-index">03</span><div><h2>附件</h2><p>图片与报价资料随报价版本保存引用快照；历史版本始终只读。</p></div></div>{(!readOnly || pendingEdit) && <div className="qc-attachment-header-actions" inert={readOnly}>{tab === "image" ? <><Button title="上传图片" variant="secondary" disabled={uploading} onClick={() => imageInputRef.current?.click()}>{uploading ? "正在上传…" : "从相册选择"}</Button><Button variant="secondary" disabled={uploading} onClick={() => cameraInputRef.current?.click()}>拍照上传</Button></> : <Button variant="secondary" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{uploading ? "正在上传…" : "上传文件"}</Button>}</div>}</header>
     <div className="qc-attachment-tabs" role="tablist" aria-label="附件类型"><button type="button" role="tab" aria-selected={tab === "image"} className={tab === "image" ? "is-active" : ""} onClick={() => setTab("image")}>图片（{revision.imageAttachmentIds.length}）</button><button type="button" role="tab" aria-selected={tab === "file"} className={tab === "file" ? "is-active" : ""} onClick={() => setTab("file")}>文件（{revision.fileAttachmentIds.length}）</button></div>
     <input ref={imageInputRef} hidden tabIndex={-1} type="file" accept="image/*" multiple onChange={(event) => upload("image", event)} />
     <input ref={cameraInputRef} hidden tabIndex={-1} type="file" accept="image/*" capture="environment" onChange={(event) => upload("image", event)} />
     <input ref={fileInputRef} hidden tabIndex={-1} type="file" multiple onChange={(event) => upload("file", event)} />
     {uploading && <p className="qc-attachment-upload-status" role="status" aria-live="polite">正在保存附件，请勿重复操作…</p>}
     <div className="qc-attachment-content">
-      {tab === "image" && !readOnly && <div ref={pasteAreaRef} className={`qc-direct-paste-area ${pasteDragActive ? "is-drag-active" : ""}`} tabIndex={0} role="region" aria-label="图片直接粘贴区域" onPaste={(event) => void pasteImage(event)} onDragEnter={enterPasteArea} onDragOver={(event) => event.preventDefault()} onDragLeave={leavePasteArea} onDrop={(event) => void dropImages(event)}><strong>{uploading ? "正在保存图片…" : "粘贴或拖入图片"}</strong><span>Ctrl + V 粘贴图片</span>{pasteFeedback && <small role="status">{pasteFeedback}</small>}</div>}
-      {active.length === 0 && <div className="qc-attachment-empty"><strong>{tab === "image" ? "暂无图片" : "暂无文件"}</strong><span>{readOnly ? "该历史报价版本没有此类附件" : tab === "image" ? "上传款式图、细节图或面料图片" : "上传 PDF、Excel、Word 或其他报价资料"}</span></div>}
+      {tab === "image" && (!readOnly || pendingEdit) && <div inert={readOnly} ref={pasteAreaRef} className={`qc-direct-paste-area ${pasteDragActive ? "is-drag-active" : ""}`} tabIndex={0} role="region" aria-label="图片直接粘贴区域" onPaste={(event) => void pasteImage(event)} onDragEnter={enterPasteArea} onDragOver={(event) => event.preventDefault()} onDragLeave={leavePasteArea} onDrop={(event) => void dropImages(event)}><strong>{uploading ? "正在保存图片…" : "粘贴或拖入图片"}</strong><span>Ctrl + V 粘贴图片</span>{pasteFeedback && <small role="status">{pasteFeedback}</small>}</div>}
+      {active.length === 0 && <div className="qc-attachment-empty"><strong>{tab === "image" ? "暂无图片" : "暂无文件"}</strong><span>{readOnly && !pendingEdit ? "该历史报价版本没有此类附件" : tab === "image" ? "上传款式图、细节图或面料图片" : "上传 PDF、Excel、Word 或其他报价资料"}</span></div>}
       {tab === "image" && images.length > 0 && <div className="qc-attachment-grid">{images.map((attachment) => <article key={attachment.id} className="qc-attachment-image-item">
         <AttachmentThumbnail attachment={attachment} controller={controller} onOpen={() => onPreviewAttachmentIdChange(attachment.id)} />
         <div className="qc-attachment-image-meta"><span title={attachment.name}>{attachment.name}</span>{revision.styleImageAttachmentId === attachment.id && <b>款式图</b>}</div>

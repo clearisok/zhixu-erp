@@ -1738,3 +1738,44 @@
     grid-column: 1 / -1;
   }
 }
+
+/* The two direct ledgers share the shell's height. Give only the table the
+   remaining space after wrapped controls, notices, column links and paging. */
+@media screen and (min-width: 960px) {
+  .ops-workspace:has(> .wn > .wg-ledger),
+  .ops-workspace > .wn:has(> .wg-ledger),
+  .wn > .wg-ledger,
+  .wg-ledger > .mt-workspace,
+  .wg-ledger > .mt-workspace > :is(.mt-grid, .mt-advice) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .ops-workspace > .wn:has(> .wg-ledger) {
+    margin-block: 0;
+    padding-block: 16px;
+  }
+  .ops-workspace:has(> .wn > .wg-ledger) > .ops-topbar,
+  .wn:has(> .wg-ledger) > :not(.wg-ledger),
+  .wg-ledger > :not(.mt-workspace, .wg-scroll),
+  .wg-ledger > .mt-workspace > :not(.mt-grid, .mt-advice),
+  .wg-ledger .mt-wide-switch {
+    flex: none;
+  }
+  .wn:has(> .wg-ledger) > .wg-source {
+    margin-top: 0;
+  }
+  .wn:has(> .wg-ledger) > .wn-heading {
+    margin-bottom: 10px;
+  }
+  .wn > .wg-ledger > .wg-scroll,
+  .wn > .wg-ledger .mt-workspace > :is(.mt-grid, .mt-advice) > .wg-scroll {
+    min-height: 170px;
+    max-height: none;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .wn > .wg-ledger .wg-scroll th {
+    top: 0;
+  }
+}

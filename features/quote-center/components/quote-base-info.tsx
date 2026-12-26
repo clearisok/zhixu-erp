@@ -39,9 +39,10 @@ type QuoteBaseInfoProps = {
   onStylePaste?: (items: DataTransferItemList) => boolean;
   readOnly?: boolean;
   readOnlyLabel?: string;
+  pendingEdit?: boolean;
 };
 
-export function QuoteBaseInfo({ revision, brandOptions, salespersonOptions, onBrandChange, onSalespersonChange, onCreateBrand, onCreateSalesperson, canCreateBrand = false, canCreateSalesperson = false, onChange, styleImage, onStyleImagePreview, onStylePaste, readOnly = false, readOnlyLabel = "历史只读" }: QuoteBaseInfoProps) {
+export function QuoteBaseInfo({ revision, brandOptions, salespersonOptions, onBrandChange, onSalespersonChange, onCreateBrand, onCreateSalesperson, canCreateBrand = false, canCreateSalesperson = false, onChange, styleImage, onStyleImagePreview, onStylePaste, pendingEdit = false, readOnly = false, readOnlyLabel = "历史只读" }: QuoteBaseInfoProps) {
   const canPaste = !readOnly && Boolean(onStylePaste);
   const base = revision.baseInfo;
   const setBase = (patch: Partial<typeof base>) => onChange({ ...revision, baseInfo: { ...base, ...patch } });
@@ -74,7 +75,7 @@ export function QuoteBaseInfo({ revision, brandOptions, salespersonOptions, onBr
         : styleImage ? <Image src={styleImage.url} alt={styleImage.name || "款式图"} width={440} height={550} unoptimized />
         : <div><b>◇</b><strong>暂无款式图</strong><small>{canPaste ? "点击后按 Ctrl / ⌘ + V 粘贴" : "上传第一张图片后自动设为款式图"}</small></div>}
     </button>
-    {canPaste && styleImage && <button type="button" className="qc-style-paste-target"
+    {(canPaste || pendingEdit) && styleImage && <button type="button" disabled={!canPaste} className="qc-style-paste-target"
       onClick={event => event.currentTarget.focus()}>粘贴新款式图（Ctrl / ⌘ + V）</button>}
   </div>);
 
