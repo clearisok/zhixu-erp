@@ -1,4 +1,5 @@
-import { SourceError } from "./contract.js";
+import { normalizeAinuokeSalesContractNo } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.js";
+import { SourceError, sourceIdText } from "./contract.js";
 import { validDateOnly } from "./sync-schedule.js";
 import type { TrialContract } from "./material-trial.js";
 
@@ -32,6 +33,7 @@ export function selectMaterials(
   owner: string,
   known: TrialContract[],
   initial: boolean,
+  next = false,
 ) {
   const byId = new Map(known.map((t) => [t.sourceId, t.contract]));
   const byNumber = new Map(known.map((t) => [t.contract, t.sourceId]));
@@ -40,8 +42,11 @@ export function selectMaterials(
   const active: TrialContract[] = [];
   let review = 0;
   for (const r of entries) {
-    const sourceId = String(r.id ?? ""),
-      contract = r.BillNo;
+    const sourceId = next ? sourceIdText(r.id) : String(r.id ?? ""),
+      contract =
+        next && typeof r.BillNo === "string"
+          ? normalizeAinuokeSalesContractNo(r.BillNo)
+          : r.BillNo;
     if (
       typeof contract !== "string" ||
       !contract ||

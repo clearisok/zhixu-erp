@@ -15,6 +15,7 @@ import {
 import { validateCatalogDiagnostic } from "../ainuoke-source/sync-diagnostics.js";
 import { accountFingerprint } from "../ainuoke-source/collector.js";
 import { publishNextCatalog } from "../ainuoke-source/catalog.js";
+import { captureCatalogOnce } from "../ainuoke-source/catalog-capture.js";
 
 test("Next directory adopts new contracts exactly once and leaves the legacy queue alone", async () => {
   const { pool, sourceKey, close } = await startCatalogFixture();
@@ -124,6 +125,114 @@ test("Next directory adopts new contracts exactly once and leaves the legacy que
       process.env = original;
       client.release();
     }
+  } finally {
+    await close();
+  }
+});
+
+test("Next retains missing contracts for review, advances others and restores legacy deletions", async () => {
+  const { pool, sourceKey, actor, close } = await startCatalogFixture();
+  try {
+    const missing = `if report == 6086103:
+        mutate_rows(payload, lambda rows: rows.pop(0))
+        mutate_rows(payload, lambda rows: rows[0].update(Num=121))
+        payload['dataCount']=3`;
+    const discover = (mutation: string) =>
+      reliableWorkerFixture("catalog-discovery", mutation, [], 4);
+    const publish = async (mutation = "") => {
+      const { capture } = await validateCatalogDiagnostic(
+        discover(mutation),
+        selectedConfig,
+        { mode: "catalog-discovery", contracts: [] },
+        Date.now(),
+      );
+      assert.equal(capture.mode, "catalog-discovery");
+      return publishNextCatalog(
+        pool,
+        sourceKey,
+        accountFingerprint(selectedConfig),
+        randomUUID(),
+        capture.bundle,
+      );
+    };
+    const first = async () =>
+      (
+        await pool.query(
+          `SELECT e.visible,e.observed_run_id,e.source_lifecycle_state,
+                  e.source_deleted_at,e.lifecycle_version,e.brand_name,l.sales_order_id
+           FROM ainuoke_catalog_entries e JOIN sales_order_source_links l
+             ON l.external_id=e.source_id AND l.sales_contract_no=e.sales_contract_no
+           WHERE e.source_key=$1 AND e.source_id='1'`,
+          [sourceKey],
+        )
+      ).rows[0];
+    const events = async () =>
+      (
+        await pool.query(
+          "SELECT event_type FROM ainuoke_contract_lifecycle_events ORDER BY version",
+        )
+      ).rows.map((r) => r.event_type);
+    const original = await first();
+    assert.equal(original.visible, true);
+    // A new contract can mask a missing one in the total. The existing order
+    // and its last observation survive even when the same gap repeats.
+    for (let round = 0; round < 2; round++) {
+      const result = await publish(missing);
+      assert.equal(result.contracts, 3);
+      assert.deepEqual(await first(), { ...original, visible: false });
+      assert.deepEqual(await events(), []);
+      assert.deepEqual(
+        (
+          await pool.query(
+            `SELECT source_id,quantity::int FROM ainuoke_catalog_entries
+             WHERE observed_run_id=$1 AND visible ORDER BY source_id`,
+            [result.runId],
+          )
+        ).rows,
+        [
+          { source_id: "2", quantity: 121 },
+          { source_id: "3", quantity: 100 },
+          { source_id: "4", quantity: 100 },
+        ],
+      );
+    }
+    await assert.rejects(
+      publish(
+        "if report == 6086103: mutate_rows(payload, lambda rows: rows[0].update(id='5'))",
+      ),
+      /catalog_identity_changed/,
+    );
+    const back = await publish(
+      "if report == 6086103: mutate_rows(payload, lambda rows: rows[0].update(id='１', Brand='SYN-NEW'))",
+    );
+    assert.deepEqual(await first(), {
+      ...original,
+      observed_run_id: back.runId,
+      brand_name: "SYN-NEW",
+    });
+    assert.deepEqual(await events(), []);
+    // Only the original authenticated lifecycle path can confirm deletion.
+    // A subsequent verified Next observation must still restore that order.
+    await captureCatalogOnce(
+      pool,
+      actor,
+      selectedConfig,
+      randomUUID(),
+      async () => discover(missing),
+    );
+    assert.deepEqual(await events(), ["source_deleted"]);
+    assert.equal((await first()).source_lifecycle_state, "source_deleted");
+    const restored = await publish();
+    assert.deepEqual(await events(), ["source_deleted", "source_restored"]);
+    assert.deepEqual(await first(), {
+      ...original,
+      observed_run_id: restored.runId,
+      lifecycle_version: original.lifecycle_version + 2,
+    });
+    assert.equal(
+      (await pool.query("SELECT count(*)::int n FROM sales_orders")).rows[0].n,
+      4,
+    );
   } finally {
     await close();
   }

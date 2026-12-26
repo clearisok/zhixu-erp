@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2",
+  "baselineSha": "fb20208310f30bbaad8f5cc87bfbbb313a5b869c",
   "verifiedAt": "2026-12-26",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7130,6 +7130,24 @@
       "sha256": "5d705c1e2decf9173af35464ff6a145bd59288e9f41f8429be0afd053e0f9ebd",
       "supersedes": "cost-next-244-integration-20261226",
       "changeReason": "Record D217-11 local-only approval for exact selection after partial style search, partial cost disclosure and matched comparisons. Keep administrator access and previous deployment evidence."
+    },
+    {
+      "id": "next-business-sync-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "13ec839734e83deb76f1b917483e464912b83091",
+      "sha256": "c75f1f5de1ba90879277a431384bebc95da1850741db05f24b193522b56f9283",
+      "supersedes": "next-sync-resilience-main-20261226",
+      "changeReason": "Record D236-C for Next recovery after business changes, retained missing bindings and per-channel health."
+    },
+    {
+      "id": "next-business-sync-main-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6da5bab003400a9c76831795cab1fd76d6215476",
+      "sha256": "c75f1f5de1ba90879277a431384bebc95da1850741db05f24b193522b56f9283",
+      "supersedes": "next-business-sync-20261226",
+      "changeReason": "Carry D236-C forward at the verified integration of the shipment detail release in #244. Preserve both parents and the original review evidence."
     }
   ],
   "pages": [

@@ -108,7 +108,10 @@ class ReportReader:
                                       contract=contract,reportId=definition.report_id,page=index,pageSize=self.client.page_size,startedAt=record['startedAt'])
             # This reference is sanitized/bounded and is never a login payload.
             rejected = getattr(self.client,'last_page',None)
-            if rejected is not None and not record['pages']:
+            if rejected is not None and (not record['pages'] or
+                    directory and size == 1000 and getattr(error, 'code', None) == 'selected_source_row_limit' or
+                    self.client.next_detail is not None and definition.report_id == '6087051' and
+                    getattr(error, 'code', None) in ('report_contract_missing', 'selected_source_row_limit')):
                 record['rejectedResponse']=redact({'total':rejected.total,'page':rejected.page_index,'pageSize':rejected.page_size,'rows':rejected.rows},self.client.secrets)
             elif getattr(error,'business_evidence',None) is not None:
                 record['rejectedResponse']=redact(error.business_evidence,self.client.secrets)
@@ -136,18 +139,20 @@ def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, se
     if next_window is not None:
         if not session_owner or catalog_progress or request_progress:
             raise ValueError('invalid_next_window')
-        if shared:
-            next_window.require(checked, session_owner, clock())
-        else:
+        if not shared:
             next_window.reset()
     reads, contract_failures = [], {}
     underlying=transport or ProtectedTransport(4*1024*1024)
     if diagnostics is not None:
         from .request_diagnostics import DiagnosticTransport
         underlying=DiagnosticTransport(underlying,diagnostics,clock,request_progress)
+    if shared:
+        from .next_demands import ExactContract
+        underlying = ExactContract(underlying, next_window.numbers)
     budget=BudgetTransport(checked['baseUrl'],underlying,clock,POLICY['reportRequestLimit'])
     client=BudgetClient(AinuokeClient(base_url=checked['baseUrl'],transport=budget,network_retries=0,timeout_seconds=45),
-                        budget,checked['contracts'],checked['mode'],checked.get('materialReport'),session_owner,page_size=1000 if wide else PAGE_SIZE)
+                        budget,checked['contracts'],checked['mode'],checked.get('materialReport'),session_owner,
+                        page_size=1000 if wide else PAGE_SIZE,next_detail=next_window.lookup if shared else None)
     reader=ReportReader(client,budget,reads,catalog_progress)
     result={'schemaVersion':VERSION,'mode':checked['mode'],'sourceFingerprint':fingerprint(checked),
             'selectedContracts':sorted(checked['contracts']),'pagination':{'version':POLICY['version'],'pageSize':PAGE_SIZE},
@@ -158,6 +163,8 @@ def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, se
         if wide:
             result['pagination'] = {'version':'next-directory.v1','pageSize':1000}
     try:
+        if shared:
+            next_window.require(checked, session_owner, clock())
         session=client.login(checked['username'],checked['password']);reader.jwt=session.jwt_token
         before=[] if shared else reader.read('order_discovery',{},None,'primary')
         lookup=next_window.lookup if shared else {}
@@ -176,6 +183,8 @@ def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, se
                 reader.pair('garment_color_size_details',{'salesContractNo':contract},contract)
                 if checked.get('materialReport')=='6087051':
                     main=reader.pair('material_contract_statistics',{'salesContractNo':contract},contract)
+                    if shared and not main[0]['total']:
+                        raise CaptureFault('report_material_empty', 'CONTRACT', 'REPORT.MATERIAL_ROWS')
                     lookups=set()
                     for page in main:
                         for row in page['rows']:

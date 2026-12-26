@@ -42,6 +42,8 @@ class FixedReport:
 
 
 def transport_problem(error):
+    if isinstance(error, AuthExpiredError):
+        return "auth_expired"
     if isinstance(error, Refused) and error.code in (
             'selected_source_secret_reflection', 'selected_source_timeout', 'source_tls_untrusted', 'auth_expired'):
         return error.code
@@ -60,8 +62,10 @@ def transport_problem(error):
 
 def read_pair(name, data, owner, started, transport=None, trace=None):
     report, fields, size = REPORTS[name]
-    if not owner.valid() or owner.stopped:
+    if owner.stopped:
         raise ValueError("logistics_requires_session")
+    if not owner.valid():
+        return dict(problem="auth_expired")
     raw = transport or ProtectedTransport(4 * 1024 * 1024)
     definition = replace(REPORT_CATALOG["order_discovery"], report_id=report)
     base = data["baseUrl"]

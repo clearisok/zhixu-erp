@@ -1,5 +1,5 @@
-# Explicit Junto Next overlay. Bring up the worker first and verify its feed
-# before switching the web application. The worker has no PG socket or app state.
+# Explicit Junto Next overlay. Upgrade the Next catalog consumer first so a
+# temporary absence cannot be interpreted as a confirmed source deletion. The worker has no PG socket or app state.
 services:
   material:
     image: "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6"
@@ -18,16 +18,7 @@ services:
     init: true
     # Override the web image's HTTP check. This service has no listener.
     healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - |
-          const fs = require("node:fs");
-          const root = "/material-feed/";
-          const index = JSON.parse(fs.readFileSync(root+"current.json")).manifest.index;
-          const age = Date.now()-Date.parse(index.checkedAt);
-          if(fs.existsSync(root+"paused") || !(age >= 0 && age < 3600000)) process.exit(1);
+      test: ["CMD", "node", "dist/server/server/local-edition/material-health.js"]
       interval: 30s
       timeout: 5s
       start_period: 10s
