@@ -115,7 +115,15 @@ function buildIssue(m: Row, r: Row, c: Contract): Issue {
     "领料类型待核",
   );
   const unit = normalizeSourceUnit(r.qtyunit);
-  check(unit, "缺出库单位");
+  if (!unit) {
+    check(r.qtyunit == null || !r.qtyunit.trim(), "出库单位异常");
+    // The verified amount is independent of the unit. An empty unit
+    // prevents usage() from combining these quantities or pricing them.
+    c.exceptions.push({
+      label: m.lx + "缺出库单位",
+      detail: r.billno + " · " + (r.cnname || p.name) + "，金额已核对，单耗待核",
+    });
+  }
   const extra = r.num_dyc || "0";
   check(
     scaled(r.num, MICRO) + scaled(extra, MICRO) === scaled(r.totalnum, MICRO),
@@ -129,7 +137,7 @@ function buildIssue(m: Row, r: Row, c: Contract): Issue {
     warehouse: r.instoreno,
     name: r.cnname || p.name,
     color: r.cncolor || "",
-    unit,
+    unit: unit ?? "",
     quantity: r.totalnum,
     surplus: extra,
     domestic: r.cktype === "领料出库(国内)",

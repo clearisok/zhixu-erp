@@ -146,6 +146,31 @@ test("cost • missing freight and unresolved work are explicit, legitimate zero
   assert.equal(b.amount.freight, 0);
   assert.equal(b.amount.total, 127);
 });
+test("cost • a missing issue unit keeps verified amounts but never borrows the purchase unit", async () => {
+  const e = dualFixture();
+  const before = compareCosts(calculate(e), "6.5");
+  delete e.issues[0].qtyunit;
+  const cs = calculate(e);
+  const after = compareCosts(cs, "6.5");
+  assert.deepEqual(after.issue.amount, before.issue.amount);
+  assert.deepEqual(after.purchase, before.purchase);
+  assert.equal(after.issue.usage, null);
+  assert.equal(cs[0].detail.issues[0].unit, "");
+  assert.equal(demandUsage(cs[0], cs[0].detail.demands[0]).issue, null);
+  assert.ok(demandUsage(cs[0], cs[0].detail.demands[0]).purchase);
+  assert.ok(warnings(cs[0]).some(w => w.label === "面料缺出库单位"));
+  const ledger = new Ledger(":memory:");
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await exportReport(ledger.sync(e, "D", "6.5")));
+  ledger.close();
+  const issued = workbook.getWorksheet("出库明细");
+  const line = cs[0].detail.issues[0];
+  const row = issued.getRows(4, issued.rowCount - 3).find(r => r.getCell(6).text === line.ref);
+  assert.equal(row.getCell(13).value, "待核");
+  assert.equal(row.getCell(15).value, line.cents / 100);
+  e.issues[0].qtyunit = "m".repeat(17);
+  assert.throws(() => calculate(e), /出库单位异常/);
+});
 test("cost • precise joins, no ambiguous PO or allocation repeats, no unit mixing", () => {
   const e = dualFixture();
   e.labor[0].insideorderno = "D-A(alt)";

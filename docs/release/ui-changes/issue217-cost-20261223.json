@@ -25,7 +25,7 @@
     "features/permissions/model/permissions.ts",
     "features/quote-center/authority/quote-authority.ts"
   ],
-  "visibleDifference": "保留 Next 管理员专属入口和只读核算。V1.1 在本机增加双款号联想和工厂定位，调整工厂名称、状态、数量、已知成本、单耗和均价、同组差异及待核分类。固定款号与综合成本，保留双口径和原历史。独立工具仅联想本机已有记录。",
+  "visibleDifference": "保留 Next 管理员专属入口和只读核算。出库明细缺单位时显示待核，金额按已核实的单据保留。V1.1 增加双款号联想和工厂定位，调整工厂名称、状态、数量、已知成本、单耗和均价、同组差异及待核分类。固定款号与综合成本，保留双口径和原历史。独立工具仅联想本机已有记录。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue217-cost-v1-20261223.md"

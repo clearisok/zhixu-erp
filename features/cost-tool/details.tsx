@@ -528,7 +528,7 @@ function Outbound({ c, category }: { c: Contract; category: Category }) {
             </span>,
             x.quantity,
             x.surplus,
-            x.unit,
+            x.unit || "待核",
             money(x.cents),
           ])}
         />

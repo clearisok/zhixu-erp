@@ -484,7 +484,7 @@ export async function exportReport(report: Report) {
           i.color,
           Number(i.quantity),
           Number(i.surplus),
-          i.unit,
+          i.unit || "待核",
           i.regularCents / 100,
           i.cents / 100,
         ]);
