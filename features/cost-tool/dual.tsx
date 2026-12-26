@@ -52,6 +52,7 @@ function value(x: Costing, k: Field, unit: boolean, rate: string) {
   if (k === "difference") return "—";
   const a = unit ? x.unit : x.amount;
   if ((k === "total" || k === "labor") && !validRate(rate)) return "待填汇率";
+  if (k === "fabric" && x.fabricStatus) return x.fabricStatus;
   if (k === "freight" && a[k] === null) return "待补";
   if (k === "total" && a.usd === null) return "工价待核";
   return display(a[k], unit || k === "freight" || k === "usd" ? 4 : 2);
@@ -113,7 +114,11 @@ function ReviewGroups({
             ))}
           </div>
         )}
-        <span>运费暂按人民币，含部门承担，缺额未估填。客供辅料单列。</span>
+        <span>
+          {contracts.some((c) => c.missing.includes("自购面料")) &&
+            "自购面料缺项，综合成本暂计。"}
+          运费暂按人民币，含部门承担，缺额未估填。客供辅料单列。
+        </span>
       </div>
       <div
         className="cost-alert-list"

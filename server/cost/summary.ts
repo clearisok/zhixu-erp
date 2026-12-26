@@ -150,6 +150,11 @@ export function costing(
     trim = material(lines, "自购辅料"),
     customer = material(lines, "客供辅料");
   const own = plus(fabric, trim);
+  const gaps = cs.flatMap((c) => c.exceptions.flatMap((w) => w.fabric ?? []));
+  const statuses = new Set(gaps.map((g) => g.status));
+  const missingFabric = cs
+    .flatMap((c) => c.missing)
+    .filter((k) => k === "自购面料").length;
   const allocations = cs.flatMap((c) => c.detail!.fees);
   const known = allocations.filter((a) => a.micros !== null);
   const freight = (department: boolean) =>
@@ -211,12 +216,21 @@ export function costing(
       cs.filter((c) => !c.detail!.fees.length).length,
     noBill: allocations.filter((f) => !f.number).length,
     allocations: allocations.length,
-    missingMaterial: cs.some(
-      (c) =>
-        !(issue ? c.detail!.issues : c.purchases).some(
-          (p) => p.category !== "客供辅料",
-        ),
-    ),
+    fabricStatus:
+      !issue &&
+      fabric === null &&
+      statuses.size === 1 &&
+      gaps.length === missingFabric
+        ? gaps[0].status
+        : undefined,
+    missingMaterial:
+      missingFabric > 0 ||
+      cs.some(
+        (c) =>
+          !(issue ? c.detail!.issues : c.purchases).some(
+            (p) => p.category !== "客供辅料",
+          ),
+      ),
   };
 }
 export type Costing = NonNullable<ReturnType<typeof costing>>;

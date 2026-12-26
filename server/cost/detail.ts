@@ -3,7 +3,13 @@ import {
   normalizeAinuokeSalesContractNo as bill,
 } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.ts";
 import { normalizeSourceUnit } from "../../features/ainuoke-material-progress/confirmed-facts.ts";
-import type { Category, Contract, Evidence, Row } from "./model.ts";
+import type {
+  Category,
+  Contract,
+  Evidence,
+  FabricStatus,
+  Row,
+} from "./model.ts";
 import { check, scaled, integer } from "./numeric.ts";
 
 export type Supplement = {
@@ -67,6 +73,7 @@ export type Demand = {
   bom: string;
   gross: string;
   reminder: boolean;
+  fabricStatus?: FabricStatus;
   purchases: string[];
   issues: string[];
 };
@@ -242,7 +249,11 @@ export function reconcile(e: Evidence & Supplement, contracts: Contract[]) {
         issues: [],
       };
       demands.set(k, demand);
-      if (m.cgmxid && !demand.purchases.includes(m.cgmxid))
+      if (
+        m.cgmxid &&
+        !demand.purchases.includes(m.cgmxid) &&
+        c.purchases.some((p) => p.ref === m.cgmxid && p.category.endsWith(m.lx))
+      )
         demand.purchases.push(m.cgmxid);
       if (!m.ckmxid) continue;
       unique(tuple("issue", m.lx, m.ckmxid), "出库明细重复或跨合同");
@@ -254,8 +265,13 @@ export function reconcile(e: Evidence & Supplement, contracts: Contract[]) {
       demand.issues.push(m.ckmxid);
     }
     d.demands = [...demands.values()];
-    for (const x of d.demands)
+    for (const x of d.demands) {
       x.reminder = x.kind === "自购辅料" && !x.purchases.length;
+      if (x.kind === "自购面料") {
+        const gap = c.exceptions.find((w) => w.fabric?.ref === x.ref)?.fabric;
+        if (gap) x.fabricStatus = gap.status;
+      }
+    }
   }
   check(!issues.size, "存在未关联销售合同的出库明细");
   for (const r of e.labor) {

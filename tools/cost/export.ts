@@ -65,7 +65,10 @@ export async function exportReport(report: Report) {
         (dual
           ? "   |   汇率 " +
             (rate || "待填") +
-            " 元/美元，运费暂按人民币含部门承担，缺额未估填，客供单列。"
+            " 元/美元，运费暂按人民币含部门承担，缺额未估填，客供单列。" +
+            (report.contracts.some((c) => c.missing.includes("自购面料"))
+              ? "自购面料缺项，综合成本暂计。"
+              : "")
           : "   |   已知采购金额，缺采购见待核明细"),
     ];
     banner.forEach((text, i) => {
@@ -291,7 +294,7 @@ export async function exportReport(report: Report) {
           x.quantity,
           u.total ?? reason,
           a.total ?? reason,
-          a.fabric ?? "待核",
+          a.fabric ?? x.fabricStatus ?? "待核",
           a.trim ?? "待核",
           a.freight ?? "待补",
           a.department ?? "待补",
@@ -321,7 +324,7 @@ export async function exportReport(report: Report) {
           ...key,
           x.quantity,
           u.total ?? reason,
-          u.fabric ?? "待核",
+          u.fabric ?? x.fabricStatus ?? "待核",
           u.trim ?? "待核",
           u.freight ?? "待补",
           u.department ?? "待补",
@@ -505,7 +508,7 @@ export async function exportReport(report: Report) {
           o?.quantity ?? null,
           o?.perPiece ?? null,
           o?.unit || "",
-          r.reminder ? "海外采购提醒" : "",
+          r.reminder ? "海外采购提醒" : (r.fabricStatus ?? ""),
         ]);
       }
       for (const w of d.work)

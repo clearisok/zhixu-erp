@@ -1,5 +1,9 @@
 # 决策日志
 
+### D217-F · 自购面料缺项按需求判定
+
+2026-12-26 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8092951110)。延续 D217-11 及 D217-N，限本机开发和真实只读验收。[读取](../tools/cost/read_style.py)按销售合同及需求编号核实自购面料申购和采购凭证。[判定](../server/cost/model.ts)中，未采购且申购开放显示“待采购”，已结束且没有相应采购凭证显示“已结束未采购”，有采购依据而明细无法匹配时优先显示“采购关联异常”。没有可靠申购状态时保留待核。异常行不带入成本，不估价，不改写历史。已出库而无法核对采购、跨合同或金额冲突仍阻止同步。详见[核算口径](features/COST_TOOL.md)。
+
 ### D254-A · 筛选合计与入库数量核对
 
 2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-weaveops-ok.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。

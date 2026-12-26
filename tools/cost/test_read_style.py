@@ -103,6 +103,72 @@ class StyleTest(unittest.TestCase):
         with self.assertRaisesRegex(reader.Refusal, "identity"):
             reader.details(src, orders)
 
+    def test_fabric_requests_use_complete_view_and_reset_filters(self):
+        with TemporaryDirectory() as base, patch.object(reader.ExactTransport.__bases__[0], "request") as call:
+            for name in ("username", "password"):
+                (Path(base) / name).write_text("SYNTHETIC")
+            call.return_value = {"data": {"isOk": True, "jwtToken": "demo", "sessionId": "id"}}
+            src = reader.Source(Path(base))
+            call.return_value = {"reObj": {"isOk": True}, "dataCount": 0, "pageIndex": 0, "pageSize": 0,
+                                 "dataList": '{"rows":[]}'}
+            for name, report, field in [("fabric_requests", 6086257, "ExpContractNo"),
+                                        ("fabric_tracking", 6087047, "xshth")]:
+                src.pair(name, "T1")
+                for result in call.call_args_list[-2:]:
+                    body = result.kwargs["body"]
+                    self.assertEqual(body["reportId"], report)
+                    query = body["sqlCdtn"]
+                    self.assertEqual(query.get("viewId"), 5 if report == 6086257 else None)
+                    item, = query["conditionList"]
+                    self.assertEqual((item["fieldName"], item["compareType"], item["compareValue"]),
+                                     (field, "is", "T1"))
+
+    def test_fabric_without_purchase_reference_still_checks_factory_and_exact_request(self):
+        src = FakeSource()
+        order = src.reports["order_discovery"][0]
+        order.update(GoodsDesc=r"A\1")
+        row = dict(id=7, ExpContractID=1, ExpContractNo="T1", insideorderno=order["InsideOrderNo"],
+                   styleno=r"A\1", lx="面料", SupplyType="自购", CnName="布", CnColor="蓝",
+                   TotalNum="50.00", MenFu="140", KeZhong="180")
+        request = dict(row, TotalNum=50, PurStatus="已结束", QtyUnit="米", Price=99, UserName="omitted")
+        src.reports.update(material_contract_statistics=[row], fabric_requests=[request],
+                           fabric_purchase_units=[], fabric=[], fabric_cn=[], fabric_export=[],
+                           trim=[], labor=[], freight=[])
+
+        def read():
+            return reader.collect(src, r"A\1", lambda *_: None)["contracts"][0]["materials"][0]
+
+        with patch.object(src, "pair", wraps=src.pair) as calls:
+            result = read()
+            calls.assert_any_call("fabric_purchase_units", order["InsideOrderNo"])
+            calls.assert_any_call("fabric_requests", "T1")
+            self.assertEqual((result["fabricPurStatus"], result["requestUnit"]), ("已结束", "米"))
+            for key in ("Price", "UserName", "QtyUnit", "cgprice"):
+                self.assertNotIn(key, result)
+        for change in [dict(id=8), dict(KeZhong=150), dict(CnColor="红"), dict(TotalNum=51),
+                       dict(SupplyType="厂供"), dict(styleno="A/1"), dict(insideorderno="A/1-2")]:
+            src.reports["fabric_requests"] = [dict(request, **change)]
+            self.assertNotIn("fabricPurStatus", read())
+        for bad in [[request, request], [dict(request, ExpContractNo="T10")]]:
+            src.reports["fabric_requests"] = bad
+            with self.assertRaisesRegex(reader.Refusal, "identity"):
+                read()
+
+        # Same factory alone cannot attribute an orphan PO to this contract.
+        src.reports.update(fabric_requests=[request],
+                           fabric_purchase_units=[dict(id=22, PurContractNo="P1", InsideOrderNo=row["insideorderno"],
+                                                       StyleNo=row["styleno"])],
+                           fabric_tracking=[])
+        self.assertNotIn("unlinkedPO", read())
+        track = dict(row, xsid=1, xshth="T1", cghth="P1")
+        src.reports["fabric_tracking"] = [track]
+        self.assertEqual(read()["unlinkedPO"], "P1")
+        src.reports["fabric_requests"].append(dict(request, id=8))
+        self.assertNotIn("unlinkedPO", read())
+        src.reports["fabric_tracking"] = [dict(track, xsid=2)]
+        with self.assertRaisesRegex(reader.Refusal, "identity"):
+            read()
+
     def test_fabric_filter_does_not_leak_between_reports(self):
         with TemporaryDirectory() as base, patch.object(reader.ExactTransport.__bases__[0], "request") as call:
             for name in ("username", "password"):

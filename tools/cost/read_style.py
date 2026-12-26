@@ -3,6 +3,7 @@ import json
 import sys
 import time
 import unicodedata
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ainuoke-bridge"))
@@ -11,6 +12,7 @@ from ainuoke_bridge.ainuoke_client import (AinuokeClient, AuthExpiredError, Inva
 from ainuoke_bridge.capture_failure import CaptureFault
 from ainuoke_bridge.contracts import ReportDefinition, resolve_report
 from ainuoke_bridge.garment_report_screening import DEFINITION
+from ainuoke_bridge.next_demands import REPORTS as DEMAND_REPORTS
 from ainuoke_bridge.pagination import PAGE_SIZE, POLICY, row_multiset
 from ainuoke_bridge.reliable_capture import check_report_pair
 from ainuoke_bridge.selected_source_once import reject_secret_values
@@ -52,6 +54,11 @@ EXTRA = {
         ("freight", "6087062", "出运明细费用分配", "insideorderno"),
     ]
 }
+FABRIC_REQUESTS, ALL_STATES = DEMAND_REPORTS["面料"]
+EXTRA["fabric_requests"] = ReportDefinition("fabric_requests", str(FABRIC_REQUESTS), "面料申购", "Cost V1",
+                                            "sales_contract", "ExpContractNo", "is", "[内层]")
+EXTRA["fabric_tracking"] = ReportDefinition("fabric_tracking", "6087047", "跟单进度查询", "Cost V1",
+                                            "sales_contract", "xshth", "is")
 PICK = {"fabric_cn": "领料出库(国内)", "fabric_export": "领料出库(出运)"}
 ISSUE = ("id billno fdate status instoreno purcontractno insideorderno styleno cnname cncolor "
          "qtyunit num num_dyc totalnum currencyname cgprice cgamount cgamountdyc")
@@ -122,6 +129,10 @@ class ExactTransport(ProtectedTransport):
     pick = None
 
     def request(self, **args):
+        if args["method"] == "POST" and args["body"]["reportId"] == FABRIC_REQUESTS:
+            body = args["body"]
+            body["currentPage"] = body["sqlCdtn"]["currentPage"]
+            body["sqlCdtn"]["viewId"] = ALL_STATES
         if self.pick and args["method"] == "POST":
             body = args["body"]
             require(str(body["reportId"]) == "6086913" and self.pick in PICK.values())
@@ -202,7 +213,7 @@ class Source:
 
 
 CONTRACT = "id BillNo InsideOrderNo GoodsDesc Status Num QtyUnit ContractDate DeliveryDate factory"
-MATERIAL = ("id ExpContractID ExpContractNo insideorderno styleno lx CnName CnColor SupplyType Num picnum QtyUnit "
+MATERIAL = ("id ExpContractID ExpContractNo insideorderno styleno lx CnName CnColor SupplyType Num picnum QtyUnit TotalNum MenFu KeZhong "
             "ckmxid ckdh rkdh OutStoreNum ckhdyc "
             "cgid cgmxid cgdh cgrq cgcnname cgcncolor cgCnComposition cgprice cgnum goodsamount CurrencyName SupplierName")
 SHIP = "id ExpContractNo GoodsNo insideorderno billno CnColor FDate outdate Num QtyUnit isClearing"
@@ -226,6 +237,67 @@ def directory(source, query):
     return sorted(orders, key=lambda r: r["BillNo"])
 
 
+# A purchase lookup by factory is not evidence that every fabric demand was
+# filled. The all-state requisition view is keyed by contract AND demand id.
+FABRIC_FIELDS = "id expcontractno insideorderno styleno supplytype cnname cncolor menfu kezhong totalnum qtyunit purstatus"
+
+
+def same_fabric(left, right):
+    try:
+        total = Decimal(left.get("totalnum", ""))
+        return (bool(left.get("cnname")) and total.is_finite() and total > 0
+                and total == Decimal(right.get("totalnum", ""))
+                and all(norm(left.get(k)) == norm(right.get(k))
+                        for k in ("supplytype", "cnname", "cncolor", "menfu", "kezhong")))
+    except InvalidOperation:
+        return False
+
+
+def fabric_checks(source, contracts, purchases):
+    linked = {m["cgmxid"] for c in contracts for m in c["materials"]
+              if m["lx"] == "面料" and m.get("cgmxid")}
+    for c in contracts:
+        order, rows = c["order"], c["materials"]
+        missing = [m for m in rows if m["lx"] == "面料" and m.get("SupplyType") == "自购"
+                   and not m.get("cgmxid")]
+        if not missing:
+            continue
+        bill, factory = order["BillNo"], norm(order["InsideOrderNo"])
+        requests = {}
+        for raw in source.pair("fabric_requests", bill):
+            r = projected(raw, FABRIC_FIELDS)
+            require(identity(r.get("expcontractno")) == identity(bill)
+                    and r.get("id") and r["id"] not in requests, "identity")
+            requests[r["id"]] = r
+        # A factory can serve multiple sales contracts. Only use an unlinked
+        # PO as a warning if the tracking report confirms its contract and line.
+        orphan = {identity(p["purcontractno"]): p["purcontractno"] for p in purchases
+                  if p["category"] == "面料" and p["id"] not in linked and p.get("purcontractno")
+                  and norm(p.get("insideorderno")) == factory
+                  and norm(p.get("styleno")) == norm(order["GoodsDesc"])
+                  and (not p.get("expcontractno") or identity(p["expcontractno"]) == identity(bill))}
+        tracked = []
+        if orphan:
+            for raw in source.pair("fabric_tracking", bill):
+                r = projected(raw, FABRIC_FIELDS + " xsid xshth cghth")
+                require(identity(r.get("xshth")) == identity(bill)
+                        and r.get("xsid") == order["id"], "identity")
+                if norm(r.get("insideorderno")) == factory and identity(r.get("cghth")) in orphan:
+                    tracked.append(r)
+        for m in missing:
+            r = requests.get(m["id"])
+            if (not r or not same_fabric(projected(m, FABRIC_FIELDS), r)
+                    or norm(r.get("insideorderno")) != factory
+                    or norm(r.get("styleno")) != norm(order["GoodsDesc"])):
+                continue
+            m["fabricPurStatus"] = r.get("purstatus", "")
+            m["requestUnit"] = r.get("qtyunit", "")
+            for item in tracked:
+                if same_fabric(r, item) and sum(same_fabric(v, item) for v in requests.values()) == 1:
+                    m["unlinkedPO"] = orphan[identity(item["cghth"])]
+                    break
+
+
 def collect(source, query, progress):
     orders = directory(source, query)
     require(len(orders) <= POLICY["reportRequestLimit"] // 4, "limit")
@@ -243,7 +315,7 @@ def collect(source, query, progress):
                     for x in rows + shipments), "identity")
         for r in rows:
             require(r.get("ExpContractID") == order["id"] and r.get("lx") in targets, "identity")
-            if r.get("cgmxid"):
+            if r.get("cgmxid") or (r["lx"] == "面料" and r.get("SupplyType") == "自购"):
                 require(r.get("insideorderno"), "identity")
                 targets[r["lx"]].add(r["insideorderno"])
         contracts.append(dict(order=order, materials=rows, shipments=shipments, colors=colors))
@@ -266,6 +338,7 @@ def collect(source, query, progress):
                 require(ref and (ref not in seen or seen[ref] == line), "identity")
                 seen[ref] = line
         purchases.extend(dict(line, category=category) for line in seen.values())
+    fabric_checks(source, contracts, purchases)
     extra = details(source, orders)
     require(orders == directory(source, query), "changed")
     return {"schema": 2, "contracts": contracts, "purchases": purchases, **extra}

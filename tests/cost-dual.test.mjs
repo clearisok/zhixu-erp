@@ -220,6 +220,126 @@ test("cost • rate edit preserves evidence and historical contract basis, rejec
   db.close();
 });
 
+// B3 has no issues. Keep the unrelated linked trims and the overseas reminder.
+function fabricCase(...rows) {
+  const e = dualFixture();
+  const c = e.contracts[2];
+  const [initial] = c.materials;
+  e.purchases = e.purchases.filter((r) => r.id !== initial.cgmxid);
+  c.materials.splice(
+    0,
+    1,
+    ...rows.map((row, i) => ({
+      id: "F" + i,
+      ExpContractID: c.order.id,
+      ExpContractNo: c.order.BillNo,
+      insideorderno: c.order.InsideOrderNo,
+      styleno: c.order.GoodsDesc,
+      lx: "面料",
+      SupplyType: "自购",
+      CnName: "针织布",
+      CnColor: "黑",
+      TotalNum: "23.00",
+      requestUnit: "米",
+      ...row,
+    })),
+  );
+  return e;
+}
+
+test("cost • fabric state is per demand, never priced from the BOM or an orphan PO", async () => {
+  const e = fabricCase(
+    { fabricPurStatus: "未采购" },
+    { fabricPurStatus: "已结束", requestUnit: "千克" },
+    { fabricPurStatus: "已结束", unlinkedPO: "PO-UNLINKED" },
+    { fabricPurStatus: "已采购" },
+    { cgmxid: "missing", cgdh: "PO-MISSING", goodsamount: "500" },
+    { cgdh: "PO-NO-LINE" },
+  );
+  const rows = e.contracts[2].materials;
+  rows.push({ ...rows[0] });
+  const db = new Ledger(":memory:");
+  const report = db.sync(e, "D", "6.5");
+  const c = report.contracts[2];
+  const states = ["待采购", "已结束未采购", ...Array(4).fill("采购关联异常")];
+  const gaps = c.exceptions.filter((x) => x.fabric);
+  assert.deepEqual(
+    gaps.map((w) => w.fabric.status),
+    states,
+  );
+  assert.match(gaps[1].detail, /需求 F1.*23 千克/);
+  assert.match(gaps[2].detail, /PO-UNLINKED/);
+  assert.match(gaps[4].detail, /PO-MISSING/);
+  assert.equal(groupWarnings([c]).面辅料, 6);
+  assert.deepEqual(c.missing, Array(6).fill("自购面料"));
+  assert.equal(c.detail.demands.filter((x) => x.reminder).length, 1);
+  assert.ok(
+    c.detail.demands
+      .filter((x) => x.fabricStatus)
+      .every(
+        (x) => !x.unit && !x.purchases.length && !demandUsage(c, x).purchase,
+      ),
+  );
+  const { purchase } = compareCosts([c], "6.5");
+  assert.equal(purchase.amount.fabric, null);
+  assert.equal(purchase.amount.own, 10);
+  assert.equal(purchase.usage, null);
+  assert.equal(purchase.missingMaterial, true);
+  assert.equal(purchase.fabricStatus, undefined);
+  assert.deepEqual(db.changeRate(report.id, "7").contracts, report.contracts);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await exportReport(db.get(report.id)));
+  db.close();
+  const details = wb.getWorksheet("单耗明细").getSheetValues().slice(4);
+  const issues = wb.getWorksheet("待核明细").getSheetValues().slice(4);
+  assert.deepEqual(
+    details
+      .filter((r) => r[2] === "B3" && r[3] === "自购面料")
+      .map((r) => r[16]),
+    states,
+  );
+  assert.deepEqual(
+    issues.filter((r) => r[2] === "B3" && r[5] === "面辅料").map((r) => r[3]),
+    states.map((s) => "自购面料 · " + s),
+  );
+});
+
+test("cost • no false closure for missing status, unrelated supply or partially matched orders", () => {
+  for (const [fabricPurStatus, label] of [
+    ["已结束", "已结束未采购"],
+    ["未采购", "待采购"],
+    ["已采购", "采购关联异常"],
+    [undefined, undefined],
+    ["未知", undefined],
+  ]) {
+    const cs = calculate(fabricCase({ fabricPurStatus }));
+    const { purchase } = compareCosts([cs[2]], "6.5");
+    assert.equal(purchase.fabricStatus, label);
+    assert.equal(purchase.amount.fabric, null);
+    assert.equal(compareCosts(cs, "6.5").purchase.amount.fabric, 120);
+    assert.equal(compareCosts(cs, "6.5").purchase.fabricStatus, undefined);
+  }
+  const e = fabricCase({ SupplyType: "厂供", fabricPurStatus: "已结束" });
+  assert.deepEqual(calculate(e)[2].missing, []);
+  const partial = dualFixture();
+  const c = partial.contracts[2];
+  c.materials.push({ ...c.materials[0], cgmxid: "unknown" });
+  const checked = calculate(partial)[2];
+  assert.equal(checked.exceptions.filter((w) => w.fabric).length, 1);
+  assert.equal(compareCosts([checked], "6.5").purchase.amount.fabric, 40);
+  const mismatch = dualFixture();
+  mismatch.contracts[2].materials[0].cgdh = "P-OTHER";
+  const isolated = calculate(mismatch)[2];
+  assert.equal(isolated.detail.demands[0].fabricStatus, "采购关联异常");
+  assert.equal(compareCosts([isolated], "6.5").purchase.amount.fabric, null);
+  const invalid = dualFixture();
+  invalid.purchases.shift();
+  assert.throws(() => calculate(invalid), /采购关联异常.*已出库/);
+  const crossed = dualFixture();
+  crossed.purchases[0].expcontractno = "B3";
+  assert.throws(() => calculate(crossed), /采购关联异常/);
+});
+
 test("cost • Excel compares only matching contracts in a mixed factory and preserves partial known costs", async () => {
   const e = dualFixture();
   e.contracts[0].order.factory = "甲";

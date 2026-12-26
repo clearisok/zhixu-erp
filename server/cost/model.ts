@@ -50,7 +50,41 @@ type Shipment = {
   registered: string;
   color: string;
 };
-type Exception = { label: string; detail: string };
+export type FabricStatus = "待采购" | "已结束未采购" | "采购关联异常";
+type Exception = {
+  label: string;
+  detail: string;
+  fabric?: { ref: string; status: FabricStatus };
+};
+
+function fabricWarning(m: Row, item: string): Exception {
+  const ref = m.id;
+  const unit = normalizeSourceUnit(m.requestUnit);
+  const demand =
+    unit && m.TotalNum && Number(m.TotalNum) > 0
+      ? item + "，申购 " + Number(m.TotalNum) + " " + unit
+      : item;
+  const gap = (status: FabricStatus, reason: string): Exception => ({
+    label: "自购面料 · " + status,
+    detail: demand + "，" + reason,
+    fabric: { ref, status },
+  });
+  // An explicit purchase reference takes priority over the requisition state.
+  const po = m.cgdh || m.unlinkedPO;
+  if (po || m.cgid || m.cgmxid)
+    return gap(
+      "采购关联异常",
+      (po ? "采购单 " + po : "采购编号 " + (m.cgmxid || m.cgid)) +
+        " 未匹配到有效明细，金额未计入",
+    );
+  if (m.fabricPurStatus === "已采购")
+    return gap("采购关联异常", "申购标为已采购，未匹配到采购明细");
+  if (m.fabricPurStatus === "已结束")
+    return gap("已结束未采购", "申购已结束，未查到对应采购单");
+  if (m.fabricPurStatus === "未采购")
+    return gap("待采购", "申购尚未结束，未查到对应采购单");
+  return { label: "自购面料无采购", detail: item + "，申购状态待核" };
+}
 export type Decision = { confirmed: boolean; reason: string; at: string };
 export type Contract = {
   id: string;
@@ -122,6 +156,16 @@ function rmb(currency: string) {
   return ["RMB", "CNY", "人民币"].includes(norm(currency));
 }
 
+function matchesDocument(m: Row, p: Row | undefined): p is Row {
+  return (
+    !!p &&
+    !!m.cgid &&
+    p.purcontractid === m.cgid &&
+    !!bill(p.purcontractno) &&
+    bill(p.purcontractno) === bill(m.cgdh)
+  );
+}
+
 function extractPurchase(
   m: Row,
   p: Row | undefined,
@@ -129,14 +173,11 @@ function extractPurchase(
   order: Row,
 ): Purchase {
   check(
-    p &&
-      p.purcontractid === m.cgid &&
-      bill(p.purcontractno) &&
-      bill(p.purcontractno) === bill(m.cgdh) &&
+    matchesDocument(m, p) &&
       norm(p.insideorderno) === norm(order.InsideOrderNo) &&
       norm(p.styleno) === norm(order.GoodsDesc) &&
       (!p.expcontractno || bill(p.expcontractno) === bill(order.BillNo)),
-    "采购明细未能精确匹配",
+    "采购关联异常，采购明细未能精确匹配",
   );
   check(
     rmb(p.currencyname) && rmb(m.CurrencyName),
@@ -237,6 +278,7 @@ export function calculate(e: Evidence, previous: Contract[] = []): Contract[] {
         })
         .sort((a, b) => a.ref.localeCompare(b.ref));
       const shipped = integer(shipments.reduce((n, s) => n + s.quantity, 0));
+      const broken = new Map<string, Row>();
       const purchases = new Map<string, Purchase>(),
         demands = new Map<string, Row>(),
         linked = new Set<string>();
@@ -256,15 +298,26 @@ export function calculate(e: Evidence, previous: Contract[] = []): Contract[] {
           "同一需求存在多个供料方式",
         );
         demands.set(demand, m);
+        const category = classification(m);
+        const key = m.lx + m.cgmxid;
+        const po = m.cgmxid ? index.get(key) : undefined;
+        if (
+          e.schema === 2 &&
+          category === "自购面料" &&
+          !matchesDocument(m, po) &&
+          (m.cgmxid || m.cgid || m.cgdh || m.unlinkedPO)
+        ) {
+          check(!m.ckmxid, "采购关联异常，已出库面料缺少可核对的采购明细");
+          broken.set(demand, m);
+          continue;
+        }
         if (!m.cgmxid) {
           check(!m.cgid && !m.cgdh && !m.goodsamount, "采购缺失明细编号");
           continue;
         }
-        const category = classification(m);
         if (!category) continue;
         linked.add(demand);
-        const key = m.lx + m.cgmxid;
-        const line = extractPurchase(m, index.get(key), category, o);
+        const line = extractPurchase(m, po, category, o);
         const seen = purchases.get(key);
         if (seen) {
           check(
@@ -301,10 +354,12 @@ export function calculate(e: Evidence, previous: Contract[] = []): Contract[] {
           "）";
         if (!category)
           flag((m.SupplyType || "未知供料") + m.lx + "未计入", item);
-        else if (!linked.has(k)) {
+        else if (!linked.has(k) || broken.has(k)) {
           if (e.schema === 2 && category === "自购辅料") continue;
           missing.push(category);
-          flag(category + "无采购", item);
+          if (e.schema === 2 && category === "自购面料")
+            exceptions.push(fabricWarning(broken.get(k) ?? m, item));
+          else flag(category + "无采购", item);
         }
       }
       if (!materials.length) flag("缺物料明细", "没有可核算的面辅料");

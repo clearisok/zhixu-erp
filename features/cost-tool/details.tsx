@@ -156,6 +156,8 @@ function Shipment({
 
 function Purchases({ c, category }: { c: Contract; category: Category }) {
   const items = c.purchases.filter((p) => p.category === category);
+  const gaps =
+    category === "自购面料" ? c.exceptions.filter((w) => w.fabric) : [];
   const s = summarize([c]),
     missing = c.missing.filter((x) => x === category).length;
   return (
@@ -173,9 +175,15 @@ function Purchases({ c, category }: { c: Contract; category: Category }) {
             : "暂无已知金额"}
         </span>
       </div>
-      {missing > 0 && (
+      {gaps.map((w) => (
+        <div key={w.fabric!.ref} className="cost-issue">
+          <b>{w.fabric!.status}</b>
+          <span>{w.detail}</span>
+        </div>
+      ))}
+      {missing > gaps.length && (
         <p className="cost-caution">
-          另有 {missing} 条需求未匹配采购明细，金额待核
+          另有 {missing - gaps.length} 条需求未匹配采购明细，金额待核
         </p>
       )}
       {items.length > 0 && (
@@ -286,6 +294,7 @@ function Breakdown({ c, rate }: { c: Contract; rate: string }) {
   const pair = (a: Costing | null, k: keyof Costing["amount"]) => {
     if (!a) return ["—", "—"];
     if (a.amount[k] === null) {
+      if (k === "fabric" && a.fabricStatus) return [a.fabricStatus, "—"];
       const missing =
         k === "freight" || k === "department"
           ? "待补"
@@ -431,7 +440,9 @@ function Extra({
     x.usage?.price != null
       ? fixed(x.usage.price) + " 元/" + x.usage.unit
       : "待核",
-    x.amount.fabric === null ? "待核" : fixed(x.amount.fabric, 2),
+    x.amount.fabric === null
+      ? (x.fabricStatus ?? "待核")
+      : fixed(x.amount.fabric, 2),
   ];
   return (
     <>
@@ -477,6 +488,9 @@ function Extra({
             </span>,
             <span key="type">
               {x.kind}
+              {x.fabricStatus && (
+                <small className="cost-caution">{x.fabricStatus}</small>
+              )}
               {x.reminder && (
                 <small className="cost-caution">海外采购提醒</small>
               )}
@@ -663,8 +677,11 @@ export function Details({
               ) : (
                 warnings(c).map((w, i) => (
                   <div key={i} className="cost-issue">
-                    <b>{w.label}</b>
-                    <span>{w.detail}</span>
+                    <b>{w.fabric?.status ?? w.label}</b>
+                    <span>
+                      {w.fabric && "自购面料 · "}
+                      {w.detail}
+                    </span>
                     {w.label === "未出完" && (
                       <button
                         className="qc-button qc-button-text"
