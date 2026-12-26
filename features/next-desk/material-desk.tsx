@@ -564,6 +564,9 @@ export function MaterialDesk({
             <GpsPending {...req} />
           ) : r ? (
             <Events
+              scope={groups.scope}
+              capturedAt={data.capturedAt}
+              refresh={req.retry}
               {...settings}
               {...{ items, detail, select, back, r, area }}
               day={data.day}
