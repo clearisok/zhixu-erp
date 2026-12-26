@@ -95,6 +95,16 @@ test("Next cost selection survives pending, committed and conflicted saves, with
       assert.equal(row.entries,1);
       assert.equal(row.rows,2);
     }
+    await evaluate("document.querySelector('[aria-label=用户菜单]').click()");
+    await until("!!" + btn("退出登录"), "account menu");
+    await evaluate(btn("退出登录") + ".click()");
+    await has("放弃并退出");
+    await has("保存并退出");
+    await screen("w26-dirty");
+    await evaluate(btn("继续编辑") + ".click()");
+    await until("!" + btn("放弃并退出"), "continue editing");
+    assert.equal(await evaluate(area + ".querySelector('label:last-child input').value"), "车缝与整烫，含里布");
+    assert.deepEqual(await measure(), initial);
     // Keep the real PUT pending on an isolated row, without simulating the saving UI.
     const gate = await f.pool.connect();
     try {

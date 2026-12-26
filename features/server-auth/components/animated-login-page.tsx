@@ -6,7 +6,7 @@ import { ServerAuthError } from "../server-auth-client";
 import { browserIdentityMode } from "../identity-mode";
 import { safeLoginReturnTo } from "../login-route";
 import { buildInfo } from "../../runtime/build-info";
-import { Layers } from "lucide-react";
+import { NextBrand } from "../../../components/foundation/weaveops-brand";
 import { nextDeskEnabled, quoteAuthority } from "../../quote-center/authority/quote-authority";
 
 function loginError(error: unknown): string {
@@ -72,7 +72,7 @@ export function AnimatedLoginPage() {
     </section>}
     <section className="zx-login-panel" aria-labelledby="login-heading">
       <div className="zx-login-form-wrap">
-        {next?<><div className="wn-brand"><i><Layers/></i><b>WeaveOps</b></div><h2 id="login-heading">{junto ? "登录 Next 工作台" : "登录本地工作台"}</h2><p className="zx-login-intro">{junto ? "请使用 Junto 版 WeaveOps 账号登录" : "试用账号 demo · 密码显示在启动窗口"}</p></>:<><div className="zx-login-mobile-brand"><span className="zx-login-mark" aria-hidden="true">织</span><strong>织序 ZHIXU</strong></div>
+        {next?<><NextBrand /><h2 id="login-heading">{junto ? "登录 Next 工作台" : "登录本地工作台"}</h2><p className="zx-login-intro">{junto ? "请使用 Junto 版 WeaveOps 账号登录" : "试用账号 demo · 密码显示在启动窗口"}</p></>:<><div className="zx-login-mobile-brand"><span className="zx-login-mark" aria-hidden="true">织</span><strong>织序 ZHIXU</strong></div>
         <h2 id="login-heading">登录到织序工作台</h2><p className="zx-login-intro">欢迎回来，让每一份协作井然有序。</p></>}
         {localMode ? <div className="zx-login-state"><p>当前版本使用本地工作台身份，无需在此输入密码。</p><a href="/quote-center">进入工作台 →</a></div>
           : session.status === "checking" || session.status === "authenticated" ? <p className="zx-login-state" role="status">{session.status === "checking" ? "正在确认登录状态…" : "登录成功，正在进入工作台…"}</p>

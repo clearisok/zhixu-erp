@@ -1,0 +1,23 @@
+{
+  "baselineSha": "88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2",
+  "level": "V2",
+  "pages": ["navigation", "login"],
+  "paths": [
+    "app/layout.tsx",
+    "app/next-desk.css",
+    "components/foundation/app-shell.tsx",
+    "components/foundation/server-user-menu.tsx",
+    "components/foundation/weaveops-brand.tsx",
+    "features/server-auth/components/animated-login-page.tsx",
+    "public/branding/weaveops-next.svg"
+  ],
+  "visibleDifference": "Next 登录、标签页与主导航使用同一叠层标志。收起侧栏后按原顺序居中，不显示组织占位。账号菜单按点击或键盘展开，显示退出失败并可重试。",
+  "approval": {"status": "user-approved", "reference": "docs/tasks/active/issue254-next-ideas.md"},
+  "evidence": [
+    "docs/tasks/active/issue254-next-ideas.md",
+    "docs/tasks/active/evidence/issue254/w26-expanded.png",
+    "docs/tasks/active/evidence/issue254/w27-collapsed.png",
+    "server/integration/next-identity-ui.integration.test.mjs",
+    "server/integration/next-quote-edit-ui.integration.test.mjs"
+  ]
+}

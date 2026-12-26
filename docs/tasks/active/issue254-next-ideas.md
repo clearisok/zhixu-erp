@@ -17,3 +17,13 @@
 - 以 macOS 本机 Chrome、临时 PostgreSQL 验证。初跑 42/42。扩充后 56 项中 55 项通过，跨设备断言把新增的本款小计按钮也当成合同号。限定合同按钮且追加订单组去重、临时组外及跨设备小计断言后单项 1/1 通过。复测集合见下方。类型、相关 lint、Next 及 Server 编译通过。手机为触屏模拟。
 
 A 从 4faf5c67 到 `4228bf8f56e7bbd7a4aa898d2e524c640999b81b`。本阶段新增决定 D254-A。提交前守卫按上一版决定报 EVIDENCE_WORKTREE_DRIFT，按新提交追加独立文档证据，不改历史。
+
+A 文档证据补齐后守卫通过，远端已核实 `0627782919892e28971c9d5a9ab78f300f49b4d6`。[进度](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8084063205)。
+
+## B · 标志、侧栏、退出
+
+同分支从上方 A 远端提交干净起步。Next 使用 [SVG](../../../public/branding/weaveops-next.svg) 作为 W18 [登录页](evidence/issue254/w18-login.png)、侧栏与标签页共同来源。Chrome 检查了标签声明、实际地址一致性及图片解码，未模拟用户旧浏览器缓存。原站图标和安装包不变。
+
+- W27 比较[展开](evidence/issue254/w26-expanded.png)与[收起](evidence/issue254/w27-collapsed.png)。Next 去掉旧版收起时出现的占位，模块纵向坐标相同，紧凑屏也按中心对齐。保留普通版组织区。
+- W26 点击账号再选退出。[收起菜单](evidence/issue254/w26-collapsed.png)留够文字宽度，[移动导航](evidence/issue254/w26-drawer.png)内嵌。键盘可展开、回退、取消。退出接口受阻后[原地提示并聚焦重试](evidence/issue254/w26-retry.png)，重试后回登录页。编辑时仍先[处理未保存报价](evidence/issue254/w26-dirty.png)，选择继续编辑后验证原输入和选中行。
+- 本地 Chrome + 隔离 PostgreSQL。首测发现抽屉上 Esc 一次会关两层，改为内层先接收，二次关闭抽屉。补测失败焦点后 3/3 通过，含 Next 模块切换及草稿回归，Next 构建通过。无真实退出、合并或部署。
