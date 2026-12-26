@@ -1,0 +1,251 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { projectFreight } from "../cargo/direct-freight.ts";
+import { withDeskBrowser } from "./next-desk-browser.mjs";
+import { day } from "./next-fulfillment-fixture.mjs";
+import { startGroupFixture } from "./personal-groups-fixture.mjs";
+
+// Use the real direct projection. Four styles with twelve colours exercise
+// both kinds of pagination, including the second 25-row shipment page.
+function populate({ edition, feed }) {
+  const colors = ["藏青", "银灰", "雾蓝", "米白", "黑色", "朱红", "浅棕", "墨绿", "天蓝", "驼色", "烟灰", "灰紫"];
+  const rows = feed.materials.rows.flatMap((row, i) => {
+    const seed = Object.fromEntries(feed.materials.fields.map((key, j) => [key, row[j]]));
+    return colors.map((color, j) => {
+      const id = 101 + i * colors.length + j;
+      const n = 80 + ((i + 3 * j) % 25);
+      return {
+        ...seed,
+        ...(i === 3 && j === 0 ? {TotalNum: 80, cgnum: 85} : {}),
+        id, CnColor: (711 + j) + " " + color,
+        cgmxid: id, cgdh: "PO-" + id,
+        rkmxid: id, rkdh: "IN-" + id, rknum: n,
+        ckmxid: id, ckdh: "OUT-" + id, ckrq: day(-1), OutStoreNum: 60, ckhdyc: 60,
+        cymxid: id, cydh: "SHIP-" + id, cyrq: day(-1), CYNum: 60,
+        TransType: ["Sea", "Land", "Express"][j % 3],
+      };
+    });
+  });
+  function dataset(report, records) {
+    const fields = Object.keys(records[0]);
+    return { report, fields, rows: records.map((r) => fields.map((key) => r[key])) };
+  }
+  feed.materials = dataset("6087051", rows);
+  feed.ledgers[6086257] = dataset("6086257", rows);
+  feed.ledgers[6086875] = dataset("6086875", rows.map((r) => ({
+    id: r.id, InsideOrderNo: r.insideorderno, FInStoreNo: r.rkdh, PurContractNo: r.cgdh,
+    Num: r.rknum, TotalNum: r.rknum + 1, QtyUnit: r.QtyUnit,
+  })));
+  feed.ledgers[6086930] = dataset("6086930", rows.map((r) => ({
+    id: r.id, ExpContractNo: r.ExpContractNo, lx: r.lx, BillNo: r.cydh,
+    Num: r.CYNum, qtyunit: r.QtyUnit, status: "生效",
+  })));
+  feed.invoices = dataset("6087119", rows.map((r) => ({
+    ckbillno: r.ckdh, cybillno: r.cydh, lx: r.lx, invoiceno: "DEMO-" + r.id + "-CX-A",
+  })));
+  feed.declarations = dataset("6086020", rows.map((r) => ({
+    BillNo: "D-" + r.id, InvoiceNo: "DEMO-" + r.id + "-CX-A",
+  })));
+  edition.gps = projectFreight(feed, edition.gps);
+}
+
+async function exercise(t, nativeZoom) {
+  const app = await startGroupFixture(t, true);
+  populate(app);
+  const endpoint = app.origin + "/api/v1/cargo/field-groups";
+  const headers = {
+    Cookie: await app.login("buyer", app.origin), Origin: app.origin,
+    "Content-Type": "application/json", "X-Zhixu-Request": "1",
+  };
+  const snapshot = await (await fetch(endpoint, { headers })).json();
+  const groups = [{ name: "常规跟料", id: randomUUID(), ids: ["name", "color", "need", "inbound"] }];
+  const put = await fetch(endpoint, {
+    method: "PUT", headers, body: JSON.stringify({ ...snapshot, groups }),
+  });
+  assert.equal(put.status, 200);
+  await withDeskBrowser(t, { ...app, nativeZoom }, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
+    const resize = (width, height) => command("Emulation.setDeviceMetricsOverride", {
+      width, height, deviceScaleFactor: 1, mobile: width === 390,
+    });
+    const click = async (name) => {
+      const button = `[...document.querySelectorAll("button")].find(b => !b.disabled && b.textContent.trim() === ${JSON.stringify(name)})`;
+      await until("!!" + button, name);
+      await evaluate(button + ".click()");
+    };
+    const grid = "document.querySelector('.wg-ledger .wg-scroll')";
+    const check = async (name, wide = false) => {
+      await until(`${grid}?.querySelector('tbody') && !!document.querySelector('.wg-pages')`, name);
+      await screen(name);
+      const state = await evaluate(`(() => {
+        const panel = document.querySelector(".ops-workspace");
+        const table = ${grid};
+        const pager = document.querySelector(".wg-pages").getBoundingClientRect();
+        const box = table.getBoundingClientRect();
+        return {
+          width: innerWidth, height: innerHeight, ratio: devicePixelRatio, pinch: visualViewport.scale,
+          layout: getComputedStyle(table.querySelector("tbody tr")).display,
+          pageOverflow: panel.scrollHeight - panel.clientHeight,
+          rowOverflow: table.scrollHeight - table.clientHeight,
+          colOverflow: table.scrollWidth - table.clientWidth,
+          bottom: box.bottom, pager: pager.top, space: innerHeight - pager.bottom,
+          top: table.scrollTop,
+        };
+      })()`);
+      t.diagnostic(name + " " + JSON.stringify(state));
+      if (nativeZoom) {
+        assert.equal(state.ratio, nativeZoom);
+        assert.equal(state.pinch, 1);
+      }
+      assert.ok(state.pageOverflow <= 1 && state.space >= -1, name);
+      assert.ok(state.rowOverflow > 100 && state.bottom <= state.pager + 1, name);
+      if (wide && state.layout === "table-row") assert.ok(state.colOverflow > 100, name);
+      if (state.layout === "grid") assert.ok(state.colOverflow <= 1, name);
+      assert.equal(state.top, 0, name);
+    };
+
+    await login("buyer");
+    if (nativeZoom) {
+      const { windowId } = await command("Browser.getWindowForTarget");
+      for (const [width, height] of [[1366, 768], [1440, 900]]) {
+        await command("Browser.setWindowBounds", { windowId, bounds: { width, height } });
+        for (const path of ["materials", "transit"]) {
+          const name = "w28-" + path + "-125-" + width;
+          await visit("/" + path);
+          await until(`outerWidth === ${width} && outerHeight === ${height} &&
+            Math.abs(innerWidth * devicePixelRatio - outerWidth) < 2`, "native window size");
+          if (path === "materials") {
+            await has("常规跟料");
+            await click("全部 23 列");
+            await until("!!document.querySelector('.mt-wide table')", "wide material ledger");
+          }
+          await check(name, path === "materials");
+          await screen(name);
+          await evaluate(`(() => {
+            const table = ${grid};
+            table.scrollTo(table.scrollWidth, table.scrollHeight);
+          })()`);
+          await until(`(() => {
+            const table = ${grid};
+            const row = [...table.querySelectorAll("tbody tr")].at(-1);
+            const last = row.getBoundingClientRect();
+            const box = table.getBoundingClientRect();
+            const header = row.closest("table").querySelector("thead th").getBoundingClientRect();
+            const headerPinned = getComputedStyle(row).display === "grid" ||
+              (header.height > 0 && Math.abs(header.top - box.top) <= 2);
+            const next = document.querySelector(".wg-pages button:last-child").getBoundingClientRect();
+            return headerPinned && table.scrollTop > 0 && table.scrollLeft + table.clientWidth >= table.scrollWidth - 2 &&
+              last.bottom <= box.bottom + 1 && last.bottom > box.top && next.bottom <= innerHeight + 1;
+          })()`, name + " sticky header, last row, right edge and pager");
+          await click("下一页");
+          await has(path === "materials" ? "3–4 / 4" : "26–48 / 48");
+          await check(name + " page two", path === "materials");
+          // At 1440px / 125% the expanded sidebar leaves the material
+          // container in card mode. Collapsing it restores the wide table.
+          if (path === "materials" && width === 1440) {
+            const toggle = "document.querySelector('.ops-sidebar-toggle').click()";
+            await evaluate(toggle);
+            await until(`${grid}.scrollWidth > ${grid}.clientWidth + 100`, "wide ledger after collapse");
+            await check(name + " collapsed", true);
+            await screen(name + "-collapsed");
+            await evaluate(`${grid}.scrollLeft = ${grid}.scrollWidth`);
+            assert.ok(await evaluate(`${grid}.scrollLeft > 100`));
+            await evaluate(toggle);
+            await until("document.querySelector('.ops-shell').dataset.sidebarState === 'expanded'", "restore sidebar");
+          }
+        }
+      }
+      assert.deepEqual(errors, []);
+      return;
+    }
+    await resize(1366, 768);
+    await visit("/materials");
+    await has("常规跟料");
+    await has("斜纹布");
+    await check("grouped");
+    const strip = 'document.querySelector(".mt-total")';
+    const total = await evaluate(strip + ".innerText");
+    assert.match(total, /筛选合计 · 48 行/);
+    assert.match(total.replaceAll(",", ""), /4780/);
+    assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 2);
+    await evaluate("document.querySelector('.mt-subtotal button').click()");
+    await has("米 · 12 行");
+    await click("返回物料");
+    await click("入库");
+    await check("w23-stock");
+    await evaluate(strip + ".querySelector('button').click()");
+    await has("米 · 48 行");
+    await screen("w23-sums");
+    await click("返回物料");
+    const gapCell = "document.querySelector('[data-field=采购入库差]')";
+    await until("!!" + gapCell, "PO gap");
+    assert.equal(await evaluate(gapCell + ".textContent"), "-2");
+    assert.equal(await evaluate("document.querySelector('[data-field=需求入库差]').textContent"), "3");
+    assert.equal(await evaluate("document.querySelector('[data-field^=实物入库]').textContent"), "84");
+    assert.equal(await evaluate("document.querySelector('.mt-sums').scrollWidth === document.querySelector('.mt-sums').clientWidth"), true);
+    await evaluate(gapCell + ".click()");
+    await has("实物与采购之差");
+    await has("实物与需求之差");
+    await screen("w24-po");
+    await click("返回物料详情");
+    await until("!!" + gapCell, "return to receipt list");
+    await click("平铺列表");
+    await has("1–25 / 48");
+    await check("w24-wide");
+    await evaluate("document.querySelector('[aria-label=按采购入库差排序]').click()");
+    await until("document.querySelector('[data-field=采购入库差]')?.textContent === '4'", "sort by per-PO balance");
+    await screen("w25-stock");
+    await click("按款分组");
+    await has("1–2 / 4");
+    await click("全部 23 列");
+    await until("document.querySelectorAll('.mt-wide table').length === 2", "two styles");
+    await check("wide", true);
+    await screen("w28-materials-grouped");
+    await evaluate(grid + ".scrollTo(320, 190)");
+    await evaluate(grid + ".querySelectorAll('.mt-item button')[5].click()");
+    await has("全部事件");
+    await click("返回物料详情");
+    await until(`${grid}?.scrollLeft === 320 && ${grid}.scrollTop === 190`, "both scroll positions");
+    await click("下一页");
+    await has("3–4 / 4");
+    await check("grouped page two", true);
+    await resize(1200, 720);
+    await click("平铺列表");
+    await has("1–25 / 48");
+    await check("flat", true);
+    assert.ok(await evaluate("document.querySelector('.mt-columns').getBoundingClientRect().top > document.querySelector('.mt-layout').getBoundingClientRect().top + 20"));
+    await screen("w28-materials-flat");
+    await evaluate(grid + ".scrollTop = 200");
+    await click("下一页");
+    await has("26–48 / 48");
+    await check("flat page two", true);
+    assert.match(await evaluate(strip + ".innerText"), /筛选合计 · 48 行/);
+    assert.ok(await evaluate(strip + ".getBoundingClientRect().bottom < innerHeight"));
+    await resize(390, 844);
+    await screen("w28-materials-mobile");
+    await evaluate(strip + ".querySelector('button').click()");
+    await has("米 · 48 行");
+    await screen("w23-mobile");
+    await click("返回物料");
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.mt-grid tbody tr')).display"), "grid");
+
+    await resize(1366, 768);
+    await visit("/transit");
+    await has("1–25 / 48");
+    await check("shipments");
+    await screen("w28-transit");
+    await evaluate(grid + ".scrollTop = 210");
+    await click("下一页");
+    await has("26–48 / 48");
+    await check("shipment page two");
+    await resize(390, 844);
+    await screen("w28-transit-mobile");
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.wg-scroll tbody tr')).display"), "grid");
+    assert.deepEqual(errors, []);
+  });
+}
+
+test("Next direct ledgers keep scrolling, paging and wrapped controls in the viewport",
+  { timeout: 110000 }, (t) => exercise(t));
+test("Next direct ledgers keep both scroll axes and the pager reachable at native Chrome 125%",
+  { timeout: 110000 }, (t) => exercise(t, 1.25));
