@@ -7163,6 +7163,15 @@
       "sha256": "6f2786997c0a2da6d6cd7d5ed9be3692bb4b2c3ed1d2c9a8b614c9fda1844e05",
       "supersedes": "next-shipment-merges-isolation-20261226",
       "changeReason": "Add D230-C1 and D230-C1.1 for start follow-up and four unshipped transport levels. Retain D252 invoice merges and D236-D isolation."
+    },
+    {
+      "id": "next-start-shipping-risk-main-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c9f4313bb0f52978909e3a39b50360a2092bc8a9",
+      "sha256": "04826bdba61b55d439674bab6b25155b164c95378b84f80cdda113d787f03e4b",
+      "mergeOf": ["next-204-fx-decision-log-20261226", "next-start-shipping-risk-20261226"],
+      "changeReason": "Retain the approved C1 shipping and planning decisions with the material ledger and FX rules from #261 and #262."
     }
   ],
   "pages": [
