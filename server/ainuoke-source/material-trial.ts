@@ -7,7 +7,7 @@ import { trackingEvidence, type TrackingEvidence } from "./material-units.js";
 import { linkDemands } from "./material-demands.js";
 import { selectMaterials } from "./material-selection.js";
 import { normalizeAinuokeSalesContractNo } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.js";
-import { hash, SourceError, sourceIdText } from "./contract.js";
+import { hash, nextMaterialViewPages, SourceError, sourceIdText } from "./contract.js";
 import {
   accountFingerprint,
   parseCollectorConfig,
@@ -180,7 +180,7 @@ export function projectTrialMaterials(
   reconcileShipments(rows);
   const view = projectMaterialProgress(
     { ...order, salesContractNo: t.contract },
-    pages,
+    next ? nextMaterialViewPages(pages, t.contract) : pages,
   );
   const demands = new Set(rows.map((r) => String(r.id)));
   if (
