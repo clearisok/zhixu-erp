@@ -74,7 +74,7 @@ CREATE TABLE quote_fx_decisions (
   sales_order_id uuid NOT NULL REFERENCES sales_orders(id), commercial_version_id uuid,
   FOREIGN KEY (sales_order_id,commercial_version_id)
     REFERENCES sales_order_commercial_versions(sales_order_id,id),
-  kind text NOT NULL CHECK(kind IN ('date','keep_date','apply','keep','lock','unlock','verify','finance','skip')),
+  kind text NOT NULL CHECK(kind IN ('date','keep_date','apply','keep','lock','unlock','verify','finance','skip','intent')),
   target text NOT NULL, reason text NOT NULL CHECK (btrim(reason)<>''),
   evidence jsonb NOT NULL CHECK(jsonb_typeof(evidence)='object'),
   actor_id bigint NOT NULL REFERENCES app_users(id),

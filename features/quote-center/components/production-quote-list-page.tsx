@@ -20,6 +20,8 @@ import { ListFieldSettingsModal } from "./quote-settings-modals";
 import { ServerSummaryModal } from "./server-summary-modal";
 import { applyPresentedTablePreference, presentedListColumns, fittedPresentedTablePreference, presentedMinWidth, presentedWidth, presentedWidthKey } from "../server/list-presentation";
 import {Modal} from "@/components/foundation";
+import {EventDialog} from './fx-ledger/events';
+import {ReviewQueue} from './fx-ledger/review';
 import {FxDialog} from "./fx-dialog";
 import {QuoteComparison} from "./quote-comparison";
 import type {Comparison} from "../model/quote-comparison";
@@ -111,7 +113,7 @@ function ScopedServerList() {
     const scope = "view=" + (board ? "board" : "detail") + (archived ? "&filing=archived" : "");
     // Both the editor's back link and browser Back return to the transient view, without saving a preference.
     window.history.replaceState(window.history.state, "", "/quote-center?" + scope);
-    router.push(path + "&" + scope);
+    router.push(path + "&" + scope + (row.summary?.quoteType==="processing"?"":"&prices=1"));
   }
   const rowButtons = (row: QuoteServerListItem) => <>
     <Button variant="text" onClick={() => openQuote(row)}>{next && !selectionMode ? "打开" : "打开报价 →"}</Button>
@@ -136,7 +138,7 @@ function ScopedServerList() {
   const [batchBusy,setBatchBusy]=useState(false);
   const [batchMessage,setBatchMessage]=useState("");
   const batchPending=useRef(false);
-  const [fxOpen,setFxOpen]=useState(false);
+  const [fxOpen,setFxOpen]=useState(false),[reviewOpen,setReviewOpen]=useState(false);
   async function compare(){
     setBatchBusy(true);
     try{setComparison(await workspaceRequest<Comparison[]>("compare",{items:Object.entries(selected).map(([id,v])=>({id,version:v.version}))}));}
@@ -225,6 +227,7 @@ function ScopedServerList() {
       {next && <Button iconOnly variant="text" aria-label="报价中心设置" title="报价中心设置" disabled={!!selectionMode}
         onClick={() => showSettings(true)}><Settings size={19} /></Button>}
       <FloatingMenu className="qc-list-more-actions" menuClassName="qc-list-more-menu" label="更多报价操作" trigger={next ? <>···<span className="wn-more-label">更多</span></> : undefined}>
+        {next && session.hasPermission("order.view")&&session.hasPermission("commercial.sale.view")&&<Button variant="text" onClick={()=>setReviewOpen(true)}>订单价格复核</Button>}
         {session.hasPermission("settings.brand.edit")&&session.hasPermission("quote.revision.update")&&<Button variant="text" onClick={()=>setFxOpen(true)}>汇率事件</Button>}
         {(!next || !selectionMode) && <Button variant="text" className={next ? "wn-compare-menu" : ""} onClick={()=>beginSelection("compare")}>款式报价对比</Button>}
         {workbench && currentRow && !loading && !error && <Button variant="text" onClick={() => promptFiling(currentRow)}>{archived ? "恢复当前报价" : "归档当前报价"}</Button>}
@@ -283,7 +286,9 @@ function ScopedServerList() {
       <p>复制默认报价版本的全部价格方案。客户确认、订单、估算、目标价和附件均不复制。</p>
       {copyError&&<p role="alert">{copyError}</p>}
     </Modal>}
-    {fxOpen&&<FxDialog key={identityScope} onClose={()=>setFxOpen(false)} onSaved={()=>{setRetry(n=>n+1);setSelectionMode(null);setSelected({});setBatchMessage("汇率调整已生效，关联订单已同步");}}/>}
+    {reviewOpen&&<ReviewQueue key={identityScope} onClose={()=>setReviewOpen(false)}/>}
+    {next&&fxOpen&&<EventDialog key={identityScope} onClose={()=>setFxOpen(false)} onSaved={()=>{setRetry(n=>n+1);setSelectionMode(null);setSelected({});}}/>}
+    {!next&&fxOpen&&<FxDialog key={identityScope} onClose={()=>setFxOpen(false)} onSaved={()=>{setRetry(n=>n+1);setSelectionMode(null);setSelected({});setBatchMessage("汇率调整已生效，关联订单已同步");}}/>}
     {target&&<TargetDialog row={target} editable={session.hasPermission("quote.edit")&&session.hasPermission("commercial.sale.edit")} onClose={()=>setTarget(null)} onSaved={()=>setRetry(n=>n+1)}/>}
     {comparison.length>0&&<QuoteComparison columns={comparison} onClose={()=>setComparison([])}/>}
     {summaryOpen && <ServerSummaryModal processingOnly={Object.values(selected).every(v=>v.quoteType==='processing')} visibleColumns={visibleBusinessColumns} permissions={session.permissions} busy={batchBusy} error={summaryError} onClose={() => { if (!batchBusy) setSummaryOpen(false); }} onGenerate={(columns, mode, estimate) => void exportSummary(columns, mode, estimate)} />}

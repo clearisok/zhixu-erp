@@ -1,3 +1,4 @@
+import { rememberIntent, readIntent } from "./intent.js";
 import type { Pool, PoolClient } from "pg";
 import type { TrustedIdentity } from "../../auth/session.js";
 import { requirePermission } from "../../auth/permissions.js";
@@ -14,6 +15,11 @@ type Body = Record<string, unknown>;
 async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
   const action = b.action;
   requirePermission(a.permissions, "quote.view");
+  if (action === "v5.intent" || action === "v5.remember") {
+    requirePermission(a.permissions, "order.view");
+    requirePermission(a.permissions, "order.commercial.adopt");
+    return action === "v5.intent" ? readIntent(c, a, uuid(b.orderId)) : command(c, a, b, () => rememberIntent(c, a, b));
+  }
   if (action === "v5.overview") return overview(c, a, textField(b.quoteId));
   if (action === "v5.sheet") return frozenSheet(c, a, textField(b.quoteId), textField(b.priceId));
   if (action === "v5.ranges") return ranges(c, a, uuid(b.orderId), textField(b.quoteId));
@@ -34,7 +40,7 @@ async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
       ])
     ).rows[0];
     if (!receipt) return { found: false };
-    if (receipt.action === "v5.decide") {
+    if (receipt.action === "v5.decide" || receipt.action === "v5.remember") {
       requirePermission(a.permissions, "order.view");
       requirePermission(a.permissions, "commercial.sale.view");
     } else requirePublish(a);
@@ -65,7 +71,7 @@ async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
   }
 }
 export async function ledgerAction(pool: Pool, actor: TrustedIdentity, b: Body): Promise<unknown> {
-  const write = ["v5.publish", "v5.save", "v5.decide"].includes(String(b.action));
+  const write = ["v5.publish", "v5.save", "v5.remember", "v5.decide"].includes(String(b.action));
   if (!write) return transaction(pool, true, (c) => handle(c, actor, b));
   for (let attempt = 0; ; attempt++) {
     try {

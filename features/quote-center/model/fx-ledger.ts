@@ -277,7 +277,13 @@ export type FxSave = {
   updated?: number;
   replayed?: boolean;
 };
+export type FxIntent = {
+  quoteId: string;
+  revisionId: string;
+  assignments: { colorId: string | null; priceVersionId: string }[];
+};
 export type FxRange = {
+  quantity: string | null;
   date: FxDate;
   options: (FxSource & { price: PriceChoice | null; all: CalendarRow[]; reason: string | null })[];
   canDate: boolean;

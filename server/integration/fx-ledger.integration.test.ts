@@ -310,7 +310,21 @@ test(
     };
     await select("2026-12-31", "28.55");
     await select("2027-01-01", "28.1");
-    await select(null, null);
+    const missing = await select(null, null);
+    const colors = await pool.query(
+      "SELECT color_name FROM ainuoke_sales_order_color_mirrors WHERE sales_order_id=$1",
+      [missing],
+    );
+    assert.equal(colors.rowCount, 2);
+    const { readPricingColors } = await import("../sales-orders/color-commercial.js");
+    const selection = {
+      quoteId: q.id,
+      revisionId: r.revisionId,
+      assignments: (await readPricingColors(pool, missing)).map((c) => ({ colorId: c.id, priceVersionId: pv.id })),
+    };
+    await run("remember", { selection, orderId: missing, requestId: randomUUID() });
+    assert.deepEqual(await run("intent", { orderId: missing }), { selection });
+    assert.equal((await readOrderCommercialState(pool, missing)).current, null);
     await assert.rejects(fxEvent(pool, actor, { action: "apply" }), /升级/);
     await assert.rejects(fxEvent(pool, { ...actor, permissions: ["quote.view"] }, { action: "v5.preview", draft: d }), {
       status: 403,

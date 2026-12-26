@@ -65,6 +65,7 @@ export async function ranges(c: PoolClient, a: TrustedIdentity, orderId: string,
   });
   return {
     date: basis.date,
+    quantity: basis.quantity,
     options,
     canDate: access(a, h) && !ledgerReadOnly(),
     directoryAdoption: directoryAdoption(),
