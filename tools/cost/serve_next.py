@@ -95,7 +95,7 @@ def request_style(stream):
         raise ValueError()
     style = read_style.norm(data["style"])
     if not 1 <= len(style) <= 100 or any(
-        c not in " ./()+_&-" and unicodedata.category(c)[0] not in "LN" for c in style
+        c not in " ./\\()+_&-" and unicodedata.category(c)[0] not in "LN" for c in style
     ):
         raise ValueError()
     return style

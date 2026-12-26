@@ -7193,6 +7193,15 @@
       "sha256": "623348968cef948e5b37561978cac4f03e4ff9c2ddb097d7a20dcccb0c2e7788",
       "mergeOf": ["next-contract-isolation-20261226", "next-shipment-merges-main-20261226"],
       "changeReason": "Keep contract isolation D236-D and the reviewed D252 history across the integration of #256."
+    },
+    {
+      "id": "cost-next-shipment-isolation-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5c18742d1d6f67f2001d7006d4e63c576767be01",
+      "sha256": "5337cd02c7ede18ebff92aeca6e69ac4fe005d9dc6d7887746d047ce66ceef4c",
+      "mergeOf": ["cost-next-v11-sync-v5-20261226", "next-shipment-merges-isolation-20261226"],
+      "changeReason": "Preserve the costing, shipment merge and source isolation decisions from both parents of the #255 integration."
     }
   ],
   "pages": [

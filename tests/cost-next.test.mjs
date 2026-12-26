@@ -17,6 +17,7 @@ test(
     const path = join(root, "r.sock");
     let count = 0;
     const messages = [
+      '{"result":{"schema":2}}\n',
       '{"done":0,"total":3}\n{"result":{"schema":2}}\n',
       '{"result":{"schema":2}}',
       '{"error":"busy","stage":"secret"}\n',
@@ -28,7 +29,7 @@ test(
       socket.setEncoding("utf8");
       socket.on("data", (chunk) => (request += chunk));
       socket.on("end", () => {
-        assert.deepEqual(JSON.parse(request), { style: "T/1" });
+        assert.deepEqual(JSON.parse(request), { style: count === 0 ? "T\\123" : "T/1" });
         const response = messages[count++];
         socket.write(response.slice(0, 4));
         socket.end(response.slice(4));
@@ -42,6 +43,7 @@ test(
     await once(service, "listening");
     const read = nextCostReader(path);
     await assert.rejects(read("X\nY", () => {}));
+    assert.deepEqual(await read(" t\\123 ", () => {}), { schema: 2 });
     const updates = [];
     const sync = () => read(" t/1 ", (p) => updates.push(p));
     assert.deepEqual(await sync(), { schema: 2 });

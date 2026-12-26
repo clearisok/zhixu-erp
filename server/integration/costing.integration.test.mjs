@@ -190,6 +190,8 @@ test("costing search • admin-only, directory-first, no reader or history write
     },
     costing: createCosting(home, async style => {
       reads++;
+      if (style === "T\\123")
+        return JSON.parse(JSON.stringify(dualFixture()), (_, v) => v === "D" ? style : v);
       // The business key D also identifies another factory. D-A points
       // only to D, and the upstream still returns all its contracts.
       assert.equal(style, "D-A");
@@ -244,6 +246,23 @@ test("costing search • admin-only, directory-first, no reader or history write
   assert.equal(report.contracts.length, 4);
   assert.deepEqual((await (await search()).json()).matches, matches);
   assert.equal(reads, 2);
+
+  // A business code may use a backslash even if the factory does not.
+  catalog.push(
+    { style: "T/123", factory: "T/123-A", quantity: 10 },
+    { style: "T\\123", factory: "D-A", quantity: 30 },
+    { style: "T123", factory: "T123-B", quantity: 20 },
+  );
+  const hits = await (await call("search?q=t%5C123")).json();
+  assert.equal(hits.matches[0].style, "T\\123");
+  assert.equal(hits.matches[0].quantity, 30);
+  const direct = await call("sync", {style: "t\\123", exchangeRate: "6.5"});
+  assert.equal(direct.status, 200);
+  const saved = await direct.json();
+  assert.equal(saved.report.style, "T\\123");
+  assert.equal(saved.report.contracts.length, 4);
+  assert.equal((await call("sync", {style: "T\\123", factory: "T/123-A"})).status, 422);
+  assert.equal((await (await call("history")).json()).history.length, 2);
 });
 
 test("hosted costing • isolated receipts, session recheck, retry and factory query recovery", { timeout: 15_000 }, async t => {

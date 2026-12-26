@@ -9,7 +9,7 @@ export function costStyle(value: unknown) {
     typeof value === "string"
       ? value.normalize("NFKC").trim().toUpperCase()
       : "";
-  if (!/^[\p{L}\p{N} ./()+_&-]{1,100}$/u.test(style))
+  if (!/^[\p{L}\p{N} ./\\()+_&-]{1,100}$/u.test(style))
     throw new CostError("请输入完整业务款号或工厂款号");
   return style;
 }

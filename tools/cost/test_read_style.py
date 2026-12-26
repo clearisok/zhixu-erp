@@ -24,6 +24,13 @@ class FakeSource:
 
 
 class StyleTest(unittest.TestCase):
+    def test_literal_backslash_keeps_business_keys_distinct(self):
+        src = FakeSource()
+        src.reports["order_discovery"][0]["GoodsDesc"] = r"A\1"
+        src.reports["order_discovery"][2]["GoodsDesc"] = "A1"
+        for query, bill in [(r"A\1", "T1"), ("A/1-1", "T1"), ("A/1", "T2"), ("A1", "T3")]:
+            self.assertEqual([o["BillNo"] for o in reader.directory(src, query)], [bill])
+
     def test_exact_business_and_factory_scope(self):
         src = FakeSource()
         src.reports["order_discovery"][0].update(factory=" 生产厂甲 ", OtherName="unrelated")

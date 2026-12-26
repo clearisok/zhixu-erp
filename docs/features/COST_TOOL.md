@@ -2,7 +2,7 @@
 
 ## V1.1 的 Next 发布范围 · 2026-12-26
 
-[追加授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083880562) 允许 CI 通过后更新 Next。菜单与核算接口仅供系统管理员。按当前启用来源的已发布可见目录检索业务款和工厂款，候选上限只限制每次显示条数。基于空历史账号复核目录覆盖，避免历史记录掩盖缺项。联想可忽略反斜杠，手动同步的款号校验仍限制该字符。实际运行版本、权限及验收以 [#217](https://github.com/clearisok/zhixu-erp/issues/217) 为准。
+[追加授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083880562) 允许 CI 通过后更新 Next。菜单与核算接口仅供系统管理员。按当前启用来源的已发布可见目录检索业务款和工厂款，候选上限只限制每次显示条数。基于空历史账号复核目录覆盖，避免历史记录掩盖缺项。[特殊款号修复](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8090354579) 允许直接输入含反斜杠的款号搜索和同步。分隔符简化只用于联想排序。选中后，网页服务和独立成本读取服务保留反斜杠，按原款号匹配业务归属，与正斜杠和省略分隔符的款分开核算。发布时需同时更新两项服务。实际运行版本、权限及验收以 [#217](https://github.com/clearisok/zhixu-erp/issues/217) 为准。
 
 ## V1.1 本机验收 · 2026-12-26
 

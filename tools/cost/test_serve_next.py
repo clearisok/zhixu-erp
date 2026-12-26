@@ -34,6 +34,9 @@ class ReaderTest(unittest.TestCase):
 
     def test_only_exact_normalized_style(self):
         self.assertEqual(service.request_style(BytesIO(b'{"style":" t/1 "}\n')), "T/1")
+        for style in (r"T\123", "T/123", "T123"):
+            data = json.dumps({"style": f" {style.lower()} "}).encode() + b"\n"
+            self.assertEqual(service.request_style(BytesIO(data)), style)
         for data in [b'{}', b'{"style":123}\n', b'{"style":"$id"}\n',
                      b'{"style":"T","path":"P"}\n', b'{"style":"A"}\n{}\n']:
             with self.assertRaises(ValueError):
