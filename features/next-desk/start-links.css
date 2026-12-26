@@ -16,6 +16,14 @@
   justify-content: flex-start;
 }
 .mt-c1-links .mt-c1-actions { column-gap: 20px; }
+.mt-c1-links .mt-dispatch {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 4px 12px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
 .mt-c1-links .mt-c1-item,
 .mt-c1-links .mt-c1-lot {
   border-top: 1px solid var(--line);

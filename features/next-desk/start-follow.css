@@ -29,13 +29,16 @@
   text-align: right;
   font-size: 13px;
 }
-.mt-start-status[data-label="预计晚于上线"] {
+.mt-start-status:is([data-label="预计晚于上线"],[data-label="开工风险"]) {
   color: #c73b31;
 }
-.mt-start-status:is([data-label="备料偏紧"],[data-label="尚未覆盖需求"],[data-label="待核"]) {
+.mt-start-status:is([data-label="备料偏紧"],[data-label="尚未覆盖需求"],[data-label="待核"],[data-label="紧急出运"]) {
   color: #aa451d;
 }
-.mt-start-status[data-label="已登记覆盖"] {
+.mt-start-status[data-label="需加急"] {
+  color: var(--forest-dark);
+}
+.mt-start-status:is([data-label="已登记覆盖"],[data-label="常规运输"]) {
   color: #087b69;
 }
 .wn.mt-follow .mt-follow-row.mt-start-row {

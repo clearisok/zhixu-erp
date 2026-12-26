@@ -142,6 +142,11 @@ test("Start risks use full evidence, current grants and only the selected member
     ...week, revision: params.revision, group: before.groups.find(g => g.contract === contracts[2]).id,
   })).detail.rows[0];
   assert.equal(pending.facts.chase, true);
+  assert.equal(pending.label, "开工风险");
+  assert.equal(pending.dispatch.mode, "快递");
+  assert.equal(pending.dispatch.tooLate, true);
+  assert.equal(pending.facts.expected, "");
+  assert.equal(pending.dispatch.quantity, 100);
   const target = {
     follow: "supplier", focusOrder: pending.material.order,
     demandKey: pending.material.demand.key,
@@ -248,10 +253,7 @@ test("Reverse lookup follows projected express-day, unresolved and ambiguous bat
   }
 });
 
-test("Rescheduling invalidates C1 drill-down even with an unchanged freight snapshot", async t => {
-  const { read, request, primary, shared } = await fixture(t);
-  const query = { shipmentGroup: shared };
-  const { revision } = await read(query);
+async function reschedule(request, primary, offset) {
   const current = await request("planner", "production-scheduling/orders/" + primary);
   const row = current.assignments[0];
   const preview = await request("planner", "production-scheduling/preview", {
@@ -261,13 +263,20 @@ test("Rescheduling invalidates C1 drill-down even with an unchanged freight snap
     data: {
       executionType: "internal", executorId: row.productionGroupId, colorId: null,
       plannedQuantity: "100", duration: { mode: "workdays", workdays: 5 },
-      dates: { mode: "auto_queue", startDate: day(14) }, remark: "调整上线",
+      dates: { mode: "auto_queue", startDate: day(offset) }, remark: "调整上线",
     },
   });
   const result = await request("planner", "production-scheduling/commands", {
     requestId: randomUUID(), intent: preview.intent, previewHash: preview.previewHash,
   });
   assert.equal(result.status, "applied");
+}
+
+test("Rescheduling invalidates C1 drill-down even with an unchanged freight snapshot", async t => {
+  const { read, request, primary, shared } = await fixture(t);
+  const query = { shipmentGroup: shared };
+  const { revision } = await read(query);
+  await reschedule(request, primary, 14);
   const expired = await read({ ...query, revision });
   assert.ok(expired.changed && !expired.detail);
   assert.equal((await read({ orderId: primary, window: "week", riskOnly: 0 })).total, 0);
@@ -275,6 +284,104 @@ test("Rescheduling invalidates C1 drill-down even with an unchanged freight snap
   assert.equal(revised.groups.length, 1);
   assert.ok(revised.groups[0].start >= day(14));
   assert.equal((await read({ orderId: primary, window: "all", riskOnly: 1 })).total, 0);
+});
+
+async function fourModes(t, withUi = false) {
+  const app = await startGroupFixture(t, withUi);
+  const { feed, edition, primary, origin } = app;
+  const request = (role, path, body, status) => app.request(role, path, body, status, origin);
+  const read = (p, role = "follow", status) => request(role,
+    "cargo/gps/materials?" + new URLSearchParams({view:"tracking-v4", follow:"start", window:"all", ...p}),
+    undefined, status);
+  const { groups, revision } = await read({ riskOnly: 0 });
+  const second = groups.find(g => g.contract === app.contracts[2]);
+  const { detail } = await read({ riskOnly: 0, group: second.id, revision });
+  const records = feed.materials.rows.map(values =>
+    Object.fromEntries(feed.materials.fields.map((k, j) => [k, values[j]])));
+  // The synthetic factory is off on Sunday. Either start or the following
+  // working day yields the same tier for these pairs of material names.
+  for (const [i, name, color] of [[0, "包装织带", "原色"], [2, "拉链", "702 黑色"]]) {
+    const id = 501 + i;
+    const row = { ...records[i], id, GoodsNo: "M" + id, CnName: name, CnColor: color,
+      cgmxid: id, cgdh: "PO-" + id, rkmxid: id, rkdh: "IN-" + id };
+    records.push(row);
+    const receipt = { InsideOrderNo: row.insideorderno, id, FInStoreNo: row.rkdh,
+      PurContractNo: row.cgdh, Num: row.rknum, TotalNum: row.rknum + 1, QtyUnit: row.QtyUnit };
+    const data = feed.ledgers[6086875];
+    data.rows.push(data.fields.map(k => receipt[k] ?? null));
+  }
+  feed.materials = dataset("6087051", records);
+  feed.ledgers[6086257] = dataset("6086257", records);
+  edition.gps = projectFreight(feed, edition.gps);
+  await reschedule(request, primary, 18);
+  await reschedule(request, detail.rows[0].material.order, 11);
+  return { ...app, read };
+}
+
+test("Four transport levels use formal starts, exclude regular sea from risks and honor scope", async t => {
+  const { read, primary } = await fourModes(t);
+  const list = await read({ riskOnly: 0 });
+  assert.deepEqual(list.groups.map(g => [g.label, g.dispatch?.mode]), [
+    ["开工风险", "快递"], ["紧急出运", "快陆"], ["需加急", "陆运"], ["常规运输", "海运"],
+  ]);
+  assert.equal((await read({riskOnly: 1})).total, 3);
+  const own = await read({ orderId: primary });
+  assert.deepEqual(own.groups.map(g => g.dispatch.mode), ["陆运"]);
+  const row = (await read({ orderId: primary, group: own.groups[0].id, revision: own.revision })).detail.rows[0];
+  assert.equal(row.dispatch.eta, day(10));
+  assert.equal(row.facts.expected, "");
+  await read({riskOnly: 0}, "buyer", 403);
+});
+
+test("Start drawer shows all four methods on demand and distinguishes dispatch estimates from coverage", { timeout: 90000 }, async t => {
+  const app = await fourModes(t, true);
+  await withDeskBrowser(t, app, async ({ command, evaluate, until, login, visit, screen, errors }) => {
+    const buttons = (selector, text) =>
+      `Array.from(document.querySelectorAll('${selector}')).find(b=>b.offsetWidth&&b.textContent.trim().includes('${text}'))`;
+    const press = async (expr) => {
+      await until("!!" + expr, expr);
+      await evaluate(expr + ".click()");
+    };
+    const titles = "button.mt-start-title";
+    const risk = 'document.querySelector(\'button[aria-label="只看风险"]\')';
+    const range = 'document.querySelector(\'select[aria-label="开工范围"]\')';
+    const sea = buttons(titles, "常规运输");
+    await login("follow");
+    for (const width of [1440, 390, 320]) {
+      await command("Emulation.setDeviceMetricsOverride", {
+        width, height: width > 500 ? 980 : 844, deviceScaleFactor: 1, mobile: width < 500,
+      });
+      await visit("/materials");
+      await press(buttons("button", "跟进"));
+      await press(buttons(".cb-switch button", "按开工"));
+      await until(range + "?.value==='week'", "start range");
+      await evaluate(`${range}.value='all';${range}.dispatchEvent(new Event("change",{bubbles:true}))`);
+      await until(`document.querySelectorAll('${titles}').length===3`, "risks in all plans");
+      assert.equal(await evaluate("!!" + sea), false);
+      await press(risk);
+      await until("!!" + sea, "regular sea transport");
+      const modes = await evaluate(`Array.from(document.querySelectorAll('${titles} .mt-start-status')).map(b=>b.textContent.trim())`);
+      assert.deepEqual(modes, ["开工风险快递", "紧急出运快陆", "需加急陆运", "常规运输海运"]);
+      await screen("dispatch-all-" + width);
+      for (const mode of ["陆运", "快陆", "快递", "海运"]) {
+        await press(buttons(titles, mode));
+        const info = "document.querySelector('.mt-start-row .mt-dispatch')";
+        await until(info + "?.textContent.includes('" + mode + "')", mode + " timing");
+        const row = await evaluate("document.querySelector('.mt-start-row').innerText");
+        assert.match(row, /最迟 .* 出运/);
+        assert.match(row, /今天发预计 .* 到厂/);
+        assert.doesNotMatch(row, /预计覆盖/);
+        assert.ok(await evaluate("Array.from(document.querySelectorAll('.mt-start-row,.mt-dispatch,.mt-start-title')).every(n=>n.scrollWidth<=n.clientWidth+1)"));
+        if (mode === "快陆") {
+          await evaluate(info + ".scrollIntoView({block:'nearest'})");
+          await screen("dispatch-rapid-" + width);
+        }
+      }
+      await press(risk);
+      await until(`document.querySelectorAll('${titles}').length===3 && !${sea}`, "standard sea hidden");
+    }
+    assert.deepEqual(errors, []);
+  });
 });
 
 test("Start drawer supports touch, keyboard, shipment lookup and returning to the selected order", { timeout: 150000 }, async t => {
@@ -404,12 +511,15 @@ test("Start drawer supports touch, keyboard, shipment lookup and returning to th
       await press("返回物料跟进");
       await ready(main + ".getAttribute('aria-expanded')==='true'", "original start group");
       await press("展开待催物料", other);
+      await has("晚于备料截止");
+      await has("快递仍晚");
+      await screen("dispatch-overdue-" + width);
       await press("预览催料清单");
       const preview = find('textarea[aria-label="催料清单"]');
       await ready(preview + "?.readOnly", "read-only vendor preview");
       const text = await evaluate(preview + ".value");
       assert.match(text, /PO-103/);
-      assert.doesNotMatch(text, /PO-10[124]|开工|排单|LINK-CX/);
+      assert.doesNotMatch(text, /PO-10[124]|开工|排单|LINK-CX|快递|海运|陆运|快陆|备料截止/);
       await screen("start-preview-" + width);
       // Exercise the verified copy path without touching the OS clipboard.
       await evaluate(`window.copies=[]; Object.defineProperty(navigator,'clipboard',{

@@ -6,10 +6,10 @@ import { effectiveNeed } from "./follow-coverage.js";
 import { followFacts } from "./follow-up.js";
 import type { GpsSnapshot } from "./gps-source.js";
 import { gpsShipment, type matchContracts } from "./gps-view.js";
-import type { StartGroup, StartLot, StartPage, StartRow } from "./start-contract.js";
+import type { StartDispatch, StartGroup, StartLot, StartPage, StartRow } from "./start-contract.js";
 import { colorKey } from "./tracking-index.js";
 import type { ScheduleHint } from "./tracking-page.js";
-import { allocationId, offset, round } from "./tracking-values.js";
+import { allocationId, missing as unlinkedIssues, offset, round, route, sum, type Material } from "./tracking-values.js";
 
 type Query = ReturnType<typeof followQuery>;
 type Candidate = ReturnType<typeof followCandidates>["candidates"][number];
@@ -61,10 +61,48 @@ function combineLots(lots: StartLot[], stale: boolean) {
   return [...grouped.values()];
 }
 
+const urgency = {
+  海运: "常规运输",
+  陆运: "需加急",
+  快陆: "紧急出运",
+  快递: "开工风险",
+} as const satisfies Record<StartDispatch["mode"], StartDispatch["urgency"]>;
+
+// Estimate the time left to ship the balance. Never treat this hypothetical
+// trip as dated coverage, an inventory balance, or a request to ship twice.
+function dispatchTiming(
+  material: Material, lots: StartLot[], day: string, start: string, need: number,
+): StartDispatch | undefined {
+  if (lots.some(l => l.reason) || unlinkedIssues(material).length ||
+      material.o.some(o => !Number.isFinite(o.n) || o.n < 0)) return;
+  const quantity = round(need - sum(lots));
+  if (quantity <= 0) return;
+  const plan = route(start, day, material.name);
+  if (!plan) return;
+  const mode = plan.mode || "快递";
+  // Every existing lot is needed if we still have a balance to ship.
+  const latest = lots.reduce((d, l) => !l.logged && l.date > d ? l.date : d, "");
+  return {
+    mode, quantity, urgency: urgency[mode], limit: plan.limit, eta: plan.eta,
+    tooLate: !plan.mode,
+    transitRisk: latest > start ? "预计晚于上线" : latest > plan.due ? "备料偏紧" : "",
+  };
+}
+
+function dispatchStatus(dispatch: StartDispatch) {
+  if (dispatch.transitRisk === "预计晚于上线") return dispatch.transitRisk;
+  if (dispatch.urgency === "常规运输" && dispatch.transitRisk) return dispatch.transitRisk;
+  return dispatch.urgency;
+}
+
 function startRow(c: Candidate, day: string, stale: boolean): StartRow {
   const material = { ...c.r, order: c.order };
   const lots: StartLot[] = [];
   const facts = followFacts(material, day, c.start, stale, lots);
+  const need = effectiveNeed(material);
+  const dispatch = !stale && need !== null && facts.deadline && !facts.covered && !facts.expected
+    ? dispatchTiming(material, lots, day, c.start, need)
+    : undefined;
   // Purchase-only exceptions are separate from physical coverage decisions.
   const label = stale
     ? "快照已过期"
@@ -72,18 +110,20 @@ function startRow(c: Candidate, day: string, stale: boolean): StartRow {
       ? "未排单"
       : material.demand?.status === "overseas"
         ? "海外采购"
-        : effectiveNeed(material) === null
+        : need === null
           ? "待核"
           : facts.covered
             ? "已登记覆盖"
-            : facts.risk || "预计按时";
+            : dispatch ? dispatchStatus(dispatch) : facts.risk || "预计按时";
   const output: StartRow["facts"] & { copy?: string[] } = facts;
   delete output.copy;
+  if (dispatch) output.risk = label === "常规运输" ? "" : label;
   return {
     material,
     facts: output,
     start: c.start,
     label,
+    dispatch,
     planVersion: c.assignments[0]?.planVersion ?? 0,
     assignments: c.assignments.flatMap(({ id, start, color }) =>
       id ? [{ id, start, color }] : []),
@@ -93,11 +133,14 @@ function startRow(c: Candidate, day: string, stale: boolean): StartRow {
 function rank(row: StartRow) {
   switch (row.label) {
     case "预计晚于上线": return 0;
-    case "尚未覆盖需求": return 1;
-    case "备料偏紧": return 2;
+    case "开工风险": return row.dispatch?.tooLate ? 1 : 2;
+    case "紧急出运": return 3;
+    case "尚未覆盖需求": return 4;
+    case "需加急":
+    case "备料偏紧": return 5;
     case "待核":
-    case "快照已过期": return 3;
-    default: return 4;
+    case "快照已过期": return 6;
+    default: return 7;
   }
 }
 
@@ -113,7 +156,7 @@ function orderRows(a: StartRow, b: StartRow) {
 }
 
 function groupOf(id: string, rows: StartRow[]): StartGroup {
-  const { material: m, facts, start, label } = rows[0];
+  const { material: m, facts, start, label, dispatch } = rows[0];
   return {
     id,
     count: rows.length,
@@ -126,6 +169,7 @@ function groupOf(id: string, rows: StartRow[]): StartGroup {
     covered: facts.covered,
     expected: facts.expected,
     label,
+    dispatch: dispatch && { mode: dispatch.mode, tooLate: dispatch.tooLate },
     chase: facts.chase,
   };
 }
@@ -168,7 +212,8 @@ export function startPage(
       const m = row.material;
       const key = digest([m.order, row.start, colorKey(m.applicable || m.color)]);
       allGroups.add(key);
-      if (p.window !== "none" && p.riskOnly && rank(row) > 3) continue;
+      if (p.window !== "none" && p.riskOnly && !row.facts.risk &&
+          row.label !== "待核" && !stale) continue;
       const items = buckets.get(key) ?? [];
       items.push(row);
       buckets.set(key, items);
@@ -177,7 +222,7 @@ export function startPage(
   const revision = digest([
     scope, p.window, p.riskOnly, p.q, [...p.keys.keys()], p.review, p.overseas,
     p.focusOrder, p.demandKey, p.shipmentGroup, pending,
-    rows.map((r) => [r.material.order, r.material.id, r.material.demand?.key, r.label]),
+    rows.map((r) => [r.material.order, r.material.id, r.material.demand?.key, r.label, r.dispatch]),
   ]);
   const total = lookup ? rows.length : buckets.size;
   const size = lookup ? 20 : 15;

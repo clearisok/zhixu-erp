@@ -102,6 +102,74 @@ test("Week uses inclusive local day through +6, all spans other dates, none neve
   assert.equal(sameDate("2027-01-05"), "预计晚于上线");
 });
 
+test("Unshipped demand uses four calendar-day cutoffs without inventing coverage", () => {
+  // Shanghai 12/29, fabric is due seven days before the earliest matching start.
+  for (const [start, mode, label, limit, eta, tooLate] of [
+    ["2027-01-24", "海运", "常规运输", "2026-12-30", "2027-01-16", false],
+    ["2027-01-23", "海运", "常规运输", "2026-12-29", "2027-01-16", false],
+    ["2027-01-22", "陆运", "需加急", "2027-01-05", "2027-01-08", false],
+    ["2027-01-15", "陆运", "需加急", "2026-12-29", "2027-01-08", false],
+    ["2027-01-14", "快陆", "紧急出运", "2026-12-30", "2027-01-06", false],
+    ["2027-01-13", "快陆", "紧急出运", "2026-12-29", "2027-01-06", false],
+    ["2027-01-12", "快递", "开工风险", "2027-01-01", "2027-01-02", false],
+    ["2027-01-09", "快递", "开工风险", "2026-12-29", "2027-01-02", false],
+    ["2027-01-08", "快递", "开工风险", "2026-12-28", "2027-01-02", true],
+    ["2026-12-29", "快递", "开工风险", "2026-12-18", "2027-01-02", true],
+  ]) {
+    const options = { schedule: [plan("a", start), plan("b", start)], data: [material({ b: [] })] };
+    const params = { window: "all", riskOnly: 0 };
+    const list = read(params, options);
+    assert.equal(list.groups[0].count, 1);
+    assert.equal(list.groups[0].label, label);
+    assert.deepEqual(list.groups[0].dispatch, { mode, tooLate });
+    const row = detail(params, options).rows[0];
+    assert.deepEqual(row.dispatch, { mode, urgency: label, quantity: 100, limit, eta, tooLate, transitRisk: "" });
+    assert.equal(row.facts.expected, "");
+    assert.equal(row.facts.covered, "");
+    assert.equal(row.facts.arrivalGap, 100);
+    assert.equal(row.facts.risk, mode === "海运" ? "" : label);
+    const risks = read({ window: "all" }, options);
+    assert.equal(risks.allTotal, 1);
+    assert.equal(risks.total, mode === "海运" ? 0 : 1);
+  }
+});
+
+test("Only the residual gets a shipping estimate. Issued or unreliable amounts never turn into a new dispatch", () => {
+  const row = (changes, options = {}) => read(focus, {
+    schedule: [plan("a", "2027-01-15")], data: [material(changes)], ...options,
+  }).detail.rows[0];
+  const partial = row({ b: [received, shipments[1]] });
+  assert.equal(partial.dispatch.mode, "陆运");
+  assert.equal(partial.dispatch.quantity, 15);
+  assert.equal(partial.facts.arrivalGap, 40);
+  assert.equal(partial.facts.expected, "");
+  assert.equal(row({ b: [received, arrival("3", 40, { mode: "空运" })] }).dispatch, undefined);
+  const late = row({ b: [arrival("2", 30, { eta: "2027-01-16" })] });
+  assert.equal(late.label, "预计晚于上线");
+  assert.equal(late.dispatch.urgency, "需加急");
+  assert.equal(late.dispatch.quantity, 70);
+  assert.equal(row({ b: [received], name: "纸箱" }).dispatch.limit, "2027-01-05");
+  for (const changes of [
+    { o: [{ sid: "", n: 20 }] }, { o: [{ sid: "missing", n: 15 }] },
+    { incomplete: true }, { unitMixed: true }, { unit: "" },
+    { demand: { key, status: "overseas", quantity: 100 } },
+    { demand: { key, status: "review", quantity: 100 } },
+  ]) assert.equal(row({ b: [], ...changes }).dispatch, undefined);
+  assert.equal(row({ b: [] }, { schedule: [] }).dispatch, undefined);
+  assert.equal(row({ b: [] }, { age: 3600001 }).dispatch, undefined);
+  assert.equal(row({ b: [arrival("1", 100, { arr: "2026-12-25", src: "manual" })] }).dispatch, undefined);
+});
+
+test("Same start groups keep the most urgent material and filter standard sea shipments before counting", () => {
+  const data = ["纸箱", "拉链", "里料", "面料"].map((name, i) => material({ id: "m" + i, name, b: [] }));
+  const options = { data, schedule: [plan("a", "2027-01-12")] };
+  const page = detail({ window: "all" }, options);
+  assert.deepEqual(page.rows.map(r => r.dispatch.mode), ["快递", "快陆", "陆运", "陆运"]);
+  const later = { data, schedule: [plan("b", "2027-01-16")] };
+  assert.equal(read({ window: "all", riskOnly: 0 }, later).groups[0].count, 4);
+  assert.equal(read({ window: "all" }, later).groups[0].count, 3);
+});
+
 test("Excluded allocations remain visible with a reason but never complete a requirement", () => {
   for (const change of [
     { day: "2026-12-30" }, { status: "草拟" }, { n: -85 }, { unit: "码" },
@@ -114,6 +182,7 @@ test("Excluded allocations remain visible with a reason but never complete a req
     assert.equal(row.facts.expected, "");
     assert.equal(row.facts.arrivalGap, 40);
     assert.equal(row.label, "尚未覆盖需求");
+    assert.equal(row.dispatch, undefined);
     const held = row.lots.find(l => l.group === "2".padStart(32, "0"));
     assert.ok(held.reason);
     assert.equal(held.cumulative, null);

@@ -269,7 +269,7 @@ export function route(start: string, day: string, name: string) {
   const n = mode?.[1] ?? 4;
   return {
     due,
-    mode: mode?.[0] ?? "",
+    mode: mode?.[0] ?? ("" as const),
     limit: offset(due, -n),
     eta: offset(day, n),
   };

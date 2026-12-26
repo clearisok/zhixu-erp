@@ -62,7 +62,8 @@ export function StartTitle({ group: g }: { group: StartGroup }) {
       <span className="mt-start-status" data-label={g.label}>
         <b>{g.label}</b>
         <small>
-          {g.covered ? "登记 " + day(g.covered)
+          {g.dispatch ? (g.dispatch.tooLate ? "快递仍晚" : g.dispatch.mode)
+            : g.covered ? "登记 " + day(g.covered)
             : g.expected ? "预计 " + day(g.expected)
             : g.chase ? "自购待催" : ""}
         </small>
@@ -94,10 +95,12 @@ export function StartDetail({
         <span><small>需求</small><b>{amount(effectiveNeed(r))}</b></span>
         <span><small>已记到厂</small><b>{amount(f.arrived)}</b></span>
         <span><small>到厂缺口</small><b>{amount(f.arrivalGap)}</b></span>
-        <span>
+        {row.dispatch ? (
+          <span><small>未出运需求</small><b>{amount(row.dispatch.quantity)}</b></span>
+        ) : <span>
           <small>{f.covered ? "登记覆盖" : "预计覆盖"}</small>
           <b>{data.stale ? "待核" : day(f.covered || f.expected)}</b>
-        </span>
+        </span>}
       </div>
       {f.reason && <div className="wg-line">待核：{f.reason}</div>}
       <StartLinks row={row} scope={scope} data={data} stale={data.stale} refresh={refresh}>

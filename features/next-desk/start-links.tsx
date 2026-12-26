@@ -49,17 +49,31 @@ function ScheduleLink({ row, open }: { row: StartRow; open: Open }) {
 }
 
 function Dates({ row, showCoverage = true }: { row: StartRow; showCoverage?: boolean }) {
-  const { start, facts: f } = row;
+  const { start, facts: f, dispatch } = row;
   const late = f.expected && f.deadline && f.expected > f.deadline;
   const after = late && f.expected > start;
   return (
     <div className="mt-c1-line wg-line">
       {f.deadline && <span>备料截止 {short(f.deadline)}</span>}
       {start && <span>计划开工 {short(start)}</span>}
-      {showCoverage && <span>{f.covered ? "登记覆盖 " + short(f.covered) : "预计覆盖 " + short(f.expected)}</span>}
+      {showCoverage && !dispatch && <span>{f.covered ? "登记覆盖 " + short(f.covered) : "预计覆盖 " + short(f.expected)}</span>}
       {late && <span className="mt-start-status" data-label={row.label}>
         晚于{after ? "开工" : "截止"} {days(f.expected, after ? start : f.deadline)} 天
       </span>}
+      {dispatch && <>
+        {showCoverage && <span>未出运需求 {fmt(dispatch.quantity)} {row.material.unit}</span>}
+        {dispatch.transitRisk && <span className="mt-start-status" data-label={dispatch.transitRisk}>
+          在途批次{dispatch.transitRisk}
+        </span>}
+        <div className="mt-dispatch">
+          <strong>{dispatch.mode}{dispatch.urgency !== row.label && " · " + dispatch.urgency}</strong>
+          {!dispatch.tooLate && <span>最迟 {short(dispatch.limit)} 出运</span>}
+          <span>今天发预计 {short(dispatch.eta)} 到厂</span>
+          {dispatch.tooLate && <span className="mt-start-status" data-label={dispatch.urgency}>
+            晚于备料截止 {days(dispatch.eta, f.deadline)} 天
+          </span>}
+        </div>
+      </>}
     </div>
   );
 }
