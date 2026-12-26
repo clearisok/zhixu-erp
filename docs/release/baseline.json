@@ -7121,6 +7121,15 @@
       "sha256": "f7c77e0d0d79569b7702f480f12a87a90ba8858d9d8daa4113395004a97f7e1b",
       "supersedes": "cost-next-admin-deployment-20261226",
       "changeReason": "Carry forward the exact #245 decision history when integrating main #244. Shipment confirmation and administrator-only access are unchanged."
+    },
+    {
+      "id": "cost-next-v11-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e6773dcfb8fe31450e4eef8c1e366be493d63562",
+      "sha256": "5d705c1e2decf9173af35464ff6a145bd59288e9f41f8429be0afd053e0f9ebd",
+      "supersedes": "cost-next-244-integration-20261226",
+      "changeReason": "Record D217-11 local-only approval for exact selection after partial style search, partial cost disclosure and matched comparisons. Keep administrator access and previous deployment evidence."
     }
   ],
   "pages": [
