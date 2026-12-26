@@ -27,3 +27,31 @@ A 文档证据补齐后守卫通过，远端已核实 `0627782919892e28971c9d5a9
 - W27 比较[展开](evidence/issue254/w26-expanded.png)与[收起](evidence/issue254/w27-collapsed.png)。Next 去掉旧版收起时出现的占位，模块纵向坐标相同，紧凑屏也按中心对齐。保留普通版组织区。
 - W26 点击账号再选退出。[收起菜单](evidence/issue254/w26-collapsed.png)留够文字宽度，[移动导航](evidence/issue254/w26-drawer.png)内嵌。键盘可展开、回退、取消。退出接口受阻后[原地提示并聚焦重试](evidence/issue254/w26-retry.png)，重试后回登录页。编辑时仍先[处理未保存报价](evidence/issue254/w26-dirty.png)，选择继续编辑后验证原输入和选中行。
 - 本地 Chrome + 隔离 PostgreSQL。首测发现抽屉上 Esc 一次会关两层，改为内层先接收，二次关闭抽屉。补测失败焦点后 3/3 通过，含 Next 模块切换及草稿回归，Next 构建通过。无真实退出、合并或部署。
+
+B 远端已核实 `d1b3eb00634d3fd13b7f84f974268c2c7a9c785c`。[进度](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8084147582)。
+
+## C · 逐项核对报价
+
+从上述 B 干净起步，分支不变。下表明确区分本次变动和既有行为。覆盖 [Next 实拍脚本](../../../server/integration/next-quote-ideas-ui.integration.test.mjs)、[商业工作流](../../../server/integration/quote-workspace.integration.test.ts)、[同料与换料](../../../features/quote-center/server/__tests__/quote-master-settings-candidate.test.ts) 及 [顺序与错位](../../../tests/quote-comparison-materials.test.mjs)。仅合成账号、图片与订单。普通 Server 回归和 Next 实拍分开执行。
+
+| 行 | 处理 | 核对结果 |
+|---|---|---|
+| W01 | 已有公式，补界面回归 | [成本版本](evidence/issue254/w01-markup.png)工价为 30 元，加成 5%，估算总额 31.50，工作台加成前仍为 30。 |
+| W02 | 优化读取和状态 | [页头保存中](evidence/issue254/w02-pending.png)保留原图，同一修订控制器同一附件共用并发读取，不保留已完成请求。连续派发两次粘贴只上传一次、设置主图一次、慢下载一次。[换图](evidence/issue254/w02-replaced.png)后刷新，[原附件仍可看](evidence/issue254/w02-attachments.png)。该轮本机约 1.31 秒，含主动暂缓 638 毫秒及下载延迟 650 毫秒，不代表公网。 |
+| W03 | 已有 D206，纠正过时恢复说明 | 版本复用方案 ID 时只影响当前成交来源修订与选中方案。单选 B 后 A 保持原色价。预览后新增订单、议价、重复提交均会阻断。未实施 #204 的交期分档。 |
+| W04 | 已有，补带图复制 | [原报价](evidence/issue254/w02-attachments.png)两套方案、两张图，复制后独立 V1 两套方案，无确认、图、文件、估算及关联订单。 |
+| W05 | 已有，补交互回归 | [第二条辅料漏填](evidence/issue254/w05-missing.png)切走再保存，自动选回并聚焦用量，版本未进位。手填 0 可保存并回读。工作流核对默认 1.25 与单位。 |
+| W06 | 复核首批 | [已最新](evidence/issue254/w06-current.png)禁用，编辑切回保存，成功后恢复。延时、拒绝及原位选中见 W20。 |
+| W07 | 已有，补浏览器凭证 | [成衣在前、工价在后](evidence/issue254/w07-proof.png)，日期 12 月 7 日，另存系统时间及经办人。[再次打开](evidence/issue254/w07-history.png)从当前修订及价格方案读回。 |
+| W08 | 修复选择文件被压窄 | [桌面模板](evidence/issue254/w08-template.png)和[移动端](evidence/issue254/w08-template-mobile.png)均能看到选择文件。需导出资格和 settings.template.edit。模板校验中锁定上传，保留替换全局默认的确认。服务测试覆盖编辑、无效上传及旧模板字节。 |
+| W09 | 已有，补软删回归 | 同一演练删除无历史的新副本只写删除标记，原款附件保留。已确认、被引用、无权的情况继续受限。归档只影响个人跟进。 |
+| W10 | 已有，复核来源判断 | 名称、成分、净门幅、克重、供应商、采购单位任一变化或来源失效均不再命中原料。换料新增后原库不变，同源改价沿用 ID。 |
+| W11 | 已有，补当前方案隔离 | [报价设置](evidence/issue254/w11-pricing.png)改国家、汇率、加成、运费和币种，写回后同款另一方案和 V1 原样保留。已确认币种保护及全局预设另有回归。 |
+| W12 | 已有，复核成本和版本 | [窄屏成本](evidence/issue254/w12-mobile.png)与[导出](evidence/issue254/w17-options.png)核对。每个报价修订一份文件、每套价格方案一个工作表。内部估算单独维护。 |
+| W13 | 补速览 | [速览](evidence/issue254/w13-estimate.png)分开加成前单件成本、含加成估算及来源、分方案目标价。[明细表](evidence/issue254/w13-detail.png)、[窄屏](evidence/issue254/w13-mobile.png)及三种授权分别验证。估算按款显示，不复制成每个方案的独立成本。 |
+| W14 | 补齐明细表 | [工作台和速览](evidence/issue254/w14-slots.png)保留原顺序。明细表确认价和确认工价也按方案分位，保留同价、0、空位和各自币种。关联不明时不编造价格。只调整 Next 展示。 |
+| W15 | 已有，复核恢复 | 从 V3 设 V1 为默认，版本链和历史保留，已议价订单总额仍为 279500 分。 |
+| W16 | 修复按位置并排 | [两款四个方案](evidence/issue254/w16-compare.png)中不同面料分行，缝线同库同规格并排。无库来源只按同一修订内行组对齐，重复候选、规格变化或旧响应缺组号时分列为独立行。编号仅在本次对比有效，不向客户端增加供应商或库 ID。无查看权限时说明缺少哪类权限。 |
+| W17 | 已有，补勾选复核 | [可选单价](evidence/issue254/w17-options.png)每次打开均默认关闭，工作流解析工作簿、公式、批注与内嵌内容，检查主动勾选后的分项和客户资料隔离。 |
+
+本机验证通过 Next 8 项浏览器、报价 API 及工作流 123 项、附件和材料专项 38 项、普通 Server 89 项、TypeScript、相关 lint、前后端编译。89 项跑于本阶段中途，保留普通站 PNG。初版测试在启动后才挂接上传观察、直接更改已有估算结构、未将延迟加载缩略图滚进视口，现改为启动前挂接、创建独立报价、滚动回读并按附件区分请求。实拍另发现选择文件控件宽度及压缩表头问题，修复后再截。未用真实客户文件测试，未向客户发送资料。未来先更新读端再更新 UI。旧响应缺对比依据时保守拆行。

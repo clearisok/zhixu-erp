@@ -1,0 +1,24 @@
+{
+  "baselineSha": "88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2",
+  "level": "V2",
+  "pages": ["quote-list","quote-detail"],
+  "paths": [
+    "app/next-desk.css",
+    "features/next-desk/boards.tsx",
+    "features/quote-center/components/attachment-panel.tsx",
+    "features/quote-center/components/production-quote-list-page.tsx",
+    "features/quote-center/components/quote-base-info.tsx",
+    "features/quote-center/components/quote-comparison.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/quote-export-modal.tsx",
+    "features/quote-center/model/quote-comparison.ts"
+  ],
+  "visibleDifference": "Next 保留粘贴状态与附件，模板选择器可用，估算和单位成本按来源分开，保留分方案确认空位。款式按相同材料来源与规格并排，缺依据分行。",
+  "approval": {"status":"user-approved","reference":"docs/tasks/active/issue254-next-ideas.md"},
+  "evidence": [
+    "docs/tasks/active/issue254-next-ideas.md",
+    "server/integration/next-quote-ideas-ui.integration.test.mjs",
+    "docs/tasks/active/evidence/issue254/w16-compare.png",
+    "tests/quote-comparison-materials.test.mjs"
+  ]
+}

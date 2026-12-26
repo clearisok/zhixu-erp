@@ -1,4 +1,4 @@
-import { comparisonMaterials, type Comparison } from "../../features/quote-center/model/quote-comparison.js";
+import { comparisonGroups, comparisonMaterials, type Comparison } from "../../features/quote-center/model/quote-comparison.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Pool, PoolClient } from "pg";
@@ -166,6 +166,7 @@ export async function compareQuotes(pool:Pool,actor:TrustedIdentity,body:Record<
     const roots=await readRoots(c,items.map(i=>i.id));
     const {sources}=await readBusinessSources(c,roots,columns);
     const estimates=await readEstimates(c,sources.filter(s=>s.baseInfo.quoteType!=="processing"),["estimateTotal","estimateRevision"]);
+    const group = comparisonGroups();
     const result=items.flatMap(item=>{
       const s=sources.find(r=>r.id===item.id&&r.version===item.version);
       if(!s)throw new HttpError(409,"quote_changed","报价已变更，请刷新后重选");
@@ -175,7 +176,7 @@ export async function compareQuotes(pool:Pool,actor:TrustedIdentity,body:Record<
         const total=estimate?.estimateTotal?.value;
         return {title:s.baseInfo.quoteStyleNo||s.quoteCode,subtitle:s.revisionLabel+" · "+v.name,
           styleName:s.baseInfo.styleName,brand:s.baseInfo.brandName,quantity:v.quantity,
-          ...comparisonMaterials(s.baseInfo.quoteType==="processing"?null:projectForBrowser(v.cost) as CostSlice),
+          ...comparisonMaterials(s.baseInfo.quoteType==="processing"?null:projectForBrowser(v.cost) as CostSlice, group, JSON.stringify([s.id, s.revisionId])),
           cells:[facts.fabricCost?.display,facts.trimCost?.display,facts.labor?.display,typeof total==="number"?"¥"+total.toFixed(2)+" · "+estimate?.estimateRevision?.display:null,
             facts.garmentPrice?.display??facts.labor?.display,facts.confirmedGarment?.display??facts.confirmedLabor?.display]};
       });

@@ -27,6 +27,23 @@ function legacyReference(revision: QuoteRevision, attachmentId: string): Attachm
   return [...(revision.garmentMedia ?? []), ...(revision.quoteDocuments ?? [])].find((attachment) => attachment.id === attachmentId);
 }
 
+// A card, its thumbnail and the viewer can request the same original at once.
+// Share only an in-flight read in this server revision. Never keep a settled
+// response around for a later open or reuse an object URL across consumers.
+const readAsset = (controller: QuoteAttachmentController, id: string) =>
+  Promise.all([controller.get(id), controller.blob(id)]);
+const pendingAssets = new WeakMap<QuoteAttachmentController, Map<string, ReturnType<typeof readAsset>>>();
+function requestAsset(controller: QuoteAttachmentController, id: string) {
+  if (controller.mode !== "server" || !nextDeskEnabled()) return readAsset(controller, id);
+  const pending = pendingAssets.get(controller) ?? new Map<string, ReturnType<typeof readAsset>>();
+  const current = pending.get(id);
+  if (current) return current;
+  const result = readAsset(controller, id).finally(() => pending.delete(id));
+  pending.set(id, result);
+  pendingAssets.set(controller, pending);
+  return result;
+}
+
 export function useAttachmentAsset(attachmentId: string | null, legacy?: AttachmentReference, controller: QuoteAttachmentController = browserQuoteAttachmentController): AttachmentAsset | null {
   const [storedAsset, setStoredAsset] = useState<AttachmentAsset | null>(null);
   const legacyUrl = legacy?.url;
@@ -41,11 +58,11 @@ export function useAttachmentAsset(attachmentId: string | null, legacy?: Attachm
     let disposed = false;
     let objectUrl = "";
     if (!attachmentId || legacyUrl) return;
-    Promise.all([controller.get(attachmentId), controller.blob(attachmentId)]).then(([attachment, blob]) => {
+    requestAsset(controller, attachmentId).then(([attachment, blob]) => {
       if (disposed || !blob || !attachment) return;
       objectUrl = URL.createObjectURL(blob);
       setStoredAsset({ attachment, url: objectUrl });
-    }).catch(() => setStoredAsset(null));
+    }).catch(() => { if (!disposed) setStoredAsset(null); });
     return () => {
       disposed = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -139,6 +156,7 @@ export type StylePasteHandle = { paste: (items: DataTransferItemList) => boolean
 
 type QuoteAttachmentPanelProps = {
   stylePasteRef?: Ref<StylePasteHandle>;
+  onStylePasting?: (busy: boolean) => void;
   revision: QuoteRevision;
   readOnly: boolean;
   pendingEdit?: boolean;
@@ -154,7 +172,7 @@ type QuoteAttachmentPanelProps = {
   onBusyChange?: (busy: boolean) => void;
 };
 
-export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: requestedReadOnly, pendingEdit = false, createdBy, previewAttachmentId, onPreviewAttachmentIdChange, onChange, onAttachmentRemoved, notify, controller = browserQuoteAttachmentController, onServerSnapshot, onMutationError, onBusyChange }: QuoteAttachmentPanelProps) {
+export function QuoteAttachmentPanel({ stylePasteRef, onStylePasting, revision, readOnly: requestedReadOnly, pendingEdit = false, createdBy, previewAttachmentId, onPreviewAttachmentIdChange, onChange, onAttachmentRemoved, notify, controller = browserQuoteAttachmentController, onServerSnapshot, onMutationError, onBusyChange }: QuoteAttachmentPanelProps) {
   const readOnly = requestedReadOnly || (controller.mode === "browser" && isBrowserQuoteFrozen());
   const [tab, setTab] = useState<AttachmentKind>("image");
   const [attachments, setAttachments] = useState<AttachmentViewModel[]>([]);
@@ -226,8 +244,11 @@ export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: reques
         return true;
       }
       void singleCommand(async () => {
-        await uploadStyleImage(controller, revision, files[0], createdBy, applySnapshot);
-        notify("已设为款式图");
+        onStylePasting?.(true);
+        try {
+          await uploadStyleImage(controller, revision, files[0], createdBy, applySnapshot);
+          notify("已设为款式图");
+        } finally { onStylePasting?.(false); }
       }).catch(error => mutationFailed(error, "款式图上传失败，请核对附件。"));
       return true;
     },

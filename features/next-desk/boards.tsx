@@ -149,6 +149,7 @@ export function Quotes({
     return () => onCurrent(undefined);
   }, [onCurrent, q]);
   const processing = q?.summary?.quoteType === "processing";
+  const estimatesVisible = !processing && q?.estimate !== undefined;
   const field = (k: keyof NonNullable<Quote["business"]>) =>
     q.business?.[k]?.display ?? "—";
   return (
@@ -225,7 +226,7 @@ export function Quotes({
             </div>
           </div>
           <div className="wb-pair wn-unit-prices">
-            {!processing && q.unitCosts && <span>单件成本<strong>{unitCostText(q)}</strong></span>}
+            {!processing && q.unitCosts && <span>加成前单件成本<strong>{unitCostText(q)}</strong></span>}
             <span>
               {processing ? "报价工价" : "成衣报价"}
               <strong>{planAmount(q, "price")}</strong>
@@ -239,6 +240,12 @@ export function Quotes({
           </div>
           {!processing && (
             <div className="wb-cost">
+              {estimatesVisible && (
+                <div className="wn-quote-estimate">
+                  <span>估算成本（含加成）{q.estimateSource && <small>来源 {q.estimateSource}</small>}</span>
+                  <b>{q.estimate == null ? "—" : "¥" + q.estimate.toFixed(2)}</b>
+                </div>
+              )}
               {(
                 [
                   ["面料", "fabricCost"],
@@ -271,8 +278,8 @@ export function Quotes({
               <span>{units(q.schemeQuantities?.[i] ?? null)} 件</span>
               {target && (
                 <span>
-                  目标{" "}
-                  {q.plans?.[i]?.target != null ? "¥" + q.plans[i].target : "—"}
+                  目标价{" "}
+                  {q.plans?.[i]?.target != null ? "¥" + Number(q.plans[i].target).toFixed(2) : "—"}
                 </span>
               )}
             </div>

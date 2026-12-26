@@ -2003,6 +2003,12 @@ body:has([data-next-desk="yes"])
   border: 0;
   background: #f1f3fd;
 }
+.ws-profile output.qc-style-paste-target {
+  display: block;
+  text-align: center;
+  padding: 6px;
+  border-radius: 6px;
+}
 .ws-profile fieldset {
   margin: 0;
   padding: 0;
@@ -5056,7 +5062,29 @@ fieldset:disabled:not([data-cost-picker="interactive"]) .ws-picker aside > .qc-b
   grid-template-columns: repeat(auto-fit, minmax(min(82px,100%), 1fr));
   gap: 14px 8px;
 }
-.wn-unit-prices span { min-width: 0; overflow-wrap: anywhere; }
+.wn-unit-prices span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
+  row-gap: 0;
+  align-items: start;
+}
+[data-next-desk="yes"] .qc-server-business-list .qc-data-table td[data-column-key="confirmedLabor"] strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wn-quote-estimate {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  order: 1;
+}
+.wn-quote-estimate b { color: var(--ink); }
 .wn-quote-settings .qc-modal-body { padding: 0; }
 .wn-pref-grid {
   display: grid;
@@ -5303,4 +5331,66 @@ fieldset:disabled:not([data-cost-picker="interactive"]) .ws-picker aside > .qc-b
 .wg-shipment-preview > span + span {
   flex: none;
   white-space: nowrap;
+}
+
+.wn-quote-export .qc-quote-export-form details {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.wn-quote-export details summary {
+  cursor: pointer;
+  color: var(--forest);
+  font-weight: 600;
+}
+.wn-quote-export .qc-quote-export-form details a {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--forest);
+}
+.wn-quote-export .qc-quote-export-form details label {
+  flex-wrap: wrap;
+  font-weight: 500;
+}
+.wn-quote-export .qc-quote-export-form details input[type="file"] {
+  flex: 1 1 220px;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  font: inherit;
+}
+.wn-quote-export input::file-selector-button {
+  min-height: 36px;
+  padding-inline: 12px;
+  margin-right: 8px;
+  background: var(--mint);
+  color: var(--forest);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.wn-quote-export .qc-quote-export-form legend { font-size: 13px; }
+.wn-quote-export .qc-quote-export-form [role="status"]:empty { display: none; }
+
+.qc-comparison table.wn-compare-matrix tr > :first-child {
+  width: 160px;
+}
+.qc-comparison .wn-compare-matrix :is(th, td, small) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.qc-comparison .wn-compare-matrix .qc-cmp-material strong {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.qc-comparison .wn-compare-matrix .qc-cmp-line td:has(> small) {
+  text-align: center;
+  vertical-align: middle;
+  background: var(--cream);
+}
+@media (max-width: 600px) {
+  .qc-comparison table.wn-compare-matrix tr > :first-child {
+    width: 104px;
+    padding-inline: 10px;
+  }
 }
