@@ -1,3 +1,5 @@
+2026-12-26 · main **f7fc9b39469cbceeae0977275200f2346f07fc95** · [Next #236 v4](tasks/active/issue236-next-material-recovery.md#v4-目录复用与分开恢复) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
+
 2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [#241 发布记录](https://github.com/clearisok/zhixu-erp/pull/241#issuecomment-8055624099) · [个人艾诺科账号首次发布](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测) · [当前状态](CURRENT_STATE.md)
 
 2026-12-25 · main **5fddc5b44d9dc492daf1885da13fc5c83b236930** · [#239 个人字段组](tasks/active/issue239-material-fields.md) · [#238 整批到厂](tasks/active/issue238-batch-arrivals.md) · [Next #237 切窗稳定性](tasks/active/issue237-next-ledger-focus.md) · [页面](features/NEXT_DESK.md)

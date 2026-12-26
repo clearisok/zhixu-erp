@@ -1,5 +1,9 @@
 # 织序 Next · 当前状态
 
+2026-12-26 · main **f7fc9b39469cbceeae0977275200f2346f07fc95** · [Next #236 v4](tasks/active/issue236-next-material-recovery.md#v4-目录复用与分开恢复) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
+
+12 月 25 日 13:44 目录唯一性异常使原采集暂停。15:11 核验旧绑定和新增合同后恢复。26 日 08:49 的货运已被应用采用，08:54 物料全部更新。v4 候选仅调整 Next 采集服务。目录在同一会话内双读复用，逐单物料、货运可分别发布和重试。身份、安全与人工暂停保护保留。上线版本、隔离演练及实测见 [#236](https://github.com/clearisok/zhixu-erp/issues/236)。
+
 2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [#241 发布记录](https://github.com/clearisok/zhixu-erp/pull/241#issuecomment-8055624099) · [#241 评审时状态](tasks/completed/2026-12-25-before-229/CURRENT_STATE.md)
 
 12 月 25 日 12:13，Junto Next 网页切换到 8f6a0188，与主线合并提交的源码树一致。0073、0074 及运行角色授权已核对。物料同步和个人账号服务未重启。12:22 用户确认 Windows 上的[切窗稳定性](https://github.com/clearisok/zhixu-erp/issues/237#issuecomment-8055801178)、[整批到厂](https://github.com/clearisok/zhixu-erp/issues/238#issuecomment-8055801530)及[个人字段组](https://github.com/clearisok/zhixu-erp/issues/239#issuecomment-8055801883)通过。

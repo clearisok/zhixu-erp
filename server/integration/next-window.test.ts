@@ -154,3 +154,178 @@ test("only an independently corroborated boundary repeat allows a new pair", asy
     });
   }
 });
+
+import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { accountFingerprint } from "../ainuoke-source/collector.js";
+import { materialFeed } from "../local-edition/material-feed.js";
+import {
+  initialSchedule,
+  runNextTick,
+  wakeAt,
+  evidence,
+} from "../local-edition/next-schedule.js";
+import { SourceError } from "../ainuoke-source/contract.js";
+
+const scope = {
+  sourceKey: cfg.sourceKey,
+  accountFingerprint: accountFingerprint(cfg),
+  owner: "SYN",
+  contracts: Array.from({ length: 13 }, (_, i) => ({
+    sourceId: String(i + 1),
+    contract: "SYN-SALES-" + (i + 1),
+    due: "2027-01-04",
+  })),
+};
+test("one bad detail leaves peers live; freight-only retry reloads no details and never splices generations", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "next-tick-")),
+    owner = start(24);
+  t.after(async () => {
+    owner.close();
+    await rm(root, { recursive: true });
+  });
+  let details = 0,
+    queries = 0,
+    fail = true;
+  const wrapped: typeof owner = {
+    ...owner,
+    async collect(c, r, o) {
+      if (o?.nextLogistics) {
+        if (fail) return { logistics: { problem: "logistics_transport" } };
+        const report =
+          o.nextLedger?.report ??
+          (o.nextLogistics === "invoices" ? "6087119" : "6086020");
+        const fields =
+          report === "6086020"
+            ? ["BillNo", "InvoiceNo"]
+            : ["ExpContractNo", "InStorageNum", "SupplyType"];
+        const rows =
+          report === "6086020" ? [["A", "B"]] : [["SYN-SALES-1", 1, "厂供"]];
+        return { logistics: { report, fields, rows } };
+      }
+      if (r.mode === "catalog-contracts") details++;
+      const raw = (await owner.collect(c, r, o)) as {
+        requests: { reportId: number }[];
+      };
+      queries += raw.requests.filter((q) => q.reportId === 6086103).length;
+      return raw;
+    },
+  };
+  const feed = materialFeed(root, "test", scope),
+    plan = initialSchedule();
+  const state = await runNextTick(
+    plan,
+    undefined,
+    feed,
+    scope,
+    cfg,
+    wrapped,
+    async () => {},
+  );
+  assert(state);
+  assert.equal(details, 24);
+  assert.equal(queries, 2);
+  assert.equal(state.results.size, 24);
+  assert.equal(
+    [...state.results.values()].filter((x) => x.lastGood && !x.problem).length,
+    23,
+  );
+  assert(state.results.get("3")?.problem);
+  assert.equal(plan.freight.failures, 1);
+  assert.equal(wakeAt(plan), plan.freight.due);
+  await assert.rejects(feed.freight.load(), { code: "ENOENT" });
+  const old = await readFile(join(root, "current.json"));
+  const restarted = materialFeed(root, "test", scope);
+  const next = await restarted.loadSchedule();
+  assert.deepEqual(next, plan);
+  const scheduled = next.freight.due;
+  const time = () => scheduled;
+  fail = false;
+  await runNextTick(
+    next,
+    state,
+    restarted,
+    scope,
+    cfg,
+    wrapped,
+    async () => {},
+    time,
+  );
+  assert.equal(details, 24);
+  assert.equal(queries, 4);
+  assert.equal(next.freight.failures, 0);
+  assert.equal(
+    (await restarted.freight.load())?.value.requestId,
+    (await restarted.directory.load())?.value.requestId,
+  );
+  assert.deepEqual(await readFile(join(root, "current.json")), old);
+  const saved = await readFile(join(root, "next-schedule.json"), "utf8");
+  await assert.rejects(
+    materialFeed(root, "another", scope).loadSchedule(),
+    /invalid_next_schedule/,
+  );
+  await writeFile(
+    join(root, "next-schedule.json"),
+    saved.replace(/"due":\d+/, '"due":1'),
+  );
+  await assert.rejects(feed.loadSchedule(), /invalid_next_schedule/);
+});
+test("persistent timeout backoff, safety stops and diagnostic limits", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "next-wait-"));
+  t.after(() => rm(root, { recursive: true }));
+  const feed = materialFeed(root, "test", scope);
+  const plan = initialSchedule();
+  let now = Date.now(),
+    calls = 0,
+    problem = "source_timeout";
+  const owner = {
+    collect: async () => {
+      calls++;
+      throw new SourceError(problem);
+    },
+    available: () => false,
+    close: () => {},
+  };
+  const run = (pause = false) =>
+    runNextTick(
+      plan,
+      undefined,
+      feed,
+      scope,
+      cfg,
+      owner,
+      async () => {
+        if (pause) throw Error("paused");
+      },
+      () => now,
+    );
+  for (const delay of [60000, 300000, 1800000]) {
+    await run();
+    now += delay;
+    assert.equal(wakeAt((await feed.loadSchedule())!), now);
+  }
+  assert.equal(await feed.deferredUntil(), now);
+  await assert.rejects(run(true), /paused/);
+  assert.equal(calls, 3);
+  for (problem of [
+    "auth_expired",
+    "catalog_identity_ambiguous",
+    "source_scope_mismatch",
+    "source_tls_untrusted",
+    "unexpected",
+  ]) {
+    await assert.rejects(run(), { code: problem });
+  }
+  const pos = { phase: "primary" as const, page: 2, row: 1 };
+  const err = new SourceError("catalog_identity_ambiguous", undefined, {
+    cause: new DirectoryIssue("duplicate", pos),
+  });
+  const info = evidence("directory", err, 2);
+  assert.deepEqual(info.position, pos);
+  assert.equal(info.attempt, 2);
+  assert.equal(
+    evidence("directory", Error("secret"), 1).code,
+    "worker_stopped",
+  );
+});

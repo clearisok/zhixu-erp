@@ -7,7 +7,7 @@ from .contracts import REPORT_CATALOG
 from .pagination import row_multiset
 from .selected_source_once import BudgetTransport, Refused, reject_secret_values
 from .server_source import ProtectedTransport
-from .next_logistics import FixedReport, MATERIAL
+from .next_logistics import FixedReport, MATERIAL, transport_problem
 
 # Exact conditions only. Only material events linked back to the same order, kind
 # and primary line are eligible downstream. Do not request prices or user fields.
@@ -55,7 +55,7 @@ class Conditions:
         return self.fixed.request(**request)
 
 
-def read_ledger(spec, active, data, owner, started, transport=None):
+def read_ledger(spec, active, data, owner, started, transport=None, trace=None):
     if not isinstance(spec, dict) or set(spec) != {"report", "contracts"}:
         raise ValueError("ledger_scope")
     report, contracts = spec["report"], spec["contracts"]
@@ -83,6 +83,8 @@ def read_ledger(spec, active, data, owner, started, transport=None):
         rows, expected, seen = [], None, set()
         size = 750
         for page in range(1, 101):
+            if trace is not None:
+                trace.update(page=page, pageSize=size)
             # Protect each page with the existing report and response bounds.
             budget = BudgetTransport(base, raw, monotonic, min(3, 420 - requests))
             budget.deadline, budget.authenticated = started + 300, True
@@ -114,6 +116,8 @@ def read_ledger(spec, active, data, owner, started, transport=None):
     try:
         result = []
         for start in range(0, len(values), 48):
+            if trace is not None:
+                trace.update(group=start // 48 + 1)
             ids = values[start:start + 48]
             # Retry just a moving window once within the same time and byte budget.
             # Both accepted copies must be fresh, complete and equal.
@@ -134,6 +138,9 @@ def read_ledger(spec, active, data, owner, started, transport=None):
         owner.stop()
         return dict(problem="auth_expired")
     except (ValueError, Refused, AinuokeClientError) as exc:
+        problem = transport_problem(exc)
+        if problem:
+            return dict(problem=problem)
         reason = exc.code if isinstance(exc, Refused) else str(exc)
         return dict(problem="logistics_" + reason if reason in {
             "ledger_changed", "ledger_page", "ledger_identity", "ledger_repeat", "ledger_limit"

@@ -1,7 +1,7 @@
 """Fixed Next reports. Only an existing discovery session can read them."""
 from dataclasses import replace
 from time import monotonic
-from .ainuoke_client import AinuokeClient, AuthExpiredError, AinuokeClientError
+from .ainuoke_client import AinuokeClient, AuthExpiredError, AinuokeClientError, NetworkAinuokeError
 from .contracts import REPORT_CATALOG
 from .pagination import row_multiset
 from .selected_source_once import BudgetTransport, Refused, reject_secret_values
@@ -31,7 +31,23 @@ class FixedReport:
         return response
 
 
-def read_pair(name, data, owner, started, transport=None):
+def transport_problem(error):
+    if isinstance(error, Refused) and error.code in ('selected_source_secret_reflection', 'selected_source_timeout'):
+        return error.code
+    if isinstance(error, NetworkAinuokeError):
+        kind = getattr(error, 'transport_category', None)
+        status = getattr(error, 'http_status', None)
+        if kind == 'tls_error':
+            return 'source_tls_untrusted'
+        if status in (401, 403):
+            return 'auth_expired'
+        if (kind in ('timeout', 'dns_error', 'connection_refused', 'connection_reset', 'network_error')
+                or kind == 'http_error' and (status == 429 or isinstance(status, int) and 500 <= status < 600)):
+            return 'logistics_transport'
+    return None
+
+
+def read_pair(name, data, owner, started, transport=None, trace=None):
     report, fields, size = REPORTS[name]
     if not owner.valid() or owner.stopped:
         raise ValueError("logistics_requires_session")
@@ -46,6 +62,8 @@ def read_pair(name, data, owner, started, transport=None):
         nonlocal traffic
         result, expected, seen = [], None, set()
         for page in range(1, 101):
+            if trace is not None:
+                trace.update(page=page, pageSize=size)
             # Each page remains bounded by the same protected transport.
             budget = BudgetTransport(base, raw, monotonic, 3)
             budget.deadline, budget.authenticated = deadline, True
@@ -88,6 +106,9 @@ def read_pair(name, data, owner, started, transport=None):
         owner.stop()
         return dict(problem="auth_expired")
     except (ValueError, AinuokeClientError, Refused) as exc:
+        problem = transport_problem(exc)
+        if problem:
+            return dict(problem=problem)
         code = str(exc)
         return dict(problem=code if code in ("logistics_changed", "logistics_repeat",
                                              "logistics_page", "logistics_identity", "logistics_report",

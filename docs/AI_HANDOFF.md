@@ -1,6 +1,8 @@
 # 织序 Next · 当前接力
 
-2026-12-25 · [#236 v4](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059382160) · [仅采集服务的交付授权](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059444579)。fix/236-next-sync-resilience 从干净 main f7fc9b39469cbceeae0977275200f2346f07fc95 开始。15:11 原采集器双读核对后恢复，目录已接收新增，首轮货运保留上一版。首个检查点实现 Next 专用千行目录和同一会话内的短时复用协议，尚未启用。Python 3.12 采集测试 243 项、Node 协议专项 19 项通过。下一步接入独立调度和故障记录。
+2026-12-26 · main **f7fc9b39469cbceeae0977275200f2346f07fc95** · [Next #236 v4](tasks/active/issue236-next-material-recovery.md#v4-目录复用与分开恢复) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
+
+fix/236-next-sync-resilience 从干净主线开始。原服务已恢复。d20e8c2a 完成目录协议，本阶段接入调度和诊断。[用户授权](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059444579)以测试、PR 检查、备份和隔离演练为前提，仅更新 Junto Next 采集服务。核对 [#236 实际交付](https://github.com/clearisok/zhixu-erp/issues/236)、版本挂载、独占锁、三个发布结果及应用接收，不重放生产数据。
 
 2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [当前状态](CURRENT_STATE.md) · [#241 评审时接力](tasks/completed/2026-12-25-before-229/AI_HANDOFF.md)
 

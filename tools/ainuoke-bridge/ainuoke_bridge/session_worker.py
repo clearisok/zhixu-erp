@@ -70,20 +70,23 @@ def main():
                 if (policy != 'integrity-v2' or data.get('mode') != 'catalog-discovery'
                         or data.get('contracts') != [] or logistics not in ('materials','invoices','declarations')):
                     raise ValueError('logistics_scope')
+                trace = {}
                 from .next_logistics import read_pair
                 owner.bind(data)
                 from .next_ledger import allowed, read_ledger
                 if ledger is not None:
                     if isinstance(ledger, dict) and ledger.get("report") == "6087051":
                         active = {}
-                        result = read_ledger(ledger, directory, data, owner, started)
+                        result = read_ledger(ledger, directory, data, owner, started, trace=trace)
                         active = allowed(result)
                     else:
-                        result = read_ledger(ledger, active, data, owner, started)
+                        result = read_ledger(ledger, active, data, owner, started, trace=trace)
                 else:
-                    result = read_pair(logistics, data, owner, started)
+                    result = read_pair(logistics, data, owner, started, trace=trace)
                     if logistics == 'materials':
                         active = allowed(result)
+                if 'problem' in result:
+                    result.update(trace)
                 sys.stdout.write(json.dumps({'schemaVersion':'ainuoke-session-diagnostics.v1',
                                             'requests':[], 'logistics':result},ensure_ascii=False)+'\n')
                 sys.stdout.flush()
