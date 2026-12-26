@@ -1,3 +1,4 @@
+import {checkNextDirectory,sharedDirectory,type NextWindow} from './next-directory.js';
 import type {AinuokeReportSnapshot} from '../../features/ainuoke-api/model/ainuoke-api.js';
 import type {CaptureFailure,CaptureFailureScope} from '../../features/ainuoke-api/model/ainuoke-capture-failure.js';
 import {AINUOKE_PAGINATION,AINUOKE_PAGE_SIZE,reportPageCount,reportPageRows} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
@@ -12,7 +13,7 @@ export const RELIABLE_CAPTURE_VERSION='ainuoke-reliable-capture.v2';
 export type ReliableRead={reportId:string;contract:string|null;phase:'primary'|'verification';queryContext:Record<string,string>;
  startedAt:string;finishedAt:string;outcome:'complete'|'failed';pages:AinuokeReportSnapshot[];requestCount:number;rowsReceived:number;
  failure?:CaptureFailure;rejectedResponse?:unknown};
-export type ReliableEnvelope={schemaVersion:typeof RELIABLE_CAPTURE_VERSION;mode:string;sourceFingerprint:string;selectedContracts:string[];
+export type ReliableEnvelope={nextWindow?:string;schemaVersion:typeof RELIABLE_CAPTURE_VERSION;mode:string;sourceFingerprint:string;selectedContracts:string[];
  pagination:{version:string;pageSize:number};databaseAccess:'none';sourceActivation:'not-activated';reads:ReliableRead[];
  contractFailures:Record<string,CaptureFailure>;result:'complete'|'failed';failure:CaptureFailure|null;resumePolicy:'fresh-report-only';
  metrics:SelectedSourceMetrics&{sourceRows:number}};
@@ -38,7 +39,7 @@ export function validateCaptureFailure(raw:unknown,scope:CaptureFailureScope):Ca
  return {...structuredClone(f),scope:sourceWideFailure(f.code)?'SOURCE':f.scope==='SOURCE'?scope:f.scope,
   retryable:!sourceWideFailure(f.code)&&f.retryable};
 }
-function checkRead(read:ReliableRead,now:number){
+function checkRead(read:ReliableRead,now:number,wide=false){
  if(!reports.has(read.reportId)||!['primary','verification'].includes(read.phase)||!['complete','failed'].includes(read.outcome)
   ||!Array.isArray(read.pages)||read.pages.length>28||!Number.isSafeInteger(read.requestCount)||read.requestCount<0
   ||!Number.isSafeInteger(read.rowsReceived)||read.rowsReceived<0||!Number.isFinite(Date.parse(read.startedAt))||!Number.isFinite(Date.parse(read.finishedAt))
@@ -47,10 +48,11 @@ function checkRead(read:ReliableRead,now:number){
  if(read.failure!==undefined||!read.pages.length)return refuse('REPORT.COMPLETE_EVIDENCE','missing pages','complete page series');
  pagesValid(read.pages,now,600000);
  const total=read.pages[0].total,limit=read.reportId==='6086103'?AINUOKE_PAGINATION.directoryMaxRows:AINUOKE_PAGINATION.reportMaxRows;
- if(total>limit||read.pages.length!==reportPageCount(total))return refuse('REPORT.PAGE_COUNT',{total,pages:read.pages.length},{maxRows:limit,pages:reportPageCount(total)},read.contract?'REPORT':'BATCH','report_paging_inconsistent');
- for(const [i,p]of read.pages.entries())if(p.schemaVersion!=='ainuoke-direct-read.v2'||p.reportId!==read.reportId||p.page!==i+1||p.pageSize!==AINUOKE_PAGE_SIZE
-  ||p.total!==total||!Array.isArray(p.rows)||p.rows.length!==reportPageRows(total,i+1)||hash(p.queryContext)!==hash(read.queryContext))
-  return refuse('REPORT.EXACT_PAGE',{page:p.page,pageSize:p.pageSize,total:p.total,rows:p.rows?.length},{page:i+1,pageSize:AINUOKE_PAGE_SIZE,total,rows:reportPageRows(total,i+1)},read.contract?'REPORT':'BATCH','report_paging_inconsistent');
+ const size=wide?1000:AINUOKE_PAGE_SIZE;
+ if(total>limit||read.pages.length!==(wide?Math.max(1,Math.ceil(total/size)):reportPageCount(total)))return refuse('REPORT.PAGE_COUNT',{total,pages:read.pages.length},{maxRows:limit,pages:reportPageCount(total)},read.contract?'REPORT':'BATCH','report_paging_inconsistent');
+ for(const [i,p]of read.pages.entries())if(p.schemaVersion!=='ainuoke-direct-read.v2'||p.reportId!==read.reportId||p.page!==i+1||p.pageSize!==size
+  ||p.total!==total||!Array.isArray(p.rows)||p.rows.length!==(wide?Math.min(size,total-i*size):reportPageRows(total,i+1))||hash(p.queryContext)!==hash(read.queryContext))
+  return refuse('REPORT.EXACT_PAGE',{page:p.page,pageSize:p.pageSize,total:p.total,rows:p.rows?.length},{page:i+1,pageSize:size,total,rows:Math.min(size,total-i*size)},read.contract?'REPORT':'BATCH','report_paging_inconsistent');
  if(read.requestCount<read.pages.length||read.rowsReceived!==total)return refuse('REPORT.REQUEST_ACCOUNTING',{requests:read.requestCount,rows:read.rowsReceived},{minimumRequests:read.pages.length,rows:total});
 }
 /** Compare full business multisets, including multiplicity. Page hashes/order are not business equality. */
@@ -119,7 +121,7 @@ export function checkContractReports<T extends {insideOrderNo:string}>(value:Rel
    return {primary,colours,row};
 }
 
-export async function validateReliableCapture(input:unknown,config:CollectorConfig,request:SelectedSourceRequest,now=Date.now()){
+export async function validateReliableCapture(input:unknown,config:CollectorConfig,request:SelectedSourceRequest,now=Date.now(),window?:NextWindow){
  const cfg=parseCollectorConfig(config);
  if(!input||typeof input!=='object'||Buffer.byteLength(JSON.stringify(input))>32*1024*1024)refuse('CAPTURE.ENVELOPE_BYTES','invalid envelope','bounded object');
  inspect(input);rejectSecret(input,cfg.password);
@@ -127,8 +129,13 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
  const requested=request.mode==='catalog-discovery'?[]:'contracts'in request?[...request.contracts].sort():request.targets.map(t=>t.salesContractNo).sort();
  if(requested.some(c=>typeof c!=='string'))refuse('CAPTURE.CONTRACT_IDS','invalid contract','nonempty strings');
  const selected=requested as string[];
+ const wide=!!window&&request.mode==='catalog-discovery';
+ if(value.nextWindow!==window?.key || window&&(
+  !window.key||cfg.operatorUsername!=='next-material'||cfg.materialReport!=='6087051'||
+  (wide?!!window.directory:request.mode!=='catalog-contracts'||selected.length!==1||!window.directory)))
+  refuse('CAPTURE.NEXT_WINDOW','invalid window','live Next directory or scoped detail','SOURCE','selected_source_scope_mismatch');
  if(value.schemaVersion!==RELIABLE_CAPTURE_VERSION||value.mode!==request.mode||value.sourceFingerprint!==accountFingerprint(cfg)
-  ||hash(value.selectedContracts)!==hash(selected)||value.pagination?.version!==AINUOKE_PAGINATION.version||value.pagination.pageSize!==AINUOKE_PAGE_SIZE
+  ||hash(value.selectedContracts)!==hash(selected)||value.pagination?.version!==(wide?'next-directory.v1':AINUOKE_PAGINATION.version)||value.pagination.pageSize!==(wide?1000:AINUOKE_PAGE_SIZE)
   ||value.databaseAccess!=='none'||value.sourceActivation!=='not-activated'||value.resumePolicy!=='fresh-report-only')
   refuse('CAPTURE.BOUND_SCOPE','mismatching envelope','bound source/account/contracts/pagination','SOURCE','selected_source_scope_mismatch');
  const m=value.metrics;
@@ -138,16 +145,22 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
   refuse('CAPTURE.AGGREGATE_BUDGET','inconsistent or exceeded metrics','bounded measured requests and received rows');
  for(const read of value.reads){
   if(read.contract!==null&&!selected.includes(read.contract))refuse('REPORT.CONTRACT_SCOPE',read.contract,selected,'SOURCE','source_scope_mismatch');
-  if(read.contract===null)checkRead(read,now);
+  if(read.contract===null)checkRead(read,now,wide);
  }
  if(value.result==='failed'){
   const fault=validateCaptureFailure(value.failure,'BATCH');throw new SourceError(fault.code,fault);
  }
  if(value.result!=='complete'||value.failure!==null||!value.contractFailures||typeof value.contractFailures!=='object'||Array.isArray(value.contractFailures))refuse('CAPTURE.RESULT','invalid result','typed complete result');
  const directoryReads=value.reads.filter(r=>r.contract===null);
+ let directory:Awaited<ReturnType<typeof previewCatalog>>;
+ if(window?.directory){
+  if(directoryReads.length)refuse('DIRECTORY.UNEXPECTED','extra reads','shared pair only');
+  directory=sharedDirectory(window,value.sourceFingerprint,selected[0],now);
+ }else{
  if(directoryReads.length!==2||directoryReads.some(r=>r.reportId!=='6086103'||Object.keys(r.queryContext).length))refuse('DIRECTORY.FULL_PAIR','missing/shared query','one complete before/after directory');
  const before=directoryReads.find(r=>r.phase==='primary'),after=directoryReads.find(r=>r.phase==='verification');
  if(!before||!after||before.outcome!=='complete'||after.outcome!=='complete')refuse('DIRECTORY.COMPLETE','missing read','complete directory pair');
+ if(wide)checkNextDirectory(before,after);
  for(const read of [before,after]){
   const rows=read.pages.flatMap(p=>p.rows),ids=rows.map(r=>text(r.values.id)),bills=rows.map(r=>contractNo(r.values.BillNo));
   if(ids.some(v=>!v)||bills.some(v=>!v)||new Set(ids).size!==rows.length||new Set(bills).size!==rows.length)
@@ -155,7 +168,9 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
  }
  // previewCatalog classifies business drift separately from identity/scope. It
  // also proves directory id/BillNo uniqueness; do not substitute a page hash.
- const directory=await previewCatalog({schemaVersion:'ainuoke-order-addition-discovery.v1',discoveryBefore:before.pages,discoveryAfter:after.pages},now,{reliable:true});
+ directory=await previewCatalog({schemaVersion:'ainuoke-order-addition-discovery.v1',discoveryBefore:before.pages,discoveryAfter:after.pages},now,{reliable:true});
+ }
+ const {discoveryBefore,discoveryAfter}=directory.bundle;
  const contracts:Record<string,{code:string;failure:CaptureFailure}|{addition:AdditionBundle;candidates:Awaited<ReturnType<typeof previewAdditions>>;materials:Awaited<ReturnType<typeof validateBundle>>}>={};
  for(const key of Object.keys(value.contractFailures))if(!selected.includes(key))refuse('FAILURE.CONTRACT_SCOPE',key,selected,'SOURCE','source_scope_mismatch');
  for(const contract of selected){
@@ -168,7 +183,7 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
    const candidates=await previewAdditions(addition,[contract],[],now,600000,{allowIncompleteHeader:true});
    if(candidates.candidates.some(c=>c.colorDetailStatus!=='usable')&&!hasCompleteEmptyColorEvidence(colourPages,contract))throw new SourceError('source_color_incomplete');
    const materialPages=primary.filter(r=>r.reportId!=='6087105').flatMap(r=>r.pages);
-   const materials=await validateBundle({schemaVersion:'ainuoke-server-source.v1',discoveryBefore:before.pages,discoveryAfter:after.pages,materials:{[contract]:materialPages}},
+   const materials=await validateBundle({schemaVersion:'ainuoke-server-source.v1',discoveryBefore,discoveryAfter,materials:{[contract]:materialPages}},
     [{id:row.sourceId,version:1,salesContractNo:contract,styleNo:row.styleNo,insideOrderNo:row.insideOrderNo}],now,600000);
    contracts[contract]={addition,candidates,materials};
   }catch(error){

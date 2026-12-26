@@ -1,5 +1,9 @@
 # 决策日志
 
+### D236-B · Next 目录复用和分阶段重试
+
+2026-12-26 · Active · [批准 v4](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059382160)。仅对 Next 直采进程，替代 D236 中逐单重读目录和整轮调度方式。[双读校验](../server/ainuoke-source/next-directory.ts)只接受同会话、同来源、同账号、未过期的完整凭据。可独立证实的一次分页首尾重叠只能拒发并重读。[串行调度](../server/local-edition/next-schedule.ts)保留共同的目录前提、各自的发布时间和故障等待。单合同失败保留上次可信记录，货运九表同批提交。身份或范围冲突、来源安全、证书及人工暂停仍阻断。沿用原有权限、字段、明细双读、历史和成功时间。
+
 ### D239-P Next 物料追踪的个人字段组
 
 2026-12-25 · Active · [用户批准 v1-P](tasks/active/issue239-material-fields.md)。延续 D232-P 的个人使用范围，字段配置只影响物料详情的显示列及顺序，四个内置视图保留。复用[分组编辑器](../features/next-desk/order-group-editor.tsx)，[字段键](../server/cargo/material-fields.ts)限定已有 21 列。品名保留明细入口，平铺时保留工厂款号。[0074](../database/migrations/0074_material_field_groups.sql)和[读写路由](../server/cargo/field-groups.ts)按当前账号追加版本，拒绝过期覆盖。[本机偏好](../features/next-desk/material-field-groups.ts)仅保留已选组 ID，切窗不触发重读。保持订单组与 D226、D230-A 的计算口径。

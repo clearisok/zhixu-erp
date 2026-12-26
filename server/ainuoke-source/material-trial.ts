@@ -13,6 +13,7 @@ import {
   type CollectorConfig,
 } from "./collector.js";
 import type { createSessionCollector } from "./session-collector.js";
+import type { NextWindow } from "./next-directory.js";
 import { validateMaterialCapture } from "./material-recapture.js";
 import { syncSchedule, validDateOnly } from "./sync-schedule.js";
 
@@ -246,6 +247,13 @@ export type LiveState = TrialState & {
   review: number;
 };
 
+export type NextRun = {
+  window: NextWindow;
+  material: boolean;
+  check: () => Promise<void>;
+  onProblem: (code: string, index: number) => void;
+};
+
 // The validation/replay entry point remains fixed to the original cohort.
 export async function runMaterialTrial(
   scope: MaterialTrial,
@@ -272,8 +280,9 @@ export async function runMaterialSync(
   previous?: LiveState,
   clock: () => number = Date.now,
   direct?: import("../local-edition/direct-sync.js").DirectSink,
+  next?: NextRun,
 ) {
-  return runCycle(scope, config, owner, previous, clock, true,direct);
+  return runCycle(scope, config, owner, previous, clock, true, direct, next);
 }
 
 async function runCycle(
@@ -284,6 +293,7 @@ async function runCycle(
   clock: () => number,
   live: boolean,
   direct?: import("../local-edition/direct-sync.js").DirectSink,
+  next?: NextRun,
 ): Promise<LiveState> {
   const cfg = parseCollectorConfig(config);
   const trial = structuredClone(
@@ -298,8 +308,10 @@ async function runCycle(
       live &&
       request.mode === "catalog-contracts" &&
       cfg.operatorUsername === "next-material";
+    await next?.check();
     let raw = await owner.collect(cfg, request, {
       capturePolicy: "integrity-v2",
+      nextWindow: next?.window.key,
       ...(include ? { nextDemands: true } : {}),
     });
     // Keep supplemental evidence outside the original integrity-v2 contract.
@@ -315,6 +327,7 @@ async function runCycle(
       request,
       clock(),
       live,
+      next?.window,
     );
     if (!("integrity" in capture) || !capture.integrity)
       return reject("trial_capture_unverified");
@@ -358,7 +371,8 @@ async function runCycle(
     if (hash(sorted(before.active)) !== hash(sorted(active)))
       return reject("catalog_business_content_changed");
   }
-  if(live && direct)await direct(discovery.bundle);
+  if (next) next.window.directory = discovery.preview;
+  if (live && direct) await direct(discovery.bundle);
   const known = new Map(priorKnown.map((t) => [t.sourceId, t]));
   for (const t of active) known.set(t.sourceId, t);
   const due = active.filter((t) => {
@@ -384,18 +398,40 @@ async function runCycle(
       results.get(b.sourceId)?.attemptedAt ?? "",
     ),
   );
-  for (const t of due.slice(0, 25)) {
+  const selectedDue = next && !next.material ? [] : due.slice(0, 25);
+  for (const [index, t] of selectedDue.entries()) {
+    if (
+      next &&
+      clock() - Date.parse(discovery.bundle.discoveryBefore[0].fetchedAt) >=
+        420000
+    ) {
+      // Do not start another bounded 180s capture on an expiring pair.
+      // Keep already validated contracts. The scheduler can resume the rest.
+      next.onProblem("next_directory_expired", index + 1);
+      break;
+    }
     const prior = results.get(t.sourceId)?.lastGood;
-    const keep = (problem: string) =>
+    const keep = (problem: string) => {
+      next?.onProblem(problem, index + 1);
       results.set(t.sourceId, { attemptedAt, lastGood: prior, problem });
-    const {
-      capture: batch,
-      demands,
-      include,
-    } = await capture({
-      mode: "catalog-contracts",
-      contracts: [t.contract],
-    });
+    };
+    let detail;
+    try {
+      detail = await capture({
+        mode: "catalog-contracts",
+        contracts: [t.contract],
+      });
+    } catch (error) {
+      if (
+        !next ||
+        !(error instanceof SourceError) ||
+        error.code !== "next_directory_expired"
+      )
+        throw error;
+      next.onProblem("next_directory_expired", index + 1);
+      break;
+    }
+    const { capture: batch, demands, include } = detail;
     if (batch.mode !== "catalog-contracts")
       return reject("trial_capture_unverified");
     const directory = batch.directory.bundle;
@@ -448,6 +484,7 @@ async function runCycle(
             updated.lastGood.at,
           );
       }
+      if (updated.problem) next?.onProblem(updated.problem, index + 1);
       results.set(t.sourceId, updated);
     } catch (e) {
       if (

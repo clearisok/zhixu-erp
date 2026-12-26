@@ -1,3 +1,4 @@
+import { validateSchedule, type Schedule } from "./next-schedule.js";
 import { constants } from "node:fs";
 import { open, rename, lstat } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
@@ -82,6 +83,7 @@ export function materialFeed(
   const binding = hash(["next-material.v1", install, scope]);
   const pointer = join(root, "current.json");
   const cooldown = join(root, "next-material-retry.json");
+  const schedule = join(root, "next-schedule.json");
   async function current(): Promise<Manifest> {
     const envelope = JSON.parse((await read(pointer, true)).toString("utf8"));
     const m: Manifest = envelope.manifest;
@@ -170,7 +172,10 @@ export function materialFeed(
     async function load(previous?: string, key?: string) {
       const x = await manifest(key);
       if (previous === x.hash) return;
-      const bytes = await read(join(root, x.meta.file), true);
+      const bytes = await read(join(root, x.meta.file), true).catch((e) => {
+        if (e.code === "ENOENT") throw Error("direct_history_missing");
+        throw e;
+      });
       if (digest(bytes) !== x.meta.digest) throw Error("direct_hash");
       const value = JSON.parse(
         (await decompress(bytes, { maxOutputLength: budget })).toString(),
@@ -226,6 +231,7 @@ export function materialFeed(
     channel<import("./direct-sync.js").Freight>("declared-freight");
   return {
     binding,
+    roundActive: () => !!round,
     publishedInRound: () => !!round && completed,
     async beginRound() {
       completed = false;
@@ -260,6 +266,30 @@ export function materialFeed(
     },
     // Separate from the last-good manifest. A restart cannot skip the wait
     // or report an attempted capture as a successful one.
+    async loadSchedule(): Promise<Schedule | undefined> {
+      try {
+        const x = JSON.parse((await read(schedule, false)).toString("utf8"));
+        if (x.binding !== binding || x.digest !== hash([binding, x.plan]))
+          throw Error("invalid_next_schedule");
+        return validateSchedule(x.plan);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+        throw e;
+      }
+    },
+    async saveSchedule(plan: Schedule) {
+      validateSchedule(plan);
+      const pending = join(root, randomUUID() + ".pending");
+      await durable(
+        pending,
+        Buffer.from(
+          JSON.stringify({ binding, plan, digest: hash([binding, plan]) }),
+        ),
+        0o600,
+      );
+      await rename(pending, schedule);
+      await syncDir(root);
+    },
     async defer(until: number, code: string) {
       const pending = join(root, randomUUID() + ".pending");
       await durable(

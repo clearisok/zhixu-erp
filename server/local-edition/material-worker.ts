@@ -1,4 +1,4 @@
-import { directSink } from "./direct-sync.js";
+import { initialSchedule, runNextTick, wakeAt } from "./next-schedule.js";
 import { lstat, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { join } from "node:path";
@@ -96,6 +96,38 @@ async function main() {
   process.once("SIGTERM", stop);
   try {
     let last = await feed.previous();
+    if (process.env.WEAVEOPS_NEXT_DIRECT === "1") {
+      const plan =
+        (await feed.loadSchedule()) ??
+        initialSchedule(
+          last?.checkedAt,
+          (
+            await feed.freight.load().catch((e) => {
+              if (e.code !== "ENOENT") throw e;
+            })
+          )?.value.at,
+        );
+      const check = async () => {
+        if (abort.signal.aborted) throw Error("stopped");
+        await checkPause();
+      };
+      while (!abort.signal.aborted) {
+        await check();
+        const delay =
+          Math.max(wakeAt(plan), await feed.deferredUntil()) - Date.now();
+        if (delay > 0) {
+          if (once) return;
+          await sleep(delay, undefined, { signal: abort.signal });
+        }
+        if (!owner.available()) owner = createSessionCollector();
+        last = await runNextTick(plan, last, feed, scope, cfg, owner, check);
+        if (once) {
+          if (Object.values(plan).some((x) => x.failures)) process.exitCode = 1;
+          return;
+        }
+      }
+      return;
+    }
     while (!abort.signal.aborted) {
       {
         const delay =
@@ -108,26 +140,17 @@ async function main() {
           await sleep(delay, undefined, { signal: abort.signal });
         }
       }
-      if (process.env.WEAVEOPS_NEXT_DIRECT === "1" && process.env.WEAVEOPS_DISABLE_MATERIAL_CHANGES !== "1") {
-        await checkPause();
-        await feed.beginRound();
-      }
       let allowDeferral = true;
       for (let attempt = 0; ; attempt++) {
         await checkPause();
         if (!owner.available()) owner = createSessionCollector();
         try {
-          const direct =
-            process.env.WEAVEOPS_NEXT_DIRECT === "1"
-              ? directSink(feed, cfg, owner)
-              : undefined;
           const state = await runMaterialSync(
             scope,
             cfg,
             owner,
             last,
             Date.now,
-            direct,
           );
           if (abort.signal.aborted) return;
           await checkPause();
@@ -176,7 +199,6 @@ async function main() {
           await sleep(delay, undefined, { signal: abort.signal });
         }
       }
-      await feed.endRound();
       if (once) return;
     }
   } finally {
