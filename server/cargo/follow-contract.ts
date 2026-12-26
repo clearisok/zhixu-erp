@@ -31,6 +31,7 @@ export type FollowGroup = {
   gaps: { unit: string; gap: number }[];
 };
 export type FollowPage = {
+  history?: boolean;
   capturedAt: string;
   day: string;
   stale: boolean;

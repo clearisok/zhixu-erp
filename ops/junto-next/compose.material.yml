@@ -10,6 +10,7 @@ services:
     command: ["--junto-next"]
     environment:
       NODE_ENV: production
+      WEAVEOPS_DISABLE_MATERIAL_CHANGES: ${WEAVEOPS_DISABLE_MATERIAL_CHANGES:-0}
       WEAVEOPS_REVISION: ${NEXT_MATERIAL_REVISION:-${WEAVEOPS_REVISION:?required}}
       WEAVEOPS_NEXT_DIRECT: ${WEAVEOPS_NEXT_DIRECT:-0}
       WEAVEOPS_NEXT_MATERIAL_SYNC: "1"
@@ -43,6 +44,7 @@ services:
       - ${NEXT_MATERIAL_AUTH:?required}/password:/private/password:ro
   app:
     environment:
+      WEAVEOPS_DISABLE_MATERIAL_CHANGES: ${WEAVEOPS_DISABLE_MATERIAL_CHANGES:-0}
       WEAVEOPS_NEXT_DIRECT: ${WEAVEOPS_NEXT_DIRECT:-0}
       WEAVEOPS_NEXT_MATERIAL_SYNC: "1"
     volumes:

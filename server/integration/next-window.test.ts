@@ -260,6 +260,44 @@ test("one bad detail leaves peers live; freight-only retry reloads no details an
     (await restarted.directory.load())?.value.requestId,
   );
   assert.deepEqual(await readFile(join(root, "current.json")), old);
+  const first = (await restarted.freight.load())!;
+  assert.equal(first.link?.round.sequence, 2);
+  assert.equal(first.link?.round.interrupted, true); // lost the initial owner
+  assert.equal(first.link?.directory, (await restarted.directory.load())?.key);
+  assert.equal(restarted.roundActive(), false);
+  const tick = () =>
+    runNextTick(
+      next,
+      state,
+      restarted,
+      scope,
+      cfg,
+      wrapped,
+      async () => {},
+      time,
+    );
+  next.directory.due = scheduled;
+  await tick();
+  assert.equal((await restarted.freight.load())?.key, first.key);
+  assert.equal(restarted.roundActive(), false);
+  next.freight.due = scheduled;
+  fail = true;
+  await tick();
+  assert.equal(restarted.roundActive(), true);
+  assert.equal((await restarted.freight.load())?.key, first.key);
+  next.freight.due = scheduled;
+  fail = false;
+  await tick();
+  const recovered = (await restarted.freight.load())!;
+  assert.equal(recovered.link?.round.previous, first.key);
+  assert.equal(recovered.link?.round.sequence, 3);
+  assert.equal(recovered.link?.round.interrupted, false);
+  assert.equal(
+    recovered.link?.directory,
+    (await restarted.directory.load())?.key,
+  );
+  assert.equal(restarted.roundActive(), false);
+  assert.equal(details, 24);
   const saved = await readFile(join(root, "next-schedule.json"), "utf8");
   await assert.rejects(
     materialFeed(root, "another", scope).loadSchedule(),

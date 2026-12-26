@@ -1,3 +1,4 @@
+import { recordDecision } from "./change-store.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pool, PoolClient } from "pg";
 import { readCurrentActor } from "../auth/current-actor.js";
@@ -251,6 +252,8 @@ export async function routeDemand(
             version: r.version,
             value,
           });
+          if (edition.changes)
+            await recordDecision(c, edition.changes.binding, order.tracks[0].sourceId, entry.material, r, value);
         }
         result = { ok: true };
       } else {

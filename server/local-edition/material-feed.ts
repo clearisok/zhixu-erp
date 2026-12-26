@@ -98,55 +98,172 @@ export function materialFeed(
   }
   // Directory and freight can advance independently from slower unit lookups.
   // Each channel is immutable until the rename of a verified, install-bound pointer.
-  function channel<T>(name: "directory" | "declared-freight") {
+  // A round starts once, outside the worker's retry loop. Only a published
+  // freight pointer completes it. An orphaned body or manifest is invisible.
+  type Round = {
+    binding: string;
+    id: string;
+    sequence: number;
+    start: number;
+    previous: string | null;
+    interrupted: boolean;
+    failed?: boolean;
+  };
+  type Link = {
+    round: Round;
+    directory: string;
+    checked: number;
+    request: string;
+    scope: string;
+  };
+  type Meta = { binding: string; file: string; digest: string; link?: Link };
+  let round: Round | undefined;
+  let completed = false;
+  let checkedDirectory:
+    | { key: string; checked: number; request: string }
+    | undefined;
+  const journal = join(root, "next-material-round.json");
+  function history(key: string) {
+    if (!/^[0-9a-f]{64}$/.test(key)) throw Error("invalid_publication_key");
+    return join(root, "next-publication-" + key + ".json");
+  }
+  async function atomic(path: string, bytes: Buffer) {
+    const pending = join(root, randomUUID() + ".pending");
+    await durable(pending, bytes, 0o640);
+    await rename(pending, path);
+    await syncDir(root);
+  }
+  async function saveRound(r: Round) {
+    const bytes = Buffer.from(JSON.stringify({ round: r, hash: hash(r) }));
+    await durable(history(hash(r)), bytes, 0o640);
+    await atomic(journal, bytes);
+    round = r;
+  }
+  async function readRound(): Promise<Round> {
+    const x = JSON.parse((await read(journal, true)).toString());
+    if (
+      x.round.binding !== binding ||
+      hash(x.round) !== x.hash ||
+      !Number.isSafeInteger(x.round.sequence)
+    )
+      throw Error("invalid_round");
+    return x.round;
+  }
+  function channel<T extends { requestId: string }>(
+    name: "directory" | "declared-freight",
+  ) {
     const path = join(root, "next-" + name + ".json");
+    async function manifest(
+      key?: string,
+    ): Promise<{ meta: Meta; hash: string }> {
+      const x = JSON.parse(
+        (await read(key ? history(key) : path, true)).toString(),
+      );
+      if (
+        !x.meta ||
+        x.meta.binding !== binding ||
+        hash(x.meta) !== x.hash ||
+        (key && key !== x.hash) ||
+        !new RegExp("^next-" + name + "-[a-f0-9-]{36}[.]gz$").test(x.meta.file)
+      )
+        throw Error("direct_manifest");
+      return x;
+    }
+    async function load(previous?: string, key?: string) {
+      const x = await manifest(key);
+      if (previous === x.hash) return;
+      const bytes = await read(join(root, x.meta.file), true).catch((e) => {
+        if (e.code === "ENOENT") throw Error("direct_history_missing");
+        throw e;
+      });
+      if (digest(bytes) !== x.meta.digest) throw Error("direct_hash");
+      const value = JSON.parse(
+        (await decompress(bytes, { maxOutputLength: budget })).toString(),
+      ) as T;
+      return { key: x.hash, value, link: x.meta.link };
+    }
     return {
+      manifest,
+      load,
+      async at(key: string) {
+        return (await load(undefined, key))!;
+      },
       async write(value: T) {
         const data = Buffer.from(JSON.stringify(value));
         if (data.length > budget) throw Error("direct_size");
         const body = await compress(data);
         const file = "next-" + name + "-" + randomUUID() + ".gz";
-        const meta = { binding, file, digest: digest(body) };
+        const meta: Meta = { binding, file, digest: digest(body) };
+        if (round && name === "declared-freight") {
+          if (!checkedDirectory || checkedDirectory.request !== value.requestId)
+            throw Error("unpaired_directory");
+          const f = value as unknown as import("./direct-sync.js").Freight;
+          meta.link = {
+            round,
+            directory: checkedDirectory.key,
+            checked: checkedDirectory.checked,
+            request: f.requestId,
+            scope: publicationScope(f),
+          };
+        }
         await durable(join(root, file), body, 0o640);
         await syncDir(root);
-        const pending = join(root, randomUUID() + ".pending");
-        await durable(
-          pending,
-          Buffer.from(JSON.stringify({ meta, hash: hash(meta) })),
-          0o640,
-        );
-        await rename(pending, path);
-        await syncDir(root);
-      },
-      async load(previous?: string) {
-        const x = JSON.parse((await read(path, true)).toString("utf8"));
-        if (
-          !x.meta ||
-          x.meta.binding !== binding ||
-          hash(x.meta) !== x.hash ||
-          !new RegExp("^next-" + name + "-[a-f0-9-]{36}[.]gz$").test(
-            x.meta.file,
-          )
-        )
-          throw Error("direct_manifest");
-        if (previous === x.hash) return;
-        const bytes = await read(join(root, x.meta.file), true).catch((e) => {
-          if (e.code === "ENOENT") throw Error("direct_history_missing");
-          throw e;
-        });
-        if (digest(bytes) !== x.meta.digest) throw Error("direct_hash");
-        return {
-          key: String(x.hash),
-          value: JSON.parse(
-            (await decompress(bytes, { maxOutputLength: budget })).toString(
-              "utf8",
-            ),
-          ) as T,
-        };
+        const key = hash(meta),
+          bytes = Buffer.from(JSON.stringify({ meta, hash: key }));
+        if (round) {
+          await durable(history(key), bytes, 0o640);
+          await syncDir(root);
+          if ((await load(undefined, key))?.value.requestId !== value.requestId)
+            throw Error("unverified_publish");
+        }
+        await atomic(path, bytes);
+        if (round && name === "declared-freight") completed = true;
+        if (name === "directory")
+          checkedDirectory = {
+            key,
+            checked: Date.now(),
+            request: value.requestId,
+          };
       },
     };
   }
+  const freight =
+    channel<import("./direct-sync.js").Freight>("declared-freight");
   return {
+    binding,
+    roundActive: () => !!round,
+    publishedInRound: () => !!round && completed,
+    async beginRound() {
+      completed = false;
+      const last = await freight.manifest().catch(() => undefined);
+      const prior = await readRound().catch(() => undefined);
+      const published = last?.meta.link?.round;
+      checkedDirectory = undefined;
+      await saveRound({
+        binding,
+        id: randomUUID(),
+        start: Date.now(),
+        sequence: 1 + Math.max(published?.sequence ?? 0, prior?.sequence ?? 0),
+        previous: published ? last!.hash : null,
+        interrupted:
+          !published || !prior || prior.id !== published.id || !!prior.failed,
+      });
+    },
+    async endRound() {
+      if (!round) return;
+      const tip = await freight.manifest().catch(() => undefined);
+      if (tip?.meta.link?.round.id !== round.id)
+        await saveRound({ ...round, failed: true });
+      round = undefined;
+    },
+    async interrupted() {
+      const r = await readRound();
+      const tip = await freight.manifest();
+      return (
+        tip.meta.link?.round.id !== r.id &&
+        (r.failed || Date.now() - r.start > 1800000)
+      );
+    },
     // Separate from the last-good manifest. A restart cannot skip the wait
     // or report an attempted capture as a successful one.
     async loadSchedule(): Promise<Schedule | undefined> {
@@ -202,7 +319,7 @@ export function materialFeed(
     },
     directory: channel<import("./direct-sync.js").Directory>("directory"),
     // Keep the v2 pointer intact for rollback. A v2 payload has no customs master.
-    freight: channel<import("./direct-sync.js").Freight>("declared-freight"),
+    freight,
     async index() {
       const { index, tracking } = await current();
       const paused = await lstat(join(root, "paused")).then(
@@ -273,4 +390,12 @@ export function materialFeed(
       await syncDir(root);
     },
   };
+}
+
+export function publicationScope(f: import("./direct-sync.js").Freight) {
+  return hash([
+    f.contracts.map(([source, contract]) => [source, contract]).sort(),
+    f.materials.report,
+    Object.keys(f.ledgers ?? {}).sort(),
+  ]);
 }

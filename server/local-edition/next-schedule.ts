@@ -151,9 +151,18 @@ export async function runNextTick(
       await feed.defer(plan.directory.due, e.code);
     console.warn(JSON.stringify(evidence(stage, e, attempt, plan[stage].due)));
     await save();
+    if (delay === null && stage !== "material") await feed.endRound();
   };
   try {
     await check();
+    // One publication chain entry per freight round, including bounded
+    // retries. A detail-only wake must not create a gap in the change log.
+    if (
+      freight &&
+      !feed.roundActive() &&
+      process.env.WEAVEOPS_DISABLE_MATERIAL_CHANGES !== "1"
+    )
+      await feed.beginRound();
     const state = await runMaterialSync(
       scope,
       cfg,
@@ -218,6 +227,7 @@ export async function runNextTick(
             : null,
         );
       } else {
+        await feed.endRound();
         plan.freight = slot(clock() + period);
         plan.directory = slot(plan.freight.due);
         if (material && !remainder) plan.material = slot(plan.freight.due);

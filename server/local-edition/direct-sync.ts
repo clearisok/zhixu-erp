@@ -116,6 +116,8 @@ export async function prepareFreight(
     }),
   );
   return async () => {
+    // A retry must not replace a successful publication in the same round.
+    if (feed.publishedInRound()) return;
     const read = async (
       name: "materials" | "invoices" | "declarations",
       report: string,
