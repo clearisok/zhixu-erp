@@ -10,7 +10,7 @@ import { appendOperationLog } from '../operation-logs/repository.js';
 import { adaptAinuokeOrderDiscoverySnapshots } from '../../features/ainuoke-api/source/ainuoke-order-discovery-adapter.js';
 import { sourceActor } from './service.js';
 import { requireAdditionProfile, type AdditionDiscoveryBundle } from './additions.js';
-import { SourceError, inspect, pagesValid, discoveryContentHash, hash } from './contract.js';
+import { SourceError, inspect, pagesValid, discoveryContentHash, hash, sourceIdText } from './contract.js';
 import { saveCatalogEvidence } from './catalog-evidence.js';
 import {mapDirectorySalesOrderCandidate} from '../../features/ainuoke-sync/service/sales-order-final-bootstrap-preview.js';
 import {createAinuokeSalesOrderInTransaction} from '../sales-orders/service.js';
@@ -73,7 +73,7 @@ export async function previewCatalog(input:unknown,now=Date.now(),policy?:{relia
   }
   throw new CatalogConsistencyError(change.additionsOnly?'catalog_additions_observed':onlyCatalogBusinessChanged(b)?'catalog_business_content_changed':change.nonIdentityOnly?'catalog_non_identity_content_changed':'catalog_identity_or_scope_changed',change.diagnostic,change.differences);
  }
- const raw=new Map(b.discoveryAfter.flatMap(p=>p.rows).map(r=>[String(r.values.id).trim(),r.values]));
+ const raw=new Map(b.discoveryAfter.flatMap(p=>p.rows).map(r=>[sourceIdText(r.values.id),r.values]));
  const rows=after.rows.map(r=>{const v=raw.get(r.sourceId)!;return {...r,contractDate:date(r.contractDate),deliveryDate:date(r.deliveryDate),
   customerName:text(v.CustomerName),brandName:text(v.Brand),quantity:quantity(v.Num)};});
  return {rows,bundle:b,contentHash:discoveryContentHash(b.discoveryAfter),capturedAt:after.fetchedAt};
@@ -119,9 +119,12 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
   const captureId=await saveCatalogEvidence(c,options.sourceKey,options.accountFingerprint,checked.bundle);
   await c.query("INSERT INTO ainuoke_catalog_runs(id,source_key,account_fingerprint,request_id,actor_user_id,captured_at,discovery,content_hash,capture_evidence_id) VALUES($1,$2,$3,$4,$5,$6,'[]'::jsonb,$7,$8)",
    [id,options.sourceKey,options.accountFingerprint,options.requestId,actor.internalUserId,checked.capturedAt,checked.contentHash,captureId]);
-  const lifecycle=options.confirmLifecycle&&!historical?await reconcileCatalogLifecycle(c,options.sourceKey,options.accountFingerprint,id,checked):{deleted:0,restored:0};
-  // The complete validated directory determines absence. Do not hide and then
-  // rewrite every still-present row within the same transaction.
+  const lifecycle=options.confirmLifecycle&&!historical
+   ?await reconcileCatalogLifecycle(c,options.sourceKey,options.accountFingerprint,id,checked,
+      options.next===nextIntake?'restore-only':'reconcile')
+   :{deleted:0,restored:0};
+  // Visibility follows the latest verified directory. Missing Next contracts
+  // keep their last observation and binding until the same identity returns.
   await c.query('UPDATE ainuoke_catalog_entries SET visible=false WHERE source_key=$1 AND visible AND source_id<>ALL($2::text[])',[options.sourceKey,checked.rows.map(row=>row.sourceId)]);
   for(const r of checked.rows)await c.query(`INSERT INTO ainuoke_catalog_entries(source_key,source_id,sales_contract_no,inside_order_no,style_no,customer_name,brand_name,quantity,contract_date,delivery_date,lifecycle_status_raw,observed_run_id)
    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(source_key,source_id) DO UPDATE SET

@@ -1,3 +1,7 @@
+2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [Junto Next 同步 v5 发布授权](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8084075488) · [PR #248](https://github.com/clearisok/zhixu-erp/pull/248)
+
+仅供 Junto Next 组合发布。以线上 bef995c6 的管理员成本核算和出运明细为基底，精确带入 b4c18101 对 88c4dec6 的 23 个非文档文件。保留数据库、成本读取和个人账号原版本。核验配对备份和隔离演练后先更新应用，后更新物料采集服务及探针。实际状态及回退边界见 [#236](https://github.com/clearisok/zhixu-erp/issues/236)。此组合分支不合入主线。
+
 2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [Junto Next 出运与成本核算](tasks/active/issue242-shipment-items.md#junto-next-组合发布) · [#244](https://github.com/clearisok/zhixu-erp/pull/244) · [#217](https://github.com/clearisok/zhixu-erp/issues/217)
 
 仅供 Junto Next 发布。保留系统管理员成本核算版本 94d6b292，叠加出运 f5201d93。只切换应用，原有采集、个人和成本读取进程独立。不要将此组合分支合入主线。实际发布、备份与验收以 PR 和需求记录为准。

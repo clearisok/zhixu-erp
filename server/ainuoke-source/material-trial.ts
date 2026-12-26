@@ -6,7 +6,8 @@ import type { AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ain
 import { trackingEvidence, type TrackingEvidence } from "./material-units.js";
 import { linkDemands } from "./material-demands.js";
 import { selectMaterials } from "./material-selection.js";
-import { hash, SourceError } from "./contract.js";
+import { normalizeAinuokeSalesContractNo } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.js";
+import { hash, SourceError, sourceIdText } from "./contract.js";
 import {
   accountFingerprint,
   parseCollectorConfig,
@@ -136,6 +137,7 @@ export function projectTrialMaterials(
   t: TrialContract,
   order: { styleNo: string; insideOrderNo: string },
   pages: AinuokeReportSnapshot[],
+  next = false,
 ) {
   const main = pages.filter((p) => p.reportId === "6087051");
   if (
@@ -149,16 +151,32 @@ export function projectTrialMaterials(
     return reject("trial_material_scope");
   const rows = main.flatMap((p) => p.rows.map((r) => r.values));
   if (!rows.length) return reject("trial_empty_report");
+  // Check every non-empty reference before allowing a bad line to be isolated.
+  // Missing detail IDs must never hide another row belonging to a different order.
+  const number = (r: Record<string, unknown>) =>
+    next ? normalizeAinuokeSalesContractNo(r.ExpContractNo) : r.ExpContractNo;
+  const id = (r: Record<string, unknown>) =>
+    next ? sourceIdText(r.ExpContractID) : String(r.ExpContractID);
+  if (
+    rows.some(
+      (r) =>
+        (number(r) && number(r) !== t.contract) ||
+        (id(r) && id(r) !== t.sourceId),
+    )
+  )
+    return reject("trial_material_identity");
   if (
     rows.some(
       (r) =>
         !["面料", "辅料"].includes(String(r.lx)) ||
-        r.ExpContractNo !== t.contract ||
-        String(r.ExpContractID) !== t.sourceId ||
+        !number(r) ||
+        !id(r) ||
         !/^[1-9]\d*$/.test(String(r.ExpContractDetailID)),
     )
   )
-    return reject("trial_material_identity");
+    return reject(
+      next ? "trial_material_incomplete" : "trial_material_identity",
+    );
   reconcileShipments(rows);
   const view = projectMaterialProgress(
     { ...order, salesContractNo: t.contract },
@@ -252,6 +270,7 @@ export type NextRun = {
   material: boolean;
   check: () => Promise<void>;
   onProblem: (code: string, index: number) => void;
+  onResult?: (result: TrialResult) => void;
 };
 
 // The validation/replay entry point remains fixed to the original cohort.
@@ -346,14 +365,15 @@ async function runCycle(
     attemptedAt = new Date(now).toISOString();
   const priorKnown =
     previous && "known" in previous ? previous.known : trial.contracts;
+  const entryId = (v: unknown) => (next ? sourceIdText(v) : String(v));
   const selected = live
-    ? selectMaterials(entries, trial.owner, priorKnown, !previous)
+    ? selectMaterials(entries, trial.owner, priorKnown, !previous, !!next)
     : { active: trial.contracts, review: 0 };
   const { active, review } = selected;
   if (
     live &&
     !trial.contracts.some((t) =>
-      entries.some((r) => String(r.id) === t.sourceId),
+      entries.some((r) => entryId(r.id) === t.sourceId),
     )
   )
     return reject("trial_directory_changed");
@@ -365,6 +385,7 @@ async function runCycle(
       trial.owner,
       priorKnown,
       !previous,
+      !!next,
     );
     const sorted = (rows: TrialContract[]) =>
       [...rows].sort((a, b) => a.sourceId.localeCompare(b.sourceId));
@@ -376,7 +397,7 @@ async function runCycle(
   const known = new Map(priorKnown.map((t) => [t.sourceId, t]));
   for (const t of active) known.set(t.sourceId, t);
   const due = active.filter((t) => {
-    const entry = entries.find((v) => String(v.id) === t.sourceId);
+    const entry = entries.find((v) => entryId(v.id) === t.sourceId);
     if (!entry || (!live && !matchesTrialEntry(t, trial.owner, entry)))
       return reject("trial_directory_changed");
     const prior = results.get(t.sourceId);
@@ -413,7 +434,9 @@ async function runCycle(
     const prior = results.get(t.sourceId)?.lastGood;
     const keep = (problem: string) => {
       next?.onProblem(problem, index + 1);
-      results.set(t.sourceId, { attemptedAt, lastGood: prior, problem });
+      const failed = { attemptedAt, lastGood: prior, problem };
+      results.set(t.sourceId, failed);
+      next?.onResult?.(failed);
     };
     let detail;
     try {
@@ -437,11 +460,11 @@ async function runCycle(
     const directory = batch.directory.bundle;
     for (const pages of [directory.discoveryBefore, directory.discoveryAfter]) {
       const rows = pages.flatMap((p) => p.rows.map((r) => r.values));
-      const entry = rows.find((r) => String(r.id) === t.sourceId);
+      const entry = rows.find((r) => entryId(r.id) === t.sourceId);
       if (
         !entry ||
         (live
-          ? !selectMaterials(rows, trial.owner, [t], false).active.some(
+          ? !selectMaterials(rows, trial.owner, [t], false, !!next).active.some(
               (c) => c.sourceId === t.sourceId && c.due === t.due,
             )
           : !matchesTrialEntry(t, trial.owner, entry))
@@ -450,7 +473,11 @@ async function runCycle(
     }
     const result = batch.contracts[t.contract];
     if ("code" in result) {
-      keep(result.code);
+      keep(
+        next && result.code === "report_material_empty"
+          ? "trial_empty_report"
+          : result.code,
+      );
       continue;
     }
     const current = result.materials.rows[0];
@@ -462,6 +489,7 @@ async function runCycle(
           insideOrderNo: current.order.insideOrderNo ?? "",
         },
         current.pages,
+        !!next,
       );
       const updated = trialUpdate(
         results.get(t.sourceId),
@@ -486,6 +514,7 @@ async function runCycle(
       }
       if (updated.problem) next?.onProblem(updated.problem, index + 1);
       results.set(t.sourceId, updated);
+      next?.onResult?.(updated);
     } catch (e) {
       if (
         !(e instanceof SourceError) ||

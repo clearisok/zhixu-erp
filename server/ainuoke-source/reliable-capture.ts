@@ -1,9 +1,9 @@
-import {checkNextDirectory,sharedDirectory,type NextWindow} from './next-directory.js';
+import {checkNextDirectory,directoryScope,sharedDirectory,type NextWindow} from './next-directory.js';
 import type {AinuokeReportSnapshot} from '../../features/ainuoke-api/model/ainuoke-api.js';
 import type {CaptureFailure,CaptureFailureScope} from '../../features/ainuoke-api/model/ainuoke-capture-failure.js';
 import {AINUOKE_PAGINATION,AINUOKE_PAGE_SIZE,reportPageCount,reportPageRows} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
 import {parseCollectorConfig,accountFingerprint,type CollectorConfig} from './collector.js';
-import {SourceError,hash,canonical,inspect,pagesValid,validateBundle} from './contract.js';
+import {SourceError,hash,canonical,inspect,pagesValid,sourceIdText,validateBundle} from './contract.js';
 import {previewCatalog} from './catalog.js';
 import {previewAdditions,hasCompleteEmptyColorEvidence,type AdditionBundle} from './additions.js';
 import {captureFailure,sourceWideFailure} from './capture-failure.js';
@@ -71,24 +71,47 @@ function rejectSecret(value:unknown,secret:string):void{
  else if(value&&typeof value==='object')for(const[k,v]of Object.entries(value)){rejectSecret(k,secret);rejectSecret(v,secret);}
 }
 
+// Before isolating an incomplete Next contract, check both reads and any
+// refused response. A missing reference must not hide a foreign row later.
+function checkNextReferences(reads:ReliableRead[],contract:string,sourceId:string) {
+ let missing=false;
+ for(const read of reads){
+  if(read.reportId!=='6087051'&&read.reportId!=='6087105')continue;
+  const material=read.reportId==='6087051';
+  const check=(row:Record<string,unknown>)=>{
+   const bill=contractNo(row[material?'ExpContractNo':'BillNo']);
+   const id=material?sourceIdText(row.ExpContractID):'';
+   if((bill&&bill!==contract)||(id&&id!==sourceId))
+    refuse('REPORT.ROW_CONTRACT','foreign detail row',contract,'SOURCE','source_scope_mismatch');
+   if(!bill)missing=true;
+  };
+  for(const page of read.pages)for(const row of page.rows)check(row.values);
+  const rejected=read.rejectedResponse as {rows?:unknown}|undefined;
+  if(Array.isArray(rejected?.rows))for(const row of rejected.rows)check(row);
+ }
+ return missing;
+}
+
 // A directory mismatch precedes normal detail validation. The Next worker
 // also checks these proofs before it can classify that mismatch as transient.
-export function checkContractReports<T extends {insideOrderNo:string}>(value:ReliableEnvelope,contract:string,scopedRow:T|undefined,cfg:CollectorConfig,now:number){
+export function checkContractReports<T extends {insideOrderNo:string}>(value:ReliableEnvelope,contract:string,scopedRow:T|undefined,cfg:CollectorConfig,now:number,nextSourceId?:string){
    const reads=value.reads.filter(r=>r.contract===contract);
+   const missing=nextSourceId&&checkNextReferences(reads,contract,nextSourceId);
    for(const read of reads)checkRead(read,now);
    const scopedUnits=new Set<string>();
    for(const read of reads.filter(r=>r.reportId==='6087051'))for(const p of read.pages)for(const row of p.rows){
-    if(contractNo(row.values.ExpContractNo)!==contract)refuse('REPORT.ROW_CONTRACT','foreign material row',contract,'SOURCE','source_scope_mismatch');
+    if(!nextSourceId&&contractNo(row.values.ExpContractNo)!==contract)refuse('REPORT.ROW_CONTRACT','foreign material row',contract,'SOURCE','source_scope_mismatch');
     const inside=text(row.values.insideorderno),prefix=row.values.lx==='面料'?'fabric':row.values.lx==='辅料'?'trim':null;
     if(inside&&prefix){if(row.values.cgmxid)scopedUnits.add(canonical([prefix==='fabric'?'6086405':'6086408',{insideOrderNo:inside}]));if(row.values.rkmxid)scopedUnits.add(canonical([prefix==='fabric'?'6086875':'6086354',{insideOrderNo:inside}]));}
    }
    for(const read of reads){
     const expected=read.reportId==='6087105'||read.reportId==='6087051'?{salesContractNo:contract}:read.reportId==='6087050'&&scopedRow?{insideOrderNo:scopedRow.insideOrderNo}:null;
     if(expected?hash(read.queryContext)!==hash(expected):!scopedUnits.has(canonical([read.reportId,read.queryContext])))refuse('REPORT.QUERY_SCOPE',read.queryContext,'bound report query','SOURCE','selected_source_query_refused');
-    if(read.reportId==='6087105'&&read.pages.some(p=>p.rows.some(r=>contractNo(r.values.BillNo)!==contract)))refuse('REPORT.ROW_CONTRACT','foreign colour row',contract,'SOURCE','source_scope_mismatch');
+    if(!nextSourceId&&read.reportId==='6087105'&&read.pages.some(p=>p.rows.some(r=>contractNo(r.values.BillNo)!==contract)))refuse('REPORT.ROW_CONTRACT','foreign colour row',contract,'SOURCE','source_scope_mismatch');
    }
    const recorded=value.contractFailures[contract];
    if(recorded){const f=validateCaptureFailure(recorded,'CONTRACT');throw new SourceError(f.code,f);}
+   if(missing)refuse('REPORT.CONTRACT_REFERENCE','missing contract reference',contract,'CONTRACT','report_contract_missing');
    const groups=new Map<string,ReliableRead[]>();
    for(const r of reads){const key=canonical([r.reportId,r.queryContext]);groups.set(key,[...(groups.get(key)??[]),r]);}
    if(!groups.size)refuse('CONTRACT.REPORT_SET','empty','required colour/material reports','CONTRACT','source_contract_incomplete');
@@ -143,6 +166,9 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
   ||m.httpAttempts!==m.logins+m.reportRequests||!Number.isSafeInteger(m.sourceRows)||m.sourceRows<0||m.sourceRows>AINUOKE_PAGINATION.sourceRowLimit
   ||!Array.isArray(value.reads)||value.reads.length>80||value.reads.reduce((n,r)=>n+r.requestCount,0)!==m.reportRequests||value.reads.reduce((n,r)=>n+r.rowsReceived,0)!==m.sourceRows)
   refuse('CAPTURE.AGGREGATE_BUDGET','inconsistent or exceeded metrics','bounded measured requests and received rows');
+ if(wide&&([value,value.pagination,...value.reads].some(v=>Object.keys(directoryScope(v)).length)||
+   value.reads.some((r,i)=>i>1||r.phase!==(i?'verification':'primary')||r.reportId!=='6086103'||r.contract!==null||hash(r.queryContext)!==hash({}))))
+  refuse('DIRECTORY.NEXT_SCOPE','unexpected scope','ordered unfiltered directory reads','SOURCE','source_scope_mismatch');
  for(const read of value.reads){
   if(read.contract!==null&&!selected.includes(read.contract))refuse('REPORT.CONTRACT_SCOPE',read.contract,selected,'SOURCE','source_scope_mismatch');
   if(read.contract===null)checkRead(read,now,wide);
@@ -176,7 +202,7 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
  for(const contract of selected){
   try{
    const scopedRow=directory.rows.find(r=>r.salesContractNo===contract);
-   const {primary,colours,row}=checkContractReports(value,contract,scopedRow,cfg,now);
+   const {primary,colours,row}=checkContractReports(value,contract,scopedRow,cfg,now,window?.directory?scopedRow?.sourceId:undefined);
    const colourPages=colours[0].pages as unknown as AdditionBundle['colors'][string];
    const addition:AdditionBundle={...directory.bundle,schemaVersion:'ainuoke-order-addition.v1',colors:{[contract]:colourPages}};
    addition.schemaVersion='ainuoke-order-addition.v1';
