@@ -1,5 +1,9 @@
 # 织序 Next · 当前状态
 
+2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [Next #236 v5](tasks/active/issue236-next-material-recovery.md#v5-业务变化与故障隔离) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
+
+[PR #247](https://github.com/clearisok/zhixu-erp/pull/247) 已合入。Junto Next 的采集服务为 d26efb00，应用为 80d67b89。v5 是独立工程候选。正常业务变化使用新目录重采，暂缺合同保留绑定等待复核。整批物料失败将告警。旧应用可能把合同暂缺认定为来源删除，须先升级目录消费端再更新采集服务和探针。v5 尚未合并、部署或进行现场业务验收。
+
 2026-12-26 · main **37676f8aea3113ed00d80f14de373060ca319d9c** · [Next #236 v4](tasks/active/issue236-next-material-recovery.md#v4-目录复用与分开恢复) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
 
 12 月 25 日 13:44 目录唯一性异常使原采集暂停。15:11 核验旧绑定和新增合同后恢复。26 日 08:49 的货运已被应用采用，08:54 物料全部更新。v4 候选仅调整 Next 采集服务。目录在同一会话内双读复用，逐单物料、货运可分别发布和重试。身份、安全与人工暂停保护保留。上线版本、隔离演练及实测见 [#236](https://github.com/clearisok/zhixu-erp/issues/236)。

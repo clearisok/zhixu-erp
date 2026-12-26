@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "37676f8aea3113ed00d80f14de373060ca319d9c",
+  "baselineSha": "090dcc294763939730a026ea44bfb4a47fb133ec",
   "verifiedAt": "2026-12-26",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7055,6 +7055,15 @@
       "sha256": "a8ca6a7c85805b1b1b59af61089416d9c450abf5a4a413a2e0319ea584ee9435",
       "mergeOf": ["next-material-changes-main-sync-20261225", "next-sync-resilience-20261226"],
       "changeReason": "Preserve D230-B publication history and D236-B scoped retries from the two parents of the integration with #246."
+    },
+    {
+      "id": "next-business-sync-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "13ec839734e83deb76f1b917483e464912b83091",
+      "sha256": "c75f1f5de1ba90879277a431384bebc95da1850741db05f24b193522b56f9283",
+      "supersedes": "next-sync-resilience-main-20261226",
+      "changeReason": "Record D236-C for Next recovery after business changes, retained missing bindings and per-channel health."
     }
   ],
   "pages": [
