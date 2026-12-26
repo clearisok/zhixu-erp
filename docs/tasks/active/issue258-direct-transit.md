@@ -59,3 +59,7 @@ WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=1 server/i
 ```
 
 类型、lint、常规构建和 Junto Next 本地构建通过。发布检查覆盖 6 个界面文件。常规测试 1,113 项、基线自测 192 项、原 23 个文件联合回归 92 项均通过，无跳过。Chrome 复核手工书签、单合同导航、出运列表、归并、到厂和导出。构建与集成使用本地合成数据，未部署本次改动。最终提交、远端送达及 GitHub 检查见 [PR #259](https://github.com/clearisok/zhixu-erp/pull/259)。
+
+## 发布授权与 #245 同步 · 2026-12-27
+
+00:27 上海时间记录，[Codex 转录本次用户决定](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8097795315)「批准合并 PR #259，先备份数据库，再部署到 Junto Next，我在 Windows 上验收一下。」从已送达且干净的 `43feb4bc61eedd73114be780ecab63e5987dd8f6` 同步 [#245 运行版本](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8096603067) 对应主线 `9942623333d325ee13c46839c9cc4c9171ea351c`。只在五个文档及清单文件解决冲突，保留双方证据。按零上下文比对，十个代码及测试文件的新增和删除行与原评审完全一致。复测、CI、备份、上线与验收分别回链 [#258](https://github.com/clearisok/zhixu-erp/issues/258)。

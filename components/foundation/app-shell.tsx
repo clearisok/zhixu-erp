@@ -16,7 +16,8 @@ import { GlobalSearchPalette } from "@/features/global-search";
 import { useServerSession } from "@/features/server-auth";
 import { browserIdentityMode } from "@/features/server-auth/identity-mode";
 import { loadSidebarPreference, saveSidebarPreference } from "./sidebar-preference";
-import { LayoutDashboard, Workflow, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, Settings2, SlidersHorizontal, BookOpen } from "lucide-react";
+import { costingPermissions } from "@/features/cost-tool/access";
+import { LayoutDashboard, Workflow, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, ReceiptText, Settings2, SlidersHorizontal, BookOpen } from "lucide-react";
 import { nextDeskEnabled, isEnabledServerRoute, quoteAuthority } from "@/features/quote-center/authority/quote-authority";
 import { useProtectedRouter, useServerNavigationControls } from "./server-navigation-protection";
 import { preloadServerNavigationModule } from "./server-navigation-modules";
@@ -227,6 +228,8 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
     { label: "生产排单", symbol: next ? <CalendarRange/> : "▦", href: "/production-scheduling", active: pathname.startsWith("/production-scheduling"),
       visible: !freshServer || (isEnabledServerRoute("/production-scheduling") && canSchedule) },
     { label: "出运批次", symbol: <Truck/>, href: desk?.transit ?? "/transit", active: pathname === "/transit", visible: showLedgers },
+    { label: "成本核算", symbol: <ReceiptText/>, href: "/costing", active: pathname === "/costing",
+      visible: next && !localSingleUser && costingPermissions.every(key => serverSession.hasPermission(key)) },
     { label: "关账中心", symbol: next ? <Landmark/> : "结", href: "/closing-center", active: pathname.startsWith("/closing-center"),
       visible: !freshServer || (isEnabledServerRoute("/closing-center") && canSchedule && serverSession.hasPermission("closing.view")) },
     { label: "款式档案", symbol: <Shirt/>, href: "/styles", active: pathname === "/styles", visible: next && canViewQuotes },

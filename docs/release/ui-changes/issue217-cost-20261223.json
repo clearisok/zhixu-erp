@@ -1,0 +1,44 @@
+{
+  "baselineSha": "2fc11be02cf05ac1d5dc6ba1734baba15274d270",
+  "level": "V2",
+  "pages": [
+    "material",
+    "navigation"
+  ],
+  "paths": [
+    "app/costing/page.tsx",
+    "components/foundation/app-shell.tsx",
+    "features/cost-tool/access.ts",
+    "features/cost-tool/cost.css",
+    "features/cost-tool/desk.css",
+    "features/cost-tool/desk.tsx",
+    "features/cost-tool/details.tsx",
+    "features/cost-tool/dual.tsx",
+    "features/cost-tool/entry.tsx",
+    "features/cost-tool/index.html",
+    "features/cost-tool/main.tsx",
+    "features/cost-tool/style-search.css",
+    "features/cost-tool/style-search.tsx",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/use-ledger-access.ts",
+    "features/permissions/components/server-role-page.tsx",
+    "features/permissions/model/permissions.ts",
+    "features/quote-center/authority/quote-authority.ts"
+  ],
+  "visibleDifference": "保留 Next 管理员专属入口和只读核算。出库明细缺单位时显示待核，金额按已核实的单据保留。V1.1 增加双款号联想和工厂定位，调整工厂名称、状态、数量、已知成本、单耗和均价、同组差异及待核分类。固定款号与综合成本，保留双口径和原历史。独立工具仅联想本机已有记录。新增的本机范围在 dual.tsx 面料采购列、details.tsx 自购面料、待核及单耗明细区分待采购、已结束未采购和采购关联异常，缺项提示综合成本暂计。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue217-cost-v1-20261223.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue217-cost-v1-20261223.md",
+    "tests/cost-model.test.mjs",
+    "tests/cost-dual.test.mjs",
+    "tests/cost-local.test.mjs",
+    "server/integration/cost-tool-ui.integration.test.mjs",
+    "server/integration/costing.integration.test.mjs",
+    "server/integration/costing-search-postgres.integration.test.ts",
+    "server/integration/costing-ui.integration.test.mjs",
+    "server/integration/cost-permission.integration.test.mjs"
+  ]
+}

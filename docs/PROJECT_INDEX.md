@@ -1,12 +1,28 @@
+2026-12-27 · main **9942623333d325ee13c46839c9cc4c9171ea351c** · [#259](https://github.com/clearisok/zhixu-erp/pull/259) · [#258 直采出运](tasks/active/issue258-direct-transit.md) · [合并与发布授权](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8097795315)
+
 2026-12-26 · main **2fc11be02cf05ac1d5dc6ba1734baba15274d270** · [#259](https://github.com/clearisok/zhixu-erp/pull/259) · [#258 直采出运和旧链接](tasks/active/issue258-direct-transit.md) · [#230 四档出运风险](tasks/active/issue230-c1-shipping-risk.md)
 
 2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [#258 直采出运和旧链接](tasks/active/issue258-direct-transit.md) · [Next 工作区](features/NEXT_DESK.md)
+
+2026-12-26 · main **2fc11be02cf05ac1d5dc6ba1734baba15274d270** · [#245 成本核算同步](CURRENT_STATE.md) · [#217](tasks/active/issue217-cost-v1-20261223.md) · [接力](AI_HANDOFF.md)
 
 2026-12-26 · main **edf4ed87c091f975806ab9f6e82da49eebbc62d1** · [#230 C1 v1.1 四档出运](tasks/active/issue230-c1-shipping-risk.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8090332554) · [载入 C1 v1](https://github.com/clearisok/zhixu-erp/pull/251)
 
 2026-12-26 · main **0369a311a7228b809b0d79e70a8960d59ba3c7f8** · [#204 报价、整单计价交期及多次汇率调整](tasks/active/issue204-fx-ledger.md) · [同版本多价、接口与恢复](features/QUOTE_FX_LEDGER.md)
 
+2026-12-26 · main **0369a311a7228b809b0d79e70a8960d59ba3c7f8** · [#217 自购面料本机验收](CURRENT_STATE.md) · [#261 与线上成本兼容核对](tasks/completed/2026-12-26-before-217-fabric/CURRENT_STATE.md) · [Next](features/NEXT_DESK.md) · [成本](features/COST_TOOL.md) · [接力](AI_HANDOFF.md)
+
 2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [Weaveops 已确认的 W18–W28 与本机演示](tasks/active/issue254-weaveops-ok.md) · [Next](features/NEXT_DESK.md) · [报价](features/QUOTE_CENTER.md) · [此前主线](tasks/completed/2026-12-26-before-254-weaveops-ok/CURRENT_STATE.md)
+
+2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [成本核算](features/COST_TOOL.md) · [特殊款号授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8090354579) · [#245](https://github.com/clearisok/zhixu-erp/pull/245) · [出运合并](tasks/active/issue252-shipment-merge.md) · [同步隔离](features/AINUOKE_SYNC_RELIABILITY.md)
+
+2026-12-26 · main **fb20208310f30bbaad8f5cc87bfbbb313a5b869c** · [成本核算 V1.1](features/COST_TOOL.md) · [Next 发布授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083880562) · [#245](https://github.com/clearisok/zhixu-erp/pull/245) · [同步 v5](tasks/active/issue236-next-material-recovery.md#v5-业务变化与故障隔离)
+
+2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [#217 成本核算 V1.1](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083476047) · [#244 出运物料核对](tasks/active/issue242-shipment-items.md)
+
+2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [Next 成本核算 #217](features/COST_TOOL.md) · [审批与记录](tasks/active/issue217-cost-v1-20261223.md)
+
+2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [#217 织序页面版](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056508654) · [本机工具](features/COST_TOOL.md)
 
 2026-12-26 · main **b0fc4f1acb71441e18db085bebdb557e63b32c05** · [#255 发票归并和排序](tasks/active/issue252-shipment-merge.md) · [#256 单合同隔离](tasks/active/issue236-next-material-recovery.md#v6-单合同格式隔离)
 

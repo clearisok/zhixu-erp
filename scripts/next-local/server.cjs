@@ -3,7 +3,10 @@ const { resolve, join } = require("node:path"),
   fs = require("node:fs"),
   crypto = require("node:crypto");
 const http = require("node:http");
-const dir = resolve("../Weaveops-Next-Local"),
+const trial = process.argv.includes("--cost-trial");
+const home = process.env.WEAVEOPS_COST_HOME;
+if (trial && !home) throw new Error("Missing private WEAVEOPS_COST_HOME");
+const dir = trial ? join(home, "next") : resolve("../Weaveops-Next-Local"),
   src = resolve("server");
 const m = (name) => require(join(src, name + ".ts"));
 const pg = require("pg"),
@@ -13,7 +16,9 @@ const pool = new pg.Pool({
   user: "postgres",
   database: "weaveops_next",
 });
-const base = "http://127.0.0.1:3196";
+const port = trial ? 3217 : 3196;
+const host = "127.0.0.1:" + port;
+const base = "http://" + host;
 const file = (k) =>
   join(dir, "attachments", crypto.createHash("sha256").update(k).digest("hex"));
 const storage = {
@@ -39,6 +44,25 @@ const storage = {
   },
 };
 (async () => {
+  // Cost acceptance uses a private, read-only extract of the synchronised
+  // directory. An empty trial DB must never trigger a remote search.
+  async function costDirectory() {
+    const path = join(dir, "cost-directory.json");
+    if (!fs.existsSync(path)) return [];
+    const stat = await fs.promises.lstat(path);
+    if (!stat.isFile() || stat.uid !== process.getuid() || stat.size > 4_000_000)
+      throw new Error("Invalid trial cost directory");
+    const rows = JSON.parse(await fs.promises.readFile(path, "utf8"));
+    if (!Array.isArray(rows)) throw new Error("Invalid trial cost rows");
+    return rows.map((row) => ({
+      style: String(row.style ?? row.GoodsDesc ?? ""),
+      factory: String(row.factory ?? row.InsideOrderNo ?? ""),
+      quantity: row.quantity ?? row.Num,
+    }));
+  }
+  const costing = trial
+    ? m("cost/routes").createCosting(home, undefined, true, costDirectory)
+    : undefined;
   const admin = new pg.Pool({
     host: join(dir, "socket"),
     user: "postgres",
@@ -68,10 +92,10 @@ const storage = {
       );
     await m("auth/bootstrap").bootstrapAdmin(pool, {
       username: "demo",
-      displayName: "本地演示",
+      displayName: trial ? "本机验收" : "本地演示",
       password: fs.readFileSync(join(dir, "access.txt"), "utf8").trim(),
     });
-    await require("./seed.cjs")({ pool, m, storage });
+    if (!trial) await require("./seed.cjs")({ pool, m, storage });
     await pool.query(
       "CREATE TABLE next_ready(created_at timestamptz default now())",
     );
@@ -80,14 +104,19 @@ const storage = {
   process.env.WEAVEOPS_FX_LEDGER ??= "1";
   const app = createApp({
     pool,
+    costing,
     localCargo: true,
     attachmentStorage: storage,
     allowedOrigins: [base],
-    security: { secureCookies: false, sessionTtlSeconds: 43200 },
+    security: {
+      secureCookies: false,
+      sessionTtlSeconds: 43200,
+      cookieScope: trial ? "trial217" : undefined,
+    },
     staticDirectory: resolve("dist/client"),
   });
   const server = http.createServer((req, res) => {
-    if (req.headers.host !== "127.0.0.1:3196") {
+    if (req.headers.host !== host) {
       res.writeHead(403);
       return res.end();
     }
@@ -96,12 +125,16 @@ const storage = {
         "Content-Type": "text/plain",
         "Cache-Control": "no-store",
       });
-      return res.end("weaveops-next-local");
+      return res.end(trial ? "weaveops-next-cost" : "weaveops-next-local");
     }
     app(req, res);
   });
-  server.listen(3196, "127.0.0.1", () =>
-    console.log("Weaveops 本地演示已就绪 " + base + "/workbench"),
+  server.listen(port, "127.0.0.1", () =>
+    console.log(
+      trial
+        ? "织序本机验收已就绪 " + base + "/costing"
+        : "Weaveops 本地演示已就绪 " + base + "/workbench",
+    ),
   );
   for (const s of ["SIGTERM", "SIGINT", "SIGHUP"])
     process.once(s, () => {
