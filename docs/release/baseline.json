@@ -7046,6 +7046,15 @@
       "sha256": "b4564c9a8b15fbbdc0d6e1befa800a1e7efc99407709a2034c0b1a7e57a38631",
       "supersedes": "next-material-fields-20261225",
       "changeReason": "Add D236-B for scoped Next directory reuse, isolated publication and bounded retries. Retain D236 and D239-P."
+    },
+    {
+      "id": "next-sync-resilience-main-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3df3acef446cc99c3d6b6309f3f00469685da232",
+      "sha256": "a8ca6a7c85805b1b1b59af61089416d9c450abf5a4a413a2e0319ea584ee9435",
+      "mergeOf": ["next-material-changes-main-sync-20261225", "next-sync-resilience-20261226"],
+      "changeReason": "Preserve D230-B publication history and D236-B scoped retries from the two parents of the integration with #246."
     }
   ],
   "pages": [
