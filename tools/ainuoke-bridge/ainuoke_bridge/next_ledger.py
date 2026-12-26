@@ -43,8 +43,10 @@ class Conditions:
         self.fixed, self.view, self.identifiers = fixed, view, identifiers
 
     def request(self, **request):
-        body = request["body"]
-        sql = body["sqlCdtn"]
+        # SDK retries reuse the body. Expand the original single condition
+        # on private copies so a retry keeps the exact same group and page.
+        body = request["body"] = dict(request["body"])
+        sql = body["sqlCdtn"] = dict(body["sqlCdtn"])
         if self.view:
             sql["viewId"] = self.view
             body["currentPage"] = sql["currentPage"]

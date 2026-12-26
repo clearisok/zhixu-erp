@@ -25,14 +25,25 @@ class FixedReport:
     def request(self, **request):
         if request["method"] != "POST" or request["body"]["reportId"] != self.report:
             raise ValueError("logistics_report")
-        response = self.budget.request(**request)
+        try:
+            response = self.budget.request(**request)
+        except NetworkAinuokeError as exc:
+            # Do not let the SDK repeat a denied or untrusted request.
+            reason = transport_problem(exc)
+            if reason in ('source_tls_untrusted', 'auth_expired'):
+                raise Refused(reason) from None
+            raise
+        nested = response.get("reObj")
+        if str(response.get("code")) == "403" or (isinstance(nested, dict) and str(nested.get("code")) == "403"):
+            raise Refused("auth_expired")
         if str(response.get("reportId")) != str(self.report) and not self.budget.explicit_session_expired:
             raise ValueError("logistics_report")
         return response
 
 
 def transport_problem(error):
-    if isinstance(error, Refused) and error.code in ('selected_source_secret_reflection', 'selected_source_timeout'):
+    if isinstance(error, Refused) and error.code in (
+            'selected_source_secret_reflection', 'selected_source_timeout', 'source_tls_untrusted', 'auth_expired'):
         return error.code
     if isinstance(error, NetworkAinuokeError):
         kind = getattr(error, 'transport_category', None)

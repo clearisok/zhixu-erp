@@ -27,6 +27,13 @@ class TestNextLogistics(unittest.TestCase):
                                          session=SimpleNamespace(jwt_token='session-fixture')),
                          time.monotonic(), SimpleNamespace(request=request))
 
+    def test_permission_denial_without_report_id_still_stops(self):
+        def denied(value, n):
+            self.assertEqual(n, 1)
+            value.clear()
+            value.update(reObj=dict(code=403))
+        self.assertEqual(self.read('invoices', denied), dict(problem='auth_expired'))
+
     def test_fixed_report_and_fields(self):
         for name in ('materials', 'invoices'):
             value = self.read(name)

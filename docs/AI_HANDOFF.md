@@ -2,7 +2,7 @@
 
 2026-12-26 · main **37676f8aea3113ed00d80f14de373060ca319d9c** · [Next #236 v4](tasks/active/issue236-next-material-recovery.md#v4-目录复用与分开恢复) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
 
-fix/236-next-sync-resilience 从干净 f7fc9b39 开始，c8a371da 已验证送达，随后在 3df3acef 接入 #246 的连续发布记录。原服务已恢复。d20e8c2a 完成目录协议，d286d048 接入调度和诊断，D236-B 按该提交的 Git 内容前向绑定。[用户授权](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059444579)以测试、PR 检查、备份和隔离演练为前提，仅更新 Junto Next 采集服务。核对 [#236 实际交付](https://github.com/clearisok/zhixu-erp/issues/236)、版本挂载、独占锁、三个发布结果及应用接收，不重放生产数据。
+fix/236-next-sync-resilience 从干净 f7fc9b39 开始，c8a371da 已验证送达，随后在 3df3acef 接入 #246 的连续发布记录。原服务已恢复。d20e8c2a 完成目录协议，d286d048 接入调度和诊断，D236-B 按该提交的 Git 内容前向绑定。0f6471dd 断网演练发现多合同分组重试会复用已展开条件。现每次用副本展开，Python 3.12 回归 247 项通过。[用户授权](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059444579)以测试、PR 检查、备份和隔离演练为前提，仅更新 Junto Next 采集服务。核对 [#236 实际交付](https://github.com/clearisok/zhixu-erp/issues/236)、版本挂载、独占锁、三个发布结果及应用接收，不重放生产数据。
 
 2026-12-25 · feat/230-material-changes · main **f7fc9b39469cbceeae0977275200f2346f07fc95** · [当前状态](CURRENT_STATE.md) · [#241 评审时接力](tasks/completed/2026-12-25-before-229/AI_HANDOFF.md) · [#229 与 #246 同步前记录](tasks/completed/2026-12-25-before-246-sync.md)
 

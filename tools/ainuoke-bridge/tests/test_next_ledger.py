@@ -12,6 +12,7 @@ class LedgerScope(unittest.TestCase):
     def run_pair(self, ids, mutate=lambda entry, call: None, report='6086257'):
         self.calls = 0
         self.trace = {}
+        self.groups = []
 
         def request(**args):
             self.calls += 1
@@ -21,6 +22,7 @@ class LedgerScope(unittest.TestCase):
             sql = req['sqlCdtn']
             keys = [c['compareValue'] for c in sql['conditionList']]
             self.assertLessEqual(len(keys), 48)
+            self.groups.append(keys)
             rows = [dict(ExpContractNo=k, id=7, remark='sample', Price=999, operator='private')
                     for k in keys]
             mutate(rows[0], self.calls)
@@ -43,6 +45,25 @@ class LedgerScope(unittest.TestCase):
         self.assertEqual(transport_problem(transport_failure(SSLError())), 'source_tls_untrusted')
         self.assertIsNone(transport_problem(transport_failure(None, 400)))
         self.assertIsNone(transport_problem(ValueError('timeout')))
+
+    def test_group_retries_keep_exact_scope_and_surface_exhausted_timeouts(self):
+        def interrupt(row, n):
+            if n == 1:
+                raise transport_failure(ConnectionResetError())
+        keys = ['A0', 'A1', 'A2']
+        self.assertEqual(len(self.run_pair(keys, interrupt)['rows']), 3)
+        self.assertEqual(self.groups, [keys] * 3)
+        def outage(row, n):
+            raise transport_failure(TimeoutError())
+        self.assertEqual(self.run_pair(keys, outage), dict(problem='logistics_transport'))
+        self.assertEqual(self.groups, [keys] * 3)
+        self.assertEqual(self.trace, dict(page=1, pageSize=750, group=1))
+
+    def test_hard_transport_stop_before_retry(self):
+        def reject_tls(row, n):
+            raise transport_failure(SSLError())
+        self.assertEqual(self.run_pair(['A0', 'A1'], reject_tls), dict(problem='source_tls_untrusted'))
+        self.assertEqual(self.calls, 1)
 
     def test_primary_controls_contracts_and_style_keys(self):
         self.assertEqual(allowed({'report': '6087051', 'fields': ['ExpContractNo', 'insideorderno'],
