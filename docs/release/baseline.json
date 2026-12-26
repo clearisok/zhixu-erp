@@ -7109,6 +7109,15 @@
       "sha256": "623348968cef948e5b37561978cac4f03e4ff9c2ddb097d7a20dcccb0c2e7788",
       "mergeOf": ["next-contract-isolation-20261226", "next-shipment-merges-main-20261226"],
       "changeReason": "Keep contract isolation D236-D and the reviewed D252 history across the integration of #256."
+    },
+    {
+      "id": "next-weaveops-accepted-material-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "18c011551d947584993b5f2e8552e18a8fe177cf",
+      "sha256": "d794e8a7346d2a63e9c975b76c344ab5d2e011e5f0a205dc1039fd107938f081",
+      "supersedes": "next-shipment-merges-isolation-20261226",
+      "changeReason": "Record the confirmed W23–W25 ledger fields and unit totals in D254-A while retaining D236-D and D252 on main."
     }
   ],
   "pages": [
