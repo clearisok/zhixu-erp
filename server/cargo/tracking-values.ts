@@ -31,7 +31,11 @@ export type Purchase = AmountLine & {
   due: string;
 };
 export type Issue = AmountLine & { e: number | null; rid: string; sid: string };
+// Keep the paired GPS allocation through request-local copies without
+// adding internal keys to material events or legacy serialized responses.
+export const allocationId = Symbol("shipment-allocation");
 export type Shipment = AmountLine & {
+  [allocationId]?: string;
   e: number | null;
   day: string;
   mode: string;

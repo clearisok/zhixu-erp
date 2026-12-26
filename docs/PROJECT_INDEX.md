@@ -1,3 +1,5 @@
+2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [#230 C1 v1.1 四档出运](tasks/active/issue230-c1-shipping-risk.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8090332554) · [载入 C1 v1](https://github.com/clearisok/zhixu-erp/pull/251)
+
 2026-12-26 · main **b0fc4f1acb71441e18db085bebdb557e63b32c05** · [#255 发票归并和排序](tasks/active/issue252-shipment-merge.md) · [#256 单合同隔离](tasks/active/issue236-next-material-recovery.md#v6-单合同格式隔离)
 
 2026-12-26 · main **fb20208310f30bbaad8f5cc87bfbbb313a5b869c** · [#252 发票归并、#253 跟进排序](tasks/active/issue252-shipment-merge.md) · [#248 同步保护](tasks/active/issue236-next-material-recovery.md#248-同步主线)

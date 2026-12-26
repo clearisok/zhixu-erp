@@ -633,6 +633,21 @@ async function mergeCase(t) {
   };
 }
 
+test("Start follow-up rechecks invoice membership before arrival even on an unchanged snapshot", async (t) => {
+  const { read, target, preview, submit, initial, overview } = await mergeCase(t);
+  const query = { follow: "start", shipmentGroup: target };
+  const before = await read("follow", query);
+  assert.equal(before.detail.total, 1);
+  await submit(await preview());
+  assert.equal((await overview()).capturedAt, initial.capturedAt);
+  const expired = await read("follow", { ...query, revision: before.revision });
+  assert.ok(expired.changed && !expired.detail);
+  const after = await read("follow", query);
+  assert.notEqual(after.scopeRevision, before.scopeRevision);
+  assert.equal(after.detail.total, 2);
+  assert.deepEqual(after.detail.rows.flatMap(r => r.lots.filter(l => l.group === target).map(l => l.n)).sort((a,b) => a-b), [15, 60]);
+});
+
 test("Merge: checked invoice only, stale preview, permissions, immutable receipt and upstream reconciliation", async (t) => {
   const {
     pool,

@@ -1,0 +1,19 @@
+# #230 C1 v1.1 · 按开工查看未出运物料
+
+## 授权与基线
+
+2026-12-26 上海时间 · [本次 WeaveOps 对话转录](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8090332554) · [原 C1 方案](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083163136) · [C1 实施授权](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083331127)
+
+> 是四种，仅海运为常规运输，陆运为需加急，快陆为紧急出运，快递为开工风险，创建PR，给出demo，等我确认 暂不部署
+
+从远端核实的 main 4a250688645052f2eef119acda226c53dcc667db 创建独立干净分支 feat/230-c1-shipping-risk。原工作区 feat/quote-workspace-requests 停在 884f055f29203e6e59dd09dfc9bf333dcaeee36b，保留原有未跟踪的 AINUOKE_DATA_REQUESTS.md。未修改或关闭 [#251](https://github.com/clearisok/zhixu-erp/pull/251)。
+
+## 接入 C1
+
+原 PR 分支、PR head、本地 C1 分支均为 71e5fb63d306f00d4cb4bf6e5043ec002f8fef45，与当前 main 的共同祖先为 88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2。已检查原增量 33 个文件。新分支从已含 #255 的主线承接其中 23 个代码与测试文件，保留主线发票归并、排序、到厂保护和单合同隔离。以最新主线文档为基础追加 C1，保留双方原始记录和发布证据。[原验收](https://github.com/clearisok/zhixu-erp/blob/71e5fb63d306f00d4cb4bf6e5043ec002f8fef45/docs/tasks/active/issue230-c1-start-follow.md) 仅对应当时版本。
+
+接入时 5 组模型 42 项、隔离 PostgreSQL C1 接口 4 项通过。归并可以在同一快照、尚未登记到厂时改变票号及预计日，故将分配、归组、数量、日期及依据纳入范围版本。追加归并回归通过，归并前的详情版本失效，刷新后两份合同的 15、60 米各计一次。
+
+## 发布边界
+
+只在织序 Next 现有权限内提供查询和展示，不修改正式排单、原始货运、采购、备料提前期、催料内容或团队备注。未新增数据库、迁移、采集、写权限或自动通知。回退使用本次分支之前的配套前后端，保留 #255 及 0076 归并记录。等待评审，不自动合并或部署。

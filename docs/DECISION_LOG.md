@@ -1,5 +1,11 @@
 # 决策日志
 
+### D230-C1 · Next 开工与物料跟进
+
+2026-12-26 · Active · [实施授权](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083331127) · [方案 v1](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083163136)。延续 D230-A、D226-V5、D232-P、D238。仅正式订单、物料进度和排单三项读取权同时有效时开放。按最早适用正式开工日及颜色核对，同日多段保留段明细，物料需求只计一次。各批按可靠日期累计，登记量与预计量分开，同日多票不归责于某一票。预约、过期未登、按预计补录和不可靠分配不作覆盖证据。
+
+[按开工与反查](../server/cargo/start-page.ts) 以有权合同和核实的出运分配标识关联 V5 需求，整票登记仍独立执行。[只读详情](../features/next-desk/start-links.tsx) 验证版本及正式排单段，不使用存档或试排。原采购责任判断、团队备注和权限不变。
+
 ### D252 · Next 暂未报关原组的人工归并
 
 2026-12-26 · Active · [v1 用户批准与验证](tasks/active/issue252-shipment-merge.md)。只对经用户明确核对的人工归并补充 D224-B、D238。仍须有唯一已核实的真实发票。按[完整分配身份](../server/cargo/shipment-scope.ts)验证当前归属及双方明细，使用[独立追加记录](../database/migrations/0076_shipment_merges.sql)保留操作者和依据。原到厂记录不可更改。仅[重放](../server/cargo/shipment-merges.ts)顺序、成员、日期和原票一致的明确新增范围才能继承已记到厂。目标票预计日沿用目标口径，最晚出库日取合并范围。预计补录不作为实收。上游补号一致时只计一次，冲突保留历史并待复核。不改变其他自动归批、独立手工台账或已确认数量规则。

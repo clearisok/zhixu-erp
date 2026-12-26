@@ -1,0 +1,32 @@
+{
+  "baselineSha": "4a250688645052f2eef119acda226c53dcc667db",
+  "level": "V2",
+  "paths": [
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/material-changes.tsx",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-events.tsx",
+    "features/next-desk/material-follow-up.tsx",
+    "features/next-desk/shipment-items.tsx",
+    "features/next-desk/start-follow.css",
+    "features/next-desk/start-follow.tsx",
+    "features/next-desk/start-links.css",
+    "features/next-desk/start-links.tsx"
+  ],
+  "pages": [
+    "material",
+    "order-list",
+    "order-detail"
+  ],
+  "visibleDifference": "跟进增加按开工、分批覆盖、到厂和批次反查、只读正式排单与返回定位。未出运部分在原状态位区分海运常规运输、陆运需加急、快陆紧急出运、快递开工风险。主表、归并发票及到厂提交不变。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue230-c1-shipping-risk.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue230-c1-shipping-risk.md",
+    "server/integration/next-start-follow.integration.test.mjs",
+    "server/integration/start-follow.test.mjs",
+    "server/integration/next-follow-up.integration.test.mjs"
+  ]
+}

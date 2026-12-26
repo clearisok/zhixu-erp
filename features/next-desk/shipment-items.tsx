@@ -8,6 +8,7 @@ import type {
 import { GpsPending, GpsTable, useGpsQuery } from "./gps-client";
 import { Facts } from "./gps-details";
 import { amount, shipmentTitle } from "./gps-model";
+import { ShipmentStart } from "./start-links";
 
 export function useShipmentItems(
   batch: GpsShipmentSummary,
@@ -62,6 +63,16 @@ export function ShipmentItemsDialog({
           ["分配行数", batch.lines],
         ]}
       />
+      {!!items.lines?.length && !items.changed && (
+        <div className="wn mt-c1-shipment">
+          <ShipmentStart
+            group={batch.id}
+            orderId={orderId || ""}
+            capturedAt={capturedAt}
+            refresh={items.retry}
+          />
+        </div>
+      )}
       <ShipmentItems items={items} />
     </Modal>
   );
