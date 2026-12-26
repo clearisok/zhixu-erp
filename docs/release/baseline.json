@@ -7100,6 +7100,15 @@
       "sha256": "f33df0251a61cbeafd67cdc19e515b7eac6e893aee4e766799c782231f3ee3b0",
       "mergeOf": ["next-business-sync-main-20261226", "next-shipment-merges-20261226"],
       "changeReason": "Preserve D236-C sync recovery and D252 shipment merge evidence from both parents of the integration with #248."
+    },
+    {
+      "id": "next-shipment-merges-isolation-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "23983404a0a4a17ed4aec1b9ada50c7bf4ea398c",
+      "sha256": "623348968cef948e5b37561978cac4f03e4ff9c2ddb097d7a20dcccb0c2e7788",
+      "mergeOf": ["next-contract-isolation-20261226", "next-shipment-merges-main-20261226"],
+      "changeReason": "Keep contract isolation D236-D and the reviewed D252 history across the integration of #256."
     }
   ],
   "pages": [
