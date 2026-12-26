@@ -1,5 +1,9 @@
 # 报价批量导出
 
+## 2026-12-26 · Next 按版本选价
+
+[多价方案](QUOTE_FX_LEDGER.md)的批量客户文件、内部汇总和报价比较先核对修订和各方案价格。单项失败保留原因，服务端不回落至默认版。普通 Server 沿用原请求。
+
 ## Current explicit Server internal summary
 
 `POST /api/v1/quotes/internal-summary` accepts only up to 25 unique saved Quote IDs/positive expectedVersions, `rowMode` (`quote` / `price-version`), strict nonduplicate business column keys and explicit Estimate keys. At most 500 rows / 20MB; limits fail instead of truncating. All-or-nothing: any required missing source, unsafe decimal, version conflict or audit failure returns no workbook. This is separate from the partial-success customer ZIP path.

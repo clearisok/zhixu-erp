@@ -76,3 +76,33 @@ PG16 报价、权限、导出专项 218/218，类型、全量 lint、25 路径�
 起点 feat/204-fx-ledger @ bfe04baac9c6dda7dd8126e0b94db838d6d1ce9e，工作树干净。0077 在任何业务库应用前补入空白报价首次选品牌与手工覆盖的逐方案记录。快捷新建及从订单建空白报价，都在选择品牌时传入报价日期。品牌条款变动在保存事务内重验，非默认值需设置权限和新填写的备注。无历史依据的补录不能套用今天的汇率。原草稿未改汇率时保存不会重取。暂停期间，未使用任何调价档的其他订单仍可采用与普通议价。受影响的订单只读，旧汇率命令保持关闭。Next 本地启动器与 Junto 应用透传开关，采集服务未改。
 
 新增 6 个专项文件到 test:postgres。完整 PG16 286/286，专项复测 13/13。npm test 第一次失败于检查两参数默认值解析的源码断言，已改为校验 Next 传报价日，普通版不传。全量复测 1112/1112。类型、lint、普通版与 Next、服务端构建通过，实机浏览器 5/5，发布门禁 27 路径，自测 192/192。
+
+## 5d · 工程验收和回退边界
+
+从 feat/204-fx-ledger @ 5c031e764dafe0c51c504cf4859ba5398560e931 干净工作树开始。5c 远端精确 SHA 已核对。80 个 PG 集成文件复跑 719/719，通过的专项存在重叠，不累加成独立测试数。第一次 718/719，存储表总数断言沿用早期 8 张的设计，现核实 164 张原表和 9 个新增表名，共 173。没有放宽原数据保全断言。
+
+[版本化业务规则与接口](../../features/QUOTE_FX_LEDGER.md) · [浏览器全链路](../../../server/integration/next-fx-ledger-ui.integration.test.mjs) · [原方案](https://github.com/clearisok/zhixu-erp/issues/204#issuecomment-8088558734)
+
+下列为隔离验证。示例编号、人员和金额均为合成数据。生产目标的真实客户确认、交期语义及业务验收单独记录。
+
+| 方案项 | 操作与观察 | 可复核证据 |
+|---|---|---|
+| 01 | 进入价格总览，无默认行。点行查订单，打开原报价单返回原筛选。验证 390 像素、键盘和分页。 | [总览](issue204-evidence/g4/overview.png) · [明细](issue204-evidence/sheet.png) · [返回](../../../server/integration/next-quote-row-ui.integration.test.mjs) |
+| 02 | 同一方案 ID 在不同修订下隔离，三次调价后原修订和旧价仍在。400 件每件少 0.45，另一版本仍为 32.60。 | [版本和历史](../../../server/integration/fx-ledger.integration.test.ts) |
+| 03 | 起始日前一日和当日分别匹配 28.55 和 28.10。缺日可留意向，伪造选择拒绝。 | [来源核对](issue204-evidence/order-confirm.png) |
+| 04 | 前次未选、原议价低 1 元，跨档后 27.10。金额使用定点运算，缺值与零分开。 | [价格计算](../../../server/integration/fx-ledger.integration.test.ts) |
+| 05 | 同日后提交的价格优先，保留原价。重放、倒插或重复追加不能覆盖后档。 | [批次](../../../server/quotes/fx-ledger/events.ts) |
+| 06 | 草稿重开及未确认行继续追加。按报价日选品牌、覆盖留据、旧草稿原样保存。 | [品牌验证](../../../server/integration/fx-brand.integration.test.ts) · [穿梭表](issue204-evidence/transfer.png) |
+| 07 | 保留旧确认、旧派生和议价证据。不能证明的不按默认版补价。 | [历史接续](../../../server/quotes/fx-ledger/history.ts) · [隔离盘点](../../../server/integration/fx-ledger.integration.test.ts) |
+| 08 | 目录先到、详情追平、过期和乱序不重复生效。 | [交期测试](../../../server/integration/fx-delivery.integration.test.ts) |
+| 09 | 延后 100 件减 45，提前 400 件增 180。未决改回撤销，已采用后再变动要复核。 | [待复核](issue204-evidence/review.png) · [双向变动](../../../server/integration/fx-delivery.integration.test.ts) |
+| 10 | 校验账号、合同唯一、归属、缺席和物理来源。补扫按当前有效证据去重。 | [目录和镜像](../../../server/quotes/fx-ledger/delivery.ts) · [补扫复跑](../../../server/integration/fx-capacity.integration.test.ts) |
+| 11 | 保价、锁价和解锁互相区分。预览后价格、来源或交期变化重新确认。 | [决定](../../../server/quotes/fx-ledger/reviews.ts) · [复核](../../../server/integration/fx-ledger.integration.test.ts) |
+| 12 | 60 件命中减少 27 元，另一色原样保留。数量不平、颜色不明阻断，排除加工单。 | [逐色采用](../../../server/integration/fx-ledger.integration.test.ts) |
+| 13 | 同价换依据、开放月销售同步、分月冻结及关账并发。 | [财务验证](../../../server/integration/fx-finance.integration.test.ts) · [未税差额](issue204-evidence/g4/finance.png) |
+| 14 | 重存原报价保留历史。产品快照、颜色与成本依据隔离，未触碰排产、物料或出运写入口。 | [保存与保护](../../../server/integration/fx-ledger.integration.test.ts) · [冻结明细](issue204-evidence/sheet.png) |
+| 15 | 单份、批量、对比、汇总按指定价格，拒绝过期和越权。 | [工作簿及权限](../../../server/integration/fx-output.integration.test.ts) · [无金额角色](issue204-evidence/no-prices.png) |
+| 16 | 新增候选、确认权限撤回、双击、同键异参、并发确认、行写入失败。重放只有一份回执，失败时整体回滚。 | [并发与容量](../../../server/integration/fx-capacity.integration.test.ts) · [回滚](../../../server/integration/fx-ledger.integration.test.ts) |
+| 17 | 旧库迁移重跑、原表摘要、关写仍能读取历史与处理无关订单，拒绝旧版生效。 | [迁移](../../../server/integration/migration-activation.integration.test.ts) · [暂停](../../../server/integration/fx-ledger.integration.test.ts) · [摘要](../../../server/quotes/fx-ledger/inventory.ts) |
+
+发布只面向 Junto Next，保留当前的独立成本工具及服务。对候选先从配对备份恢复，在隔离实例试迁移及关写。真实库仅允许本次新增结构、必要授权和既有服务正常运行，不执行客户确认、调价、批量接续或额外采集。若核验失败，暂停新写，按相同版本保留读取和审计。
