@@ -60,11 +60,25 @@ export async function permissionsForUser(client: Pool | PoolClient, userId: stri
      JOIN app_role_permissions rp ON rp.role_id = ur.role_id
      JOIN app_roles r ON r.id=ur.role_id AND (to_jsonb(r)->>'archived_at') IS NULL
      WHERE ur.user_id = $1::bigint
+       AND (rp.permission_key <> 'costing.calculate' OR (
+         r.id = 'role-server-admin' AND EXISTS (
+           SELECT 1 FROM app_users u WHERE u.id = ur.user_id AND u.active
+             AND (to_jsonb(u)->>'archived_at') IS NULL
+         )
+       ))
      ORDER BY rp.permission_key`,
     [userId],
   );
   return result.rows.map((row) => row.permission_key).filter(isPermissionKey);
 }
+
+// Both role directories show effective grants, even if a stale or copied
+// role binding contains a cost grant that cannot be used by that role.
+export const rolePermissionsSql = `ARRAY(
+  SELECT permission_key FROM app_role_permissions WHERE role_id = r.id
+    AND (permission_key <> 'costing.calculate' OR (r.id = 'role-server-admin' AND r.archived_at IS NULL))
+  ORDER BY permission_key
+)`;
 
 export function requirePermission(
   permissions: readonly PermissionKey[],
