@@ -4,6 +4,6 @@
 
 [已上线的 v5](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8084471228) 以 db13183a 保留成本核算和出运。历史部署以当时结果为准。发布前重新核实实时组合版本。
 
-`fix/236-next-contract-isolation` 从上述干净主线开始。v6 已复现三项误停，已完成逻辑键和实际查询值的分离、逐单保留、货运隔离证据与到厂保护。下一步以同输入全矩阵复测，核对目录、应用接收、重启恢复和发布基线。工作仅到 PR，合并及上线另行授权。若发布，先更新应用，后更新采集；旧应用无法识别隔离标记。
+`fix/236-next-contract-isolation` 从上述干净主线开始。[工程提交 8e8b0882](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8084824287) 已完成目录 1,218 条、进程 330 条、常驻及真实等待 8 条、两版各 39 条专项对照和新版 24 条恢复验证。未访问真实业务源。工作仅到 PR，合并及上线另行授权。若发布，先更新应用，后更新采集。旧应用无法识别隔离标记。
 
 [上次接力](tasks/completed/2026-12-26-before-contract-isolation/AI_HANDOFF.md)
