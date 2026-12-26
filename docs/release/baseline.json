@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "9942623333d325ee13c46839c9cc4c9171ea351c",
+  "baselineSha": "d5d7e099923ad8361559b24b1b0210d6910dfdd2",
   "verifiedAt": "2026-12-27",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7319,6 +7319,15 @@
       "sha256": "4d95c296342157c9fee48f62c8a1edafcfe8e773915ef8bd50688c16f4a5624c",
       "mergeOf": ["cost-245-fx-shipping-risk-sync-20261226", "next-direct-transit-main-20261226"],
       "changeReason": "Retain D217-F and D258 across the integration of #245 with the approved #259 navigation."
+    },
+    {
+      "id": "codex-project-console-263-20261227",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2e608a579c166468b0cff8932da0733a74991088",
+      "sha256": "d42934a7ff209aefe949e16b247f87d017d2bf6feb46f90fccfb375e73f86bb5",
+      "supersedes": "next-direct-transit-cost-20261227",
+      "changeReason": "D263 limits the developer console to separate evidence on existing project items. All prior product and release decisions are retained."
     }
   ],
   "pages": [

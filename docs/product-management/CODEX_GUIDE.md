@@ -49,6 +49,6 @@ gh project item-list 1 --owner clearisok --format json --limit 100
 - 无最终验收前使用 `Refs #123`，不用关闭关键词或 GitHub 的自动关闭关联；PR 合并与最终验收分别记。
 - 子任务引用父项及依赖，批准范围不因拆分扩大。所有调研、方案、决定、提交、测试和部署均回链对应 Issue。
 - 网络/权限异常保留本地 checkpoint 与待回填清单，按根 AGENTS 的有界交付协议处理；避免不确定结果下重复建 Issue/PR。先查远端是否已创建，不能制造重复项。
-- 不新增后台自动开发、自动合并或自动部署。日常整理是用户发起的操作，本规范本身不创建定时任务。
+- 不新增后台自动开发、自动合并或自动部署。日常整理由用户发起。[#263](https://github.com/clearisok/zhixu-erp/issues/263) 单独授权的 [控制台同步](../features/CODEX_CONSOLE.md) 仅以明确事件、GitHub 和本机实测值更新专用列，不能写业务 Status 或替代批准。
 
 验证记录见 [2026-11-17 接入审计](AUDIT-2026-11-17.md)。

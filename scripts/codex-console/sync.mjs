@@ -27,7 +27,10 @@ export async function bind() {
   check(!prior || prior.common === common, 'different-clone');
   check(worktrees(common).length, 'no-worktrees');
   const {schema,issues} = await readProject(prior?.schema);
-  if (!prior) save('binding.json', {common, schema});
+  // A second Mac with no event history must not replace known evidence with unknown.
+  check(prior || ![...issues.values()].some(i => Object.keys(i.values).length), 'restore-local-binding-first');
+  check(!prior?.hasHistory || existsSync(file('history.json')), 'missing-history');
+  save('binding.json', {common, schema, hasHistory:existsSync(file('history.json'))});
   return { view:schema.number, issues:issues.size };
 }
 
@@ -97,9 +100,11 @@ export function plan({project, prs, streams, history, trees, running, now}) {
 }
 
 async function cycle(apply) {
-  const { common, schema } = read('binding.json');
+  const { common, schema, hasHistory } = read('binding.json');
   check(schema?.project && schema.fields, 'missing-binding');
+  check(!hasHistory || existsSync(file('history.json')), 'missing-history');
   const log = events();
+  if (existsSync(file('status.json'))) check(log.length >= (read('status.json').events ?? 0), 'missing-events');
   const streams = fold(log);
   const history = existsSync(file('history.json')) ? read('history.json') : {};
   const [project, prs, running] = await Promise.all([readProject(schema), pullRequests(), runningVersion()]);

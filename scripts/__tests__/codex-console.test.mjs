@@ -83,8 +83,8 @@ test('independent workstreams remain on one card, duplicate work and previews co
   assert.equal(s.length,2);
   const r = row({streams:s,trees:[tree,second]});
   assert.match(r['开发状态'],/开发中.+阻塞/);
-  assert.equal(r['阻塞原因'],'等待访问权限');
-  assert.equal(r['当前工作'],'核对预览');
+  assert.equal(r['阻塞原因'],'feat/two 等待访问权限');
+  assert.equal(r['当前工作'],'feat/one 核对预览');
   assert.equal(r.Worktree,'abcd · eeee');
 });
 
@@ -97,6 +97,8 @@ test('closed PRs do not associate a new checkout reusing an old branch', () => {
 });
 
 test('review progress needs its own event and user decision needs explicit proof', () => {
+  const parallel = streams(event('review'),event('accept',{proof,version:sha,confirmed:true},{...tree,branch:'feat/two'}));
+  assert.match(row({streams:parallel})['用户验收'],/feat\/one 待验收 · feat\/two 通过/);
   assert.equal(row({streams:streams(start,event('review'))})['用户验收'],'待验收');
   assert.throws(()=>event('accept',{proof,version:sha}));
   assert.throws(()=>event('accept',{confirmed:true,version:sha}));

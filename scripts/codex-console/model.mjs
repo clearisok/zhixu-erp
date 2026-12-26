@@ -125,17 +125,22 @@ export function projectRow({ item, prs, streams = [], history = {}, trees, runni
   const local = trees.filter(t => t.branch && (t.refs?.includes(item.n) || history.heads?.includes(t.sha)
     || (branches.has(t.branch) && (streams.some(s => s.branch === t.branch)
     || links.some(p => p.branch === t.branch && (p.state === 'OPEN' || p.sha === t.sha))))));
-  const active = streams.filter(s => s.stage).map(s => progress(s, local.some(t => t.branch === s.branch), now));
-  const review = streams.map(s => s.review).filter(Boolean).sort((a,b) => b.at - a.at)[0] ?? history.review;
+  const active = streams.filter(s => s.stage).map(s => ({branch:s.branch,...progress(s, local.some(t => t.branch === s.branch), now)}));
+  const perStream = (entries, get) => list(entries.map(s => {
+    const text = get(s);
+    return text && entries.length > 1 ? s.branch + ' ' + text : text;
+  }));
+  const reviews = streams.filter(s => s.review);
+  if (!reviews.length && history.review) reviews.push({review:history.review});
   const deployment = [...streams.map(s => s.deployment), history.deployment].filter(Boolean).sort((a,b) => b.at - a.at)[0];
   const previews = local.flatMap(t => t.previews);
   const localHeads = local.map(t => t.id + ' ' + t.sha);
   const values = {
-    '开发状态': list(active.map(s => s.state)), '当前工作': list(active.map(s => s.work)),
+    '开发状态': perStream(active,s => s.state), '当前工作': perStream(active,s => s.work),
     'Codex 对话': list([...streams.map(s => s.title), ...(history.titles ?? []).map(label)]),
-    '用户验收': review?.accepted && review.proof ? '通过 · ' + time(review.at).slice(0,10) + (review.version ? ' · ' + review.version.slice(0,8) : '')
-      : review && !review.accepted ? '待验收' : unknown,
-    '本机预览': list(previews), '阻塞原因': list(active.map(s => s.reason)),
+    '用户验收': perStream(reviews,({review}) => review.accepted && review.proof ? '通过 · ' + time(review.at).slice(0,10)
+      + (review.version && isSha(review.version) ? ' · ' + review.version.slice(0,8) : '') : !review.accepted ? '待验收' : unknown),
+    '本机预览': list(previews), '阻塞原因': perStream(active,s => s.reason),
     '关联 PR': list(links.map(p => link + '/pull/' + p.n)),
     'PR 合并': perPR(links,p => merge[p.state]), 'CI 结果': perPR(links,p => ci[p.ci]),
     '合并冲突': perPR(links,p => p.state === 'OPEN' ? conflicts[p.mergeable] : '不适用'),
