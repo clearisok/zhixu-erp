@@ -22,16 +22,25 @@ import { writePrice, decide } from "./write.js";
 export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxDraft, lock = false) {
   await checkDraft(c, a, draft);
   const eventId = draft.appendTo ?? draft.id;
-  const included = draft.lines.filter((l) => l.ack),
-    excluded = draft.lines.filter((l) => !l.ack).map(sourceOf);
+  const included = draft.lines.filter((l) => l.ack);
   const ids = [...new Set(included.map((l) => l.quoteId))].sort();
   if (lock) {
     for (const l of [...included].sort((l, r) => (sourceKey(l) < sourceKey(r) ? -1 : 1)))
       await lockQuoteTermsContext(c, sourceOf(l));
     await c.query("SELECT id FROM quote_center_quotes WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE", [ids]);
   }
-  const books = await loadBooks(c, ids),
+  const books = await loadBooks(c, [...new Set(draft.lines.map((l) => l.quoteId))]),
     legacy = await historicalQuotes(c, ids);
+  const excluded = draft.lines
+    .filter((l) => !l.ack)
+    .map((l) => {
+      const e = books.entries.get(sourceKey(l));
+      const label =
+        e && (e.current || has(a, "quote.revision.view"))
+          ? [e.brand, e.revision.baseInfo.quoteStyleNo || e.code, e.revision.revisionLabel, e.plan.name].join(" · ")
+          : "原方案不可用";
+      return { ...sourceOf(l), label };
+    });
   const additions = new Map<string, Price>(),
     brands = new Set<string>(),
     changes: FxChange[] = [];
@@ -85,7 +94,7 @@ export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxD
     excluded,
     brands: policies.map(({ name, before, after, enabled }) => ({ name, before, after, enabled })),
     canAdjust: adjust,
-    fingerprint: productHash([draft, policies, changes, adjust, orders.map((p) => p.fingerprint)]),
+    fingerprint: productHash([draft, policies, changes, excluded, adjust, orders.map((p) => p.fingerprint)]),
   };
   return { publicPreview, orders, books, policies, additions, eventId };
 }

@@ -1,5 +1,5 @@
 import {lockAdoptionInputs} from '../quotes/fx-ledger/delivery.js';
-import {ledgerEnabled} from '../quotes/fx-ledger/common.js';
+import {ledgerEnabled,retryLedgerTransaction} from '../quotes/fx-ledger/common.js';
 import {selectPrices} from '../quotes/fx-ledger/adoption.js';
 import {readStableOrderColors} from './color-identities.js';
 import type {Pool,PoolClient} from 'pg';
@@ -119,9 +119,15 @@ export async function previewColorSource(pool:Pool,actor:TrustedIdentity,id:stri
  }catch(e){await c.query('ROLLBACK');throw orderCommandControlError(e);}finally{c.release();}
 }
 export async function adoptColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:Record<string,unknown>,quoteContextId?:string){
+ const submit=()=>commitColorSource(pool,actor,id,raw,quoteContextId);
+ return ledgerEnabled()?retryLedgerTransaction(submit):submit();
+}
+async function commitColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:Record<string,unknown>,quoteContextId?:string){
  const keys=['selection','requestId','expectedVersion','fingerprint','reason'];if(Object.keys(raw).sort().join(',')!==keys.sort().join(',')||!raw.selection||typeof raw.selection!=='object'||Array.isArray(raw.selection)||!identityUuid.test(String(raw.requestId))||!Number.isSafeInteger(raw.expectedVersion)||Number(raw.expectedVersion)<0||(!quoteContextId&&raw.expectedVersion!==0)||typeof raw.fingerprint!=='string'||!/^([a-f0-9]{64})$/u.test(raw.fingerprint)||typeof raw.reason!=='string'||!raw.reason.trim()||raw.reason.length>2000)pricingFail(400,'invalid_business_source_command');
  const selection=parseColorSelection(raw.selection as Record<string,unknown>),hash=productHash({orderId:id,raw,...(quoteContextId?{quoteContextId}:{})}),c=await pool.connect();try{
-  await c.query(ledgerEnabled()?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');
+  await c.query(ledgerEnabled()?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN');
+  if(ledgerEnabled())await c.query("SET LOCAL lock_timeout='5s'");
+  await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');
   if(quoteContextId){requirePermission(a.permissions,'quote.order_price.adjust');requirePermission(a.permissions,'commercial.sale.edit');}
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['order-commercial-request:'+a.internalUserId+':'+raw.requestId]);
   const old=(await c.query('SELECT id::text,payload_hash FROM sales_order_commercial_versions WHERE actor_id=$1 AND request_id=$2',[a.internalUserId,raw.requestId])).rows[0];if(old){if(old.payload_hash!==hash)pricingFail(409,'business_source_retry_mismatch');await c.query('COMMIT');return {commercialVersionId:old.id,replayed:true};}

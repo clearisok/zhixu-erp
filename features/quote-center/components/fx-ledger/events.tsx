@@ -219,6 +219,16 @@ export function EventDialog({ onClose, onSaved }: Props) {
                     </tr>
                   ))}
                 </Grid>
+                {batch.excluded.length > 0 && (
+                  <details>
+                    <summary>本批未确认 · {batch.excluded.length} 个方案</summary>
+                    <ul>
+                      {batch.excluded.map((l) => (
+                        <li key={sourceKey(l)}>{l.label}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 {batch.orders.length > 0 && (
                   <>
                     <h3>

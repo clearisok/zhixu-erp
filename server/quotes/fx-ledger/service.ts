@@ -6,7 +6,16 @@ import { requirePermission } from "../../auth/permissions.js";
 import { lockEffectiveAttribution } from "../../sales-orders/effective-attribution.js";
 import { orderCommandControlError } from "../../sales-orders/command-control.js";
 import { transaction } from "../repository.js";
-import { verifiedActor, command, invalid, conflict, requirePublish, exactKeys, textField, uuid } from "./common.js";
+import {
+  verifiedActor,
+  command,
+  invalid,
+  retryLedgerTransaction,
+  requirePublish,
+  exactKeys,
+  textField,
+  uuid,
+} from "./common.js";
 import { parseDraft, desk, search, saveDraft, batches } from "./registry.js";
 import { previewBatch, publish } from "./events.js";
 import { overview, frozenSheet } from "./overview.js";
@@ -75,23 +84,17 @@ async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
 export async function ledgerAction(pool: Pool, actor: TrustedIdentity, b: Body): Promise<unknown> {
   const write = ["v5.publish", "v5.save", "v5.remember", "v5.decide"].includes(String(b.action));
   if (!write) return transaction(pool, true, (c) => handle(c, actor, b));
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await transaction(pool, false, async (c) => {
+  try {
+    return await retryLedgerTransaction(() =>
+      transaction(pool, false, async (c) => {
         await c.query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
         await c.query("SET LOCAL lock_timeout='5s'");
         await lockEffectiveAttribution(c);
         const a = await verifiedActor(c, actor);
         return handle(c, a, structuredClone(b));
-      });
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code === "40001" || code === "40P01" || code === "23505") {
-        if (attempt < 2) continue;
-        conflict("重复生效或依据已变化，请刷新后重新预览");
-      }
-      if (code === "55P03") conflict("资料正在调整，请稍后重试");
-      throw orderCommandControlError(error);
-    }
+      }),
+    );
+  } catch (error) {
+    throw orderCommandControlError(error);
   }
 }

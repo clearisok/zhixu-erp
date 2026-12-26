@@ -1,6 +1,6 @@
 "use client";
 import "./ledger.css";
-import { useEffect, useState, type ReactNode } from "react";
+import { Children, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/foundation";
 import { workspaceRequest } from "../price-records";
 import type { OrderProposal } from "../../model/fx-ledger";
@@ -93,7 +93,7 @@ export function Grid({
           </tr>
         </thead>
         <tbody>
-          {children && (!Array.isArray(children) || children.length) ? (
+          {Children.toArray(children).length > 0 ? (
             children
           ) : (
             <tr>

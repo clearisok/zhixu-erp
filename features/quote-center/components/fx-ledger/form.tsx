@@ -58,7 +58,16 @@ function Preview({ data: p, selected, pick }: { data: FxPreviewV5; selected: str
   return (
     <>
       <h3>生效范围 · {p.changes.length} 个方案</h3>
-      {p.excluded.length > 0 && <p>{p.excluded.length} 个未勾选方案保留在追加草稿。</p>}
+      {p.excluded.length > 0 && (
+        <details open>
+          <summary>未勾选 · {p.excluded.length} 个方案保留在追加草稿</summary>
+          <ul>
+            {p.excluded.map((l) => (
+              <li key={sourceKey(l)}>{l.label}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       <Grid label="品牌后续全部新报价" heads={["品牌", "原默认汇率", "生效后汇率", "影响范围"]}>
         {p.brands.map((b, i) => (
           <tr key={i}>

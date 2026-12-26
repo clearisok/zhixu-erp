@@ -69,7 +69,7 @@ export function Transfer({ brands, draft, options, change }: Props) {
       <section aria-label="可选报价">
         <div className="fx5-bar">
           <h3>可选报价</h3>
-          <span>{result.value?.total ?? "—"} 张</span>
+          <span>匹配 {result.value?.total ?? "—"} 张</span>
         </div>
         <div className="fx5-bar">
           <select
@@ -114,7 +114,7 @@ export function Transfer({ brands, draft, options, change }: Props) {
               />,
               "品牌 / 报价号",
               "款号 / 方案",
-              "汇率",
+              "汇率 / 状态",
             ]}
             empty="本页无可选方案"
           >
@@ -131,6 +131,26 @@ export function Transfer({ brands, draft, options, change }: Props) {
                 {cells(o)}
               </tr>
             ))}
+            {result.value.unavailable
+              .filter((o) => !chosen.has(sourceKey(o)))
+              .map((o) => (
+                <tr key={sourceKey(o)}>
+                  <td>
+                    <Checkbox disabled checked={false} aria-label={o.style + " " + o.reason} />
+                  </td>
+                  <td>
+                    {o.brand}
+                    <small>{o.quoteCode}</small>
+                  </td>
+                  <td>
+                    <b>{o.style || "未填款号"}</b>
+                    <small>
+                      {o.revision} · {o.name}
+                    </small>
+                  </td>
+                  <td>{o.reason}</td>
+                </tr>
+              ))}
           </Grid>
         )}
         <div className="qc-fx-pages">

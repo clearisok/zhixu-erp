@@ -228,25 +228,44 @@ export async function search(c: PoolClient, a: TrustedIdentity, b: Record<string
   const ids = result.map((r) => r.id),
     books = await loadBooks(c, ids),
     legacy = await historicalQuotes(c, ids);
-  const items: PriceOption[] = [];
+  const items: PriceOption[] = [],
+    unavailable: FxSearch["unavailable"] = [];
   for (const e of books.entries.values()) {
     if (!e.current && !has(a, "quote.revision.view")) continue;
     const o = option(e, books, legacy, {
       startsOn: typeof startsOn === "string" ? startsOn : "",
       appendTo: appendTo ? uuid(appendTo) : undefined,
     });
+    const { quoteStyleNo: style, styleName, brandId, quoteType } = e.revision.baseInfo;
     if (
-      !o ||
-      (brandIds.length && !brandIds.includes(o.brandId)) ||
-      ![o.brand, o.style, o.quoteCode, e.revision.baseInfo.styleName]
-        .join(" ")
-        .toLowerCase()
-        .includes(term.trim().toLowerCase())
+      !e.active ||
+      e.deleted ||
+      quoteType !== "distribution" ||
+      e.plan.pricingParameters.laborCurrency !== "USD" ||
+      (brandIds.length && !brandIds.includes(brandId)) ||
+      ![e.brand, style, e.code, styleName].join(" ").toLowerCase().includes(term.trim().toLowerCase())
     )
       continue;
-    items.push(o);
+    if (o) items.push(o);
+    else
+      unavailable.push({
+        ...sourceOf(e),
+        brand: e.brand,
+        style,
+        quoteCode: e.code,
+        revision: e.revision.revisionLabel,
+        name: e.plan.name,
+        reason:
+          e.plan.labor.value === null
+            ? "缺工价"
+            : !(Number(e.plan.pricingParameters.usdCnyRate) > 0)
+              ? "缺有效汇率"
+              : e.confirmed === null
+                ? "待客人确认价"
+                : "确认依据不完整",
+      });
   }
-  return { items, total: result[0]?.n ?? 0 };
+  return { items, unavailable, total: result[0]?.n ?? 0 };
 }
 export async function desk(c: PoolClient, a: TrustedIdentity): Promise<FxDesk> {
   const drafts = (

@@ -100,3 +100,21 @@ export function revisionAccess(actor: TrustedIdentity, readOnly: boolean) {
   requirePermission(actor.permissions, "quote.view");
   if (readOnly) requirePermission(actor.permissions, "quote.revision.view");
 }
+
+// A serializable snapshot can predate a concurrent request's committed receipt.
+// Re-open the whole transaction, including auth and basis reads, with the same key.
+export async function retryLedgerTransaction<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === "40001" || code === "40P01" || code === "23505") {
+        if (attempt < 2) continue;
+        conflict("重复生效或依据已变化，请刷新后重新预览");
+      }
+      if (code === "55P03") conflict("资料正在调整，请稍后重试");
+      throw error;
+    }
+  }
+}

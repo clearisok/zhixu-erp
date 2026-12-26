@@ -86,6 +86,7 @@ export async function ledgerFixture(t: TestContext) {
     planIndex: number | "split" = 0,
     day: string | null = "2026-12-01",
     adopt = true,
+    quoteId = q.id,
   ) => {
     const i = ++n;
     const id = (
@@ -122,7 +123,7 @@ export async function ledgerFixture(t: TestContext) {
             })),
           }
         : { priceVersionId: revision.priceVersions[planIndex].id };
-    const selection = { kind: "quote", quoteId: q.id, revisionId: revision.revisionId, ...plans },
+    const selection = { kind: "quote", quoteId, revisionId: revision.revisionId, ...plans },
       p = await previewOrderBusinessSource(pool, actor, id, selection);
     await adoptOrderBusinessSource(pool, actor, id, {
       selection,

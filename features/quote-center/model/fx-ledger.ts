@@ -160,10 +160,11 @@ export type OrderProposal = {
   previousDay: string | null;
   frozen: boolean;
 };
+export type FxExclusion = FxSource & { label: string };
 export type FxPreviewV5 = {
   fingerprint: string;
   changes: FxChange[];
-  excluded: FxSource[];
+  excluded: FxExclusion[];
   orders: OrderProposal[];
   brands: { name: string; before: string | null; after: string | null; enabled: boolean }[];
   canAdjust: boolean;
@@ -181,7 +182,7 @@ export type FxBatch = {
   brands: FxPreviewV5["brands"];
   orders: OrderProposal[];
   selected: string[];
-  excluded: FxSource[];
+  excluded: FxExclusion[];
 };
 export type FxActivity = { kind: string; at: string; actor: string; reason: string; detail?: string };
 export type PriceChoice = {
@@ -268,7 +269,11 @@ export type FxDesk = {
   readOnly: boolean;
   brands: { id: string; name: string }[];
 };
-export type FxSearch = { items: PriceOption[]; total: number };
+export type UnavailablePlan = Pick<
+  PriceOption,
+  "quoteId" | "revisionId" | "priceVersionId" | "brand" | "quoteCode" | "style" | "revision" | "name"
+> & { reason: string };
+export type FxSearch = { items: PriceOption[]; unavailable: UnavailablePlan[]; total: number };
 export type FxSave = {
   batchId?: string;
   draftId?: string;
