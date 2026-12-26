@@ -9,6 +9,8 @@ import { scopeParams, type MaterialScope } from "./order-group-selection";
 import { GpsPager, GpsPending, useGpsQuery } from "./gps-client";
 import { Events, materialId, type Detail, type Setting } from "./material-events";
 import { fmt } from "./material-settings";
+import { StartCounts, StartDetail, StartTitle } from "./start-follow";
+import type { StartPage, StartRow, StartWindow } from "../../server/cargo/start-contract";
 import type {
   FollowFilter,
   FollowPage,
@@ -30,10 +32,13 @@ const filters: Record<FollowFilter, string> = {
   check: "待核",
 };
 type Row = NonNullable<FollowPage["detail"]>["rows"][number];
-type Expanded = { id: string; revision: string; part: number; preview: boolean };
+type Result = FollowPage | StartPage;
+type Expanded = { id: string; revision: string; part: number; preview: boolean; focus?: StartRow };
 type Query = {
-  follow: "supplier" | "material";
+  follow: "supplier" | "material" | "start";
   filter: FollowFilter;
+  window: StartWindow;
+  riskOnly: boolean;
   batch: string;
   q: string;
   page: number;
@@ -115,12 +120,14 @@ function Changed({ refresh }: { refresh: () => void }) {
 function Preview({
   path,
   revision,
+  scopeRevision,
   preview,
   refresh,
   back,
 }: {
   path: string;
   revision: string;
+  scopeRevision?: string;
   preview: NonNullable<FollowPage["preview"]>;
   refresh: () => void;
   back: () => void;
@@ -144,6 +151,7 @@ function Preview({
         fresh.changed ||
         fresh.stale ||
         fresh.revision !== revision ||
+        (scopeRevision && (!fresh.canPlan || fresh.scopeRevision !== scopeRevision)) ||
         fresh.preview?.text !== preview.text ||
         fresh.preview.count !== preview.count
       ) {
@@ -203,6 +211,87 @@ function Preview({
   );
 }
 
+// Reacquire the one eligible supplier row within the same order scope. Start
+// summaries and whole shipment lookups never supply outbound text directly.
+function FocusedPreview({
+  row, scope, data, refresh, back,
+}: {
+  row: StartRow;
+  scope: MaterialScope;
+  data: StartPage;
+  refresh: () => void;
+  back: () => void;
+}) {
+  const r = row.material;
+  const p = new URLSearchParams({
+    view: "tracking-v4", follow: "supplier", focusOrder: r.order, demandKey: r.demand!.key,
+  });
+  scopeParams(p, scope);
+  const list = useGpsQuery<FollowPage>("/materials?" + p);
+  const from = list.data;
+  const supplier = from?.groups[0];
+  if (from && supplier) {
+    p.set("group", supplier.id);
+    p.set("revision", from.revision);
+    p.set("preview", "1");
+  }
+  const path = "/materials?" + p;
+  const valid = from && !from.stale && from.canPlan &&
+    from.scopeRevision === data.scopeRevision && from.total === 1 &&
+    supplier?.chase === 1 && supplier.name === row.facts.supplier;
+  const group = useGpsQuery<FollowPage>(valid ? path : null);
+  const fresh = group.data;
+  const item = fresh?.detail?.rows[0];
+  const ready = !!fresh;
+  const area = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        back();
+      }
+    };
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [back]);
+  useEffect(() => {
+    const first = area.current?.querySelector("button");
+    first?.focus({ preventScroll: true });
+    first?.scrollIntoView({ block: "nearest" });
+  }, [ready]);
+  const changed = !!from && (
+    !valid ||
+    (fresh && (fresh.changed || fresh.stale || fresh.revision !== from.revision ||
+      !fresh.canPlan || fresh.scopeRevision !== data.scopeRevision ||
+      fresh.preview?.count !== 1 || !item?.facts.chase ||
+      materialId(item.material) !== materialId(r) ||
+      item.material.demand?.quantity !== r.demand?.quantity ||
+      item.facts.outstanding !== row.facts.outstanding || item.facts.gap !== row.facts.gap))
+  );
+  return (
+    <div ref={area} className="mt-start-preview">
+      <strong>{row.facts.supplier} · {iname(r)}</strong>
+      {changed ? <Changed refresh={refresh} /> : fresh?.preview ? (
+        <Preview
+          key={fresh.revision}
+          path={path}
+          revision={fresh.revision}
+          scopeRevision={data.scopeRevision}
+          preview={fresh.preview}
+          refresh={refresh}
+          back={back}
+        />
+      ) : (
+        <>
+          <button className="wn-btn" onClick={back}>返回明细</button>
+          <GpsPending {...(from ? group : list)} retry={refresh} />
+        </>
+      )}
+    </div>
+  );
+}
+
 export function MaterialFollowUp({
   scope,
   reloadGroups,
@@ -235,7 +324,7 @@ export function MaterialFollowUp({
   const [revoked, deny] = useState(false);
   const revoke = useCallback(() => { deny(true); showChanges(false); }, []);
   const [query, set] = useState<Query>({
-    follow: "supplier", filter: "all", batch: "", page: 0, q, review, overseas,
+    follow: "supplier", filter: "all", window: "week", riskOnly: true, batch: "", page: 0, q, review, overseas,
   });
   const [expanded, expand] = useState<Expanded>();
   const body = useRef<HTMLDivElement>(null);
@@ -246,6 +335,8 @@ export function MaterialFollowUp({
     set((current) => ({ ...current, page: 0, ...delta }));
   };
   const { follow, filter, batch } = query;
+  const start = follow === "start";
+  const allowed = !start || session.hasPermission("schedule.view");
   const tokens = batch.split(/[\s,，;；、]+/u).filter(Boolean);
   const invalid =
     batch.length > 2400 || tokens.length > 100 || tokens.some((s) => s.length > 100)
@@ -254,14 +345,18 @@ export function MaterialFollowUp({
         ? "编号中含有无效字符，请检查后重试。"
         : "";
   const params = new URLSearchParams({
-    view: "tracking-v4", follow, filter, page: String(query.page), q: query.q,
+    view: "tracking-v4", follow, page: String(query.page), q: query.q,
   });
+  if (start) {
+    params.set("window", query.window);
+    params.set("riskOnly", query.window !== "none" && query.riskOnly ? "1" : "0");
+  } else params.set("filter", filter);
   scopeParams(params, scope);
   if (batch) params.set("batch", batch);
   if (query.overseas) params.set("overseas", "1");
   if (query.review) params.set("review", "1");
   const base = "/materials?" + params;
-  const list = useGpsQuery<FollowPage>(invalid ? null : base, 180);
+  const list = useGpsQuery<Result>(invalid || !allowed ? null : base, 180);
   const { data } = list;
   if (expanded) {
     params.set("group", expanded.id);
@@ -270,7 +365,15 @@ export function MaterialFollowUp({
     if (expanded.preview) params.set("preview", "1");
   }
   const path = "/materials?" + params;
-  const group = useGpsQuery<FollowPage>(expanded ? path : null);
+  const group = useGpsQuery<Result>(allowed && expanded ? path : null);
+  // Returning to a C1 group must recheck its signed-in scope and revision
+  // before showing the previous quantities, including browser Back from Events.
+  const inspecting = start && !!(detail || expanded?.focus);
+  const [wasInspecting, inspect] = useState(inspecting);
+  if (wasInspecting !== inspecting) {
+    inspect(inspecting);
+    if (start && !inspecting && expanded) group.retry();
+  }
   const changed =
     data?.changed ||
     group.data?.changed ||
@@ -284,16 +387,19 @@ export function MaterialFollowUp({
     list.retry();
   };
 
-  const drill = (r: Material, column: number, target: HTMLButtonElement) => {
+  const remember = (target: HTMLButtonElement) => {
     const buttons = body.current!.querySelectorAll<HTMLButtonElement>(".mt-follow-row button");
     origin.current = {
       top: body.current!.closest(".qc-drawer-body")!.scrollTop,
       index: Array.from(buttons).indexOf(target),
     };
+  };
+  const drill = (r: Material, column: number, target: HTMLButtonElement) => {
+    remember(target);
     open(r, column);
   };
   useEffect(() => {
-    if (detail || !page || !data || !origin.current || changed) return;
+    if (detail || expanded?.focus || !page || !data || !origin.current || changed) return;
     const frame = requestAnimationFrame(() => {
       const node = body.current;
       const saved = origin.current;
@@ -304,11 +410,11 @@ export function MaterialFollowUp({
       origin.current = null;
     });
     return () => cancelAnimationFrame(frame);
-  }, [detail, page, data, changed]);
+  }, [detail, expanded?.focus, page, data, changed]);
 
   const ctx = owner && !revoked && data?.history && session.hasPermission("style_progress.view_history")
     ? { scope, owner, revoke } : undefined;
-  const choose = (mode: "supplier" | "material" | "changes") => {
+  const choose = (mode: Query["follow"] | "changes") => {
     showChanges(mode === "changes");
     if (mode !== "changes" && mode !== follow) update({ follow: mode });
   };
@@ -334,6 +440,9 @@ export function MaterialFollowUp({
     return (
       <Events
         {...settings}
+        scope={scope}
+        capturedAt={data.capturedAt}
+        refresh={refresh}
         {...{ r, items, detail, select, back }}
         day={data.day}
         area="物料跟进"
@@ -347,10 +456,20 @@ export function MaterialFollowUp({
 
   return (
     <Drawer open title="物料跟进" className="wn-drawer wg-drawer" onClose={close}>
-      <div className="wn wg-detail mt-follow" ref={body}>
+      <div className={"wn wg-detail mt-follow" + (start ? " mt-start-mode" : "")} ref={body}>
         <div className="wg-row">
           <FollowModes mode={follow} select={choose} ctx={ctx} filters={query} />
-          <select
+          {start ? (
+            <select
+              aria-label="开工范围"
+              value={query.window}
+              onChange={(e) => update({ window: e.target.value as StartWindow })}
+            >
+              <option value="week">未来 7 天开工</option>
+              <option value="all">全部已排单</option>
+              <option value="none">未排单</option>
+            </select>
+          ) : <select
             aria-label="跟进状态"
             value={filter}
             onChange={(e) => update({ filter: e.target.value as FollowFilter })}
@@ -360,7 +479,7 @@ export function MaterialFollowUp({
                 {label}
               </option>
             ))}
-          </select>
+          </select>}
           <SearchBox
             value={query.q}
             set={(q) => update({ q })}
@@ -385,7 +504,9 @@ export function MaterialFollowUp({
           aria-invalid={!!invalid}
           onChange={(e) => update({ batch: e.target.value })}
         />
-        {invalid ? (
+        {!allowed ? (
+          <p className="wg-warning" role="alert">排单查看权限已变更</p>
+        ) : invalid ? (
           <p className="wg-warning" role="alert">{invalid}</p>
         ) : !data ? (
           <GpsPending {...list} retry={refresh} />
@@ -397,32 +518,52 @@ export function MaterialFollowUp({
               <p className="wg-line" role="status">未匹配：{data.unmatched.join("、")}</p>
             )}
             {data.pending && <p className="wg-warning">部分合同的物料明细还未就绪。</p>}
-            {data.stale && <p className="wg-warning">来源记录已过期，请核对。</p>}
-            {!data.groups.length && <div className="wg-pending" role="status">没有符合条件的物料</div>}
+            {data.stale && <p className="wg-warning">{start ? "快照已过期，显示上次记录，暂停风险判断。" : "来源记录已过期，请核对。"}</p>}
+            {"allTotal" in data ? (
+              <StartCounts
+                data={data}
+                range={query.window}
+                riskOnly={query.riskOnly}
+                toggle={() => update({ riskOnly: !query.riskOnly })}
+              />
+            ) : !data.groups.length && <div className="wg-pending" role="status">没有符合条件的物料</div>}
             {data.groups.map((g) => {
               const active = expanded?.id === g.id;
-              const gaps = g.gaps.map(({ gap, unit }) => fmt(gap) + unit);
+              const gaps = "gaps" in g ? g.gaps.map(({ gap, unit }) => fmt(gap) + unit) : [];
               return (
                 <div className="mt-follow-group" key={g.id}>
                   <button
-                    className="mt-follow-title"
+                    className={start ? "mt-follow-title mt-start-title" : "mt-follow-title"}
                     aria-expanded={active}
                     onClick={(e) => {
                       const target = e.currentTarget;
+                      origin.current = null;
                       expand(active ? undefined : { id: g.id, revision: data.revision, part: 0, preview: false });
                       requestAnimationFrame(() => target.scrollIntoView({ block: "nearest" }));
                     }}
                   >
                     {active ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                    <strong>{g.name}</strong>
-                    <small>
-                      {[g.count + " 行", g.chase && "待催 " + g.chase, g.check && "待核 " + g.check,
-                        gaps.length && "入库缺口 " + gaps.join(" / ")].filter(Boolean).join(" · ")}
-                    </small>
+                    {"start" in g ? <StartTitle group={g} /> : (
+                      <>
+                        <strong>{g.name}</strong>
+                        <small>
+                          {[g.count + " 行", g.chase && "待催 " + g.chase, g.check && "待核 " + g.check,
+                            gaps.length && "入库缺口 " + gaps.join(" / ")].filter(Boolean).join(" · ")}
+                        </small>
+                      </>
+                    )}
                   </button>
                   {active && (
                     !group.data ? <GpsPending {...group} retry={group.error && scope.orderGroupId ? refresh : group.retry} /> :
-                    expanded.preview && group.data.preview ? (
+                    expanded.focus && "allTotal" in data ? (
+                      <FocusedPreview
+                        row={expanded.focus}
+                        scope={scope}
+                        data={data}
+                        refresh={refresh}
+                        back={() => expand({ ...expanded, focus: undefined })}
+                      />
+                    ) : expanded.preview && "preview" in group.data && group.data.preview ? (
                       <Preview
                         path={path}
                         revision={expanded.revision}
@@ -437,9 +578,33 @@ export function MaterialFollowUp({
                             预览催料清单
                           </button>
                         )}
-                        {page.rows.map((row) => (
-                          <FollowRow key={materialId(row.material)} row={row} day={data.day} drill={drill} ctx={ctx} />
-                        ))}
+                        {page.rows.map((row) =>
+                          "lots" in row && "allTotal" in data ? (
+                            <StartDetail
+                              key={materialId(row.material)}
+                              row={row}
+                              scope={scope}
+                              data={data}
+                              refresh={refresh}
+                              drill={(target) => drill(row.material, 19, target)}
+                            >
+                              {row.facts.chase && !data.stale && row.material.demand && (
+                                <button
+                                  className="wn-link"
+                                  onClick={(e) => {
+                                    remember(e.currentTarget);
+                                    expand({ ...expanded, focus: row });
+                                  }}
+                                >预览催料清单</button>
+                              )}
+                              {ctx && row.material.demand && (
+                                <NoteButton ctx={ctx} demandKey={row.material.demand.key} />
+                              )}
+                            </StartDetail>
+                          ) : (
+                            <FollowRow key={materialId(row.material)} row={row} day={data.day} drill={drill} ctx={ctx} />
+                          )
+                        )}
                         <GpsPager
                           label="物料明细翻页"
                           total={page.total}

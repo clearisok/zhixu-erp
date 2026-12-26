@@ -1,6 +1,7 @@
 import { routeChanges } from "./change-routes.js";
 import { routeFieldGroups } from "./field-groups.js";
 import { applyArrivals, readArrivals, routeArrival } from "./batch-arrivals.js";
+import { startPage } from "./start-page.js";
 import { followPage, followQuery } from "./follow-page.js";
 import { routeOrderGroups, selectedMembers } from "./order-groups.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
@@ -146,7 +147,8 @@ export async function routeGps(
       "orderGroupVersion",
       "page",
       ...(follow
-        ? ["follow", "batch", "filter", "group", "part", "revision", "preview"]
+        ? ["follow", "batch", "filter", "group", "part", "revision", "preview",
+           "window", "riskOnly", "shipmentGroup", "focusOrder", "demandKey"]
         : ["sort", "desc", "flat", "trim", "extra", "advice"]),
       "review",
       "overseas",
@@ -173,7 +175,7 @@ export async function routeGps(
     schedule = [actor, current].every((a) =>
       a.permissions.includes("schedule.view"),
     );
-    if (pathname === prefix + "/schedule" || follow?.filter === "risk") {
+    if (pathname === prefix + "/schedule" || follow?.filter === "risk" || follow?.start || follow?.focusOrder) {
       requirePermission(actor.permissions, "schedule.view");
       requirePermission(current.permissions, "schedule.view");
     }
@@ -236,7 +238,10 @@ export async function routeGps(
   }
   const resource = pathname.slice(prefix.length);
   if (follow && view) {
-    sendJson(response, 200, { ...followPage(s, selected, follow, plans, view), ...(history ? { history } : {}) });
+    const page = follow.start
+      ? startPage(s, selected, follow, plans, view)
+      : followPage(s, selected, follow, plans, view);
+    sendJson(response, 200, { ...page, ...(history ? { history } : {}) });
   } else if (v4) {
     const sort = count(p.get("sort"), -1, 20);
     if (sort !== -1 && sort !== 1 && sort < 7) bad();

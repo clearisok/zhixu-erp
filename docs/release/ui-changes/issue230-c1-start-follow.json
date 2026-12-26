@@ -1,0 +1,31 @@
+{
+  "baselineSha": "88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2",
+  "level": "V2",
+  "paths": [
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/material-changes.tsx",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-events.tsx",
+    "features/next-desk/material-follow-up.tsx",
+    "features/next-desk/shipment-items.tsx",
+    "features/next-desk/start-follow.css",
+    "features/next-desk/start-follow.tsx",
+    "features/next-desk/start-links.css",
+    "features/next-desk/start-links.tsx"
+  ],
+  "pages": [
+    "material",
+    "order-list",
+    "order-detail"
+  ],
+  "visibleDifference": "跟进抽屉增加按开工，可切换近七天、全部、未排单和仅看风险。展开单条物料后可逐批核对到厂和出运，并查看只读正式排单。从批次详情可反查对应开工，逐层返回原筛选位置。物料主表及登记弹窗保持原样。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue230-c1-start-follow.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue230-c1-start-follow.md",
+    "server/integration/next-start-follow.integration.test.mjs",
+    "server/integration/start-follow.test.mjs"
+  ]
+}

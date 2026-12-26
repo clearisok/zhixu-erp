@@ -1,0 +1,123 @@
+.wn.mt-follow .mt-start-counts,
+.wn.mt-follow .mt-start-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+}
+.wn.mt-follow .mt-start-counts {
+  margin-bottom: 8px;
+}
+.wn.mt-follow .mt-start-counts button,
+.wn.mt-follow .mt-start-line button.wn-link {
+  min-height: 32px;
+  margin: 0;
+}
+.wn.mt-follow .mt-follow-title.mt-start-title {
+  grid-template-columns: auto minmax(56px, .7fr) 1.2fr 1.65fr minmax(90px, auto);
+  line-height: 1.5;
+  padding: 12px 2px;
+}
+.wn.mt-follow .mt-start-title small {
+  display: block;
+}
+.wn.mt-follow .mt-start-title[aria-expanded="true"] .mt-start-style strong {
+  color: var(--forest-dark);
+}
+.mt-start-status {
+  text-align: right;
+  font-size: 13px;
+}
+.mt-start-status[data-label="预计晚于上线"] {
+  color: #c73b31;
+}
+.mt-start-status:is([data-label="备料偏紧"],[data-label="尚未覆盖需求"],[data-label="待核"]) {
+  color: #aa451d;
+}
+.mt-start-status[data-label="已登记覆盖"] {
+  color: #087b69;
+}
+.wn.mt-follow .mt-follow-row.mt-start-row {
+  margin: 0 0 12px 20px;
+  padding: 10px 14px 6px;
+  border: 0;
+  background: var(--cream);
+  border-radius: 8px;
+}
+.mt-start-amounts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.mt-start-amounts span {
+  display: grid;
+  gap: 3px;
+  line-height: 1.5;
+}
+.mt-start-amounts b {
+  font-size: 14px;
+}
+.mt-start-preview > strong {
+  display: block;
+  margin-bottom: 8px;
+}
+/* Keep the drawer, list and its scroll owner mounted. Only the active branch
+   is visible and reachable by Tab while following a ticket or a schedule. */
+.wn.mt-start-mode:has(.mt-c1-detail, .mt-start-preview)
+  > :not(.mt-follow-group:has(.mt-c1-detail, .mt-start-preview)),
+.wn.mt-start-mode .mt-follow-group:has(.mt-c1-detail, .mt-start-preview)
+  > :not(.mt-start-preview, .mt-start-row:has(.mt-c1-detail)),
+.wn.mt-start-mode .mt-start-row:has(.mt-c1-detail) > :not(.mt-c1-links) {
+  display: none;
+}
+.wn.mt-start-mode .mt-follow-group:has(.mt-c1-detail, .mt-start-preview) {
+  border-top: 0;
+}
+.wn.mt-start-mode .mt-start-row:has(.mt-c1-detail) {
+  background: none;
+  padding: 0;
+  margin: 0;
+}
+.mt-start-row .cb-notes:has(.cb-link[aria-expanded="true"]) {
+  flex-basis: 100%;
+}
+
+@container logistics (max-width: 620px) {
+  .wn.mt-follow .mt-follow-title.mt-start-title {
+    grid-template-columns: auto minmax(46px, .7fr) minmax(0, 1fr) auto;
+    gap: 4px 6px;
+    font-size: 13px;
+  }
+  .mt-start-name {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    color: var(--muted);
+  }
+  .wn.mt-follow .mt-start-name small {
+    display: inline;
+    margin-left: 8px;
+  }
+  .mt-start-title .mt-start-status {
+    grid-row: 1;
+    grid-column: 4;
+  }
+  .mt-start-amounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wn.mt-follow .mt-follow-row.mt-start-row {
+    margin-left: 0;
+    padding-inline: 10px;
+  }
+}
+
+@container logistics (max-width: 360px) {
+  .wn.mt-follow .cb-switch:has(button:nth-child(4)) {
+    flex-wrap: wrap;
+  }
+  .wn.mt-follow .cb-switch:has(button:nth-child(4)) button {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+}

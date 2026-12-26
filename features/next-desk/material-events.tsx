@@ -1,6 +1,8 @@
 import { type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { arrivalLabel } from "./gps-model";
+import type { MaterialScope } from "./order-group-selection";
+import { EventStart } from "./start-links";
 import { Badge } from "./boards";
 import { Facts } from "./gps-details";
 import { GpsTable } from "./gps-client";
@@ -182,6 +184,9 @@ function ArrivalCoverage({ r, day }: { r: Material; day: string }) {
 
 export function Events({
   r,
+  scope,
+  capturedAt,
+  refresh,
   items,
   day,
   detail,
@@ -192,6 +197,9 @@ export function Events({
   ...settings
 }: Setting & {
   r: Material;
+  scope: MaterialScope;
+  capturedAt: string;
+  refresh: () => void;
   items: Material[];
   day: string;
   detail: Detail;
@@ -432,6 +440,9 @@ export function Events({
             ]}
           />
           {tab === "到厂" && <ArrivalCoverage r={r} day={day} />}
+          {r.demand && (
+            <EventStart key={materialId(r)} material={r} scope={scope} capturedAt={capturedAt} refresh={refresh} />
+          )}
           <div className="mt-inline">
             <Option {...settings} />
             {source && (

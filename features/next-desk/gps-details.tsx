@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Drawer } from "@/components/foundation";
+import { ShipmentStart } from "./start-links";
 
 import type { GpsDetail, GpsShipment } from "../../server/cargo/gps-view";
 import { followPath } from "./flow-model";
@@ -202,6 +203,9 @@ function Shipment({ orderId, id, pick, go }: PickGps & Nav) {
   return (
     <>
       <h3>{shipmentTitle(s)}</h3>
+      {req.data.direct && (
+        <ShipmentStart group={id} orderId={orderId} capturedAt={req.data.capturedAt} refresh={req.retry} />
+      )}
       <Facts
         rows={[
           [

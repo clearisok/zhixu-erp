@@ -1,5 +1,11 @@
 # 决策日志
 
+### D230-C1 · Next 开工与物料跟进
+
+2026-12-26 · Active · [实施授权](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083331127) · [方案 v1](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083163136)。延续 D230-A、D226-V5、D232-P、D238。仅正式订单、物料进度和排单三项读取权同时有效时开放。按最早适用正式开工日及颜色核对，同日多段保留段明细，物料需求只计一次。各批按可靠日期累计，登记量与预计量分开，同日多票不归责于某一票。预约、过期未登、按预计补录和不可靠分配不作覆盖证据。
+
+[按开工与反查](../server/cargo/start-page.ts) 以有权合同和核实的出运分配标识关联 V5 需求，整票登记仍独立执行。[只读详情](../features/next-desk/start-links.tsx) 验证版本及正式排单段，不使用存档或试排。原采购责任判断、团队备注和权限不变。
+
 ### D236-B · Next 目录复用和分阶段重试
 
 2026-12-26 · Active · [批准 v4](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059382160)。仅对 Next 直采进程，替代 D236 中逐单重读目录和整轮调度方式。[双读校验](../server/ainuoke-source/next-directory.ts)只接受同会话、同来源、同账号、未过期的完整凭据。可独立证实的一次分页首尾重叠只能拒发并重读。[串行调度](../server/local-edition/next-schedule.ts)保留共同的目录前提、各自的发布时间和故障等待。单合同失败保留上次可信记录，货运九表同批提交。身份或范围冲突、来源安全、证书及人工暂停仍阻断。沿用原有权限、字段、明细双读、历史和成功时间。
