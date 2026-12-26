@@ -1,9 +1,9 @@
-# 织序 Next · 当前接力
+# 织序 Next · 成本核算接力
 
-2026-12-26 · main **edf4ed87c091f975806ab9f6e82da49eebbc62d1** · [#260](https://github.com/clearisok/zhixu-erp/pull/260) · [#230 C1 v1.1](tasks/active/issue230-c1-shipping-risk.md) · [同步与发布范围](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8094170960)
+2026-12-26 · main **2fc11be02cf05ac1d5dc6ba1734baba15274d270** · [#217](https://github.com/clearisok/zhixu-erp/issues/217) · [#245](https://github.com/clearisok/zhixu-erp/pull/245) · [本机授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8092951110)
 
-任务分支 `feat/230-c1-shipping-risk` 从 216ff4d0 同步 #261、#262，保留双方决策、发布证据和原摘要。用户授权新 CI 通过后合并 #260，仅在现网版本上发布 #260 的应用增量。检查应用清单、共享锁、配对备份和断网恢复，再核对运行版本、业务链和访问边界。
+`feat/217-cost-next-page` 从干净的 `42fba88582c1c1f50b762b5139edf0db3bcfd6e0` 同步以上主线。保留 D217-F、D204-V5、D230-C1 及 D230-C1.1 和两边的发布证据。核对[成本入口](../server/app.ts)与同版调价接口、[本机启动](../scripts/next-local/server.cjs)的成本验收隔离及调价开关。
 
-[线上核对](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8094162625)的 Next 应用为 6e509ffbf1973285acf56cee22e8c98080a648eb。保留已运行的 [#261](tasks/active/issue254-weaveops-ok.md)、[#204 报价与关账](tasks/active/issue204-fx-ledger.md)、[成本核算](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8090946668)及 0077。目录日直接计价关闭，个人连接、物料采集与成本读取继续独立运行。不能直接用缺少成本功能的主线包覆盖现网。
+自购面料三种状态的实现为 `1ae839a7f7107815cec787f0bfb9b80e7fbf1d7f`，见[状态](CURRENT_STATE.md)及 [#217 记录](tasks/active/issue217-cost-v1-20261223.md)。此次仅同步 #245，不合入主线，不部署。后续发布需另获授权，核对现网版本、应用和成本读取端的配套关系，保留系统管理员限制。
 
-[同步前主线](tasks/completed/2026-12-26-before-260-sync/main-AI_HANDOFF.md) · [同步前 #260](tasks/completed/2026-12-26-before-260-sync/pr260-AI_HANDOFF.md) · 实际合并、发布及人工验收分别见 [#230](https://github.com/clearisok/zhixu-erp/issues/230)。
+[同步前主线](tasks/completed/2026-12-26-before-245-sync/main-AI_HANDOFF.md) · [同步前 #245](tasks/completed/2026-12-26-before-245-sync/pr245-AI_HANDOFF.md) · [#230 出运跟进](https://github.com/clearisok/zhixu-erp/issues/230) · [#204 汇率调价](tasks/active/issue204-fx-ledger.md)

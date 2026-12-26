@@ -1,0 +1,40 @@
+# Junto Next only. The web process cannot access the read-only account.
+services:
+  cost-reader:
+    image: "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6"
+    pull_policy: never
+    user: "10001:65534"
+    working_dir: /next
+    entrypoint: ["flock", "-n", "/cost-channel/owner.lock", "python3", "-B"]
+    command: ["tools/cost/serve_next.py"]
+    environment:
+      WEAVEOPS_REVISION: ${NEXT_COST_REVISION:-${WEAVEOPS_REVISION:?required}}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 32
+    mem_limit: 512m
+    cpus: 1
+    ulimits:
+      core: 0
+    healthcheck:
+      test: ["CMD", "python3", "-B", "-c", "import socket; s=socket.socket(socket.AF_UNIX); s.settimeout(2); s.connect('/cost-channel/reader.sock'); s.close()"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - ./releases/${NEXT_COST_REVISION:-${WEAVEOPS_REVISION:?required}}:/next:ro
+      - ./cost/channel:/cost-channel
+      - ./material/feed:/material-feed:ro
+      - ./material/pins.json:/private/pins.json:ro
+      - ./material/install.json:/private/install.json:ro
+      - ${NEXT_MATERIAL_AUTH:?required}/username:/private/username:ro
+      - ${NEXT_MATERIAL_AUTH:?required}/password:/private/password:ro
+  app:
+    environment:
+      WEAVEOPS_NEXT_COSTING: "1"
+    volumes:
+      - ./cost/channel:/cost-channel:ro
+      - ./cost/history:/cost-history

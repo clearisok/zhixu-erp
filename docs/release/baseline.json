@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "edf4ed87c091f975806ab9f6e82da49eebbc62d1",
+  "baselineSha": "2fc11be02cf05ac1d5dc6ba1734baba15274d270",
   "verifiedAt": "2026-12-26",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7057,6 +7057,81 @@
       "changeReason": "Preserve D230-B publication history and D236-B scoped retries from the two parents of the integration with #246."
     },
     {
+      "id": "local-cost-v1-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "4d374e47d619ddf58a08f04bb2acc1199f399f2d",
+      "sha256": "e086c4bf49dfcb17e1206acaf87d5682ba4c83e63eceb1b4fbf534c994ceaaff",
+      "supersedes": "next-workflow-navigation-decisions-20261222",
+      "changeReason": "Record D217 for the independent local-only costing tool approved in #217. Production capabilities and acceptance evidence remain unchanged."
+    },
+    {
+      "id": "local-cost-v1-dual-decisions-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7741f6f26469b60020996a18325239c50c43e685",
+      "sha256": "733b590a3451a4a757c5d4f08a871d480b18e22426b23a4acb921725a3051a99",
+      "supersedes": "local-cost-v1-decisions-20261223",
+      "changeReason": "Record the approved D217 revision in #217 for purchase and issue costing, usage, labor, freight and manual exchange rates. Preserve existing local history and deployment boundaries."
+    },
+    {
+      "id": "cost-v1-next-decisions-merge-20261223",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d2b1edc231494256a7bc3e4905e8ebdf899c911b",
+      "sha256": "ed0e41c832bab8c67b5e8bafe88a35a1ffcd59278c63be0ccb529a98d25ab984",
+      "mergeOf": [
+        "local-cost-v1-dual-decisions-20261223",
+        "next-personal-quote-decisions-20261223"
+      ],
+      "changeReason": "Preserve both histories in PR #218. D217-COST identifies the local costing decision separately from Next material tracking D217. Both scopes are unchanged."
+    },
+    {
+      "id": "cost-v1-next-page-decisions-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2d05981588cd3f52a5c738962bbc2be23f446af1",
+      "sha256": "44f30b9bcbd4012282312a9436fa94078cab84bb53987ff83196743df0b2ac20",
+      "mergeOf": ["next-material-fields-20261225", "cost-v1-next-decisions-merge-20261223"],
+      "changeReason": "Keep both decision histories for the local Next presentation of #217. Only local presentation changes, with the same ledger and costing rules."
+    },
+    {
+      "id": "cost-next-integration-decisions-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ae5b7338a2dd78a1c9f0442d9c2c4753f6006d21",
+      "sha256": "974561bfaa386c5fc341e8aee2a228b1d465ff2c9063a232a77020e4cc8f4681",
+      "supersedes": "cost-v1-next-page-decisions-20261225",
+      "changeReason": "Authorize #217 in the Next shell with a session-bound ledger and new local read-only acceptance. Keep standalone history and previous release evidence."
+    },
+    {
+      "id": "cost-next-admin-deployment-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c27968859f24d0db85994f796ac61a1eac0f234a",
+      "sha256": "f7c77e0d0d79569b7702f480f12a87a90ba8858d9d8daa4113395004a97f7e1b",
+      "mergeOf": ["next-sync-resilience-main-20261226", "cost-next-integration-decisions-20261225"],
+      "changeReason": "Preserve the worker and costing decision lineages and record approval for a Next release restricted to system administrators."
+    },
+    {
+      "id": "cost-next-244-integration-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e558d92f5a23519f63a47f426ebff409a97b633b",
+      "sha256": "f7c77e0d0d79569b7702f480f12a87a90ba8858d9d8daa4113395004a97f7e1b",
+      "supersedes": "cost-next-admin-deployment-20261226",
+      "changeReason": "Carry forward the exact #245 decision history when integrating main #244. Shipment confirmation and administrator-only access are unchanged."
+    },
+    {
+      "id": "cost-next-v11-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e6773dcfb8fe31450e4eef8c1e366be493d63562",
+      "sha256": "5d705c1e2decf9173af35464ff6a145bd59288e9f41f8429be0afd053e0f9ebd",
+      "supersedes": "cost-next-244-integration-20261226",
+      "changeReason": "Record D217-11 local-only approval for exact selection after partial style search, partial cost disclosure and matched comparisons. Keep administrator access and previous deployment evidence."
+    },
+    {
       "id": "next-business-sync-20261226",
       "kind": "document",
       "path": "docs/DECISION_LOG.md",
@@ -7073,6 +7148,15 @@
       "sha256": "c75f1f5de1ba90879277a431384bebc95da1850741db05f24b193522b56f9283",
       "supersedes": "next-business-sync-20261226",
       "changeReason": "Carry D236-C forward at the verified integration of the shipment detail release in #244. Preserve both parents and the original review evidence."
+    },
+    {
+      "id": "cost-next-v11-sync-v5-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3a8b3312db4f3bc3805e96f8f65146c5209e8c9e",
+      "sha256": "f22552db6e876e14cf1fce8b34e8ecc6a817e6c1bfd1fb69c0ffc6750a497cc7",
+      "mergeOf": ["cost-next-v11-20261226", "next-business-sync-main-20261226"],
+      "changeReason": "Retain D217-11 costing and D236-C recovery decisions at the integration of #248 into #245."
     },
     {
       "id": "next-contract-isolation-20261226",
@@ -7118,6 +7202,33 @@
       "sha256": "d794e8a7346d2a63e9c975b76c344ab5d2e011e5f0a205dc1039fd107938f081",
       "supersedes": "next-shipment-merges-isolation-20261226",
       "changeReason": "Record the confirmed W23–W25 ledger fields and unit totals in D254-A while retaining D236-D and D252 on main."
+    },
+    {
+      "id": "cost-next-shipment-isolation-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5c18742d1d6f67f2001d7006d4e63c576767be01",
+      "sha256": "5337cd02c7ede18ebff92aeca6e69ac4fe005d9dc6d7887746d047ce66ceef4c",
+      "mergeOf": ["cost-next-v11-sync-v5-20261226", "next-shipment-merges-isolation-20261226"],
+      "changeReason": "Preserve the costing, shipment merge and source isolation decisions from both parents of the #255 integration."
+    },
+    {
+      "id": "next-261-live-cost-reconciliation-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b5545a491ee6ce60cb5fee26efef15b858b980f5",
+      "sha256": "f8f0d500a258d14cc95f964be12067f353ff4c2bf165ebe3c20e6c275ccd3c71",
+      "mergeOf": ["next-weaveops-accepted-material-20261226", "cost-next-shipment-isolation-20261226"],
+      "changeReason": "Retain D254-A and the live costing decisions from both parents along with D252 and D236-D. No quantity, costing or access rule changes."
+    },
+    {
+      "id": "cost-fabric-requisition-states-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "1ae839a7f7107815cec787f0bfb9b80e7fbf1d7f",
+      "sha256": "cc0d40e96912d397dd5e6df68f259d66ae1a0ab240c0fb015f8d00fabc3bcd43",
+      "supersedes": "next-261-live-cost-reconciliation-20261226",
+      "changeReason": "Record D217-F for local verification of missing self-purchased fabric. Preserve the prior decision chain and access controls."
     },
     {
       "id": "next-204-fx-business-rules-20261226",
@@ -7172,6 +7283,15 @@
       "sha256": "04826bdba61b55d439674bab6b25155b164c95378b84f80cdda113d787f03e4b",
       "mergeOf": ["next-204-fx-decision-log-20261226", "next-start-shipping-risk-20261226"],
       "changeReason": "Retain the approved C1 shipping and planning decisions with the material ledger and FX rules from #261 and #262."
+    },
+    {
+      "id": "cost-245-fx-shipping-risk-sync-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "910e7e83eb1946872b2b0c7ec5bb95022c265146",
+      "sha256": "31a4d8e84ed4b5ce833332026dd20b81b53c4d49aed996e0ad3d22e9515cb9f9",
+      "mergeOf": ["cost-fabric-requisition-states-20261226", "next-start-shipping-risk-main-20261226"],
+      "changeReason": "Retain D217-F alongside D204-V5, D230-C1 and D230-C1.1 when bringing #262 and #260 into #245. No change to costing or access rules."
     }
   ],
   "pages": [
@@ -7580,7 +7700,8 @@
     "/workbench",
     "/styles",
     "/materials",
-    "/transit"
+    "/transit",
+    "/costing"
   ],
   "capabilities": [
     {
