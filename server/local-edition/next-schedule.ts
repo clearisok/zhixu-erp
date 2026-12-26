@@ -341,7 +341,7 @@ export async function runNextTick(
     if (freight) {
       stage = "freight";
       await check();
-      const { problem, at } = await prepared.collect();
+      const { problem, at, review } = await prepared.collect();
       if (problem !== undefined) {
         await failure(
           new SourceError(problem),
@@ -353,7 +353,7 @@ export async function runNextTick(
         await feed.endRound();
         plan.freight = {
           ...slot(clock() + period),
-          observation: observed(plan.freight, clock(), at),
+          observation: observed(plan.freight, clock(), at, review),
         };
         plan.directory.due = plan.freight.due;
         if (material && !remainder) plan.material.due = plan.freight.due;

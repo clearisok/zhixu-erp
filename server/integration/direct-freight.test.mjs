@@ -71,11 +71,12 @@ function sample(dates = ["08", "08"], numbers = ["TEST-CX-A", "TEST-CX-B"]) {
     arrived: "2026-12-19",
     review: false,
   });
-  const make = () =>
+  const make = (isolated) =>
     verifyGpsPhases(
       projectFreight(
         {
           contracts,
+          isolated,
           at: "2026-12-23T16:00:00Z",
           materials: data("6087051", materials),
           invoices: data("6087119", invoices),
@@ -84,8 +85,8 @@ function sample(dates = ["08", "08"], numbers = ["TEST-CX-A", "TEST-CX-B"]) {
         archive,
       ),
     );
-  const project = () => {
-    const s = make(),
+  const project = (isolated) => {
+    const s = make(isolated),
       linked = matchContracts(
         s,
         contracts.map(([sourceId, contract]) => ({
@@ -327,4 +328,29 @@ test("Rows outside the catalog block signing a visible part of an invoice", () =
     applyArrivals(s, linked, [], "buyer")[group.id].reason,
     "合同范围待核",
   );
+});
+
+test("isolated orders cannot make a partial invoice appear received or signable", () => {
+  for (const queried of [true, false]) {
+    const { project, materials } = sample(["10", "10"]);
+    if (!queried) materials.pop();
+    const { s, linked, groups: [group] } = project(["DEMO-222"]);
+    assert.equal(group.lines, 1);
+    const [valid, isolated] = s.orders;
+    assert.equal(isolated.failed, true);
+    assert.equal(isolated.checkedAt, null);
+    assert.equal(isolated.items.length, 0);
+    assert.equal(valid.failed, false);
+    assert.equal(valid.items[0].batches[0].arrived, null);
+    assert.equal(applyArrivals(s, linked, [], "buyer")[group.id].reason, "合同范围待核");
+    assert.throws(() => project(["UNKNOWN"]), /direct_contract_identity/);
+  }
+});
+
+test("isolating an unrelated bill leaves a complete invoice signable", () => {
+  const { project, materials, archive } = sample(["10", "10"], ["TEST-CX-A", "OTHER"]);
+  archive.orders[0].items[0].batches[0].arrived = null;
+  materials.pop();
+  const { s, linked, groups: [group] } = project(["DEMO-222"]);
+  assert.ok(applyArrivals(s, linked, [], "buyer")[group.id].signature);
 });
