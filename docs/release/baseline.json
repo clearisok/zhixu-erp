@@ -7055,6 +7055,15 @@
       "sha256": "a8ca6a7c85805b1b1b59af61089416d9c450abf5a4a413a2e0319ea584ee9435",
       "mergeOf": ["next-material-changes-main-sync-20261225", "next-sync-resilience-20261226"],
       "changeReason": "Preserve D230-B publication history and D236-B scoped retries from the two parents of the integration with #246."
+    },
+    {
+      "id": "next-shipment-merges-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e7289116ce88aff1756de4eba5048f4c22e7370a",
+      "sha256": "598904224252ca5399631c69f7ece3add68c4e00453c648c0c3aaf4b831ef737",
+      "supersedes": "next-sync-resilience-main-20261226",
+      "changeReason": "Record D252 for explicit invoice membership additions with independent evidence. Preserve the automatic invoice and receipt decisions."
     }
   ],
   "pages": [

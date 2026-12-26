@@ -2,14 +2,19 @@
   "baselineSha": "88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2",
   "level": "V2",
   "paths": [
+    "app/next-desk.css",
+    "features/next-desk/gps-details.tsx",
     "features/next-desk/gps-model.ts",
-    "features/next-desk/gps.tsx"
+    "features/next-desk/gps.tsx",
+    "features/next-desk/shipment-items.tsx",
+    "features/next-desk/shipment-merge.tsx"
   ],
   "pages": ["material", "order-list", "order-detail"],
-  "visibleDifference": "艾诺科出运列表从按最近出库调整为逾期、当日预计和未报关等跟进优先，同等条件按单号自然排序。",
+  "visibleDifference": "艾诺科出运列表从按最近出库调整为逾期、当日预计和未报关等跟进优先，同等条件按单号自然排序。暂未报关可核对已有发票和整组物料后归入，提示日期依据与后果。明细和导出注明人工归并。",
   "approval": {"status": "user-approved", "reference": "docs/tasks/active/issue252-shipment-merge.md"},
   "evidence": [
     "docs/tasks/active/issue252-shipment-merge.md",
-    "server/integration/direct-freight.test.mjs"
+    "server/integration/direct-freight.test.mjs",
+    "server/integration/direct-freight-ui.integration.test.mjs"
   ]
 }

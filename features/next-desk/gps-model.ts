@@ -93,6 +93,7 @@ export const shipmentFields = (s: GpsShipmentSummary) => [
   range(s.eta) || "",
   s.arrivals.join(" / "),
   s.phase,
+  s.mergeConflict ? "归并待复核" : s.mergedIssues?.length ? "人工归并 "+s.mergedIssues.join(" / ") :
   s.expressByDay ? "按出库日归批" : s.unassignedIssue || (s.undated ? s.undated + " 行历史到厂未录日期" : ""),
 ];
 export function materialState(d: GpsMaterial) {
@@ -227,6 +228,7 @@ export function shipmentMatches(
     s.day,
     shipmentTitle(s),
     s.unassignedIssue,
+    ...(s.mergedIssues ?? []),
     ...(s.originals??[]),
     ...s.orderIds.flatMap((id) => {
       const o = index.get(id);

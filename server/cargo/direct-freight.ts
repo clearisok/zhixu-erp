@@ -34,7 +34,7 @@ function transportMode(value: unknown) {
   if (/^express$/i.test(mode)) return "Express";
   return /^air$/i.test(mode) ? "Air" : mode;
 }
-function estimate(day: string | null, mode: string) {
+export function estimate(day: string | null, mode: string) {
   const n = days.get(mode);
   return day && n
     ? new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)

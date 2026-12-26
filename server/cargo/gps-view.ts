@@ -122,7 +122,7 @@ function summary(entries: Entry[], s: GpsSnapshot) {
           arrivalSource: b[0].arrivalSource,
           unresolved: b[0].unresolved,
           expressByDay: b[0].expressByDay,
-          unassignedIssue: b[0].unresolved ? b[0].issue : undefined,
+          unassignedIssue: b[0].unresolved || (b[0].mergeConflict && !b[0].invoice) ? b[0].issue : undefined,
         }
       : {}),
     unmatched: b.filter((x) => !x.invoice).length,

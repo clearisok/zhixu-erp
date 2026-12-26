@@ -1,3 +1,4 @@
+import ExcelJS from "exceljs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { syntheticEdition } from "./gps-fixture.mjs";
@@ -77,7 +78,8 @@ test(
         row[materials.fields.indexOf("CnName")] = "加厚双面斜纹染色布".repeat(
           6,
         );
-      if (i === 1) row[materials.fields.indexOf("CnName")] = "";
+      if (i === 1) row[materials.fields.indexOf("CnName")] = "纯棉罗纹";
+      if (i === 2) row[materials.fields.indexOf("CnName")] = "";
       row[materials.fields.indexOf("ckdh")] = "ISSUE" + i;
       row[materials.fields.indexOf("cydh")] = "SHIP" + i;
       materials.rows.push(row);
@@ -154,6 +156,37 @@ test(
             "close linked materials",
           );
         };
+        const mergeButton =
+          "[...document.querySelectorAll('button')].find(b=>b.textContent==='归并发票')";
+        const invoiceInput = "#wg-merge-invoice";
+        const inputInvoice = (name) =>
+          evaluate(`(() => {
+            const e=document.querySelector('${invoiceInput}');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(name)});
+            e.dispatchEvent(new Event('input',{bubbles:true}));
+          })()`);
+        async function openMerge() {
+          await evaluate(mergeButton + ".click()");
+          await until(
+            "!!document.querySelector('#wg-merge-invoice')",
+            "merge form",
+          );
+          assert.equal(await evaluate(confirm + ".disabled"), true);
+          await inputInvoice("NEW-CX");
+          await evaluate(
+            "document.querySelector('.wg-merge-input button').click()",
+          );
+          await until(table + "?.tBodies[0].rows.length===1", "source preview");
+          await has("确认归入 NEW-CX");
+          assert.equal(await evaluate(confirm + ".disabled"), false);
+          assert.equal(
+            await evaluate(`(() => {
+            const e=document.querySelector(".wg-merge-modal");
+            return e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().width<=innerWidth;
+          })()`),
+            true,
+          );
+        }
         const openArrival = () =>
           evaluate(
             "[...document.querySelectorAll('button')].find(b=>b.textContent==='确认到厂').click()",
@@ -222,6 +255,40 @@ test(
             /部分到厂|Cargo-GPS/,
           );
           await screen("invoice-" + width);
+          assert.deepEqual(
+            await evaluate(
+              "[...document.querySelectorAll('td:first-child button')].map(b=>b.textContent).slice(0,3)",
+            ),
+            ["暂未报关", "未报关快递", "NEW-CX"],
+          );
+          await openMerge();
+          await has("尚未到厂，归并后随整票确认");
+          await screen("merge-preview-" + width);
+          await evaluate(
+            "document.querySelector('.wg-merge-scope button').click()",
+          );
+          await until(
+            table + "?.tBodies[0].rows.length===372",
+            "whole projected invoice",
+          );
+          await inputInvoice("NEW-CX-bad");
+          assert.equal(await evaluate(confirm + ".disabled"), true);
+          await evaluate(
+            "document.querySelector('.wg-merge-input button').click()",
+          );
+          await has("未匹配到唯一可用发票");
+          await evaluate(
+            "document.querySelector('[role=dialog] footer button').click()",
+          );
+          await until(
+            "!document.querySelector('[role=dialog]')",
+            "cancel merge",
+          );
+          assert.equal(
+            (await f.pool.query("SELECT * FROM cargo_shipment_merges"))
+              .rowCount,
+            0,
+          );
           await evaluate(preview + ".click()");
           await until(
             table + "?.tBodies[0].rows.length === 371",
@@ -347,12 +414,31 @@ test(
           "arrival provenance",
         );
         await screen("arrival-detail");
+        await command("Emulation.setDeviceMetricsOverride", {
+          width: 1440,
+          height: 940,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await visit("/transit?order=" + f.primary);
+        await has("归并发票");
+        await openMerge();
+        await has("2 份合同 · 372 行");
+        await has("计入到厂");
+        await screen("merge-recorded");
+        await evaluate(confirm + ".click()");
+        await has("已归入 NEW-CX");
+        await has("含人工归并");
+        await visit("/transit");
+        await has("372 / 372 行");
+        await screen("merge-result");
+        assert.equal(await evaluate(mergeButton + "===undefined"), true);
         await login("follow");
         await visit("/transit");
         await has("NEW-CX");
         await evaluate(preview + ".click()");
         await until(
-          table + "?.tBodies[0].rows.length === 371",
+          table + "?.tBodies[0].rows.length === 372",
           "read-only materials",
         );
         assert.ok(
@@ -361,6 +447,71 @@ test(
           ),
         );
         await closePreview();
+        const search = (value) =>
+          evaluate(`(() => {
+          const e=document.querySelector('input[placeholder^="发票、合同"]');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});
+          e.dispatchEvent(new Event('input',{bubbles:true}));
+        })()`);
+        const numbers =
+          "[...document.querySelectorAll('td:first-child button')].map(b=>b.textContent)";
+        await search("ISSUE1");
+        await until(numbers + ".length===1", "merged document search");
+        assert.deepEqual(await evaluate(numbers), ["NEW-CX"]);
+
+        // Second snapshot, deliberately reverse document numbers across the page boundary.
+        for (let i = 27; i > 0; i--) {
+          const row = [...materials.rows[0]];
+          for (const name of ["id", "cymxid", "ckmxid", "rkmxid", "cgmxid"])
+            row[materials.fields.indexOf(name)] = 1000 + i;
+          row[materials.fields.indexOf("ckdh")] = "ORDER" + i;
+          row[materials.fields.indexOf("ckrq")] = day(
+            i === 1 ? -10 : i === 2 ? -8 : -2,
+          );
+          materials.rows.push(row);
+          invoices.rows.push(["ORDER" + i, "SHIP0", "面料", "INV-" + i]);
+          declarations.rows.push(["TEST" + i, "INV-" + i]);
+        }
+        edition.gps = projectFreight(
+          {
+            at: new Date().toISOString(),
+            contracts,
+            materials,
+            invoices,
+            declarations,
+          },
+          edition.gps,
+        );
+        await visit("/transit");
+        await has("INV-1");
+        assert.equal(await evaluate(mergeButton + "===undefined"), true);
+        await screen("priority");
+        await search("INV-");
+        await has("1–25 / 27");
+        const expected = Array.from({ length: 27 }, (_, i) => "INV-" + (i + 1));
+        assert.deepEqual(await evaluate(numbers), expected.slice(0, 25));
+        await evaluate(
+          "document.querySelector('.wg-pages button:last-child').click()",
+        );
+        await has("26–27 / 27");
+        assert.deepEqual(await evaluate(numbers), expected.slice(25));
+        // Consume the application's real XLSX blob without a system download.
+        await evaluate(`(() => {
+          const click = HTMLAnchorElement.prototype.click;
+          HTMLAnchorElement.prototype.click = async function() {
+            HTMLAnchorElement.prototype.click=click;
+            const data=await (await fetch(this.href)).arrayBuffer();
+            window.sheetBytes=Array.from(new Uint8Array(data));
+          };
+          [...document.querySelectorAll('button')].find(b=>b.textContent.includes('导出筛选结果')).click();
+        })()`);
+        await until("!!window.sheetBytes", "shipment workbook");
+        const book = new ExcelJS.Workbook();
+        await book.xlsx.load(Buffer.from(await evaluate("window.sheetBytes")));
+        assert.deepEqual(
+          book.worksheets[0].getColumn(1).values.slice(2),
+          expected,
+        );
         assert.deepEqual(errors, []);
       },
     );

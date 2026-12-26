@@ -77,11 +77,15 @@ export function ShipmentItems({
   if (changed || items.changed)
     return <p role="alert">批次已变化，请关闭后刷新并重新核对。</p>;
   if (!items.lines) return <GpsPending {...items} />;
+  return <ShipmentItemTable lines={items.lines} />;
+}
+
+export function ShipmentItemTable({ lines }: { lines: GpsShipment["lines"] }) {
   return (
     <GpsTable
       label="本批物料明细"
       columns={["款号", "品名", "颜色", "数量"]}
-      rows={items.lines.map((line) => ({
+      rows={lines.map((line) => ({
         id: line.batch.id,
         cells: [
           line.style || "—",

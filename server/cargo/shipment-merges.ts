@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { digest } from "./demand-exceptions.js";
-import { shipmentId } from "./direct-freight.js";
+import { estimate, shipmentId } from "./direct-freight.js";
 import type { GpsBatch, GpsSnapshot, GpsTrack } from "./gps-source.js";
 import { matchContracts, type ContractLink } from "./gps-view.js";
 import {
@@ -92,7 +92,12 @@ export function mergeHash(lines: Line[], source = false) {
   );
 }
 
-export function joinInvoice(target: Line[], source: Line[], sourceKey: string) {
+export function joinInvoice(
+  target: Line[],
+  source: Line[],
+  sourceKey: string,
+  eta = target[0].batch.eta,
+) {
   const first = target[0].batch;
   const all = [...target, ...source];
   const day = all.reduce(
@@ -109,7 +114,7 @@ export function joinInvoice(target: Line[], source: Line[], sourceKey: string) {
       invoice: first.invoice,
       day,
       mode,
-      eta: first.eta,
+      eta,
       arrived: first.arrived,
       arrivalSource: first.arrivalSource,
       unresolved: undefined,
@@ -191,6 +196,17 @@ export function projectMerges(
     }
     if (targets.has(group)) bases.set(group, base);
   }
+  // Declaring a previously merged document can move the upstream aggregate
+  // ETA. Verify the original invoice independently before reusing its ETA.
+  const originalEtas = new Map<string, string>();
+  for (const [key, base] of bases) {
+    if (groups.get(key)?.length === base.length) continue;
+    const dates = base.map(({ batch: b }) =>
+      estimate(b.issueDay ?? null, b.issueMode ?? ""),
+    );
+    if (dates.length && dates.every(Boolean))
+      originalEtas.set(key, dates.sort().at(-1)!);
+  }
   const saved = new Map(receipts.map((r) => [r.group_key, r]));
   const changes = new Map<string, GpsBatch>();
   const failed = new Set<string>();
@@ -209,7 +225,7 @@ export function projectMerges(
       first.invoice === m.invoice &&
       !first.expressByDay &&
       target.every((l) => !l.batch.review) &&
-      first.eta === m.eta &&
+      (first.eta === m.eta || originalEtas.get(m.target_key) === m.eta) &&
       source.every(
         ({ batch: b }) =>
           (b.group === m.source_key && b.unresolved === "pending") ||
@@ -223,7 +239,9 @@ export function projectMerges(
         ? approvedReceipt && receipt.arrived === m.arrived && !first.arrived
         : !m.basis ||
           (first.arrivalSource === m.basis && first.arrived === m.arrived));
-    const joined = matches ? joinInvoice(target, source, m.source_key) : [];
+    const joined = matches
+      ? joinInvoice(target, source, m.source_key, m.eta)
+      : [];
     if (
       !matches ||
       mergeHash(joined) !== m.after_hash ||

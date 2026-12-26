@@ -14,3 +14,16 @@
 起点 2b27d3964ebfc6f449ca3262a61c3f994e6464bb，工作区干净且已核实送达。仅本次开发环境。见 D252、0076、server/cargo/merge-routes.ts 和 shipment-merges.ts。原票登记和新关联共享事务锁。请求内先验证全体归属、原号及成员，再按合同筛选。逐次校验归并前后范围，只有原登记凭据和新关联同时吻合时才扩展本次读取的范围。不会修改原登记或采集快照。读取授权不含归并审计中的成员详情和操作者。写入需实时 order.view、style_progress.read、style_progress.edit 及同源校验。
 
 隔离 PostgreSQL 16.15 合成合同，迁移和到厂归并 14 项通过，含从 0075 前向升级、同票补号、改票、数量漂移、并发一次生效、过期、权限、日期和预计日补录不计入实收。迁移测试初次比较时错误过滤了 0075 已有备注权限，已限为仅在本轮应用 0075 时排除新增行，复测通过。涉及新表和最小授权，禁止在未获发布批准时写真实库。
+
+## 第三阶段 · 归并界面和跨页核对
+
+从干净的 e7289116ce88aff1756de4eba5048f4c22e7370a 开始，远端已核实。复用 #242 物料表和现有弹窗，只有精确核对后才能提交。改变输入立即撤销预览。全局和单合同查看按原权限，写入按整票范围。追加连续两次归并后上游补号、原票预计日早于新增行自身预计日的回归。重核原票预计日，防止正式补号导致重复或单纯因汇总时效变化丢失已核实的签收。
+
+- 1440 桌面及 390 窄屏在隔离 Chrome、合成订单验证。暂未报关原单 ISSUE1 的纯棉罗纹 12 米，输入 NEW-CX 并核对，展开整票可见 372 行。输入无效号后不能提交，取消无写入。先在隔离库登记 371 行，随后从单合同入口归并，刷新核对同一日期 372 行。只读账号没有归并入口。输入原单号只匹配合并后的目标票。
+- 另在同一套件加入 27 票同前缀的逆序测试数据，包含逾期、当日预计和在途。在两页检查顺序，用 ExcelJS 读回浏览器实际生成的工作簿，完整筛选结果 27 票逐一相符。运行角色不能读取归并审计详情或修改归并表。截图只来自隔离环境，随 Codex 对话交付。Windows 真实验收需待获批上线。
+- 补全 D252 的前向文档证据前，旧基线自测报告决策记录有变。追加 e7289116 的决策证据，保留原证据和所有截图。以 88c4dec6 为基线，npm test 1,108 项、npm run test:release-baseline 192 项及发布守卫 6 个界面路径通过。
+- 类型和 lint 通过。Node 24.24.0、隔离 PostgreSQL 16.15 及本机 Chrome 联合回归 81 项通过，无跳过。执行下列命令。验证环境参考 [#237](issue237-next-ledger-focus.md)，验证与日后真实发布分开记录。
+
+```sh
+node --import tsx --test --test-concurrency=1 server/integration/{next-follow-up.integration.test.mjs,direct-freight-ui.integration.test.mjs,migration-activation.integration.test.ts,ainuoke-storage-v2.integration.test.ts,direct-freight.test.mjs,next-direct.integration.test.ts,next-tracking.integration.test.mjs,follow-up.test.mjs,follow-page.test.mjs,personal-order-groups.integration.test.mjs,material-field-groups.integration.test.mjs,next-field-groups.integration.test.mjs,next-personal-groups.integration.test.mjs,next-group-scope.integration.test.mjs,next-factory-style-ui.integration.test.mjs,gps-ui.integration.test.mjs,next-ledger-loading-ui.integration.test.mjs,next-source-boundaries-ui.integration.test.mjs,fresh-start.integration.test.ts}
+```
