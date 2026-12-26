@@ -157,6 +157,8 @@ test("Next distinguishes pre-markup unit cost, source estimate and per-plan targ
       await evaluate(button("明细表")+".click()");
       await until("!!document.querySelector('.qc-list-estimate')","detail list");
       await has("¥31.50");
+      const detailRow = await evaluate("[...document.querySelectorAll('tbody tr')].find(row=>row.innerText.includes('DR-992'))?.innerText");
+      assert.match(detailRow, /¥109\.30\s*\/\s*¥116\.50/);
       await screen("w13-detail");
     }
     await visit(detail(id));
@@ -217,6 +219,142 @@ test("Next missing trim usage selects the hidden line, explicit zero persists an
     assert.ok(await evaluate(button("已最新")+".disabled"));
     await screen("w06-current");
     assert.deepEqual(errors,[]);
+  });
+});
+
+test("Next replacing one fabric adds a distinct master without overwriting the original", { timeout: 65000 }, async t => {
+  const f = await startFulfillment(t, { withUi: true });
+  await f.pool.query(`INSERT INTO app_role_permissions VALUES
+    ('drill-finance','quote.edit'),('drill-finance','quote.cost.edit'),('drill-finance','settings.fabric.edit')`);
+  const repo = createQuoteRepository(f.pool);
+  const source = await repo.getById("SK-222");
+  const id = source.quote.revisions[0].priceVersions[0].fabrics[0].sourceLibraryItemId;
+  const original = async () => (await f.pool.query("SELECT * FROM quote_master_fabrics WHERE id=$1", [id])).rows[0];
+  const before = await original();
+  assert.equal(before.name, "斜纹布");
+  await withDeskBrowser(t, f, async ({ command, login, visit, evaluate, until, has, screen, errors }) => {
+    await resize(command, 1440);
+    await login("finance");
+    await visit(detail("SK-222"));
+    const field = "[...document.querySelectorAll('#quote-section-fabrics .qc-fabric-compact-card .is-name input')].find(n=>n.offsetWidth)";
+    const save = "[...document.querySelectorAll('#quote-section-fabrics button[title=保存到面料库]')].find(n=>n.offsetWidth)";
+    await until(field + "?.value==='斜纹布' && !" + field + ".disabled", "editable linked fabric");
+    await evaluate(`(() => {
+      const field = ${field};
+      field.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "水洗斜纹布");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.blur();
+      document.querySelector("#quote-section-fabrics").scrollIntoView({ block:"center", behavior:"instant" });
+    })()`);
+    await until(save + "?.getAttribute('aria-label')==='保存水洗斜纹布到面料库'", "new fabric ready");
+    await evaluate(save + ".click()");
+    await has("“水洗斜纹布”已存入面料库");
+    await screen("w10-fabric");
+    assert.deepEqual(await original(), before);
+    const created = (await f.pool.query("SELECT id FROM quote_master_fabrics WHERE name='水洗斜纹布'")).rows;
+    assert.equal(created.length, 1);
+    assert.notEqual(created[0].id, id);
+    assert.equal((await repo.getById("SK-222")).version, source.version);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test("Next quote lifecycle gives explicit choices for FX, copy, deletion and the default revision", { timeout: 85000 }, async t => {
+  const f = await startFulfillment(t, { withUi: true });
+  for (const permission of ["quote.edit", "quote.cost.edit", "quote.create", "quote.delete",
+    "quote.revision.view", "quote.revision.update", "settings.brand.edit",
+    "quote.confirm", "quote.settings.edit", "commercial.sale.edit", "quote.order_price.adjust"]) {
+    await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-finance',$1)", [permission]);
+  }
+  const repo = createQuoteRepository(f.pool);
+  const source = await repo.getById("DR-992");
+  const [first, second] = source.quote.revisions;
+  assert.equal(source.quote.defaultRevisionId, second.revisionId);
+  assert.ok(second.confirmationSummary.confirmedCount > 0);
+  await withDeskBrowser(t, f, async ({ command, login, visit, evaluate, until, has, screen, errors }) => {
+    const target = selector => "document.querySelector(" + JSON.stringify(selector) + ")";
+    const click = async expression => {
+      await until(expression + "?.offsetWidth>0 && !" + expression + ".disabled", expression);
+      await evaluate(expression + ".click()");
+    };
+    const listMore = target(".ops-page-actions button[aria-label=更多报价操作]");
+    const detailMore = target(".qc-quote-action-more button[aria-label=更多报价操作]");
+    await resize(command, 1440);
+    await login("finance");
+    await visit("/quote-center");
+    await click(listMore);
+    await click(button("汇率事件"));
+    await click(button("＋ 新建汇率事件"));
+    await click("[...document.querySelectorAll('.qc-fx-brands label')].find(n=>n.textContent.includes('西棠'))?.querySelector('input')");
+    await has("可调价品牌 · 已选 1");
+    await screen("w03-fx");
+    await click(button("选择款号"));
+    await click("[...document.querySelectorAll('.qc-fx-row')].find(n=>n.textContent.includes('DR-992'))?.querySelector('button')");
+    await click(button("设置调价"));
+    const checks = "document.querySelectorAll('[role=dialog] tbody input[type=checkbox]')";
+    await until(checks + ".length===2", "two price plans");
+    await click(checks + "[0]");
+    await evaluate(`(() => {
+      const field = document.querySelector('[role=dialog] input[placeholder="如 6.5"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "6.25");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await click(button("预览调价"));
+    await has("生效并同步订单");
+    assert.equal(await evaluate("document.querySelectorAll('.qc-fx-result tbody tr').length"), 1);
+    assert.ok(await evaluate("document.querySelector('.qc-fx-result tbody').innerText.includes('加厚款')"));
+    await screen("w03-preview");
+    assert.equal((await repo.getById("DR-992")).version, source.version);
+
+    await visit("/quote-center");
+    await click(listMore);
+    await click(button("复制报价"));
+    await click(target("input[aria-label='选择 DR-992']"));
+    await click(button("复制所选报价（选一张）"));
+    await has("新款号");
+    await evaluate(`(() => {
+      const field = document.querySelector('[role=dialog] input.qc-control');
+      field.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "DR-993");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await screen("w04-copy");
+    await click(button("创建独立 V1"));
+    await until("location.pathname.endsWith('/detail') && location.search.includes('id=')", "new quote route");
+    await has("DR-993");
+    const id = await evaluate("new URL(location.href).searchParams.get('id')");
+    assert.notEqual(id, "DR-992");
+    const copy = await repo.getById(id);
+    assert.equal(copy.quote.revisions.length, 1);
+    assert.equal(copy.quote.revisions[0].baseInfo.quoteStyleNo, "DR-993");
+    assert.equal(copy.quote.revisions[0].priceVersions.length, second.priceVersions.length);
+    assert.equal(copy.quote.revisions[0].confirmationSummary.confirmedCount, 0);
+    assert.equal(copy.quote.activeEstimateCost, null);
+    await click(detailMore);
+    await click(button("删除报价"));
+    await has("有客户确认或关联订单时不能删除");
+    await screen("w09-delete");
+    await click(button("取消"));
+    assert.equal((await repo.getById(id)).version, copy.version);
+    assert.equal((await repo.getById("DR-992")).version, source.version);
+
+    await visit(detail("DR-992"));
+    await click(detailMore);
+    await until(button("删除报价") + "?.disabled", "confirmed quote cannot be deleted");
+    await screen("w09-protected");
+    await click(button("报价版本"));
+    await click("[...document.querySelectorAll('.qc-revision-pill')].find(b=>b.innerText.includes('历史'))");
+    await has("设为默认报价版本");
+    await screen("w15-switch");
+    await evaluate("window.confirm = message => message.includes('将 V1 设为默认报价版本')");
+    await click(button("设为默认报价版本"));
+    await until("document.readyState === 'complete' && !!document.querySelector('.qc-quote-action-more') && !document.querySelector('.qc-revision-picker')", "default revision restored");
+    const restored = await repo.getById("DR-992");
+    assert.equal(restored.quote.defaultRevisionId, first.revisionId);
+    assert.equal(restored.quote.revisions.length, 2);
+    assert.deepEqual(restored.quote.revisions[1].confirmationSummary, second.confirmationSummary);
+    assert.deepEqual(errors, []);
   });
 });
 

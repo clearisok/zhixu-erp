@@ -21,7 +21,7 @@ function populate({ edition, feed }) {
         id, CnColor: (711 + j) + " " + color,
         cgmxid: id, cgdh: "PO-" + id,
         rkmxid: id, rkdh: "IN-" + id, rknum: n,
-        ckmxid: id, ckdh: "OUT-" + id, ckrq: day(-1), OutStoreNum: 60, ckhdyc: 60,
+        ckmxid: id, ckdh: "OUT-" + id, ckrq: day(-1), OutStoreNum: 60, ckhdyc: i === 3 && j === 0 ? 61 : 60,
         cymxid: id, cydh: "SHIP-" + id, cyrq: day(-1), CYNum: 60,
         TransType: ["Sea", "Land", "Express"][j % 3],
       };
@@ -187,6 +187,17 @@ async function exercise(t, nativeZoom) {
     await has("实物与采购之差");
     await has("实物与需求之差");
     await screen("w24-po");
+    await click("出库");
+    await has("出库含多余仓");
+    await has("OUT-137");
+    const quantities = "[...document.querySelectorAll('.mt-ledger .mt-value')].map(n=>n.textContent.trim())";
+    assert.deepEqual(await evaluate(quantities + ".slice(2,5)"), ["60", "1", "61"]);
+    await screen("c3-outbound");
+    await click("出运");
+    await has("出运单号 / 明细");
+    await has("SHIP-137");
+    assert.equal(await evaluate(quantities + "[4]"), "60 米");
+    await screen("c3-shipment");
     await click("返回物料详情");
     await until("!!" + gapCell, "return to receipt list");
     await click("平铺列表");
