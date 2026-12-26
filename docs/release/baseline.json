@@ -7055,6 +7055,15 @@
       "sha256": "a8ca6a7c85805b1b1b59af61089416d9c450abf5a4a413a2e0319ea584ee9435",
       "mergeOf": ["next-material-changes-main-sync-20261225", "next-sync-resilience-20261226"],
       "changeReason": "Preserve D230-B publication history and D236-B scoped retries from the two parents of the integration with #246."
+    },
+    {
+      "id": "next-ideas-receipts-254-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "4228bf8f56e7bbd7a4aa898d2e524c640999b81b",
+      "sha256": "01d15b993057834dc5522f92ccd63f5e342ad15d70c80ebcc364fe86127060e9",
+      "supersedes": "next-sync-resilience-main-20261226",
+      "changeReason": "Record D254-A for the approved read-only receipt comparisons and two additional personal fields. Preserve prior source and receipt decisions."
     }
   ],
   "pages": [
