@@ -5,6 +5,7 @@ import { projectFreight, invoiceNumber } from "../cargo/direct-freight.ts";
 import {
   matchContracts,
   gpsOverview,
+  gpsDetail,
   gpsShipment,
   gpsMaterials,
   verifyGpsPhases,
@@ -97,6 +98,22 @@ function sample(dates = ["08", "08"], numbers = ["TEST-CX-A", "TEST-CX-B"]) {
   };
   return { project, materials, invoices, archive, declarations };
 }
+test("shipment names are distinct and bounded within the current contract scope", () => {
+  const { project, materials } = sample();
+  materials[0].CnName = "A";
+  materials[1].CnName = "B";
+  const { s, linked } = project();
+  const names = () => gpsOverview(s, linked).shipments[0].materialPreview;
+  assert.deepEqual(names(), { names: ["A", "B"], count: 2 });
+  assert.deepEqual(gpsDetail(s, linked[0], false).shipments[0].materialPreview,
+    { names: ["A"], count: 1 });
+  assert.deepEqual(gpsDetail(s, linked[1], false).shipments[0].materialPreview,
+    { names: ["B"], count: 1 });
+  const items = linked[0].tracks[0].items;
+  items.push(...[" C ", "D", " A ", ""].map(name => ({ ...items[0], name })));
+  assert.deepEqual(names(), { names: ["A", "B"], count: 4 });
+  assert.equal(gpsOverview({ ...s, direct: false }, linked).shipments[0].materialPreview, undefined);
+});
 test("same main number is atomic across orders, with preserved documents and one physical quantity", () => {
   const { project, materials, archive } = sample();
   materials[0].OutStoreNum = 5;

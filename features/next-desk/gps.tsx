@@ -21,6 +21,7 @@ import { TrackingTable, TrackingFilters } from "./material-tracking";
 import { LiveMaterials, showLiveMaterials } from "./live-materials";
 import { materialRange } from "./material-range";
 import { BatchArrival, type ArrivalDraft } from "./batch-arrival";
+import { ShipmentItemsDialog } from "./shipment-items";
 import { GpsDrawer, type PickGps } from "./gps-details";
 import {
   amount,
@@ -356,6 +357,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   );
   const ctx = useGps();
   const [draft, setDraft] = useState<ArrivalDraft>();
+  const [itemsBatch, showItems] = useState<GpsOverview["shipments"][number]>();
   function arrival(s: GpsOverview["shipments"][number]) {
     if (s.arrivalSource) return <div key="arrival">{s.arrivals[0]}<small>{arrivalLabel(s.arrivalSource)}</small></div>;
     if (!overview.direct || !ctx?.ledger || s.confirmed)
@@ -471,6 +473,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           overview.direct?"最晚出库日":"出库日",
           "运输方式",
           ...(order ? [] : ["关联合同"]),
+          ...(overview.direct ? ["关联物料"] : []),
           "已记到厂 / 分配",
           "预计到厂",
           "实际到厂",
@@ -509,6 +512,21 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
                     </button>
                   ),
                 ]),
+            ...(overview.direct
+              ? [
+                  <button
+                    key="materials"
+                    className="wn-link wg-shipment-preview"
+                    aria-haspopup="dialog"
+                    onClick={() => showItems(s)}
+                  >
+                    <span>{s.materialPreview?.names.join("、") || "品名待核"}</span>
+                    {s.materialPreview && s.materialPreview.count > 2 && (
+                      <span>等 {s.materialPreview.count} 种</span>
+                    )}
+                  </button>,
+                ]
+              : []),
             <div key="qty">
               {s.confirmed} / {s.lines} 行
               {!!s.undated && <small>其中 {s.undated} 行无日期</small>}
@@ -531,6 +549,14 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
         }))}
       />
       <GpsPager total={list.length} start={start} size={size} set={page} />
+      {itemsBatch && (
+        <ShipmentItemsDialog
+          batch={itemsBatch}
+          capturedAt={req.data?.capturedAt ?? overview.capturedAt}
+          orderId={orderId}
+          close={() => showItems(undefined)}
+        />
+      )}
       {draft && (
         <BatchArrival draft={draft} close={() => setDraft(undefined)} refresh={() => {
           ctx?.refresh();

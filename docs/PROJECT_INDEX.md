@@ -1,6 +1,12 @@
+2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [#217 成本核算 V1.1](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083476047) · [#244 出运物料核对](tasks/active/issue242-shipment-items.md)
+
 2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [Next 成本核算 #217](features/COST_TOOL.md) · [审批与记录](tasks/active/issue217-cost-v1-20261223.md)
 
 2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [#217 织序页面版](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056508654) · [本机工具](features/COST_TOOL.md)
+
+2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [PR #244](https://github.com/clearisok/zhixu-erp/pull/244) · [出运物料核对](tasks/active/issue242-shipment-items.md) · [用户合并与上线授权](https://github.com/clearisok/zhixu-erp/pull/244#issuecomment-8082844094)
+
+2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [Next #242 逐行确认到厂和 #243 关联物料](tasks/active/issue242-shipment-items.md) · [页面](features/NEXT_DESK.md)
 
 2026-12-26 · main **37676f8aea3113ed00d80f14de373060ca319d9c** · [Next #236 v4](tasks/active/issue236-next-material-recovery.md#v4-目录复用与分开恢复) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
 
