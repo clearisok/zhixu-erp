@@ -163,6 +163,65 @@ test(
   },
 );
 
+test(
+  "skipping an applicable price cannot confirm the month until the sale is reviewed",
+  { timeout: 120000 },
+  async (t) => {
+    const f = await ledgerFixture(t);
+    const id = await f.order();
+    const { draft, publish, review, decide, line } = ledgerOperations(f);
+    const { commit, operation, detail } = await openPeriod(f);
+    await commit("sync_month_outputs");
+    const before = (await detail()).items.map((i) => i.snapshot);
+    const stale = await operation("confirm_period");
+    await publish(await draft("6.50", "2026-12-01", "28.55"), []);
+    const skipped = (await review(id)).proposal;
+    assert.equal(skipped.skipped, true);
+    assert.equal(skipped.kept, false);
+    assert.equal(skipped.applicable, true);
+    assert.equal(skipped.reason, null);
+    await assert.rejects(operation("confirm_period"), closingCode("closing_pending_sale_review"));
+    assert.ok((await operation("sync_month_outputs")).p.warnings.includes("closing_pending_sale_review"));
+    const result = await executeClosingCommand(f.pool, f.actor, stale.cmd);
+    assert.ok(result.status === "rejected" && result.error.code === "closing_pending_sale_review");
+    assert.equal((await detail()).period.status, "open");
+    assert.deepEqual(
+      (await detail()).items.map((i) => i.snapshot),
+      before,
+    );
+    await decide(id, "lock");
+    await operation("confirm_period");
+    await decide(id, "unlock");
+    await assert.rejects(operation("confirm_period"), closingCode("closing_pending_sale_review"));
+    await decide(id, "keep");
+    await commit("confirm_period");
+    assert.equal((await line(id))[0].salePrice, "29");
+    assert.deepEqual(
+      (await detail()).items.map((i) => i.snapshot),
+      before,
+    );
+  },
+);
+
+test(
+  "same-amount skipped pricing requires a decision and adoption requires an explicit financial sync",
+  { timeout: 120000 },
+  async (t) => {
+    const f = await ledgerFixture(t);
+    const id = await f.order();
+    const { draft, publish, decide, line } = ledgerOperations(f);
+    const { commit, operation } = await openPeriod(f);
+    await commit("sync_month_outputs");
+    await publish(await draft("6.50", "2026-12-01", "29"), []);
+    await assert.rejects(operation("confirm_period"), closingCode("closing_pending_sale_review"));
+    await decide(id, "apply");
+    assert.equal((await line(id))[0].salePrice, "29");
+    await assert.rejects(operation("confirm_period"), closingCode("closing_sale_reconciliation_required"));
+    await commit("sync_month_outputs");
+    await commit("confirm_period");
+  },
+);
+
 test("confirmation and repricing in separate transactions cannot both win", { timeout: 120000 }, async (t) => {
   const f = await ledgerFixture(t),
     { pool, actor } = f;

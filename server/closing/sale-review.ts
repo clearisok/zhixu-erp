@@ -24,7 +24,13 @@ export async function pendingSaleReviews(c: PoolClient, ids: string[]) {
   for (let i = 0; i < scope.length; i += 100) {
     const heads = await orderHeads(c, { orders: scope.slice(i, i + 100).map((r) => r.id) });
     const books = await loadBooks(c, [...new Set(heads.map((h) => h.quoteId))]);
-    if ((await readCandidates(c, heads)).some((x) => currentPlan(x, books).proposal.pending)) return true;
+    for (const candidate of await readCandidates(c, heads)) {
+      const { proposal } = currentPlan(candidate, books);
+      // A skipped batch may be superseded by a later offer, but it is not
+      // a decision to keep the current sale. Only count an actionable target.
+      if (proposal.pending || (proposal.skipped && proposal.applicable && !proposal.kept && !proposal.reason))
+        return true;
+    }
   }
   return false;
 }
