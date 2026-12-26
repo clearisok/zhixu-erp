@@ -8,4 +8,6 @@
 
 [成本核算 #245](https://github.com/clearisok/zhixu-erp/pull/245) 的自购面料状态增量和[出运入口 #259](https://github.com/clearisok/zhixu-erp/pull/259) 分别评审，未并入此分支。后续如主线或现网前进，先核对应用、成本读取、个人服务、采集和数据库版本，保留现网已启用的功能。
 
+兼容分支已对齐本页所列 main，原始决策与两边的历史依据均已保留。独立本机构建、发布基线及回归通过，详见[工程核对](AI_HANDOFF.md)。
+
 [同步前主线](tasks/completed/2026-12-26-before-261-current-sync/main-CURRENT_STATE.md) · [同步前兼容分支](tasks/completed/2026-12-26-before-261-current-sync/compat-CURRENT_STATE.md)

@@ -7274,6 +7274,15 @@
       "sha256": "f8f0d500a258d14cc95f964be12067f353ff4c2bf165ebe3c20e6c275ccd3c71",
       "mergeOf": ["next-weaveops-accepted-material-20261226", "cost-next-shipment-isolation-20261226"],
       "changeReason": "Retain D254-A and the live costing decisions from both parents along with D252 and D236-D. No quantity, costing or access rule changes."
+    },
+    {
+      "id": "next-261-fx-start-cost-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "cfd1000f03fbb32b96d3615d39d5475160287f8d",
+      "sha256": "cbcb072e23d3b3809e999701febb72437589bd2336aee769c1d5af493a7423ce",
+      "mergeOf": ["next-261-live-cost-reconciliation-20261226", "next-start-shipping-risk-main-20261226"],
+      "changeReason": "Retain the deployed costing and W18–W28 decisions alongside D204-V5 and D230-C1.1 on the current main branch. No change to business rules."
     }
   ],
   "pages": [
