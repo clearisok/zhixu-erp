@@ -22,7 +22,7 @@ test(
     const materials = {
       report: "6087051",
       fields:
-        "ExpContractNo id lx CnName QtyUnit TotalNum cgmxid cgnum rkmxid rknum ckmxid ckdh ckrq OutStoreNum cymxid cydh cyrq CYNum TransType".split(
+        "ExpContractNo id lx CnName QtyUnit TotalNum cgmxid cgnum rkmxid rknum ckmxid ckdh ckrq OutStoreNum cymxid cydh cyrq CYNum TransType CnColor".split(
           " ",
         ),
       rows: contracts.map(([, c], i) => [
@@ -45,6 +45,7 @@ test(
         "2026-12-08",
         12,
         "Land quickly",
+        "藏青",
       ]),
     };
     const invoices = {
@@ -72,20 +73,45 @@ test(
       for (const field of ["id", "cgmxid", "rkmxid", "ckmxid", "cymxid"])
         row[materials.fields.indexOf(field)] = 100 + i;
       row[materials.fields.indexOf("TransType")] = mode;
+      if (i === 0)
+        row[materials.fields.indexOf("CnName")] = "加厚双面斜纹染色布".repeat(
+          6,
+        );
+      if (i === 1) row[materials.fields.indexOf("CnName")] = "";
       row[materials.fields.indexOf("ckdh")] = "ISSUE" + i;
       row[materials.fields.indexOf("cydh")] = "SHIP" + i;
       materials.rows.push(row);
     }
     for (const n of ["派送1", "派送2", "INVALID"])
       invoices.rows.push(["ISSUE2", "SHIP2", "面料", n]);
-    for (const [i, row] of materials.rows.slice(0, 2).entries()) {
-      const extra = [...row];
+    // Repeated names and colors are separate allocations, including across units.
+    for (let i = 0; i < 371; i++) {
+      const extra = [...materials.rows[i % 2]];
+      const [name, color, unit, quantity] = [
+        ["全棉斜纹布", "藏青", "米", 12],
+        ["树脂纽扣", "本白", "粒", 500],
+        ["全棉斜纹布", "藏青", "千克", 3.5],
+        ["金属拉链", "古铜", "条", 20],
+        ["涤纶缝纫线", "墨绿", "轴", 16],
+        ["棉织带", "浅灰", "米", 28],
+      ][i % 6];
+      extra[materials.fields.indexOf("CnName")] = name;
+      extra[materials.fields.indexOf("CnColor")] = color;
+      extra[materials.fields.indexOf("QtyUnit")] = unit;
+      for (const field of [
+        "TotalNum",
+        "cgnum",
+        "rknum",
+        "OutStoreNum",
+        "CYNum",
+      ])
+        extra[materials.fields.indexOf(field)] = quantity;
       for (const field of ["id", "cgmxid", "rkmxid", "ckmxid", "cymxid"])
         extra[materials.fields.indexOf(field)] = 200 + i;
-      extra[materials.fields.indexOf("ckrq")] = day(-2 + i);
+      extra[materials.fields.indexOf("ckrq")] = day(-2 + (i % 2));
       extra[materials.fields.indexOf("ckdh")] = "NEW" + i;
       materials.rows.push(extra);
-      invoices.rows.push(["NEW" + i, "SHIP" + i, "面料", "NEW-CX"]);
+      invoices.rows.push(["NEW" + i, "SHIP" + (i % 2), "面料", "NEW-CX"]);
     }
     declarations.rows.push(["D5", "NEW-CX"]);
     edition.gps = projectFreight(
@@ -113,6 +139,58 @@ test(
         errors,
       }) => {
         await login("buyer");
+        const table =
+          "document.querySelector('[role=dialog] table[aria-label=本批物料明细]')";
+        const confirm = "document.querySelector('[role=dialog] .solid')";
+        const preview = `[...document.querySelectorAll('td[data-label="关联物料"] button')].find(b=>b.closest('tr').innerText.includes('NEW-CX'))`;
+        const detailRequests =
+          "performance.getEntriesByType('resource').filter(r=>r.name.includes('/gps/shipment?')).length";
+        const closePreview = async () => {
+          await evaluate(
+            "document.querySelector('[aria-label=关闭关联物料]').click()",
+          );
+          await until(
+            "!document.querySelector('[role=dialog]')",
+            "close linked materials",
+          );
+        };
+        const openArrival = () =>
+          evaluate(
+            "[...document.querySelectorAll('button')].find(b=>b.textContent==='确认到厂').click()",
+          );
+        async function verifyBatch() {
+          await until(
+            table + "?.tBodies[0].rows.length === 371",
+            "complete invoice",
+          );
+          await has("2 份合同 · 371 行分配");
+          assert.equal(await evaluate(confirm + ".disabled"), false);
+          assert.deepEqual(
+            await evaluate(
+              `Array.from(${table}.tHead.rows[0].cells,c=>c.innerText)`,
+            ),
+            ["款号", "品名", "颜色", "数量"],
+          );
+          const rows = await evaluate(
+            `Array.from(${table}.tBodies[0].rows,r=>Array.from(r.cells,c=>c.textContent))`,
+          );
+          assert.equal(new Set(rows.map((r) => r[0])).size, 2);
+          for (const line of [
+            "全棉斜纹布/藏青/12 米",
+            "全棉斜纹布/藏青/3.5 千克",
+            "树脂纽扣/本白/500 粒",
+          ])
+            assert.ok(
+              rows.some((r) => r.slice(1).join("/") === line),
+              line,
+            );
+          assert.equal(
+            await evaluate(
+              `${table}.parentElement.scrollWidth<=${table}.parentElement.clientWidth+1`,
+            ),
+            true,
+          );
+        }
         for (const width of [1440, 390]) {
           await command("Emulation.setDeviceMetricsOverride", {
             width,
@@ -128,16 +206,42 @@ test(
           await has("按出库日归批");
           await has("未报关快递");
           await has("暂未报关");
+          await has("品名待核");
+          assert.equal(await evaluate(detailRequests), 0);
+          assert.equal(
+            await evaluate(preview + ".textContent"),
+            "全棉斜纹布、树脂纽扣等 5 种",
+          );
+          assert.ok(
+            await evaluate(
+              `[...document.querySelectorAll('td[data-label="关联物料"] button')].every(b=>b.offsetHeight<=2*parseFloat(getComputedStyle(b).lineHeight)+1)`,
+            ),
+          );
           assert.doesNotMatch(
             await evaluate("document.body.innerText"),
             /部分到厂|Cargo-GPS/,
           );
           await screen("invoice-" + width);
-          await evaluate(
-            "[...document.querySelectorAll('button')].find(b=>b.textContent==='确认到厂').click()",
+          await evaluate(preview + ".click()");
+          await until(
+            table + "?.tBodies[0].rows.length === 371",
+            "all materials",
           );
+          assert.equal(await evaluate(detailRequests), 1);
+          assert.ok(
+            await evaluate(
+              "!document.querySelector('[role=dialog] input, [role=dialog] .solid')",
+            ),
+          );
+          await screen("linked-items-" + width);
+          await closePreview();
+          await openArrival();
           await has("确认整批到厂");
-          await has("2 份合同 · 2 行分配");
+          await verifyBatch();
+          assert.equal(
+            await evaluate("document.querySelector('[role=dialog] ul')===null"),
+            true,
+          );
           assert.equal(
             await evaluate(
               "document.querySelector('[role=dialog] input').value",
@@ -145,6 +249,17 @@ test(
             day(),
           );
           await screen("arrival-" + width);
+          assert.ok(
+            await evaluate(`(() => {
+            const el=${table}.parentElement;
+            el.scrollTop=el.scrollHeight;
+            return el.scrollTop>0 && Math.abs(el.getBoundingClientRect().top-${table}.tHead.rows[0].cells[0].getBoundingClientRect().top)<3;
+          })()`),
+          );
+          await evaluate(
+            "document.querySelector('[role=dialog] [aria-expanded]').click()",
+          );
+          await has("DEMO-222");
           await evaluate(
             "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='取消').click()",
           );
@@ -162,11 +277,52 @@ test(
         }
         await visit("/transit?order=" + f.primary);
         await has("确认到厂");
-        await evaluate(
-          "[...document.querySelectorAll('button')].find(b=>b.textContent==='确认到厂').click()",
+        assert.equal(
+          await evaluate(preview + ".textContent"),
+          "全棉斜纹布、涤纶缝纫线",
         );
-        await has("2 份合同 · 2 行分配");
-        await has("DEMO-222");
+        await evaluate(preview + ".click()");
+        await until(
+          table + "?.tBodies[0].rows.length === 186",
+          "current contract only",
+        );
+        assert.doesNotMatch(
+          await evaluate(table + ".innerText"),
+          /树脂纽扣|金属拉链|棉织带/,
+        );
+        await closePreview();
+        await evaluate(`(() => {
+          const request = window.fetch.bind(window);
+          let calls = 0;
+          window.fetch = async (...args) => {
+            if (!String(args[0]).includes("/gps/shipment?")) return request(...args);
+            if (++calls === 1) return new Response("{}", {status:503});
+            const response = await request(...args);
+            if (calls !== 2) return response;
+            const detail = await response.json();
+            return Response.json({...detail, capturedAt:"2020-01-01T00:00:00Z"});
+          };
+        })()`);
+        await openArrival();
+        await until(
+          "document.querySelector('[role=dialog] [role=alert]')?.innerText.includes('重试')",
+          "detail retry",
+        );
+        assert.equal(await evaluate(confirm + ".disabled"), true);
+        await evaluate(
+          "document.querySelector('[role=dialog] [role=alert] button').click()",
+        );
+        await has("批次已变化");
+        assert.equal(await evaluate(confirm + ".disabled"), true);
+        await evaluate(
+          "document.querySelector('[role=dialog] footer button').click()",
+        );
+        await until(
+          "!document.querySelector('[role=dialog]')",
+          "close stale batch",
+        );
+        await openArrival();
+        await verifyBatch();
         const setDate = (date) =>
           evaluate(`(() => {
           const e=document.querySelector('[role=dialog] input');
@@ -182,7 +338,7 @@ test(
         await has("人工登记");
         await visit("/transit");
         await has("人工登记");
-        await has("2 / 2 行");
+        await has("371 / 371 行");
         await evaluate(
           "[...document.querySelectorAll('button')].find(b=>b.textContent.includes('NEW-CX')).click()",
         );
@@ -191,6 +347,20 @@ test(
           "arrival provenance",
         );
         await screen("arrival-detail");
+        await login("follow");
+        await visit("/transit");
+        await has("NEW-CX");
+        await evaluate(preview + ".click()");
+        await until(
+          table + "?.tBodies[0].rows.length === 371",
+          "read-only materials",
+        );
+        assert.ok(
+          await evaluate(
+            "!document.querySelector('[role=dialog] input, [role=dialog] .solid')",
+          ),
+        );
+        await closePreview();
         assert.deepEqual(errors, []);
       },
     );

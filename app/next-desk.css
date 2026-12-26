@@ -5015,3 +5015,145 @@ fieldset:disabled .ws-picker aside > .qc-button {
   font-size: 13px;
 }
 .ops-page-views .ow-tabs [aria-selected="true"] { background: white; }
+
+/* Shipment dialogs are portaled outside the ledger's responsive card layout. */
+.qc-modal.wg-shipment-modal {
+  width: min(720px, 100%);
+  min-width: 0;
+  color: var(--ink);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.qc-modal.wg-shipment-modal h2 {
+  font: 600 20px/1.4 -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+.wg-shipment-modal .qc-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wg-shipment-modal .qc-modal-body > :not(.wg-scroll) {
+  flex: none;
+  margin: 0;
+}
+.wg-shipment-modal .wg-facts {
+  grid-template-columns: 1fr 1.25fr 1fr;
+  background: var(--qc-soft);
+}
+.wg-contract-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--forest);
+  font-weight: 550;
+}
+.wg-contract-toggle::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.wg-contract-toggle[aria-expanded="true"]::after {
+  transform: rotate(135deg);
+}
+.wg-batch-contracts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  max-height: 100px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  gap: 6px 12px;
+  list-style: none;
+  padding: 0;
+  font-size: 13px;
+}
+.wg-arrival-date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wg-arrival-date input.qc-control {
+  min-width: 0;
+  width: min(175px, 56%);
+}
+.wg-shipment-modal .wg-scroll {
+  min-height: min(90px, 26dvh);
+  max-height: min(336px, 46dvh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.wg-shipment-modal table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.wg-shipment-modal :is(th, td) {
+  padding: 10px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.wg-shipment-modal th {
+  position: sticky;
+  top: 0;
+  background: var(--qc-soft);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.wg-shipment-modal th:nth-child(2) { width: 33%; }
+.wg-shipment-modal th:nth-child(3) { width: 20%; }
+.wg-shipment-modal :is(th, td):last-child { text-align: right; }
+.wg-shipment-modal td {
+  font-size: inherit;
+  color: inherit;
+  border-bottom: 1px solid var(--line);
+}
+.wg-shipment-modal p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.wg-shipment-modal [role="alert"] { color: var(--red); }
+@media (max-width: 550px) {
+  .wg-shipment-modal .wg-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
+  }
+  .wg-shipment-modal .wg-facts div:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .wg-shipment-modal .wg-facts div:nth-child(2) dt { display: none; }
+  .wg-shipment-modal :is(th, td) {
+    padding: 9px 5px;
+    font-size: 13px;
+  }
+  .wg-shipment-modal th:nth-child(2) { width: 29%; }
+  .wg-shipment-modal th:nth-child(3) { width: 18%; }
+  .wg-shipment-modal th:last-child { width: 27%; }
+  .wg-shipment-modal .wg-scroll { max-height: min(310px, 44dvh); }
+}
+.wn .wg-scroll .wg-shipment-preview {
+  max-width: min(100%, 15em);
+}
+.wg-shipment-preview > span:first-child {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.wg-shipment-preview > span + span {
+  flex: none;
+  white-space: nowrap;
+}

@@ -4,8 +4,10 @@ import { useState } from "react";
 import { Modal } from "@/components/foundation/modal";
 import type { GpsShipmentSummary } from "../../server/cargo/gps-view";
 import { json } from "./data";
+import { useGps } from "./gps-client";
 import { Facts } from "./gps-details";
 import { shipmentTitle } from "./gps-model";
+import { ShipmentItems, useShipmentItems } from "./shipment-items";
 
 export type ArrivalDraft = {
   batch: GpsShipmentSummary;
@@ -24,12 +26,21 @@ export function BatchArrival({
   refresh: () => void;
 }) {
   const { batch, contracts, signature, today } = draft;
+  const overview = useGps()?.data;
+  const option = overview?.arrivals?.[batch.id];
+  // Even when opened from a single order, confirmation covers the full batch.
+  const items = useShipmentItems(batch, overview?.capturedAt);
+  const changed =
+    !option || !("signature" in option) || option.signature !== signature ||
+    !!items.data?.shipment.confirmed;
+  const [expanded, expand] = useState(false);
   const [arrived, setDate] = useState(today);
   const [saving, setSaving] = useState(false);
   const [error, fail] = useState("");
   const invalid = !arrived || arrived < batch.day! || arrived > today;
+  const disabled = saving || invalid || !!error || changed || !items.lines?.length;
   async function save() {
-    if (saving || invalid || error) return;
+    if (disabled) return;
     setSaving(true);
     try {
       await json("cargo/arrivals", {
@@ -55,6 +66,7 @@ export function BatchArrival({
     <Modal
       open
       title="确认到厂"
+      className="wg-shipment-modal"
       onClose={close}
       closeDisabled={saving}
       footer={
@@ -64,7 +76,7 @@ export function BatchArrival({
           </button>
           <button
             className="wn-btn solid"
-            disabled={saving || invalid || !!error}
+            disabled={disabled}
             onClick={save}
           >
             {saving ? "登记中…" : "确认整批到厂"}
@@ -77,12 +89,27 @@ export function BatchArrival({
           [batch.expressByDay ? "快递批次" : "发票号", shipmentTitle(batch)],
           [
             "整批范围",
-            contracts.length + " 份合同 · " + batch.lines + " 行分配",
+            <span key="scope">
+              <button
+                type="button"
+                className="wg-contract-toggle"
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                {contracts.length} 份合同
+              </button>
+              {" · "}{batch.lines} 行分配
+            </span>,
           ],
           ["最晚出库日", batch.day],
         ]}
       />
-      <label className="wg-row">
+      {expanded && (
+        <ul className="wg-batch-contracts" aria-label="整批合同号" tabIndex={0}>
+          {contracts.map((c) => <li key={c}>{c}</li>)}
+        </ul>
+      )}
+      <label className="wg-arrival-date">
         实际到厂日期
         <input
           className="qc-control"
@@ -98,12 +125,8 @@ export function BatchArrival({
       {(invalid || error) && (
         <p role="alert">{error || "请选择最晚出库日至今天之间的日期"}</p>
       )}
-      <p>以下合同在本批次的全部分配行将一并登记，保存后不可重复登记或修改。</p>
-      <div className="wg-row">
-        {contracts.map((c) => (
-          <span key={c}>{c}</span>
-        ))}
-      </div>
+      <ShipmentItems items={items} changed={changed} />
+      <p>整批 {batch.lines} 行将一并登记，保存后不可重复登记或修改。</p>
     </Modal>
   );
 }

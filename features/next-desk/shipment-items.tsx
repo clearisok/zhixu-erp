@@ -1,0 +1,95 @@
+"use client";
+
+import { Modal } from "@/components/foundation/modal";
+import type {
+  GpsShipment,
+  GpsShipmentSummary,
+} from "../../server/cargo/gps-view";
+import { GpsPending, GpsTable, useGpsQuery } from "./gps-client";
+import { Facts } from "./gps-details";
+import { amount, shipmentTitle } from "./gps-model";
+
+export function useShipmentItems(
+  batch: GpsShipmentSummary,
+  capturedAt?: string,
+  orderId?: string,
+) {
+  const params = new URLSearchParams({ group: batch.id });
+  if (orderId) params.set("orderId", orderId);
+  const request = useGpsQuery<GpsShipment>("/shipment?" + params);
+  const detail = request.data;
+  if (!detail) return { ...request, lines: undefined, changed: false };
+
+  // Never let the list and its detail silently span different syncs or contracts.
+  const actual = new Set(detail.lines.map((line) => line.orderId));
+  const matches =
+    detail.capturedAt === capturedAt &&
+    detail.shipment.id === batch.id &&
+    detail.lines.length === batch.lines &&
+    actual.size === batch.orderIds.length &&
+    batch.orderIds.every((id) => actual.has(id)) &&
+    detail.lines.every((line) => line.batch.group === batch.id);
+  return {
+    ...request,
+    lines: matches ? detail.lines : undefined,
+    changed: !matches,
+  };
+}
+
+export function ShipmentItemsDialog({
+  batch,
+  capturedAt,
+  orderId,
+  close,
+}: {
+  batch: GpsShipmentSummary;
+  capturedAt: string;
+  orderId?: string;
+  close: () => void;
+}) {
+  const items = useShipmentItems(batch, capturedAt, orderId);
+  return (
+    <Modal open title="关联物料" className="wg-shipment-modal" onClose={close}>
+      <Facts
+        rows={[
+          [batch.expressByDay ? "快递批次" : "发票号", shipmentTitle(batch)],
+          [
+            "查看范围",
+            orderId
+              ? items.lines?.[0]?.contract
+              : batch.orderIds.length + " 份合同",
+          ],
+          ["分配行数", batch.lines],
+        ]}
+      />
+      <ShipmentItems items={items} />
+    </Modal>
+  );
+}
+
+export function ShipmentItems({
+  items,
+  changed,
+}: {
+  items: ReturnType<typeof useShipmentItems>;
+  changed?: boolean;
+}) {
+  if (changed || items.changed)
+    return <p role="alert">批次已变化，请关闭后刷新并重新核对。</p>;
+  if (!items.lines) return <GpsPending {...items} />;
+  return (
+    <GpsTable
+      label="本批物料明细"
+      columns={["款号", "品名", "颜色", "数量"]}
+      rows={items.lines.map((line) => ({
+        id: line.batch.id,
+        cells: [
+          line.style || "—",
+          line.name || "—",
+          line.color || "—",
+          amount(line.batch.qty) + " " + (line.unit || "单位待核"),
+        ],
+      }))}
+    />
+  );
+}
