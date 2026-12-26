@@ -1,3 +1,7 @@
+2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [Junto Next 出运与成本核算](tasks/active/issue242-shipment-items.md#junto-next-组合发布) · [#244](https://github.com/clearisok/zhixu-erp/pull/244) · [#217](https://github.com/clearisok/zhixu-erp/issues/217)
+
+仅供 Junto Next 发布。保留系统管理员成本核算版本 94d6b292，叠加出运 f5201d93。只切换应用，原有采集、个人和成本读取进程独立。不要将此组合分支合入主线。实际发布、备份与验收以 PR 和需求记录为准。
+
 # 织序 Next · 当前状态
 
 2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [系统管理员成本核算授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8082856455) · [本机试算与范围](https://github.com/clearisok/zhixu-erp/blob/85e7defbba0ef051e835d9c25ef5e4734014fa89/docs/CURRENT_STATE.md)

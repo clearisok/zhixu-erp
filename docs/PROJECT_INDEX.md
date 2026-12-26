@@ -1,3 +1,5 @@
+2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [Junto Next 出运与成本核算](tasks/active/issue242-shipment-items.md#junto-next-组合发布) · [#244](https://github.com/clearisok/zhixu-erp/pull/244) · [#217](https://github.com/clearisok/zhixu-erp/issues/217)
+
 2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [Next 成本核算 #217](features/COST_TOOL.md) · [审批与记录](tasks/active/issue217-cost-v1-20261223.md)
 
 2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [#217 织序页面版](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056508654) · [本机工具](features/COST_TOOL.md)
