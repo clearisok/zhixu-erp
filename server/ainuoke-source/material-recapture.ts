@@ -1,6 +1,7 @@
 import {
   bindDirectory,
   DirectoryIssue,
+  nextPagingDrift,
   type NextWindow,
 } from "./next-directory.js";
 import { isDeepStrictEqual } from "node:util";
@@ -28,6 +29,22 @@ import type { SelectedSourceRequest } from "./selected-source-once.js";
 // permission from an upstream error string or use the rejected pages as data.
 class MaterialDrift extends SourceError {}
 
+// A failed page stays failed, including its original retryable flag. Only
+// this local proof permits a fresh discovery, never a retry of that page.
+class NextDrift extends CatalogDiagnosticValidationError {
+  constructor(error: CatalogDiagnosticValidationError, code = error.code) {
+    super(
+      code,
+      error.diagnostics,
+      error.catalogChange,
+      error.differences,
+      error.recaptured,
+      error.cause as SourceError,
+      true,
+    );
+  }
+}
+
 function successful(r: RequestDiagnostic) {
   return (
     r.outcome === "complete" &&
@@ -39,15 +56,12 @@ function successful(r: RequestDiagnostic) {
   );
 }
 
-function cleanRequests(
-  capture: ReliableEnvelope,
-  requests: RequestDiagnostic[],
-) {
+function cleanTrace(capture: ReliableEnvelope, requests: RequestDiagnostic[]) {
   const m = capture.metrics;
   if (
     m.authRenewals !== 0 ||
     requests.length !== m.httpAttempts ||
-    Object.keys(capture.contractFailures).length ||
+    !isDeepStrictEqual(capture.contractFailures, {}) ||
     !requests.every(successful)
   )
     return false;
@@ -57,7 +71,15 @@ function cleanRequests(
       requests[0].loginEvidence?.result !== "accepted")
   )
     return false;
-  let i = m.logins;
+  return true;
+}
+
+function cleanRequests(
+  capture: ReliableEnvelope,
+  requests: RequestDiagnostic[],
+) {
+  if (!cleanTrace(capture, requests)) return false;
+  let i = capture.metrics.logins;
   for (const read of capture.reads) {
     if (
       read.outcome !== "complete" ||
@@ -79,6 +101,74 @@ function cleanRequests(
     }
   }
   return i === requests.length;
+}
+
+function rejectNextDirectory(
+  capture: ReliableEnvelope,
+  error: CatalogDiagnosticValidationError,
+  now: number,
+): never {
+  const reason = error.cause;
+  const trace = error.diagnostics;
+  if (
+    reason instanceof CatalogConsistencyError ||
+    (reason instanceof DirectoryIssue && reason.kind === "boundary")
+  ) {
+    // The complete pair has passed checkNextDirectory, including normalization
+    // and both directions of the id/BillNo binding. The generic catalog also
+    // calls style and formatting changes identity changes. Only this specific
+    // Next window can reinterpret those as grounds to start over.
+    if (!cleanRequests(capture, trace) || error.catalogChange?.scopeChanged)
+      throw new CatalogDiagnosticValidationError(
+        "sync_diagnostics_invalid",
+        trace,
+        error.catalogChange,
+        error.differences,
+        [],
+        reason,
+        true,
+      );
+    if (
+      reason instanceof DirectoryIssue ||
+      error.code === "catalog_additions_observed"
+    )
+      throw new NextDrift(error);
+    throw new NextDrift(
+      error,
+      error.differences.some((d) => d.field === "InsideOrderNo")
+        ? "material_factory_style_changed"
+        : "catalog_business_content_changed",
+    );
+  }
+  if (
+    error.failure &&
+    isDeepStrictEqual(error.failure, capture.failure) &&
+    [
+      "report_paging_inconsistent",
+      "report_schema_invalid",
+      "selected_source_row_limit",
+    ].includes(error.code) &&
+    cleanTrace(capture, trace)
+  ) {
+    let retry;
+    try {
+      retry = nextPagingDrift(capture, trace, now);
+    } catch (issue) {
+      if (issue instanceof SourceError)
+        throw new CatalogDiagnosticValidationError(
+          issue.code,
+          trace,
+          undefined,
+          [],
+          [],
+          issue,
+          true,
+        );
+      throw issue;
+    }
+    if (retry) throw new NextDrift(error);
+  }
+  throw error;
 }
 
 // Called only after v2 validated both full directory reads, account binding,
@@ -224,17 +314,13 @@ export async function validateMaterialCapture(
     if (
       window &&
       request.mode === "catalog-discovery" &&
-      error instanceof CatalogDiagnosticValidationError &&
-      ((error.cause instanceof DirectoryIssue &&
-        error.cause.kind === "boundary") ||
-        (error.cause instanceof CatalogConsistencyError &&
-          error.code === "catalog_additions_observed")) &&
-      cleanRequests(
-        (raw as { capture: ReliableEnvelope }).capture,
-        error.diagnostics,
-      )
+      error instanceof CatalogDiagnosticValidationError
     ) {
-      throw new MaterialDrift(error.code, undefined, { cause: error.cause });
+      rejectNextDirectory(
+        (raw as { capture: ReliableEnvelope }).capture,
+        error,
+        now,
+      );
     }
     if (
       live &&
@@ -293,14 +379,15 @@ export function materialRetry(
   available: boolean,
   allowDeferral: boolean,
 ) {
+  const next = error instanceof NextDrift;
   if (
     !(error instanceof SourceError) ||
     error.failure?.scope === "SOURCE" ||
-    error.failure?.retryable === false
+    (!next && error.failure?.retryable === false)
   )
     return null;
   const diagnostic =
-    error instanceof CatalogDiagnosticValidationError ? error : null;
+    !next && error instanceof CatalogDiagnosticValidationError ? error : null;
   const timeout =
     error.code === "source_timeout" &&
     !diagnostic &&
@@ -315,7 +402,7 @@ export function materialRetry(
       !(error.cause instanceof CatalogConsistencyError))
   )
     return null;
-  const drift = error instanceof MaterialDrift;
+  const drift = next || error instanceof MaterialDrift;
   if (drift && !available) return null;
   if (!drift && !retryableCapture(error.code, diagnostic?.diagnostics ?? null))
     return null;

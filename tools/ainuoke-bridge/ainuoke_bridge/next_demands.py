@@ -4,10 +4,12 @@ import re
 from time import monotonic
 
 from .ainuoke_client import AinuokeClient, AinuokeClientError
+from .capture_failure import CaptureFault
 from .contracts import REPORT_CATALOG
+from .next_logistics import FixedReport, transport_problem
 from .pagination import PAGE_SIZE, POLICY, row_multiset
 from .selected_source_once import BudgetTransport, Refused, reject_secret_values
-from .server_source import ProtectedTransport
+from .server_source import ProtectedTransport, identity
 
 
 # The two reports have different "all purchase states" views. Never accept a
@@ -17,6 +19,28 @@ COMMON = ("id", "ExpContractNo", "SupplyType", "CnName", "CnColor", "QtyUnit", "
 FABRIC = ("MenFu", "KeZhong")
 FACTORY = ("StyleNo", "CnComposition", "createTime", "PurStatus", "remark",
            "StyleNum", "Num", "Lost", "PicNum")
+
+
+class ExactContract:
+    """Keep the logical query canonical and put only the verified source value on the wire."""
+    def __init__(self, transport, numbers):
+        self.transport, self.numbers = transport, numbers
+
+    def request(self, **request):
+        body = request["body"]
+        if request["method"] == "POST" and body["reportId"] in (6087105, 6087051, 6086257, 6086259):
+            sql = body["sqlCdtn"]
+            condition, = sql["conditionList"]
+            key = condition["compareValue"]
+            raw = self.numbers.get(key)
+            field = "BillNo" if body["reportId"] == 6087105 else "ExpContractNo"
+            if not raw or identity(raw) != key or condition["fieldName"] != field:
+                raise Refused("selected_source_query_refused")
+            if len(raw) > 120:
+                raise Refused("report_contract_key")
+            exact = dict(condition, compareType="is", compareValue=raw)
+            request["body"] = dict(body, sqlCdtn=dict(sql, conditionList=[exact]))
+        return self.transport.request(**request)
 
 
 class DemandView:
@@ -29,13 +53,10 @@ class DemandView:
             raise ValueError("demand_report")
         body["currentPage"] = 1
         body["sqlCdtn"]["viewId"] = self.view
-        response = self.budget.request(**request)
-        if response.get("reportId") != self.report:
-            raise ValueError("demand_report")
-        return response
+        return FixedReport(self.budget, self.report).request(**request)
 
 
-def read_pair(base, budget, token, contract, kind, remaining):
+def read_pair(base, budget, token, contract, kind, remaining, *, exact=False):
     report, view = REPORTS[kind]
     definition = replace(REPORT_CATALOG["material_contract_statistics"],
                          report_id=str(report), query_compare_type="is")
@@ -51,10 +72,16 @@ def read_pair(base, budget, token, contract, kind, remaining):
         if not 0 < page.total == len(page.rows) <= PAGE_SIZE:
             raise ValueError("demand_paging")
         remaining -= page.total
+        if exact:
+            aliases = {r.get("ExpContractNo") for r in page.rows if isinstance(r.get("ExpContractNo"), str)
+                       and r["ExpContractNo"].strip()}
+            if len(aliases) > 1 or any(identity(v) != contract for v in aliases):
+                raise Refused("source_scope_mismatch")
         ids, rows = set(), []
         for r in page.rows:
             key = r.get("id")
-            if (r.get("ExpContractNo") != contract or type(key) is not int
+            bill = identity(r.get("ExpContractNo")) if exact else r.get("ExpContractNo")
+            if (bill != contract or type(key) is not int
                     or key <= 0 or key in ids):
                 raise ValueError("demand_identity")
             ids.add(key)
@@ -65,10 +92,13 @@ def read_pair(base, budget, token, contract, kind, remaining):
         if first is not None and row_multiset(first) != row_multiset(rows):
             raise ValueError("demand_changed")
         first = rows
+    if exact:
+        for row in first:
+            row["ExpContractNo"] = contract
     return {"report": report, "rows": first}
 
 
-def next_demands(data, capture, owner, started, transport=None):
+def next_demands(data, capture, owner, started, transport=None, *, numbers=None):
     if (data.get("mode") != "catalog-contracts" or len(data["contracts"]) != 1
             or data.get("materialReport") != "6087051"
             or not re.fullmatch(r"[A-Z0-9][A-Z0-9/._-]{0,79}", data["contracts"][0])):
@@ -82,12 +112,13 @@ def next_demands(data, capture, owner, started, transport=None):
     if len(primary) != 1 or primary[0]["outcome"] != "complete":
         return []
     lines = [r["values"] for p in primary[0]["pages"] for r in p["rows"]]
-    if not lines or any(r.get("ExpContractNo") != contract for r in lines):
+    exact = numbers is not None
+    if not lines or any((identity(r.get("ExpContractNo")) if exact else r.get("ExpContractNo")) != contract for r in lines):
         return []
     base = data["baseUrl"]
     remaining = POLICY["sourceRowLimit"] - capture["metrics"]["sourceRows"]
-    budget = BudgetTransport(base, transport or ProtectedTransport(4 * 1024 * 1024),
-                             monotonic, POLICY["reportRequestLimit"])
+    raw = transport or ProtectedTransport(4 * 1024 * 1024)
+    budget = BudgetTransport(base, ExactContract(raw, numbers) if exact else raw, monotonic, POLICY["reportRequestLimit"])
     budget.reports = capture["metrics"]["reportRequests"]
     budget.deadline = started + POLICY["timeoutMs"] / 1000 - 3
     budget.authenticated = True
@@ -96,11 +127,15 @@ def next_demands(data, capture, owner, started, transport=None):
         if not any(r.get("lx") == kind for r in lines):
             continue
         try:
-            report = read_pair(base, budget, owner.session.jwt_token, contract, kind, remaining)
-        except (AinuokeClientError, ValueError, Refused):
+            report = read_pair(base, budget, owner.session.jwt_token, contract, kind, remaining, exact=exact)
+            reject_secret_values(report, [data["password"], owner.session.jwt_token])
+        except (AinuokeClientError, ValueError, Refused) as exc:
+            problem = transport_problem(exc) or getattr(exc, "code", None)
+            if problem in {"auth_expired", "source_tls_untrusted", "selected_source_secret_reflection",
+                           "source_scope_mismatch", "selected_source_query_refused", "invalid_credential"}:
+                raise CaptureFault(problem, "SOURCE", "DEMAND.SCOPE", retryable=False) from None
             # Fail closed for supplemental evidence. No new login or retry loop.
             break
-        reject_secret_values(report, [data["password"], owner.session.jwt_token])
         remaining -= 2 * len(report["rows"])
         result.append(report)
     return result

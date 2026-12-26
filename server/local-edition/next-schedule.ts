@@ -23,10 +23,23 @@ const retryableFreight = new Set([
   "logistics_ledger_changed",
   "logistics_ledger_page",
   "logistics_transport",
+  "next_directory_expired",
   "selected_source_timeout",
 ]);
 type Stage = "directory" | "material" | "freight";
-type Slot = { due: number; failures: number; bounded?: boolean };
+type Observation = {
+  lastSuccessAt: string | null;
+  lastAttemptAt: string;
+  attempted: number;
+  succeeded: number;
+  review: number;
+};
+type Slot = {
+  due: number;
+  failures: number;
+  bounded?: boolean;
+  observation?: Observation;
+};
 export type Schedule = Record<Stage, Slot>;
 const slot = (due: number): Slot => ({ due, failures: 0 });
 export function initialSchedule(
@@ -54,13 +67,60 @@ export function validateSchedule(s: Schedule) {
         Number.isInteger(item.failures) &&
         item.failures >= 0 &&
         item.failures <= 2 &&
-        (item.bounded === undefined || item.bounded === true)
+        (item.bounded === undefined || item.bounded === true) &&
+        (item.observation === undefined || validObservation(item.observation))
       );
     })
   )
     throw Error("invalid_next_schedule");
   return s;
 }
+function validObservation(o: Observation) {
+  return (
+    o &&
+    (o.lastSuccessAt === null ||
+      Number.isFinite(Date.parse(o.lastSuccessAt))) &&
+    Number.isFinite(Date.parse(o.lastAttemptAt)) &&
+    [o.attempted, o.succeeded, o.review].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    ) &&
+    o.succeeded <= o.attempted &&
+    (!o.succeeded || o.lastSuccessAt !== null)
+  );
+}
+
+// A check with nothing due is a heartbeat, never a fresh material success.
+// Keep the last actual attempt across idle ticks and across process restarts.
+function observed(
+  s: Slot,
+  now: number,
+  success?: string,
+  review = 0,
+  attempted = 1,
+  succeeded = success ? 1 : 0,
+): Observation {
+  return {
+    lastSuccessAt: success ?? s.observation?.lastSuccessAt ?? null,
+    lastAttemptAt: new Date(now).toISOString(),
+    attempted,
+    succeeded,
+    review,
+  };
+}
+export function nextHealthy(s: Schedule, now: number) {
+  const fresh = (o: Observation | undefined) => {
+    const age = now - Date.parse(o?.lastSuccessAt ?? "");
+    return age >= 0 && age < 2 * period;
+  };
+  const m = s.material.observation;
+  return (
+    fresh(s.directory.observation) &&
+    fresh(s.freight.observation) &&
+    !!m &&
+    (m.attempted === 0 || m.succeeded > 0)
+  );
+}
+
 export function wakeAt(s: Schedule) {
   // On a rejected discovery neither dependent task may use an older snapshot.
   return s.directory.failures
@@ -76,6 +136,12 @@ function retain(
   plan[stage] = {
     due: now + (delay ?? period),
     failures: delay === null ? 0 : plan[stage].failures + 1,
+    observation: observed(
+      plan[stage],
+      now,
+      undefined,
+      plan[stage].observation?.review,
+    ),
   };
   if (stage === "directory" && delay === null) {
     // The last retry must also block a still-overdue dependent task across a restart.
@@ -134,7 +200,10 @@ export async function runNextTick(
   let stage: Stage = "directory";
   let latest = previous,
     remainder = false;
-  let collectFreight: Awaited<ReturnType<typeof prepareFreight>> | undefined;
+  let prepared: Awaited<ReturnType<typeof prepareFreight>> | undefined;
+  let attempted = 0,
+    succeeded = 0,
+    lastSuccess: string | undefined;
   const save = async () => {
     await check();
     await feed.saveSchedule(plan);
@@ -170,8 +239,23 @@ export async function runNextTick(
       previous,
       clock,
       async (bundle) => {
-        collectFreight = await prepareFreight(bundle, feed, cfg, owner, check);
-        plan.directory = slot(clock() + period);
+        prepared = await prepareFreight(
+          bundle,
+          feed,
+          cfg,
+          owner,
+          check,
+          !!plan.directory.observation?.lastSuccessAt,
+        );
+        plan.directory = {
+          ...slot(clock() + period),
+          observation: observed(
+            plan.directory,
+            clock(),
+            prepared.at,
+            prepared.review,
+          ),
+        };
         await save();
         stage = "material";
       },
@@ -179,6 +263,14 @@ export async function runNextTick(
         window: { key: randomUUID() },
         material,
         check,
+        onResult(r) {
+          attempted++;
+          if (!r.problem && r.lastGood) {
+            succeeded++;
+            if (!lastSuccess || r.lastGood.at > lastSuccess)
+              lastSuccess = r.lastGood.at;
+          }
+        },
         onProblem(code, index) {
           if (code === "next_directory_expired") remainder = true;
           console.warn(
@@ -190,17 +282,49 @@ export async function runNextTick(
         },
       },
     );
+    if (!prepared) throw Error("missing_freight_scope");
     if (material) {
       await check();
+      state.review += prepared.review;
+      const prior = plan.material.observation;
+      if (
+        previous &&
+        !succeeded &&
+        (attempted || (prior?.attempted && !prior.succeeded))
+      )
+        state.checkedAt = previous.checkedAt;
+      const result =
+        !attempted && prior
+          ? { ...prior, review: state.review }
+          : observed(
+              plan.material,
+              clock(),
+              lastSuccess,
+              state.review,
+              attempted,
+              succeeded,
+            );
+      if (!result.lastSuccessAt && previous)
+        for (const v of previous.results.values()) {
+          const at = v.lastGood?.at;
+          if (at && (!result.lastSuccessAt || at > result.lastSuccessAt))
+            result.lastSuccessAt = at;
+        }
       await feed.publish(state);
       latest = state;
-      plan.material = slot(clock() + (remainder ? 60000 : period));
-      plan.directory = slot(clock() + period);
+      plan.material = {
+        ...slot(clock() + (remainder ? 60000 : period)),
+        observation: result,
+      };
+      plan.directory.due = clock() + period;
       await save();
       const entries = state.active.map((t) => state.results.get(t.sourceId));
       console.log(
         JSON.stringify({
           at: state.checkedAt,
+          attempted,
+          succeeded,
+          lastSuccessAt: result.lastSuccessAt,
           matched: entries.length,
           review: state.review,
           good: entries.filter((x) => x?.lastGood && !x.problem).length,
@@ -217,9 +341,8 @@ export async function runNextTick(
     if (freight) {
       stage = "freight";
       await check();
-      if (!collectFreight) throw Error("missing_freight_scope");
-      const problem = await collectFreight();
-      if (problem) {
+      const { problem, at } = await prepared.collect();
+      if (problem !== undefined) {
         await failure(
           new SourceError(problem),
           retryableFreight.has(problem)
@@ -228,9 +351,12 @@ export async function runNextTick(
         );
       } else {
         await feed.endRound();
-        plan.freight = slot(clock() + period);
-        plan.directory = slot(plan.freight.due);
-        if (material && !remainder) plan.material = slot(plan.freight.due);
+        plan.freight = {
+          ...slot(clock() + period),
+          observation: observed(plan.freight, clock(), at),
+        };
+        plan.directory.due = plan.freight.due;
+        if (material && !remainder) plan.material.due = plan.freight.due;
         await save();
       }
     }

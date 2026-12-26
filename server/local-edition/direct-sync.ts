@@ -5,11 +5,22 @@ import {
   previewCatalog,
   publishNextCatalog,
 } from "../ainuoke-source/catalog.js";
-import { SourceError, inspect } from "../ainuoke-source/contract.js";
+import { normalizeAinuokeSalesContractNo } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.js";
+import { directoryScope } from "../ainuoke-source/next-directory.js";
+import {
+  SourceError,
+  hash,
+  inspect,
+  sourceIdText,
+} from "../ainuoke-source/contract.js";
 import type { CollectorConfig } from "../ainuoke-source/collector.js";
 import type { createSessionCollector } from "../ainuoke-source/session-collector.js";
 import type { materialFeed } from "./material-feed.js";
-export type Directory = { requestId: string; bundle: AdditionDiscoveryBundle };
+export type Directory = {
+  requestId: string;
+  bundle: AdditionDiscoveryBundle;
+  pending?: [string, string][];
+};
 export type DirectSink = (input: AdditionDiscoveryBundle) => Promise<void>;
 export type Dataset = { report: string; fields: string[]; rows: unknown[][] };
 export type Freight = {
@@ -78,12 +89,54 @@ export function declaredNumbers(input: unknown) {
   return numbers;
 }
 
+// Missing is not a deletion. Keep the old binding across any number of absent
+// snapshots, without copying business rows into a new capture or its query scope.
+function pendingIdentities(
+  checked: Awaited<ReturnType<typeof previewCatalog>>,
+  binding: string,
+  previous?: Directory,
+) {
+  if (!previous) return [];
+  const prior = previous.bundle.discoveryAfter.flatMap((p) =>
+    p.rows.map((r) => r.values),
+  );
+  if (
+    !prior.length ||
+    hash(directoryScope(prior[0])) !==
+      hash(directoryScope(checked.bundle.discoveryAfter[0].rows[0].values))
+  )
+    throw new SourceError("source_scope_mismatch");
+  const key = (field: string, value: string) => hash([binding, field, value]);
+  const byId = new Map<string, string>(),
+    byNo = new Map<string, string>();
+  for (const r of checked.rows) {
+    const id = key("id", r.sourceId),
+      no = key("bill", r.salesContractNo);
+    byId.set(id, no);
+    byNo.set(no, id);
+  }
+  const pending: [string, string][] = [];
+  const compare = (id: string, no: string) => {
+    if (!byId.has(id) && !byNo.has(no)) pending.push([id, no]);
+    else if (byId.get(id) !== no || byNo.get(no) !== id)
+      throw new SourceError("catalog_identity_changed");
+  };
+  for (const r of prior)
+    compare(
+      key("id", sourceIdText(r.id)),
+      key("bill", normalizeAinuokeSalesContractNo(r.BillNo)),
+    );
+  for (const [id, no] of previous.pending ?? []) compare(id, no);
+  return pending;
+}
+
 export async function prepareFreight(
   bundle: AdditionDiscoveryBundle,
   feed: Feed,
   cfg: CollectorConfig,
   owner: ReturnType<typeof createSessionCollector>,
   check: () => Promise<void>,
+  established: boolean,
 ) {
   const checked = await previewCatalog(bundle);
   if (!checked.rows.length) throw new SourceError("next_catalog_empty");
@@ -91,33 +144,27 @@ export async function prepareFreight(
   const previous = await feed.directory.load().catch((e) => {
     if (e.code !== "ENOENT") throw e;
   });
-  if (previous) {
-    const prior = previous.value.bundle.discoveryAfter.flatMap((p) =>
-      p.rows.map((r) => r.values),
-    );
-    const current = new Map(
-      checked.rows.map((r) => [r.sourceId, r.salesContractNo]),
-    );
-    if (
-      prior.some(
-        (r) =>
-          current.get(String(r.id).normalize("NFKC").trim()) !==
-          String(r.BillNo).normalize("NFKC").toUpperCase().replace(/\s/gu, ""),
-      )
-    )
-      throw new SourceError("catalog_identity_changed");
-  }
+  if (
+    !previous &&
+    (established ||
+      (await feed.freight.manifest().catch((e) => {
+        if (e.code !== "ENOENT") throw e;
+      })))
+  )
+    throw new SourceError("next_directory_missing");
+  const pending = pendingIdentities(checked, feed.binding, previous?.value);
   await check();
-  await feed.directory.write({ requestId, bundle: checked.bundle });
+  await feed.directory.write({ requestId, bundle: checked.bundle, pending });
   console.log(
     JSON.stringify({
       directory: checked.rows.length,
+      review: pending.length,
       at: checked.capturedAt,
     }),
   );
-  return async () => {
+  const collect = async () => {
     // A retry must not replace a successful publication in the same round.
-    if (feed.publishedInRound()) return;
+    if (feed.publishedInRound()) throw Error("duplicate_freight_publication");
     const read = async (
       name: "materials" | "invoices" | "declarations",
       report: string,
@@ -168,6 +215,8 @@ export async function prepareFreight(
       return validateDataset(raw.logistics, report);
     };
     try {
+      if (checked.rows.some((r) => r.salesContractNo.length > 120))
+        throw new SourceError("logistics_ledger_key");
       const materials = await read(
           "materials",
           "6087051",
@@ -229,6 +278,7 @@ export async function prepareFreight(
           at,
         }),
       );
+      return { at };
     } catch (e) {
       if (
         !(e instanceof SourceError) ||
@@ -237,6 +287,7 @@ export async function prepareFreight(
           e.code.startsWith("logistics_") ||
           [
             "direct_report_invalid",
+            "next_directory_expired",
             "selected_source_response_limit",
             "selected_source_timeout",
           ].includes(e.code)
@@ -245,9 +296,10 @@ export async function prepareFreight(
         throw e;
       // The next scheduled cycle can retry the full set. Never publish half a result.
       console.warn("logistics retained", e.code);
-      return e.code;
+      return { problem: e.code };
     }
   };
+  return { collect, review: pending.length, at: checked.capturedAt };
 }
 
 export async function consumeDirectory(

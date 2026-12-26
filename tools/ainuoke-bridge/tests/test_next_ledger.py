@@ -9,7 +9,8 @@ from ssl import SSLError
 
 
 class LedgerScope(unittest.TestCase):
-    def run_pair(self, ids, mutate=lambda entry, call: None, report='6086257'):
+    def run_pair(self, ids, mutate=lambda entry, call: None, report='6086257', *,
+                 numbers=None, styles=None, empty=False, valid=True, elapsed=0):
         self.calls = 0
         self.trace = {}
         self.groups = []
@@ -21,20 +22,68 @@ class LedgerScope(unittest.TestCase):
             self.assertEqual(req['reportId'], int(report))
             sql = req['sqlCdtn']
             keys = [c['compareValue'] for c in sql['conditionList']]
+            self.assertTrue(all(c['compareType'] == 'is' for c in sql['conditionList']))
             self.assertLessEqual(len(keys), 48)
             self.groups.append(keys)
-            rows = [dict(ExpContractNo=k, id=7, remark='sample', Price=999, operator='private')
+            column = sql['conditionList'][0]['fieldName']
+            rows = [dict({column: k}, id=7, remark='sample', Price=999, operator='private')
                     for k in keys]
             mutate(rows[0], self.calls)
+            if empty:
+                rows.clear()
             return dict(reObj={'isOk': True}, reportId=int(report), dataCount=len(rows),
                         pageIndex=1, pageSize=750, dataList=json.dumps({'rows': rows}))
 
         return read_ledger(dict(report=report, contracts=ids),
-                           {'A' + str(i): {'style'} for i in range(49)},
+                           {'A' + str(i): {'style'} if styles is None else styles for i in range(49)},
                            dict(baseUrl='https://example.test', password='private'),
-                           SimpleNamespace(stopped=False, valid=lambda: True,
+                           SimpleNamespace(stopped=False, valid=lambda: valid,
                                            session=SimpleNamespace(jwt_token='session-fixture')),
-                           time.monotonic(), SimpleNamespace(request=request), trace=self.trace)
+                           time.monotonic() - elapsed, SimpleNamespace(request=request), trace=self.trace, numbers=numbers)
+
+    def test_exact_source_keys_logical_join_and_group_ownership(self):
+        numbers = {'A' + str(i): ' ａ ' + str(i) + ' ' for i in range(49)}
+        keys = sorted(numbers)
+        for report in ('6087051', '6086257', '6086259', '6087047', '6086930'):
+            values = self.run_pair(keys, report=report, numbers=numbers)
+            raw = [numbers[k] for k in keys]
+            self.assertEqual(self.groups, [raw[:48]] * 2 + [raw[48:]] * 2)
+            self.assertEqual([row[0] for row in values['rows']], keys)
+        other_group = self.run_pair(keys, lambda r, n: r.update(ExpContractNo=numbers[keys[-1]]),
+                                    numbers=numbers)
+        self.assertEqual(other_group, {'problem': 'logistics_ledger_identity'})
+        self.assertEqual(self.calls, 1)
+        for malformed in ({}, {'A0': 'A1'}):
+            with self.assertRaisesRegex(ValueError, 'ledger_scope'):
+                self.run_pair(['A0'], numbers=malformed)
+            self.assertFalse(self.groups)
+
+    def test_normalization_never_masks_changing_or_colliding_source_rows(self):
+        changed = self.run_pair(['A0'], lambda r, n: r.update(ExpContractNo='A0' if n % 2 else 'Ａ0'),
+                                numbers={'A0': 'Ａ0'})
+        self.assertEqual(changed, dict(problem='logistics_ledger_changed'))
+        collision = self.run_pair(['A0', 'A1'], lambda r, n: r.update(ExpContractNo='a1'),
+                                  numbers={'A0': 'ａ0', 'A1': 'Ａ1'})
+        self.assertEqual(collision, dict(problem='logistics_ledger_identity'))
+
+    def test_bad_business_keys_empty_and_missing_id_are_report_scoped(self):
+        for styles in (set(), {'  '}, {'x' * 121}, {'X', ' '}, {'X', 'Y' * 121}):
+            self.assertEqual(self.run_pair(['A0'], report='6086875', styles=styles),
+                             dict(problem='logistics_ledger_key'))
+            self.assertEqual(self.calls, 0)
+        for value in (None, '', ' ', 0, False):
+            self.assertEqual(self.run_pair(['A0'], lambda r, n: r.update(id=value)),
+                             dict(problem='logistics_ledger_missing_id'))
+        self.assertEqual(self.run_pair(['A0'], lambda r, n: r.update(ExpContractNo=' ')),
+                         dict(problem='logistics_ledger_key'))
+        self.assertEqual(self.run_pair(['A0'], lambda r, n: r.update(ExpContractNo='other', id=None)),
+                         dict(problem='logistics_ledger_identity'))
+        self.assertEqual(self.run_pair(['A0'], empty=True), dict(problem='logistics_ledger_empty'))
+        self.assertEqual(self.calls, 2)
+        self.assertEqual(self.run_pair(['A0'], elapsed=301), dict(problem='selected_source_timeout'))
+        self.assertEqual(self.calls, 0)
+        self.assertEqual(self.run_pair(['A0'], valid=False), dict(problem='auth_expired'))
+        self.assertEqual(self.calls, 0)
 
     def test_transport_retry_does_not_include_auth_or_tls(self):
         for error in (transport_failure(TimeoutError()), transport_failure(ConnectionResetError()),

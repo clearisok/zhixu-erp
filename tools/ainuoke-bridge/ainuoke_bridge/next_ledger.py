@@ -5,8 +5,8 @@ from time import monotonic
 from .ainuoke_client import AinuokeClient, AuthExpiredError, AinuokeClientError
 from .contracts import REPORT_CATALOG
 from .pagination import row_multiset
-from .selected_source_once import BudgetTransport, Refused, reject_secret_values
-from .server_source import ProtectedTransport
+from .selected_source_once import BudgetTransport, Refused, next_source_id, reject_secret_values
+from .server_source import ProtectedTransport, identity
 from .next_logistics import FixedReport, MATERIAL, transport_problem
 
 # Exact conditions only. Only material events linked back to the same order, kind
@@ -57,21 +57,29 @@ class Conditions:
         return self.fixed.request(**request)
 
 
-def read_ledger(spec, active, data, owner, started, transport=None, trace=None):
+def read_ledger(spec, active, data, owner, started, transport=None, trace=None, *, numbers=None, lookup=None):
     if not isinstance(spec, dict) or set(spec) != {"report", "contracts"}:
         raise ValueError("ledger_scope")
     report, contracts = spec["report"], spec["contracts"]
     if (report not in LEDGERS or not isinstance(contracts, list) or not 0 < len(contracts) <= 1400
             or any(not isinstance(k, str) or k not in active for k in contracts)
-            or len(set(contracts)) != len(contracts) or not owner.valid() or owner.stopped):
+            or len(set(contracts)) != len(contracts) or owner.stopped):
         raise ValueError("ledger_scope")
+    if not owner.valid():
+        return dict(problem="auth_expired")
     view, columns = LEDGERS[report]
     fields = columns.split()
     column = fields[0]
     values = sorted(set(contracts) if column != "InsideOrderNo" else
                     {s for k in contracts for s in active[k]})
-    if not values or any(not v.strip() or len(v) > 120 for v in values):
-        raise ValueError("ledger_key")
+    sales = column != "InsideOrderNo" and numbers is not None
+    if sales and any(k not in numbers or identity(numbers[k]) != k for k in values):
+        raise ValueError("ledger_scope")
+    # The SDK validates the first condition of each group before expansion.
+    # Invalid business keys must not abort the process or drop just one group.
+    if (not values or any(not 0 < len(v.strip()) <= 80 or len(v) > 120 for v in values)
+            or sales and any(len(numbers[v]) > 120 for v in values)):
+        return dict(problem="logistics_ledger_key")
     definition = replace(REPORT_CATALOG["material_contract_statistics"], report_id=report,
                          query_field=column, query_compare_type="is",
                          query_flow_name="[内层]" if report == "6087051" or view or column == "InsideOrderNo" else None)
@@ -83,6 +91,8 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None):
     def read(ids):
         nonlocal traffic, requests
         rows, expected, seen = [], None, set()
+        wire = [numbers[k] for k in ids] if sales else ids
+        aliases = {}
         size = 750
         for page in range(1, 101):
             if trace is not None:
@@ -90,22 +100,35 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None):
             # Protect each page with the existing report and response bounds.
             budget = BudgetTransport(base, raw, monotonic, min(3, 420 - requests))
             budget.deadline, budget.authenticated = started + 300, True
-            tr = Conditions(FixedReport(budget, report), view, ids)
+            tr = Conditions(FixedReport(budget, report), view, wire)
             client = AinuokeClient(base_url=base, transport=tr, timeout_seconds=25, network_retries=2)
             part = client.read_report(definition, jwt_token=token, page=page, page_size=size,
                                       query_context={"salesContractNo": ids[0]})
             traffic += budget.bytes
             requests += budget.reports
+            block = [[r.get(k) for k in fields] for r in part.rows]
+            reject_secret_values(block, [data["password"], token])
+            for original, row in zip(part.rows, block):
+                raw_key = row[0]
+                if raw_key is None or not str(raw_key).strip():
+                    continue
+                key = identity(str(raw_key)) if sales else raw_key
+                if key not in ids or aliases.setdefault(key, raw_key) != raw_key:
+                    raise ValueError("ledger_identity")
+                if sales and lookup is not None and report == "6087051":
+                    sid = next_source_id(original.get("ExpContractID"))
+                    if sid and sid != lookup[key]["id"]:
+                        raise ValueError("ledger_identity")
             if expected is None:
                 expected = part.total
             if (part.total != expected or not 0 <= expected <= 100 * size or
                     part.page_index != page or part.page_size != size or
                     len(part.rows) != min(size, expected - len(rows)) or traffic > 256 * 1024 * 1024):
                 raise ValueError("ledger_page")
-            block = [[r.get(k) for k in fields] for r in part.rows]
-            if any(r[0] not in ids or not r[1] for r in block):
-                raise ValueError("ledger_identity")
-            reject_secret_values(block, [data["password"], token])
+            if any(not isinstance(r[0], str) or not r[0].strip() for r in block):
+                raise ValueError("ledger_key")
+            if any(type(r[1]) not in (str, int) or not r[1] or not str(r[1]).strip() for r in block):
+                raise ValueError("ledger_missing_id")
             key = frozenset(row_multiset(block).items())
             if key in seen:
                 raise ValueError("ledger_repeat")
@@ -135,6 +158,12 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None):
             result.extend(batch)
             if len(result) > 100000:
                 raise ValueError("ledger_limit")
+        if not result:
+            return dict(problem="logistics_ledger_empty")
+        # Compare complete raw passes before projecting a directory join key.
+        if sales:
+            for row in result:
+                row[0] = identity(row[0])
         return dict(report=report, fields=fields, rows=result)
     except AuthExpiredError:
         owner.stop()
@@ -145,5 +174,6 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None):
             return dict(problem=problem)
         reason = exc.code if isinstance(exc, Refused) else str(exc)
         return dict(problem="logistics_" + reason if reason in {
-            "ledger_changed", "ledger_page", "ledger_identity", "ledger_repeat", "ledger_limit"
+            "ledger_changed", "ledger_page", "ledger_identity", "ledger_repeat", "ledger_limit",
+            "ledger_key", "ledger_missing_id"
         } else "logistics_ledger_read")

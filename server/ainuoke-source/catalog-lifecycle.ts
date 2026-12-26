@@ -22,7 +22,7 @@ export function lifecycleScope(bundle:AdditionDiscoveryBundle):string {
  * Business matching is exact normalized BillNo; source id only cross-checks it.
  */
 export async function reconcileCatalogLifecycle(c:PoolClient,sourceKey:string,fingerprint:string,
- runId:string,current:Awaited<ReturnType<typeof previewCatalog>>) {
+ runId:string,current:Awaited<ReturnType<typeof previewCatalog>>,mode:'reconcile'|'restore-only') {
  const scope=lifecycleScope(current.bundle);
  const entries=(await c.query(`SELECT e.*,r.account_fingerprint,r.captured_at AS previously_seen_at
   FROM ainuoke_catalog_entries e JOIN ainuoke_catalog_runs r ON r.source_key=e.source_key AND r.id=e.observed_run_id
@@ -32,6 +32,8 @@ export async function reconcileCatalogLifecycle(c:PoolClient,sourceKey:string,fi
  let deleted=0,restored=0;
  for(const entry of entries){
   const row=currentByContract.get(entry.sales_contract_no),isDeleted=entry.source_lifecycle_state==='source_deleted';
+  // A Next worker can prove presence, but absence alone is pending review.
+  if(!row&&mode==='restore-only')continue;
   if(Boolean(row)===!isDeleted)continue;
   if(row&&row.sourceId!==entry.source_id)throw new SourceError('catalog_identity_changed');
   // Do not confuse a different account, old publication or unproved legacy row
