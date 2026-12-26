@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "0369a311a7228b809b0d79e70a8960d59ba3c7f8",
+  "baselineSha": "2fc11be02cf05ac1d5dc6ba1734baba15274d270",
   "verifiedAt": "2026-12-26",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7229,6 +7229,60 @@
       "sha256": "cc0d40e96912d397dd5e6df68f259d66ae1a0ab240c0fb015f8d00fabc3bcd43",
       "supersedes": "next-261-live-cost-reconciliation-20261226",
       "changeReason": "Record D217-F for local verification of missing self-purchased fabric. Preserve the prior decision chain and access controls."
+    },
+    {
+      "id": "next-204-fx-business-rules-20261226",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "321a6bb809e29b281d79adb88261c84b6f9e7882",
+      "sha256": "42eea0debb055608407657f0d6f123d5336865edeee6057350c6858bc66d1c0c",
+      "supersedes": "engineering-baseline-20261202-pr178-staging-20261128-issue174-simplified-business-20261124",
+      "changeReason": "Record the approved #204 price, delivery and commercial evidence rules on Next while preserving earlier business decisions and baseline records."
+    },
+    {
+      "id": "next-204-fx-decision-log-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "321a6bb809e29b281d79adb88261c84b6f9e7882",
+      "sha256": "b4c3f390af5583f5a34f7a4f6fac5a8edd8aa55f4cc0b650620048051a05bacc",
+      "supersedes": "next-weaveops-accepted-material-20261226",
+      "changeReason": "Record the approved #204 price, delivery and commercial evidence rules on Next while preserving earlier business decisions and baseline records."
+    },
+    {
+      "id": "next-204-fx-order-business-source-20261226",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "321a6bb809e29b281d79adb88261c84b6f9e7882",
+      "sha256": "28a063e9c997c0a125093c408b87ab6114545b3136599eb274265f5a8452f393",
+      "supersedes": "source-pr120-main-be9-import-20261023",
+      "changeReason": "Record the approved #204 price, delivery and commercial evidence rules on Next while preserving earlier business decisions and baseline records."
+    },
+    {
+      "id": "next-204-fx-server-closing-month-financial-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_MONTH_FINANCIAL.md",
+      "recordedAtSha": "321a6bb809e29b281d79adb88261c84b6f9e7882",
+      "sha256": "defe6a26d1516b700815cdf634cd4524e324df3f140a1fcf442182b1d410760b",
+      "supersedes": "closing-month-financial-d171-contract-20261027",
+      "changeReason": "Record the approved #204 price, delivery and commercial evidence rules on Next while preserving earlier business decisions and baseline records."
+    },
+    {
+      "id": "next-start-shipping-risk-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3909fa2fcb8b2e75a6314d1ba07c33fb7c9eda0c",
+      "sha256": "6f2786997c0a2da6d6cd7d5ed9be3692bb4b2c3ed1d2c9a8b614c9fda1844e05",
+      "supersedes": "next-shipment-merges-isolation-20261226",
+      "changeReason": "Add D230-C1 and D230-C1.1 for start follow-up and four unshipped transport levels. Retain D252 invoice merges and D236-D isolation."
+    },
+    {
+      "id": "next-start-shipping-risk-main-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c9f4313bb0f52978909e3a39b50360a2092bc8a9",
+      "sha256": "04826bdba61b55d439674bab6b25155b164c95378b84f80cdda113d787f03e4b",
+      "mergeOf": ["next-204-fx-decision-log-20261226", "next-start-shipping-risk-20261226"],
+      "changeReason": "Retain the approved C1 shipping and planning decisions with the material ledger and FX rules from #261 and #262."
     }
   ],
   "pages": [

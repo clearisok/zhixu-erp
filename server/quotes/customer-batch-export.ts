@@ -1,3 +1,5 @@
+import type {FxOutputItem} from "../../features/quote-center/model/fx-ledger.js";
+import {parseOutput} from "./fx-ledger/outputs.js";
 import JSZip from "jszip";
 import { createHash } from "node:crypto";
 import type { Pool } from "pg";
@@ -9,13 +11,13 @@ import { HttpError } from "../http/errors.js";
 import { createQuoteRepository } from "./repository.js";
 import { createCustomerExportService } from "./customer-export.js";
 
-export type BatchSelection = Array<{quoteId:string;expectedVersion:number}>;
+export type BatchSelection = FxOutputItem[];
 export const MAX_CUSTOMER_BATCH = 25;
 const MAX_BYTES=100*1024*1024;
 export function parseCustomerBatch(body:Record<string,unknown>):BatchSelection{
   const bad=()=>new HttpError(400,"invalid_customer_batch","Select 1–25 unique saved Quotes");
   if(Object.keys(body).some(k=>k!=="items")||!Array.isArray(body.items)||!body.items.length||body.items.length>MAX_CUSTOMER_BATCH)throw bad();
-  for(const item of body.items){if(!item||typeof item!=="object"||Object.keys(item).some(k=>!["quoteId","expectedVersion"].includes(k))
+  for(const item of body.items){if(!item||typeof item!=="object"||Object.keys(item).some(k=>!["quoteId","expectedVersion","output"].includes(k))
     ||typeof item.quoteId!=="string"||!item.quoteId||item.quoteId.length>200||!Number.isSafeInteger(item.expectedVersion)||item.expectedVersion<1)throw bad();}
   if(new Set(body.items.map(i=>i.quoteId)).size!==body.items.length)throw bad();return body.items;
 }
@@ -32,8 +34,10 @@ export async function generateCustomerBatch(pool:Pool,storage:AttachmentStorage|
     try{
       if(!record)throw new HttpError(404,"quote_not_found","Quote not found");
       if(record.version!==item.expectedVersion)throw new HttpError(409,"quote_version_conflict","Selected version changed");
-      const revision=record.quote.revisions.find(r=>r.revisionId===record.quote.defaultRevisionId)!;
-      const file=await exporter.generate(actor,item.quoteId,{expectedVersion:item.expectedVersion,revisionId:revision.revisionId,priceVersionIds:revision.priceVersions.map(p=>p.id)});
+      const output=parseOutput(item.output);
+      const revision=record.quote.revisions.find(r=>r.revisionId===(output?.revisionId??record.quote.defaultRevisionId));
+      if(!revision)throw new HttpError(409,"fx_output_changed","Selected revision changed");
+      const file=await exporter.generate(actor,item.quoteId,{expectedVersion:item.expectedVersion,revisionId:revision.revisionId,priceVersionIds:revision.priceVersions.map(p=>p.id),output},true);
       if(size+file.bytes.length>MAX_BYTES)throw new HttpError(413,"customer_batch_size_limit","Batch size limit");
       let fileName=file.fileName, suffix=2;
       while(names.has(fileName.toLowerCase()))fileName=file.fileName.replace(/\.xlsx$/u,`_${suffix++}.xlsx`);

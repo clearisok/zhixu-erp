@@ -1,4 +1,5 @@
 import { beijingDate } from "../ainuoke-source/sync-schedule.js";
+import { identityUuid } from "../sales-orders/identity-model.js";
 import { HttpError } from "../http/errors.js";
 import { digest } from "./demand-exceptions.js";
 import type { readDemandView } from "./demand-routes.js";
@@ -37,11 +38,32 @@ export function followQuery(p: URLSearchParams) {
   const filter = filters.find((k) => k === (p.get("filter") ?? "all"));
   const group = p.get("group"),
     revision = p.get("revision");
+  const start = follow === "start";
+  const window = p.get("window") ?? "week";
+  const risk = p.get("riskOnly");
+  const shipmentGroup = p.get("shipmentGroup");
+  const focusOrder = p.get("focusOrder");
+  const demandKey = p.get("demandKey");
+  const pinpoint = demandKey !== null || focusOrder !== null;
+  const lookup = pinpoint || shipmentGroup !== null;
+  if (
+    (window !== "week" && window !== "all" && window !== "none") ||
+    (risk !== null && risk !== "0" && risk !== "1") ||
+    ((!start || lookup) && (p.has("window") || risk !== null)) ||
+    (start && filter !== "all") ||
+    (shipmentGroup !== null &&
+      (!start || pinpoint || !/^[a-f0-9]{32}$/u.test(shipmentGroup))) ||
+    (pinpoint &&
+      ((!start && follow !== "supplier") || !focusOrder || !identityUuid.test(focusOrder) ||
+        !demandKey || !hex.test(demandKey))) ||
+    (start && lookup && (p.has("group") || p.has("part"))) ||
+    (lookup && (p.get("q") || p.get("batch") || p.get("review") === "1"))
+  ) invalid();
   const preview = p.get("preview") === "1";
   const batch = p.get("batch") ?? "";
   const tokens = batch.split(/[\s,，;；、]+/u).filter(Boolean);
   if (
-    (follow !== "supplier" && follow !== "material") ||
+    (!start && follow !== "supplier" && follow !== "material") ||
     !filter ||
     (p.has("preview") && (!preview || follow !== "supplier")) ||
     (group === null
@@ -60,6 +82,8 @@ export function followQuery(p: URLSearchParams) {
   }
   const keys = new Map(tokens.map((s) => [normalize(s), s]));
   return {
+    start, window, shipmentGroup, focusOrder, demandKey,
+    riskOnly: risk !== "0",
     supplier: follow === "supplier",
     filter,
     group,
@@ -137,28 +161,54 @@ function compareEntries(a: Entry, b: Entry) {
   );
 }
 
-function clamp(page: number, count: number, size: number) {
+export function clamp(page: number, count: number, size: number) {
   return Math.min(page, Math.max(0, Math.ceil(count / size) - 1));
 }
 
-export function followPage(
+// Revalidate even when a new drill-down changes the search or drops the date
+// window. Direct snapshot identity covers immutable source lines; arrivals
+// additionally depend on current membership and local registrations.
+export function followScopeRevision(
+  s: GpsSnapshot,
+  linked: ReturnType<typeof matchContracts>,
+  p: ReturnType<typeof followQuery>,
+  plans: ScheduleHint[],
+  demandRevision: string,
+  day: string,
+  stale: boolean,
+) {
+  // A local invoice merge can change the ticket and ETA before any arrival
+  // is recorded, without advancing the freight snapshot.
+  const freight: unknown[] = [];
+  for (const o of linked)
+    for (const track of o.tracks)
+      for (const item of track.items)
+        for (const b of item.batches)
+          freight.push([b.id, b.group, b.day, b.qty, b.eta, b.arrived, b.arrivalSource, b.review]);
+  return digest([
+    s.capturedAt, day, stale, p.orderId, p.orderGroupId, p.orderGroupVersion,
+    linked.map((o) => [o.id, o.contract]), demandRevision, plans, freight,
+  ]);
+}
+
+export function followCandidates(
   s: GpsSnapshot,
   linked: ReturnType<typeof matchContracts>,
   p: ReturnType<typeof followQuery>,
   plans: ScheduleHint[] | null,
   view: Awaited<ReturnType<typeof readDemandView>>,
   now = Date.now(),
-): FollowPage {
+) {
   const day = beijingDate(now);
   const age = now - Date.parse(s.capturedAt);
   const stale = !Number.isFinite(age) || age > 3600000 || age < -60000;
   const { all, pending } = trackingCandidates(
     s,
-    linked,
+    p.focusOrder ? linked.filter((o) => o.id === p.focusOrder) : linked,
     {
       q: p.q,
       review: p.review,
-      overseas: p.overseas,
+      overseas: p.overseas || !!p.demandKey || !!p.shipmentGroup,
       advice: false,
       trim: false,
       extra: false,
@@ -177,17 +227,37 @@ export function followPage(
     for (const o of linked)
       aliases.set(o.id, (o.styleNumbers ?? []).map(normalize).filter((key) => p.keys.has(key)));
   }
-  const buckets = new Map<string, Group>();
-  for (const { r, order, start } of all) {
+  const candidates = all.filter(({ r, order }) => {
+    if (p.focusOrder && (order !== p.focusOrder || r.demand?.key !== p.demandKey))
+      return false;
     if (p.keys.size) {
       const contract = normalize(r.contract),
         style = normalize(r.style);
       const matched = aliases.get(order);
-      if (!p.keys.has(contract) && !p.keys.has(style) && !matched?.length) continue;
+      if (!p.keys.has(contract) && !p.keys.has(style) && !matched?.length) return false;
       for (const key of matched ?? []) unmatched.delete(key);
       unmatched.delete(contract);
       unmatched.delete(style);
     }
+    return true;
+  });
+  if (p.focusOrder && candidates.length !== 1)
+    throw new HttpError(404, "follow_missing", "没有匹配的物料");
+  return { day, stale, candidates, pending, unmatched };
+}
+
+export function followPage(
+  s: GpsSnapshot,
+  linked: ReturnType<typeof matchContracts>,
+  p: ReturnType<typeof followQuery>,
+  plans: ScheduleHint[] | null,
+  view: Awaited<ReturnType<typeof readDemandView>>,
+  now = Date.now(),
+): FollowPage {
+  const { day, stale, candidates, pending, unmatched } =
+    followCandidates(s, linked, p, plans, view, now);
+  const buckets = new Map<string, Group>();
+  for (const { r, order, start } of candidates) {
     const material = { ...r, order };
     const facts = followFacts(material, day, start, stale);
     if (!include(facts, p.filter)) continue;
@@ -235,16 +305,21 @@ export function followPage(
 
   // Never take a posted list of orders or trust the browser's quantities.
   // Bind visibility, snapshot, confirmations and query, excluding paging.
+  const demandRevision = view.revision();
+  const scopeRevision = p.focusOrder && plans
+    ? followScopeRevision(s, linked, p, plans, demandRevision, day, stale)
+    : undefined;
   const revision = digest([
     s.capturedAt,
     day,
     stale,
     pending,
-    view.revision(),
+    demandRevision,
     plans !== null,
     p.orderId,
     p.orderGroupId && [p.orderGroupId, p.orderGroupVersion, linked.map((o) => o.id)],
     p.supplier,
+    ...(scopeRevision ? [p.focusOrder, p.demandKey, scopeRevision] : []),
     p.filter,
     p.q,
     [...p.keys.keys()],
@@ -270,6 +345,7 @@ export function followPage(
   const result: FollowPage = {
     day,
     capturedAt: s.capturedAt,
+    ...(scopeRevision ? { scopeRevision } : {}),
     stale,
     pending,
     changed,

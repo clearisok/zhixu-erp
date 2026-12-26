@@ -101,6 +101,7 @@ const storage = {
     );
   }
   await pool.query("SELECT 1 FROM next_ready LIMIT 1");
+  process.env.WEAVEOPS_FX_LEDGER ??= "1";
   const app = createApp({
     pool,
     costing,
