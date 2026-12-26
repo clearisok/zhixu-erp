@@ -85,6 +85,16 @@ class LedgerScope(unittest.TestCase):
         self.assertEqual(self.run_pair(['A0'], valid=False), dict(problem='auth_expired'))
         self.assertEqual(self.calls, 0)
 
+    def test_missing_id_under_verified_bill_requires_matching_raw_passes(self):
+        numbers = {'A0': 'a0', 'A1': 'a1'}
+        result = self.run_pair(list(numbers), lambda r, n: r.update(id=None), numbers=numbers)
+        self.assertEqual([row[:2] for row in result['rows']], [['A0', None], ['A1', 7]])
+        self.assertEqual(self.calls, 2)
+        drift = self.run_pair(list(numbers), lambda r, n: r.update(id=None if n % 2 else 7), numbers=numbers)
+        self.assertEqual(drift, dict(problem='logistics_ledger_changed'))
+        foreign = self.run_pair(list(numbers), lambda r, n: r.update(id=None, ExpContractNo="OTHER"), numbers=numbers)
+        self.assertEqual(foreign, dict(problem='logistics_ledger_identity'))
+
     def test_transport_retry_does_not_include_auth_or_tls(self):
         for error in (transport_failure(TimeoutError()), transport_failure(ConnectionResetError()),
                       transport_failure(None, 429), transport_failure(None, 503)):

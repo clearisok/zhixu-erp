@@ -1,6 +1,10 @@
+2026-12-26 · main **b0fc4f1acb71441e18db085bebdb557e63b32c05** · [#255 发票归并和排序](tasks/active/issue252-shipment-merge.md) · [#256 单合同隔离](tasks/active/issue236-next-material-recovery.md#v6-单合同格式隔离)
+
 2026-12-26 · main **fb20208310f30bbaad8f5cc87bfbbb313a5b869c** · [#252 发票归并、#253 跟进排序](tasks/active/issue252-shipment-merge.md) · [#248 同步保护](tasks/active/issue236-next-material-recovery.md#248-同步主线)
 
 2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [#252 发票归并、#253 跟进排序](tasks/active/issue252-shipment-merge.md)
+
+2026-12-26 · main **fb20208310f30bbaad8f5cc87bfbbb313a5b869c** · [#236 单合同隔离 v6](tasks/active/issue236-next-material-recovery.md#v6-单合同格式隔离) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8084691471)
 
 2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [Next #236 v5](tasks/active/issue236-next-material-recovery.md#v5-业务变化与故障隔离) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
 

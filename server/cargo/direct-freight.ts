@@ -274,6 +274,7 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
     list.add(str(r.invoiceno));
     invoices.set(k, list);
   }
+  const isolated = new Set(f.isolated), unseen = new Set(isolated);
   const tracks = new Map<string, GpsTrack>(),
     sourceIds = new Set<string>();
   for (const [sourceId, contract, style] of f.contracts) {
@@ -290,8 +291,8 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
       sourceId,
       track: id("contract", sourceId, contract),
       style,
-      checkedAt: f.at,
-      failed: false,
+      checkedAt: isolated.has(contract) ? null : f.at,
+      failed: isolated.has(contract),
       active: true,
       items: [],
       plans: archive.orders
@@ -299,7 +300,10 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
         .flatMap((t) => t.plans),
     });
   }
+  if ([...isolated].some((bill) => !tracks.has(bill)))
+    throw Error("direct_contract_identity");
   const demands = new Map<string, Row[]>();
+  const covered = new Set<string>();
   const incompleteBatches = new Set<string>();
   for (const r of rows(
     f.materials,
@@ -307,7 +311,8 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
     "ExpContractNo id lx CnName QtyUnit TotalNum cgmxid cgnum rkmxid rknum ckmxid ckdh ckrq OutStoreNum cymxid cydh cyrq CYNum TransType",
   )) {
     const contract = str(r.ExpContractNo);
-    if (!tracks.has(contract)) {
+    unseen.delete(contract);
+    if (!tracks.has(contract) || isolated.has(contract)) {
       // Out-of-catalog rows stay private but cannot silently shrink a receipt.
       if (r.cymxid != null) {
         const bases = distinct([...(invoices.get(match(r)) ?? [])].map(invoiceNumber));
@@ -320,6 +325,7 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
       }
       continue;
     }
+    if (isolated.size && r.cymxid != null) covered.add(match(r));
     if (!r.id || !str(r.lx)) throw Error("direct_demand_key");
     const k = id(contract, r.lx, r.id);
     const lines = demands.get(k) ?? [];
@@ -327,6 +333,13 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
     demands.set(k, lines);
   }
   if (!demands.size) throw Error("direct_scope_missing");
+  // Unqueryable contracts have no 7051 rows. A declaration can still link
+  // them to an otherwise visible invoice. Never acknowledge a partial batch.
+  if (unseen.size)
+    for (const [key, numbers] of invoices) {
+      if (covered.has(key)) continue;
+      for (const n of numbers) incompleteBatches.add(id("invoice", invoiceNumber(n)));
+    }
   const groups = new Map<string, GpsBatch[]>(),
     owners = new Map<string, string>(),
     prior = previousRecords(archive),
@@ -364,6 +377,11 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
       b.mode = modes.length === 1 ? modes[0] : "多种运输方式";
       b.eta = eta;
       if (!b.invoice) continue;
+      if ((isolated.size && incompleteBatches.has(group)) || (unseen.size && b.expressByDay)) {
+        incompleteBatches.add(group);
+        b.review = true;
+        continue;
+      }
       if (auto) {
         b.arrived = eta;
         b.arrivalSource = "eta";

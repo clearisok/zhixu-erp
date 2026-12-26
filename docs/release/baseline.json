@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "fb20208310f30bbaad8f5cc87bfbbb313a5b869c",
+  "baselineSha": "b0fc4f1acb71441e18db085bebdb557e63b32c05",
   "verifiedAt": "2026-12-26",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7073,6 +7073,15 @@
       "sha256": "c75f1f5de1ba90879277a431384bebc95da1850741db05f24b193522b56f9283",
       "supersedes": "next-business-sync-20261226",
       "changeReason": "Carry D236-C forward at the verified integration of the shipment detail release in #244. Preserve both parents and the original review evidence."
+    },
+    {
+      "id": "next-contract-isolation-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8e8b08820bb6c6ad0623216e2b0f87f98eeb14ff",
+      "sha256": "a7411d64606b45f7a6c7acd9ebd5b52237946c5313b4f68dee9a888f6e3cefab",
+      "supersedes": "next-business-sync-main-20261226",
+      "changeReason": "Record D236-D for verified contract isolation, original query evidence and receipt protection in Next."
     },
     {
       "id": "next-shipment-merges-20261226",

@@ -1,10 +1,11 @@
+import { verifyFreightDirectory } from "./freight-isolation.js";
 import { replayChanges } from "./change-replay.js";
 import type { Pool } from "pg";
 import type { GpsSnapshot } from "../cargo/gps-source.js";
 import { verifyGpsPhases } from "../cargo/gps-view.js";
 import { projectFreight } from "../cargo/direct-freight.js";
 import { consumeDirectory } from "./direct-sync.js";
-import type { materialFeed } from "./material-feed.js";
+import { publicationScope, type materialFeed } from "./material-feed.js";
 
 // App side only. Directory intake does not wait for the slower shipment report.
 // Replace the entire view together so even order-scoped reads see the same ETA.
@@ -43,6 +44,19 @@ export async function directService(
       (current && Date.parse(f.at) <= Date.parse(current.capturedAt))
     )
       throw Error("direct_unpublished");
+    if (f.isolated) {
+      const pair = next.link ?? next.pair;
+      if (
+        !pair ||
+        pair.request !== f.requestId ||
+        pair.scope !== publicationScope(f) ||
+        !Number.isFinite(pair.checked) ||
+        Date.parse(f.at) < pair.checked
+      )
+        throw Error("direct_unpublished");
+      const paired = (await feed.directory.at(pair.directory)).value;
+      await verifyFreightDirectory(paired, f, pair.checked);
+    }
     const snapshot = verifyGpsPhases(projectFreight(f, archive));
     current = snapshot;
     freight = next.key;
