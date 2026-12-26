@@ -1,0 +1,214 @@
+import type { PoolClient } from "pg";
+import { effectiveOrderJoins, sourceOwnerSql } from "../../sales-orders/effective-order-sql.js";
+import { productHash } from "../../sales-orders/product-snapshot.js";
+import { validDay, type FxDate, type FxVerification } from "../../../features/quote-center/model/fx-ledger.js";
+import { assertLedgerWrite, conflict } from "./common.js";
+
+export type DateBasis = {
+  id: string;
+  number: string;
+  quantity: string | null;
+  lifecycle: string;
+  date: FxDate;
+  generation: string;
+  binding: string;
+  locked: boolean;
+  skipped: string | null;
+  keep: string | null;
+  lastDecision: string | null;
+  verified: { scope: string; items: FxVerification[] } | null;
+  months: string[];
+  frozen: boolean;
+  financeHash: string;
+  changed: boolean;
+};
+type SourceRow = {
+  id: string;
+  number: string;
+  lifecycle: string;
+  quantity: string | null;
+  owner: string | null;
+  link: string | null;
+  contract: string | null;
+  source: string | null;
+  bill: string | null;
+  aliases: number;
+  attribution: number;
+  hash: string;
+  fetched: Date | null;
+  observed: Date | null;
+  directory: string | null;
+  trust: boolean | null;
+  generation: string;
+  catalogSeq: string;
+  profile: string | null;
+  profiles: number;
+  present: boolean;
+  quarantined: boolean;
+  account: string | null;
+  enabledRun: string | null;
+  operator: string | null;
+  pendingQuantity: boolean;
+};
+type Decision = {
+  seq: string;
+  orderId: string;
+  kind: string;
+  target: string;
+  evidence: { scope: string; items: FxVerification[] };
+};
+type Month = { orderId: string; month: string; status: string | null; allocation: string | null; plan: string | null };
+function project(row: SourceRow, decisions: Decision[], months: Month[]): DateBasis {
+  const locked = decisions.find((d) => ["lock", "unlock"].includes(d.kind))?.kind === "lock";
+  const verify = decisions.find((d) => d.kind === "verify")?.evidence ?? null;
+  const adopted = decisions.find((d) => d.kind === "date" || d.kind === "keep_date");
+  const binding = productHash([
+    row.owner,
+    row.link,
+    row.source,
+    row.bill,
+    row.attribution,
+    row.profile,
+    row.account,
+    row.operator,
+  ]);
+  const generation = productHash([binding, row.generation, row.contract, row.directory]);
+  let day = row.contract,
+    warning: string | null = null,
+    pending = false;
+  const observed = row.observed?.getTime() ?? 0,
+    fetched = row.fetched?.getTime() ?? 0;
+  const relevant = row.profiles > 0;
+  if (!row.link || !row.owner || !row.source || row.aliases !== 1) warning = "合同绑定或有效归属待核";
+  else if (relevant && (!row.trust || !row.present || row.quarantined)) warning = "目录缺席、隔离或来源身份待核";
+  else if (relevant && observed >= fetched && row.directory !== row.contract) {
+    if (!validDay(row.directory)) warning = "艾诺科交期待补";
+    else if (observed === fetched) warning = "同一时点的合同交期相互矛盾";
+    else if (adopted?.target === generation) day = adopted.kind === "date" ? row.directory : row.contract;
+    else pending = true;
+  }
+  if (!warning && !pending && !validDay(day)) warning = "缺少成衣交期";
+  const fingerprint = productHash([
+    generation,
+    row.hash,
+    row.quantity,
+    row.pendingQuantity,
+    day,
+    pending,
+    warning,
+    adopted?.seq,
+  ]);
+  return {
+    id: row.id,
+    number: row.number,
+    quantity: row.pendingQuantity ? null : row.quantity,
+    lifecycle: row.lifecycle,
+    date: {
+      contract: row.contract,
+      directory: row.trust ? row.directory : null,
+      day,
+      pending,
+      warning,
+      fingerprint,
+      observedAt: row.trust && row.observed ? row.observed.toISOString() : null,
+    },
+    binding,
+    generation,
+    locked,
+    verified: verify,
+    skipped: decisions.find((d) => d.kind === "skip")?.target ?? null,
+    keep: decisions.find((d) => d.kind === "keep")?.target ?? null,
+    lastDecision: decisions[0]?.seq ?? null,
+    changed: row.generation !== "0",
+    months: [...new Set(months.map((m) => m.month))].sort(),
+    frozen: months.some((m) => m.status === "locked" || m.status === "confirmed"),
+    financeHash: productHash(months),
+  };
+}
+
+/** One current proposal per effective order is a projection of durable evidence.
+ * Read on demand and on dashboard refresh, including after a crash; consuming
+ * an observation never depends on advancing an in-memory worker cursor. */
+export async function deliveryBases(c: PoolClient, ids: string[]) {
+  const bases = new Map<string, DateBasis>();
+  if (!ids.length) return bases;
+  const rows = (
+    await c.query<SourceRow>(
+      `WITH profiles AS (
+ SELECT p.*,count(*) OVER()::int AS n FROM ainuoke_source_profiles p WHERE p.enabled
+ ), chosen AS (SELECT * FROM profiles ORDER BY source_key LIMIT 1)
+ SELECT so.id::text,so.order_no AS number,so.lifecycle_state AS lifecycle,m.sales_order_id::text AS owner,
+  m.quantity::text,m.contract_delivery_date::text AS contract,m.source_id AS source,m.sales_contract_no AS bill,m.source_hash AS hash,
+  m.fetched_at AS fetched,l.id::text AS link,attribution.attribution_version AS attribution,
+  (SELECT count(*)::int FROM sales_order_effective_identities i JOIN ainuoke_sales_order_contract_mirrors mm
+    ON mm.sales_order_id=i.original_order_id WHERE i.effective_order_id=so.id) AS aliases,
+  EXISTS(SELECT 1 FROM ainuoke_sales_order_color_mirrors cm WHERE cm.sales_order_id=m.sales_order_id
+    AND cm.source_metadata->>'quantityPendingConfirmation'='true') AS "pendingQuantity",
+  COALESCE(p.n,0) AS profiles,p.source_key AS profile,p.account_fingerprint AS account,s.operator_id::text AS operator,
+  p.catalog_run_id AS "enabledRun",e.delivery_date AS directory,r.captured_at AS observed,
+  (p.n=1 AND r.account_fingerprint=p.account_fingerprint AND s.operator_id=r.actor_user_id
+   AND e.sales_contract_no=m.sales_contract_no AND e.observed_run_id=p.catalog_run_id AND e.visible) AS trust,
+  e.source_lifecycle_state='present' AS present, st.quarantined_job_id IS NOT NULL AS quarantined,
+  coalesce((SELECT max(o.seq) FROM quote_fx_observations o WHERE o.source_id=m.source_id AND o.contract_no=m.sales_contract_no),0)::text AS generation
+ FROM sales_orders so ${effectiveOrderJoins(true)}
+ LEFT JOIN ainuoke_sales_order_contract_mirrors m ON m.sales_order_id=${sourceOwnerSql(true)}
+ LEFT JOIN sales_order_source_links l ON l.sales_order_id=m.sales_order_id AND l.source_system='ainuoke' AND l.source_entity_type='sales_contract'
+ AND l.external_id=m.source_id AND l.sales_contract_no=m.sales_contract_no
+ LEFT JOIN chosen p ON TRUE LEFT JOIN ainuoke_sync_controls s ON s.source_key=p.source_key
+ LEFT JOIN ainuoke_catalog_entries e ON e.source_key=p.source_key AND e.source_id=m.source_id
+ LEFT JOIN ainuoke_catalog_runs r ON r.source_key=p.source_key AND r.id=p.catalog_run_id
+ LEFT JOIN ainuoke_contract_sync_state st ON st.source_key=p.source_key AND st.source_id=m.source_id
+ WHERE so.id=ANY($1::uuid[]) AND so.id=attribution.effective_order_id ORDER BY so.id`,
+      [ids],
+    )
+  ).rows;
+  const decisions = (
+    await c.query<Decision>(
+      `SELECT DISTINCT ON (sales_order_id,kind)
+  seq::text,sales_order_id::text AS "orderId",kind,target,evidence FROM quote_fx_decisions d
+  WHERE sales_order_id=ANY($1::uuid[]) AND kind<>'finance' ORDER BY sales_order_id,kind,d.seq DESC`,
+      [ids],
+    )
+  ).rows;
+  const months = (
+    await c.query<Month>(
+      `WITH assigned AS (
+   SELECT h.sales_order_id AS id,l->>'month' AS month,h.current_version_id::text AS plan,NULL::text AS allocation
+   FROM server_closing_month_plan_heads h JOIN server_closing_month_plan_versions v ON v.id=h.current_version_id
+   CROSS JOIN LATERAL jsonb_array_elements(v.lines) AS l WHERE h.sales_order_id=ANY($1::uuid[]) AND l->>'month' IS NOT NULL
+   UNION ALL
+   SELECT a.sales_order_id,p.month,NULL::text,v.id::text FROM server_closing_allocations a
+   JOIN server_closing_periods p ON p.id=a.period_id JOIN server_closing_allocation_heads h ON h.allocation_id=a.id
+   JOIN server_closing_allocation_versions v ON v.id=h.current_version_id AND v.status='active' WHERE a.sales_order_id=ANY($1::uuid[])
+  ) SELECT DISTINCT assigned.id::text AS "orderId",assigned.month,pv.status,plan,allocation FROM assigned
+   LEFT JOIN server_closing_periods p ON p.month=assigned.month
+   LEFT JOIN server_closing_period_heads ph ON ph.period_id=p.id LEFT JOIN server_closing_period_versions pv ON pv.id=ph.current_version_id
+   ORDER BY 1,2,3,4,5`,
+      [ids],
+    )
+  ).rows;
+  for (const row of rows) {
+    const ds = decisions.filter((d) => d.orderId === row.id).sort((a, b) => Number(b.seq) - Number(a.seq));
+    bases.set(
+      row.id,
+      project(
+        row,
+        ds,
+        months.filter((m) => m.orderId === row.id),
+      ),
+    );
+  }
+  return bases;
+}
+export function protectDeal(basis: DateBasis | undefined) {
+  assertLedgerWrite();
+  if (!basis) conflict("订单归属已变更");
+  if (basis.locked) conflict("订单已锁价，请先在报价中心解锁");
+  if (basis.frozen) conflict("部分或全部数量已确认或锁月，不能调整整单成交");
+  if (["cancelled", "completed"].includes(basis.lifecycle)) conflict("已完成或取消的订单不可调价");
+}
+export function pricedDay(basis: DateBasis | undefined) {
+  if (!basis || basis.date.warning || basis.date.pending || !basis.date.day)
+    conflict(basis?.date.warning ?? "请先核对艾诺科成衣交期");
+  return basis.date.day;
+}

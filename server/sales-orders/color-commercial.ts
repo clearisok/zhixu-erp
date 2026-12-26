@@ -18,8 +18,9 @@ export async function readPricingColors(c:Queryable,orderId:string){
  return readStableOrderColors(c,orderId);
 }
 export type CommercialLine={colorId:string|null;colorName:string|null;quantity:string|null;priceVersionId:string;priceVersionName:string;source:CommercialCandidate;product:ProductSnapshot;productHash:string;baseSalePrice:string|null;salePrice:string|null;laborPrice:string;laborCurrency:'CNY'|'USD';laborConfirmationSource?:LaborConfirmationSource|null};
+export const commercialLineColumns=`color_id::text AS "colorId",color_name AS "colorName",quantity_snapshot::text AS quantity,price_version_id AS "priceVersionId",price_version_name AS "priceVersionName",source_snapshot AS source,product_snapshot AS product,product_hash AS "productHash",base_sale_price::text AS "baseSalePrice",actual_sale_price::text AS "salePrice",labor_price::text AS "laborPrice",labor_currency AS "laborCurrency",to_jsonb(sales_order_commercial_lines)->'labor_confirmation_source' AS "laborConfirmationSource"`;
 export async function readCommercialLines(c:Queryable,orderId:string,versionId:string):Promise<CommercialLine[]>{
- const rows=(await c.query(`SELECT color_id::text AS "colorId",color_name AS "colorName",quantity_snapshot::text AS quantity,price_version_id AS "priceVersionId",price_version_name AS "priceVersionName",source_snapshot AS source,product_snapshot AS product,product_hash AS "productHash",base_sale_price::text AS "baseSalePrice",actual_sale_price::text AS "salePrice",labor_price::text AS "laborPrice",labor_currency AS "laborCurrency",to_jsonb(sales_order_commercial_lines)->'labor_confirmation_source' AS "laborConfirmationSource" FROM sales_order_commercial_lines WHERE sales_order_id=$1 AND commercial_version_id=$2 ORDER BY position`,[orderId,versionId])).rows;
+ const rows=(await c.query(`SELECT ${commercialLineColumns} FROM sales_order_commercial_lines WHERE sales_order_id=$1 AND commercial_version_id=$2 ORDER BY position`,[orderId,versionId])).rows;
  return rows as CommercialLine[];
 }
 export function projectPricingLines(actor:TrustedIdentity,lines:CommercialLine[]){
@@ -35,6 +36,17 @@ export async function appendLineCommercialVersion(c:PoolClient,input:{orderId:st
  if(lines.some(l=>l.source.quoteId!==first.quoteId||l.source.revisionId!==first.revisionId||l.source.quoteType!==first.quoteType))pricingFail(409,'commercial_line_provenance_conflict');
  const id=(await c.query(`INSERT INTO sales_order_commercial_versions(sales_order_id,version,actor_id,request_id,payload_hash,quote_id,revision_id,price_version_id,source_quote_version,source_kind,source_confirmed_at,source_fingerprint,quote_type,confirmed_sale_price,confirmed_labor_price,labor_currency,reason,pricing_scope,change_kind,previous_version_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'line_items',NULL,$10,$11,$12,$13,$14,$15,'line_items',$16,$17) RETURNING id::text`,[orderId,input.version,input.actorId,input.requestId,input.payloadHash,first.quoteId,first.revisionId,sameValue(lines.map(l=>l.priceVersionId)),first.quoteVersion,productHash(lines),first.quoteType,sameValue(lines.map(l=>l.salePrice)),(new Set(lines.map(l=>l.laborCurrency)).size===1?sameValue(lines.map(l=>l.laborPrice)):null),lines[0].laborCurrency,input.reason,input.changeKind,input.previousVersionId])).rows[0].id as string;
  for(const [position,l] of lines.entries())await c.query(`INSERT INTO sales_order_commercial_lines(sales_order_id,commercial_version_id,position,color_id,color_name,quantity_snapshot,price_version_id,price_version_name,source_snapshot,product_snapshot,product_hash,base_sale_price,actual_sale_price,labor_price,labor_currency${l.laborConfirmationSource?',labor_confirmation_source':''}) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15${l.laborConfirmationSource?',$16':''})`,[orderId,id,position,l.colorId,l.colorName,l.quantity,l.priceVersionId,l.priceVersionName,l.source,l.product,l.productHash,l.baseSalePrice,l.salePrice,l.laborPrice,l.laborCurrency,...(l.laborConfirmationSource?[l.laborConfirmationSource]:[])]);
+ const linked=lines.filter(l=>l.source.fx).length;
+ if(linked){
+  const result=await c.query(`INSERT INTO quote_fx_adoptions(line_id,price_id,delivery_date,evidence_hash,basis)
+   SELECT l.id,p.id,(l.source_snapshot#>>'{fx,deliveryDate}')::date,l.source_snapshot#>>'{fx,evidenceHash}',p.confirmed
+   FROM sales_order_commercial_lines l JOIN quote_fx_prices p ON p.id=l.source_snapshot#>>'{fx,priceId}'
+      AND p.quote_id=l.source_snapshot->>'quoteId' AND p.revision_id=l.source_snapshot->>'revisionId'
+      AND p.price_version_id=l.price_version_id AND p.confirmed=(l.source_snapshot#>>'{fx,confirmed}')::numeric
+      AND p.rate=(l.source_snapshot#>>'{fx,rate}')::numeric
+   WHERE l.commercial_version_id=$1`,[id]);
+  if(result.rowCount!==linked)pricingFail(409,'commercial_fx_provenance_conflict');
+ }
  const productSnapshot={schemaVersion:'order-product.v2',quoteCode:lines[0].product.quoteCode,revision:lines[0].product.revision,priceVersions:lines.map(l=>({colorId:l.colorId,product:l.product}))};
  await c.query(`INSERT INTO sales_order_business_source_snapshots(commercial_version_id,sales_order_id,kind,product_snapshot,product_hash) VALUES($1,$2,'quote',$3,$4)`,[id,orderId,productSnapshot,productHash(productSnapshot)]);
  await c.query('INSERT INTO sales_order_commercial_heads(sales_order_id,current_version_id,version) VALUES($1,$2,$3) ON CONFLICT(sales_order_id) DO UPDATE SET current_version_id=EXCLUDED.current_version_id,version=EXCLUDED.version',[orderId,id,input.version]);

@@ -1,3 +1,5 @@
+import { ledgerEnabled } from "./fx-ledger/common.js";
+import { protectPublished } from "./fx-ledger/calendar.js";
 import { isDeepStrictEqual } from "node:util";
 import type { Pool, PoolClient } from "pg";
 import { canonicalDecimal, normalizeServerQuote, QuoteConflictError, QuoteInvariantError, validateQuote, validateQuoteReplacement, type QuoteRecord, type ServerQuote } from "./model.js";
@@ -117,11 +119,13 @@ async function readSnapshot(client: PoolClient, row: ObjectData): Promise<Object
   return output;
 }
 /** Bounded current-source reader. Uses the same restoration contract, no history/Estimate query. */
-export async function readCostSnapshots(client: PoolClient, ids: string[]): Promise<Map<string, ObjectData>> {
+export async function readCostSnapshots(client: PoolClient, ids: string[], withConfirmation = false): Promise<Map<string, ObjectData>> {
   const output = new Map<string, ObjectData>();
   if (!ids.length) return output;
   const rows = (await client.query(`SELECT ${snapshotProjection} FROM quote_center_cost_snapshots WHERE id=ANY($1::text[])`, [ids])).rows;
-  for (const row of rows) output.set(row.id, { pricingParameters: restore(row, "pricing_metadata", pricingFields), labor: { ...row.labor_metadata, value: row.labor_value === null ? null : canonicalDecimal(String(row.labor_value)) } });
+  for (const row of rows) output.set(row.id, {
+    ...(withConfirmation && row.price_version_id !== null ? {confirmation: row.confirmation_metadata === null ? null : restore(row, "confirmation_metadata", confirmationFields)} : {}),
+    pricingParameters: restore(row, "pricing_metadata", pricingFields), labor: { ...row.labor_metadata, value: row.labor_value === null ? null : canonicalDecimal(String(row.labor_value)) } });
   for (const spec of lineSpecs) {
     const lines = (await client.query(`SELECT *,${numericProjection(spec.fields)} FROM ${spec.table} WHERE snapshot_id=ANY($1::text[]) ORDER BY snapshot_id,position`, [ids])).rows;
     const groups = new Map<string, ObjectData[]>();
@@ -216,6 +220,7 @@ export async function saveQuoteAggregateInTransaction(client:PoolClient,input:Se
         const previous = await readQuoteAggregateInTransaction(client, quote.id);
         if (!previous) throw new QuoteConflictError();
         validateQuoteReplacement(previous.quote, quote);
+        if (ledgerEnabled()) await protectPublished(client,quote);
         await writeChildren(client, quote, previous.quote);
         await inheritAttachmentRelations(client, quote, previous.quote);
         await client.query("UPDATE quote_center_quotes SET quote_code=$2,default_revision_id=$3,metadata=$4,version=version+1 WHERE id=$1", [quote.id, quote.quoteCode, quote.defaultRevisionId, omit(quote, ["id", "quoteCode", "defaultRevisionId", "revisions", "activeEstimateCost", "estimateCostHistory"])]);
