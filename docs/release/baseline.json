@@ -7064,6 +7064,24 @@
       "sha256": "01d15b993057834dc5522f92ccd63f5e342ad15d70c80ebcc364fe86127060e9",
       "supersedes": "next-sync-resilience-main-20261226",
       "changeReason": "Record D254-A for the approved read-only receipt comparisons and two additional personal fields. Preserve prior source and receipt decisions."
+    },
+    {
+      "id": "next-ideas-closing-read-254-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "949e0535061b24b6bebf7312d13ed1f14298e5e5",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "closing-support-main6479-integration-7-20261028",
+      "changeReason": "Extend the annual GET contract with a read-only monthly price check. Keep all frozen allocation and historical terms intact."
+    },
+    {
+      "id": "next-ideas-closing-ui-254-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "949e0535061b24b6bebf7312d13ed1f14298e5e5",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "project-audit-closing-current-20261104",
+      "changeReason": "Document the approved Next month selection, permission-filtered price review and unchanged original orders."
     }
   ],
   "pages": [
