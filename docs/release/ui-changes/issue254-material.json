@@ -1,0 +1,20 @@
+{
+  "baselineSha": "fb20208310f30bbaad8f5cc87bfbbb313a5b869c",
+  "level": "V2",
+  "pages": ["material"],
+  "paths": [
+    "features/next-desk/material-demand.tsx",
+    "features/next-desk/material-desk.css",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-events.tsx",
+    "features/next-desk/material-totals.tsx"
+  ],
+  "visibleDifference": "为 Next 物料增加筛选合计和本款小计，按单位核对数量。区分需求与采购入库差，入库明细并列含余实物与净数，字段组保留原有键。",
+  "approval": {"status": "user-approved", "reference": "docs/tasks/active/issue254-next-ideas.md"},
+  "evidence": [
+    "docs/tasks/active/issue254-next-ideas.md",
+    "docs/tasks/active/evidence/issue254/w24-wide.png",
+    "server/integration/next-quantities.test.mjs",
+    "server/integration/next-ledger-viewport-ui.integration.test.mjs"
+  ]
+}

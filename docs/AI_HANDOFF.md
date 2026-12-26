@@ -1,11 +1,9 @@
 # 织序 Next · 当前接力
 
-2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [Next #236 v5](tasks/active/issue236-next-material-recovery.md#v5-业务变化与故障隔离) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
+2026-12-26 · main **fb20208310f30bbaad8f5cc87bfbbb313a5b869c** · [#254 的方案、授权及实拍](tasks/active/issue254-next-ideas.md) · [现状](CURRENT_STATE.md)
 
-[PR #244](https://github.com/clearisok/zhixu-erp/pull/244) 已合入主线，保留 [#242 与 #243 出运物料核对](tasks/active/issue242-shipment-items.md) 的访问范围和验收记录。11:26 上海时间只读核对 Junto Next，应用挂载 94d6b292，独立采集仍为 [#247](https://github.com/clearisok/zhixu-erp/pull/247) 的 d26efb00，均健康。目录 718 份、物料 24/24 份和 686 行、货运九表。
+评审分支 `feat/next-ideas-v1-review` 从最新主线开始，完整接续 `feat/next-ideas-v1` 的 2282e3337dad35568405e4126e40f9d76811cbab。两边只在 5 份文档及清单交叉。#248 的采集逻辑不变，#250 第一批完整保留。N1 和 N2 只读，N3 仍按 [#217](https://github.com/clearisok/zhixu-erp/issues/217) 独立核对。整合点 e0fbdcbc 已对齐决策和三份模块文档。复核 #245 独立 89b75ad1 的双口径、导出和撤权，未改其分支。保留飞书原图及原完成标记。无真实采集、生产操作或部署授权。
 
-fix/236-next-business-sync 从干净 090dcc29 开始。工程 13ec8397、证据 9c97bdda 已送达。按[用户决定](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8083502948)在原分支同步 88c4dec6，冲突仅限三份共享摘要。6da5bab0 保留双方代码和原始记录，单侧文档补充合并见证。核实同步后的 [PR #248](https://github.com/clearisok/zhixu-erp/pull/248) 和 [#236](https://github.com/clearisok/zhixu-erp/issues/236)。无本版合并或发布授权。
+从 066e214d 完成 34 条逐项对照。Next 网页版 54 项、物料 56 项、报价工作流 123 项、普通 Server 浏览器 89 项、npm test 1,113 项及基线测试 192 项通过，各集合有重叠。原表未写入。下一步为用户评审，W03 交期分档另循 #204，W25/C2 含余值不冲抵正式差额，N2 跨月仅待核。不得据此合入、部署或关闭需求。
 
-上线前须重新对照届时应用和主线版本，保留其他并行交付。原应用可能把暂缺误标为来源删除，须先升级兼容的 Next 目录消费端，再更新采集服务和探针。不得覆盖现有业务数据、配置、历史或暂停证据。
-
-[同步前主线](tasks/completed/2026-12-26-before-248-sync/main-AI_HANDOFF.md) · [同步前评审](tasks/completed/2026-12-26-before-248-sync/review-AI_HANDOFF.md)
+[主线交接](tasks/completed/2026-12-26-before-254-review/main-AI_HANDOFF.md) · [阶段交接](tasks/completed/2026-12-26-before-254-review/ideas-AI_HANDOFF.md)

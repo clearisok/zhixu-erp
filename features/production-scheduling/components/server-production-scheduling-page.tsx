@@ -1,4 +1,5 @@
 "use client";
+import { MonthlyWorkshopReview } from "./monthly-workshop-review";
 import { NextHeader } from "@/components/foundation/app-shell";
 import {useSearchParams} from "next/navigation";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
@@ -38,6 +39,7 @@ const warningText: Record<string, string> = { production_over_completed: "实际
 
 function Workspace() {
   const workParams=useSearchParams();
+  const [workshop, setWorkshop] = useState(false);
   const initialGroup=nextDeskEnabled()?workParams.get("group")||"":"";
   const session = useServerSession(), router = useProtectedRouter();
   const lease = useMemo(() => ({ session }), [session]), committed = useRef<Lease | null>(null), busyOwner = useRef<Lease | null>(null);
@@ -278,7 +280,10 @@ function Workspace() {
   const views = <div className="ps-view-tabs" role="group" aria-label="生产计划视图">{([["groups", "生产组"], ["orders", "未排订单"], ["warnings", "计划异常"]] as const).map(([key, label]) => <button key={key} aria-pressed={state?.view === key} className={state?.view === key ? "active" : ""} onClick={() => chooseView(key)}>{label}</button>)}</div>;
   return <PermissionAuthorityProvider can={session.hasPermission}>
     <PageContainer className="ps-scheduling-page ps-server-scheduling-page">
-      {nextDeskEnabled()?<><div className="wb-row"><h2>生产计划</h2></div><NextHeader><Button variant="secondary" onClick={refresh}>重新读取</Button></NextHeader></>:<PageHeader eyebrow="PRODUCTION SCHEDULING" title="生产排单" count={directory ? `${directory.total} ${state?.view === "groups" ? "个生产组" : "张订单"}` : undefined}
+      {nextDeskEnabled()?<><div className="wb-row"><h2>生产计划</h2></div><NextHeader>
+        <Button variant="secondary" onClick={()=>setWorkshop(true)}>月度加工记录</Button>
+        <Button variant="secondary" onClick={refresh}>重新读取</Button></NextHeader>
+        {workshop && <MonthlyWorkshopReview onClose={()=>setWorkshop(false)}/>}</>:<PageHeader eyebrow="PRODUCTION SCHEDULING" title="生产排单" count={directory ? `${directory.total} ${state?.view === "groups" ? "个生产组" : "张订单"}` : undefined}
         description="按生产组查看计划队列，再处理未排订单。" secondaryActions={<Button variant="secondary" onClick={refresh}>重新读取</Button>} />}
       {initialGroup&&workParams.get("order")&&state&&session.hasPermission("schedule.create")&&<div className="wn-notice">试排 · 日产 {workParams.get("daily")} 件 · {workParams.get("start")} 起
       <Button disabled={blocked||groupId!==initialGroup||!queue} onClick={()=>void openEditor(workParams.get("order")!,undefined,false,false,{executorId:initialGroup,dailyOutput:workParams.get("daily")||"",startDate:workParams.get("start")||""})}>核对试排订单</Button></div>}

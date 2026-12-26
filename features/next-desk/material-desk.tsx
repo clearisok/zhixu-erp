@@ -21,6 +21,7 @@ import {
   materialId,
   type Detail,
 } from "./material-events";
+import { MaterialTotals } from "./material-totals";
 import { MaterialFollowUp } from "./material-follow-up";
 import { GroupEditor } from "./order-group-editor";
 import { useMaterialFields } from "./material-field-groups";
@@ -33,6 +34,7 @@ import type { TrackingResult } from "../../server/cargo/tracking-page";
 import {
   columns,
   values,
+  purchaseReceipts,
   available,
   quantity,
   route,
@@ -51,7 +53,7 @@ const gridClass: Record<View, string> = {
   常用列: "mt-main",
   入库: "mt-stock mt-more",
   出运: "mt-sent mt-more",
-  "全部 21 列": "mt-wide",
+  "全部 23 列": "mt-wide",
 };
 type State = Options & {
   view: View;
@@ -109,6 +111,21 @@ function cell(
     status === "review" || status === "changed" || status === "blocked";
   const hint =
     status === "changed" ? "有更新" : status === "review" ? "待确认" : "";
+  if (j === 22 && v[22] === null) {
+    const po = purchaseReceipts(r);
+    return (
+      <button
+        className="mt-qty mt-po-gap"
+        data-field={columns[j]}
+        aria-label={[r.style, iname(r), columns[j], po.reason || `欠 ${fmt(po.short)} · 余 ${fmt(po.over)} ${unit}`].join(" ")}
+        onClick={() => open(r, j)}
+      >
+        {po.reason ? (po.reason === "未见采购单" ? "无采购单" : "待核") : (
+          <><span className="mt-deficit">欠 {fmt(po.short)}</span> · <span className="mt-met">余 {fmt(po.over)}</span></>
+        )}
+      </button>
+    );
+  }
   const label = columns[j],
     x = v[j],
     text =
@@ -124,7 +141,7 @@ function cell(
     ? coverage(r, day, "").arrivalGap
     : null;
   const arrivalHint = shortage && shortage > 0 ? "尚差 " + fmt(shortage) + " " + unit : "";
-  const gap = j === 11 && typeof x === "number";
+  const gap = (j === 11 || j === 22) && typeof x === "number";
   const cls = gap
     ? gapTone(x)
     : check || (j === 20 && text.startsWith("20") && text < day)
@@ -144,14 +161,14 @@ function cell(
         r.style,
         iname(r),
         label,
-        gap ? (x < 0 ? "欠料" : "已满足") : "",
+        gap ? (j === 22 ? (x < 0 ? "未收足" : "已收足") : (x < 0 ? "欠料" : "已满足")) : "",
         text,
         j === 20 ? arrivalHint : unit,
         status === "confirmed" ? "已确认" : hint,
       ]
         .filter(Boolean)
         .join(" ")}
-      onClick={() => open(r, j)}
+      onClick={() => open(r, j === 11 && r.demand?.issue ? 7 : j)}
     >
       {text}
       {arrivalHint && <small className="mt-arrival-hint">{arrivalHint}</small>}
@@ -291,11 +308,13 @@ function Advice({
 }
 function scroll() {
   const el = document.querySelector(".ops-workspace");
+  const grid = document.querySelector(".wg-ledger .wg-scroll");
   return {
     el,
     top: el?.scrollTop || 0,
     win: window.scrollY,
-    left: document.querySelector(".mt-grid .wg-scroll")?.scrollLeft || 0,
+    left: grid?.scrollLeft || 0,
+    gridTop: grid?.scrollTop || 0,
   };
 }
 export function MaterialDesk({
@@ -395,12 +414,12 @@ export function MaterialDesk({
       saved.current = null;
       a.el?.scrollTo(0, a.top);
       window.scrollTo(0, a.win);
-      document.querySelector(".mt-grid .wg-scroll")?.scrollTo(a.left, 0);
+      document.querySelector(".wg-ledger .wg-scroll")?.scrollTo(a.left, a.gridTop);
     }
   }, [inDetail, ready, origin]);
   const area = advice ? "出运建议" : "物料详情";
   const custom = fields.current && fieldColumns(fields.current.ids, flat);
-  const wide = !custom && view === "全部 21 列";
+  const wide = !custom && view === "全部 23 列";
   const cols = custom ?? (flat && !wide ? [1, ...modes[view]] : modes[view]);
   const switchFields = (id: string, preset: View = "常用列") => {
     fields.select(id);
@@ -420,11 +439,14 @@ export function MaterialDesk({
       ))}
       <span>款号 {m.style}</span>
       <span>{m.brand}</span>
+      {data?.subtotals?.[m.style] && (
+        <MaterialTotals totals={data.subtotals[m.style]} style={m.style} fields={cols} />
+      )}
     </>
   );
   const header = (c: string) => {
     const n = columns.findIndex((x) => x === c);
-    if ((n < 7 || n > 20) && !(flat && n === 1)) return { content: c };
+    if ((n < 7 || n === 21) && !(flat && n === 1)) return { content: c };
     const Mark = sort === n ? (desc ? ArrowDown : ArrowUp) : ArrowUpDown;
     return {
       sort:
@@ -474,7 +496,7 @@ export function MaterialDesk({
     />
   );
   return (
-    <div className="wg-panel">
+    <div className={detail ? "wg-panel" : "wg-panel wg-ledger"}>
       <NextHeader slot="views">
         <div className="wg-source">
           <div className="wn-tabs" role="group" aria-label="物料追踪视图">
@@ -700,6 +722,9 @@ export function MaterialDesk({
                         };
                       })}
                     />
+                    {data.totals && (
+                      <MaterialTotals totals={data.totals} fields={cols} />
+                    )}
                     {wide && (
                       <div className="mt-wide-switch">
                         <button

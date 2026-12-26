@@ -36,9 +36,14 @@ test(
       },
       () => clock,
     );
+    let autoConnection;
     const origin = await f.serve("enabled", {
       ...(await syntheticEdition(f.pool)),
-      personalAccount: (a, c) => accounts.run(a, c),
+      personalAccount: (a, c) => {
+        const result = accounts.run(a, c);
+        if (c.action === "auto") autoConnection = result;
+        return result;
+      },
     });
     const route = "/system-settings/ainuoke-account";
     const url = origin + "/api/v1/me/ainuoke-account";
@@ -180,8 +185,22 @@ test(
         assert.equal(attempts.length, 2);
         active.clear();
         clock += 60000;
+        const previousConnection = autoConnection;
         await login("buyer");
         await visit(route);
+        // Explicit sign-in doesn't wait for the personal connection. If its
+        // status read raced the login, use the existing read-only refresh.
+        await until(
+          "document.body.innerText.includes('会话已建立') || !!document.querySelector('[role=alert]')",
+          "personal connection or pending sign-in",
+        );
+        assert.notEqual(autoConnection, previousConnection);
+        assert.equal((await autoConnection).connected, true);
+        const warning = await evaluate("document.querySelector('[role=alert]')?.innerText");
+        if (warning) {
+          assert.match(warning, /正在处理连接请求，请稍后刷新。/);
+          await click("刷新状态");
+        }
         await has("会话已建立");
         assert.equal(attempts.length, 3);
         await click("解除绑定");

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2",
+  "baselineSha": "fb20208310f30bbaad8f5cc87bfbbb313a5b869c",
   "verifiedAt": "2026-12-26",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7073,6 +7073,90 @@
       "sha256": "c75f1f5de1ba90879277a431384bebc95da1850741db05f24b193522b56f9283",
       "supersedes": "next-business-sync-20261226",
       "changeReason": "Carry D236-C forward at the verified integration of the shipment detail release in #244. Preserve both parents and the original review evidence."
+    },
+    {
+      "id": "next-ideas-receipts-254-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "4228bf8f56e7bbd7a4aa898d2e524c640999b81b",
+      "sha256": "01d15b993057834dc5522f92ccd63f5e342ad15d70c80ebcc364fe86127060e9",
+      "supersedes": "next-sync-resilience-main-20261226",
+      "changeReason": "Record D254-A for the approved read-only receipt comparisons and two additional personal fields. Preserve prior source and receipt decisions."
+    },
+    {
+      "id": "next-ideas-closing-read-254-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "949e0535061b24b6bebf7312d13ed1f14298e5e5",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "closing-support-main6479-integration-7-20261028",
+      "changeReason": "Extend the annual GET contract with a read-only monthly price check. Keep all frozen allocation and historical terms intact."
+    },
+    {
+      "id": "next-ideas-closing-ui-254-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "949e0535061b24b6bebf7312d13ed1f14298e5e5",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "project-audit-closing-current-20261104",
+      "changeReason": "Document the approved Next month selection, permission-filtered price review and unchanged original orders."
+    },
+    {
+      "id": "next-ideas-workshop-read-254-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "2d0b19742aeda00764547b12d88920b4e2706f21",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "server-production-execution-current-20261024",
+      "changeReason": "Add the monthly read-only workshop register, correction evidence and limit on cross-month inference. Preserve the original execution history and write contract."
+    },
+    {
+      "id": "next-ideas-months-254-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2d0b19742aeda00764547b12d88920b4e2706f21",
+      "sha256": "abebfc371441ce94477af8271ad523734eb2e16233c25ff7dc285503120ceb8b",
+      "supersedes": "next-ideas-receipts-254-20261226",
+      "changeReason": "Record the D254-B restriction on monthly production and price inference and keep the earlier receipt comparison decision."
+    },
+    {
+      "id": "next-ideas-254-review-decisions-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "e9c410acca7738ca4c31a115929511c59daae6486e1ad567dc85eab4be63224c",
+      "mergeOf": [
+        "next-business-sync-main-20261226",
+        "next-ideas-months-254-20261226"
+      ],
+      "changeReason": "Preserve D236-C from the main parent and both D254 decisions from the review parent at their actual integration."
+    },
+    {
+      "id": "next-ideas-254-review-annual-read-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "next-ideas-closing-read-254-20261226",
+      "changeReason": "Carry the exact N1 annual read contract into the integration with #248."
+    },
+    {
+      "id": "next-ideas-254-review-closing-ui-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "next-ideas-closing-ui-254-20261226",
+      "changeReason": "Carry the exact monthly price review UI contract into the integration with #248."
+    },
+    {
+      "id": "next-ideas-254-review-workshop-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "next-ideas-workshop-read-254-20261226",
+      "changeReason": "Preserve the original execution documentation and the N2 read-only monthly register from the review parent."
     }
   ],
   "pages": [

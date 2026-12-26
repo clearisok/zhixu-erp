@@ -1,0 +1,20 @@
+{
+  "baselineSha": "fb20208310f30bbaad8f5cc87bfbbb313a5b869c",
+  "level": "V2",
+  "pages": ["navigation", "order-detail"],
+  "paths": [
+    "app/next-desk.css",
+    "features/production-scheduling/components/monthly-workshop-review.tsx",
+    "features/production-scheduling/components/server-production-scheduling-page.tsx",
+    "features/production-scheduling/server/production-plan-client.ts"
+  ],
+  "visibleDifference": "Next 生产排单页头新增月度加工记录入口，可核对原内制组、订单款号、累计、历史和更正，同月可追溯时只读试算。沿用原订单链接。基线没有独立排单页编号，按导航入口及关联订单详情记录，不改详情、登记及普通站。",
+  "approval": {"status": "user-approved", "reference": "docs/tasks/active/issue254-next-ideas.md"},
+  "evidence": [
+    "docs/tasks/active/issue254-next-ideas.md",
+    "docs/tasks/active/evidence/issue254/n2-history.png",
+    "docs/tasks/active/evidence/issue254/n2-phone.png",
+    "server/integration/next-monthly-ui.integration.test.mjs",
+    "server/integration/next-monthly-executions.integration.test.mjs"
+  ]
+}

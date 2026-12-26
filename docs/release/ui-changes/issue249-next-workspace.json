@@ -1,0 +1,45 @@
+{
+  "baselineSha": "fb20208310f30bbaad8f5cc87bfbbb313a5b869c",
+  "level": "V2",
+  "pages": [
+    "quote-list",
+    "quote-detail",
+    "material",
+    "order-list"
+  ],
+  "paths": [
+    "app/next-desk.css",
+    "features/next-desk/boards.tsx",
+    "features/next-desk/gps.tsx",
+    "features/next-desk/material-desk.css",
+    "features/next-desk/material-desk.tsx",
+    "features/quote-center/components/attachment-panel.tsx",
+    "features/quote-center/components/attachment-preview.module.css",
+    "features/quote-center/components/attachment-preview.tsx",
+    "features/quote-center/components/production-quote-list-page.tsx",
+    "features/quote-center/components/quote-base-info.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/restricted-quote-content.tsx",
+    "features/quote-center/model/attachment-preview.ts",
+    "features/quote-center/server/quote-board-return.ts"
+  ],
+  "visibleDifference": "Next 报价行正文预览，行尾箭头直达并恢复返回位置。临时保存保留面辅料列表，工价旁显示只读汇率，附件预览可缩放平移。独立物料与出运页按可用高度滚动，保留窄屏卡片。无计算及权限变化。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue249-next-workspace.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue249-next-workspace.md",
+    "server/integration/next-quote-row-ui.integration.test.mjs",
+    "server/integration/next-quote-edit-ui.integration.test.mjs",
+    "server/integration/next-quote-preview-ui.integration.test.mjs",
+    "server/integration/next-ledger-viewport-ui.integration.test.mjs",
+    "tests/attachment-preview.test.mjs",
+    "docs/tasks/active/evidence/issue249-next-v1-a/W19-board.png",
+    "docs/tasks/active/evidence/issue249-next-v1-a/w20-saving.png",
+    "docs/tasks/active/evidence/issue249-next-v1-a/w21-labor.png",
+    "docs/tasks/active/evidence/issue249-next-v1-a/W22-mobile.png",
+    "docs/tasks/active/evidence/issue249-next-v1-a/w28-materials-flat.png",
+    "docs/tasks/active/evidence/issue249-next-v1-a/w28-transit.png"
+  ]
+}

@@ -1,3 +1,4 @@
+import {nextDeskEnabled} from "../authority/quote-authority";
 import {useState} from "react";
 import {workspaceRequest} from "./price-records";
 import {customerFields,type CustomerField} from "../export/customer-fields";
@@ -47,7 +48,7 @@ export function QuoteExportModal({
     description={description}
     onClose={() => { if (!loading) onClose(); }}
     onSubmit={primaryAction}
-    className="qc-quote-export-modal"
+    className={nextDeskEnabled() ? "qc-quote-export-modal wn-quote-export" : "qc-quote-export-modal"}
     footer={<>
       <Button variant="secondary" disabled={loading} onClick={onClose}>取消</Button>
       {guardMode === "dirty" && <Button variant="secondary" disabled={loading} onClick={onExportSaved}>导出已保存版本</Button>}
@@ -81,9 +82,12 @@ export function QuoteExportModal({
 
 function TemplateSettings(){
   const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);
   async function upload(file:File){
+    if(busy)return;
     if(file.size>1500000){setMessage("模板不得超过 1.5 MB");return;}
     if(!window.confirm("校验通过后将替换全局默认经销报价模板，继续？"))return;
+    if (nextDeskEnabled()) { setBusy(true); setMessage("正在校验模板…"); }
     try{
       const content=await new Promise<string>((resolve,reject)=>{
         const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file);
@@ -91,11 +95,12 @@ function TemplateSettings(){
       await workspaceRequest("customer-template",{content});
       setMessage("已校验并设为默认模板");
     }catch(e){setMessage(String(e));}
+    finally{setBusy(false);}
   }
   return <details><summary>编辑经销报价模板</summary>
     <a href="/api/v1/quotes/customer-template" download>下载当前 Excel 模板</a>
     <p>编辑后请保留必需标题和空白数据区域，上传单页 .xlsx 文件。</p>
-    <label>校验并设为默认<input type="file" accept=".xlsx" onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.target.value="";}}/></label>
+    <label>校验并设为默认<input type="file" accept=".xlsx" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.target.value="";}}/></label>
     <p role="status">{message}</p>
   </details>;
 }

@@ -1,6 +1,7 @@
 "use client";
 import { NextHeader } from "@/components/foundation/app-shell";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { QuoteBoardPosition } from "@/features/quote-center/server/quote-board-return";
 import {
   ArrowUpRight,
   ChevronRight,
@@ -110,6 +111,7 @@ function unitCostText(row: Quote) {
 }
 
 export function Quotes({
+  initialPosition,
   onCurrent,
   onFile,
   archived,
@@ -118,16 +120,26 @@ export function Quotes({
   picture,
   target,
 }: {
+  initialPosition?: QuoteBoardPosition;
   onCurrent: (row?: Quote) => void;
   onFile: (row: Quote) => void;
   archived: boolean;
   rows: Quote[];
-  open: (q: Quote) => void;
+  open: (q: Quote, position: QuoteBoardPosition) => void;
   picture: (q: Quote) => ReactNode;
   target?: (q: Quote) => void;
 }) {
-  const [selected, set] = useState(""),
-    [filter, choose] = useState("本页全部");
+  const pane = useRef<HTMLElement>(null);
+  const [selected, set] = useState(initialPosition?.selectedId ?? "");
+  const [filter, choose] = useState(() => initialPosition && rows.some(row => quotePhase(row) === initialPosition.filter)
+    ? initialPosition.filter : "本页全部");
+  const [initialTop] = useState(initialPosition?.scrollTop ?? 0);
+  useLayoutEffect(() => {
+    if (pane.current) pane.current.scrollTop = initialTop;
+  }, [initialTop]);
+  const openDetails = (row: Quote) => open(row, {
+    selectedId: row.id, filter, scrollTop: pane.current?.scrollTop ?? 0,
+  });
   const list = rows.filter(
     (q) => filter === "本页全部" || quotePhase(q) === filter,
   );
@@ -137,11 +149,12 @@ export function Quotes({
     return () => onCurrent(undefined);
   }, [onCurrent, q]);
   const processing = q?.summary?.quoteType === "processing";
+  const estimatesVisible = !processing && q?.estimate !== undefined;
   const field = (k: keyof NonNullable<Quote["business"]>) =>
     q.business?.[k]?.display ?? "—";
   return (
     <div className="wb-split">
-      <section className="wb-pane">
+      <section className="wb-pane" ref={pane}>
         <Filters
           choices={["本页全部", ...new Set(rows.map(quotePhase))].map((k) => [
             k,
@@ -153,41 +166,45 @@ export function Quotes({
           set={choose}
         />
         {list.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className="wb-quote"
-            aria-pressed={q?.id === r.id}
-            onClick={() => set(r.id)}
-          >
-            {picture(r)}
-            <span>
-              <b>{r.summary?.quoteStyleNo || r.quoteCode}</b>
-              <small>
-                {r.summary?.styleName || "未命名"} ·{" "}
-                {r.summary?.brandName || "—"}
-              </small>
-            </span>
-            <span>
-              <b>{quoteRowPrice(r)}</b>
-              <small>
-                {r.summary?.revisionLabel} ·{" "}
-                {r.summary?.priceVersionCount ?? "—"} 个方案
-              </small>
-            </span>
-            <Badge
-              tone={
-                quotePhase(r) === "已确认"
-                  ? "green"
-                  : quotePhase(r) === "草稿"
-                    ? "yellow"
-                    : "indigo"
-              }
+          <div className="wb-quote-row" key={r.id}>
+            <button
+              type="button"
+              className="wb-quote"
+              aria-pressed={q?.id === r.id}
+              onClick={() => set(r.id)}
             >
-              {quotePhase(r)}
-            </Badge>
-            <ChevronRight />
-          </button>
+              {picture(r)}
+              <span>
+                <b>{r.summary?.quoteStyleNo || r.quoteCode}</b>
+                <small>
+                  {r.summary?.styleName || "未命名"} ·{" "}
+                  {r.summary?.brandName || "—"}
+                </small>
+              </span>
+              <span>
+                <b>{quoteRowPrice(r)}</b>
+                <small>
+                  {r.summary?.revisionLabel} ·{" "}
+                  {r.summary?.priceVersionCount ?? "—"} 个方案
+                </small>
+              </span>
+              <Badge
+                tone={
+                  quotePhase(r) === "已确认"
+                    ? "green"
+                    : quotePhase(r) === "草稿"
+                      ? "yellow"
+                      : "indigo"
+                }
+              >
+                {quotePhase(r)}
+              </Badge>
+            </button>
+            <button type="button" className="wb-quote-open" onClick={() => openDetails(r)}
+              aria-label={`打开报价 ${r.summary?.quoteStyleNo || r.quoteCode}`} title="打开报价">
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
         ))}
         {!list.length && <p className="wb-empty">{archived && !rows.length ? "暂无归档报价" : "当前筛选没有报价"}</p>}
       </section>
@@ -209,7 +226,7 @@ export function Quotes({
             </div>
           </div>
           <div className="wb-pair wn-unit-prices">
-            {!processing && q.unitCosts && <span>单件成本<strong>{unitCostText(q)}</strong></span>}
+            {!processing && q.unitCosts && <span>加成前单件成本<strong>{unitCostText(q)}</strong></span>}
             <span>
               {processing ? "报价工价" : "成衣报价"}
               <strong>{planAmount(q, "price")}</strong>
@@ -223,6 +240,12 @@ export function Quotes({
           </div>
           {!processing && (
             <div className="wb-cost">
+              {estimatesVisible && (
+                <div className="wn-quote-estimate">
+                  <span>估算成本（含加成）{q.estimateSource && <small>来源 {q.estimateSource}</small>}</span>
+                  <b>{q.estimate == null ? "—" : "¥" + q.estimate.toFixed(2)}</b>
+                </div>
+              )}
               {(
                 [
                   ["面料", "fabricCost"],
@@ -255,15 +278,15 @@ export function Quotes({
               <span>{units(q.schemeQuantities?.[i] ?? null)} 件</span>
               {target && (
                 <span>
-                  目标{" "}
-                  {q.plans?.[i]?.target != null ? "¥" + q.plans[i].target : "—"}
+                  目标价{" "}
+                  {q.plans?.[i]?.target != null ? "¥" + Number(q.plans[i].target).toFixed(2) : "—"}
                 </span>
               )}
             </div>
           ))}
           <div className="wn-file-buttons">
             <Button variant="secondary" onClick={() => onFile(q)}>{archived ? "恢复跟进" : "归档报价"}</Button>
-            <Button onClick={() => open(q)}>打开报价 <ArrowUpRight size={15} /></Button>
+            <Button onClick={() => openDetails(q)}>打开报价 <ArrowUpRight size={15} /></Button>
           </div>
         </aside>
       )}

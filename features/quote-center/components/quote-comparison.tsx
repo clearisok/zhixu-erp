@@ -1,16 +1,17 @@
 import { Fragment, useState } from "react";
 import { Modal } from "@/components/foundation";
-import type { Comparison, ComparisonMaterial } from "../model/quote-comparison";
+import { nextDeskEnabled } from "../authority/quote-authority";
+import { comparisonRows, type Comparison, type ComparisonMaterial } from "../model/quote-comparison";
 
 const num = (v: number, precision = 12) => v.toLocaleString("zh-CN", { maximumFractionDigits: precision });
-function Material({ line, fabric }: { line: ComparisonMaterial; fabric: boolean }) {
+function Material({ line, fabric, position }: { line: ComparisonMaterial; fabric: boolean; position?: number }) {
   return (
     <div className="qc-cmp-material">
       <div>
-        <strong>{line.name || "未命名材料"}</strong>
+        <strong>{position == null ? line.name || "未命名材料" : `第 ${position} 项`}</strong>
         <b>{line.amount == null ? "—" : "¥" + line.amount.toFixed(2)}</b>
       </div>
-      {line.detail && <small>{line.detail}</small>}
+      {position == null && line.detail && <small>{line.detail}</small>}
       <dl>
         {[
           [fabric ? "单耗（含损）" : "用量", line.usage == null ? "—" : num(line.usage) + " " + line.unit],
@@ -33,6 +34,25 @@ function Material({ line, fabric }: { line: ComparisonMaterial; fabric: boolean 
     </div>
   );
 }
+function AlignedMaterials({ columns, field }: { columns: Comparison[]; field: "fabrics" | "trims" }) {
+  return comparisonRows(columns, field).map((row, n) => {
+    const first = row.values().next().value!;
+    const cells = [];
+    let cursor = 0;
+    // Collapse contiguous gaps so many unrelated styles stay cheap to render.
+    for (const [index, line] of row) {
+      if (index > cursor) cells.push(<td key={"gap" + index} colSpan={index - cursor}><small>—</small></td>);
+      cells.push(<td key={index}><Material line={line} position={columns[index][field]!.indexOf(line) + 1} fabric={field === "fabrics"} /></td>);
+      cursor = index + 1;
+    }
+    if (cursor < columns.length) cells.push(<td key="end" colSpan={columns.length - cursor}><small>—</small></td>);
+    return <tr key={n} className="qc-cmp-line">
+      <th scope="row">{first.name || "未命名材料"}<small>{first.detail || first.unit}</small></th>
+      {cells}
+    </tr>;
+  });
+}
+
 export function QuoteComparison({ columns, onClose }: { columns: Comparison[]; onClose: () => void }) {
   const [hidden, setHidden] = useState({ fabrics: false, trims: false });
   const sections = [
@@ -42,7 +62,7 @@ export function QuoteComparison({ columns, onClose }: { columns: Comparison[]; o
   return (
     <Modal open className="qc-comparison" title="款式报价对比" onClose={onClose}>
       <div className="qc-cmp-scroll" tabIndex={0} role="region" aria-label="横向浏览各款价格方案">
-        <table style={{ minWidth: 128 + columns.length * 300 }}>
+        <table className={nextDeskEnabled() ? "wn-compare-matrix" : undefined} style={{ minWidth: nextDeskEnabled() ? 160 + columns.length * 276 : 128 + columns.length * 300 }}>
           <thead>
             <tr>
               <th scope="col">
@@ -101,7 +121,7 @@ export function QuoteComparison({ columns, onClose }: { columns: Comparison[]; o
                     </td>
                   ))}
                 </tr>
-                {!hidden[key] &&
+                {!hidden[key] && (nextDeskEnabled() ? <AlignedMaterials columns={columns} field={key} /> :
                   Array.from({ length: Math.max(...columns.map((c) => c[key]?.length ?? 0)) }, (_, n) => (
                     <tr key={n} className="qc-cmp-line">
                       <th scope="row">
@@ -116,7 +136,7 @@ export function QuoteComparison({ columns, onClose }: { columns: Comparison[]; o
                         );
                       })}
                     </tr>
-                  ))}
+                  )))}
               </Fragment>
             ))}
           </tbody>

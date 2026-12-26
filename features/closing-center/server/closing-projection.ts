@@ -27,6 +27,7 @@ export const messages: Record<string, string> = {
   closing_period_not_open: '月份当前不开放，请先取消确认或按权限重开。', closing_period_state_conflict: '月份状态已变化，请重新读取。',
   closing_usd_work_basis_required: '缺少已采用的 USD 工价，请先在报价中心明确确认和采用。', closing_sale_basis_required: '缺少可用的已采用 CNY 成交价。',
   closing_details_restricted: '当前无权查看原拒绝的金额详情，原请求未被采用。', closing_period_already_exists: '该月份已存在，请打开已有月份。',
+  closing_price_review_restricted: '当前没有销售价或工价查看权限，无法读取价格清单。',
   invalid_closing_year_query: '请选择有效年份和筛选范围。', closing_year_order_limit: '匹配订单较多，请缩小搜索范围。',
   closing_year_portion_limit: '月份片段较多，请缩小搜索范围。', closing_year_response_too_large: '记录较多，请缩小范围后读取。',
   closing_year_resource_limit: '查询涉及的生产资料较多，请按订单号或款号缩小搜索范围，汇总没有截断。',

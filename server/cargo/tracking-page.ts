@@ -1,3 +1,4 @@
+import { trackingTotals } from "./tracking-totals.js";
 import type { PoolClient } from "pg";
 import type { GpsSnapshot, GpsTrack } from "./gps-source.js";
 import type { matchContracts } from "./gps-view.js";
@@ -179,6 +180,9 @@ export function trackingPage(
     project,
   );
   const flat = p.flat || p.advice;
+  // Aggregate the complete filtered set, in source order so sorting a page
+  // cannot change the result. Never present a partial projection as complete.
+  const totals = !pending && !p.advice ? trackingTotals(all, p, s.day) : null;
   const cmp = new Intl.Collator("zh-CN", { numeric: true }).compare;
   const strings = (a: string, b: string) => cmp(a, b) || a.localeCompare(b);
   all.sort((a, b) => {
@@ -217,6 +221,12 @@ export function trackingPage(
     ? all.slice(first, first + size)
     : all.filter((t) => keys.has(t.r.style));
   return {
+    totals,
+    subtotals: totals && !flat
+      ? Object.fromEntries([...keys].map((style) => [
+          style, trackingTotals(selected.filter((t) => t.r.style === style), p, s.day),
+        ]))
+      : {},
     capturedAt: s.capturedAt,
     day: s.day,
     pending,
