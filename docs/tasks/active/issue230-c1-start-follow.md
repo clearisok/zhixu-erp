@@ -22,6 +22,20 @@
 
 以合成数据运行纯模型，720 份合同，每份 25 条同品名物料，每条两份分配，合计 18000 条物料、36000 份分配。使用同一预投影输入，预热一次后各取 5 次中位数，按物料 177 ms（1 组），按开工 211 ms（720 组，首页返回 15 组）。计时不含数据库、V5 投影、网络和渲染，分组基数不同，仅作为本机规模检查。列表复用批量排单索引，单独打开排单才查询订单详情。
 
+## 交付验证 · 2026-12-26 上海时间
+
+最终代码 [cfa83ea24ce48543735491f5e7cd96cf3843f386](https://github.com/clearisok/zhixu-erp/commit/cfa83ea24ce48543735491f5e7cd96cf3843f386) 已核对远端。弹窗内继续复用织序按钮、同一层的滚动区域和返回焦点，收起上层表格及摘要。业务路径为 /materials → 跟进 → 按开工，或 /transit → 票号或关联物料 → 关联物料与开工。正式进入跟进仍默认为按供应商。
+
+| 验证范围 | 结果 |
+| --- | --- |
+| 本机 macOS arm64，Node 24.24.0，npm 11.6.2 | npm run typecheck、npm run lint、npm run build、sh ops/junto-next/build.sh 均通过。系统内置 Node 受原生模块签名限制，使用本机已有同版本独立 Node。构建仍有大分块提示。 |
+| npm test、node --import tsx --test server/integration/{follow-up,follow-page,direct-freight,next-tracking-index,start-follow}.test.mjs | 2d950212 上分别 1108、39 项通过。此后仅调整只读详情样式、弹窗滚动定位、集成用例和记录。 |
+| 使用隔离 PostgreSQL、Chrome、合成采集数据，node --import tsx --test --test-concurrency=1 server/integration/next-start-follow.integration.test.mjs | cfa83ea2 上 5 项通过。覆盖跨合同同票、空组及单合同、同日分批、补登记和改期、权限撤销、分页、过期、按行预览及复制。浏览器使用 1440 键盘和 390、320 像素触控模拟，验证焦点、Esc、切换账号、从两个出运入口反查及过期到厂明细。 |
+| 上述隔离执行器运行 server/integration/{next-follow-up,next-material-changes,next-group-scope,direct-freight-ui,next-tracking,next-field-groups,next-personal-groups,next-material-trial-ui}.integration.test.mjs | 2d950212 上 15 项通过。在 cfa83ea2 追加复测 direct-freight-ui、next-follow-up、next-material-changes 共 5 项通过。 |
+| 发布基线 | 以 88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2 为基线。npm run check:release-baseline -- --base-sha 88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2 通过，核对 13 页、68 项能力。npm run test:release-baseline 192 项通过。[V2 清单](../../release/ui-changes/issue230-c1-start-follow.json) 精确列明 10 个 UI 文件。D230-C1 追加证据绑定 9aebc1db，未改历史证据或截图。 |
+
+隔离浏览器截图 25 张和 SHA256SUMS 随对话提供，目录为 issue230-c1/工程验收/cfa83ea2。可通过 WEAVEOPS_DRILL_EVIDENCE=1 重建。临时日志在本机 /private/tmp/woc1.w0jv8w1O，主要文件为 test4、model、reg2、type5、lint5、next3、build3、c1final、reg3、rb3、guard3。分支、最终文档提交、PR 与验收状态回链 [#230](https://github.com/clearisok/zhixu-erp/issues/230)。未在真实账号、设备、业务数据或线上环境验收。
+
 ## 回退
 
 无新增数据库结构或持久化。撤回 C1 前后端配对版本，保留订单组、确认、到厂、历史及备注。保留 #244 的四列核对和现有权限。未授权合并、部署或人工业务验收。
