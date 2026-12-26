@@ -35,3 +35,5 @@ node --import tsx --test --test-concurrency=1 server/integration/{next-follow-up
 > 允许同步最新 main，保留双方记录，解决冲突并复测后提交 PR 评审。
 
 feat/252-shipment-merge 同步前工作区干净，HEAD 和远端同为 88b8b34d4ea4dae97c5ee4079b9922f72f55a277。合入已核实的 main fb20208310f30bbaad8f5cc87bfbbb313a5b869c。冲突限于当前状态、接力、索引、决策日志和发布基线。双方状态和接力按 Git 原文[归档](../completed/2026-12-26-before-252-sync/)，保留 D236-C、D252 及全部原始证据。V2 影响记录的六个路径与批准范围不变。
+
+合并提交 dcec715720ffa6f3cde6c5a5e5c4f82c8902e618 的父提交依次为 88b8b34d 和 fb202083。分别对比从共同起点 88c4dec6 到两个父提交的非文档增量，均与合并后相对另一方的完整差异逐字节一致。在干净合并提交上，按双父文档规则追加决策日志证据，原有文档和截图证据不改写。

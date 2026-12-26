@@ -2,7 +2,7 @@
 
 2026-12-26 · main **fb20208310f30bbaad8f5cc87bfbbb313a5b869c** · [#252 发票归并、#253 跟进排序](tasks/active/issue252-shipment-merge.md) · [#248 同步保护](tasks/active/issue236-next-material-recovery.md#248-同步主线)
 
-feat/252-shipment-merge 从已送达的 88b8b34d 同步 #248，仅共享文档和基线冲突。保留 D236-C 和 D252 的原始证据。按[本次授权](https://github.com/clearisok/zhixu-erp/issues/252#issuecomment-8084696547)复测后提交同一个 PR 评审，两个需求保持开放。
+feat/252-shipment-merge 从已送达的 88b8b34d 同步 #248，仅共享文档和基线冲突。合并提交 dcec7157 保留 D236-C 和 D252 的原始证据，清单追加合并后的文档校验值。按[本次授权](https://github.com/clearisok/zhixu-erp/issues/252#issuecomment-8084696547)复测后提交同一个 PR 评审，两个需求保持开放。
 
 Junto Next [#244 组合发布](https://github.com/clearisok/zhixu-erp/pull/244#issuecomment-8083528062) 版本 bef995c6 的 [#242](https://github.com/clearisok/zhixu-erp/issues/242#issuecomment-8083836583) 和 [#243](https://github.com/clearisok/zhixu-erp/issues/243#issuecomment-8083836870) 已通过用户 Windows 验收并关闭。主线已合入 [#248](https://github.com/clearisok/zhixu-erp/pull/248) 的业务变化重采和故障隔离。历史部署版本见归档。
 

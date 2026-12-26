@@ -7082,6 +7082,15 @@
       "sha256": "598904224252ca5399631c69f7ece3add68c4e00453c648c0c3aaf4b831ef737",
       "supersedes": "next-sync-resilience-main-20261226",
       "changeReason": "Record D252 for explicit invoice membership additions with independent evidence. Preserve the automatic invoice and receipt decisions."
+    },
+    {
+      "id": "next-shipment-merges-main-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "dcec715720ffa6f3cde6c5a5e5c4f82c8902e618",
+      "sha256": "f33df0251a61cbeafd67cdc19e515b7eac6e893aee4e766799c782231f3ee3b0",
+      "mergeOf": ["next-business-sync-main-20261226", "next-shipment-merges-20261226"],
+      "changeReason": "Preserve D236-C sync recovery and D252 shipment merge evidence from both parents of the integration with #248."
     }
   ],
   "pages": [
