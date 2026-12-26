@@ -4,4 +4,4 @@
 
 Junto Next [#244 组合发布](https://github.com/clearisok/zhixu-erp/pull/244#issuecomment-8083528062) 版本 bef995c6 的 [#242](https://github.com/clearisok/zhixu-erp/issues/242#issuecomment-8083836583) 和 [#243](https://github.com/clearisok/zhixu-erp/issues/243#issuecomment-8083836870) 已通过用户 Windows 验收并关闭。保留现网成本核算、采集和个人账号服务。
 
-feat/252-shipment-merge 已实现 #253 v1-A。下一步按批准的 #252 v1 验证人工归并和到厂记录保护。仅开发及提交评审，不含合并部署。
+feat/252-shipment-merge 已实现 #253 v1-A。已验证 #252 v1 归并接口及迁移，下一步接入预览与核对界面。仅开发及提交评审，不含合并部署。

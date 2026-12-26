@@ -80,6 +80,10 @@ function declaredGroup(allocation: ReturnType<typeof allocate>, day: string | nu
     ? id("express-day", day)
     : allocation.invoice ? id("invoice", allocation.invoice) : null;
 }
+function pendingGroup(issue: string, dispatch: string, kind: string, mode: string) {
+  return id("unresolved", issue, dispatch, kind, [], mode, null);
+}
+export const shipmentId = (kind: unknown, line: string) => id("shipment", kind, line);
 function byId(entries: Row[], key: string) {
   const map = new Map<string, Row[]>();
   for (const r of entries) {
@@ -137,7 +141,7 @@ function item(
   for (const [line, parts] of byId(entries, "cymxid")) {
     const first = parts[0],
       qty = quantity(first.CYNum);
-    const lineId = id("shipment", r.lx, line);
+    const lineId = shipmentId(r.lx, line);
     if (
       qty === null ||
       qty < 0 ||
@@ -310,6 +314,9 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
         const day = date(r.ckrq);
         const group = declaredGroup(allocate(bases, transportMode(r.TransType), day), day);
         if (group) incompleteBatches.add(group);
+        // Even without an invoice, a document can span catalog boundaries.
+        if (str(r.ckdh) && str(r.cydh))
+          incompleteBatches.add(pendingGroup(str(r.ckdh), str(r.cydh), str(r.lx), transportMode(r.TransType)));
       }
       continue;
     }
