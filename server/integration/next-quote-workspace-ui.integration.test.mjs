@@ -54,8 +54,13 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await wait(".wb-quote");
     await click(gear);
     await wait(".wn-pref-grid input[value=board]");
+    // The shared modal sets initial focus in the next animation frame.
+    // Let it finish before sending a real arrow key to the radio group.
+    await until("document.querySelector('.wn-quote-settings header button') === document.activeElement", "settings initial focus");
     await evaluate("document.querySelector('.wn-pref-grid input[value=board]').focus()");
+    assert.equal(await evaluate("document.activeElement.matches('.wn-pref-grid input[value=board]:checked')"), true);
     await command("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
     await until("document.querySelector('.wn-pref-grid input[value=detail]').checked", "keyboard default view");
     await click(save,"保存");
     await visit("/order-center");

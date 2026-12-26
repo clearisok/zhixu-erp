@@ -122,8 +122,8 @@ test(
         await has("到厂核对");
         await has("斜纹布");
         assert.deepEqual(await header(), columns);
-        await click("全部 21 列");
-        assert.equal((await header()).length, 21);
+        await click("全部 23 列");
+        assert.equal((await header()).length, 23);
         await click("到厂核对");
         await edit();
         await input(name, "放弃修改");

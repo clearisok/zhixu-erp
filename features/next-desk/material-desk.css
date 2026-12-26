@@ -230,7 +230,7 @@
   .wn .mt-wide .wg-track-table tr td:first-child::before {
     display: block;
   }
-  .wn .mt-wide .wg-track-table tr td:is(:nth-child(5), :nth-child(21)) {
+  .wn .mt-wide .wg-track-table tr td:is(:nth-child(5), :nth-child(23)) {
     grid-column: span 2;
   }
   .wn .mt-grid .wg-track-table tr {
@@ -945,80 +945,6 @@
 @container logistics (min-width:881px) {
   .wn
     .mt-workspace
-    .mt-grid.mt-grouped.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(1) {
-    width: 21%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-grouped.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(2) {
-    width: 6%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-grouped.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(3) {
-    width: 12%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-grouped.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(4) {
-    width: 9%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-grouped.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(5) {
-    width: 9%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-grouped.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(6) {
-    width: 10%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-grouped.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(7) {
-    width: 11%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-grouped.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(8) {
-    width: 9%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-grouped.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(9) {
-    width: 13%;
-  }
-}
-@container logistics (min-width:881px) {
-  .wn
-    .mt-workspace
     .mt-grid.mt-grouped.mt-sent
     .wg-track-table
     tr
@@ -1167,88 +1093,6 @@
 @container logistics (min-width:881px) {
   .wn
     .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(1) {
-    width: 9%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(2) {
-    width: 16%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(3) {
-    width: 5%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(4) {
-    width: 10%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(5) {
-    width: 9%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(6) {
-    width: 9%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(7) {
-    width: 10%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(8) {
-    width: 11%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(9) {
-    width: 8%;
-  }
-  .wn
-    .mt-workspace
-    .mt-grid.mt-flat.mt-stock
-    .wg-track-table
-    tr
-    :is(th, td):nth-child(10) {
-    width: 13%;
-  }
-}
-@container logistics (min-width:881px) {
-  .wn
-    .mt-workspace
     .mt-grid.mt-flat.mt-sent
     .wg-track-table
     tr
@@ -1371,7 +1215,7 @@
   .wn .mt-grid:not(.mt-wide) .wg-track-table tr td:last-child {
     grid-column: span 1;
   }
-  .wn .mt-grid.mt-wide .wg-track-table tr td:nth-child(20) {
+  .wn .mt-grid.mt-wide .wg-track-table tr td:nth-child(22) {
     grid-column: 1/-1;
   }
   .wn .mt-grid.mt-flat:not(.mt-wide) .wg-track-table tr td:first-child {
@@ -1385,11 +1229,13 @@
   }
 }
 
+.mt-total-detail .mt-deficit,
 .wn .mt-workspace .mt-deficit,
 .wn .mt-grid .wg-track-table .mt-qty.mt-deficit {
   color: #c73b31;
   font-weight: 650;
 }
+.mt-total-detail .mt-met,
 .wn .mt-workspace .mt-met,
 .wn .mt-grid .wg-track-table .mt-qty.mt-met {
   color: #087b69;
@@ -1736,5 +1582,190 @@
   }
   .wn .mt-workspace .mt-grid.mt-custom.mt-wide .wg-track-table tr td[data-label="品名"] {
     grid-column: 1 / -1;
+  }
+}
+
+/* The two direct ledgers share the shell's height. Give only the table the
+   remaining space after wrapped controls, notices, column links and paging. */
+@media screen and (min-width: 960px) {
+  .ops-workspace:has(> .wn > .wg-ledger),
+  .ops-workspace > .wn:has(> .wg-ledger),
+  .wn > .wg-ledger,
+  .wg-ledger > .mt-workspace,
+  .wg-ledger > .mt-workspace > :is(.mt-grid, .mt-advice) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .ops-workspace > .wn:has(> .wg-ledger) {
+    margin-block: 0;
+    padding-block: 16px;
+  }
+  .ops-workspace:has(> .wn > .wg-ledger) > .ops-topbar,
+  .wn:has(> .wg-ledger) > :not(.wg-ledger),
+  .wg-ledger > :not(.mt-workspace, .wg-scroll),
+  .wg-ledger > .mt-workspace > :not(.mt-grid, .mt-advice),
+  .wg-ledger .mt-wide-switch {
+    flex: none;
+  }
+  .wn:has(> .wg-ledger) > .wg-source {
+    margin-top: 0;
+  }
+  .wn:has(> .wg-ledger) > .wn-heading {
+    margin-bottom: 10px;
+  }
+  .wn > .wg-ledger > .wg-scroll,
+  .wn > .wg-ledger .mt-workspace > :is(.mt-grid, .mt-advice) > .wg-scroll {
+    min-height: 170px;
+    max-height: none;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .wn > .wg-ledger .wg-scroll th {
+    top: 0;
+  }
+}
+
+/* Keep a product identifier visible while comparing the two receipt bases. */
+@container logistics (min-width:881px) {
+  .wn .mt-workspace .mt-stock .wg-track-table table {
+    table-layout: auto;
+    min-width: 1120px;
+  }
+  .wn .mt-workspace .mt-flat.mt-stock .wg-track-table table {
+    min-width: 1232px;
+  }
+  .wn .mt-workspace .mt-stock .wg-track-table tr :is(th, td):nth-child(n) {
+    width: auto;
+    max-width: none;
+    padding-inline: 7px;
+    white-space: nowrap;
+  }
+  .wn .mt-workspace .mt-stock .wg-track-table tr :is(th, td):first-child,
+  .wn .mt-workspace .mt-stock.mt-flat .wg-track-table tr :is(th, td):nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: white;
+    white-space: normal;
+    text-align: left;
+    width: 176px;
+    min-width: 176px;
+    max-width: 176px;
+  }
+  .wn .mt-workspace .mt-stock.mt-flat .wg-track-table tr :is(th, td):first-child {
+    width: 112px;
+    min-width: 112px;
+    max-width: 112px;
+  }
+  .wn .mt-workspace .mt-stock.mt-flat .wg-track-table tr :is(th, td):nth-child(2) {
+    left: 112px;
+  }
+  .wn .mt-workspace .mt-stock .wg-track-table thead tr th:first-child,
+  .wn .mt-workspace .mt-stock.mt-flat .wg-track-table thead tr th:nth-child(2) {
+    z-index: 5;
+    background: var(--cream);
+  }
+  .wn .mt-workspace .mt-stock .wg-track-table caption {
+    position: sticky;
+    left: 0;
+  }
+  .wn .mt-workspace .mt-stock .wg-track-group {
+    width: calc(100cqw - 16px);
+  }
+}
+
+.wn .mt-tally, .wn .mt-tally .mt-tally-open, .wn .mt-sums {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.wn .mt-tally .mt-tally-open {
+  flex: none;
+  gap: 2px;
+  min-height: 32px;
+  color: var(--forest-dark);
+}
+.wn .mt-total {
+  flex: none;
+  padding: 4px 10px;
+  background: var(--cream);
+  border-block: 1px solid var(--line);
+}
+.wn .mt-subtotal {
+  margin-left: auto;
+}
+.wn .mt-sums {
+  /* Only whole values fit in the quick view. The button opens every total. */
+  flex-wrap: wrap;
+  overflow: hidden;
+  height: 24px;
+  gap: 0 18px;
+  line-height: 24px;
+  color: var(--muted);
+}
+.wn .mt-sums > span {
+  flex: none;
+  min-width: max-content;
+}
+@media screen and (max-width: 959px) {
+  .wn .mt-grid .mt-total {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+  }
+}
+.wn .mt-sums b {
+  color: var(--ink);
+  margin-left: 2px;
+}
+.wn .mt-tally select {
+  background: white;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 4px;
+  max-width: 130px;
+}
+.wn .mt-tally small, .mt-total-detail small {
+  margin-left: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mt-total-detail dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 10px;
+  font-size: 14px;
+}
+.mt-total-detail dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.mt-total-detail h3 {
+  font-size: 15px;
+}
+.mt-total-detail small {
+  display: block;
+  font-weight: 400;
+}
+@container logistics (max-width: 660px) {
+  .wn .mt-total {
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+  .wn .mt-total .mt-sums {
+    order: 1;
+    width: 100%;
+  }
+  .wn .mt-grid .wg-track-table tr td .mt-po-gap {
+    white-space: normal;
   }
 }
