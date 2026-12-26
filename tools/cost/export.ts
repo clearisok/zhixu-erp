@@ -12,6 +12,12 @@ import {
 
 import {
   eligible,
+  qualifies,
+  factoryName,
+  costStatus,
+  groupWarnings,
+  warningGroup,
+  delta,
   demandUsage,
   compareCosts,
   type Costing,
@@ -20,6 +26,7 @@ import { MICRO } from "../../server/cost/detail.ts";
 const four = "#,##0.0000",
   six = "#,##0.0000##";
 const money = "#,##0.00;[Red](#,##0.00);0.00";
+const percent = "0.00%;[Red](0.00%);0.00%";
 const count = "#,##0";
 const clock = (s: string) =>
   new Date(s).toLocaleString("zh-CN", {
@@ -124,6 +131,9 @@ export async function exportReport(report: Report) {
   const groups = byFactory(report.contracts);
 
   if (dual) {
+    const warningLabels = Object.keys(groupWarnings([])).map(
+      (key) => key + "待核数",
+    );
     const cost = sheet(
       "双口径核算",
       [
@@ -147,10 +157,25 @@ export async function exportReport(report: Report) {
         "单耗单位",
         "运费待补",
         "合同号或说明",
+        "工厂名称",
+        "核算状态",
+        "已知成本小计 元/件",
+        "已知成本小计 元",
+        "面料均价 元/单位",
+        "面料单位",
+        "同组采购 元/件",
+        "出库减采购 元/件",
+        "单件差异率",
+        "同组采购 元",
+        "出库减采购 元",
+        "总额差异率",
+        ...warningLabels,
+        "待核合计",
       ],
       [
         35, 22, 14, 14, 21, 21, 20, 18, 19, 19, 17, 19, 16, 20, 20, 16, 15, 14,
-        16, 34,
+        20, 34, 32, 24, 23, 22, 21, 14, 20, 21, 18, 20, 21, 18, 16, 16, 18, 21,
+        16, 16,
       ],
       {
         4: count,
@@ -167,6 +192,15 @@ export async function exportReport(report: Report) {
         15: money,
         16: four,
         17: six,
+        23: four,
+        24: money,
+        25: six,
+        27: four,
+        28: four,
+        29: percent,
+        30: money,
+        31: money,
+        32: percent,
       },
     );
     const single = sheet(
@@ -186,8 +220,20 @@ export async function exportReport(report: Report) {
         "客供另列",
         "含客供参考",
         "汇率 元/美元",
+        "工厂名称",
+        "核算状态",
+        "已知成本小计 元/件",
+        "面料均价 元/单位",
+        "面料单位",
+        "同组采购 元/件",
+        "出库减采购 元/件",
+        "单件差异率",
+        "运费待补",
       ],
-      [35, 22, 14, 14, 20, 16, 16, 16, 16, 18, 16, 16, 16, 16],
+      [
+        35, 22, 14, 14, 20, 16, 16, 16, 16, 18, 16, 16, 16, 16, 32, 24, 23, 21,
+        14, 20, 21, 18, 20,
+      ],
       {
         4: count,
         5: four,
@@ -200,6 +246,11 @@ export async function exportReport(report: Report) {
         12: four,
         13: four,
         14: six,
+        17: four,
+        18: six,
+        20: four,
+        21: four,
+        22: percent,
       },
     );
     const fx = rate ? Number(rate) : "待填汇率";
@@ -209,17 +260,31 @@ export async function exportReport(report: Report) {
       kind: string,
       x: Costing | null,
       info: string,
+      scope: Contract[],
+      paired: Costing | null = null,
       bold = false,
     ) {
       const key = [name, label, kind];
+      const identity = [bold ? "—" : factoryName(scope), costStatus(scope)];
       if (!x) {
-        cost([...key, ...Array(16).fill(null), info]);
-        single([...key, "—", info]);
+        cost([...key, ...Array(16).fill(null), info, ...identity]);
+        single([...key, "—", info, ...Array(9).fill(null), ...identity]);
         return;
       }
       const u = x.unit,
         a = x.amount;
       const reason = !rate ? "待填汇率" : a.usd === null ? "工价待核" : "待核";
+      const price = [x.usage?.price ?? "待核", x.usage?.unit ?? "—"];
+      const counts = Object.values(groupWarnings(scope));
+      const comparison = (
+        base: number | null | undefined,
+        actual: number | null,
+      ) => {
+        const diff = delta(base, actual);
+        return [base ?? "—", diff?.difference ?? "—", diff?.rate ?? "—"];
+      };
+      const piece = comparison(paired?.unit.total, u.total);
+      const pending = x.pending ? "暂计（仅已填）" : "—";
       cost(
         [
           ...key,
@@ -238,8 +303,16 @@ export async function exportReport(report: Report) {
           u.customer ?? "待核",
           x.usage?.perPiece ?? "待核",
           x.usage ? x.usage.unit + "/件" : "—",
-          x.pending ? "有缺项" : "—",
+          pending,
           info,
+          ...identity,
+          u.known ?? "待核",
+          a.known ?? "待核",
+          ...price,
+          ...piece,
+          ...comparison(paired?.amount.total, a.total),
+          ...counts,
+          counts.reduce((sum, n) => sum + n, 0),
         ],
         bold,
       );
@@ -257,16 +330,27 @@ export async function exportReport(report: Report) {
           u.customer ?? "待核",
           u.reference ?? reason,
           fx,
+          ...identity,
+          u.known ?? "待核",
+          ...price,
+          ...piece,
+          pending,
         ],
         bold,
       );
     }
     const summaryRows = compareCosts(report.contracts, rate);
-    for (const [scope, kind, value] of [
-      ["生效且有实出", "采购", summaryRows.comparable],
-      ["生效且有实出", "出库", summaryRows.issue],
-      ["全部生效", "采购", summaryRows.active],
-      ["全部工厂", "采购", summaryRows.purchase],
+    const matched = report.contracts.filter(eligible);
+    for (const [scope, kind, value, contracts] of [
+      ["生效且有实出", "采购", summaryRows.comparable, matched],
+      ["生效且有实出", "出库", summaryRows.issue, matched],
+      [
+        "全部生效",
+        "采购",
+        summaryRows.active,
+        report.contracts.filter(qualifies),
+      ],
+      ["全部工厂", "采购", summaryRows.purchase, report.contracts],
     ] as const) {
       const title = scope + " · " + (value?.factories || 0) + " 款";
       summary(
@@ -274,12 +358,17 @@ export async function exportReport(report: Report) {
         title,
         kind,
         value,
-        value ? "自购含工价、已填运费" : "无符合条件的合同",
+        value
+          ? "自购面辅料、已折算工价及已填运费，客供另列"
+          : "无符合条件的合同",
+        contracts,
+        kind === "出库" ? summaryRows.comparable : null,
         true,
       );
     }
     for (const cs of groups) {
       const v = compareCosts(cs, rate),
+        shipped = cs.filter(eligible),
         factory = cs[0].factory;
       summary(
         factory,
@@ -287,16 +376,16 @@ export async function exportReport(report: Report) {
         "采购",
         v.purchase,
         cs.map((c) => c.number).join("、"),
+        cs,
       );
       summary(
         factory,
         "工厂款",
         "出库",
         v.issue,
-        cs
-          .filter(eligible)
-          .map((c) => c.number)
-          .join("、") || "合同未生效或无成衣实出",
+        shipped.map((c) => c.number).join("、") || "合同未生效或无成衣实出",
+        shipped.length ? shipped : cs,
+        v.comparable,
       );
     }
     const issued = sheet(
@@ -358,8 +447,9 @@ export async function exportReport(report: Report) {
         "工价 美元/件",
         "状态",
         "计价说明",
+        "外协单位简称",
       ],
-      [35, 19, 19, 16, 35, 20, 20, 14, 16, 14, 46],
+      [35, 19, 19, 16, 35, 20, 20, 14, 16, 14, 46, 30],
       { 8: count, 9: six },
     );
     const fees = sheet(
@@ -432,6 +522,7 @@ export async function exportReport(report: Report) {
           d.usdMicros === null
             ? "待核"
             : "按订单或实出件数计算，不累加外协数量",
+          w.supplierShortName || "待核",
         ]);
       for (const f of d.fees)
         fees([
@@ -508,8 +599,9 @@ export async function exportReport(report: Report) {
       "本机操作",
       "操作时间",
       "依据",
+      ...(dual ? ["工厂名称", "核算状态"] : []),
     ],
-    [36, 20, 14, 14, 14, 14, 17, 18, 24, 55],
+    [36, 20, 14, 14, 14, 14, 17, 18, 24, 55, 32, 24],
     { 4: count, 5: count, 6: count },
   );
   const addPo = sheet(
@@ -549,8 +641,8 @@ export async function exportReport(report: Report) {
   );
   const addIssue = sheet(
     "待核明细",
-    [...base, "类型", "详情"],
-    [36, 20, 26, 80],
+    [...base, "类型", "详情", ...(dual ? ["待核分组", "工厂名称"] : [])],
+    [36, 20, 26, 80, 18, 32],
   );
   for (const c of groups.flat()) {
     const key = [c.factory, c.number],
@@ -566,6 +658,7 @@ export async function exportReport(report: Report) {
       d ? (d.confirmed ? "确认短装完结" : "撤回短装完结") : "",
       d ? clock(d.at) : "",
       d?.reason || "",
+      ...(dual ? [factoryName([c]), costStatus([c])] : []),
     ]);
     for (const p of c.purchases)
       addPo([
@@ -594,7 +687,13 @@ export async function exportReport(report: Report) {
         s.color,
         s.quantity,
       ]);
-    for (const x of warnings(c)) addIssue([...key, x.label, x.detail]);
+    for (const x of warnings(c))
+      addIssue([
+        ...key,
+        x.label,
+        x.detail,
+        ...(dual ? [warningGroup(x.label), factoryName([c])] : []),
+      ]);
   }
   return book.xlsx.writeBuffer();
 }

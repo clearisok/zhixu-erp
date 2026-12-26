@@ -17,13 +17,15 @@
     "features/cost-tool/entry.tsx",
     "features/cost-tool/index.html",
     "features/cost-tool/main.tsx",
+    "features/cost-tool/style-search.css",
+    "features/cost-tool/style-search.tsx",
     "features/next-desk/desk.tsx",
     "features/next-desk/use-ledger-access.ts",
     "features/permissions/components/server-role-page.tsx",
     "features/permissions/model/permissions.ts",
     "features/quote-center/authority/quote-authority.ts"
   ],
-  "visibleDifference": "仅 Next 系统管理员可在出运批次与关账中心之间进入成本核算。角色编辑与复制禁授此权限。按账号后台采集与进度查询，双口径及原独立工具保留。",
+  "visibleDifference": "保留 Next 管理员专属入口和只读核算。V1.1 在本机增加双款号联想和工厂定位，调整工厂名称、状态、数量、已知成本、单耗和均价、同组差异及待核分类。固定款号与综合成本，保留双口径和原历史。独立工具仅联想本机已有记录。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue217-cost-v1-20261223.md"
@@ -35,6 +37,7 @@
     "tests/cost-local.test.mjs",
     "server/integration/cost-tool-ui.integration.test.mjs",
     "server/integration/costing.integration.test.mjs",
+    "server/integration/costing-search-postgres.integration.test.ts",
     "server/integration/costing-ui.integration.test.mjs",
     "server/integration/cost-permission.integration.test.mjs"
   ]

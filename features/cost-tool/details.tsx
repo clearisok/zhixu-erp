@@ -3,6 +3,7 @@ import {
   demandUsage,
   eligible,
   basisLabel,
+  factoryName,
   validRate,
   type Costing,
 } from "../../server/cost/summary";
@@ -271,14 +272,15 @@ function Grid({ heads, rows }: { heads: string[]; rows: ReactNode[][] }) {
 function Breakdown({ c, rate }: { c: Contract; rate: string }) {
   const { purchase, issue } = compareCosts([c], rate);
   const parts: [string, keyof Costing["amount"]][] = [
-    ["自购面料", "fabric"],
+    ["面料成本", "fabric"],
     ["自购辅料", "trim"],
-    ["分配运费", "freight"],
-    ["其中有承担部门", "department"],
-    ["工价（美元）", "usd"],
-    ["工价折算", "labor"],
-    ["综合成本暂计", "total"],
     ["客供辅料", "customer"],
+    ["美元工价", "usd"],
+    ["人民币工价", "labor"],
+    ["分配运费", "freight"],
+    ["其中部门承担", "department"],
+    ["已知成本小计", "known"],
+    ["综合成本暂计", "total"],
     ["含客供参考", "reference"],
   ];
   const pair = (a: Costing | null, k: keyof Costing["amount"]) => {
@@ -293,8 +295,8 @@ function Breakdown({ c, rate }: { c: Contract; rate: string }) {
       return [missing, missing];
     }
     return [
-      fixed(a.amount[k], ["freight", "department"].includes(k) ? 4 : 2),
-      fixed(a.unit[k], k === "usd" ? 6 : 4),
+      fixed(a.amount[k], ["freight", "department", "usd"].includes(k) ? 4 : 2),
+      fixed(a.unit[k]),
     ];
   };
   return (
@@ -314,7 +316,7 @@ function Breakdown({ c, rate }: { c: Contract; rate: string }) {
         ])}
       />
       <p className="cost-note">
-        工价以各口径件数乘美元单价。部门承担已包含在运费中。客供辅料单列。
+        已知成本仅计入可核算的自购材料、工价和已填运费。部门承担已含在运费中，客供辅料单列。
       </p>
     </>
   );
@@ -388,6 +390,7 @@ function Extra({
           <Grid
             heads={[
               "外协合同",
+              "外协单位",
               "原工厂款号",
               "颜色",
               "加工件数",
@@ -396,10 +399,11 @@ function Extra({
             ]}
             rows={d.work.map((w) => [
               w.number,
+              w.supplierShortName || "—",
               w.sourceFactory,
               w.color || "—",
               format(w.quantity),
-              w.price,
+              fixed(Number(w.price)),
               w.status,
             ])}
           />
@@ -418,8 +422,36 @@ function Extra({
     );
   const consumption = (x: Costing["usage"]) =>
     x ? fixed(x.perPiece, 6) + " " + x.unit : "—";
+  const { purchase, issue } = compareCosts([c], rate);
+  const fabric = (name: string, x: Costing) => [
+    name,
+    format(x.quantity),
+    x.usage ? format(x.usage.quantity) + " " + x.usage.unit : "待核",
+    consumption(x.usage),
+    x.usage?.price != null
+      ? fixed(x.usage.price) + " 元/" + x.usage.unit
+      : "待核",
+    x.amount.fabric === null ? "待核" : fixed(x.amount.fabric, 2),
+  ];
   return (
     <>
+      <div className="cost-line">
+        <b>面料用量与均价</b>
+      </div>
+      <Grid
+        heads={[
+          "口径",
+          "件数",
+          "面料用量",
+          "面料单耗",
+          "面料均价",
+          "面料成本（元）",
+        ]}
+        rows={[
+          fabric("采购 / 订单", purchase),
+          ...(issue ? [fabric("出库 / 实出", issue)] : []),
+        ]}
+      />
       <div className="cost-line">
         <b>按物料计算单耗</b>
         <span>
@@ -549,6 +581,7 @@ export function Details({
     <Drawer
       open
       title={contracts[0].factory}
+      description={dual ? "工厂名称 · " + factoryName(contracts) : undefined}
       eyebrow="工厂款号"
       className="wn-drawer cost-drawer"
       onClose={onClose}

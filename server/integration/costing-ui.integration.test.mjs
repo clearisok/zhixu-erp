@@ -39,12 +39,16 @@ test(
         identityAuthority: { mode: "session", resolve: async () => actor },
         staticDirectory: resolve("dist/client"),
         costing: createCosting(home, async (style, notify) => {
-          assert.equal(style, "D-A");
+          assert.equal(style, reads === 0 ? "D-A" : "D");
           reads++;
           notify({ done: 1, total: 4 });
           await release.promise;
           return dualFixture();
-        }, true),
+        }, true, async () => dualFixture().contracts.map(({ order }) => ({
+          style: order.GoodsDesc,
+          factory: order.InsideOrderNo,
+          quantity: order.Num,
+        }))),
       }),
     );
     t.after(async () => {
@@ -119,6 +123,36 @@ test(
         await click(".cost-factory .cost-focus button");
         await has("成本构成");
         await click(".cost-drawer header button");
+        await until("!document.querySelector('.cost-drawer')", "detail dismissed");
+        const key = (key) => command("Input.dispatchKeyEvent", { type: "keyDown", key });
+        await input("#cost-query", "da");
+        await click(".cost-tools .solid");
+        await has("所属业务款 D · 30 件");
+        assert.equal(reads, 1, "entering a fragment must not start another read");
+        await key("ArrowDown");
+        await key("Enter");
+        await until("document.querySelector('#cost-query').value === 'D-A'", "keyboard selection");
+        assert.equal(reads, 1, "suggestions never contact the source");
+        await click(".cost-tools .solid");
+        await until("document.querySelector('#cost-query').disabled", "start selected sync");
+        await until("!document.querySelector('#cost-query').disabled && document.querySelector('.cost-factory[data-selected=true] th')?.innerText.includes('D-A')", "selected whole style with factory highlighted");
+        assert.equal(reads, 2);
+        assert.equal(await evaluate("document.querySelectorAll('.cost-factory').length"), 3);
+        await has("已知成本");
+        await has("面料均价");
+        await has("出库 − 采购");
+        assert.deepEqual(
+          await evaluate("[...document.querySelectorAll('.cost-master .cost-warnings,.cost-subtotal .cost-warnings')].map(x=>Number(x.innerText))"),
+          [1, 2, 3],
+        );
+        await click(".cost-master .cost-warnings");
+        await until("document.querySelectorAll('.cost-alert-list button').length===1", "only warnings in comparison");
+        await click(".cost-master .cost-warnings");
+        await input("#cost-query", "d3");
+        await has("所属业务款 D · 6 件");
+        await click(".cost-style-results [role=option]");
+        await until("document.querySelector('.cost-factory[data-selected=true] th')?.innerText.includes('D-3')", "focus selected factory");
+        assert.equal(reads, 2);
         await size(390);
         await until(
           "!!document.querySelector('.ops-mobile-menu-trigger')",

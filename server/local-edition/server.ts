@@ -4,6 +4,7 @@ import { lstat, readFile, realpath } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import pg from "pg";
 import { createApp } from "../app.js";
+import { publishedCostDirectory } from "../cost/search.js";
 import { createIdentityAuthority } from "../auth/identity-authority.js";
 import { verifyMigrationsCurrent } from "../db/migration-runner.js";
 import { createPersistedMaterialHistoryReader } from "../ainuoke-source/history.js";
@@ -154,6 +155,7 @@ async function start(folder: string, port: number, hosted: boolean) {
     if (feed) await feed.index();
     const archive=verifyGpsPhases(await loadGpsSnapshot(root, marker.gps));
     const source=direct&&feed?await directService(pool,feed,sourceKey,profiles[0].account_fingerprint,archive):undefined;
+    const costDirectory = publishedCostDirectory(pool, sourceKey, profiles[0].account_fingerprint);
     const app = createApp({
       pool,
       costing: hosted
@@ -162,10 +164,11 @@ async function start(folder: string, port: number, hosted: boolean) {
               "/cost-history",
               (await import("../../tools/cost/connector.js")).nextCostReader(),
               true,
+              costDirectory,
             )
           : undefined
         : process.env.WEAVEOPS_COST_HOME
-          ? (await import("../cost/routes.js")).createCosting(process.env.WEAVEOPS_COST_HOME)
+          ? (await import("../cost/routes.js")).createCosting(process.env.WEAVEOPS_COST_HOME, undefined, false, costDirectory)
           : undefined,
       security,
       identityAuthority,

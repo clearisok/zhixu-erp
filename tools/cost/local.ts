@@ -1,5 +1,11 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { CostError, type Report } from "../../server/cost/model.ts";
+import {
+  checkCostSelection,
+  costSearchQuery,
+  resolveCostLookup,
+  searchCosts,
+} from "../../server/cost/search.ts";
 import { requireRate } from "../../server/cost/summary.ts";
 import { exportReport } from "./export.ts";
 import type { Ledger } from "./ledger.ts";
@@ -21,7 +27,7 @@ async function body(req: IncomingMessage) {
 }
 
 export function localServer(ledger: Ledger, reader: Reader, assets: Assets) {
-  let progress: Progress | null = null;
+  let progress: (Progress & { factory?: string }) | null = null;
   return createServer(async (req, res) => {
     const path = req.url || "";
     const host = "127.0.0.1:" + req.socket.localPort;
@@ -59,6 +65,11 @@ export function localServer(ledger: Ledger, reader: Reader, assets: Assets) {
       if (req.method === "GET") {
         if (path === "/progress") return json(200, { progress });
         if (path === "/history") return state();
+        if (path === "/search" || path.startsWith("/search?")) {
+          const q = costSearchQuery(new URL(path, "http://" + host).searchParams);
+          if (q === undefined) return json(400, { error: "仅支持输入业务款号或工厂款号" });
+          return json(200, { matches: q ? searchCosts(q, [], ledger.directory()) : [] });
+        }
         const match = /^\/(report|export)\/([a-f0-9-]{36})$/.exec(path);
         if (match) {
           const report = ledger.get(match[2]);
@@ -82,11 +93,14 @@ export function localServer(ledger: Ledger, reader: Reader, assets: Assets) {
           if (input.exchangeRate !== undefined && input.exchangeRate !== "")
             requireRate(input.exchangeRate);
           const style = costStyle(input.style);
-          progress = { done: 0, total: 0 };
+          const factory = input.factory === undefined ? undefined : costStyle(input.factory);
+          const target = resolveCostLookup(style, ledger.directory());
+          progress = { done: 0, total: 0, factory };
           try {
-            const e = await reader(style, (p) => {
-              progress = p;
+            const e = await reader(target.lookup, (p) => {
+              progress = { ...p, factory };
             });
+            if (factory || target.business) checkCostSelection(e, style, factory);
             const report = ledger.sync(e, style, input.exchangeRate);
             progress = null;
             return state(report);

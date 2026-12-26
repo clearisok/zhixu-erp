@@ -6,7 +6,11 @@ import { dualFixture } from "./fixtures/cost-dual.mjs";
 import { byFactory, calculate, warnings } from "../server/cost/model.ts";
 import {
   compareCosts,
+  costStatus,
+  delta,
   demandUsage,
+  factoryName,
+  groupWarnings,
   validRate,
 } from "../server/cost/summary.ts";
 import { Ledger } from "../tools/cost/ledger.ts";
@@ -57,6 +61,73 @@ test("cost • independent weighted scopes, clear on effective status even for s
   assert.equal(compareCosts([c[2], c[3]], "7").issue, null);
   assert.equal(compareCosts(c, "").purchase.amount.total, null);
   assert.equal(compareCosts(c, "").purchase.amount.usd, 53);
+});
+test("cost • known subtotal includes only identified own costs, even with partial USD coverage", () => {
+  const e = dualFixture();
+  e.labor = e.labor.filter((w) => w.expcontractno !== "B2");
+  const cs = calculate(e);
+  const { purchase, comparable, issue } = compareCosts(cs, "7");
+  // B2 is unpriced. B1 has two work rows, but its labor counts only once.
+  assert.equal(purchase.amount.known, 449.938292);
+  assert.equal(purchase.unit.known, 11.248457);
+  assert.equal(issue.amount.known, 134.069146);
+  assert.equal(issue.unit.known, 4.623074);
+  assert.equal(purchase.amount.labor, null);
+  assert.equal(purchase.amount.total, null);
+  assert.equal(delta(comparable.unit.total, issue.unit.total), null);
+  assert.equal(compareCosts(cs, "").purchase.amount.known, 204.938292);
+  const customerOnly = cs[1];
+  customerOnly.purchases = customerOnly.purchases.filter(
+    (p) => p.category === "客供辅料",
+  );
+  customerOnly.detail.fees = [];
+  assert.equal(compareCosts([customerOnly], "7").purchase.amount.known, null);
+  customerOnly.detail.usdMicros = 0;
+  assert.equal(compareCosts([customerOnly], "7").purchase.amount.known, 0);
+});
+test("cost • fabric price is weighted by physical quantity, deltas compare only shipped effective contracts", () => {
+  const cs = calculate(dualFixture());
+  cs[0].purchases[0].quantity = "5";
+  const { comparable, issue } = compareCosts(cs, "7");
+  assert.equal(comparable.usage.price, 5.333333);
+  assert.equal(issue.usage.price, 4);
+  assert.deepEqual(delta(comparable.amount.total, issue.amount.total), {
+    difference: -39.1,
+    rate: -39.1 / 305.469146,
+  });
+  assert.deepEqual(delta(0, 1), { difference: 1, rate: null });
+  assert.equal(delta(null, 1), null);
+  assert.equal(delta(1, undefined), null);
+  cs[0].purchases[0].quantity = "0";
+  assert.equal(compareCosts([cs[0]], "7").purchase.usage.price, null);
+  cs[0].purchases[0].unit = "码";
+  assert.equal(compareCosts(cs, "7").comparable.usage, null);
+});
+test("cost • prefer contract factory, label every subcontractor fallback and group warnings without counting BOM reminders", () => {
+  const e = dualFixture();
+  e.labor[0].suppliershortname = "乙";
+  e.labor.at(-1).suppliershortname = "丙";
+  assert.equal(factoryName([calculate(e)[0]]), "外协：乙 / 外协：丙");
+  e.contracts[0].order.factory = "甲";
+  e.labor[1].suppliershortname = "丁";
+  e.labor[2].status = "草拟";
+  delete e.freight[0].feeamount;
+  const cs = calculate(e);
+  assert.equal(factoryName(cs.slice(0, 2)), "甲 / 外协：丁");
+  assert.equal(factoryName([cs[3]]), "待核");
+  assert.equal(costStatus(cs), "已出清 / 已生效无实出 / 未生效");
+  cs[2].exceptions.push({ label: "单据金额差异", detail: "合成测试" });
+  assert.deepEqual(groupWarnings(cs), {
+    工价: 1,
+    运费: 1,
+    面辅料: 1,
+    外协数量: 1,
+    其他: 2,
+  });
+  const v = compareCosts(cs, "7");
+  assert.equal(v.issue.pending, 1);
+  assert.equal(v.issue.amount.total, 265.134579);
+  assert.equal(v.issue.amount.total, v.issue.amount.known);
 });
 test("cost • missing freight and unresolved work are explicit, legitimate zeros stay numeric", () => {
   const e = dualFixture();
@@ -122,6 +193,51 @@ test("cost • rate edit preserves evidence and historical contract basis, rejec
   assert.throws(() => db.sync(e, "D"));
   assert.equal(db.list().length, 4);
   db.close();
+});
+
+test("cost • Excel compares only matching contracts in a mixed factory and preserves partial known costs", async () => {
+  const e = dualFixture();
+  e.contracts[0].order.factory = "甲";
+  e.contracts[1].order.Status = "草拟";
+  e.labor[1].suppliershortname = "乙";
+  e.labor[1].status = "草拟";
+  const db = new Ledger(":memory:");
+  const report = db.sync(e, "D", "7");
+  const w = new ExcelJS.Workbook();
+  await w.xlsx.load(await exportReport(db.get(report.id)));
+  db.close();
+  const rows = w.getWorksheet("双口径核算").getSheetValues().slice(4);
+  const [p, o] = rows.filter((row) => row[1] === "D-A");
+  assert.equal(p[21], "甲 / 外协：乙");
+  assert.equal(p[22], "已出清 / 未生效");
+  assert.equal(p[6], "工价待核");
+  assert.equal(p[24], 179.469146);
+  assert.equal(p[25], 4);
+  assert.equal(p[26], "米");
+  assert.equal(p[31], "—");
+  assert.equal(p[33], 1);
+  assert.equal(p[38], 3);
+  assert.equal(o[21], "甲");
+  assert.equal(o[30], 128.234573);
+  assert.equal(o[31], -30.4);
+  assert.equal(o[32], -30.4 / 128.234573);
+  const single = w
+    .getWorksheet("单件构成")
+    .getSheetValues()
+    .find((r) => r?.[1] === "D-A" && r[3] === "出库");
+  assert.deepEqual(single.slice(20, 23), o.slice(27, 30));
+  assert.ok(
+    w
+      .getWorksheet("工价明细")
+      .getSheetValues()
+      .some((r) => r?.[12] === "乙"),
+  );
+  assert.ok(
+    w
+      .getWorksheet("待核明细")
+      .getSheetValues()
+      .some((r) => r?.[5] === "工价" && r[6] === "外协：乙"),
+  );
 });
 
 test("cost • exported dual basis retains the selected FX, drill-down sources and customer split", async () => {

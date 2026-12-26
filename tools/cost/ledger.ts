@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import {
   calculate,
@@ -16,8 +17,29 @@ function match(s: string) {
   return s.normalize("NFKC").trim().toUpperCase();
 }
 
+function directoryRows(db: DatabaseSync) {
+  return db.prepare(`
+    SELECT json_extract(h.body, '$.style') AS style,
+           json_extract(c.value, '$.factory') AS factory,
+           json_extract(c.value, '$.ordered') AS quantity
+    FROM history h, json_each(h.body, '$.contracts') c
+    WHERE h.seq IN (SELECT max(seq) FROM history GROUP BY style)
+  `).all() as { style: string; factory: string; quantity: number }[];
+}
+
 export class Ledger {
   private db: DatabaseSync;
+  // A suggestion request must not initialise a history file or count prior
+  // syncs and FX adjustments twice. Only project the latest row per style.
+  static directory(path: string) {
+    if (!existsSync(path)) return [];
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      return directoryRows(db);
+    } finally {
+      db.close();
+    }
+  }
   constructor(path: string) {
     this.db = new DatabaseSync(path);
     this.db.exec(
@@ -26,6 +48,9 @@ export class Ledger {
   }
   close() {
     this.db.close();
+  }
+  directory() {
+    return directoryRows(this.db);
   }
   list() {
     return this.db

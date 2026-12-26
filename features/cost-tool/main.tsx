@@ -1,5 +1,6 @@
 "use client";
 import { DualCompare } from "./dual";
+import { StyleSearch } from "./style-search";
 import { validRate } from "../../server/cost/summary";
 import {
   useEffect,
@@ -13,8 +14,6 @@ import {
   ChevronRight,
   Download,
   History,
-  RefreshCw,
-  Search,
   TriangleAlert,
 } from "lucide-react";
 import { Drawer } from "../../components/foundation/drawer";
@@ -24,6 +23,7 @@ import {
   summarize,
   type Report,
   type HistoryItem,
+  type CostMatch,
   type Contract,
 } from "../../server/cost/model";
 import {
@@ -36,7 +36,7 @@ import {
   type MakeDecision,
 } from "./details";
 
-type Progress = { done: number; total: number; jobId?: string; query?: string };
+type Progress = { done: number; total: number; jobId?: string; query?: string; factory?: string };
 type ResponseData = {
   history: HistoryItem[];
   report?: Report;
@@ -51,8 +51,9 @@ export type CostFrameProps = {
 };
 
 function createClient(userId?: string, denied?: (reason: string) => void) {
-  async function send(path: string, input?: unknown) {
+  async function send(path: string, input?: unknown, signal?: AbortSignal) {
     const response = await fetch((userId ? "/api/v1/costing" : "") + path, {
+      signal,
       headers: {
         "content-type": "application/json",
         ...(userId
@@ -80,7 +81,11 @@ function createClient(userId?: string, denied?: (reason: string) => void) {
   async function request(path: string, input?: unknown): Promise<ResponseData> {
     return (await send(path, input)).json();
   }
-  return { request, send };
+  async function lookup(text: string, signal: AbortSignal): Promise<CostMatch[]> {
+    const response = await send("/search?q=" + encodeURIComponent(text), undefined, signal);
+    return (await response.json()).matches;
+  }
+  return { request, send, lookup };
 }
 function message(error: unknown) {
   return error instanceof Error && !(error instanceof TypeError)
@@ -88,7 +93,6 @@ function message(error: unknown) {
     : "本机服务连接中断，请检查后重新打开";
 }
 const normalize = (s: string) => s.normalize("NFKC").trim().toUpperCase();
-const brand = "业务款号或工厂款号";
 
 function Compare({
   report,
@@ -254,13 +258,15 @@ export function CostWorkspace({
   denied?: (reason: string) => void;
 }) {
   const desk = !!Frame;
-  const { request, send } = useMemo(
+  const { request, send, lookup } = useMemo(
     () => createClient(userId, denied),
     [userId, denied],
   );
   const [unit, setUnit] = useState(true);
   const [rate, setRate] = useState("");
   const [style, setStyle] = useState("");
+  const [selection, select] = useState<Pick<CostMatch, "style" | "factory">>();
+  const [focusContractId, focus] = useState<string>();
   const [report, setReport] = useState<Report>();
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [list, setList] = useState(false);
@@ -273,11 +279,12 @@ export function CostWorkspace({
       (h) => report && normalize(h.style) === normalize(report.style),
     )?.id === report?.id;
 
-  function display(result: ResponseData, query = "", contractId?: string) {
+  function display(result: ResponseData, query = "", contractId?: string, selectedFactory?: string) {
     setHistory(result.history);
     const r = result.report;
     if (!r) return;
-    setStyle(r.style);
+    setStyle(selectedFactory || r.style);
+    select(selectedFactory ? {style: r.style, factory: selectedFactory} : undefined);
     setRate(r.exchangeRate || "");
     setReport(r);
     setError("");
@@ -285,6 +292,7 @@ export function CostWorkspace({
     const factory = byFactory(r.contracts).find((g) =>
       g.some((c) => {
         const name = normalize(c.factory);
+        if (selectedFactory) return name === normalize(selectedFactory);
         return contractId
           ? c.id === contractId
           : query &&
@@ -292,8 +300,9 @@ export function CostWorkspace({
               (name === query || name.split("(")[0].trim() === query);
       }),
     );
+    focus(factory?.[0]?.id);
     setView(
-      factory
+      factory && !selectedFactory
         ? {
             cs: factory,
             panel:
@@ -335,6 +344,7 @@ export function CostWorkspace({
   const syncing = progress !== null;
   const jobId = progress?.jobId;
   const query = progress?.query;
+  const selectedFactory = progress?.factory;
   useEffect(() => {
     if (!syncing) return;
     let active = true;
@@ -351,7 +361,7 @@ export function CostWorkspace({
           const next = await request("/report/" + result.reportId);
           if (!active) return;
           setProgress(null);
-          display(next, query);
+          display(next, query, undefined, selectedFactory);
         }
         else if (!busy) {
           const state = await request("/history");
@@ -377,7 +387,7 @@ export function CostWorkspace({
       active = false;
       clearInterval(id);
     };
-  }, [syncing, busy, report?.id, request, jobId, query]);
+  }, [syncing, busy, report?.id, request, jobId, query, selectedFactory]);
   async function run(work: () => Promise<void>) {
     if (busy || syncing) return;
     setBusy(true);
@@ -460,42 +470,35 @@ export function CostWorkspace({
   const content = (
     <>
       <div className="cost-tools">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(async () => {
-              setProgress({ done: 0, total: 0 });
-              const result = await request("/sync", { style, exchangeRate: rate });
-              if (result.progress?.jobId) setProgress(result.progress);
-              else {
-                setProgress(null);
-                display(result, normalize(style));
-              }
-            });
+        <StyleSearch
+          desk={desk}
+          picked={!!selection}
+          value={style}
+          lookup={lookup}
+          disabled={blocked}
+          syncing={syncing}
+          badRate={badRate}
+          change={(text, match) => {
+            setStyle(text);
+            select(match);
+            if (match && report && normalize(match.style) === normalize(report.style)) {
+              focus(report.contracts.find(c => match.factory && normalize(c.factory) === normalize(match.factory))?.id);
+            }
           }}
-        >
-          <label>
-            <Search />
-            <input
-              type="search"
-              id="cost-query"
-              aria-label={brand}
-              placeholder={brand}
-              maxLength={100}
-              required
-              value={style}
-              disabled={blocked}
-              onChange={(e) => setStyle(e.target.value)}
-            />
-          </label>
-          <button
-            className={desk ? "wn-btn solid" : "qc-button qc-button-primary"}
-            disabled={blocked || !style.trim() || badRate}
-          >
-            <RefreshCw />
-            {syncing ? "同步中" : "同步核算"}
-          </button>
-        </form>
+          sync={() => void run(async () => {
+            setProgress({ done: 0, total: 0 });
+            const result = await request("/sync", {
+              style: selection?.style ?? style,
+              ...(selection?.factory ? {factory: selection.factory} : {}),
+              exchangeRate: rate,
+            });
+            if (result.progress?.jobId) setProgress(result.progress);
+            else {
+              setProgress(null);
+              display(result, normalize(style), undefined, selection?.factory);
+            }
+          })}
+        />
         <form
           className="cost-fx"
           onSubmit={(e) => {
@@ -566,7 +569,8 @@ export function CostWorkspace({
       {report ? (
         dual ? (
           <DualCompare
-            key={report.syncedAt}
+            key={report.syncedAt + ":" + (focusContractId ?? "")}
+            focusContractId={focusContractId}
             deskUnit={desk ? unit : undefined}
             report={report}
             rate={rate}

@@ -144,6 +144,11 @@ test("cost • only same-origin, single writer, failed refresh retains history a
       headers: h,
     });
   assert.equal((await fetch(origin + "/history")).status, 403);
+  const search = async (q) => fetch(origin + "/search?q=" + q, { headers });
+  assert.equal((await fetch(origin + "/search?q=S")).status, 403);
+  assert.equal((await search("S&q=x")).status, 400);
+  assert.deepEqual(await (await search("S")).json(), { matches: [] });
+  assert.equal(done, undefined);
   assert.equal(
     (
       await post(
@@ -172,6 +177,17 @@ test("cost • only same-origin, single writer, failed refresh retains history a
   });
   const after = await resp.json();
   assert.equal(after.history.length, 2);
+  assert.deepEqual(await (await search("s%2Fa")).json(), {
+    matches: [{ style: "S", factory: "S-A(01)", factories: 1, quantity: 100 }],
+  });
+  for (const factory of ["S-WRONG", "S-A(01)"]) {
+    done = undefined;
+    const retry = post("/sync", { style: "S", factory });
+    while (!done) await new Promise((resolve) => setTimeout(resolve, 5));
+    done(fixture());
+    assert.equal((await retry).status, factory === "S-WRONG" ? 422 : 200);
+  }
+  assert.equal(db.list().length, 3);
   const data = await fetch(origin + "/export/" + after.report.id, { headers });
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(await data.arrayBuffer());

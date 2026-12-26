@@ -44,7 +44,25 @@ const storage = {
   },
 };
 (async () => {
-  const costing = trial ? m("cost/routes").createCosting(home) : undefined;
+  // Cost acceptance uses a private, read-only extract of the synchronised
+  // directory. An empty trial DB must never trigger a remote search.
+  async function costDirectory() {
+    const path = join(dir, "cost-directory.json");
+    if (!fs.existsSync(path)) return [];
+    const stat = await fs.promises.lstat(path);
+    if (!stat.isFile() || stat.uid !== process.getuid() || stat.size > 4_000_000)
+      throw new Error("Invalid trial cost directory");
+    const rows = JSON.parse(await fs.promises.readFile(path, "utf8"));
+    if (!Array.isArray(rows)) throw new Error("Invalid trial cost rows");
+    return rows.map((row) => ({
+      style: String(row.style ?? row.GoodsDesc ?? ""),
+      factory: String(row.factory ?? row.InsideOrderNo ?? ""),
+      quantity: row.quantity ?? row.Num,
+    }));
+  }
+  const costing = trial
+    ? m("cost/routes").createCosting(home, undefined, true, costDirectory)
+    : undefined;
   const admin = new pg.Pool({
     host: join(dir, "socket"),
     user: "postgres",

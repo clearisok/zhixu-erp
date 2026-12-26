@@ -51,6 +51,7 @@ type Work = {
   ref: string;
   number: string;
   sourceFactory: string;
+  supplierShortName?: string;
   order: string;
   color: string;
   quantity: number;
@@ -268,6 +269,9 @@ export function reconcile(e: Evidence & Supplement, contracts: Contract[]) {
       ref: r.id,
       number: r.billno,
       sourceFactory: r.insideorderno,
+      ...(r.suppliershortname?.trim()
+        ? { supplierShortName: r.suppliershortname.trim() }
+        : {}),
       order: r.customerorderno || "",
       color: r.cncolor || "",
       quantity: scaled(r.num),

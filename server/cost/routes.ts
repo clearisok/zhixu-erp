@@ -15,6 +15,13 @@ import { HttpError } from "../http/errors.js";
 import { assertMutationBoundary, readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
 import { CostError, type Report } from "./model.js";
+import {
+  checkCostSelection,
+  costSearchQuery,
+  resolveCostLookup,
+  searchCosts,
+  type CostDirectory,
+} from "./search.js";
 import { requireRate } from "./summary.js";
 
 export type CostingRoute = (
@@ -32,6 +39,7 @@ export function createCosting(
   home: string,
   read: Reader = localReader(home),
   background = false,
+  directory?: CostDirectory,
 ): CostingRoute {
   if (!isAbsolute(home)) throw new Error("invalid_costing_home");
   const folder = join(home, "zhixu");
@@ -47,7 +55,7 @@ export function createCosting(
   }
 
   // The source account handles one read at a time. Its progress is private.
-  type Job = { user: string; progress: Progress & { jobId?: string; query?: string } };
+  type Job = { user: string; progress: Progress & { jobId?: string; query?: string; factory?: string } };
   let job: Job | undefined;
   // Keep only short-lived completion receipts. The evidence remains private
   // to the user's ledger, and a later sync cannot replace an earlier result.
@@ -74,7 +82,8 @@ export function createCosting(
     };
     const url = new URL(request.url ?? "", "http://localhost");
     const path = url.pathname.slice("/api/v1/costing".length);
-    if (url.search)
+    const search = request.method === "GET" && path === "/search";
+    if (url.search && !search)
       throw new HttpError(
         400,
         "invalid_costing_query",
@@ -101,6 +110,16 @@ export function createCosting(
     }
     const name = createHash("sha256").update(user).digest("hex");
     const file = join(folder, name + ".sqlite");
+    if (search) {
+      const q = costSearchQuery(url.searchParams);
+      if (q === undefined)
+        throw new HttpError(400, "invalid_costing_query", "仅支持输入业务款号或工厂款号");
+      if (!q) return sendJson(response, 200, { matches: [] });
+      const rows = directory ? await directory() : [];
+      const matches = searchCosts(q, rows, Ledger.directory(file));
+      await authorize();
+      return sendJson(response, 200, { matches });
+    }
     const ledger = new Ledger(file);
     const state = (report?: Report) =>
       sendJson(response, 200, {
@@ -129,7 +148,8 @@ export function createCosting(
       if (write) {
         const key = path === "/sync" ? "style" : "id";
         if (
-          Object.keys(input).some((k) => k !== key && k !== "exchangeRate") ||
+          Object.keys(input).some((k) =>
+            k !== key && k !== "exchangeRate" && !(path === "/sync" && k === "factory")) ||
           typeof input[key] !== "string"
         )
           throw new CostError("核算请求不完整");
@@ -140,17 +160,26 @@ export function createCosting(
             ledger.changeRate(input.id as string, input.exchangeRate),
           );
         const style = costStyle(input.style);
+        const factory = input.factory === undefined ? undefined : costStyle(input.factory);
         if (input.exchangeRate !== undefined && input.exchangeRate !== "")
           requireRate(input.exchangeRate);
         const current: Job = { user, progress: { done: 0, total: 0 } };
+        if (factory) current.progress.factory = factory;
         job = current;
         const collect = async () => {
-          const evidence = await read(style, (p) => {
+          const published = directory
+            ? resolveCostLookup(style, await directory())
+            : undefined;
+          const target = published?.business
+            ? published
+            : resolveCostLookup(style, Ledger.directory(file));
+          const evidence = await read(target.lookup, (p) => {
             current.progress.done = p.done;
             current.progress.total = p.total;
           });
           if (evidence.schema !== 2)
             throw new CostError("只读连接未提供双口径数据");
+          if (factory || target.business) checkCostSelection(evidence, style, factory);
           // Revalidate the original cookie, not a later poller's session.
           if (job !== current || (await authorize()) !== user)
             throw new CostError("登录已变更，未保存新记录");
@@ -159,7 +188,7 @@ export function createCosting(
         if (background) {
           const id = randomUUID();
           current.progress.jobId = id;
-          current.progress.query = style;
+          current.progress.query = factory ?? style;
           // A full read can exceed the public proxy's request lifetime.
           // Race only collection, so a late source reply cannot write.
           const run = async () => {

@@ -5,6 +5,7 @@ import { createPaymentSnapshotReader, paymentReadConfig } from './ainuoke-source
 import { createGarmentShipmentReader, garmentShipmentReadConfig } from './ainuoke-source/garment-shipment-store.js';
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
+import { publishedCostDirectory } from "./cost/search.js";
 import { S3AttachmentStorage } from "./attachments/s3-storage.js";
 import { assertRuntimeBuildIdentity } from "./build-identity.js";
 import { bootstrapAdmin } from "./auth/bootstrap.js";
@@ -64,7 +65,10 @@ try {
       server = createServer(createApp({
         pool,
         costing: config.host === "127.0.0.1" && config.identityMode === "session" && process.env.WEAVEOPS_COST_HOME
-          ? (await import("./cost/routes.js")).createCosting(process.env.WEAVEOPS_COST_HOME) : undefined,
+          ? (await import("./cost/routes.js")).createCosting(
+              process.env.WEAVEOPS_COST_HOME, undefined, false,
+              materialSourceConfig ? publishedCostDirectory(pool, materialSourceConfig.sourceKey) : undefined,
+            ) : undefined,
         allowedOrigins: config.allowedOrigins,
         security: {
           secureCookies: config.secureCookies,

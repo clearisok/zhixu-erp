@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createCosting } from "../cost/routes.ts";
+import { resolveCostLookup, searchCosts } from "../cost/search.ts";
 import { createApp } from "../app.ts";
 import { CostError } from "../cost/model.ts";
 import { dualFixture } from "../../tests/fixtures/cost-dual.mjs";
@@ -128,7 +129,121 @@ test("costing • authorize on entry and publication, isolate accounts and relea
   assert.equal((await call("rate", change)).status, 200);
   assert.equal((await call("rate", change)).status, 422);
   assert.equal((await history()).length, 2);
+  const search = async (q, who) =>
+    (await (await call("search?q=" + encodeURIComponent(q), undefined, who)).json()).matches;
+  assert.deepEqual(await search(" d ／ａ "), [
+    { style: "D", factory: "D-A", factories: 3, quantity: 30 },
+  ]);
+  assert.equal((await search("D"))[0].quantity, 40);
+  actor.userId = "b";
+  assert.deepEqual(await search("D", "b"), []);
   assert.equal(reads, 3);
+});
+
+test("costing search • rank exact, prefix and infix without merging distinct business keys", () => {
+  const directory = [
+    { style: "XZAB", factory: "W-2", quantity: "15" },
+    { style: "AB-3", factory: "W-1", quantity: null },
+    { style: "A/B", factory: "A/B-1(12)", quantity: 4 },
+    { style: "A/B", factory: "A/B-1(12)", quantity: "5" },
+    { style: "AB", factory: "W-1", quantity: "3" },
+  ];
+  assert.deepEqual(searchCosts("ＡＢ", directory, [
+    { style: "a/b", factory: "stale", quantity: 900 },
+  ]), [
+    { style: "AB", factories: 1, quantity: 3 },
+    { style: "A/B", factories: 1, quantity: 9 },
+    { style: "AB-3", factories: 1 },
+    { style: "A/B", factory: "A/B-1(12)", factories: 1, quantity: 9 },
+    { style: "XZAB", factories: 1, quantity: 15 },
+  ]);
+  assert.deepEqual(searchCosts(" a－b /1 ", directory, []), [
+    { style: "A/B", factory: "A/B-1(12)", factories: 1, quantity: 9 },
+  ]);
+  assert.equal(searchCosts("w1", directory, []).length, 2);
+  assert.deepEqual(searchCosts("---", directory, []), []);
+  assert.equal(searchCosts("X", Array.from({length: 80}, (_, i) =>
+    ({style: "X" + i, factory: "Y" + i})), []).length, 20);
+  assert.throws(() => resolveCostLookup("X", [
+    {style: "X", factory: "Y"}, {style: "Y", factory: "X"},
+  ]), /无法唯一/);
+});
+
+test("costing search • admin-only, directory-first, no reader or history writes, exact group selection", async t => {
+  const home = await mkdtemp(join(tmpdir(), "cost-search-"));
+  let permissions = [];
+  let reads = 0;
+  let searches = 0;
+  let revokeDuringSearch = false;
+  const catalog = [
+    { style: "D", factory: "D-A", quantity: 31, customer: "private" },
+    { style: "D", factory: "D-3", quantity: 6 },
+    { style: "D", factory: "D-4", quantity: 4 },
+    { style: "X", factory: "D", quantity: 21 },
+  ];
+  const server = createServer(createApp({
+    pool: {},
+    allowedOrigins: ["http://localhost"],
+    identityAuthority: {
+      mode: "session",
+      resolve: async () => permissions && { userId: "admin", permissions },
+    },
+    costing: createCosting(home, async style => {
+      reads++;
+      // The business key D also identifies another factory. D-A points
+      // only to D, and the upstream still returns all its contracts.
+      assert.equal(style, "D-A");
+      return dualFixture();
+    }, false, async () => {
+      searches++;
+      if (revokeDuringSearch) permissions = [];
+      return catalog;
+    }),
+  }));
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise(done => server.close(done));
+    await rm(home, { recursive: true, force: true });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const call = (path, body) => fetch(
+    "http://127.0.0.1:" + server.address().port + "/api/v1/costing/" + path, {
+      headers: {
+        "x-costing-user": "admin",
+        "x-zhixu-request": "1",
+        origin: "http://localhost",
+        "content-type": "application/json",
+      },
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+    });
+  const search = () => call("search?q=D");
+  assert.equal((await search()).status, 403);
+  permissions = null;
+  assert.equal((await search()).status, 401);
+  permissions = access;
+  for (const suffix of ["q=a&q=b", "q=a&owner=b", "q=" + "x".repeat(101)])
+    assert.equal((await call("search?" + suffix)).status, 400);
+  assert.equal(searches, 0);
+  const result = await search();
+  assert.equal(result.headers.get("cache-control"), "no-store");
+  const { matches } = await result.json();
+  assert.deepEqual(matches[0], { style: "D", factories: 3, quantity: 41 });
+  assert.doesNotMatch(JSON.stringify(matches), /private/);
+  assert.equal(reads, 0);
+  assert.deepEqual(await readdir(join(home, "zhixu")), []);
+  revokeDuringSearch = true;
+  assert.equal((await search()).status, 403);
+  revokeDuringSearch = false;
+  permissions = access;
+  const sync = factory => call("sync", {style: "D", factory, exchangeRate: "6.5"});
+  assert.equal((await sync("D-9")).status, 422);
+  assert.equal((await (await call("history")).json()).history.length, 0);
+  const { report } = await (await sync("D-3")).json();
+  assert.equal(report.style, "D");
+  assert.equal(report.contracts.length, 4);
+  assert.deepEqual((await (await search()).json()).matches, matches);
+  assert.equal(reads, 2);
 });
 
 test("hosted costing • isolated receipts, session recheck, retry and factory query recovery", { timeout: 15_000 }, async t => {
@@ -159,7 +274,7 @@ test("hosted costing • isolated receipts, session recheck, retry and factory q
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  const call = (path, cookie = "second", actor = sessions.get(cookie)) =>
+  const call = (path, cookie = "second", actor = sessions.get(cookie), factory) =>
     fetch("http://127.0.0.1:" + server.address().port + "/api/v1/costing/" + path, {
       headers: {
         cookie,
@@ -168,14 +283,15 @@ test("hosted costing • isolated receipts, session recheck, retry and factory q
         "content-type": "application/json",
         origin: "http://localhost",
       },
-      ...(path === "sync" ? { method: "POST", body: JSON.stringify({ style: " d-a ", exchangeRate: "6.5" }) } : {}),
+      ...(path === "sync" ? { method: "POST", body: JSON.stringify({ style: " d-a ", factory, exchangeRate: "6.5" }) } : {}),
     });
-  async function start(cookie) {
+  async function start(cookie, factory) {
     source = Promise.withResolvers();
-    const response = await call("sync", cookie);
+    const response = await call("sync", cookie, undefined, factory);
     assert.equal(response.status, 202);
     const { progress } = await response.json();
     assert.equal(progress.query, "D-A");
+    assert.equal(progress.factory, factory);
     assert.deepEqual((await (await call("history")).json()).progress, progress);
     return "progress/" + progress.jobId;
   }
@@ -189,7 +305,9 @@ test("hosted costing • isolated receipts, session recheck, retry and factory q
   assert.equal((await call(inactive)).status, 422);
   assert.deepEqual((await (await call("history")).json()).history, []);
 
-  const failed = await start();
+  // A factory and business style can share an identical spelling.
+  const failed = await start("second", "D-A");
+  assert.equal((await (await call(failed)).json()).progress.factory, "D-A");
   source.reject(new Error("private failure"));
   const failure = await call(failed);
   assert.equal(failure.status, 422);

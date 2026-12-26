@@ -26,6 +26,11 @@ class FakeSource:
 class StyleTest(unittest.TestCase):
     def test_exact_business_and_factory_scope(self):
         src = FakeSource()
+        src.reports["order_discovery"][0].update(factory=" 生产厂甲 ", OtherName="unrelated")
+        first, second = reader.directory(src, "A/1")
+        self.assertEqual(first["factory"], "生产厂甲")
+        self.assertNotIn("OtherName", first)
+        self.assertNotIn("factory", second)
         for term in ("A/1", "A/1-1", "A/1-1(红)"):
             self.assertEqual([x["BillNo"] for x in reader.directory(src, term)], ["T1", "T2"])
         with self.assertRaises(reader.Refusal):
@@ -70,12 +75,15 @@ class StyleTest(unittest.TestCase):
         one, two = dict(row, Num="1"), dict(row, Num="2")
         src.reports.update(
             fabric=[one, two], fabric_cn=[one], fabric_export=[two], trim=[],
-            labor=[dict(row, GoodsNo="S", ExpContractNo="B1", CurrencyName="USD")],
+            labor=[dict(row, GoodsNo="S", ExpContractNo="B1", CurrencyName="USD",
+                        SupplierShortName=" 外协厂乙 ", SupplierName="unrelated")],
             freight=[dict(fee, YFBillNo="F1"), dict(fee, YFBillNo="F2"),
                      dict(fee, StyleNo="SS", InsideOrderNo="SS-01", ExpContractNo="B10")])
         payload = reader.details(src, orders)
         self.assertEqual(len(payload["issues"]), 2)
         self.assertEqual(len(payload["labor"]), 1)
+        self.assertEqual(payload["labor"][0]["suppliershortname"], "外协厂乙")
+        self.assertNotIn("suppliername", payload["labor"][0])
         self.assertEqual([f["yfbillno"] for f in payload["freight"]], ["F1", "F2"])
         self.assertEqual(payload["freight"][0]["feeamount"], "10.234567")
         self.assertTrue(payload["freight"][1]["department"])

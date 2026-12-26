@@ -9,6 +9,12 @@ import { check, integer, rounded, scaled, decimal, equal } from "./numeric.ts";
 import { reconcile, type Detail, type Supplement } from "./detail.ts";
 export { CostError } from "./numeric.ts";
 export type Row = Record<string, string>;
+export type CostMatch = {
+  style: string;
+  factory?: string;
+  factories: number;
+  quantity?: number;
+};
 export type Evidence = ({ schema: 1 } | Supplement) & {
   contracts: {
     order: Row;
@@ -51,6 +57,7 @@ export type Contract = {
   number: string;
   style: string;
   factory: string;
+  factoryName?: string;
   status: string;
   ordered: number;
   shipped: number;
@@ -314,7 +321,10 @@ export function calculate(e: Evidence, previous: Contract[] = []): Contract[] {
         exceptions,
         missing,
       };
-      if (e.schema === 2) return contract;
+      if (e.schema === 2) {
+        if (o.factory?.trim()) contract.factoryName = o.factory.trim();
+        return contract;
+      }
       const prior = previous.find((c) => c.id === id);
       if (
         prior?.decision &&

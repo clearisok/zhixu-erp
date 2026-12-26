@@ -55,7 +55,8 @@ EXTRA = {
 PICK = {"fabric_cn": "领料出库(国内)", "fabric_export": "领料出库(出运)"}
 ISSUE = ("id billno fdate status instoreno purcontractno insideorderno styleno cnname cncolor "
          "qtyunit num num_dyc totalnum currencyname cgprice cgamount cgamountdyc")
-LABOR = "id expcontractno goodsno insideorderno currencyname num price qtyunit billno status customerorderno cncolor"
+LABOR = ("id expcontractno goodsno insideorderno currencyname num price qtyunit billno status "
+         "customerorderno cncolor suppliershortname")
 FEE = "id expcontractno styleno insideorderno lx feeamount cybillno yfbillno cdbm currencyname currency"
 
 
@@ -200,7 +201,7 @@ class Source:
                 time.sleep(1)
 
 
-CONTRACT = "id BillNo InsideOrderNo GoodsDesc Status Num QtyUnit ContractDate DeliveryDate"
+CONTRACT = "id BillNo InsideOrderNo GoodsDesc Status Num QtyUnit ContractDate DeliveryDate factory"
 MATERIAL = ("id ExpContractID ExpContractNo insideorderno styleno lx CnName CnColor SupplyType Num picnum QtyUnit "
             "ckmxid ckdh rkdh OutStoreNum ckhdyc "
             "cgid cgmxid cgdh cgrq cgcnname cgcncolor cgCnComposition cgprice cgnum goodsamount CurrencyName SupplierName")

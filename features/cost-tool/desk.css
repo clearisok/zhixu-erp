@@ -103,11 +103,11 @@
   font-weight: 600;
 }
 .cost-next .cost-alert {
-  padding: 9px 18px;
+  padding: 6px 16px;
   font-size: 12px;
 }
 .cost-next .cost-dual .cost-compare :is(th, td) {
-  padding-inline: clamp(6px, 0.68vw, 15px);
+  padding-inline: clamp(6px, 0.46vw, 10px);
 }
 .cost-next .cost-dual .cost-compare th:first-child {
   padding-left: 16px;
@@ -210,9 +210,6 @@
   .cost-next .cost-dual .cost-compare :is(th, td) {
     padding-inline: 6px;
   }
-  .cost-next .cost-dual .cost-compare th:first-child {
-    min-width: 120px;
-  }
   .cost-next .cost-dual .cost-master th button > span small {
     font-size: 10px;
     white-space: nowrap;
@@ -225,9 +222,6 @@
   }
   .cost-next .cost-head h2 {
     white-space: nowrap;
-  }
-  .cost-next .cost-dual .cost-compare th button > span {
-    min-width: 88px;
   }
   .cost-next .cost-dual .cost-compare .cost-master :is(th, td) {
     height: 56px;
