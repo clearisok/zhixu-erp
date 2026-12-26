@@ -17,6 +17,7 @@ function populate({ edition, feed }) {
       const n = 80 + ((i + 3 * j) % 25);
       return {
         ...seed,
+        ...(i === 3 && j === 0 ? {TotalNum: 80, cgnum: 85} : {}),
         id, CnColor: (711 + j) + " " + color,
         cgmxid: id, cgdh: "PO-" + id,
         rkmxid: id, rkdh: "IN-" + id, rknum: n,
@@ -115,7 +116,7 @@ async function exercise(t, nativeZoom) {
             Math.abs(innerWidth * devicePixelRatio - outerWidth) < 2`, "native window size");
           if (path === "materials") {
             await has("常规跟料");
-            await click("全部 21 列");
+            await click("全部 23 列");
             await until("!!document.querySelector('.mt-wide table')", "wide material ledger");
           }
           await check(name, path === "materials");
@@ -162,7 +163,41 @@ async function exercise(t, nativeZoom) {
     await has("常规跟料");
     await has("斜纹布");
     await check("grouped");
-    await click("全部 21 列");
+    const strip = 'document.querySelector(".mt-total")';
+    const total = await evaluate(strip + ".innerText");
+    assert.match(total, /筛选合计 · 48 行/);
+    assert.match(total.replaceAll(",", ""), /4780/);
+    assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 2);
+    await evaluate("document.querySelector('.mt-subtotal button').click()");
+    await has("米 · 12 行");
+    await click("返回物料");
+    await click("入库");
+    await check("w23-stock");
+    await evaluate(strip + ".querySelector('button').click()");
+    await has("米 · 48 行");
+    await screen("w23-sums");
+    await click("返回物料");
+    const gapCell = "document.querySelector('[data-field=采购入库差]')";
+    await until("!!" + gapCell, "PO gap");
+    assert.equal(await evaluate(gapCell + ".textContent"), "-2");
+    assert.equal(await evaluate("document.querySelector('[data-field=需求入库差]').textContent"), "3");
+    assert.equal(await evaluate("document.querySelector('[data-field^=实物入库]').textContent"), "84");
+    assert.equal(await evaluate("document.querySelector('.mt-sums').scrollWidth === document.querySelector('.mt-sums').clientWidth"), true);
+    await evaluate(gapCell + ".click()");
+    await has("实物与采购之差");
+    await has("实物与需求之差");
+    await screen("w24-po");
+    await click("返回物料详情");
+    await until("!!" + gapCell, "return to receipt list");
+    await click("平铺列表");
+    await has("1–25 / 48");
+    await check("w24-wide");
+    await evaluate("document.querySelector('[aria-label=按采购入库差排序]').click()");
+    await until("document.querySelector('[data-field=采购入库差]')?.textContent === '4'", "sort by per-PO balance");
+    await screen("w25-stock");
+    await click("按款分组");
+    await has("1–2 / 4");
+    await click("全部 23 列");
     await until("document.querySelectorAll('.mt-wide table').length === 2", "two styles");
     await check("wide", true);
     await screen("w28-materials-grouped");
@@ -184,8 +219,14 @@ async function exercise(t, nativeZoom) {
     await click("下一页");
     await has("26–48 / 48");
     await check("flat page two", true);
+    assert.match(await evaluate(strip + ".innerText"), /筛选合计 · 48 行/);
+    assert.ok(await evaluate(strip + ".getBoundingClientRect().bottom < innerHeight"));
     await resize(390, 844);
     await screen("w28-materials-mobile");
+    await evaluate(strip + ".querySelector('button').click()");
+    await has("米 · 48 行");
+    await screen("w23-mobile");
+    await click("返回物料");
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.mt-grid tbody tr')).display"), "grid");
 
     await resize(1366, 768);

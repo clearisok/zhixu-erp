@@ -238,8 +238,8 @@ export async function routeGps(
   if (follow && view) {
     sendJson(response, 200, { ...followPage(s, selected, follow, plans, view), ...(history ? { history } : {}) });
   } else if (v4) {
-    const sort = count(p.get("sort"), -1, 20);
-    if (sort !== -1 && sort !== 1 && sort < 7) bad();
+    const sort = count(p.get("sort"), -1, 23);
+    if (sort === 21 || (sort !== -1 && sort !== 1 && sort < 7)) bad();
     const on = (k: string) => p.get(k) === "1";
     sendJson(
       response,
