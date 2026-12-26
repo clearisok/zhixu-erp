@@ -7019,6 +7019,15 @@
       "sha256": "417477e92ed1a7459b709555eaad5e41f109ef6e6caec25d0776d59bc05e557e",
       "supersedes": "next-batch-arrivals-20261225",
       "changeReason": "Record D239-P for per-account, ordered field definitions and local view selection."
+    },
+    {
+      "id": "next-sync-resilience-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d286d048b8adea0ebff6ca24e222cb1e6ccdbb6a",
+      "sha256": "b4564c9a8b15fbbdc0d6e1befa800a1e7efc99407709a2034c0b1a7e57a38631",
+      "supersedes": "next-material-fields-20261225",
+      "changeReason": "Add D236-B for scoped Next directory reuse, isolated publication and bounded retries. Retain D236 and D239-P."
     }
   ],
   "pages": [
