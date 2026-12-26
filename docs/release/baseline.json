@@ -7118,6 +7118,42 @@
       "sha256": "d794e8a7346d2a63e9c975b76c344ab5d2e011e5f0a205dc1039fd107938f081",
       "supersedes": "next-shipment-merges-isolation-20261226",
       "changeReason": "Record the confirmed W23–W25 ledger fields and unit totals in D254-A while retaining D236-D and D252 on main."
+    },
+    {
+      "id": "next-204-fx-business-rules-20261226",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "321a6bb809e29b281d79adb88261c84b6f9e7882",
+      "sha256": "42eea0debb055608407657f0d6f123d5336865edeee6057350c6858bc66d1c0c",
+      "supersedes": "engineering-baseline-20261202-pr178-staging-20261128-issue174-simplified-business-20261124",
+      "changeReason": "Record the approved #204 price, delivery and commercial evidence rules on Next while preserving earlier business decisions and baseline records."
+    },
+    {
+      "id": "next-204-fx-decision-log-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "321a6bb809e29b281d79adb88261c84b6f9e7882",
+      "sha256": "b4c3f390af5583f5a34f7a4f6fac5a8edd8aa55f4cc0b650620048051a05bacc",
+      "supersedes": "next-weaveops-accepted-material-20261226",
+      "changeReason": "Record the approved #204 price, delivery and commercial evidence rules on Next while preserving earlier business decisions and baseline records."
+    },
+    {
+      "id": "next-204-fx-order-business-source-20261226",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "321a6bb809e29b281d79adb88261c84b6f9e7882",
+      "sha256": "28a063e9c997c0a125093c408b87ab6114545b3136599eb274265f5a8452f393",
+      "supersedes": "source-pr120-main-be9-import-20261023",
+      "changeReason": "Record the approved #204 price, delivery and commercial evidence rules on Next while preserving earlier business decisions and baseline records."
+    },
+    {
+      "id": "next-204-fx-server-closing-month-financial-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_MONTH_FINANCIAL.md",
+      "recordedAtSha": "321a6bb809e29b281d79adb88261c84b6f9e7882",
+      "sha256": "defe6a26d1516b700815cdf634cd4524e324df3f140a1fcf442182b1d410760b",
+      "supersedes": "closing-month-financial-d171-contract-20261027",
+      "changeReason": "Record the approved #204 price, delivery and commercial evidence rules on Next while preserving earlier business decisions and baseline records."
     }
   ],
   "pages": [
