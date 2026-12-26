@@ -140,7 +140,7 @@ function Decision({ onClose, onSaved, quoteId, fromOrder, data: d }: ReviewProps
               {allowed && !p.frozen && (
                 <>
                   {action(p.locked ? "unlock" : "lock")}
-                  {!p.locked && p.needsBasis && d.canVerify && action("verify")}
+                  {!p.locked && d.canVerify && action("verify")}
                   {!p.reason && p.applicable && (
                     <>
                       {action("keep")}

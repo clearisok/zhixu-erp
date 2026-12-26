@@ -1,3 +1,6 @@
+import { fxEvent } from "../quotes/fx.js";
+import { readOrderCommercialState } from "../sales-orders/commercial-version-service.js";
+import type { FxSearch, FxDraft, FxPreviewV5, FxReview, FxSave } from "../../features/quote-center/model/fx-ledger.js";
 import type { TestContext } from "node:test";
 import { readPricingColors } from "../sales-orders/color-commercial.js";
 import { randomUUID } from "node:crypto";
@@ -132,4 +135,60 @@ export async function ledgerFixture(t: TestContext) {
   };
 
   return { pool, actor, repo, q, r, pv, order };
+}
+
+export function ledgerOperations({ pool, actor, q, r, pv }: Awaited<ReturnType<typeof ledgerFixture>>) {
+  const run = <T>(action: string, data: Record<string, unknown> = {}) =>
+    fxEvent(pool, actor, { action: "v5." + action, ...data }) as Promise<T>;
+  const options = () => run<FxSearch>("search", { brandIds: ["missing-brand"], term: "sample" });
+  const draft = async (rate: string, startsOn: string, confirmed: string, revision = r, price = pv) => {
+    const o = (await options()).items.find(
+      (x) => x.revisionId === revision.revisionId && x.priceVersionId === price.id,
+    )!;
+    const value: FxDraft = {
+      id: randomUUID(),
+      version: 0,
+      reason: "Customer amendment",
+      rate,
+      startsOn,
+      lines: [
+        {
+          quoteId: q.id,
+          revisionId: o.revisionId,
+          priceVersionId: o.priceVersionId,
+          version: o.version,
+          brandVersion: o.brandVersion,
+          previousId: o.previous.id,
+          originHash: o.originHash,
+          delta: "0.45",
+          confirmed,
+          confirmedOn: "2026-10-01",
+          evidence: "Agreement No. 5",
+          ack: true,
+        },
+      ],
+    };
+    return value;
+  };
+  const preview = (draft: FxDraft) => run<FxPreviewV5>("preview", { draft });
+  const review = (orderId: string) => run<FxReview>("review", { orderId });
+  const decide = async (orderId: string, kind: string) =>
+    run<FxSave>("decide", {
+      orderId,
+      kind,
+      quoteId: q.id,
+      fingerprint: (await review(orderId)).fingerprint,
+      requestId: randomUUID(),
+      reason: "Reviewed",
+    });
+  const publish = async (draft: FxDraft, selected: string[]) =>
+    run<FxSave>("publish", {
+      draft,
+      selected,
+      fingerprint: (await preview(draft)).fingerprint,
+      requestId: randomUUID(),
+    });
+  const line = async (id: string) => (await readOrderCommercialState(pool, id)).current!.lines!;
+
+  return { run, options, draft, preview, review, decide, publish, line };
 }

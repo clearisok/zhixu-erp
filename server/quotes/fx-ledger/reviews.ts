@@ -92,7 +92,7 @@ type History = {
     items?: FxVerification[];
   };
 };
-async function activity(c: PoolClient, id: string): Promise<FxActivity[]> {
+async function activity(c: PoolClient, id: string, a: TrustedIdentity): Promise<FxActivity[]> {
   const rows = (
     await c.query<History>(
       `SELECT kind,d.created_at AS at,u.display_name AS actor,reason,evidence
@@ -114,7 +114,7 @@ async function activity(c: PoolClient, id: string): Promise<FxActivity[]> {
       kind: r.kind,
       at: r.at.toISOString(),
       actor: r.actor,
-      reason: r.reason,
+      reason: canAdjust(a) && (r.kind !== "verify" || canVerify(a)) ? r.reason : "",
       detail:
         r.evidence.lines?.map((x) => [x.colorName, x.before, "→", x.after].filter(Boolean).join(" ")).join(" / ") ??
         r.evidence.date?.day ??
@@ -122,7 +122,13 @@ async function activity(c: PoolClient, id: string): Promise<FxActivity[]> {
     })),
     ...versions
       .filter((v) => !rows.some((r) => r.evidence.after === v.id))
-      .map((v) => ({ kind: v.kind, at: v.at.toISOString(), actor: v.actor, reason: v.reason, detail: v.detail })),
+      .map((v) => ({
+        kind: v.kind,
+        at: v.at.toISOString(),
+        actor: v.actor,
+        reason: canAdjust(a) ? v.reason : "",
+        detail: v.detail,
+      })),
   ].sort((x, y) => y.at.localeCompare(x.at));
 }
 export async function review(c: PoolClient, a: TrustedIdentity, b: Record<string, unknown>, lock = false) {
@@ -140,8 +146,13 @@ export async function review(c: PoolClient, a: TrustedIdentity, b: Record<string
   const response: FxReview = {
     proposal: plan.proposal,
     fingerprint: productHash([plan.fingerprint, plan.proposal.reason, plan.proposal.target]),
-    history: lock ? [] : await activity(c, id),
-    canVerify: canVerify(a),
+    history: lock ? [] : await activity(c, id, a),
+    canVerify:
+      canVerify(a) &&
+      !candidate.problem &&
+      !candidate.basis.frozen &&
+      (plan.proposal.needsBasis ||
+        (candidate.basis.verified?.scope === candidate.scope && candidate.lines.some((l) => !l.source.fx))),
     canDate: access(a, h),
     canAdjust: canAdjust(a),
     directoryAdoption: directoryAdoption(),
@@ -186,7 +197,7 @@ export async function decision(c: PoolClient, a: TrustedIdentity, b: Record<stri
     if (!response.canDate || !p.date.pending || p.date.warning || !p.date.directory) conflict("没有可核实的目录日");
     if (b.kind === "date" && !directoryAdoption()) conflict("目录日尚未完成业务核验，请等待合同详情");
     if (!preview)
-      await decide(c, a, plan, b.kind, basis.generation, reason, {
+      await decide(c, a, plan, b.kind, basis.directoryTarget, reason, {
         adopted: b.kind === "date" ? p.date.directory : p.date.contract,
       });
   } else {

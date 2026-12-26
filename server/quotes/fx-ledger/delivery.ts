@@ -11,6 +11,7 @@ export type DateBasis = {
   lifecycle: string;
   date: FxDate;
   generation: string;
+  directoryTarget: string;
   binding: string;
   locked: boolean;
   skipped: string | null;
@@ -42,11 +43,11 @@ type SourceRow = {
   generation: string;
   catalogSeq: string;
   profile: string | null;
-  profiles: number;
+  simultaneous: boolean;
+  configured: boolean;
   present: boolean;
   quarantined: boolean;
   account: string | null;
-  enabledRun: string | null;
   operator: string | null;
   pendingQuantity: boolean;
 };
@@ -55,7 +56,7 @@ type Decision = {
   orderId: string;
   kind: string;
   target: string;
-  evidence: { scope: string; items: FxVerification[] };
+  evidence: { scope: string; items: FxVerification[]; binding?: string; date?: FxDate };
 };
 type Month = { orderId: string; month: string; status: string | null; allocation: string | null; plan: string | null };
 function project(row: SourceRow, decisions: Decision[], months: Month[]): DateBasis {
@@ -78,13 +79,26 @@ function project(row: SourceRow, decisions: Decision[], months: Month[]): DateBa
     pending = false;
   const observed = row.observed?.getTime() ?? 0,
     fetched = row.fetched?.getTime() ?? 0;
-  const relevant = row.profiles > 0;
+  // Same-day polls and a late, older detail must not cancel a reviewed date.
+  // Only a genuine transition of this directory identity advances its target.
+  const relevant = row.configured;
+  const directoryTarget = productHash([binding, row.catalogSeq, row.directory]);
+  const lastObservation =
+    adopted?.evidence.binding === binding && adopted.evidence.date?.observedAt
+      ? Date.parse(adopted.evidence.date.observedAt)
+      : 0;
+  const sameEvidence =
+    adopted?.target === directoryTarget &&
+    (row.contract === adopted.evidence.date?.contract || (adopted.kind === "date" && fetched < lastObservation));
   if (!row.link || !row.owner || !row.source || row.aliases !== 1) warning = "合同绑定或有效归属待核";
+  else if (row.simultaneous) warning = "同一时点的合同交期相互矛盾";
   else if (relevant && (!row.trust || !row.present || row.quarantined)) warning = "目录缺席、隔离或来源身份待核";
+  else if (relevant && observed < lastObservation && fetched < lastObservation)
+    warning = "目录早于已核实交期，请等待最新证据";
   else if (relevant && observed >= fetched && row.directory !== row.contract) {
     if (!validDay(row.directory)) warning = "艾诺科交期待补";
     else if (observed === fetched) warning = "同一时点的合同交期相互矛盾";
-    else if (adopted?.target === generation) day = adopted.kind === "date" ? row.directory : row.contract;
+    else if (sameEvidence) day = adopted.kind === "date" ? row.directory : row.contract;
     else pending = true;
   }
   if (!warning && !pending && !validDay(day)) warning = "缺少成衣交期";
@@ -114,6 +128,7 @@ function project(row: SourceRow, decisions: Decision[], months: Month[]): DateBa
     },
     binding,
     generation,
+    directoryTarget,
     locked,
     verified: verify,
     skipped: decisions.find((d) => d.kind === "skip")?.target ?? null,
@@ -144,11 +159,16 @@ export async function deliveryBases(c: PoolClient, ids: string[]) {
     ON mm.sales_order_id=i.original_order_id WHERE i.effective_order_id=so.id) AS aliases,
   EXISTS(SELECT 1 FROM ainuoke_sales_order_color_mirrors cm WHERE cm.sales_order_id=m.sales_order_id
     AND cm.source_metadata->>'quantityPendingConfirmation'='true') AS "pendingQuantity",
-  COALESCE(p.n,0) AS profiles,p.source_key AS profile,p.account_fingerprint AS account,s.operator_id::text AS operator,
-  p.catalog_run_id AS "enabledRun",e.delivery_date AS directory,r.captured_at AS observed,
+  EXISTS(SELECT 1 FROM ainuoke_source_profiles) AS configured,p.source_key AS profile,p.account_fingerprint AS account,s.operator_id::text AS operator,
+  e.delivery_date AS directory,r.captured_at AS observed,
   (p.n=1 AND r.account_fingerprint=p.account_fingerprint AND s.operator_id=r.actor_user_id
+   AND EXISTS(SELECT 1 FROM app_users u WHERE u.id=r.actor_user_id AND u.active)
    AND e.sales_contract_no=m.sales_contract_no AND e.observed_run_id=p.catalog_run_id AND e.visible) AS trust,
   e.source_lifecycle_state='present' AS present, st.quarantined_job_id IS NOT NULL AS quarantined,
+  EXISTS(SELECT 1 FROM quote_fx_observations o WHERE o.source_id=m.source_id AND o.contract_no=m.sales_contract_no
+    AND o.kind='mirror' AND o.conflicting_at=m.fetched_at) AS simultaneous,
+  coalesce((SELECT max(o.seq) FROM quote_fx_observations o
+    WHERE o.source_key=p.source_key AND o.source_id=m.source_id AND o.contract_no=m.sales_contract_no AND o.kind='catalog'),0)::text AS "catalogSeq",
   coalesce((SELECT max(o.seq) FROM quote_fx_observations o WHERE o.source_id=m.source_id AND o.contract_no=m.sales_contract_no),0)::text AS generation
  FROM sales_orders so ${effectiveOrderJoins(true)}
  LEFT JOIN ainuoke_sales_order_contract_mirrors m ON m.sales_order_id=${sourceOwnerSql(true)}

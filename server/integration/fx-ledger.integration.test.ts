@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
-import { ledgerFixture } from "./fx-ledger-fixture.js";
+import { ledgerFixture, ledgerOperations } from "./fx-ledger-fixture.js";
 import { previewOrderBusinessSource, adoptOrderBusinessSource } from "../sales-orders/business-source-service.js";
 import { readOrderCommercialState } from "../sales-orders/commercial-version-service.js";
 import type {
@@ -9,7 +9,6 @@ import type {
   FxDraft,
   FxSearch,
   FxPreviewV5,
-  FxReview,
   FxRange,
   FxOverview,
   FxSave,
@@ -160,58 +159,9 @@ test(
   "V5 batch, repeated changes, revision isolation, refusal, new-date selection and replay",
   { timeout: 180000 },
   async (t) => {
-    const { pool, actor, q, r, pv, repo, order } = await ledgerFixture(t);
-    const run = <T>(action: string, data: Record<string, unknown> = {}) =>
-      fxEvent(pool, actor, { action: "v5." + action, ...data }) as Promise<T>;
-    const options = () => run<FxSearch>("search", { brandIds: ["missing-brand"], term: "sample" });
-    const draft = async (rate: string, startsOn: string, confirmed: string, revision = r, price = pv) => {
-      const o = (await options()).items.find(
-        (x) => x.revisionId === revision.revisionId && x.priceVersionId === price.id,
-      )!;
-      const value: FxDraft = {
-        id: randomUUID(),
-        version: 0,
-        reason: "Customer amendment",
-        rate,
-        startsOn,
-        lines: [
-          {
-            quoteId: q.id,
-            revisionId: o.revisionId,
-            priceVersionId: o.priceVersionId,
-            version: o.version,
-            brandVersion: o.brandVersion,
-            previousId: o.previous.id,
-            originHash: o.originHash,
-            delta: "0.45",
-            confirmed,
-            confirmedOn: "2026-10-01",
-            evidence: "Agreement No. 5",
-            ack: true,
-          },
-        ],
-      };
-      return value;
-    };
-    const preview = (draft: FxDraft) => run<FxPreviewV5>("preview", { draft });
-    const review = (orderId: string) => run<FxReview>("review", { orderId });
-    const decide = async (orderId: string, kind: string) =>
-      run<FxSave>("decide", {
-        orderId,
-        kind,
-        quoteId: q.id,
-        fingerprint: (await review(orderId)).fingerprint,
-        requestId: randomUUID(),
-        reason: "Reviewed",
-      });
-    const publish = async (draft: FxDraft, selected: string[]) =>
-      run<FxSave>("publish", {
-        draft,
-        selected,
-        fingerprint: (await preview(draft)).fingerprint,
-        requestId: randomUUID(),
-      });
-    const line = async (id: string) => (await readOrderCommercialState(pool, id)).current!.lines!;
+    const fixture = await ledgerFixture(t);
+    const { pool, actor, q, r, pv, repo, order } = fixture;
+    const { run, draft, preview, review, decide, publish, line } = ledgerOperations(fixture);
     const base = await order(r, 200, 200, 0, "2027-02-01"),
       split = await order(r, 60, 40, "split", "2027-02-01"),
       other = await order(q.revisions[0]),

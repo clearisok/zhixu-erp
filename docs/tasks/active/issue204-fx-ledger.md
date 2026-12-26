@@ -40,3 +40,9 @@ Node 24.24.0，原版 typecheck 和 quote-workspace.integration 在独立的 Pos
 | 价格和订单 | [无预选总览](issue204-evidence/overview.png) · [复核](issue204-evidence/review.png) · [原报价单](issue204-evidence/sheet.png) |
 | 订单中心 | [匹配交期](issue204-evidence/order-choice.png) · [逐色核价](issue204-evidence/order-confirm.png) |
 | 布局和权限 | [390px](issue204-evidence/overview-390.png) · [受限账号](issue204-evidence/no-prices.png) |
+
+## 4a · 交期证据和指令暂停
+
+起点 feat/204-fx-ledger @ 3897ebf771da42898026c625421f0bd9404259cc，工作树干净。上一阶段全量单测重跑 1108/1108 通过。目录差异只取当前已发布、可见、唯一启用且账号与在用操作人相符的合同。相同目录独立轮询、较早详情晚到、较新详情追平不重复核实。采纳绑定有效归属与目录真实变更，采纳不写正式合同或交付计划。正式路径沿用源刷新事务。目录和镜像变动记录按事务提交，复核列表按当前证据和成交头投影，重开即可补扫，不启新采集器。订单暂停同时约束计价决定。锁价、同日冲突、交期缺失、颜色变化与目录缺席均已覆盖。
+
+PG16 核验 117/117。100 件延后提示 −45 元，400 件提前提示 +180 元，尚未采用的往返取消，采用后改回需重新确认。首次回归发现离线工具测试把第二次采集模拟成未来 1 秒，机器较快时被真实防护拒绝。仅将测试时钟起点前移 2 秒，未放宽采集有效期。类型和专项 lint 通过。

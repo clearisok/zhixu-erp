@@ -80,6 +80,10 @@ CREATE TABLE quote_fx_decisions (
   actor_id bigint NOT NULL REFERENCES app_users(id),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+-- Enforce the same transaction-level freeze as the legacy commercial head.
+-- Quote-only exclusions do not change the order. Finance has a separate gate.
+CREATE TRIGGER order_command_gate_fx BEFORE INSERT ON quote_fx_decisions FOR EACH ROW
+  WHEN (NEW.kind NOT IN ('skip','finance')) EXECUTE FUNCTION protect_order_command_write();
 CREATE INDEX quote_fx_latest_decision ON quote_fx_decisions(sales_order_id,kind,seq DESC);
 CREATE TABLE quote_fx_receipts (
   actor_id bigint NOT NULL REFERENCES app_users(id), request_id uuid NOT NULL,
@@ -92,18 +96,19 @@ CREATE TABLE quote_fx_receipts (
 CREATE TABLE quote_fx_observations (
   seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, source_id text NOT NULL, contract_no text NOT NULL,
   kind text NOT NULL CHECK (kind IN ('catalog','mirror')),
-  previous_date text, observed_date text, evidence text NOT NULL,
+  previous_date text, observed_date text, evidence text NOT NULL, source_key text, conflicting_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX quote_fx_observed ON quote_fx_observations(source_id,contract_no,seq DESC);
 CREATE FUNCTION quote_fx_observe_date() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_TABLE_NAME='ainuoke_catalog_entries' THEN
-    INSERT INTO quote_fx_observations(source_id,contract_no,kind,previous_date,observed_date,evidence)
-      VALUES(NEW.source_id,NEW.sales_contract_no,'catalog',OLD.delivery_date,NEW.delivery_date,NEW.observed_run_id::text);
+    INSERT INTO quote_fx_observations(source_id,contract_no,kind,previous_date,observed_date,evidence,source_key)
+      VALUES(NEW.source_id,NEW.sales_contract_no,'catalog',OLD.delivery_date,NEW.delivery_date,NEW.observed_run_id::text,NEW.source_key);
   ELSE
-    INSERT INTO quote_fx_observations(source_id,contract_no,kind,previous_date,observed_date,evidence)
-      VALUES(NEW.source_id,NEW.sales_contract_no,'mirror',OLD.contract_delivery_date,NEW.contract_delivery_date,NEW.source_hash);
+    INSERT INTO quote_fx_observations(source_id,contract_no,kind,previous_date,observed_date,evidence,conflicting_at)
+      VALUES(NEW.source_id,NEW.sales_contract_no,'mirror',OLD.contract_delivery_date,NEW.contract_delivery_date,NEW.source_hash,
+        CASE WHEN OLD.fetched_at=NEW.fetched_at THEN NEW.fetched_at END);
   END IF;
   RETURN NULL;
 END; $$;
