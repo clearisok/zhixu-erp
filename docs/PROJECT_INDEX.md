@@ -1,3 +1,9 @@
+2026-12-26 · main **fb20208310f30bbaad8f5cc87bfbbb313a5b869c** · [#254 飞书 34 条逐项结果](tasks/active/issue254-next-ideas.md) · [当前状态](CURRENT_STATE.md) · [上次主线](tasks/completed/2026-12-26-before-254-review/main-CURRENT_STATE.md) · [阶段状态](tasks/completed/2026-12-26-before-254-review/ideas-CURRENT_STATE.md)
+
+2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [#254 Next 想法逐项核对](tasks/active/issue254-next-ideas.md) · [上次状态](tasks/completed/2026-12-26-before-254/CURRENT_STATE.md)
+
+2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [Next #249 v1 第一批](tasks/active/issue249-next-workspace.md) · [报价](features/QUOTE_CENTER.md) · [工作台及直采表](features/NEXT_DESK.md) · [接力](AI_HANDOFF.md)
+
 2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [Next #236 v5](tasks/active/issue236-next-material-recovery.md#v5-业务变化与故障隔离) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
 
 2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [Next #236 v5](tasks/active/issue236-next-material-recovery.md#v5-业务变化与故障隔离) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)

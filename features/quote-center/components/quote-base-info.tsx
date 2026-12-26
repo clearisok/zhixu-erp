@@ -36,12 +36,14 @@ type QuoteBaseInfoProps = {
   onChange: (revision: QuoteRevision) => void;
   styleImage: { url: string; name: string } | null;
   onStyleImagePreview: () => void;
+  stylePasting?: boolean;
   onStylePaste?: (items: DataTransferItemList) => boolean;
   readOnly?: boolean;
   readOnlyLabel?: string;
+  pendingEdit?: boolean;
 };
 
-export function QuoteBaseInfo({ revision, brandOptions, salespersonOptions, onBrandChange, onSalespersonChange, onCreateBrand, onCreateSalesperson, canCreateBrand = false, canCreateSalesperson = false, onChange, styleImage, onStyleImagePreview, onStylePaste, readOnly = false, readOnlyLabel = "历史只读" }: QuoteBaseInfoProps) {
+export function QuoteBaseInfo({ revision, brandOptions, salespersonOptions, onBrandChange, onSalespersonChange, onCreateBrand, onCreateSalesperson, canCreateBrand = false, canCreateSalesperson = false, onChange, styleImage, onStyleImagePreview, onStylePaste, stylePasting = false, pendingEdit = false, readOnly = false, readOnlyLabel = "历史只读" }: QuoteBaseInfoProps) {
   const canPaste = !readOnly && Boolean(onStylePaste);
   const base = revision.baseInfo;
   const setBase = (patch: Partial<typeof base>) => onChange({ ...revision, baseInfo: { ...base, ...patch } });
@@ -61,7 +63,7 @@ export function QuoteBaseInfo({ revision, brandOptions, salespersonOptions, onBr
   const fabricDateField = (<FormItem label="面料交期"><NullableDateField value={base.fabricLeadDate} onChange={(value) => setBase({ fabricLeadDate: value })} placeholder="默认为空" /></FormItem>);
   const deliveryField = (<FormItem label="成衣交期"><NullableDateField value={base.garmentLeadDate} onChange={(value) => setBase({ garmentLeadDate: value })} placeholder="默认为空" /></FormItem>);
   const noteField = (<FormItem label="备注" className="qc-note-field"><input className="qc-control" value={base.note} onChange={(event) => setBase({ note: event.target.value })} placeholder="请输入简短报价说明" /></FormItem>);
-  const picture=(<div className="qc-style-image-field"
+  const picture=(<div className="qc-style-image-field" aria-busy={stylePasting || undefined}
     onPaste={event => {
       if (canPaste && onStylePaste?.(event.clipboardData.items)) event.preventDefault();
     }}>
@@ -74,7 +76,7 @@ export function QuoteBaseInfo({ revision, brandOptions, salespersonOptions, onBr
         : styleImage ? <Image src={styleImage.url} alt={styleImage.name || "款式图"} width={440} height={550} unoptimized />
         : <div><b>◇</b><strong>暂无款式图</strong><small>{canPaste ? "点击后按 Ctrl / ⌘ + V 粘贴" : "上传第一张图片后自动设为款式图"}</small></div>}
     </button>
-    {canPaste && styleImage && <button type="button" className="qc-style-paste-target"
+    {stylePasting ? <output className="qc-style-paste-target">正在保存款式图…</output> : (canPaste || pendingEdit) && styleImage && <button type="button" disabled={!canPaste} className="qc-style-paste-target"
       onClick={event => event.currentTarget.focus()}>粘贴新款式图（Ctrl / ⌘ + V）</button>}
   </div>);
 

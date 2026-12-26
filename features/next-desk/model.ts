@@ -140,7 +140,7 @@ export const blocked = (o: Order) =>
   ["completed", "cancelled"].includes(o.lifecycleState);
 export const qurl = (q: Quote) =>
   "/quote-center/detail?id=" + encodeURIComponent(q.id);
-export const ourl = (o: Order) =>
+export const ourl = (o: Pick<Order, "id">) =>
   "/order-center/server-detail?id=" + encodeURIComponent(o.id);
 export const status = (q: Quote) =>
   ({

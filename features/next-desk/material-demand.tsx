@@ -134,7 +134,7 @@ function Peers({
           "采用依据",
           "当前需求",
           "确认后需求",
-          "确认后入库差额",
+          "确认后需求入库差",
         ]}
         rows={peers.map((p) => {
           const { row, selection, auto, n } = p;
@@ -340,7 +340,7 @@ function Confirm({
           ["系统建议", fmt(proposed(row, row.recommended))],
           ["采购", fmt(row.purchase)],
           ["入库数", fmt(row.received)],
-          ["入库差额", row.issue || previewGap(row, row.quantity)],
+          ["需求入库差", row.issue || previewGap(row, row.quantity)],
         ]}
       />
       {stale && (
@@ -454,7 +454,7 @@ function Confirm({
                     {fmt(n)} {row.unit}
                   </strong>
                 </span>
-                <span>确认后入库差额　{previewGap(row, n)}</span>
+                <span>确认后需求入库差　{previewGap(row, n)}</span>
                 {batch.length > 0 && (
                   <strong>共确认 {1 + batch.length} 行</strong>
                 )}

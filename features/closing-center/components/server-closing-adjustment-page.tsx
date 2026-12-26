@@ -12,6 +12,7 @@ import { useServerSession } from "@/features/server-auth";
 import type { ClosingYear } from "../server/closing-year-projection";
 import type { ClosingYearQuery } from "@/server/closing/annual-contract";
 import { closingNumber, closingUiError, productionLabel, useClosingOwner } from "./closing-ui-owner";
+import { ClosingPriceReview } from "./closing-price-review";
 import { ServerClosingMoveDialog } from "./server-closing-move-dialog";
 import { ServerClosingPeriodDialog } from "./server-closing-period-dialog";
 import { ServerClosingRecoveryDialog, type ClosingRecovery } from "./server-closing-recovery-dialog";
@@ -28,7 +29,8 @@ function SummaryValue({ value, symbol }: { value: Summary; symbol: string }) {
 }
 const price = (value: ClosingYear["items"][number]["processing"], symbol: string) => value.visibility === "restricted" ? "无金额权限" : value.state === "not_applicable" ? "不适用" : value.state === "blocked" ? "待确认" : symbol + closingNumber(value.price);
 function Periods({data,blocked,manage}:{data:ClosingYear;blocked:boolean;manage:(m:string)=>void}){
- const [selected,set]=useState("");
+ const [selected,set]=useState(""), [review,setReview]=useState(false);
+ const canCheck=data.totals.garmentSalesCny.visibility==="allowed" || data.totals.processingUsd.visibility==="allowed";
  const current=data.months.find(m=>m.month===selected)??data.months.find(m=>m.portions)??data.months.find(m=>m.period)??data.months[0];
  const peak=Math.max(1,...data.months.map(m=>m.portions));
  const label=(row:typeof current)=>row.period?.status==="locked"?"已锁定":row.period?.status==="confirmed"?"已确认":row.period?"开放中":"未建期间";
@@ -39,7 +41,11 @@ function Periods({data,blocked,manage}:{data:ClosingYear;blocked:boolean;manage:
  <div className="wb-month-detail"><div><strong>{current.month}</strong><Badge tone={current.period?.status==="locked"?"green":"indigo"}>{current.basis==="frozen_financial_snapshot"?"冻结快照":"参考值"}</Badge></div>
  <div>成衣销售 · CNY<strong><SummaryValue value={current.garmentSalesCny} symbol="¥"/></strong></div>
  <div>加工产值 · USD<strong><SummaryValue value={current.processingUsd} symbol="$"/></strong></div>
- <Button disabled={blocked} onClick={()=>manage(current.month)}>管理 {current.month}</Button></div>
+ <div className="wb-period-actions">
+ {canCheck && <Button variant="secondary" aria-label={"核对 "+current.month+" 价格"} onClick={()=>setReview(true)}>核对价格</Button>}
+ <Button disabled={blocked} onClick={()=>manage(current.month)}>管理 {current.month}</Button>
+ </div></div>
+ {review && canCheck && <ClosingPriceReview month={current.month} query={data.query} onClose={()=>setReview(false)}/>}
  </section>
 }
 function Workspace() {

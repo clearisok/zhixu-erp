@@ -26,6 +26,21 @@ export function boardAmounts(source: BusinessSource, fields: BusinessColumn[]) {
   });
   return { planAmounts };
 }
+/** Display-only sequence for the Next list. Do not change underlying numeric
+ * cells, export columns, order economics or the ordinary register. */
+export function nextListValues(source: BusinessSource, fields: BusinessColumn[]) {
+  const values = businessValues(source, fields);
+  if (source.versions.length < 2) return values;
+  for (const key of ["confirmedGarment", "confirmedLabor"] as const) {
+    const cell = values[key];
+    if (!cell || cell.display === "关联未核实") continue;
+    const slots = source.versions.map(version => version.confirmation?.confirmed
+      ? businessValues(source, [key], version)[key]?.display ?? "—" : "—");
+    cell.display = slots.every(slot => slot === "—") ? "—" : slots.join(" / ");
+  }
+  return values;
+}
+
 function unitCosts(source: BusinessSource) {
   if (source.baseInfo.quoteType === "processing") return null;
   return source.versions.map(v => {
@@ -94,7 +109,7 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
       ...(targets?{plans:sources.find(s=>s.id===row.id)!.versions.map(p=>({id:p.id,name:p.name,target:targets.find(t=>t.quote_id===row.id&&t.price_version_id===p.id)?.target??null}))}:{}),
       ...(query.columns?.includes("quantity") ? { schemeQuantities: sources.find(s=>s.id===row.id)?.versions.map(p=>p.quantity) } : {}),
       ...(imageSelected ? { styleImage: row.style_image ? { ...row.style_image, byteSize: Number(row.style_image.byteSize) } : null } : {}),
-      ...(query.columns ? { business: businessValues(sources.find(s => s.id === row.id)!, query.columns) } : {}),
+      ...(query.columns ? { business: (personal ? nextListValues : businessValues)(sources.find(s => s.id === row.id)!, query.columns) } : {}),
       ...(sources.find(s => s.id === row.id)?.versions.some(v => v.confirmation) ? { confirmationSources: sources.find(s => s.id === row.id)!.versions.map(v => ({ priceVersionId: v.id, linkage: v.confirmation!.linkage, termsVersion: v.confirmation!.termsVersion })) } : {}),
       summary: { status: row.status as string, revisionLabel: row.revision_label as string, quoteStyleNo: String(row.base_info.quoteStyleNo), styleName: String(row.base_info.styleName), brandName: String(row.base_info.brandName), salespersonName: String(row.base_info.salespersonName), quoteType: String(row.base_info.quoteType), quoteDate: row.base_info.quoteDate as string | null, priceVersionCount: row.price_versions as number } }));
     await client.query("COMMIT");

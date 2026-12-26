@@ -181,7 +181,7 @@ test("Full styles, original identities and normalized colors. Signed balance als
   assert.equal(short.style, "S-01");
   assert.equal(over.style, "S-01-1");
   assert.equal(zero.color, "800黑色");
-  assert.equal(columns.length, 22);
+  assert.equal(columns.length, 24);
   assert.deepEqual(
     values(short, opt, gps.day).slice(7, 12),
     [1300, 1300, 1300, 1249.1, -50.9],
@@ -308,7 +308,7 @@ test(
           );
           assert.deepEqual(
             await evaluate(
-              "Array.from(document.querySelectorAll('[data-field=入库差额]'),b=>[b.textContent.trim(),getComputedStyle(b).color]).sort()",
+              "Array.from(document.querySelectorAll('[data-field=需求入库差]'),b=>[b.textContent.trim(),getComputedStyle(b).color]).sort()",
             ),
             [
               ["-50.9", "rgb(199, 59, 49)"],
@@ -351,10 +351,10 @@ test(
             "!!document.querySelector('.mt-flat table')",
             "preserved view",
           );
-          await click("全部 21 列");
+          await click("全部 23 列");
           await until(
-            "document.querySelectorAll('.mt-wide th').length===21",
-            "21 columns",
+            "document.querySelectorAll('.mt-wide th').length===23",
+            "23 columns",
           );
           await screen("all-" + width);
           await click("出运建议");
