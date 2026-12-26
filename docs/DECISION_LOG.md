@@ -1,5 +1,11 @@
 # 决策日志
 
+### D263 · 开发控制台的证据与写入范围
+
+2026-12-27 · Active · [用户授权和方案 v1](https://github.com/clearisok/zhixu-erp/issues/263)。在原 [Project #1](https://github.com/users/clearisok/projects/1/views/7) 复用已有 Issue。一行可列多个 PR，每个 PR 可关联多个 Issue。原业务 Status 和自动化继续独立运作。同步限新列，不能批准、合并、关闭、触发部署或产生业务写入。
+
+[进度](../scripts/codex-console/model.mjs)只认明确事件，开发活跃有时限。验收按用户原始决定，合并、CI 和冲突按 [GitHub API](../scripts/codex-console/github.mjs)，预览按本机工作树和监听进程，发布按真实回执及 [Next 构建](../scripts/codex-console/local.mjs)。任何一项都不能替代其他项。身份不明、缺证或过期的事实不补猜。凭据、未确认的映射和本机路径留在本机。
+
 ### D258 · Next 直采版独立出运页的来源和旧链接
 
 2026-12-26 · Active · [v1-A 用户批准与验证](tasks/active/issue258-direct-transit.md)。补充 D209 的导航范围。[主导航](../features/next-desk/flow-model.ts)进入直采版独立出运页时仅保留明确合同。[独立出运页](../features/next-desk/desk.tsx)只展示艾诺科，原手工链接按原合同转至物流调度的手工台账。[跟单台](../features/next-desk/follow.tsx)手工入口直达该处，[物流调度](../features/next-desk/operations.tsx)取消返回独立手工页的回链。合同不可见时不扩大范围。保持原授权和历史记录，不跨来源匹配批次。物料追踪、生产排单及非直采版本沿用原规则。

@@ -1,3 +1,5 @@
+2026-12-27 · main **d5d7e099923ad8361559b24b1b0210d6910dfdd2** · [#263 开发控制台](features/CODEX_CONSOLE.md) · [表格](https://github.com/users/clearisok/projects/1/views/7) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2026-12-27 · main **9942623333d325ee13c46839c9cc4c9171ea351c** · [#259](https://github.com/clearisok/zhixu-erp/pull/259) · [#258 直采出运](tasks/active/issue258-direct-transit.md) · [合并与发布授权](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8097795315)
 
 2026-12-26 · main **2fc11be02cf05ac1d5dc6ba1734baba15274d270** · [#259](https://github.com/clearisok/zhixu-erp/pull/259) · [#258 直采出运和旧链接](tasks/active/issue258-direct-transit.md) · [#230 四档出运风险](tasks/active/issue230-c1-shipping-risk.md)
