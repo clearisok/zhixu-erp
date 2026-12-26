@@ -1,3 +1,9 @@
+2026-12-26 · main **2fc11be02cf05ac1d5dc6ba1734baba15274d270** · [#261 与 #262、#260 兼容核对](CURRENT_STATE.md) · [成本](features/COST_TOOL.md) · [出运](tasks/active/issue230-c1-shipping-risk.md) · [汇率](features/QUOTE_FX_LEDGER.md) · [接力](AI_HANDOFF.md)
+
+2026-12-26 · main **edf4ed87c091f975806ab9f6e82da49eebbc62d1** · [#230 C1 v1.1 四档出运](tasks/active/issue230-c1-shipping-risk.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8090332554) · [载入 C1 v1](https://github.com/clearisok/zhixu-erp/pull/251)
+
+2026-12-26 · main **0369a311a7228b809b0d79e70a8960d59ba3c7f8** · [#204 报价、整单计价交期及多次汇率调整](tasks/active/issue204-fx-ledger.md) · [同版本多价、接口与恢复](features/QUOTE_FX_LEDGER.md)
+
 2026-12-26 · main **0369a311a7228b809b0d79e70a8960d59ba3c7f8** · [#261 合并与线上成本核算兼容核对](CURRENT_STATE.md) · [Next](features/NEXT_DESK.md) · [成本](features/COST_TOOL.md) · [接力](AI_HANDOFF.md)
 
 2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [Weaveops 已确认的 W18–W28 与本机演示](tasks/active/issue254-weaveops-ok.md) · [Next](features/NEXT_DESK.md) · [报价](features/QUOTE_CENTER.md) · [此前主线](tasks/completed/2026-12-26-before-254-weaveops-ok/CURRENT_STATE.md)

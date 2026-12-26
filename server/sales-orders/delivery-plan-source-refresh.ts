@@ -1,3 +1,4 @@
+import {ledgerEnabled} from '../quotes/fx-ledger/common.js';
 import {lockEffectiveAttribution} from './effective-attribution.js';
 import {requireOrderCommandActor} from './identity-service.js';
 import type { Pool, PoolClient } from 'pg';
@@ -70,6 +71,7 @@ export async function refreshAinuokeSalesOrderSourceInTransaction(
     if(link.rowCount!==1)throw new HttpError(409,'source_binding_conflict','Source refresh requires the existing binding');
     const insideOrderNo=input.source.insideOrderNo.normalize('NFKC').trim()||null;
     if(link.rows[0].inside_order_no!==insideOrderNo)await client.query('UPDATE sales_order_source_links SET inside_order_no=$2 WHERE id=$1',[link.rows[0].id,insideOrderNo]);
+    if (ledgerEnabled()) await client.query("SET LOCAL weaveops.fx_capture='on'");
     await upsertCurrentAinuokeContractMirror(client, salesOrderId, input.source);
     const colorsChanged=await replaceCurrentAinuokeColorSlice(client, salesOrderId, input.colors);
     const afterPlans = await readDeliveryPlanSet(client, salesOrderId);

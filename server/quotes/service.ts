@@ -1,3 +1,4 @@
+import {recordSavedDefaults} from "./fx-ledger/policy.js";
 import {recordConfirmation} from "./price-records.js";
 import { lifecycle } from "./lifecycle.js";
 import { isDeepStrictEqual } from "node:util";
@@ -324,7 +325,10 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
         : aggregateStatusAfterRevisionEdit(before.quote.aggregateStatus, current.confirmationSummary);
       if (input.aggregateStatus !== allowedStatus) throw new HttpError(409, "confirmation_command_required", "Aggregate status is derived on Server");
       if (isDeepStrictEqual(before.quote, input)) return projectQuoteResponse(actor, before);
-      return projectQuoteResponse(actor, await repository.save(input, expectedVersion, audit(actor, context)));
+      return projectQuoteResponse(actor, await repository.save(input, expectedVersion, async (client,mutation)=>{
+        await recordSavedDefaults(client,actor,mutation);
+        await audit(actor,context)(client,mutation);
+      }));
     },
   };
 }

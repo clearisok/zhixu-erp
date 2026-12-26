@@ -1,4 +1,5 @@
 "use client";
+import { MonthSaleReview } from "./month-sale-review";
 import { nextDeskEnabled } from "@/features/quote-center/authority/quote-authority";
 import { useEffect, useRef, useState } from "react";
 import { Button, FormItem, Modal } from "@/components/foundation";
@@ -70,6 +71,7 @@ export function ServerClosingPeriodDialog({ month, onClose, onChanged }: { month
       <FormItem label="原因 / 备注"><textarea aria-label="月份操作原因" rows={3} maxLength={2000} value={reason} onChange={e => edit(() => setReason(e.target.value))} /></FormItem></fieldset>
     {state?.preview && <section className="sc-preview"><h3>{labels[selected]} · 待确认</h3><p>{month.month} → {state.preview.nextStatus === "locked" ? "已锁定" : state.preview.nextStatus === "confirmed" ? "已确认" : "开放中"}</p>
       {"monthSync" in state.preview && state.preview.monthSync && <p>新增 {state.preview.monthSync.counts.created} 项，更新 {state.preview.monthSync.counts.updated} 项，作废 {state.preview.monthSync.counts.voided} 项，不变 {state.preview.monthSync.counts.unchanged} 项。两个金额渠道的数量不相加。</p>}
+      {nextDeskEnabled() && <MonthSaleReview preview={state.preview} />}
       <p>本次不修改报价、生产完成量或成衣出货。</p></section>}
   </Modal>;
 }

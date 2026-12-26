@@ -1,0 +1,84 @@
+.mt-c1-links {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.mt-c1-links .mt-c1-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 6px 0;
+}
+.mt-c1-links .mt-c1-line.wg-line,
+.mt-c1-links .mt-c1-actions {
+  justify-content: flex-start;
+}
+.mt-c1-links .mt-c1-actions { column-gap: 20px; }
+.mt-c1-links .mt-dispatch {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 4px 12px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.mt-c1-links .mt-c1-item,
+.mt-c1-links .mt-c1-lot {
+  border-top: 1px solid var(--line);
+  padding-block: 6px;
+}
+.mt-c1-links .mt-c1-lot {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.3fr 1fr .7fr 1fr;
+  gap: 4px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.mt-c1-links .mt-c1-lot > :nth-last-child(-n + 2) {
+  text-align: right;
+}
+.mt-c1-links .mt-c1-lot > button {
+  justify-self: start;
+  text-align: left;
+}
+.mt-c1-links button.wn-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  margin: 0;
+  gap: 4px;
+}
+.mt-c1-links .wn-link svg { flex-shrink: 0; }
+.mt-c1-links .mt-c1-detail {
+  padding-block: 4px;
+  font-size: 13px;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.wg-shipment-modal .wn.mt-c1-shipment { padding: 0; }
+.wg-shipment-modal .mt-c1-shipment:empty,
+.mt-events:has(.mt-c1-detail) > :not(.mt-c1-links),
+.wg-detail:has(> .mt-c1-links > .mt-c1-detail) > :not(.mt-c1-links),
+.wg-shipment-modal .qc-modal-body:has(.mt-c1-detail) > :is(.wg-facts, .wg-scroll) {
+  display: none;
+}
+@container logistics (max-width: 620px) {
+  .mt-c1-links .mt-c1-lot {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    gap: 2px 6px;
+  }
+  .mt-c1-links .mt-c1-lot > :last-child {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    color: var(--muted);
+  }
+}
+@media (pointer: coarse) {
+  .mt-c1-links button.wn-link { min-height: 44px; }
+}

@@ -1,3 +1,6 @@
+import type {FxOutputItem} from "../../features/quote-center/model/fx-ledger.js";
+import {parseOutput,resolveOutput,outputBook,applyOutput} from "./fx-ledger/outputs.js";
+import {revisionAccess,ledgerEnabled} from "./fx-ledger/common.js";
 import { comparisonMaterials, type Comparison } from "../../features/quote-center/model/quote-comparison.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -16,22 +19,33 @@ import { lockQuoteTermsContext } from "../confirmed-commercial-terms/repository.
 import { appendOperationLog } from "../operation-logs/repository.js";
 
 export const SUMMARY_MAX_QUOTES = 25, SUMMARY_MAX_ROWS = 500, SUMMARY_MAX_BYTES = 20 * 1024 * 1024;
-export type InternalSummarySelection = { items: Array<{ quoteId: string; expectedVersion: number }>; columns: BusinessColumn[]; rowMode: "quote" | "price-version"; estimateColumns: EstimateColumn[] };
+export type InternalSummarySelection = { items: FxOutputItem[]; columns: BusinessColumn[]; rowMode: "quote" | "price-version"; estimateColumns: EstimateColumn[] };
 export function parseInternalSummary(body: Record<string, unknown>): InternalSummarySelection {
   const invalid = () => new HttpError(400, "invalid_internal_summary", "Invalid summary selection");
   if (Object.keys(body).some(k => !["items", "columns", "rowMode", "estimateColumns"].includes(k))
     || !["quote", "price-version"].includes(String(body.rowMode)) || !Array.isArray(body.items) || !body.items.length || body.items.length > SUMMARY_MAX_QUOTES
-    || body.items.some(item => !item || typeof item !== "object" || Array.isArray(item) || Object.keys(item).some(k => !["quoteId", "expectedVersion"].includes(k)) || typeof item.quoteId !== "string" || !item.quoteId || item.quoteId.length > 200 || !Number.isSafeInteger(item.expectedVersion) || item.expectedVersion < 1)
+    || body.items.some(item => !item || typeof item !== "object" || Array.isArray(item) || Object.keys(item).some(k => !["quoteId", "expectedVersion","output"].includes(k)) || typeof item.quoteId !== "string" || !item.quoteId || item.quoteId.length > 200 || !Number.isSafeInteger(item.expectedVersion) || item.expectedVersion < 1)
     || new Set(body.items.map(item => item.quoteId)).size !== body.items.length) throw invalid();
+  for(const item of body.items)parseOutput(item.output);
   const columns = parseBusinessColumns(body.columns);
   const selected = body.estimateColumns ?? [];
   if (!Array.isArray(selected) || selected.length > 3 || selected.some(k => !estimateColumns.includes(k)) || new Set(selected).size !== selected.length) throw invalid();
   return { items: body.items, columns, rowMode: body.rowMode as InternalSummarySelection["rowMode"], estimateColumns: selected };
 }
 const estimateLabels = { estimateTotal: "估算总成本", estimateRevision: "估算成本来源报价版本", estimateDifference: "销售价与估算成本差额" };
-export async function readRoots(client: PoolClient, ids: string[]) {
-  return (await client.query(`SELECT q.id,q.quote_code AS "quoteCode",q.version,q.default_revision_id AS "revisionId",q.metadata->>'aggregateStatus' AS status,r.metadata->>'revisionLabel' AS "revisionLabel",r.metadata->'baseInfo' AS "baseInfo"
-    FROM quote_center_quotes q JOIN quote_center_revisions r ON r.quote_id=q.id AND r.id=q.default_revision_id WHERE q.id=ANY($1::text[]) AND q.metadata->>'deletedAt' IS NULL`, [ids])).rows as Array<Omit<BusinessSource, "versions">>;
+export async function readRoots(client: PoolClient, ids: string[], outputs:FxOutputItem[]=[]) {
+  const selected=Object.fromEntries(outputs.filter(i=>i.output).map(i=>[i.quoteId,i.output!.revisionId]));
+  return (await client.query(`SELECT q.id,q.quote_code AS "quoteCode",q.version,r.id AS "revisionId",q.default_revision_id AS "defaultId",q.metadata->>'aggregateStatus' AS status,r.metadata->>'revisionLabel' AS "revisionLabel",r.metadata->'baseInfo' AS "baseInfo"
+    FROM quote_center_quotes q JOIN quote_center_revisions r ON r.quote_id=q.id AND r.id=coalesce(($2::jsonb)->>q.id,q.default_revision_id) WHERE q.id=ANY($1::text[]) AND q.metadata->>'deletedAt' IS NULL`, [ids,selected])).rows as Array<Omit<BusinessSource, "versions">&{defaultId:string}>;
+}
+async function projectOutputs(c:PoolClient,a:TrustedIdentity,items:FxOutputItem[],sources:BusinessSource[],defaults:Map<string,string>,checkOnly=false){
+ const book=await outputBook(c,items.map(i=>i.quoteId));
+ for(const item of items){
+   const s=sources.find(x=>x.id===item.quoteId);
+   if(!s)throw new HttpError(409,"quote_changed","选定版本已变更");
+   const rows=resolveOutput(book,a,item,defaults.get(s.id)!,s.revisionId,s.versions.map(v=>v.id),true);
+   if(!checkOnly)applyOutput(s,rows);
+ }
 }
 export async function readEstimates(client: PoolClient, sources: BusinessSource[], keys: EstimateColumn[]) {
   const output = new Map<string, BusinessValues>();
@@ -72,17 +86,22 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
     const needsDifference = selection.estimateColumns.includes("estimateDifference");
     const needed: BusinessColumn[] = [...selection.columns];
     if (needsDifference && !needed.some(k => calculatedColumns.includes(k))) needed.push("garmentPrice");
+    const priced=ledgerEnabled()&&(needsDifference||needed.some(k=>k==="garmentPrice"||k==="confirmedGarment"));
+    if(selection.items.some(i=>i.output))requirePermission(actor.permissions,"commercial.sale.view");
+    const defaults=new Map<string,string>();
     const reader = await pool.connect();
     let loaded: Awaited<ReturnType<typeof readBusinessSources>>, estimates: Map<string, BusinessValues>;
     try {
       await reader.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-      const roots = await readRoots(reader, selection.items.map(i => i.quoteId));
+      const roots = await readRoots(reader, selection.items.map(i => i.quoteId),selection.items);
+      for(const root of roots){defaults.set(root.id,root.defaultId);revisionAccess(actor,root.revisionId!==root.defaultId);}
       for (const item of selection.items) {
         const root = roots.find(r => r.id === item.quoteId);
         if (!root) throw new HttpError(404, "quote_not_found", `Selected Quote not found: ${item.quoteId}`);
         if (root.version !== item.expectedVersion) throw new HttpError(409, "quote_version_conflict", `Saved Quote changed: ${item.quoteId}`);
       }
-      loaded = await readBusinessSources(reader, selection.items.map(i => roots.find(r => r.id === i.quoteId)!), needed);
+      loaded = await readBusinessSources(reader, selection.items.map(i => roots.find(r => r.id === i.quoteId)!), needed,roots.some(r=>r.defaultId!==r.revisionId));
+      if(priced||selection.items.some(i=>i.output))await projectOutputs(reader,actor,selection.items,loaded.sources,defaults);
       if ([...loaded.bindings.values()].some(b => b.partial)) throw new HttpError(409, "incomplete_quote_provenance", "Selected current source cannot be resolved exactly");
       const count = selection.rowMode === "quote" ? loaded.sources.length : loaded.sources.reduce((n, s) => n + s.versions.length, 0);
       if (count > SUMMARY_MAX_ROWS) throw new HttpError(413, "internal_summary_row_limit", "Summary exceeds 500 rows; selection was not truncated");
@@ -139,6 +158,7 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
         const locked = await writer.query("SELECT version FROM quote_center_quotes WHERE id=$1 FOR UPDATE", [source.id]);
         if (locked.rows[0]?.version !== source.version) throw new HttpError(409, "quote_version_conflict", `Source changed while generating: ${source.id}`);
       }
+      if(priced||selection.items.some(i=>i.output))await projectOutputs(writer,actor,selection.items,loaded.sources,defaults,true);
       if (loaded.bindings.size) {
         const current = await readCurrentBindings(writer, loaded.sources, contexts.map(c => ({ quote_id: c.quoteId, revision_id: c.revisionId, id: c.priceVersionId })));
         if (!isDeepStrictEqual(current, loaded.bindings)) throw new HttpError(409, "commercial_terms_version_conflict", "Current confirmation changed during generation");
@@ -163,8 +183,11 @@ export async function compareQuotes(pool:Pool,actor:TrustedIdentity,body:Record<
   const c=await pool.connect();
   try{
     await c.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-    const roots=await readRoots(c,items.map(i=>i.id));
-    const {sources}=await readBusinessSources(c,roots,columns);
+    const picks=items.map(i=>({quoteId:i.id,expectedVersion:i.version,output:parseOutput(i.output)}));
+    const roots=await readRoots(c,items.map(i=>i.id),picks);
+    for(const root of roots)revisionAccess(actor,root.revisionId!==root.defaultId);
+    const {sources}=await readBusinessSources(c,roots,columns,roots.some(r=>r.defaultId!==r.revisionId));
+    if(ledgerEnabled())await projectOutputs(c,actor,picks,sources,new Map(roots.map(r=>[r.id,r.defaultId])));
     const estimates=await readEstimates(c,sources.filter(s=>s.baseInfo.quoteType!=="processing"),["estimateTotal","estimateRevision"]);
     const result=items.flatMap(item=>{
       const s=sources.find(r=>r.id===item.id&&r.version===item.version);

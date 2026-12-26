@@ -1,3 +1,4 @@
+import { brandPolicy,rememberDefault } from './fx-ledger/policy.js';
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { parameterConfigurationIsComplete } from "../../features/quote-center/model/parameter-configuration.js";
@@ -15,7 +16,7 @@ import { lockEffectiveAttribution } from "../sales-orders/effective-attribution.
 import { readCreationOrderContext, saveCreationOrderContext, type CreationOrderContext, type CreationOrderSelection } from "./creation-order-context.js";
 
 type Parameters = ServerQuote["revisions"][number]["priceVersions"][number]["pricingParameters"];
-type Review = { versions: { brand: number | null; salesperson: number | null; preset: number | null; settings: number | null }; parameters: Parameters; names: { brand: string; salesperson: string }; defaults?: {laborDescription:string;otherCost:mastersDefaultOtherCost} };
+type Review = { policySeq?:string; versions: { brand: number | null; salesperson: number | null; preset: number | null; settings: number | null }; parameters: Parameters; names: { brand: string; salesperson: string }; defaults?: {laborDescription:string;otherCost:mastersDefaultOtherCost} };
 type mastersDefaultOtherCost = {name:string;amount:string|null}|null;
 export type CreationPreview = { previewId: string; expiresAt: string; parametersVisibility: "visible" | "redacted"; pricingParameters?: Parameters; configuration: NonNullable<Parameters["configuration"]>; missingFields: string[] };
 export type CreationOptions = { brands: Array<{ id: string; name: string }>; salespeople: Array<{ id: string; name: string; brandId: string }>; presets: Array<{ id: string; name: string; country: string }>; truncated: boolean };
@@ -71,8 +72,10 @@ async function review(client: PoolClient, actor: TrustedIdentity, input: Creatio
     source("laborCurrency", "preset"); source("markupRate", preset.markupRate === null ? "unset" : "preset"); source("freight", "preset");
     source("usdCnyRate", parameters.usdCnyRate === null ? "unset" : "accepted_default");
   }
-  if(brand?.fxEventActive){
-    parameters.usdCnyRate=brand.defaults.defaultUsdCnyRate;
+  const policy=await brandPolicy(client,brand);
+  if(policy?.active){
+    parameters.usdCnyRate=policy.rate;
+    if(policy.seq&&input.parameterOverrides.usdCnyRate!==undefined&&input.parameterOverrides.usdCnyRate!==policy.rate&&!input.fields.note.trim())failure(400,"brand_rate_override_reason_required");
     source("usdCnyRate","accepted_default");
   }
   for (const [field, value] of Object.entries(input.parameterOverrides)) {
@@ -86,7 +89,7 @@ async function review(client: PoolClient, actor: TrustedIdentity, input: Creatio
   if(defaultCreation){sources.push({field:"quoteType",source:settings?.defaultQuoteType?"accepted_default":"technical_default"});source("manufacturingCountry",input.selection.country?"accepted_default":"unset");}
   // D-102 second acceptance: retain legacy settings, but never silently apply
   // supplements removed from the formal Server global settings UI.
-  return { versions: { brand: brand?.version ?? null, salesperson: person?.version ?? null, preset: preset?.version ?? null, settings: settings?.version ?? null }, parameters, names: { brand: brand?.name ?? "", salesperson: person?.name ?? "" },...(defaultCreation?{defaults:{laborDescription:"",otherCost:null}}:{}) };
+  return { ...(policy?.active&&policy.seq?{policySeq:policy.seq}:{}),versions: { brand: brand?.version ?? null, salesperson: person?.version ?? null, preset: preset?.version ?? null, settings: settings?.version ?? null }, parameters, names: { brand: brand?.name ?? "", salesperson: person?.name ?? "" },...(defaultCreation?{defaults:{laborDescription:"",otherCost:null}}:{}) };
 }
 export function createQuoteCreationService(pool: Pool, identityMode: IdentityMode = "session") {
   return {
@@ -171,6 +174,7 @@ export function createQuoteCreationService(pool: Pool, identityMode: IdentityMod
           if (orderContext) current.parameters.configuration!.sources.find(item => item.field === "quoteType")!.source = "explicit";
           if(!isDeepStrictEqual(current,preview.reviewed.reviewed)) failure(409,"stale_parameters");
           const record=await createTrustedQuoteService(pool).createPreparedDraftInTransaction(client,trusted,input,current.parameters,current.names,{...context,workflowAction:orderContext?"quote.create.order_context":"quote.create.defaults"},current.defaults);
+          await rememberDefault(client,record.quote,trusted.internalUserId,current.policySeq,input.parameterOverrides.usdCnyRate!==undefined?input.fields.note:null);
           if (orderContext) await saveCreationOrderContext(client, record.quote.id, trusted.internalUserId, clientRequestId, orderContext);
           const result={quoteId:record.quote.id,revisionId:record.quote.defaultRevisionId,priceVersionId:record.quote.revisions[0].priceVersions[0].id,version:record.version};
           await client.query("UPDATE quote_creation_receipts SET state='committed',result=$3 WHERE actor_id=$1 AND client_request_id=$2",[actor.internalUserId,clientRequestId,result]);
@@ -245,6 +249,7 @@ export function createQuoteCreationService(pool: Pool, identityMode: IdentityMod
           try { current = await review(client, trusted, input, true); } catch (error) { if (error instanceof HttpError && error.status === 400) failure(409, "stale_parameters"); throw error; }
           if (!isDeepStrictEqual(current, preview.reviewed)) failure(409, "stale_parameters");
           const record = await createTrustedQuoteService(pool).createPreparedDraftInTransaction(client, trusted, input, current.parameters, current.names, context);
+          await rememberDefault(client,record.quote,trusted.internalUserId,current.policySeq,input.parameterOverrides.usdCnyRate!==undefined?input.fields.note:null);
           const result = { quoteId: record.quote.id, revisionId: record.quote.defaultRevisionId, priceVersionId: record.quote.revisions[0].priceVersions[0].id, version: record.version };
           await client.query("UPDATE quote_creation_receipts SET state='committed',result=$3 WHERE actor_id=$1 AND client_request_id=$2", [actor.internalUserId, clientRequestId, result]);
           return { replayed: false, receipt: { state: "committed" as const, result, retryable: false as const } };
