@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { activeFor, branchName, changes, columns, compactPR, deploymentText, fold, label, projectRow, references, related, repo, viewName } from '../codex-console/model.mjs';
 import { pages, payload, runtimeBatch, verifyProject } from '../codex-console/github.mjs';
 import { previewURL, runtime, treeID } from '../codex-console/local.mjs';
@@ -15,6 +19,90 @@ const streams = (...log) => [...fold(log).get(11).values()];
 const start = event('start',{title:'开发控制台'});
 const dev = event('develop',{work:'核对预览'});
 const proof = 'https://github.com/' + repo + '/issues/11#issuecomment-123';
+
+// Run the real lock, event reader and atomic saves with no access to the user's
+// event directory, GitHub or the Next site.
+async function isolatedSync(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'console-sync-'));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  for (const name of ['sync.mjs','model.mjs']) {
+    copyFileSync(new URL('../codex-console/' + name, import.meta.url), join(dir,name));
+  }
+  writeFileSync(join(dir,'github.mjs'), `
+    export const home = ${JSON.stringify(dir)};
+    export const api = { reads:0 };
+    export function readProject() {
+      api.reads++;
+      api.onRead?.();
+      return {issues:new Map()};
+    }
+    export const pullRequests = () => [];
+    export function update() { throw new Error('unexpected write'); }
+    export { update as updateRuntime, update as proofFor };
+  `);
+  writeFileSync(join(dir,'local.mjs'), `
+    export const worktrees = () => [], currentTree = () => ({branch:'feat/one'});
+    export const previews = trees => trees, runningVersion = () => null;
+    export const gitDir = () => '', previewURL = url => url;
+  `);
+  mkdirSync(join(dir,'events'));
+  const save = (name,value) => writeFileSync(join(dir,name),JSON.stringify(value));
+  save('binding.json',{schema:{project:'P',fields:{}}});
+  const {api} = await import(pathToFileURL(join(dir,'github.mjs')));
+  const {sync,record} = await import(pathToFileURL(join(dir,'sync.mjs')));
+  return {sync,record,api,save,remove:name => rmSync(join(dir,name)),
+    status:() => JSON.parse(readFileSync(join(dir,'status.json'),'utf8'))};
+}
+
+test('missing events block repeated sync attempts until restored', async t => {
+  const f = await isolatedSync(t);
+  f.save('events/1.json',start);
+  f.save('events/2.json',dev);
+  assert.equal((await f.sync(true)).events,2);
+  f.remove('events/2.json');
+  for (const apply of [true,true,false]) {
+    await assert.rejects(f.sync(apply), /console:missing-events/);
+  }
+  assert.equal(f.api.reads,1);
+  assert.equal(f.status().events,2);
+  assert.equal(f.status().error,'console:missing-events');
+  await assert.rejects(f.record({action:'complete',issue:'11'}), /console:missing-events/);
+  f.save('events/2.json',dev);
+  assert.equal((await f.sync(true)).events,2);
+  assert.equal(f.status().error,undefined);
+  assert.equal(f.api.reads,2);
+});
+
+test('an error on the catch-up pass retains the first successful count and backoff', async t => {
+  const f = await isolatedSync(t);
+  f.save('events/1.json',start);
+  f.api.onRead = () => {
+    if (f.api.reads === 1) f.save('events/2.json',dev);
+    else throw new Error('console:rate-limit');
+  };
+  await assert.rejects(f.sync(true), /console:rate-limit/);
+  const saved = f.status();
+  assert.equal(saved.events,1);
+  assert.ok(saved.retryAfter > Date.now());
+  assert.equal((await f.sync(true)).backoff,true);
+  assert.deepEqual(f.status(),saved);
+  assert.equal(f.api.reads,2);
+});
+
+test('a bad count cannot be overwritten by error handling or a dry run', async t => {
+  const f = await isolatedSync(t);
+  const invalid = {events:-1};
+  f.save('status.json',invalid);
+  for (const apply of [true,false]) {
+    await assert.rejects(f.sync(apply), /console:invalid-event-count/);
+    assert.deepEqual(f.status(),invalid);
+  }
+  assert.equal(f.api.reads,0);
+  f.save('status.json',{events:0});
+  f.save('events/1.json',start);
+  assert.equal((await f.sync(false)).events,1);
+  assert.deepEqual(f.status(),{events:0});
+});
 
 test('only explicit links, with Chinese separators, multiple refs and protected examples', () => {
   assert.deepEqual(references('Refs #11，Refs #13 · 关联需求 #15, #14；Refs clearisok/zhixu-erp#11'),[11,13,15,14]);

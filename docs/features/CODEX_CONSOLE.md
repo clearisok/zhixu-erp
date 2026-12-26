@@ -59,6 +59,12 @@ node --test scripts/__tests__/codex-console.test.mjs
 
 `sync` 默认只读 GitHub，显式追加 `--apply` 才写回。更新安装版时先核实无在途同步，使用 Node 24，在审核过的仓库根目录执行 `node scripts/codex-console/install.mjs stop`，再执行 `node scripts/codex-console/install.mjs install`。需要回退时只停止该服务并暂停事件上报，保留远端字段和原卡片。依赖本地 `bin/gh`、用户本人授权的项目权限及系统 Git 和 lsof。不得用明文凭据、替换 Git 配置或自动提权解决故障。
 
+### 同步提示事件缺失
+
+同步会在 `status.json` 的 `events` 字段保留上次成功同步的事件数。第一轮成功而追加同步失败时，保留第一轮的计数。后续报错、重试等待和只读核对都不会降低它。旧版错误记录可能没有计数，无法从该记录推断丢失了多少事件。
+
+遇到 `console:missing-events` 时，同步和追加事件都会停止。保留状态文件和现有事件，从本机可靠副本补回缺失的原记录，先用只读同步核对，再确认后台回读。不要删除状态、改小计数或用新事件凑数。计数只能发现总数减少，无法证明同等数量的文件内容一致。遇到 `console:invalid-event-count` 时先核对原状态文件。
+
 ## 首次核对
 
 2026-12-27 上海时间，原 Project 有 51 个 Issue 项、6 个视图、GraphQL 的 19 个字段与 7 个工作流。浏览器另显示 Type 列、未启用的模板及关闭的 Issue 状态同步。仅启用 `is:issue is:open label:product` 自动加入和新 Issue 设 Idea。03 当前筛选为 `status:Ready,"In Progress"`。新增 #263 经原规则进入。原视图、字段选项、自动化和旧业务字段值前后比对一致。

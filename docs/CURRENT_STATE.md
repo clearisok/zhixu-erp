@@ -6,4 +6,4 @@
 
 独立任务 [#259](https://github.com/clearisok/zhixu-erp/pull/259) 已合并。其 [Next 发布回执](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8098480724) 和本次只读构建检查对应 d5d7e099。业务验收见 [#258](https://github.com/clearisok/zhixu-erp/issues/258)。此前的 [#245 发布记录](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8096603067) 保留原版本。
 
-#263 只交付开发管理能力，未执行应用部署、业务采集或数据库变更。待核对使用效果和 PR。详见[变更前状态](tasks/completed/2026-12-27-before-263/CURRENT_STATE.md)、[变更前接力](tasks/completed/2026-12-27-before-263/AI_HANDOFF.md)。
+#263 仅涉及开发管理。[PR #264](https://github.com/clearisok/zhixu-erp/pull/264) 保留上次成功的事件数，事件减少时阻止重试写入和追加事件，须先补回原记录。[修复与合并授权](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099265673)不涉及 Next 发布、业务采集或数据库变更。控制台使用效果待用户验收。详见[变更前状态](tasks/completed/2026-12-27-before-263/CURRENT_STATE.md)、[变更前接力](tasks/completed/2026-12-27-before-263/AI_HANDOFF.md)。

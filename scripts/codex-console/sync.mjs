@@ -15,9 +15,19 @@ function save(name, data) {
   renameSync(temporary, file(name));
 }
 
-function events() {
-  return readdirSync(file(eventsDir)).filter(n => n.endsWith('.json')).sort()
-    .map(n => read(join(eventsDir, n)));
+function status() {
+  const saved = existsSync(file('status.json')) ? read('status.json') : {};
+  // Earlier error records did not include a count. Never replace a corrupt
+  // count with zero when handling the error.
+  const count = saved.events === undefined ? 0 : saved.events;
+  check(Number.isSafeInteger(count) && count >= 0, 'invalid-event-count');
+  return {count, retryAfter:saved.retryAfter};
+}
+
+function events(minimum) {
+  const names = readdirSync(file(eventsDir)).filter(n => n.endsWith('.json'));
+  check(names.length >= minimum, 'missing-events');
+  return names.sort().map(n => read(join(eventsDir, n)));
 }
 
 export async function bind() {
@@ -74,7 +84,8 @@ export async function record(opts) {
     await previews([tree], [{branch:tree.branch,preview:event.url}]);
     check(tree.previews.includes(event.url), 'preview-not-verified');
   }
-  const all = events();
+  // An unrelated new event must not fill a gap in the prior log.
+  const all = events(status().count);
   const known = fold(all).get(event.issue)?.get(event.key);
   if (event.action === 'heartbeat') check(known?.stage === 'develop', 'heartbeat-without-development');
   if (event.action === 'start' && known?.stage && known.title === event.title) return { duplicate:true, issue:event.issue };
@@ -99,12 +110,11 @@ export function plan({project, prs, streams, history, trees, running, now}) {
   return { rows, missing, unmatched };
 }
 
-async function cycle(apply) {
+async function cycle(apply, minimum) {
   const { common, schema, hasHistory } = read('binding.json');
   check(schema?.project && schema.fields, 'missing-binding');
   check(!hasHistory || existsSync(file('history.json')), 'missing-history');
-  const log = events();
-  if (existsSync(file('status.json'))) check(log.length >= (read('status.json').events ?? 0), 'missing-events');
+  const log = events(minimum);
   const streams = fold(log);
   const history = existsSync(file('history.json')) ? read('history.json') : {};
   const [project, prs, running] = await Promise.all([readProject(schema), pullRequests(), runningVersion()]);
@@ -178,18 +188,23 @@ export function errorCode(err) {
 export async function sync(apply) {
   const release = acquire();
   if (!release) return { busy:true };
+  let minimum;
   try {
-    if (apply && existsSync(file('status.json'))) {
-      const { retryAfter } = read('status.json');
-      if (retryAfter > Date.now()) return { backoff:true, retryAfter };
+    const {count, retryAfter} = status();
+    if (apply && retryAfter > Date.now()) return { backoff:true, retryAfter };
+    minimum = count;
+    let summary = await cycle(apply,minimum);
+    if (apply) {
+      // The first pass may already have updated GitHub even if catch-up fails.
+      minimum = summary.events;
+      if (events(minimum).length > minimum) summary = await cycle(true,minimum);
+      minimum = summary.events;
+      save('status.json',summary);
     }
-    let summary = await cycle(apply);
-    if (apply && events().length > summary.events) summary = await cycle(true);
-    if (apply) save('status.json',summary);
     return summary;
   } catch (err) {
     const error = errorCode(err);
-    if (apply) save('status.json',{ at:time(Date.now()), error,
+    if (apply && minimum !== undefined) save('status.json',{ at:time(Date.now()), error, events:minimum,
       retryAfter:Date.now() + (error === 'console:rate-limit' ? 15*60000 : error === 'console:access' ? 5*60000 : 0) });
     throw err;
   } finally { release(); }
