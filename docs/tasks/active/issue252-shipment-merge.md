@@ -27,3 +27,11 @@
 ```sh
 node --import tsx --test --test-concurrency=1 server/integration/{next-follow-up.integration.test.mjs,direct-freight-ui.integration.test.mjs,migration-activation.integration.test.ts,ainuoke-storage-v2.integration.test.ts,direct-freight.test.mjs,next-direct.integration.test.ts,next-tracking.integration.test.mjs,follow-up.test.mjs,follow-page.test.mjs,personal-order-groups.integration.test.mjs,material-field-groups.integration.test.mjs,next-field-groups.integration.test.mjs,next-personal-groups.integration.test.mjs,next-group-scope.integration.test.mjs,next-factory-style-ui.integration.test.mjs,gps-ui.integration.test.mjs,next-ledger-loading-ui.integration.test.mjs,next-source-boundaries-ui.integration.test.mjs,fresh-start.integration.test.ts}
 ```
+
+## 同步 #248 并复验
+
+2026-12-26 12:38 上海时间记录。Codex 转录本次对话的用户决定，见 [#252](https://github.com/clearisok/zhixu-erp/issues/252#issuecomment-8084696547) 和 [#253](https://github.com/clearisok/zhixu-erp/issues/253#issuecomment-8084696858)。
+
+> 允许同步最新 main，保留双方记录，解决冲突并复测后提交 PR 评审。
+
+feat/252-shipment-merge 同步前工作区干净，HEAD 和远端同为 88b8b34d4ea4dae97c5ee4079b9922f72f55a277。合入已核实的 main fb20208310f30bbaad8f5cc87bfbbb313a5b869c。冲突限于当前状态、接力、索引、决策日志和发布基线。双方状态和接力按 Git 原文[归档](../completed/2026-12-26-before-252-sync/)，保留 D236-C、D252 及全部原始证据。V2 影响记录的六个路径与批准范围不变。

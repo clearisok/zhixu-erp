@@ -5,6 +5,12 @@
 2026-12-26 · Active · [v1 用户批准与验证](tasks/active/issue252-shipment-merge.md)。只对经用户明确核对的人工归并补充 D224-B、D238。仍须有唯一已核实的真实发票。按[完整分配身份](../server/cargo/shipment-scope.ts)验证当前归属及双方明细，使用[独立追加记录](../database/migrations/0076_shipment_merges.sql)保留操作者和依据。原到厂记录不可更改。仅[重放](../server/cargo/shipment-merges.ts)顺序、成员、日期和原票一致的明确新增范围才能继承已记到厂。目标票预计日沿用目标口径，最晚出库日取合并范围。预计补录不作为实收。上游补号一致时只计一次，冲突保留历史并待复核。不改变其他自动归批、独立手工台账或已确认数量规则。
 
 
+### D236-C · Next 业务变化与故障隔离
+
+2026-12-26 · Active · [批准 v5](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8082864448)。仅限 Next 直采和 Next 私有目录入口，部分替代 D236-B 的目录异常分类及 D198 的缺席处理。完整可信目录中暂缺的合同保留历史，等待原身份重现。[目录核对](../server/local-edition/direct-sync.ts)持久保留双向绑定摘要，[应用消费](../server/ainuoke-source/catalog-lifecycle.ts)只确认重现，不能用缺席认定来源删除。原有非 Next 确认流程不变。
+
+[来源校验](../server/ainuoke-source/next-directory.ts)允许在身份唯一时重新读取变化中的业务数据与可证明的分页错误。持续变化只推迟发布。合同号规范化不能合并两份合同。单份坏明细保留原成功值，货运失败保留整组。[调度和健康](../server/local-edition/next-schedule.ts)按通道记录成功，整批物料无成功须告警。保留手动暂停、真实冲突、来源权限、会话、证书及完整性保护。
+
 ### D236-B · Next 目录复用和分阶段重试
 
 2026-12-26 · Active · [批准 v4](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059382160)。仅对 Next 直采进程，替代 D236 中逐单重读目录和整轮调度方式。[双读校验](../server/ainuoke-source/next-directory.ts)只接受同会话、同来源、同账号、未过期的完整凭据。可独立证实的一次分页首尾重叠只能拒发并重读。[串行调度](../server/local-edition/next-schedule.ts)保留共同的目录前提、各自的发布时间和故障等待。单合同失败保留上次可信记录，货运九表同批提交。身份或范围冲突、来源安全、证书及人工暂停仍阻断。沿用原有权限、字段、明细双读、历史和成功时间。

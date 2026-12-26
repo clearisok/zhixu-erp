@@ -4,7 +4,7 @@ import sys
 import uuid
 from time import monotonic
 from .capture_session import CaptureSession
-from .selected_source_once import collect_selected
+from .selected_source_once import collect_selected, next_source_id
 
 
 class NextWindow:
@@ -17,32 +17,45 @@ class NextWindow:
 
     def reset(self):
         self.lookup = {}
+        self.numbers = {}
         self.expires = 0
         self.owner = None
 
     def remember(self, before, after, owner, now):
+        from .contracts import directory_identity_values
         from .pagination import row_multiset
         from .server_source import identity
+        self.reset()
         def values(pages):
-            return [r['values'] for p in pages for r in p['rows']]
+            return [directory_identity_values(r['values']) for p in pages for r in p['rows']]
         rows = values(after)
         if not rows or row_multiset(values(before)) != row_multiset(rows):
             return
         ids = set()
-        lookup = {}
+        lookup, numbers = {}, {}
         for r in rows:
-            sid, bill = str(r.get('id') or '').strip(), identity(r.get('BillNo'))
+            sid = next_source_id(r.get('id'))
+            number = r.get('BillNo')
+            raw = number if isinstance(number, str) else next_source_id(number)
+            bill = identity(raw)
             if not sid or not bill or sid in ids or bill in lookup:
                 return
             ids.add(sid)
+            numbers[bill] = raw
             lookup[bill] = {'id': sid, 'inside': str(r.get('InsideOrderNo') or '').strip()}
+        self.numbers = numbers
         self.lookup, self.owner, self.expires = lookup, owner, now + 600
 
     def require(self, checked, owner, now):
-        if (owner is not self.owner or not owner.valid() or owner.stopped or now >= self.expires
+        from .capture_failure import CaptureFault
+        if (owner is not self.owner or owner.stopped
                 or checked.get('materialReport') != '6087051' or len(checked['contracts']) != 1
                 or checked['contracts'][0] not in self.lookup):
-            raise ValueError('invalid_next_window')
+            raise CaptureFault('selected_source_scope_mismatch', 'SOURCE', 'DIRECTORY.WINDOW', retryable=False)
+        if not owner.valid():
+            raise CaptureFault('auth_expired', 'SOURCE', 'DIRECTORY.SESSION', retryable=False)
+        if now >= self.expires:
+            raise CaptureFault('next_directory_expired', 'BATCH', 'DIRECTORY.WINDOW')
 
 
 def main():
@@ -75,12 +88,14 @@ def main():
                 owner.bind(data)
                 from .next_ledger import allowed, read_ledger
                 if ledger is not None:
+                    numbers = window.numbers if window else None
                     if isinstance(ledger, dict) and ledger.get("report") == "6087051":
                         active = {}
-                        result = read_ledger(ledger, directory, data, owner, started, trace=trace)
+                        result = read_ledger(ledger, directory, data, owner, started, trace=trace, numbers=numbers,
+                                             lookup=window.lookup if window else None)
                         active = allowed(result)
                     else:
-                        result = read_ledger(ledger, active, data, owner, started, trace=trace)
+                        result = read_ledger(ledger, active, data, owner, started, trace=trace, numbers=numbers)
                 else:
                     result = read_pair(logistics, data, owner, started, trace=trace)
                     if logistics == 'materials':
@@ -155,13 +170,24 @@ def main():
                                        recapture_pages=targets, recapture_progress=recapture_saved if targets else None)
             if policy == "integrity-v2" and data.get("mode") == "catalog-discovery":
                 active = {}
-                directory = {str(row["values"].get("BillNo") or "").strip(): set()
-                             for page in capture["reads"][0]["pages"] for row in page["rows"]
-                             } if capture["result"] == "complete" and capture["reads"] and (not window or window.lookup) else {}
+                directory = {}
+                if capture["result"] == "complete" and capture["reads"]:
+                    if window:
+                        directory = {key: set() for key in window.numbers}
+                    else:
+                        directory = {str(row["values"].get("BillNo") or "").strip(): set()
+                                     for page in capture["reads"][0]["pages"] for row in page["rows"]}
             result = {'schemaVersion':'ainuoke-session-diagnostics.v1','capture':capture,'requests':events}
             if demand:
+                from .capture_failure import CaptureFault, failure
                 from .next_demands import next_demands
-                result['nextDemands'] = next_demands(data, capture, owner, started)
+                try:
+                    result['nextDemands'] = next_demands(data, capture, owner, started,
+                                                         numbers=window.numbers if window else None)
+                except CaptureFault as exc:
+                    owner.stop()
+                    capture.update(result="failed", failure=failure(exc))
+                    result['nextDemands'] = []
             sys.stdout.write(json.dumps(result, ensure_ascii=False) + '\n')
             sys.stdout.flush()
             if owner.stopped:

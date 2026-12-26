@@ -22,7 +22,7 @@ const detail = {
   mode: "catalog-contracts" as const,
   contracts: ["SYN-SALES-1"],
 };
-const start = (total: number) =>
+const start = (total: number, variant = "") =>
   createSessionCollector(((exe: string, _args: string[], opts: SpawnOptions) =>
     spawn(
       exe,
@@ -36,12 +36,19 @@ from ainuoke_bridge.session_worker import main
 def change(report,page,data):
     if report==6086103:
         mutate_rows(data, lambda rows:[r.update(DeliveryDate="2027-01-04",userName="SYN" if int(r["id"])<=24 else "OTHER") for r in rows])
+        def alter(rows):
+            variant = ${JSON.stringify(variant)}
+            if variant == "renumber": rows[-1]['BillNo'] = "SYN-CHANGED"
+            if variant == "reassign": rows[-1]['id'] = "4850"
+            if variant == "tenant":
+                for r in rows: r["TenantID"]="TWO"
+        mutate_rows(data,alter)
     if report==6087051:
         def amend(rows):
             for r in rows:
                 sid=r["ExpContractNo"].split("-")[-1]
                 r.update(id=sid,ExpContractID=sid,ExpContractDetailID=sid)
-                if sid=="3":
+                if sid=="3" or ${variant === "empty" ? "True" : "False"}:
                     rows.clear()
         mutate_rows(data,amend)
         if not __import__("json").loads(data["dataList"])["rows"]:data["dataCount"]=0
@@ -162,6 +169,7 @@ import { accountFingerprint } from "../ainuoke-source/collector.js";
 import { materialFeed } from "../local-edition/material-feed.js";
 import {
   initialSchedule,
+  nextHealthy,
   runNextTick,
   wakeAt,
   evidence,
@@ -232,6 +240,10 @@ test("one bad detail leaves peers live; freight-only retry reloads no details an
     23,
   );
   assert(state.results.get("3")?.problem);
+  assert.equal(plan.material.observation?.attempted, 24);
+  assert.equal(plan.material.observation?.succeeded, 23);
+  assert.ok(plan.material.observation?.lastSuccessAt);
+  assert.equal(nextHealthy(plan, Date.now()), false);
   assert.equal(plan.freight.failures, 1);
   assert.equal(wakeAt(plan), plan.freight.due);
   await assert.rejects(feed.freight.load(), { code: "ENOENT" });
@@ -255,6 +267,9 @@ test("one bad detail leaves peers live; freight-only retry reloads no details an
   assert.equal(details, 24);
   assert.equal(queries, 4);
   assert.equal(next.freight.failures, 0);
+  assert.deepEqual(next.material, plan.material);
+  assert.equal(nextHealthy(next, Date.now()), true);
+  assert.equal(nextHealthy(next, Date.now() + 3600000), false);
   assert.equal(
     (await restarted.freight.load())?.value.requestId,
     (await restarted.directory.load())?.value.requestId,
@@ -284,6 +299,8 @@ test("one bad detail leaves peers live; freight-only retry reloads no details an
   fail = true;
   await tick();
   assert.equal(restarted.roundActive(), true);
+  assert.equal(next.freight.observation?.lastSuccessAt, first.value.at);
+  assert.equal(next.freight.observation?.succeeded, 0);
   assert.equal((await restarted.freight.load())?.key, first.key);
   next.freight.due = scheduled;
   fail = false;
@@ -366,4 +383,131 @@ test("persistent timeout backoff, safety stops and diagnostic limits", async (t)
     evidence("directory", Error("secret"), 1).code,
     "worker_stopped",
   );
+});
+test("temporary absence survives restarts, cannot rebind, and requires a valid directory pointer", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "next-missing-"));
+  t.after(() => rm(root, { recursive: true }));
+  const restart = () => materialFeed(root, "test", scope);
+  const tick = async (total: number, variant = "", details = false) => {
+    const feed = restart();
+    const plan = (await feed.loadSchedule()) ?? initialSchedule();
+    plan.directory.due = 0;
+    plan.material.due = details ? 0 : Date.now() + 3600000;
+    plan.freight.due = Date.now() + 3600000;
+    const owner = start(total, variant);
+    try {
+      return await runNextTick(
+        plan,
+        await feed.previous(),
+        feed,
+        scope,
+        cfg,
+        owner,
+        async () => {},
+      );
+    } finally {
+      owner.close();
+    }
+  };
+  const prior = await tick(24, "", true);
+  const old = prior?.results.get("24")?.lastGood;
+  assert(old);
+  for (let i = 0; i < 2; i++) {
+    const state = await tick(23, "", true);
+    assert.equal(state?.review, 1);
+    assert.equal(state?.active.length, 23);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(state?.results.get("24")?.lastGood)),
+      JSON.parse(JSON.stringify(old)),
+    );
+    assert.equal(
+      (await restart().loadSchedule())?.directory.observation?.review,
+      1,
+    );
+  }
+  const pending = await restart().directory.load();
+  assert.equal(pending?.value.pending?.length, 1);
+  assert(!JSON.stringify(pending?.value.pending).includes("SYN-SALES"));
+  for (const collision of ["reassign", "renumber", "tenant"]) {
+    await assert.rejects(
+      tick(24, collision),
+      /catalog_identity_changed|source_scope_mismatch/,
+    );
+    assert.equal((await restart().directory.load())?.key, pending?.key);
+  }
+  const returned = await tick(24, "", true);
+  assert.equal(returned?.active.length, 24);
+  assert.equal(returned?.review, 0);
+  assert.equal(returned?.results.get("24")?.lastGood?.at, old.at);
+  assert.deepEqual((await restart().directory.load())?.value.pending, []);
+  await rm(join(root, "next-directory.json"));
+  await assert.rejects(tick(23), /next_directory_missing/);
+});
+
+test("an entire due batch without valid detail cannot renew success or pass health", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "next-health-"));
+  t.after(() => rm(root, { recursive: true }));
+  const feed = materialFeed(root, "test", scope),
+    plan = initialSchedule();
+  plan.freight.due = Date.now() + 3600000;
+  const good = start(14),
+    empty = start(14, "empty");
+  t.after(() => {
+    good.close();
+    empty.close();
+  });
+  const previous = await runNextTick(
+    plan,
+    undefined,
+    feed,
+    scope,
+    cfg,
+    good,
+    async () => {},
+  );
+  assert(previous);
+  const at = plan.material.observation?.lastSuccessAt;
+  assert(at);
+  const stale = new Date(Date.now() - 3700000).toISOString();
+  previous.checkedAt = stale;
+  for (const row of previous.results.values()) {
+    row.attemptedAt = stale;
+    if (row.lastGood) row.lastGood.at = stale;
+  }
+  plan.material.observation!.lastSuccessAt = stale;
+  plan.material.due = 0;
+  plan.freight.observation = {
+    lastSuccessAt: at,
+    lastAttemptAt: at,
+    attempted: 1,
+    succeeded: 1,
+    review: 0,
+  };
+  const failed = await runNextTick(
+    plan,
+    previous,
+    feed,
+    scope,
+    cfg,
+    empty,
+    async () => {},
+  );
+  assert.equal(failed?.checkedAt, stale);
+  const saved = (await feed.loadSchedule())!;
+  assert.equal(saved.material.observation?.attempted, 14);
+  assert.equal(saved.material.observation?.succeeded, 0);
+  assert.equal(saved.material.observation?.lastSuccessAt, stale);
+  assert.equal(failed?.results.get("1")?.lastGood?.at, stale);
+  assert.equal(nextHealthy(saved, Date.now()), false);
+  assert.equal((await feed.index()).paused, false);
+  saved.material.due = 0;
+  await runNextTick(saved, failed, feed, scope, cfg, good, async () => {});
+  assert.equal(nextHealthy(saved, Date.now()), false);
+  // Move only the synthetic attempts to a past slot. A new success must heal the probe.
+  const retry = (await feed.previous())!;
+  for (const row of retry.results.values()) row.attemptedAt = stale;
+  saved.material.due = 0;
+  await runNextTick(saved, retry, feed, scope, cfg, good, async () => {});
+  assert.equal(saved.material.observation?.succeeded, 13);
+  assert.equal(nextHealthy(saved, Date.now()), true);
 });
