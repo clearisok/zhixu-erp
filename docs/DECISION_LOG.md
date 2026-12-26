@@ -4,6 +4,28 @@
 
 2026-12-26 · Active · [v1-A 用户批准与验证](tasks/active/issue258-direct-transit.md)。补充 D209 的导航范围。[主导航](../features/next-desk/flow-model.ts)进入直采版独立出运页时仅保留明确合同。[独立出运页](../features/next-desk/desk.tsx)只展示艾诺科，原手工链接按原合同转至物流调度的手工台账。[跟单台](../features/next-desk/follow.tsx)手工入口直达该处，[物流调度](../features/next-desk/operations.tsx)取消返回独立手工页的回链。合同不可见时不扩大范围。保持原授权和历史记录，不跨来源匹配批次。物料追踪、生产排单及非直采版本沿用原规则。
 
+### D230-C1.1 · 未出运需求的四档时效
+
+2026-12-26 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8090332554)。补充 D230-C1。沿用[出运建议](../server/cargo/tracking-values.ts)计算上海业务日到备料截止间能赶上的第一种方式。只对有正式排单、需求和可靠未发数量的物料显示。海运为常规运输，陆运为需加急，快陆为紧急出运，快递为开工风险。快递仍晚保持开工风险，明示超过截止的天数。[风险分组](../server/cargo/start-page.ts)保留部分发运中较重的在途风险，常规海运在显示全部中查看。
+
+运输时效试算不构成可出库库存、到厂事实或预计覆盖。有预约、待核、逾期未登、按预计日补录或未关联出库时，不把不确定数量当作未发需求。维持 D224-A 的空运实发时效，不新增第五档。归并后[范围版本](../server/cargo/follow-page.ts)同时绑定分配、批次和预计日，旧详情先失效。
+
+### D230-C1 · Next 开工与物料跟进
+
+2026-12-26 · Active · [实施授权](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083331127) · [方案 v1](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083163136)。延续 D230-A、D226-V5、D232-P、D238。仅正式订单、物料进度和排单三项读取权同时有效时开放。按最早适用正式开工日及颜色核对，同日多段保留段明细，物料需求只计一次。各批按可靠日期累计，登记量与预计量分开，同日多票不归责于某一票。预约、过期未登、按预计补录和不可靠分配不作覆盖证据。
+
+[按开工与反查](../server/cargo/start-page.ts) 以有权合同和核实的出运分配标识关联 V5 需求，整票登记仍独立执行。[只读详情](../features/next-desk/start-links.tsx) 验证版本及正式排单段，不使用存档或试排。原采购责任判断、团队备注和权限不变。
+
+### D204-V5 · 同一报价修订保留独立价格
+
+2026-12-26 · Active · [用户授权及方案](tasks/active/issue204-fx-ledger.md)。仅限 Next。[价格日历](../server/quotes/fx-ledger/calendar.ts)替代旧汇率事件每次新建默认修订的方式，保留 D206 同源隔离和 D-145 正式来源权限。一个产品修订下的同一价格方案可有多条已确认价格，适用档以已核实整单成衣交期和生效序号确定。客户确认、逐色实际成交、财务月份采用分别留据。品牌政策只作用于随后显式取值的报价。历史不能证明时不得推价。
+
+[订单成交](../server/quotes/fx-ledger/orders.ts)按目标确认价加实际议价计算。未选、保价、锁价和目录核实分别记录。改期不自动改成交。新增或更正以[同事务批次](../server/quotes/fx-ledger/events.ts)追加，任何冻结月均保护整单。见 [数据结构](../database/migrations/0077_quote_fx_ledger.sql)、[操作与恢复](features/QUOTE_FX_LEDGER.md)及[财务核验](../server/closing/sale-review.ts)。
+
+### D254-A · 筛选合计与入库数量核对
+
+2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-weaveops-ok.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。
+
 ### D252 · Next 暂未报关原组的人工归并
 
 2026-12-26 · Active · [v1 用户批准与验证](tasks/active/issue252-shipment-merge.md)。只对经用户明确核对的人工归并补充 D224-B、D238。仍须有唯一已核实的真实发票。按[完整分配身份](../server/cargo/shipment-scope.ts)验证当前归属及双方明细，使用[独立追加记录](../database/migrations/0076_shipment_merges.sql)保留操作者和依据。原到厂记录不可更改。仅[重放](../server/cargo/shipment-merges.ts)顺序、成员、日期和原票一致的明确新增范围才能继承已记到厂。目标票预计日沿用目标口径，最晚出库日取合并范围。预计补录不作为实收。上游补号一致时只计一次，冲突保留历史并待复核。不改变其他自动归批、独立手工台账或已确认数量规则。

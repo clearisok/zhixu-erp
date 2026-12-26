@@ -431,6 +431,25 @@ test(
         await evaluate(confirm + ".click()");
         await has("已归入 NEW-CX");
         await has("含人工归并");
+        // The merge receipt on main sits above the table. It must reserve
+        // space inside the viewport even when the user narrows the window.
+        await command("Emulation.setDeviceMetricsOverride", {
+          width: 1366,
+          height: 768,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await until(`(() => {
+          const ledger = document.querySelector(".wg-ledger");
+          const notice = ledger?.querySelector(":scope > [role=status]");
+          const grid = ledger?.querySelector(":scope > .wg-scroll");
+          if (!notice || !grid || !notice.textContent.includes("已归入 NEW-CX")) return false;
+          const box = grid.getBoundingClientRect();
+          return notice.getBoundingClientRect().bottom <= box.top + 1 &&
+            box.height >= 170 && box.bottom <= innerHeight + 1 &&
+            grid.querySelector("tbody")?.innerText.includes("含人工归并");
+        })()`, "visible merge receipt and shipment table");
+        await screen("w28-merge-receipt");
         await visit("/transit");
         await has("372 / 372 行");
         await screen("merge-result");

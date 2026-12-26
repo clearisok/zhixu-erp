@@ -1,3 +1,4 @@
+import {ledgerEnabled} from "./fx-ledger/common.js";
 import {readEstimates} from "./internal-summary.js";
 import type { Pool } from "pg";
 import { projectForBrowser } from "../../features/quote-center/model/exact-decimal-view.js";
@@ -83,7 +84,16 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
     const targets=actor?.permissions.includes("commercial.sale.view")&&query.columns?(await client.query(`SELECT DISTINCT ON (t.quote_id,t.price_version_id) t.quote_id,t.price_version_id,t.target::text
       FROM quote_price_records t JOIN quote_center_quotes q ON q.id=t.quote_id AND q.default_revision_id=t.revision_id
       WHERE t.kind='target' AND t.quote_id=ANY($1::text[]) ORDER BY t.quote_id,t.price_version_id,t.id DESC`,[sources.map(s=>s.id)])).rows:null;
+    const priceCounts = new Map<string, number>();
+    if(ledgerEnabled()&&actor?.permissions.includes("commercial.sale.view")&&rows.rowCount){
+      const counts=await client.query(`SELECT p.quote_id,count(*)::int AS n FROM quote_fx_prices p
+        JOIN quote_center_quotes q ON q.id=p.quote_id WHERE p.quote_id=ANY($1::text[]) AND p.event_id IS NOT NULL
+        AND ($2 OR p.revision_id=q.default_revision_id) GROUP BY p.quote_id`,
+        [rows.rows.map(r=>r.id),actor.permissions.includes("quote.revision.view")]);
+      for(const r of counts.rows)priceCounts.set(r.quote_id,r.n);
+    }
     const quotes = rows.rows.map((row) => ({ id: row.id as string, quoteCode: row.quote_code as string, defaultRevisionId: row.default_revision_id as string, version: row.version as number,
+      ...(priceCounts.has(row.id)?{fxCount:priceCounts.get(row.id)}:{}),
       ...(personal ? { filingRevision: row.filing_revision as number } : {}),
       ...(personal && query.board && actor?.permissions.includes("quote.cost.view")
         ? {

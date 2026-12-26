@@ -31,7 +31,11 @@ export type Purchase = AmountLine & {
   due: string;
 };
 export type Issue = AmountLine & { e: number | null; rid: string; sid: string };
+// Keep the paired GPS allocation through request-local copies without
+// adding internal keys to material events or legacy serialized responses.
+export const allocationId = Symbol("shipment-allocation");
 export type Shipment = AmountLine & {
+  [allocationId]?: string;
   e: number | null;
   day: string;
   mode: string;
@@ -86,7 +90,7 @@ export const columns = [
   "实际需求",
   "采购",
   "入库数",
-  "入库差额",
+  "需求入库差",
   "最大入库数",
   "多余仓",
   "出库含多余仓",
@@ -97,6 +101,8 @@ export const columns = [
   "已到厂数量",
   "预计到柬日期",
   "供应商",
+  "采购入库差",
+  "实物入库（含多余仓）",
 ] as const;
 export const round = (n: number) => Number(n.toFixed(8)) || 0;
 export function sum<T extends { n: number }>(
@@ -135,6 +141,64 @@ export function total(rows: { n: number; e: number | null }[], extra: boolean) {
 export function balance(received: number | null, actual: number | null) {
   return received === null || actual === null ? null : round(received - actual);
 }
+// A receipt identifies a PO by number. The source projection has already
+// de-duplicated detail IDs. Sum a PO's lines before applying each receipt once.
+export type PurchaseTotal = {
+  no: string;
+  ordered: number;
+  received: number;
+  physical: number | null;
+};
+type Allocation = { reason: string; orders: PurchaseTotal[] };
+const hold = (reason: string): Allocation => ({ reason, orders: [] });
+export function allocateReceipts(r: Material): Allocation {
+  if (!r.ps.length) return hold("未见采购单");
+  const orders = new Map<string, PurchaseTotal>();
+  for (const p of r.ps) {
+    if (!p.id || !p.no || !Number.isFinite(p.n) || p.n <= 0)
+      return hold("采购单号或数量待核");
+    if (!p.unit || p.unit !== r.unit) return hold("采购单位待核");
+    const entry = orders.get(p.no) ?? { no: p.no, ordered: 0, received: 0, physical: 0 };
+    entry.ordered = round(entry.ordered + p.n);
+    orders.set(p.no, entry);
+  }
+  for (const i of r.i) {
+    const entry = orders.get(i.buy);
+    if (!i.id || !i.no || !entry) return hold("入库归属待核");
+    if (!i.unit || i.unit !== r.unit) return hold("入库单位待核");
+    entry.received = round(entry.received + i.n);
+    const amount = quantity(i, true);
+    entry.physical = entry.physical === null || amount === null
+      ? null
+      : round(entry.physical + amount);
+  }
+  const entries = [...orders.values()];
+  if (entries.some((p) => !Number.isFinite(p.received) || p.received < 0))
+    return hold("净入库数量待核");
+  return { reason: "", orders: entries };
+}
+
+export function purchaseReceipts(r: Material) {
+  const allocation = r.incomplete || r.unitMixed
+    ? hold("单据或单位待核")
+    : allocateReceipts(r);
+  let short = 0;
+  let over = 0;
+  for (const p of allocation.orders) {
+    const diff = round(p.received - p.ordered);
+    if (diff < 0) short = round(short - diff);
+    else over = round(over + diff);
+  }
+  return {
+    ...allocation,
+    short,
+    over,
+    // Mixed POs have no single sortable value. Never net a late delivery
+    // against a surplus on another purchase.
+    difference: allocation.reason || (short && over) ? null : round(over - short),
+  };
+}
+
 // Only used when every batch has an arrival date through today. The V4
 // ledger includes historical ETA entries, which are not recorded arrivals.
 function arrivalLabel(r: Material) {
@@ -154,7 +218,12 @@ function arrivalLabel(r: Material) {
     return "待核";
   return r.b.some((b) => b.src === "eta") ? "含预计日补录" : "已发批次均到厂";
 }
-export function values(r: Material, { trim, extra }: Options, today: string) {
+export function values(
+  r: Material,
+  { trim, extra }: Options,
+  today: string,
+  purchases = purchaseReceipts(r),
+) {
   const own = base(r),
     body = main(r);
   const req = r.incomplete ? null : sum(own.length ? own : r.d);
@@ -241,6 +310,10 @@ export function values(r: Material, { trim, extra }: Options, today: string) {
         ),
     eta,
     r.supplier,
+    purchases.difference,
+    r.incomplete || !r.unit || r.i.some((i) => i.unit !== r.unit)
+      ? null
+      : total(r.i, true),
   ] as const;
 }
 export const moveModes = [
@@ -265,7 +338,7 @@ export function route(start: string, day: string, name: string) {
   const n = mode?.[1] ?? 4;
   return {
     due,
-    mode: mode?.[0] ?? "",
+    mode: mode?.[0] ?? ("" as const),
     limit: offset(due, -n),
     eta: offset(day, n),
   };

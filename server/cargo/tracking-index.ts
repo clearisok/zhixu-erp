@@ -1,7 +1,7 @@
 import type { Dataset, Freight } from "../local-edition/direct-sync.js";
 import type { GpsItem, GpsTrack } from "./gps-source.js";
 import { isVoidedReceipt } from "./demand-exceptions.js";
-import { round, sum, type Material } from "./tracking-values.js";
+import { allocationId, round, sum, type Material } from "./tracking-values.js";
 
 type Raw = Record<string, unknown>;
 type Origin = { track: GpsTrack; item: GpsItem; entries: Raw[] };
@@ -458,6 +458,7 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
       if (status && status !== "生效") r.review.push("出运单状态为" + status);
       if (!status) r.review.push("出运单状态待核");
       r.b.push({
+        [allocationId]: b.id,
         id,
         no: b.dispatch,
         out: b.issue,

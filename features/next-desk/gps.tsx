@@ -486,6 +486,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
       {merged && <p role="status">已归入 {merged}</p>}
       {error && <p role="alert">{error}</p>}
       <GpsTable
+        key={overview.direct && ctx?.ledger ? start : undefined}
         label={overview.direct?"艾诺科出运":"Cargo-GPS 出运"}
         columns={[
           overview.direct ? "发票号 / 快递批次" : "报关发票号",
@@ -684,7 +685,9 @@ export function GpsPanel({
     order = index.get(orderId);
   const View = views[kind];
   return (
-    <div className="wg-panel">
+    <div className={kind === "transit" && ctx.ledger && ctx.edition.direct
+      ? "wg-panel wg-ledger"
+      : "wg-panel"}>
       {!data ? (
         <GpsPending {...ctx} />
       ) : orderId && !order ? (

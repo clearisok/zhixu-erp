@@ -1,5 +1,5 @@
 {
-  "baselineSha": "4a250688645052f2eef119acda226c53dcc667db",
+  "baselineSha": "2fc11be02cf05ac1d5dc6ba1734baba15274d270",
   "level": "V3",
   "paths": [
     "components/foundation/app-shell.tsx",
