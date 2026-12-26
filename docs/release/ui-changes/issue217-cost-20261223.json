@@ -1,5 +1,5 @@
 {
-  "baselineSha": "03c8d6c7837263493ac75c5a12eb166724d8cc61",
+  "baselineSha": "090dcc294763939730a026ea44bfb4a47fb133ec",
   "level": "V2",
   "pages": [
     "material",
@@ -19,10 +19,11 @@
     "features/cost-tool/main.tsx",
     "features/next-desk/desk.tsx",
     "features/next-desk/use-ledger-access.ts",
+    "features/permissions/components/server-role-page.tsx",
     "features/permissions/model/permissions.ts",
     "features/quote-center/authority/quote-authority.ts"
   ],
-  "visibleDifference": "Next 登录用户在出运批次与关账中心之间进入成本核算。整款权限控制桌面、触屏导航与详情。复用 V1 的双口径、单耗、美元工价、手填汇率、运费、客供单列、历史和导出，独立工具和预览保留。",
+  "visibleDifference": "仅 Next 系统管理员可在出运批次与关账中心之间进入成本核算。角色编辑与复制禁授此权限。按账号后台采集与进度查询，双口径及原独立工具保留。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue217-cost-v1-20261223.md"
@@ -34,6 +35,7 @@
     "tests/cost-local.test.mjs",
     "server/integration/cost-tool-ui.integration.test.mjs",
     "server/integration/costing.integration.test.mjs",
-    "server/integration/costing-ui.integration.test.mjs"
+    "server/integration/costing-ui.integration.test.mjs",
+    "server/integration/cost-permission.integration.test.mjs"
   ]
 }

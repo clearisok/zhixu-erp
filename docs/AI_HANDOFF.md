@@ -2,4 +2,4 @@
 
 2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [管理员专用授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8082856455) · [#245](https://github.com/clearisok/zhixu-erp/pull/245) · [#217](tasks/active/issue217-cost-v1-20261223.md)
 
-从 [本机验收](https://github.com/clearisok/zhixu-erp/blob/85e7defbba0ef051e835d9c25ef5e4734014fa89/docs/AI_HANDOFF.md) 合入 [主线](https://github.com/clearisok/zhixu-erp/blob/090dcc294763939730a026ea44bfb4a47fb133ec/docs/AI_HANDOFF.md)。原站、现有角色、物料和个人账号服务需保留。先在隔离环境验证成本授权、来源、升级与回退，再发布至 Next，业务验收另计。
+从 [本机验收](https://github.com/clearisok/zhixu-erp/blob/85e7defbba0ef051e835d9c25ef5e4734014fa89/docs/AI_HANDOFF.md) 合入 [主线](https://github.com/clearisok/zhixu-erp/blob/090dcc294763939730a026ea44bfb4a47fb133ec/docs/AI_HANDOFF.md)。原站、现有角色、物料和个人账号服务需保留。[Next 管理员专用候选](features/COST_TOOL.md) 含按账号后台读取及受限授权。发布、验证与恢复点以 [#217](https://github.com/clearisok/zhixu-erp/issues/217) 最新记录为准。用户业务验收、合并另计。

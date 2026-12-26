@@ -31,20 +31,24 @@ test(
       ],
     };
     let reads = 0;
+    const release = Promise.withResolvers();
     const server = createServer(
       createApp({
         pool: {},
         allowedOrigins,
         identityAuthority: { mode: "session", resolve: async () => actor },
         staticDirectory: resolve("dist/client"),
-        costing: createCosting(home, async (style) => {
-          assert.equal(style, "D");
+        costing: createCosting(home, async (style, notify) => {
+          assert.equal(style, "D-A");
           reads++;
+          notify({ done: 1, total: 4 });
+          await release.promise;
           return dualFixture();
-        }),
+        }, true),
       }),
     );
     t.after(async () => {
+      release.resolve();
       server.closeAllConnections();
       await new Promise((done) => server.close(done));
       await rm(home, { recursive: true, force: true });
@@ -93,9 +97,17 @@ test(
           ),
           "成本核算",
         );
-        await input("#cost-query", "D");
+        await input("#cost-query", "D-A");
         await input(".cost-fx input", "7");
         await click(".cost-tools .solid");
+        await has("正在核对合同 1 / 4");
+        await visit("/costing");
+        await has("正在核对合同 1 / 4");
+        assert.equal(await evaluate("document.querySelector('#cost-query').value"), "D-A");
+        release.resolve();
+        await has("成本构成");
+        await click(".cost-drawer header button");
+        await until("!document.querySelector('.cost-drawer')", "factory drawer closed");
         await has("10.1823");
         assert.equal(reads, 1);
         assert.equal(

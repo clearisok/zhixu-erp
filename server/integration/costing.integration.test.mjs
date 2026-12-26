@@ -130,3 +130,80 @@ test("costing • authorize on entry and publication, isolate accounts and relea
   assert.equal((await history()).length, 2);
   assert.equal(reads, 3);
 });
+
+test("hosted costing • isolated receipts, session recheck, retry and factory query recovery", { timeout: 15_000 }, async t => {
+  const home = await mkdtemp(join(tmpdir(), "cost-hosted-"));
+  let source = Promise.withResolvers();
+  const sessions = new Map([["original", "a"], ["second", "a"], ["other", "b"]]);
+  const server = createServer(createApp({
+    pool: {},
+    allowedOrigins: ["http://localhost"],
+    identityAuthority: {
+      mode: "session",
+      async resolve(request) {
+        const userId = sessions.get(request.headers.cookie);
+        return userId ? { userId, permissions: access } : null;
+      },
+    },
+    costing: createCosting(home, async (style, notify) => {
+      assert.equal(style, "D-A");
+      notify({ done: 1, total: 4 });
+      return await source.promise;
+    }, true),
+  }));
+  t.after(async () => {
+    source.resolve(dualFixture());
+    server.closeAllConnections();
+    await new Promise(done => server.close(done));
+    await rm(home, { recursive: true, force: true });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const call = (path, cookie = "second", actor = sessions.get(cookie)) =>
+    fetch("http://127.0.0.1:" + server.address().port + "/api/v1/costing/" + path, {
+      headers: {
+        cookie,
+        "x-zhixu-request": "1",
+        "x-costing-user": actor,
+        "content-type": "application/json",
+        origin: "http://localhost",
+      },
+      ...(path === "sync" ? { method: "POST", body: JSON.stringify({ style: " d-a ", exchangeRate: "6.5" }) } : {}),
+    });
+  async function start(cookie) {
+    source = Promise.withResolvers();
+    const response = await call("sync", cookie);
+    assert.equal(response.status, 202);
+    const { progress } = await response.json();
+    assert.equal(progress.query, "D-A");
+    assert.deepEqual((await (await call("history")).json()).progress, progress);
+    return "progress/" + progress.jobId;
+  }
+  const inactive = await start("original");
+  assert.equal((await call("sync")).status, 409);
+  assert.equal((await call(inactive, "other")).status, 404);
+  assert.equal((await call(inactive, "other", "a")).status, 403);
+  assert.equal((await (await call(inactive)).json()).progress.done, 1);
+  sessions.delete("original");
+  source.resolve(dualFixture());
+  assert.equal((await call(inactive)).status, 422);
+  assert.deepEqual((await (await call("history")).json()).history, []);
+
+  const failed = await start();
+  source.reject(new Error("private failure"));
+  const failure = await call(failed);
+  assert.equal(failure.status, 422);
+  assert.doesNotMatch(await failure.text(), /private failure/);
+  const success = await start();
+  source.resolve(dualFixture());
+  const receipt = await (await call(success)).json();
+  assert.equal(receipt.progress, null);
+  const { report } = await (await call("report/" + receipt.reportId)).json();
+  assert.equal(report.exchangeRate, "6.5");
+  assert.equal((await call(success, "other")).status, 404);
+  const retry = await start();
+  source.reject(new CostError("只读连接超时"));
+  assert.equal((await (await call(retry)).json()).error.message, "只读连接超时");
+  assert.deepEqual(await (await call(success)).json(), receipt);
+  assert.equal((await (await call("history")).json()).history.length, 1);
+});

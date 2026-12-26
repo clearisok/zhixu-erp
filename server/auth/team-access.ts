@@ -6,6 +6,7 @@ import type {TrustedIdentity} from "./session.js";
 import {TEAM_ROLES} from "./team-roles.js";
 import {passwordValidationMessage} from "../../features/permissions/model/password-policy.js";
 import {requireServerAdministrator} from "./admin-guard.js";
+import {rolePermissionsSql} from "./permissions.js";
 
 type UserRow={id:string;public_id:string;username:string;display_name:string;active:boolean;updated:string;role_ids:string[];archived_at:string|null;last_login_at:string|null;password_reset_required:boolean};
 const columns=`u.id::text,u.public_id::text,u.username,u.display_name,u.active,u.updated_at::text AS updated,
@@ -80,7 +81,7 @@ export async function readTeamAccess(pool:Pool,identity:TrustedIdentity,query:Te
   }
   const clause=where.join(" AND "),total=Number((await c.query(`SELECT count(*) n FROM app_users u WHERE ${clause}`,args)).rows[0].n);
   const users=(await c.query<UserRow>(`SELECT ${columns} FROM app_users u WHERE ${clause} ORDER BY u.username,u.id LIMIT ${param(query.limit)} OFFSET ${param(query.offset)}`,args)).rows;
-  const actual=(await c.query<{id:string;name:string;description:string;permissions:string[];archived:boolean}>("SELECT r.id,r.name,r.description,r.archived_at IS NOT NULL AS archived,ARRAY(SELECT permission_key FROM app_role_permissions WHERE role_id=r.id ORDER BY permission_key) AS permissions FROM app_roles r ORDER BY r.name")).rows;
+  const actual=(await c.query<{id:string;name:string;description:string;permissions:string[];archived:boolean}>(`SELECT r.id,r.name,r.description,r.archived_at IS NOT NULL AS archived,${rolePermissionsSql} AS permissions FROM app_roles r ORDER BY r.name`)).rows;
   const available=[...actual,...TEAM_ROLES.filter(p=>!actual.some(r=>r.id===p.id)).map(p=>({...p,archived:false}))];
   const receipt=query.requestId?(await c.query("SELECT result FROM team_admin_receipts WHERE actor_id=$1 AND request_id=$2 AND command_kind LIKE 'user.%'",[identity.internalUserId,query.requestId])).rows[0]?.result??null:undefined;
   await c.query("COMMIT");return {users:users.map(userView),roles:available,assignableRoleIds:available.filter(r=>!r.archived).map(r=>r.id),total,limit:query.limit,offset:query.offset,...(query.requestId?{receipt}:{})};

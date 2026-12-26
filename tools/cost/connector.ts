@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
+import { createConnection } from "node:net";
 import { join } from "node:path";
+import type { Readable } from "node:stream";
 import { CostError, type Evidence } from "../../server/cost/model.ts";
 
 export function costStyle(value: unknown) {
@@ -28,6 +30,9 @@ const explanations = new Map(
     identity: "来源合同或明细归属不一致",
     schema: "来源报表格式变化",
     auth: "只读账号无法登录或会话已过期",
+    busy: "艾诺科正在同步或即将开始同步，请稍后再试",
+    paused: "艾诺科同步已暂停或尚未就绪，请检查来源状态",
+    source: "成本只读采集未完成，请检查来源服务",
   }),
 );
 function failure(error?: string, stage?: string) {
@@ -36,11 +41,59 @@ function failure(error?: string, stage?: string) {
       ? "（报表 " + stage + "）"
       : "";
   return new CostError(
-    (explanations.get(error || "") || "无法完成只读查询，请检查本机连接程序") +
+    (explanations.get(error || "") || "无法完成只读查询，请检查连接服务") +
       source,
   );
 }
-// No shell, no logging of stdout, stderr, identifiers or query arguments.
+// Both transports carry one bounded sequence of progress lines and exactly
+// one terminal response. Never forward raw diagnostics or an incomplete result.
+function receive(
+  stream: Readable,
+  progress: (p: Progress) => void,
+  stop: () => void,
+  resolve: (value: Evidence) => void,
+  reject: (error: CostError) => void,
+) {
+  let tail = "",
+    size = 0,
+    result: Evidence | undefined,
+    fault: CostError | undefined;
+  stream.on("error", () => reject(failure()));
+  stream.setEncoding("utf8");
+  stream.on("data", (chunk: string) => {
+    try {
+      size += chunk.length;
+      if (size > 12000000) throw failure("limit");
+      const lines = (tail + chunk).split("\n");
+      tail = lines.pop() || "";
+      for (const line of lines) {
+        const msg = JSON.parse(line);
+        if (fault || result) throw failure();
+        if (msg.error) fault = failure(msg.error, msg.stage);
+        else if (msg.result) result = msg.result;
+        else if (
+          Number.isInteger(msg.done) &&
+          Number.isInteger(msg.total) &&
+          msg.done >= 0 &&
+          msg.done <= msg.total &&
+          msg.total <= 80
+        )
+          progress({ done: msg.done, total: msg.total });
+        else throw failure();
+      }
+    } catch {
+      fault = failure();
+      stop();
+    }
+  });
+  return (finished: boolean) => {
+    if (fault || !finished || tail || !result) reject(fault || failure());
+    else if (result.schema !== 2)
+      reject(new CostError("只读服务未更新双口径采集，未保存新记录"));
+    else resolve(result);
+  };
+}
+
 export function localReader(home: string): Reader {
   return (style, progress) =>
     new Promise((resolve, reject) => {
@@ -48,45 +101,42 @@ export function localReader(home: string): Reader {
         stdio: ["pipe", "pipe", "ignore"],
         timeout: 230000,
       });
-      let tail = "",
-        size = 0,
-        result: Evidence | undefined,
-        fault: CostError | undefined;
       child.on("error", () => reject(failure()));
       child.stdin.on("error", () => reject(failure()));
-      child.stdout.setEncoding("utf8");
-      child.stdout.on("data", (chunk: string) => {
-        try {
-          size += chunk.length;
-          if (size > 12000000) throw failure("limit");
-          const lines = (tail + chunk).split("\n");
-          tail = lines.pop() || "";
-          for (const line of lines) {
-            const msg = JSON.parse(line);
-            if (fault || result) throw failure();
-            if (msg.error) fault = failure(msg.error, msg.stage);
-            else if (msg.result) result = msg.result;
-            else if (
-              Number.isInteger(msg.done) &&
-              Number.isInteger(msg.total) &&
-              msg.done >= 0 &&
-              msg.done <= msg.total &&
-              msg.total <= 80
-            )
-              progress({ done: msg.done, total: msg.total });
-            else throw failure();
-          }
-        } catch {
-          fault = failure();
-          child.kill();
-        }
-      });
-      child.on("close", (code) => {
-        if (fault || code !== 0 || tail || !result) reject(fault || failure());
-        else if (result.schema !== 2)
-          reject(new CostError("本机连接程序未更新双口径采集，未保存新记录"));
-        else resolve(result);
-      });
+      const finish = receive(
+        child.stdout,
+        progress,
+        () => child.kill(),
+        resolve,
+        reject,
+      );
+      child.on("close", (code) => finish(code === 0));
       child.stdin.end(JSON.stringify({ style }) + "\n");
+    });
+}
+
+// The app has a read-only channel mount and no source credentials.
+export function nextCostReader(path = "/cost-channel/reader.sock"): Reader {
+  return (style, progress) =>
+    new Promise((resolve, reject) => {
+      const query = costStyle(style);
+      const socket = createConnection(path);
+      const finish = receive(
+        socket,
+        progress,
+        () => socket.destroy(),
+        resolve,
+        reject,
+      );
+      // This is an absolute deadline, including connection establishment.
+      const deadline = setTimeout(() => {
+        reject(failure("network"));
+        socket.destroy();
+      }, 235000);
+      socket.on("close", (error) => {
+        clearTimeout(deadline);
+        finish(!error && socket.readableEnded);
+      });
+      socket.end(JSON.stringify({ style: query }) + "\n");
     });
 }

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isAbsolute, join } from "node:path";
@@ -31,6 +31,7 @@ export type CostingRoute = (
 export function createCosting(
   home: string,
   read: Reader = localReader(home),
+  background = false,
 ): CostingRoute {
   if (!isAbsolute(home)) throw new Error("invalid_costing_home");
   const folder = join(home, "zhixu");
@@ -46,7 +47,11 @@ export function createCosting(
   }
 
   // The source account handles one read at a time. Its progress is private.
-  let job: { user: string; progress: Progress } | undefined;
+  type Job = { user: string; progress: Progress & { jobId?: string; query?: string } };
+  let job: Job | undefined;
+  // Keep only short-lived completion receipts. The evidence remains private
+  // to the user's ledger, and a later sync cannot replace an earlier result.
+  const receipts = new Map<string, { user: string; reportId?: string; error?: string }>();
   return async (request, response, { identityAuthority, allowedOrigins }) => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
@@ -83,8 +88,20 @@ export function createCosting(
     const progress = () => (job?.user === user ? job.progress : null);
     if (request.method === "GET" && path === "/progress")
       return sendJson(response, 200, { progress: progress() });
+    const poll = request.method === "GET" && /^\/progress\/([a-f0-9-]{36})$/.exec(path);
+    if (poll) {
+      const id = poll[1];
+      if (progress()?.jobId === id)
+        return sendJson(response, 200, { progress: progress() });
+      const receipt = receipts.get(id);
+      if (!receipt || receipt.user !== user)
+        throw new HttpError(404, "costing_expired", "同步状态已失效，请查看核算历史");
+      if (receipt.error) throw new HttpError(422, "costing_failed", receipt.error);
+      return sendJson(response, 200, { progress: null, reportId: receipt.reportId });
+    }
     const name = createHash("sha256").update(user).digest("hex");
-    const ledger = new Ledger(join(folder, name + ".sqlite"));
+    const file = join(folder, name + ".sqlite");
+    const ledger = new Ledger(file);
     const state = (report?: Report) =>
       sendJson(response, 200, {
         report,
@@ -125,15 +142,57 @@ export function createCosting(
         const style = costStyle(input.style);
         if (input.exchangeRate !== undefined && input.exchangeRate !== "")
           requireRate(input.exchangeRate);
-        const current = { user, progress: { done: 0, total: 0 } };
+        const current: Job = { user, progress: { done: 0, total: 0 } };
         job = current;
-        try {
+        const collect = async () => {
           const evidence = await read(style, (p) => {
-            current.progress = p;
+            current.progress.done = p.done;
+            current.progress.total = p.total;
           });
           if (evidence.schema !== 2)
-            throw new CostError("本机连接程序未提供双口径数据");
-          await authorize();
+            throw new CostError("只读连接未提供双口径数据");
+          // Revalidate the original cookie, not a later poller's session.
+          if (job !== current || (await authorize()) !== user)
+            throw new CostError("登录已变更，未保存新记录");
+          return evidence;
+        };
+        if (background) {
+          const id = randomUUID();
+          current.progress.jobId = id;
+          current.progress.query = style;
+          // A full read can exceed the public proxy's request lifetime.
+          // Race only collection, so a late source reply cannot write.
+          const run = async () => {
+            let timer: NodeJS.Timeout | undefined;
+            try {
+              const timeout = new Promise<never>((_, reject) => {
+                timer = setTimeout(() => reject(new CostError("同步超时，请重试")), 300_000);
+              });
+              const evidence = await Promise.race([collect(), timeout]);
+              const store = new Ledger(file);
+              try {
+                const report = store.sync(evidence, style, input.exchangeRate);
+                receipts.set(id, { user, reportId: report.id });
+              } finally {
+                store.close();
+              }
+            } catch (error) {
+              const reason = error instanceof CostError ? error.message :
+                error instanceof HttpError && [401, 403].includes(error.status)
+                  ? "登录或权限已变更，未保存新记录"
+                  : "同步失败，请检查只读连接或稍后重试";
+              receipts.set(id, { user, error: reason });
+            } finally {
+              clearTimeout(timer);
+              setTimeout(() => receipts.delete(id), 600_000).unref();
+              job = undefined;
+            }
+          };
+          void run();
+          return sendJson(response, 202, { progress: current.progress });
+        }
+        try {
+          const evidence = await collect();
           if (response.destroyed) return;
           job = undefined;
           return state(ledger.sync(evidence, style, input.exchangeRate));

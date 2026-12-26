@@ -36,10 +36,11 @@ import {
   type MakeDecision,
 } from "./details";
 
-type Progress = { done: number; total: number };
+type Progress = { done: number; total: number; jobId?: string; query?: string };
 type ResponseData = {
   history: HistoryItem[];
   report?: Report;
+  reportId?: string;
   progress: Progress | null;
 };
 export type CostFrameProps = {
@@ -59,6 +60,9 @@ function createClient(userId?: string, denied?: (reason: string) => void) {
           : { "x-weaveops-cost": "1" }),
       },
       ...(input ? { method: "POST", body: JSON.stringify(input) } : {}),
+      ...(userId && path.startsWith("/progress/")
+        ? { signal: AbortSignal.timeout(20_000) }
+        : {}),
     });
     if (!response.ok) {
       if (response.status === 401 || response.status === 403)
@@ -306,12 +310,16 @@ export function CostWorkspace({
     let active = true;
     async function init() {
       try {
-        let result = await request("/history");
-        if (result.history.length)
-          result = await request("/report/" + result.history[0].id);
+        const state = await request("/history");
+        const result = state.history.length
+          ? await request("/report/" + state.history[0].id)
+          : state;
         if (active) {
           display(result);
-          setProgress(result.progress);
+          // A hosted sync may finish between the history and report reads.
+          const pending = state.progress?.jobId ? state.progress : result.progress;
+          setProgress(pending);
+          if (pending?.query) setStyle(pending.query);
         }
       } catch (e) {
         if (active) setError(message(e));
@@ -325,14 +333,26 @@ export function CostWorkspace({
     };
   }, [request]);
   const syncing = progress !== null;
+  const jobId = progress?.jobId;
+  const query = progress?.query;
   useEffect(() => {
     if (!syncing) return;
     let active = true;
+    let polling = false;
     const id = setInterval(async () => {
+      if (polling) return;
+      polling = true;
       try {
-        const result = await request("/progress");
+        const result = await request(jobId ? "/progress/" + jobId : "/progress");
         if (!active) return;
         if (result.progress) setProgress(result.progress);
+        else if (jobId) {
+          if (!result.reportId) throw new Error("同步未完成，请查看核算历史");
+          const next = await request("/report/" + result.reportId);
+          if (!active) return;
+          setProgress(null);
+          display(next, query);
+        }
         else if (!busy) {
           const state = await request("/history");
           if (active) {
@@ -345,15 +365,19 @@ export function CostWorkspace({
       } catch (e) {
         if (!busy && active) {
           setProgress(null);
-          setError(message(e));
+          setError(jobId && (e instanceof TypeError || (e instanceof Error && e.name === "TimeoutError"))
+            ? "无法读取同步进度，请刷新页面查看核算历史"
+            : message(e));
         }
+      } finally {
+        polling = false;
       }
     }, 1200);
     return () => {
       active = false;
       clearInterval(id);
     };
-  }, [syncing, busy, report?.id, request]);
+  }, [syncing, busy, report?.id, request, jobId, query]);
   async function run(work: () => Promise<void>) {
     if (busy || syncing) return;
     setBusy(true);
@@ -361,9 +385,9 @@ export function CostWorkspace({
     try {
       await work();
     } catch (e) {
+      setProgress(null);
       setError(message(e));
     } finally {
-      setProgress(null);
       setBusy(false);
     }
   }
@@ -441,10 +465,12 @@ export function CostWorkspace({
             e.preventDefault();
             void run(async () => {
               setProgress({ done: 0, total: 0 });
-              display(
-                await request("/sync", { style, exchangeRate: rate }),
-                normalize(style),
-              );
+              const result = await request("/sync", { style, exchangeRate: rate });
+              if (result.progress?.jobId) setProgress(result.progress);
+              else {
+                setProgress(null);
+                display(result, normalize(style));
+              }
             });
           }}
         >

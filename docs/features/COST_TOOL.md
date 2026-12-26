@@ -1,10 +1,16 @@
-# 本机款号成本核算 V1
+# 款号成本核算 V1
 
 2026-12-23 · [双口径授权与工程记录](../tasks/active/issue217-cost-v1-20261223.md) · [D217-COST 双口径修订](../DECISION_LOG.md) · [需求 #217](https://github.com/clearisok/zhixu-erp/issues/217)
 
 ## 织序正式入口
 
-2026-12-25 · [接入范围](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056898384)。Next 登录后从出运批次与关账中心之间的「成本核算」进入 `/costing`。业务款与工厂款均按整款读取，要求 `costing.calculate`、`order.view` 和 `commercial.labor.view`。报价和关账权限不授予整款成本。旧账号不自动增权。仅在回环的会话服务中配置绝对路径 `WEAVEOPS_COST_HOME`，使用属主私有目录下固定的 reader。默认不启用采集，托管服务不接入本机连接。
+2026-12-26 · [用户批准](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8082856455)。[Next 成本核算](https://next.weaveops.top/costing) 位于出运批次与关账中心之间，目前只对系统管理员开放。服务器按有效的 `role-server-admin` 成员关系及 `costing.calculate`、`order.view`、`commercial.labor.view` 联合判断。其他角色不能通过编辑、复制、同名或组合权限获取整款核算。直接请求也会校验当前账号。系统管理员权限变化后刷新页面。
+
+Next 托管版用 [独立只读进程](../../tools/cost/serve_next.py) 和私有 Unix 套接字。按原采集计划的空闲时段接受手动读取，定时任务即将开始、采集异常或暂停时保留原结果，待来源恢复后再试。同步在后台执行，页面可刷新跟踪。完成时复查发起会话，失败不会追加核算记录。不会把艾诺科登录资料挂入网页服务。
+
+[部署配置](../../ops/junto-next/compose.cost.yml) 叠加在原有网页、物料与个人账号配置上。核验独立站安装标识、运行版本、备份和隔离恢复后，在 Next 库使用[管理员授权脚本](../../ops/junto-next/cost-permission.sql)。只追加权限及管理员绑定，不更新业务表和已有账号。应用只写成本专属的私有目录 `cost/history`，只读通道用 `cost/channel`。后续备份应包含成本历史和部署配置，恢复到独立目录。回退仅恢复原网页版本与原配置、停用新增读取进程，保留新增历史。
+
+本机回环服务仍通过 `WEAVEOPS_COST_HOME` 下固定的 reader 采集。原 [本机验收](https://github.com/clearisok/zhixu-erp/commit/85e7defbba0ef051e835d9c25ef5e4734014fa89) 与托管服务的账号和历史分开。
 
 [织序接口](../../server/cost/routes.ts)统一使用同源 `/api/v1/costing`。每个安装使用独立私有目录，按账号在 zhixu 子目录隔离核算历史。同步只接受款号和可选汇率，完成前复核会话与权限。历史、进度、核算明细、汇率版本及 Excel 均限当前账号。旧工具的 SQLite 文件保持独立。没有自动同步、共享历史或回写业务库。
 

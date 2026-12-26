@@ -7103,6 +7103,15 @@
       "sha256": "974561bfaa386c5fc341e8aee2a228b1d465ff2c9063a232a77020e4cc8f4681",
       "supersedes": "cost-v1-next-page-decisions-20261225",
       "changeReason": "Authorize #217 in the Next shell with a session-bound ledger and new local read-only acceptance. Keep standalone history and previous release evidence."
+    },
+    {
+      "id": "cost-next-admin-deployment-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c27968859f24d0db85994f796ac61a1eac0f234a",
+      "sha256": "f7c77e0d0d79569b7702f480f12a87a90ba8858d9d8daa4113395004a97f7e1b",
+      "mergeOf": ["next-sync-resilience-main-20261226", "cost-next-integration-decisions-20261225"],
+      "changeReason": "Preserve the worker and costing decision lineages and record approval for a Next release restricted to system administrators."
     }
   ],
   "pages": [
