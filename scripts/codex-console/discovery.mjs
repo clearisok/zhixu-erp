@@ -38,7 +38,7 @@ export async function metadata(trees, root = join(homedir(),'.codex')) {
       AND (thread_source='user' OR thread_source IS NULL) AND agent_role IS NULL AND attached_thread_parent_id IS NULL
       AND EXISTS(SELECT 1 FROM roots WHERE cwd=path OR substr(cwd,1,length(path)+1)=path||'/')
       ORDER BY id`);
-    const turn = history.prepare('SELECT turn_id,status,started_at FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal DESC LIMIT 1');
+    const turn = history.prepare('SELECT turn_id,status,started_at,completed_at FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal DESC LIMIT 1');
     const latest = history.prepare('SELECT created_at_ms,item_type FROM thread_items WHERE thread_id=? AND turn_id=? ORDER BY rollout_ordinal DESC LIMIT 1');
     const seen = [];
     for (const row of query.all(...roots)) {
@@ -48,7 +48,9 @@ export async function metadata(trees, root = join(homedir(),'.codex')) {
       const last = turn.get(row.id);
       const item = last && latest.get(row.id,last.turn_id);
       seen.push({key,tree:t.id,name:row.name,branch:row.git_branch,created:row.created_at*1000,
-        turn:last?.started_at*1000, at:item?.created_at_ms, open:last?.status==='inProgress' && item?.item_type!=='sleep'});
+        turn:last?.started_at*1000, turnKey:last && hash(last.turn_id),
+        end:last?.completed_at ? last.completed_at*1000+999 : undefined,
+        at:item?.created_at_ms, open:last?.status==='inProgress' && item?.item_type!=='sleep'});
     }
     return seen;
   } finally { history?.close(); state.close(); }
@@ -76,7 +78,8 @@ export function classify({sessions,config,project,prs,log,trees,now,cache={}}) {
     const active = !!(s.open && s.at >= s.turn && s.at <= now && now-s.at < activeFor);
     const stored = cache[s.key];
     const current = new Set(), prior = new Set([...(known?.issues ?? []),...(stored?.issues ?? [])]);
-    for (const proof of [known,stored]) {
+    // Old caches without the exact turn identity are historical only.
+    for (const proof of [known,s.turnKey && stored?.turnKey===s.turnKey ? stored : null]) {
       if (s.turn && proof?.turn===s.turn) for (const n of proof.current) {
         if (project.issues.has(n)) current.add(n);
       }
@@ -84,21 +87,25 @@ export function classify({sessions,config,project,prs,log,trees,now,cache={}}) {
     for (const e of log) {
       if (e.thread !== s.key || !project.issues.has(e.issue)) continue;
       prior.add(e.issue);
-      if (e.at >= s.turn && e.at <= now && trees.some(tree=>tree.branch === e.branch)) current.add(e.issue);
+      if (e.at >= s.turn && e.at <= Math.min(s.end ?? now,now) && trees.some(tree=>tree.branch === e.branch)) current.add(e.issue);
     }
     // A checkout shared by two conversations or a detached/reused head
     // cannot establish ownership. Never parse task numbers from branch names.
     if (t?.branch && t.branch !== 'main' && s.branch === t.branch && byTree.get(t.id) === 1
-      && t.committed >= s.created && t.committed <= now && t.path.includes('/.codex/worktrees/')) {
+      && t.committed >= s.created && t.committed >= s.turn && t.committed <= now
+      && (active || t.committed <= s.end) && t.path.includes('/.codex/worktrees/')) {
       for (const [n,item] of project.issues) {
         const direct = t.refs.includes(n) || related(item,prs).some(p=>p.branch===t.branch && p.sha===t.sha);
-        if (direct) (t.committed >= s.turn ? current : prior).add(n);
+        if (direct) current.add(n);
       }
     }
     const issues = [...new Set([...prior,...current])].filter(n=>project.issues.has(n)).sort((a,b)=>a-b);
-    if (issues.length) cache[s.key] = {issues,turn:s.turn || null,current:[...current],label:labels[i]};
+    if (issues.length) cache[s.key] = {issues,turn:s.turn || null,turnKey:s.turnKey,current:[...current],label:labels[i]};
     const record = {id:s.key.slice(0,8),name,tree:s.tree,issues,current:[...current],active,
       last:active ? time(s.at) : null};
+    // An unfamiliar but safe title is useful locally even when GitHub
+    // receives only an alias. No first-message or preview fallback.
+    try { record.local = label(s.name); } catch { record.local = name; }
     records.push(record);
     for (const n of issues) {
       if (!linked.has(n)) linked.set(n,[]);
@@ -153,6 +160,6 @@ export function checklist(result, at) {
     '仅列本机已发现的未归档对话。历史关联不代表本轮任务。对话活动不代表正在开发。未核实的名称使用短代号。','',
     '| 对话 | 代号 | 工作树 | 本轮关联 | 已核实关联（含历史） | 最近活动 |',
     '| --- | --- | --- | --- | --- | --- |',
-    ...result.records.map(r=>'| '+[r.name,r.id,r.tree,pending.has(r.id)?'待核':r.current.map(n=>'#'+n).join('、')||'未知',
+    ...result.records.map(r=>'| '+[r.local===r.name?r.name:r.local+'（表内 '+r.name+'）',r.id,r.tree,pending.has(r.id)?'待核':r.current.map(n=>'#'+n).join('、')||'未知',
       r.issues.map(n=>'[#'+n+'](https://github.com/clearisok/zhixu-erp/issues/'+n+')').join('、')||'未知',r.last??'未确认'].join(' | ')+' |'),''].join('\n');
 }

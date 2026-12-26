@@ -96,6 +96,7 @@ npm run build
 
 ### Codex 开发控制台（2026-12-27）
 
+- 现有和新开的本仓库对话由本机后台统一发现，不需要用户逐个提醒。每轮由 Codex 主动核实当前任务、Issue、工作树和授权，再按下方事件流程上报。不要等待用户要求登记。没有可信 Issue 时由后台汇总到「Codex · 待关联对话」，不为填表创建需求或向其他会话发指令。发现用户级对话活动不能代替开发事件。换任务时不沿用旧轮次归属。
 - 处理本仓库多任务时同时读 [控制台操作](docs/features/CODEX_CONSOLE.md)。所有任务共用原 Project #1 的 [06 · Codex 开发控制台](https://github.com/users/clearisok/projects/1/views/7)。用已有 Issue 作为任务身份。一个 PR 涉及多个 Issue 时逐项写 `Refs #编号` 并分别上报，禁止以分支名、相似标题、上次对话或本机端口猜测关系。暂无明确 Issue 时单列待核，不建重复卡。
 - 在本 Mac 的任务工作树执行 `node "$HOME/Library/Application Support/WeaveOps/CodexConsole/scripts/codex-console.mjs" event <动作> --issue <编号> ...`。核实 Issue 与分支后立即 `start --title`，获准开始开发时 `develop --work`，持续开发时每约 5 分钟或工作变化时 `heartbeat --work`，停工、阻塞或完成时立即 `pause`、`block --reason` 或 `complete`。仅真实活动续期，禁止定时伪造心跳。10 分钟后活动过期。
 - 启动预览后立即 `preview --url`。进入验收、创建 PR 或已核实合并时分别 `review`、`pr --pr`、`merged --pr`。用户验收通过、获独立授权的 Next 部署开始、成功或失败时，先把真实证据回链对应 Issue，再按文档分别上报 `accept`、`deploy-start`、`deploy-success`、`deploy-failed`。四个维度互相独立，不得为填表进行任何批准、合并或部署。

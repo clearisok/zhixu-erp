@@ -12,7 +12,7 @@ import {plan,eventData} from '../codex-console/sync.mjs';
 
 const now=1800000000000, key=identity(randomUUID());
 const tree={id:'abcd',path:'/users/test/.codex/worktrees/abcd/Weaveops',branch:'feat/tasks',sha:'a'.repeat(40),committed:now-1000,refs:[],previews:[]};
-const session={key,tree:tree.id,name:'优化订单页面',branch:tree.branch,created:now-100000,turn:now-50000,at:now-2000,open:true};
+const session={key,turnKey:'turn-a',tree:tree.id,name:'优化订单页面',branch:tree.branch,created:now-100000,turn:now-50000,at:now-2000,open:true};
 const config={project:'P',item:'I',draft:'D',since:now-30000,known:{}};
 const project={issues:new Map([11,22,33].map(n=>[n,{n,native:[],values:{},created:n===33?now-50:now-86400000}]))};
 const base={sessions:[session],config,project,prs:[],log:[],trees:[tree],now};
@@ -26,11 +26,11 @@ test('metadata in a read-only fixture finds existing and new conversations, neve
   const db=new DatabaseSync(state), h=new DatabaseSync(hist);
   t.after(()=>{db.close(); h.close();});
   db.exec(`CREATE TABLE threads(id,cwd,name,git_branch,created_at,archived,source,thread_source,agent_role,attached_thread_parent_id,first_user_message)`);
-  h.exec('CREATE TABLE thread_turns(thread_id,turn_id,rollout_ordinal,status,started_at);CREATE TABLE thread_items(thread_id,turn_id,rollout_ordinal,created_at_ms,item_type,item_json)');
+  h.exec('CREATE TABLE thread_turns(thread_id,turn_id,rollout_ordinal,status,started_at,completed_at);CREATE TABLE thread_items(thread_id,turn_id,rollout_ordinal,created_at_ms,item_type,item_json)');
   const insert=(cwd,archived=0,source='vscode',parent=null)=>{
     const id=randomUUID();
     db.prepare("INSERT INTO threads VALUES(?,?,?,?,?,?,?,'user',NULL,?,'must-never-appear')").run(id,cwd,session.name,tree.branch,(now-100000)/1000,archived,source,parent);
-    h.prepare("INSERT INTO thread_turns VALUES(?,'turn',1,'inProgress',?)").run(id,session.turn/1000);
+    h.prepare("INSERT INTO thread_turns VALUES(?,'turn',1,'inProgress',?,NULL)").run(id,session.turn/1000);
     h.prepare("INSERT INTO thread_items VALUES(?,'turn',1,?,'fileChange','must-never-appear')").run(id,session.at);
     return id;
   };
@@ -162,4 +162,28 @@ test('pending shared checkouts never disclose a branch, HEAD or preview as a par
   assert.match(a.index['本机预览'],/127.0.0.1/);
   const b=read({trees:[checked],sessions:[session,{...session,key:identity(randomUUID())}]});
   for (const name of ['Git 分支','Git SHA','本机预览']) assert.equal(b.index[name],'未知');
+});
+
+test('a commit made before or after a turn cannot give an idle conversation a new assignment',()=>{
+  const closed={...session,open:false,end:now-5000};
+  const refs=[11];
+  const result=committed=>read({sessions:[closed],trees:[{...tree,refs,committed}]});
+  assert.equal(result(now-4000).linked.size,0);
+  assert.equal(read({sessions:[{...session,at:now-activeFor}],trees:[{...tree,refs}]}).linked.size,0);
+  assert.equal(result(closed.turn-1000).linked.size,0);
+  const within=result(now-6000);
+  assert.deepEqual(within.records[0].current,[11]);
+  const later=read({cache:within.cache,sessions:[{...session,turnKey:'turn-b'}]});
+  assert.equal(later.pending.length,1);
+  assert.deepEqual(later.records[0].current,[]);
+  assert.deepEqual(later.records[0].issues,[11]);
+});
+
+test('the local checklist can resolve a safe unfamiliar name without publishing it in the index',()=>{
+  const name='整理现有流程';
+  const result=read({sessions:[{...session,name}]});
+  assert.ok(!JSON.stringify(result.index).includes(name));
+  assert.ok(checklist(result,'test').includes(name));
+  const denied=read({sessions:[{...session,name:'token secret'}]});
+  assert.ok(!checklist(denied,'test').includes('token secret'));
 });
