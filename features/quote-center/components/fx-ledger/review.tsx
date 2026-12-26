@@ -27,6 +27,8 @@ const names: Record<string, string> = {
   unlock: "解锁并重算",
   verify: "核实历史依据",
   skip: "本次未选",
+  finance: "通知财务核价",
+  intent: "暂存来源意向",
   source_adoption: "首次采用",
   source_replacement: "更换来源",
   sale_adjustment: "成交调整",

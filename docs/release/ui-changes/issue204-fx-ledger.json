@@ -2,6 +2,10 @@
   "baselineSha": "4a250688645052f2eef119acda226c53dcc667db",
   "level": "V3",
   "paths": [
+    "features/closing-center/components/month-sale-review.tsx",
+    "features/closing-center/components/server-closing-period-dialog.tsx",
+    "features/closing-center/server/closing-projection.ts",
+    "features/next-desk/commercial.tsx",
     "features/order-center/components/order-business-source-button.tsx",
     "features/quote-center/components/fx-dialog.tsx",
     "features/quote-center/components/fx-ledger/events.tsx",
@@ -20,9 +24,10 @@
   "pages": [
     "quote-list",
     "quote-detail",
-    "order-detail"
+    "order-detail",
+    "closing-adjustment"
   ],
-  "visibleDifference": "Next 打开报价先看所有版本与独立价格，按行查看原报价明细与逐色成交。汇率事件改为普通行表、双栏选款、草稿和逐单核价。订单中心按可信成衣交期核对价格和变更，不拆分出运。",
+  "visibleDifference": "Next 打开报价先看所有版本与独立价格，按行查看原报价明细与逐色成交。汇率事件改为普通行表、双栏选款、草稿和逐单核价。订单中心按可信成衣交期核对价格和变更，不拆分出运。开放月同步显示采用前后版本、单价和本月产值差额。毛利和经营导出采用逐色冻结汇率与成本。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue204-fx-ledger.md"

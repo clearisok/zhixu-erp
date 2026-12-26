@@ -1,3 +1,4 @@
+import {lockAdoptionInputs} from '../quotes/fx-ledger/delivery.js';
 import {ledgerEnabled} from '../quotes/fx-ledger/common.js';
 import {selectPrices} from '../quotes/fx-ledger/adoption.js';
 import {readStableOrderColors} from './color-identities.js';
@@ -27,7 +28,8 @@ export async function readCommercialLines(c:Queryable,orderId:string,versionId:s
 }
 export function projectPricingLines(actor:TrustedIdentity,lines:CommercialLine[]){
  return lines.map(l=>({colorId:l.colorId,colorName:l.colorName,quantity:l.quantity,priceVersionId:l.priceVersionId,priceVersionName:l.priceVersionName,
-  ...(l.source.fx&&actor.permissions.includes('quote.view')&&actor.permissions.includes('commercial.sale.view')?{fx:{priceId:l.source.fx.priceId,confirmed:l.source.fx.confirmed,rate:l.source.fx.rate,deliveryDate:l.source.fx.deliveryDate}}:{}),
+  ...(l.source.fx&&actor.permissions.includes('quote.view')&&actor.permissions.includes('commercial.sale.view')?{fx:{priceId:l.source.fx.priceId,confirmed:l.source.fx.confirmed,rate:l.source.fx.rate,deliveryDate:l.source.fx.deliveryDate,
+    ...(actor.permissions.includes("quote.cost.view")&&actor.permissions.includes("commercial.labor.view")?{cost:l.source.fx.cost}:{})}}:{}),
   sale:actor.permissions.includes('commercial.sale.view')?{visibility:'allowed' as const,value:{price:l.salePrice,basePrice:l.baseSalePrice,currency:'CNY' as const}}:{visibility:'restricted' as const},
   labor:actor.permissions.includes('commercial.labor.view')?{visibility:'allowed' as const,value:{price:l.laborPrice,currency:l.laborCurrency}}:{visibility:'restricted' as const}}));
 }
@@ -49,6 +51,18 @@ export async function appendLineCommercialVersion(c:PoolClient,input:{orderId:st
       AND p.rate=(l.source_snapshot#>>'{fx,rate}')::numeric
    WHERE l.commercial_version_id=$1`,[id]);
   if(result.rowCount!==linked)pricingFail(409,'commercial_fx_provenance_conflict');
+ }
+ if(ledgerEnabled()&&input.previousVersionId&&first.quoteType==='distribution'&&input.changeKind!=='labor_adoption'){
+  // Link outstanding open allocations to the new commercial snapshot without
+  // modifying adopted financial versions, quantities or their month.
+  await c.query(`INSERT INTO quote_fx_decisions(sales_order_id,commercial_version_id,kind,target,reason,evidence,actor_id)
+   SELECT $1,$2::uuid,'finance',$2::uuid::text,'开放月待核价',jsonb_build_object('months',jsonb_agg(jsonb_build_object(
+      'period',v.period_id,'allocation',v.allocation_id,'version',v.id,'commercial',v.commercial_version_id) ORDER BY v.id)),$3
+   FROM server_closing_allocation_heads h JOIN server_closing_allocation_versions v ON v.id=h.current_version_id
+   JOIN server_closing_period_heads ph ON ph.period_id=v.period_id
+   JOIN server_closing_period_versions pv ON pv.id=ph.current_version_id
+   WHERE v.sales_order_id=$1 AND v.status='active' AND v.include_sales AND pv.status='open'
+   HAVING count(*)>0`,[orderId,id,input.actorId]);
  }
  const productSnapshot={schemaVersion:'order-product.v2',quoteCode:lines[0].product.quoteCode,revision:lines[0].product.revision,priceVersions:lines.map(l=>({colorId:l.colorId,product:l.product}))};
  await c.query(`INSERT INTO sales_order_business_source_snapshots(commercial_version_id,sales_order_id,kind,product_snapshot,product_hash) VALUES($1,$2,'quote',$3,$4)`,[id,orderId,productSnapshot,productHash(productSnapshot)]);
@@ -111,7 +125,9 @@ export async function adoptColorSource(pool:Pool,actor:TrustedIdentity,id:string
   if(quoteContextId){requirePermission(a.permissions,'quote.order_price.adjust');requirePermission(a.permissions,'commercial.sale.edit');}
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['order-commercial-request:'+a.internalUserId+':'+raw.requestId]);
   const old=(await c.query('SELECT id::text,payload_hash FROM sales_order_commercial_versions WHERE actor_id=$1 AND request_id=$2',[a.internalUserId,raw.requestId])).rows[0];if(old){if(old.payload_hash!==hash)pricingFail(409,'business_source_retry_mismatch');await c.query('COMMIT');return {commercialVersionId:old.id,replayed:true};}
-  const business=await pricingTarget(c,id),head=(await c.query('SELECT h.version,h.current_version_id::text,v.quote_id FROM sales_order_commercial_heads h JOIN sales_order_commercial_versions v ON v.id=h.current_version_id WHERE h.sales_order_id=$1',[id])).rows[0];
+  const business=await pricingTarget(c,id);
+  if(ledgerEnabled()&&business.businessType==='ainuoke_contract')await lockAdoptionInputs(c,[id]);
+  const head=(await c.query('SELECT h.version,h.current_version_id::text,v.quote_id FROM sales_order_commercial_heads h JOIN sales_order_commercial_versions v ON v.id=h.current_version_id WHERE h.sales_order_id=$1',[id])).rows[0];
   requireSourceContext(a,business.businessType,head,quoteContextId);
   if(Number(head?.version??0)!==raw.expectedVersion)pricingFail(409,'order_commercial_version_conflict');
   const lines=await selectedLines(c,id,selection);const context=ledgerEnabled()&&business.businessType==='ainuoke_contract'?await selectPrices(c,a,id,selection,lines):undefined;

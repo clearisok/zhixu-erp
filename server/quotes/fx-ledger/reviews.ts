@@ -25,7 +25,7 @@ import {
   textField,
   uuid,
 } from "./common.js";
-import { deliveryBases, protectDeal } from "./delivery.js";
+import { deliveryBases, protectDeal, lockAdoptionInputs } from "./delivery.js";
 import { orderHeads, readCandidates, propose, type Candidate } from "./orders.js";
 import { writePrice, decide } from "./write.js";
 
@@ -136,7 +136,10 @@ export async function review(c: PoolClient, a: TrustedIdentity, b: Record<string
   const id = uuid(b.orderId);
   const h = (await orderHeads(c, { orders: [id] }))[0];
   if (!h || h.business !== "ainuoke_contract") conflict("订单变更或非成衣合同");
-  if (lock) await freezePhysicalOrderGroups(c, [id]);
+  if (lock) {
+    await freezePhysicalOrderGroups(c, [id]);
+    await lockAdoptionInputs(c, [id]);
+  }
   const books = await loadBooks(c, h.quoteId ? [h.quoteId] : []);
   const e = [...books.entries.values()].find((v) => v.revisionId === h.revisionId);
   if (h.head) revisionAccess(a, !e?.current);

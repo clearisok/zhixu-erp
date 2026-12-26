@@ -1,3 +1,4 @@
+import { lockAdoptionInputs } from "./delivery.js";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { TrustedIdentity } from "../../auth/session.js";
@@ -69,6 +70,11 @@ export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxD
   if (heads.length > 500) invalid("一次最多复核 500 张订单，请缩小报价范围");
   if (lock && heads.length)
     await freezePhysicalOrderGroups(
+      c,
+      heads.map((h) => h.id),
+    );
+  if (lock)
+    await lockAdoptionInputs(
       c,
       heads.map((h) => h.id),
     );

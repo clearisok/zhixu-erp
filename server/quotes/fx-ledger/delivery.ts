@@ -232,3 +232,39 @@ export function pricedDay(basis: DateBasis | undefined) {
     conflict(basis?.date.warning ?? "请先核对艾诺科成衣交期");
   return basis.date.day;
 }
+
+/** Revalidate heads after acquiring physical order locks. A SERIALIZABLE
+ * snapshot may predate a concurrent READ COMMITTED month/contract writer.
+ * A row changed since the snapshot raises 40001, forcing the full retry.
+ * Never wait for a period whose owner may already be waiting on this SO. */
+export async function lockAdoptionInputs(c: PoolClient, ids: string[]) {
+  if (!ids.length) return;
+  await c.query(
+    `SELECT sales_order_id FROM sales_order_commercial_heads
+     WHERE sales_order_id=ANY($1::uuid[]) ORDER BY sales_order_id FOR SHARE`,
+    [ids],
+  );
+  await c.query(
+    `SELECT m.sales_order_id FROM ainuoke_sales_order_contract_mirrors m
+     JOIN sales_order_effective_identities i ON i.original_order_id=m.sales_order_id
+     WHERE i.effective_order_id=ANY($1::uuid[]) ORDER BY m.sales_order_id FOR SHARE OF m`,
+    [ids],
+  );
+  await c.query("SELECT source_key FROM ainuoke_source_profiles WHERE enabled ORDER BY source_key FOR SHARE NOWAIT");
+  await c.query(
+    `SELECT sales_order_id FROM server_closing_month_plan_heads
+    WHERE sales_order_id=ANY($1::uuid[]) ORDER BY sales_order_id FOR SHARE NOWAIT`,
+    [ids],
+  );
+  await c.query(
+    `SELECT h.period_id FROM server_closing_period_heads h
+   JOIN server_closing_periods p ON p.id=h.period_id WHERE h.period_id IN (
+     SELECT period_id FROM server_closing_allocations WHERE sales_order_id=ANY($1::uuid[])
+   ) OR p.month IN (
+     SELECT l->>'month' FROM server_closing_month_plan_heads mh JOIN server_closing_month_plan_versions mv
+     ON mv.id=mh.current_version_id CROSS JOIN LATERAL jsonb_array_elements(mv.lines) AS l
+     WHERE mh.sales_order_id=ANY($1::uuid[])
+   ) ORDER BY h.period_id FOR SHARE OF h NOWAIT`,
+    [ids],
+  );
+}

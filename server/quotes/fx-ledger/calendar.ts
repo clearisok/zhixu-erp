@@ -1,3 +1,4 @@
+import { quoteCostReady } from "../../../features/quote-center/model/quote-presentation.js";
 import type { PoolClient } from "pg";
 import { canonicalDecimal, type ServerQuote } from "../model.js";
 import { productHash } from "../../sales-orders/product-snapshot.js";
@@ -25,7 +26,7 @@ export type Plan = Revision["priceVersions"][number];
 export type Snapshot = {
   revision: Omit<Revision, "priceVersions">;
   plan: Plan;
-  cost: string;
+  cost: string | null;
   confirmation: ReturnType<typeof resolveConfirmationSource>;
   delta?: string;
   suggested?: string;
@@ -147,7 +148,12 @@ export async function original(
     quoted,
     confirmedOn,
     evidence: confirmation.cctId ?? confirmation.confirmedAt,
-    snapshot: { revision: header, plan: p, cost: String(metrics.preMarkupTotal), confirmation },
+    snapshot: {
+      revision: header,
+      plan: p,
+      cost: quoteCostReady(projectForBrowser(p) as PriceVersion) ? String(metrics.preMarkupTotal) : null,
+      confirmation,
+    },
   };
 }
 export function assertOrigin(book: Price[], base: Price | null) {
@@ -200,7 +206,13 @@ export function adjusted(previous: Price, input: FxInput, rate: string, startsOn
     quoted,
     confirmedOn: input.confirmedOn,
     evidence: input.evidence,
-    snapshot: { ...previous.snapshot, plan, cost: String(metrics.preMarkupTotal), delta: input.delta, suggested },
+    snapshot: {
+      ...previous.snapshot,
+      plan,
+      cost: quoteCostReady(projectForBrowser(plan) as PriceVersion) ? String(metrics.preMarkupTotal) : null,
+      delta: input.delta,
+      suggested,
+    },
   };
 }
 export async function storePrice(c: PoolClient, actorId: string, batchId: string | null, p: Price) {
