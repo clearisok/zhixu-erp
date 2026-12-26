@@ -213,3 +213,7 @@ C4.2 reuses the existing catalog without adding a super-permission: Order terms 
 - localStorage 可被客户端修改，不能用于生产安全控制。
 - 已有 Phase 1 服务端 session、permission enforcement 和 OperationLog 基础；Q2A Quote aggregate mutation 已接入该 trusted boundary，Q2B1/Q2B2A 分别把隔离的 Quote shadow-read 与 existing-Quote writer UI 接入 trusted identity。Production Browser writer/global single-login 尚未 cutover。仍无 SSO、组织隔离、数据范围权限，Order 通用写入、Scheduling 等其他业务 mutation 也尚未接入。
 - 现有报价 Revision 没有删除功能，因此该权限仅预留。
+
+## D230-B · Next 物料内部备注
+
+2026-12-25 · 0075 与团队模板只给系统管理员、物控经理、跟单经理默认追加 style_progress.note.append。既有其他角色与账号归属不变。还需 order.view、style_progress.read、style_progress.view_history 以及有效订单归属。此权不开放 V5 需求确认、换算、排产或外发。已有 style_progress.edit 本身也不授予追加权。[实施与验证](../tasks/active/issue230-material-changes.md)。

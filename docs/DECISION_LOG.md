@@ -1,8 +1,12 @@
 # 决策日志
 
+### D217-N · Next 系统管理员成本核算
+
+2026-12-26 · Active · [用户批准正式发布，仅系统管理员](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8082856455)。取代前一阶段仅本机的范围。只在 Next 接入固定只读通道，沿用双口径与账号隔离历史。使用服务端受保护的系统管理员角色判断，限制可见入口、采集、查询、汇率与导出，授权不随角色复制转移。保留物料服务原有调度及暂停保护，网页容器不接收上游账号凭据。详见 [#217](tasks/active/issue217-cost-v1-20261223.md)。
+
 ### D217-COST 织序正式接入
 
-2026-12-25 · Active · [用户选定页面并批准正式接入](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056898384)。在 Next 的出运批次与关账中心之间接入成本核算，沿用 D217-COST 双口径，限本机只读重新采集和验收。独立工具及预览保留。未授权上线或更改关账、报价、订单。
+2026-12-25 · Superseded，发布范围由 D217-N 替代 · [用户选定页面并批准正式接入](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056898384)。在 Next 的出运批次与关账中心之间接入成本核算，沿用 D217-COST 双口径，限本机只读重新采集和验收。独立工具及预览保留。未授权上线或更改关账、报价、订单。
 
 [同源核算接口](../server/cost/routes.ts)使用织序可信会话。来源按完整业务款读取，可能横跨多个工厂，须有[整款核算授权](../features/cost-tool/access.ts)、订单查看和工价查看。已有角色不批量授权。仅在显式配置的本机环境启用，按登录账号隔离追加记录，复用原 [Ledger](../tools/cost/ledger.ts)，不导入旧工具历史。采集完成时复核身份和权限，通过后才保存。
 
@@ -20,6 +24,10 @@
 
 - 2026-12-23 · Superseded，后续同步由同日 D217-COST 双口径修订替代，既有记录沿用原版。仅限 [#217 已批准的独立工具](tasks/active/issue217-cost-v1-20261223.md)。手动只读查询，按每份销售合同在已出足时用成衣出运登记数，未出或未出完按订单数。短装有依据时本机可确认完结，数量或出运记录变更后重新判断。逐合同确定分母，再按工厂款、业务款汇总金额和件数后相除。
 - [按类型与采购明细去重并复核单据金额](../server/cost/model.ts)，自购面料、辅料与客供辅料单列，缺采购保留待核。仅限已知人民币采购金额。[本机版本](../tools/cost/ledger.ts) 记录同步、确认和撤回，不写入织序、艾诺科或报价数据。D210 试算及关账规则不变。此次未批准部署。
+
+### D236-B · Next 目录复用和分阶段重试
+
+2026-12-26 · Active · [批准 v4](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059382160)。仅对 Next 直采进程，替代 D236 中逐单重读目录和整轮调度方式。[双读校验](../server/ainuoke-source/next-directory.ts)只接受同会话、同来源、同账号、未过期的完整凭据。可独立证实的一次分页首尾重叠只能拒发并重读。[串行调度](../server/local-edition/next-schedule.ts)保留共同的目录前提、各自的发布时间和故障等待。单合同失败保留上次可信记录，货运九表同批提交。身份或范围冲突、来源安全、证书及人工暂停仍阻断。沿用原有权限、字段、明细双读、历史和成功时间。
 
 ### D239-P Next 物料追踪的个人字段组
 
@@ -1919,3 +1927,7 @@
 
 - 状态：基础设置 repository 可读取旧版本 key 并迁移，但新数据写入当前 key。
 - 约束：不要以旧 key 的结构扩展新功能；保留兼容读取直到有明确数据迁移/清理决定。
+
+### D230-B Next 物料历史与团队跟进备注
+
+2026-12-25 · Active · [批准的 v2 加独立备注权](tasks/active/issue230-material-changes.md)。沿用单一直采发布链，来源按正式订单、来源合同、原始明细与单位比较，人工决定独立留痕。只读历史和个人已读需订单、款式进度、历史三权。内部备注另需 style_progress.note.append，默认管理员、物控经理、跟单经理。绑定来源明细集合，禁止进入供应商清单。证据见 server/local-edition/change-replay.ts、server/cargo/change-facts.ts、database/migrations/0075_material_changes.sql 和 server/auth/team-roles.ts。未授权生产升级。

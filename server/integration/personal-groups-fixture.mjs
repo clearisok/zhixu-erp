@@ -17,6 +17,16 @@ export async function startGroupFixture(t, withUi = false) {
   const app = await startFulfillment(t, { withUi });
   const edition = await syntheticEdition(app.pool);
   const contracts = ["DEMO-670", "DEMO-222", "DEMO-992", "DEMO-318"];
+  const feed = groupFreight(contracts);
+  edition.gps = projectFreight(feed, edition.gps);
+  edition.materialSync = async () => {
+    throw Error("must not query original ledger");
+  };
+  const origin = await app.serve("enabled", edition);
+  return { ...app, origin, edition, contracts, feed };
+}
+
+export function groupFreight(contracts) {
   const rows = contracts.map((contract, i) => ({
     ExpContractNo: contract,
     insideorderno: "IN-" + [0, 2, 3, 4][i],
@@ -74,10 +84,5 @@ export async function startGroupFixture(t, withUi = false) {
       ),
     },
   };
-  edition.gps = projectFreight(feed, edition.gps);
-  edition.materialSync = async () => {
-    throw Error("must not query original ledger");
-  };
-  const origin = await app.serve("enabled", edition);
-  return { ...app, origin, edition, contracts };
+  return feed;
 }

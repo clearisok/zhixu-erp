@@ -11,7 +11,7 @@ from .ainuoke_client import AinuokeClient
 from .contracts import REPORT_CATALOG, build_report_snapshot
 from .server_source import validate_input, ProtectedTransport, identity
 from .selected_source_once import BudgetTransport, BudgetClient, fingerprint, reject_secret_values
-from .pagination import PAGE_SIZE, POLICY, page_count, page_rows, row_multiset
+from .pagination import PAGE_SIZE, POLICY, page_count, row_multiset
 from .capture_failure import CaptureFault, failure, redact
 
 VERSION = 'ainuoke-reliable-capture.v2'
@@ -65,13 +65,22 @@ class ReportReader:
         requests_before, rows_before = self.budget.reports, self.row_count
         expected = None
         index = 1
+        size = self.client.page_size
+        # The private Next directory generation is not a legacy checkpoint.
+        def count(total):
+            if directory and size == 1000:
+                return max(1, (total + size - 1) // size)
+            return page_count(total, size)
+
+        def expected_length(total):
+            return min(size, max(0, total - (index - 1) * size))
         try:
-            while index <= page_count(maximum, self.client.page_size):
+            while index <= count(maximum):
                 # Reserve a whole fresh directory after-pass before spending
                 # detail budget. Earlier good contracts can still be validated.
                 reserve_requests = 0 if directory else page_count(POLICY['directoryMaxRows'], self.client.page_size)
                 reserve_rows = 0 if directory else POLICY['directoryMaxRows']
-                expected_rows = self.client.page_size if expected is None else page_rows(expected,index,self.client.page_size)
+                expected_rows = size if expected is None else expected_length(expected)
                 if self.budget.reports >= self.budget.report_limit-reserve_requests or self.row_count+expected_rows > POLICY['sourceRowLimit']-reserve_rows:
                     raise CaptureFault('capture_budget_exhausted','BATCH','CAPTURE.AGGREGATE_BUDGET',retryable=False,
                                        actual={'requests':self.budget.reports,'rows':self.row_count},
@@ -83,13 +92,13 @@ class ReportReader:
                 reject_secret_values(snapshot,self.client.secrets)
                 record['pages'].append(snapshot)
                 expected = page.total if expected is None else expected
-                if page.page_index!=index or page.page_size!=self.client.page_size or page.total!=expected or len(page.rows)!=page_rows(expected,index,self.client.page_size):
+                if page.page_index!=index or page.page_size!=self.client.page_size or page.total!=expected or len(page.rows)!=expected_length(expected):
                     raise CaptureFault('report_paging_inconsistent',rule_id='REPORT.EXACT_PAGE',
                                        actual={'total':page.total,'page':page.page_index,'pageSize':page.page_size,'rows':len(page.rows)},
-                                       expected={'total':expected,'page':index,'pageSize':self.client.page_size,'rows':page_rows(expected,index,self.client.page_size)})
+                                       expected={'total':expected,'page':index,'pageSize':self.client.page_size,'rows':expected_length(expected)})
                 if directory and self.progress:
                     self.progress('before' if phase=='primary' else 'after',snapshot)
-                if index == page_count(expected,self.client.page_size):
+                if index == count(expected):
                     record['outcome']='complete';return record['pages']
                 index += 1
             raise CaptureFault('report_row_limit',rule_id='REPORT.ROW_BUDGET',actual=expected,expected=maximum,retryable=False)
@@ -117,11 +126,20 @@ class ReportReader:
 
 
 def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, session_owner=None,
-                     catalog_progress=None, request_progress=None, **_legacy_checkpoint):
+                     catalog_progress=None, request_progress=None, next_window=None, **_legacy_checkpoint):
     checked=validate_input(data)
     if checked.get('mode') not in ('catalog-contracts','catalog-discovery'):
         raise ValueError('reliable_capture_scope_invalid')
     if session_owner: session_owner.bind(checked)
+    shared = next_window is not None and checked['mode'] == 'catalog-contracts'
+    wide = next_window is not None and not shared
+    if next_window is not None:
+        if not session_owner or catalog_progress or request_progress:
+            raise ValueError('invalid_next_window')
+        if shared:
+            next_window.require(checked, session_owner, clock())
+        else:
+            next_window.reset()
     reads, contract_failures = [], {}
     underlying=transport or ProtectedTransport(4*1024*1024)
     if diagnostics is not None:
@@ -129,17 +147,23 @@ def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, se
         underlying=DiagnosticTransport(underlying,diagnostics,clock,request_progress)
     budget=BudgetTransport(checked['baseUrl'],underlying,clock,POLICY['reportRequestLimit'])
     client=BudgetClient(AinuokeClient(base_url=checked['baseUrl'],transport=budget,network_retries=0,timeout_seconds=45),
-                        budget,checked['contracts'],checked['mode'],checked.get('materialReport'),session_owner,page_size=PAGE_SIZE)
+                        budget,checked['contracts'],checked['mode'],checked.get('materialReport'),session_owner,page_size=1000 if wide else PAGE_SIZE)
     reader=ReportReader(client,budget,reads,catalog_progress)
     result={'schemaVersion':VERSION,'mode':checked['mode'],'sourceFingerprint':fingerprint(checked),
             'selectedContracts':sorted(checked['contracts']),'pagination':{'version':POLICY['version'],'pageSize':PAGE_SIZE},
             'databaseAccess':'none','sourceActivation':'not-activated','reads':reads,'contractFailures':contract_failures,
             'result':'complete','failure':None,'resumePolicy':'fresh-report-only'}
+    if next_window is not None:
+        result['nextWindow'] = next_window.key
+        if wide:
+            result['pagination'] = {'version':'next-directory.v1','pageSize':1000}
     try:
         session=client.login(checked['username'],checked['password']);reader.jwt=session.jwt_token
-        before=reader.read('order_discovery',{},None,'primary')
-        lookup={}
-        for page in before:
+        before=[] if shared else reader.read('order_discovery',{},None,'primary')
+        lookup=next_window.lookup if shared else {}
+        # For the Next discovery-only request, Node inspects both actual
+        # passes before deciding if a boundary repeat is safe to reread.
+        for page in ([] if wide else before):
             for row in page['rows']:
                 values=row['values'];key=identity(values.get('BillNo'));source_id=str(values.get('id','')).strip()
                 if not key or not source_id or key in lookup or any(v['id']==source_id for v in lookup.values()):
@@ -173,7 +197,10 @@ def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, se
                         'pageSize':PAGE_SIZE,'startedAt':last['startedAt']}.items() if v is not None})
                 contract_failures[contract]=item
                 if item['scope']=='SOURCE':raise
-        reader.read('order_discovery',{},None,'verification')
+        if not shared:
+            after=reader.read('order_discovery',{},None,'verification')
+            if wide:
+                next_window.remember(before, after, session_owner, clock())
     except Exception as error:
         result['result']='failed';result['failure']=failure(error,scope='BATCH',rule_id='CAPTURE.SHARED',secrets=client.secrets)
         if result['failure']['scope']=='SOURCE' and session_owner:session_owner.stop()

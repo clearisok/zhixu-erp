@@ -57,7 +57,10 @@ test("Fresh start: schema, technical-only bootstrap and Server-only empty paths"
     assert.deepEqual((await pool.query("SELECT version::int AS version FROM schema_migrations ORDER BY version")).rows.map(row=>row.version),expectedVersions);
     assert.deepEqual(applied.applied, CURRENT_MIGRATION_FILES);
     const actual = await counts();
-    const initial={schema_migrations:expectedVersions.length,app_permissions:1,...technicalCounts};
+    // 0024 and 0075 declare exactly these keys before server catalogue synchronization.
+    const predeclared = ["style_progress.note.append", "style_progress.settings.edit"];
+    assert.deepEqual((await pool.query("SELECT key FROM app_permissions ORDER BY key")).rows.map(r=>r.key), predeclared);
+    const initial={schema_migrations:expectedVersions.length,app_permissions:predeclared.length,...technicalCounts};
     for (const [table, n] of Object.entries(actual)) assert.equal(n,initial[table as keyof typeof initial]??0,table);
     originalTechnical=await technicalSnapshot();
     assert.deepEqual((await pool.query('SELECT version::int FROM sales_order_attribution_write_epoch')).rows,[{version:0}]);

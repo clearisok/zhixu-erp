@@ -78,27 +78,59 @@ export function declaredNumbers(input: unknown) {
   return numbers;
 }
 
-export function directSink(
+export async function prepareFreight(
+  bundle: AdditionDiscoveryBundle,
   feed: Feed,
   cfg: CollectorConfig,
   owner: ReturnType<typeof createSessionCollector>,
-): DirectSink {
-  return async (bundle) => {
-    const checked = await previewCatalog(bundle);
-    if (!checked.rows.length) throw new SourceError("next_catalog_empty");
-    const requestId = randomUUID();
-    await feed.directory.write({ requestId, bundle: checked.bundle });
-    console.log(
-      JSON.stringify({
-        directory: checked.rows.length,
-        at: checked.capturedAt,
-      }),
+  check: () => Promise<void>,
+) {
+  const checked = await previewCatalog(bundle);
+  if (!checked.rows.length) throw new SourceError("next_catalog_empty");
+  const requestId = randomUUID();
+  const previous = await feed.directory.load().catch((e) => {
+    if (e.code !== "ENOENT") throw e;
+  });
+  if (previous) {
+    const prior = previous.value.bundle.discoveryAfter.flatMap((p) =>
+      p.rows.map((r) => r.values),
     );
+    const current = new Map(
+      checked.rows.map((r) => [r.sourceId, r.salesContractNo]),
+    );
+    if (
+      prior.some(
+        (r) =>
+          current.get(String(r.id).normalize("NFKC").trim()) !==
+          String(r.BillNo).normalize("NFKC").toUpperCase().replace(/\s/gu, ""),
+      )
+    )
+      throw new SourceError("catalog_identity_changed");
+  }
+  await check();
+  await feed.directory.write({ requestId, bundle: checked.bundle });
+  console.log(
+    JSON.stringify({
+      directory: checked.rows.length,
+      at: checked.capturedAt,
+    }),
+  );
+  return async () => {
+    // A retry must not replace a successful publication in the same round.
+    if (feed.publishedInRound()) return;
     const read = async (
       name: "materials" | "invoices" | "declarations",
       report: string,
       contracts?: string[],
     ) => {
+      await check();
+      console.log(
+        JSON.stringify({
+          stage: "freight",
+          report,
+          startedAt: new Date().toISOString(),
+        }),
+      );
       const raw = (await owner.collect(
         cfg,
         { mode: "catalog-discovery", contracts: [] },
@@ -107,12 +139,32 @@ export function directSink(
           nextLogistics: name,
           ...(contracts ? { nextLedger: { report, contracts } } : {}),
         },
-      )) as { logistics?: { problem?: string } };
+      )) as {
+        logistics?: {
+          problem?: string;
+          page?: number;
+          pageSize?: number;
+          group?: number;
+        };
+      };
       const code = raw.logistics?.problem;
-      if (code)
+      if (code) {
+        const { page, pageSize, group } = raw.logistics!;
+        console.warn(
+          JSON.stringify({
+            stage: "freight",
+            report,
+            page: Number.isSafeInteger(page) ? page : undefined,
+            pageSize: Number.isSafeInteger(pageSize) ? pageSize : undefined,
+            group: Number.isSafeInteger(group) ? group : undefined,
+          }),
+        );
+        if (code === "logistics_ledger_identity")
+          throw new SourceError("source_scope_mismatch");
         throw new SourceError(
           /^[a-z_]{1,55}$/.test(code) ? code : "logistics_invalid",
         );
+      }
       return validateDataset(raw.logistics, report);
     };
     try {
@@ -159,6 +211,7 @@ export function directSink(
         }
       }
       const at = new Date().toISOString();
+      await check();
       await feed.freight.write({
         requestId,
         contracts,
@@ -192,6 +245,7 @@ export function directSink(
         throw e;
       // The next scheduled cycle can retry the full set. Never publish half a result.
       console.warn("logistics retained", e.code);
+      return e.code;
     }
   };
 }
