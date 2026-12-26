@@ -1,9 +1,7 @@
-# 织序 Next · 当前接力
+# 织序 · 开发控制台接力
 
-2026-12-27 · main **9942623333d325ee13c46839c9cc4c9171ea351c** · [#259](https://github.com/clearisok/zhixu-erp/pull/259) · [#258 直采出运](tasks/active/issue258-direct-transit.md) · [合并与发布授权](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8097795315)
+2026-12-27 · main **d5d7e099923ad8361559b24b1b0210d6910dfdd2** · [#263 用户范围](https://github.com/clearisok/zhixu-erp/issues/263) · [06 · Codex 开发控制台](https://github.com/users/clearisok/projects/1/views/7)
 
-分支 `feat/258-transit-direct` 从干净的 43feb4bc 同步 #245。保留 D217-F、D258 和双方原记录。复测后核对 CI 与合并提交，备份并隔离恢复验证后只切换应用。保留原应用的回退路径，核对线上版本和服务。最新进度见 [#258](https://github.com/clearisok/zhixu-erp/issues/258)，Windows 验收前保持开放。
+沿用 Project #1 的原 Issue、六个视图和业务状态。同步只写 16 个新列。Mac 用户服务 `com.weaveops.codex-console` 用工作树外的副本和私有事件目录，按约一分钟核对。核验时看 `status.json` 的时间、差异与回读数量。不同步凭据、命令、原对话或绝对路径。验收和部署须各自核对原始证据。
 
-[#245 已合并并发布](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8096603067)。该版 Junto Next 运行应用为 9942623333d325ee13c46839c9cc4c9171ea351c。保留[管理员成本核算](features/COST_TOOL.md)和配套只读服务、[汇率账](tasks/active/issue204-fx-ledger.md)、[按开工跟进](tasks/active/issue230-c1-shipping-risk.md)及物料与生产服务。
-
-[同步前主线](tasks/completed/2026-12-27-before-259-release/main-AI_HANDOFF.md) · [同步前 #259](tasks/completed/2026-12-27-before-259-release/pr259-AI_HANDOFF.md)
+当前已核实 45 行。工程检查点先固定 [D263](DECISION_LOG.md)，下一提交补齐发布清单、操作和恢复说明。未合并，不部署。此前的 [#259 接力](tasks/completed/2026-12-27-before-263/AI_HANDOFF.md) 与[状态](tasks/completed/2026-12-27-before-263/CURRENT_STATE.md)保留原时点。后续发布回执以 [#258](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8098480724) 为准。

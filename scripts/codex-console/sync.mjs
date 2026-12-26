@@ -1,0 +1,191 @@
+import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, readdirSync, unlinkSync, linkSync } from 'node:fs';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { actions, changes, check, fold, hash, isSha, label, number, projectRow, related, time } from './model.mjs';
+import { home, proofFor, pullRequests, readProject, update, updateRuntime } from './github.mjs';
+import { currentTree, gitDir, previews, previewURL, runningVersion, worktrees } from './local.mjs';
+
+const file = name => join(home, name);
+const read = name => JSON.parse(readFileSync(file(name),'utf8'));
+const eventsDir = 'events';
+function save(name, data) {
+  const temporary = file('.' + randomUUID());
+  writeFileSync(temporary, JSON.stringify(data, null, 2) + '\n', { flag:'wx', mode:0o600 });
+  renameSync(temporary, file(name));
+}
+
+function events() {
+  return readdirSync(file(eventsDir)).filter(n => n.endsWith('.json')).sort()
+    .map(n => read(join(eventsDir, n)));
+}
+
+export async function bind() {
+  mkdirSync(file(eventsDir), { recursive:true, mode:0o700 });
+  const prior = existsSync(file('binding.json')) && read('binding.json');
+  const common = gitDir();
+  check(!prior || prior.common === common, 'different-clone');
+  check(worktrees(common).length, 'no-worktrees');
+  const {schema,issues} = await readProject(prior?.schema);
+  if (!prior) save('binding.json', {common, schema});
+  return { view:schema.number, issues:issues.size };
+}
+
+export function eventData(opts, tree, now = Date.now()) {
+  const { action, issue, title, work, reason, url, proof, version, pr } = opts;
+  check(number(issue) && actions.includes(action), 'event-arguments');
+  const event = { action, issue:+issue, branch:tree.branch, at:now, key:hash(issue + '\n' + tree.branch) };
+  if (title) event.title = label(title);
+  if (work) event.work = label(work);
+  if (action === 'block') event.reason = label(reason);
+  if (action === 'preview') event.url = previewURL(url);
+  if (action === 'start') check(event.title, 'title-required');
+  if (action === 'develop') check(event.work, 'work-required');
+  if (['pr','merged'].includes(action)) {
+    check(number(pr), 'pr-required');
+    event.pr = +pr;
+  }
+  if (action === 'accept' || action.startsWith('deploy-')) {
+    check(isSha(version) && proof && (action !== 'accept' || opts.confirmed === true), 'evidence-required');
+    Object.assign(event, {proof,version});
+  }
+  return event;
+}
+
+export async function record(opts) {
+  const { common, schema } = read('binding.json');
+  check(schema?.project, 'missing-binding');
+  const tree = currentTree(common);
+  const event = eventData(opts, tree);
+  if (event.pr) {
+    const pr = (await pullRequests()).find(p => p.n === event.pr);
+    check(pr?.issues.includes(event.issue) && (event.action !== 'merged' || pr.state === 'MERGED'), 'unverified-pr');
+  }
+  if (event.proof) {
+    const at = Date.parse(await proofFor(event));
+    check(at <= Date.now() && Date.now() - at < 24 * 3600_000, 'stale-evidence');
+    if (event.action === 'deploy-success') check(await runningVersion() === event.version.slice(0,8), 'runtime-mismatch');
+    event.at = at;
+  }
+  if (event.url) {
+    await previews([tree], [{branch:tree.branch,preview:event.url}]);
+    check(tree.previews.includes(event.url), 'preview-not-verified');
+  }
+  const all = events();
+  const known = fold(all).get(event.issue)?.get(event.key);
+  if (event.action === 'heartbeat') check(known?.stage === 'develop', 'heartbeat-without-development');
+  if (event.action === 'start' && known?.stage && known.title === event.title) return { duplicate:true, issue:event.issue };
+  if (event.proof && all.some(e => e.proof === event.proof && e.action === event.action)) return {duplicate:true, issue:event.issue};
+  save(join(eventsDir, event.at + '-' + randomUUID() + '.json'), event);
+  return { queued:true, issue:event.issue, action:event.action };
+}
+
+export function plan({project, prs, streams, history, trees, running, now}) {
+  const rows = [], missing = [];
+  for (const [n,item] of project.issues) {
+    const current = [...(streams.get(n)?.values() ?? [])];
+    const links = related(item, prs, current.flatMap(s => s.prs));
+    if (!links.length && !current.length && !history[n] && !trees.some(t => t.refs?.includes(n)) && !Object.keys(item.values).length) {
+      missing.push(n);
+      continue;
+    }
+    const row = projectRow({item, prs, streams:current, history:history[n], trees, running, now});
+    rows.push({ item, row, diff:changes(item,row,now), links:links.map(p => p.n) });
+  }
+  const unmatched = [...streams.keys()].filter(n => !project.issues.has(n));
+  return { rows, missing, unmatched };
+}
+
+async function cycle(apply) {
+  const { common, schema } = read('binding.json');
+  check(schema?.project && schema.fields, 'missing-binding');
+  const log = events();
+  const streams = fold(log);
+  const history = existsSync(file('history.json')) ? read('history.json') : {};
+  const [project, prs, running] = await Promise.all([readProject(schema), pullRequests(), runningVersion()]);
+  const trees = await previews(worktrees(common), [...streams.values()].flatMap(m => [...m.values()]));
+  const now = Date.now();
+  const { rows, missing, unmatched } = plan({project, prs, streams, history, trees, running, now});
+  const writes = rows.filter(r => Object.keys(r.diff).length);
+  const summary = {
+    at:time(now), apply, issues:project.issues.size, prs:prs.length, trees:trees.length, running,
+    rows:rows.length, missing, unmatched, changed:writes.map(r => r.item.n), verified:0, events:log.length,
+  };
+  save('report.json', { ...summary, rows:rows.map(r => ({ issue:r.item.n, prs:r.links, ...r.row })),
+    trees:trees.map(({id,branch,sha,previews}) => ({id,branch,sha,previews})),
+    unlinkedPRs:prs.filter(p => !rows.some(r => r.links.includes(p.n))).map(p => p.n) });
+  if (apply && writes.length) {
+    // Refresh IDs and current values at the write boundary. Never create missing items.
+    const fresh = await readProject(schema);
+    const siteOnly = [];
+    // Give explicit events priority over routine refreshes, especially after a site change.
+    writes.sort((a,b) => Number(streams.has(b.item.n)) - Number(streams.has(a.item.n)));
+    for (const entry of writes) {
+      const {item,diff} = entry;
+      const target = fresh.issues.get(item.n);
+      check(target?.id === item.id && Object.keys(diff).every(k => target.values[k] === item.values[k]), 'concurrent-edit');
+      if (Object.keys(diff).length === 1 && diff['Next 运行版本']) {
+        siteOnly.push(entry);
+        continue;
+      }
+      await update(fresh,target,diff);
+      if (writes.length > 1) await delay(1050);
+    }
+    for (let i=0; i<siteOnly.length; i+=10) {
+      await updateRuntime(fresh,siteOnly.slice(i,i+10));
+      if (i+10 < siteOnly.length) await delay(1050);
+    }
+    const after = await readProject(schema);
+    for (const {item,diff} of writes) {
+      const actual = after.issues.get(item.n);
+      check(actual?.id === item.id && Object.entries(diff).every(([k,v]) => actual.values[k] === v), 'readback-' + item.n);
+      summary.verified++;
+    }
+  }
+  return summary;
+}
+
+// Acquire by linking an already written PID file. An interrupted sync is reconciled
+// by rereading GitHub, never by retrying a blind create or replaying a PATCH.
+function acquire() {
+  const lock = file('sync.lock');
+  const temp = file('.' + randomUUID());
+  writeFileSync(temp, String(process.pid), { flag:'wx', mode:0o600 });
+  try {
+    try { linkSync(temp,lock); }
+    catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const pid = Number(readFileSync(lock,'utf8'));
+      check(Number.isSafeInteger(pid) && pid > 0, 'invalid-lock');
+      try { process.kill(pid,0); return null; }
+      catch (err) { if (err.code !== 'ESRCH') throw err; }
+      unlinkSync(lock);
+      linkSync(temp,lock);
+    }
+    return () => unlinkSync(lock);
+  } finally { unlinkSync(temp); }
+}
+
+export function errorCode(err) {
+  return /^console:[a-z0-9-]+$/.test(err.message) ? err.message : 'console:local-error';
+}
+
+export async function sync(apply) {
+  const release = acquire();
+  if (!release) return { busy:true };
+  try {
+    if (apply && existsSync(file('status.json'))) {
+      const { retryAfter } = read('status.json');
+      if (retryAfter > Date.now()) return { backoff:true, retryAfter };
+    }
+    let summary = await cycle(apply);
+    if (apply && events().length > summary.events) summary = await cycle(true);
+    if (apply) save('status.json',summary);
+    return summary;
+  } catch (err) {
+    const error = errorCode(err);
+    if (apply) save('status.json',{ at:time(Date.now()), error,
+      retryAfter:Date.now() + (error === 'console:rate-limit' ? 15*60000 : error === 'console:access' ? 5*60000 : 0) });
+    throw err;
+  } finally { release(); }
+}
