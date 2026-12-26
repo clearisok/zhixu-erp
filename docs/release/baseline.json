@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "d5d7e099923ad8361559b24b1b0210d6910dfdd2",
+  "baselineSha": "c36fe5e616246002822944e1ead7a64f3a4b1e19",
   "verifiedAt": "2026-12-27",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7328,6 +7328,15 @@
       "sha256": "d42934a7ff209aefe949e16b247f87d017d2bf6feb46f90fccfb375e73f86bb5",
       "supersedes": "next-direct-transit-cost-20261227",
       "changeReason": "D263 limits the developer console to separate evidence on existing project items. All prior product and release decisions are retained."
+    },
+    {
+      "id": "codex-discovery-263-20261227",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5b554c5eb3285b9f16327a6460aeb16dfe7e19ad",
+      "sha256": "710b3251b55e758012de3b06000b0f6f2d0bdb30a6295ef2afaef15f04782149",
+      "supersedes": "codex-project-console-263-20261227",
+      "changeReason": "D263-2 adds read-only conversation discovery and a single pinned index in the private project. Existing product and release authorities are unchanged."
     }
   ],
   "pages": [

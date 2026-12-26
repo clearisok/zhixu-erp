@@ -94,7 +94,7 @@ export function fold(events) {
   return byIssue;
 }
 
-const list = values => [...new Set(values.filter(Boolean))].join(' · ') || unknown;
+export const list = values => [...new Set(values.filter(Boolean))].join(' · ') || unknown;
 const ci = { SUCCESS:'通过', FAILURE:'失败', ERROR:'错误', PENDING:'等待中', EXPECTED:'未上报' };
 const merge = { MERGED:'已合并', CLOSED:'关闭未合并', OPEN:'未合并' };
 const conflicts = { MERGEABLE:'无', CONFLICTING:'有' };

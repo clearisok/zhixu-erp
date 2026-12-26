@@ -1,3 +1,5 @@
+2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#263 对话自动接入](features/CODEX_CONSOLE.md#自动接入) · [表格](https://github.com/users/clearisok/projects/1/views/7) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2026-12-27 · main **d5d7e099923ad8361559b24b1b0210d6910dfdd2** · [#263 开发控制台](features/CODEX_CONSOLE.md) · [表格](https://github.com/users/clearisok/projects/1/views/7) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-27 · main **9942623333d325ee13c46839c9cc4c9171ea351c** · [#259](https://github.com/clearisok/zhixu-erp/pull/259) · [#258 直采出运](tasks/active/issue258-direct-transit.md) · [合并与发布授权](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8097795315)

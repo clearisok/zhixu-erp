@@ -1,5 +1,9 @@
 # 决策日志
 
+### D263-2 · 在既有控制台发现对话
+
+2026-12-27 · Active · [用户范围与方案 v2](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099612765)。补充 D263。[本机发现](../scripts/codex-console/discovery.mjs)只读本仓库独立对话的目录、名称、分支和活动元数据。对话活动不证明正在开发。明确任务事件或独立工作树可核验的提交与 PR 引用才建立本轮对应。复用 Issue，其他对话集中在原私有 Project 内一条[固定身份的草稿索引](../scripts/codex-console/github.mjs)。不读消息、工具内容或环境转储。历史关联不自动延续到新一轮，不生成开发心跳。验收、合并及发布边界仍按 D263。新主线 [#264](https://github.com/clearisok/zhixu-erp/pull/264) 的事件缺失保护对自动发现同样生效。发现关联不补造事件，不降低上次成功的事件数。
+
 ### D263 · 开发控制台的证据与写入范围
 
 2026-12-27 · Active · [用户授权和方案 v1](https://github.com/clearisok/zhixu-erp/issues/263)。在原 [Project #1](https://github.com/users/clearisok/projects/1/views/7) 复用已有 Issue。一行可列多个 PR，每个 PR 可关联多个 Issue。原业务 Status 和自动化继续独立运作。同步限新列，不能批准、合并、关闭、触发部署或产生业务写入。
