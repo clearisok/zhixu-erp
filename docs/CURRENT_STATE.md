@@ -1,6 +1,6 @@
 # 织序 Next · 当前状态
 
-2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [#204 V5](tasks/active/issue204-fx-ledger.md) · [前一版状态与限制](tasks/completed/2026-12-26-before-204/CURRENT_STATE.md)
+2026-12-26 · main **0369a311a7228b809b0d79e70a8960d59ba3c7f8** · [#204 V5](tasks/active/issue204-fx-ledger.md) · [#261 状态与限制](tasks/completed/2026-12-26-before-204/CURRENT_STATE-261.md)
 
 #204 开发中，已通过第一轮隔离库和 Next 界面验证。独立价格记录按报价、修订与方案隔离。按整单计价交期选择，变更需要人工确认。历史来源、成交、合同、排产和冻结金额不自动改写。其余模块回归及交付证据待补，未代替用户业务验收。
 

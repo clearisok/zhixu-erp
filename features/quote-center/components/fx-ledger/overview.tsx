@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useProtectedRouter } from "@/components/foundation/server-navigation-protection";
 import { AppShell, Button, Card, PageContainer, Modal } from "@/components/foundation";
 import { useServerSession } from "@/features/server-auth";
+import { quoteListReturn } from "../../server/quote-board-return";
 import { QuoteOrderPricingDialog } from "../quote-order-pricing";
 import type { FxOverview, OrderProposal, PriceSummary } from "../../model/fx-ledger";
 import { ReviewDialog } from "./review";
@@ -57,12 +58,9 @@ export function PriceOverview({ id }: { id: string }) {
   }
   const [term, setTerm] = useState(query.get("find") || ""),
     [commercial, manage] = useState(false);
-  const scope =
-    "view=" +
-    (query.get("view") === "detail" ? "detail" : "board") +
-    (query.get("filing") === "archived" ? "&filing=archived" : "");
-  const list = "/quote-center?" + scope;
-  const detail = "/quote-center/detail?id=" + encodeURIComponent(id) + "&" + scope;
+  const list = quoteListReturn(session, query, id);
+  const scope = list.split("?")[1];
+  const detail = "/quote-center/detail?id=" + encodeURIComponent(id) + (scope ? "&" + scope : "");
   const versions = new Map(data?.prices.map((p) => [p.revisionId, p.revision]));
   const [scopeId, setScope] = useState(query.get("group") || "");
   const current = data?.prices.find((p) => p.price.id === selected);

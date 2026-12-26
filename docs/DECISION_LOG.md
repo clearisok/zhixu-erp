@@ -1,5 +1,9 @@
 # 决策日志
 
+### D254-A · 筛选合计与入库数量核对
+
+2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-weaveops-ok.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。
+
 ### D252 · Next 暂未报关原组的人工归并
 
 2026-12-26 · Active · [v1 用户批准与验证](tasks/active/issue252-shipment-merge.md)。只对经用户明确核对的人工归并补充 D224-B、D238。仍须有唯一已核实的真实发票。按[完整分配身份](../server/cargo/shipment-scope.ts)验证当前归属及双方明细，使用[独立追加记录](../database/migrations/0076_shipment_merges.sql)保留操作者和依据。原到厂记录不可更改。仅[重放](../server/cargo/shipment-merges.ts)顺序、成员、日期和原票一致的明确新增范围才能继承已记到厂。目标票预计日沿用目标口径，最晚出库日取合并范围。预计补录不作为实收。上游补号一致时只计一次，冲突保留历史并待复核。不改变其他自动归批、独立手工台账或已确认数量规则。

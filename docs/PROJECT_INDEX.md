@@ -1,4 +1,6 @@
-2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [#204 报价、整单计价交期及多次汇率调整](tasks/active/issue204-fx-ledger.md)
+2026-12-26 · main **0369a311a7228b809b0d79e70a8960d59ba3c7f8** · [#204 报价、整单计价交期及多次汇率调整](tasks/active/issue204-fx-ledger.md)
+
+2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [Weaveops 已确认的 W18–W28 与本机演示](tasks/active/issue254-weaveops-ok.md) · [Next](features/NEXT_DESK.md) · [报价](features/QUOTE_CENTER.md) · [此前主线](tasks/completed/2026-12-26-before-254-weaveops-ok/CURRENT_STATE.md)
 
 2026-12-26 · main **b0fc4f1acb71441e18db085bebdb557e63b32c05** · [#255 发票归并和排序](tasks/active/issue252-shipment-merge.md) · [#256 单合同隔离](tasks/active/issue236-next-material-recovery.md#v6-单合同格式隔离)
 
