@@ -77,7 +77,7 @@ export type QuoteMasterServerClient = {
   supplierSuggestions(): Promise<string[]>;
   getSettings(): Promise<GlobalQuoteSettingsDto | null>;
   listPresets(): Promise<ManufacturingPresetDto[]>;
-  resolveDefaults(brandId?: string, salespersonId?: string): Promise<ResolvedQuoteDefaultsDto>;
+  resolveDefaults(brandId?: string, salespersonId?: string, quoteDate?: string): Promise<ResolvedQuoteDefaultsDto>;
   saveSettingsBundle(input: { expectedVersion: number; settings: SettingsWrite; manufacturingPresets: SettingsBundlePreset[] }): Promise<{ settings: GlobalQuoteSettingsDto; manufacturingPresets: ManufacturingPresetDto[]; createdPresetIds: Record<string,string> }>;
 };
 
@@ -125,10 +125,11 @@ export function createQuoteMasterServerClient(options: { baseUrl?: string; fetch
       return value.settings;
     }),
     listPresets: () => request<{ manufacturingPresets: ManufacturingPresetDto[] }>("/api/v1/quote-settings/manufacturing-presets").then((value) => requiredArray(value,"manufacturingPresets")),
-    resolveDefaults: (brandId, salespersonId) => {
+    resolveDefaults: (brandId, salespersonId, quoteDate) => {
       const params = new URLSearchParams();
       if (brandId) params.set("brandId", brandId);
       if (salespersonId) params.set("salespersonId", salespersonId);
+      if (quoteDate) params.set("quoteDate", quoteDate);
       return request<{ defaults: ResolvedQuoteDefaultsDto }>(`/api/v1/quote-settings/resolved-defaults?${params}`).then((value) => requiredObject(value,"defaults"));
     },
     saveSettingsBundle: (input) => mutation<{ settings: GlobalQuoteSettingsDto; manufacturingPresets: ManufacturingPresetDto[]; createdPresetIds: Record<string,string> }>("PATCH","/api/v1/quote-settings/bundle",input).then((value) => {

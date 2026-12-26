@@ -1,4 +1,5 @@
 "use client";
+import {useOutputPicker} from "./fx-ledger/outputs";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
 import {Mix} from "@/features/next-desk/quote-studio";
 import {QuoteRail} from "@/features/next-desk/boards";
@@ -181,15 +182,19 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const router = useRouter();
   const listParams = useSearchParams();
   const serverSession = useServerSession();
-  const quoteListHref = nextDeskEnabled() ? quoteListReturn(serverSession, listParams, initialQuote.id) : "/quote-center";
+  const frozenPrice=serverMode&&nextDeskEnabled()&&!!listParams.get("frozen");
+  const fromPrices=serverMode&&nextDeskEnabled()&&listParams.get("fromPrices")==="1";
+  const returnParams=new URLSearchParams({id:initialQuote.id,prices:"1"});
+  for(const k of ["view","filing","back","row","find","group"])if(listParams.get(k))returnParams.set(k,listParams.get(k)!);
+  const quoteListHref = fromPrices ? "/quote-center/detail?" + returnParams.toString() : nextDeskEnabled() ? quoteListReturn(serverSession, listParams, initialQuote.id) : "/quote-center";
   const q3Authority = masterSettingsAuthority();
   const { can: permissionCan, currentUser } = usePermissions();
   const can: typeof permissionCan = (permission) => !(serverMode && ["quote.revision.delete", "order.create"].includes(permission)) && permissionCan(permission);
   const serverMasters = useMemo(() => createServerQuoteMasterDependencies(serverSession.permissions), [serverSession.permissions]);
   const [quote, setQuote] = useState<Quote>(initialQuote);
-  const initialRevision = getDefaultRevision(initialQuote);
+  const initialRevision = (fromPrices&&serverSession.hasPermission("quote.revision.view")?initialQuote.revisions.find(r=>r.revisionId===listParams.get("revision")):null)??getDefaultRevision(initialQuote);
   const [viewedRevisionId, setViewedRevisionId] = useState(initialRevision.revisionId);
-  const [activePriceId, setActivePriceId] = useState(initialRevision.priceVersions[0]?.id || "");
+  const [activePriceId, setActivePriceId] = useState((fromPrices?initialRevision.priceVersions.find(p=>p.id===listParams.get("plan"))?.id:null)??initialRevision.priceVersions[0]?.id??"");
   const [versionModal, setVersionModal] = useState<VersionModalState>(null);
   const [priceVersionDeleteTargetId, setPriceVersionDeleteTargetId] = useState<string | null>(null);
   const [versionDraft, setVersionDraft] = useState({ name: "", quantity: "", description: "" });
@@ -212,6 +217,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const [inlineCost,setInlineCost]=useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const pricePicker=useOutputPicker(serverMode&&nextDeskEnabled()&&serverSession.hasPermission("commercial.sale.view"));
   const [exportPlans,setExportPlans]=useState<import("./quote-export-modal").ExportPlans>({});
   const [exportFields,setExportFields]=useState<import("../export/customer-fields").CustomerField[]>([]);
   const [exportScope, setExportScope] = useState<QuoteExportScope>("all");
@@ -255,7 +261,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
 
   const currentRevision = getDefaultRevision(quote);
   const revision = quote.revisions.find((item) => item.revisionId === viewedRevisionId) ?? currentRevision;
-  const isHistorical = revision.revisionId !== quote.defaultRevisionId;
+  const isHistorical = frozenPrice||revision.revisionId !== quote.defaultRevisionId;
   const activeVersion = revision.priceVersions.find((version) => version.id === activePriceId) ?? revision.priceVersions[0];
   const canViewCommercialSale = !serverMode || serverSession.hasPermission("commercial.sale.view");
   const canEditCommercialSale = !serverMode || serverSession.hasPermission("commercial.sale.view") && serverSession.hasPermission("commercial.sale.edit");
@@ -310,7 +316,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   })) : undefined, [persistence, initialQuote.id, viewedRevisionId]);
   const legacyStyleReference = serverMode ? undefined : revisionLegacyStyleReference(revision);
   const styleImageAsset = useAttachmentAsset(revision.styleImageAttachmentId, legacyStyleReference, attachmentController);
-  const canEditQuote = (!serverMode || masterStatus === "ready") && !quoteFrozen && can("quote.edit");
+  const canEditQuote = !frozenPrice && (!serverMode || masterStatus === "ready") && !quoteFrozen && can("quote.edit");
   const canEditCosts = canEditQuote && can("quote.cost.edit");
   // A pending or unconfirmed write locks the controls without changing the cost layout.
   const writeLocked = serverBusy || Boolean(serverError);
@@ -746,9 +752,12 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       const { customerExport, downloadCustomerFile } = await import("../server/customer-export-client");
       const files=[];
       const expectedVersion=persistence.getVersion();
+      const chosen=await pricePicker.choose([{quoteId:targetQuote.id,expectedVersion}],exportPlans);
+      if(!chosen)return false;
+      if(chosen.size&&exportFields.length){notify("汇率调价报价仅导出对客信息，请取消内部成本字段。");return false;}
       for(const [revisionId,priceVersionIds] of Object.entries(exportPlans)){
         if(!priceVersionIds.length)continue;
-        files.push(await customerExport(targetQuote.id,{expectedVersion,revisionId,priceVersionIds,fields:exportFields}));
+        files.push(await customerExport(targetQuote.id,{expectedVersion,revisionId,priceVersionIds,output:chosen.get(revisionId),fields:exportFields}));
       }
       if(!files.length)throw new Error("请至少选择一个价格方案");
       if(files.length===1)downloadCustomerFile(files[0]);
@@ -779,7 +788,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     setExporting(true);
     try {
       const { targetQuote, targetRevision } = await resolveTarget();
-      await runExcelExport(targetQuote, targetRevision);
+      if(await runExcelExport(targetQuote, targetRevision)===false)return false;
       setExportOpen(false);
       return true;
     } catch (error) {
@@ -841,6 +850,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   };
 
   const reportServerSaveFailure = (error: unknown) => {
+    if(error instanceof Error && "code" in error && error.code==="fx_default_changed"){ notify(error.message); return; }
     const status = error && typeof error === "object" && "status" in error ? `HTTP ${String(error.status)}` : "网络/精度";
     const prefix = error && typeof error === "object" && "quoteSavedVersion" in error ? "前一步报价已保存；估算保存未确认。" : "";
     setServerError(`${prefix}Server 保存未完成（${status}）；未保存草稿保留。请显式重新读取并核对，不自动重试、不保存至 Browser。`);
@@ -928,6 +938,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     }
     try { await requestPersist("navigate"); } catch (error) {
       if (!serverMode) throw error;
+      if(error instanceof Error && "code" in error && error.code==="fx_default_changed"){ notify(error.message); return; }
       setServerError("Server 保存未确认，未保存草稿保留；请显式核对。未离开页面、未写 Browser。");
     }
   };
@@ -1169,7 +1180,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     if (mode === "apply") {
       let defaults: ResolvedQuoteDefaults;
       try {
-        if (q3Authority === "server") defaults = await serverMasters.resolveDefaults(brandId, salespersonId);
+        if (q3Authority === "server") defaults = await serverMasters.resolveDefaults(brandId, salespersonId, nextDeskEnabled() ? baseInfo.quoteDate || undefined : undefined);
         else {
           const systemSettings = masterSettings ?? loadGlobalQuoteSettings();
           defaults = resolveQuoteDefaults(sourceState, brandId, salespersonId, {
@@ -1181,6 +1192,11 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       } catch (error) {
         if (sequence !== masterSwitchSequenceRef.current) return;
         if (error instanceof QuoteMasterServerError && error.status === 401) serverSession.invalidate();
+        if(error instanceof QuoteMasterServerError && error.code==="fx_missing_policy"){
+          setMasterSwitchIntent(intent);
+          notify("该报价日缺少历史汇率，请保留原资料并在备注补充核实依据。");
+          return;
+        }
         setMasterError("Server 默认资料读取失败；当前报价草稿未改变，也未回退 Browser。");
         setMasterSwitchIntent(intent);
         notify("Server 默认资料读取失败；当前报价草稿已保留。");
@@ -1358,21 +1374,23 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   // persistence callback or read its saved baseline ref during render.
   // eslint-disable-next-line react-hooks/refs
   for (const action of contextualActions) {
+    if(frozenPrice)continue;
     if (serverMode && !["revisions", "current-revision", "create-price-version", "edit-price-version", "confirmation", "export", "operation-log", "settings", "delete"].includes(action.id)) continue;
     if (serverMode && action.id === "operation-log" && !can("audit_log.view")) continue;
     if (!serverMode && quoteFrozen && !["revisions", "operation-log", "export", "current-revision"].includes(action.id)) continue;
     visibleActions.push(action);
   }
   const quoteActionBarProps = { leadingAction:visibleActions.find(a=>a.id==="confirmation"), actions: visibleActions.filter(a=>a.id!=="confirmation"),
-    primaryAction: quoteFrozen ? undefined : primaryAction, quickNavigationItems };
+    primaryAction: frozenPrice||quoteFrozen ? undefined : primaryAction, quickNavigationItems };
 
   const allowEstimate=!isHistorical && revision.baseInfo.quoteType!=="processing" && can("estimate.view") && (!persistence || persistence.canReadEstimate());
   const headerActions = <div className="qc-quote-header-controls">
-    {serverMode&&!isNew&&<QuoteOrderPriceEntry key={quote.id+serverSession.user?.id} quoteId={quote.id} disabled={serverBusy||isDirty} laborOnly={revision.baseInfo.quoteType==='processing'}/>}
+    {frozenPrice&&<div className="qc-workspace-metadata" role="status"><b>已生效价格 · 只读</b><span>汇率 {activeVersion.pricingParameters.usdCnyRate}</span>{canViewCommercialSale&&<b>客人确认价 ¥{activeVersion.confirmation?.confirmedGarmentPrice??'—'}</b>}</div>}
+    {serverMode&&!isNew&&!frozenPrice&&<QuoteOrderPriceEntry key={quote.id+serverSession.user?.id} quoteId={quote.id} disabled={serverBusy||isDirty} laborOnly={revision.baseInfo.quoteType==='processing'}/>}
     <QuoteActionBar {...quoteActionBarProps} keepPrimaryVisible onModeChange={setHeaderActionMode} />
   </div>;
 
-  return <PermissionAuthorityProvider can={can}><NumberPrecisionContext.Provider value={serverMode ? precision : null}><AppShell headerActions={headerActions} title={isNew ? "新建报价" : "款式报价明细"} backTarget={{ href: quoteListHref, label: "返回报价中心" }} onRequestNavigation={requestNavigation} onRequestLogout={requestLogout}><PageContainer className={serverMode ? "qc-server-quote-detail" : undefined}>
+  return <PermissionAuthorityProvider can={can}><NumberPrecisionContext.Provider value={serverMode ? precision : null}><AppShell headerActions={headerActions} title={isNew ? "新建报价" : "款式报价明细"} backTarget={{ href: quoteListHref, label: fromPrices?"返回报价版本与价格":"返回报价中心" }} onRequestNavigation={requestNavigation} onRequestLogout={requestLogout}><PageContainer className={serverMode ? "qc-server-quote-detail" : undefined}>
     {quoteFrozen && <div role="status" className="qc-form-alert">报价迁移冻结 · 只读。现有报价与附件可查看、下载和导出。</div>}
     {(!serverMode || q3Authority === "frozen") && q3AuthorityNotice}
     {unsafeNumbers.size > 0 && <ErrorState title="数值无法安全精确读写，保存已阻止" description="请修正输入；系统不会舍入后保存。" />}
@@ -1422,9 +1440,9 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       </Card></div>
       {revision.baseInfo.quoteType!=='processing'&&<div id="quote-section-other-costs" className="qc-page-section-anchor"><CostTable title="其他费用" description="包装、运输、管理分摊等费用" namePlaceholder="请输入费用名称" lines={activeVersion.otherCosts} onChange={updateOtherLine} onAdd={addOtherLine} onDelete={(lineId) => { defaultsStateRef.current.otherTouched = true; defaultsStateRef.current.otherAuto = false; updateActiveVersion((version) => ({ ...version, otherCosts: version.otherCosts.filter((line) => line.id !== lineId) })); }} /></div>}
     </div></fieldset> : <Card className="qc-editor-surface qc-permission-cost-hidden"><strong>成本信息不可见</strong><p>暂无成本查看权限，请联系管理员。</p></Card>}
-    <section id="quote-section-confirmation" className="qc-workspace-reference qc-page-section-anchor"><div><span>客户确认</span><strong>{isHistorical ? (activeVersion.confirmation ? "历史价格方案已确认" : "历史价格方案未确认") : activeServerTerms?.linkage === "linked" ? (linkedCurrentConfirmationComplete ? "Server 共享条款已确认" : "Server 共享条款未确认") : activeConfirmationAuthority === "unknown_blocked" ? "关联未核实" : activeVersion.confirmation ? "当前价格方案已确认" : "当前价格方案未确认"}</strong><small>{isHistorical ? "历史快照只读" : activeServerTerms?.linkage === "linked" ? `Server current · v${activeServerTerms.current?.version ?? 0} · ${commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing")}` : activeServerTermsState === "ready" ? (serverMode ? "使用已保存的 Server 报价确认快照" : "已证明未关联正式订单 · 保留本地确认流程") : activeServerTermsState === "legacy_pre_activation" ? "Server linkage 未激活 · 保留现有本地确认流程" : "关联状态未知 · 禁止本地确认"} · {revision.revisionLabel} · {activePriceDisplayName}</small></div>{!isNew && !quoteFrozen && <Button permission="quote.confirm" variant="secondary" disabled={serverMode && (isHistorical || serverBusy || Boolean(serverError))} onClick={openConfirmation}>{activeServerTerms?.linkage === "linked" ? "查看 / 更新共享条款" : activeVersion.confirmation ? "查看 / 更新确认" : "客户确认"}</Button>}</section>
+    <section id="quote-section-confirmation" className="qc-workspace-reference qc-page-section-anchor"><div><span>客户确认</span><strong>{isHistorical ? (activeVersion.confirmation ? "历史价格方案已确认" : "历史价格方案未确认") : activeServerTerms?.linkage === "linked" ? (linkedCurrentConfirmationComplete ? "Server 共享条款已确认" : "Server 共享条款未确认") : activeConfirmationAuthority === "unknown_blocked" ? "关联未核实" : activeVersion.confirmation ? "当前价格方案已确认" : "当前价格方案未确认"}</strong><small>{frozenPrice && canViewCommercialSale ? `客人确认价 ¥${activeVersion.confirmation?.confirmedGarmentPrice??'—'} · 汇率 ${activeVersion.pricingParameters.usdCnyRate}` : isHistorical ? "历史快照只读" : activeServerTerms?.linkage === "linked" ? `Server current · v${activeServerTerms.current?.version ?? 0} · ${commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing")}` : activeServerTermsState === "ready" ? (serverMode ? "使用已保存的 Server 报价确认快照" : "已证明未关联正式订单 · 保留本地确认流程") : activeServerTermsState === "legacy_pre_activation" ? "Server linkage 未激活 · 保留现有本地确认流程" : "关联状态未知 · 禁止本地确认"} · {revision.revisionLabel} · {activePriceDisplayName}</small></div>{!isNew && !quoteFrozen && <Button permission="quote.confirm" variant="secondary" disabled={serverMode && (isHistorical || serverBusy || Boolean(serverError))} onClick={openConfirmation}>{activeServerTerms?.linkage === "linked" ? "查看 / 更新共享条款" : activeVersion.confirmation ? "查看 / 更新确认" : "客户确认"}</Button>}</section>
     <div id="quote-section-attachments" className="qc-page-section-anchor"><QuoteAttachmentPanel stylePasteRef={stylePasteRef} revision={revision} readOnly={quoteReadOnly} pendingEdit={pendingEdit} createdBy={revision.baseInfo.salespersonName || currentUser.name} previewAttachmentId={attachmentPreviewId} onPreviewAttachmentIdChange={setAttachmentPreviewId} controller={attachmentController} onBusyChange={serverMode ? setServerBusy : undefined} onMutationError={serverMode ? (error) => { if (attachmentMutationNeedsReconciliation(error)) setServerError(error instanceof Error ? error.message : "附件命令未确认；保留其它草稿并显式核对 Server，不自动重试或回退 IndexedDB。"); } : undefined} onChange={serverMode ? () => undefined : updateRevision} onAttachmentRemoved={(attachmentId) => { if (!serverMode && !quoteReferencesAttachment(readableEstimateQuote(quote), attachmentId, revision.revisionId)) pendingAttachmentDeletesRef.current.add(attachmentId); }} notify={notify} /></div>
-    {!isNew && <section id="quote-section-history" className="qc-workspace-reference qc-page-section-anchor"><div><span>报价历史</span><strong>{revision.revisionLabel} · {revision.reason}</strong></div><Button permission="quote.revision.view" variant="secondary" onClick={() => setRevisionManagerOpen(true)}>查看报价历史</Button></section>}
+    {!isNew && !frozenPrice && <section id="quote-section-history" className="qc-workspace-reference qc-page-section-anchor"><div><span>报价历史</span><strong>{revision.revisionLabel} · {revision.reason}</strong></div><Button permission="quote.revision.view" variant="secondary" onClick={() => setRevisionManagerOpen(true)}>查看报价历史</Button></section>}
     </FormShell>
     <QuickMasterDataCreate request={quickMasterRequest} state={masterData} authority={q3Authority} canMaster={canQ3} persistMaster={persistMaster} onStateChange={setMasterData} onClose={() => setQuickMasterRequest(null)} onBrandCreated={(brand, nextState) => { setMasterData(nextState); requestBrandChange(brand.id, { label: brand.name }, nextState); }} onSalespersonCreated={(salesperson, nextState) => { setMasterData(nextState); requestSalespersonChange(salesperson.id, { label: salesperson.name }, nextState); }} notify={notify} />
 
@@ -1432,7 +1450,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     {priceSyncRequest && <PriceVersionCostSyncModal open candidates={priceSyncRequest.candidates} onClose={() => setPriceSyncRequest(null)} onConfirm={commitPriceVersionSync} onCurrentOnly={saveCurrentPriceVersionOnly} />}
     <PriceVersionDifferencesModal open={priceDifferencesOpen} differences={unconfirmedCostDifferences} onClose={() => setPriceDifferencesOpen(false)} />
     <Modal open={exportDifferenceWarningOpen} title="发现未确认的价格版本差异" description="建议确认后再导出；该提醒不会阻止你继续导出。" onClose={() => setExportDifferenceWarningOpen(false)} className="qc-export-difference-modal" footer={<><Button variant="secondary" onClick={() => { setExportDifferenceWarningOpen(false); setPriceDifferencesOpen(true); }}>查看差异</Button><Button onClick={() => { setExportDifferenceWarningOpen(false); setExportOpen(true); }}>仍然导出</Button></>}><div className="qc-export-difference-warning"><strong>{unconfirmedCostDifferences.length} 项未确认差异</strong><p>已明确标记为独立调整的版本差异不会出现在这里。</p></div></Modal>
-    <QuoteExportModal plans={exportPlans} fields={exportFields} onPlans={setExportPlans} onFields={setExportFields} revisions={quote.revisions.filter(r=>!r.readOnly||can("quote.revision.view"))} editTemplate={can("settings.template.edit")} serverMode={serverMode} open={exportOpen} revisionLabel={revision.revisionLabel} scope={exportScope} guardMode={exportGuardMode} loading={exporting} onScopeChange={setExportScope} onClose={() => setExportOpen(false)} onExport={async () => { await exportCurrentRevision(); }} onExportSaved={async () => { await exportSavedRevision(); }} onSaveAndExport={saveAndExportRevision} />
+    {pricePicker.modal}
+    <QuoteExportModal plans={exportPlans} fields={exportFields} onPlans={setExportPlans} onFields={setExportFields} revisions={quote.revisions.filter(r=>!r.readOnly||can("quote.revision.view"))} editTemplate={can("settings.template.edit")} serverMode={serverMode} open={exportOpen&&!pricePicker.modal} revisionLabel={revision.revisionLabel} scope={exportScope} guardMode={exportGuardMode} loading={exporting} onScopeChange={setExportScope} onClose={() => setExportOpen(false)} onExport={async () => { await exportCurrentRevision(); }} onExportSaved={async () => { await exportSavedRevision(); }} onSaveAndExport={saveAndExportRevision} />
     <Modal open={Boolean(versionModal)} title={creatingSecondPriceVersion ? "创建价格版本" : versionModal?.mode === "copy" ? "复制价格版本" : "编辑价格版本"} description={versionModal?.mode === "copy" ? `基于当前${creatingSecondPriceVersion ? "基础价格" : "查看的价格版本"}复制面料、辅料、工价和其他费用；不会复制数量与客户确认结果。` : "修改名称、数量和说明，不改变该版本成本。"} onClose={() => setVersionModal(null)} onSubmit={submitVersionModal} footer={versionModal?.mode === "edit" ? <div className="qc-modal-footer-split"><Button permission="quote.price_version.delete" variant="danger" onClick={() => requestDeletePriceVersion(versionModal.sourceId)}>删除价格版本</Button><div><Button variant="secondary" onClick={() => setVersionModal(null)}>取消</Button><Button type="submit">保存修改</Button></div></div> : <><Button variant="secondary" onClick={() => setVersionModal(null)}>取消</Button><Button type="submit">{creatingSecondPriceVersion ? "确认创建" : "确认复制"}</Button></>}><div className="qc-modal-form"><FormItem label="价格版本名称" required><input className={`qc-control ${versionError ? "qc-control-error" : ""}`} autoFocus value={versionDraft.name} placeholder="请填写价格版本名称" onChange={(event) => { setVersionDraft({ ...versionDraft, name: event.target.value }); if (versionError) setVersionError(""); }} /></FormItem>{versionError && <p className="qc-form-alert">{versionError}</p>}<FormItem label="数量" required><input className="qc-control" inputMode="decimal" placeholder="请输入数量" value={versionDraft.quantity} onChange={(event) => { if (/^\d*(?:\.\d*)?$/.test(event.target.value)) setVersionDraft({ ...versionDraft, quantity: event.target.value }); }} /></FormItem><FormItem label="说明"><textarea className="qc-control" value={versionDraft.description} onChange={(event) => setVersionDraft({ ...versionDraft, description: event.target.value })} /></FormItem></div></Modal>
     <Modal open={Boolean(priceVersionDeleteTargetId)} title="删除价格版本？" description="删除后，此价格版本将从当前报价中移除，操作不可撤销。" onClose={() => setPriceVersionDeleteTargetId(null)} onSubmit={confirmDeletePriceVersion} footer={<><Button variant="secondary" onClick={() => setPriceVersionDeleteTargetId(null)}>取消</Button><Button type="submit" variant="danger">确认删除</Button></>}>
       <div className="qc-delete-price-version-message"><p>确认删除“{revision.priceVersions.find((version) => version.id === priceVersionDeleteTargetId)?.name ?? "当前价格版本"}”吗？</p>{revision.priceVersions.find((version) => version.id === priceVersionDeleteTargetId)?.confirmation && <strong>该价格版本已有客户确认信息，请确认是否删除。</strong>}</div>

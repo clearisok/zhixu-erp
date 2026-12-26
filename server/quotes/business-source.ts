@@ -45,14 +45,15 @@ export async function readCurrentBindings(client: PoolClient, roots: Root[], ver
   return result;
 }
 
-/** Only the selected default revisions; no aggregate/history/Estimate read or per-PV SQL. */
-export async function readBusinessSources(client: PoolClient, roots: Root[], columns: BusinessColumn[]) {
+/** Only the server-resolved revisions; no aggregate/history/Estimate read or per-PV SQL. */
+export async function readBusinessSources(client: PoolClient, roots: Root[], columns: BusinessColumn[], selectedRevisions=false) {
   const sources = roots.map(root => ({ ...root, versions: [] } as BusinessSource));
   if (!roots.length) return { sources, bindings: new Map<string, CurrentBinding>() };
   const rows = (await client.query<{ quote_id: string; revision_id: string; id: string; name: string; quantity: string | null }>(
     `SELECT p.quote_id,p.revision_id,p.id,p.metadata->>'name' AS name,p.quantity::text FROM quote_center_price_versions p
-     JOIN quote_center_quotes q ON q.id=p.quote_id AND q.default_revision_id=p.revision_id
-     WHERE p.quote_id=ANY($1::text[]) ORDER BY p.quote_id,p.position`, [roots.map(r => r.id)])).rows;
+     JOIN quote_center_quotes q ON q.id=p.quote_id AND p.revision_id=COALESCE(($2::jsonb)->>q.id,q.default_revision_id)
+     WHERE p.quote_id=ANY($1::text[]) ORDER BY p.quote_id,p.position`, [roots.map(r => r.id),
+      selectedRevisions?Object.fromEntries(roots.map(r=>[r.id,r.revisionId])):{}])).rows;
   const snapshots = rows.map(v => JSON.stringify([v.quote_id, "price", v.revision_id, v.id]));
   const costs = columns.some(c => calculatedColumns.includes(c)) ? await readCostSnapshots(client, snapshots) : new Map();
   const wantsConfirmation = columns.some(c => confirmationColumns.includes(c));

@@ -1,5 +1,11 @@
 # 决策日志
 
+### D204-V5 · 同一报价修订保留独立价格
+
+2026-12-26 · Active · [用户授权及方案](tasks/active/issue204-fx-ledger.md)。仅限 Next。[价格日历](../server/quotes/fx-ledger/calendar.ts)替代旧汇率事件每次新建默认修订的方式，保留 D206 同源隔离和 D-145 正式来源权限。一个产品修订下的同一价格方案可有多条已确认价格，适用档以已核实整单成衣交期和生效序号确定。客户确认、逐色实际成交、财务月份采用分别留据。品牌政策只作用于随后显式取值的报价。历史不能证明时不得推价。
+
+[订单成交](../server/quotes/fx-ledger/orders.ts)按目标确认价加实际议价计算。未选、保价、锁价和目录核实分别记录。改期不自动改成交。新增或更正以[同事务批次](../server/quotes/fx-ledger/events.ts)追加，任何冻结月均保护整单。见 [数据结构](../database/migrations/0077_quote_fx_ledger.sql)、[操作与恢复](features/QUOTE_FX_LEDGER.md)及[财务核验](../server/closing/sale-review.ts)。
+
 ### D254-A · 筛选合计与入库数量核对
 
 2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-weaveops-ok.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。

@@ -7,6 +7,7 @@ import { findTermsByQuoteProvenance, lockQuoteTermsContext, type QuoteProvenance
 import {resolveConfirmationSource} from '../confirmed-commercial-terms/confirmation-source.js';
 
 export type CommercialCandidate = QuoteProvenance & {
+ fx?:import('../../features/quote-center/model/fx-ledger.js').FxAssignment;
  quoteVersion:number;quoteType:'distribution'|'processing';sourceKind:'cct'|'quote_confirmation';
  sourceCctId:string|null;sourceCctVersion:number|null;sourceConfirmedAt:string;
  salePrice:string|null;saleCurrency:'CNY';laborPrice:string;laborCurrency:'CNY'|'USD';fingerprint:string;

@@ -1,3 +1,4 @@
+import {verifySaleAdoptions} from './sale-review.js';
 import type { Pool, PoolClient } from 'pg';
 import type { PermissionKey } from '../../features/permissions/model/permissions.js';
 import type { TrustedIdentity } from '../auth/session.js';
@@ -94,6 +95,7 @@ async function buildClosing(client: PoolClient, actor: TrustedIdentity, intent: 
     for (const allocation of allocations.filter(row => row.status === 'active')) requireClosingChannels(actor, allocation.snapshot.channels);
     if (intent.action === 'confirm_period' || intent.action === 'lock_period') {
       await validateMonthFinancialCoverage(client,period,allocations,freeze);
+      if(intent.action==='confirm_period')await verifySaleAdoptions(client,actor,allocations);
       const grouped = new Map<string, Set<string>>();
       for (const allocation of allocations.filter(row => row.status === 'active')) {
         if (!grouped.has(allocation.orderId)) grouped.set(allocation.orderId, new Set());
