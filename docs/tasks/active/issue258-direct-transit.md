@@ -63,3 +63,5 @@ WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=1 server/i
 ## 发布授权与 #245 同步 · 2026-12-27
 
 00:27 上海时间记录，[Codex 转录本次用户决定](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8097795315)「批准合并 PR #259，先备份数据库，再部署到 Junto Next，我在 Windows 上验收一下。」从已送达且干净的 `43feb4bc61eedd73114be780ecab63e5987dd8f6` 同步 [#245 运行版本](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8096603067) 对应主线 `9942623333d325ee13c46839c9cc4c9171ea351c`。只在五个文档及清单文件解决冲突，保留双方证据。按零上下文比对，十个代码及测试文件的新增和删除行与原评审完全一致。复测、CI、备份、上线与验收分别回链 [#258](https://github.com/clearisok/zhixu-erp/issues/258)。
+
+同步证据绑定 `b258225d1194f2c1c8175259d0197ee3bd1b339e` 的决策日志。保留双方 799 条原发布证据。类型和两种本地构建已通过。当前运行包及成本服务均核实为 99426233。最终验证与发布结果以 [#258](https://github.com/clearisok/zhixu-erp/issues/258) 和 [PR #259](https://github.com/clearisok/zhixu-erp/pull/259) 的对应完整提交记录为准。

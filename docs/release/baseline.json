@@ -7310,6 +7310,15 @@
       "sha256": "d04b7009c6b1b428ee8cc784979c40f9512ac9ce1f96892efe2378224cec3a05",
       "mergeOf": ["next-start-shipping-risk-main-20261226", "next-direct-transit-20261226"],
       "changeReason": "Keep both the D258 transit navigation decision and the material, FX and start risk decisions from #261, #262 and #260."
+    },
+    {
+      "id": "next-direct-transit-cost-20261227",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b258225d1194f2c1c8175259d0197ee3bd1b339e",
+      "sha256": "4d95c296342157c9fee48f62c8a1edafcfe8e773915ef8bd50688c16f4a5624c",
+      "mergeOf": ["cost-245-fx-shipping-risk-sync-20261226", "next-direct-transit-main-20261226"],
+      "changeReason": "Retain D217-F and D258 across the integration of #245 with the approved #259 navigation."
     }
   ],
   "pages": [
