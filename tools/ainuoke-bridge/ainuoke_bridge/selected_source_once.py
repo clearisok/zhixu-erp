@@ -100,8 +100,15 @@ class BudgetTransport:
                 "networkRetries": 0, "authRenewals": self.renewals}
 
 
+def next_source_id(value):
+    if type(value) is float and value.is_integer() and abs(value) <= 9007199254740991:
+        value = int(value)
+    return unicodedata.normalize("NFKC", str(value)).strip() if value is not None else ""
+
+
 class BudgetClient:
-    def __init__(self, sdk, transport, selected, mode, material_report=None, session_owner=None, page_size=LEGACY_PAGE_SIZE):
+    def __init__(self, sdk, transport, selected, mode, material_report=None, session_owner=None, page_size=LEGACY_PAGE_SIZE,
+                 *, next_detail=None):
         self.sdk, self.transport, self.selected, self.mode = sdk, transport, set(selected), mode
         self.lookup = {}
         self.material_report = material_report
@@ -114,6 +121,7 @@ class BudgetClient:
         self.page_size = page_size
         self.last_page = None
         self.received_rows = 0
+        self.next_detail = next_detail
 
     def login(self, username, password):
         # The common collector cannot start an unbounded second login. The
@@ -178,6 +186,19 @@ class BudgetClient:
         # owner's current token for subsequent pages after a bounded renewal.
         self.last_page = result
         self.received_rows += len(result.rows)
+        if self.next_detail is not None and report in ("6087105", "6087051"):
+            contract = query_context["salesContractNo"]
+            if report == "6087051":
+                source_id = self.next_detail[contract]["id"]
+                if any(next_source_id(row.get("ExpContractID")) not in ("", source_id) for row in result.rows):
+                    raise Refused("source_scope_mismatch")
+            field = "BillNo" if report == "6087105" else "ExpContractNo"
+            keys = [row.get(field) for row in result.rows]
+            aliases = {str(v) for v in keys if v is not None and str(v).strip()}
+            if len(aliases) > 1 or any(identity(v) != contract for v in aliases):
+                raise Refused("selected_source_query_refused")
+            if any(not isinstance(v, str) or not v.strip() for v in keys):
+                raise Refused("report_contract_missing")
         if result.total > (self.directory_row_limit if report == "6086103" else LIMITS["rowsPerReport"]):
             raise Refused("selected_source_row_limit")
         if report == "6087051":
