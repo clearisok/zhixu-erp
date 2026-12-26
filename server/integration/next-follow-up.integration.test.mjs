@@ -849,6 +849,57 @@ test("Merge: inherited original dates and historical estimates remain distinct, 
   }
 });
 
+test("Merge: a matching declaration preserves the original ETA backfill, never a conflicting arrival", async (t) => {
+  const { reset, overview, preview, request, edition, count } =
+    await mergeCase(t);
+  function historical(feed) {
+    const { rows, fields } = feed.materials;
+    for (const row of rows) {
+      const bill = row[fields.indexOf("ckdh")];
+      if (!bill) continue;
+      const date = bill === "OUT" ? "2026-11-01" : "2026-11-02";
+      row[fields.indexOf("ckrq")] = row[fields.indexOf("cyrq")] = date;
+    }
+  }
+  reset(historical);
+  const initial = await overview();
+  const input = {
+    group: initial.shipments.find((s) => s.unresolved).id,
+    invoice: "DEMO-CX",
+    capturedAt: initial.capturedAt,
+  };
+  const p = await preview(input);
+  assert.equal(p.basis, "eta");
+  assert.equal(p.arrived, "2026-11-19");
+  await request("buyer", mergeApi, { ...input, signature: p.signature });
+  async function checkBackfill() {
+    const { shipments } = await overview();
+    assert.equal(shipments.length, 1);
+    const [batch] = shipments;
+    assert.deepEqual(batch.eta, ["2026-11-19"]);
+    assert.deepEqual(batch.arrivals, batch.eta);
+    assert.equal(batch.arrivalSource, "eta");
+    assert.equal(batch.confirmed, 2);
+    assert.deepEqual(batch.mergedIssues, ["OUT2"]);
+  }
+  await checkBackfill();
+  reset((feed) => {
+    historical(feed);
+    feed.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]);
+  });
+  await checkBackfill();
+  const original = edition.gps.orders
+    .flatMap((o) => o.items.flatMap((i) => i.batches))
+    .find((b) => b.issue === "OUT");
+  assert.equal(original.arrived, "2026-11-20");
+  assert.equal(await count(), 1);
+  original.arrivalSource = "recorded";
+  assert.equal((await overview()).shipments[0].phase, "待复核");
+  original.arrivalSource = "eta";
+  original.arrived = "2026-11-21";
+  assert.equal((await overview()).shipments[0].phase, "待复核");
+});
+
 test("Merge: successive additions keep the signed prefix and target estimate when declarations catch up", async (t) => {
   const { reset, request, overview, preview, arrive, count } =
     await mergeCase(t);

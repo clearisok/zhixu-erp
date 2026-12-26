@@ -212,7 +212,22 @@ export function projectMerges(
   const failed = new Set<string>();
   for (const m of records) {
     const source = sources.get(m.source_key) ?? [];
-    const target = bases.get(m.target_key) ?? [];
+    const base = bases.get(m.target_key) ?? [];
+    const originalEta = originalEtas.get(m.target_key);
+    // A matching declaration also recomputes the historical backfill from
+    // the expanded ETA. Only undo that derived change on the replay copy.
+    const target =
+      m.basis === "eta" &&
+      originalEta === m.eta &&
+      groups.get(m.target_key)?.every(
+        ({ batch: b }) =>
+          b.arrivalSource === "eta" && !!b.eta && b.arrived === b.eta,
+      )
+        ? base.map((line) => ({
+            ...line,
+            batch: { ...line.batch, eta: originalEta, arrived: originalEta },
+          }))
+        : base;
     const first = target[0]?.batch;
     const receipt = saved.get(m.target_key);
     const before = evidence(target).fingerprint;
@@ -225,7 +240,7 @@ export function projectMerges(
       first.invoice === m.invoice &&
       !first.expressByDay &&
       target.every((l) => !l.batch.review) &&
-      (first.eta === m.eta || originalEtas.get(m.target_key) === m.eta) &&
+      (first.eta === m.eta || originalEta === m.eta) &&
       source.every(
         ({ batch: b }) =>
           (b.group === m.source_key && b.unresolved === "pending") ||

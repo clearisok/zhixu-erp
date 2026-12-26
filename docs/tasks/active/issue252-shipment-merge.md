@@ -37,3 +37,15 @@ node --import tsx --test --test-concurrency=1 server/integration/{next-follow-up
 feat/252-shipment-merge 同步前工作区干净，HEAD 和远端同为 88b8b34d4ea4dae97c5ee4079b9922f72f55a277。合入已核实的 main fb20208310f30bbaad8f5cc87bfbbb313a5b869c。冲突限于当前状态、接力、索引、决策日志和发布基线。双方状态和接力按 Git 原文[归档](../completed/2026-12-26-before-252-sync/)，保留 D236-C、D252 及全部原始证据。V2 影响记录的六个路径与批准范围不变。
 
 合并提交 dcec715720ffa6f3cde6c5a5e5c4f82c8902e618 的父提交依次为 88b8b34d 和 fb202083。分别对比从共同起点 88c4dec6 到两个父提交的非文档增量，均与合并后相对另一方的完整差异逐字节一致。在干净合并提交上，按双父文档规则追加决策日志证据，原有文档和截图证据不改写。
+
+## #255 评审修复及发布授权
+
+2026-12-26 上海时间。起点为干净的 feat/252-shipment-merge 44e2e2b0d9ccfb29dd86ca7fc3dfb66d08a491a9，与远端一致。[首次评审](https://github.com/clearisok/zhixu-erp/pull/255) 在 fb202083 基线通过本地全量 1,108、基线 192、采集 13、联合 82 项及三组 GitHub 检查。Codex 转录本次对话的[上线授权](https://github.com/clearisok/zhixu-erp/issues/255#issuecomment-8087241830)和[补充决定](https://github.com/clearisok/zhixu-erp/issues/255#issuecomment-8087272577)。
+
+> 批准合并 PR #255，先备份数据库，再部署到 Junto Next，我在 Windows 上验收一下。
+>
+> 允许协调，保留成本核算和双方功能
+>
+> 同意本次修复并复测后合并部署，保留原补录日
+
+隔离 PostgreSQL 使用 11 月 1 日和 2 日的两笔海运分配，复现同票补号把原 11 月 19 日补录误改为 20 日待复核。重放时仅对原票时效、历史补录来源及日期均吻合的记录还原原日期，保留整票成员校验。新增回归检查重新读取、上游快照不变、补录不重复及来源和日期冲突。出运和跟进专项 22 项、类型与 lint 通过。此处记录授权和工程结果，实际部署及用户确认另行回填。
