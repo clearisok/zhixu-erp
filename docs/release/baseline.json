@@ -7112,6 +7112,15 @@
       "sha256": "f7c77e0d0d79569b7702f480f12a87a90ba8858d9d8daa4113395004a97f7e1b",
       "mergeOf": ["next-sync-resilience-main-20261226", "cost-next-integration-decisions-20261225"],
       "changeReason": "Preserve the worker and costing decision lineages and record approval for a Next release restricted to system administrators."
+    },
+    {
+      "id": "cost-next-244-integration-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e558d92f5a23519f63a47f426ebff409a97b633b",
+      "sha256": "f7c77e0d0d79569b7702f480f12a87a90ba8858d9d8daa4113395004a97f7e1b",
+      "supersedes": "cost-next-admin-deployment-20261226",
+      "changeReason": "Carry forward the exact #245 decision history when integrating main #244. Shipment confirmation and administrator-only access are unchanged."
     }
   ],
   "pages": [

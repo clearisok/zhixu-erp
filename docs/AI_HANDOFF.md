@@ -1,5 +1,7 @@
 # 织序 Next · 成本核算 V1.1 接力
 
+[整合提交](https://github.com/clearisok/zhixu-erp/commit/e558d92f5a23519f63a47f426ebff409a97b633b) 已核对主线出运代码一致，11 项出运回归及发布基线复核通过。V1.1 的下一步为本机验收搜索、逐厂成本和导出。
+
 2026-12-26 · main **88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2** · [用户决定](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083476047) · [#245](https://github.com/clearisok/zhixu-erp/pull/245) · [#217](tasks/active/issue217-cost-v1-20261223.md)
 
 [管理员版 V1 的 Next 发布核验](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083306612) 对应 94d6b292。[最新主线](https://github.com/clearisok/zhixu-erp/blob/88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2/docs/AI_HANDOFF.md) 已合入 [#244](tasks/active/issue242-shipment-items.md)，保留 #243 按合同查看关联物料和 #242 整批逐行确认到厂。出运批次部署与验收单独记录在 [#244](https://github.com/clearisok/zhixu-erp/pull/244)。
