@@ -160,6 +160,7 @@ async function start(folder: string, port: number, hosted: boolean) {
       identityAuthority,
       localCargo: true,
       localEdition: {
+        ...(source && process.env.WEAVEOPS_DISABLE_MATERIAL_CHANGES !== "1" ? {changes:source.changes}:{}),
         get gps(){ return source?.read()??archive; },
         weaveopsAt: marker.when,
         ...(hosted && process.env.WEAVEOPS_PERSONAL_ACCOUNTS === "1"

@@ -1,0 +1,25 @@
+{
+  "baselineSha": "f7fc9b39469cbceeae0977275200f2346f07fc95",
+  "level": "V2",
+  "pages": [
+    "material"
+  ],
+  "paths": [
+    "features/permissions/model/permissions.ts",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/material-changes.css",
+    "features/next-desk/material-changes.tsx",
+    "features/next-desk/material-follow-up.tsx"
+  ],
+  "visibleDifference": "物料跟进沿用供应商默认视图，增加变更、已读、历史凭证及按需追加的内部备注。权限清单增加独立的追加物料跟进备注，需求编辑权不变。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue230-material-changes.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue230-material-changes.md",
+    "server/integration/material-changes-replay.integration.test.mjs",
+    "server/integration/material-changes.integration.test.mjs",
+    "server/integration/next-material-changes.integration.test.mjs"
+  ]
+}

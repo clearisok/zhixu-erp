@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { readCurrentActor } from "../auth/current-actor.js";
 import { requirePermission } from "../auth/permissions.js";
 import type { TrustedIdentity } from "../auth/session.js";
@@ -195,4 +195,17 @@ export async function routeOrderGroups(
   } finally {
     c.release();
   }
+}
+
+export async function selectedMembers(c: PoolClient, owner: string, groupId: string, version: string, rows: { id: string }[]) {
+  const saved = await readPersonalGroups(c, owner);
+  const selected = new Set(groupId.split(","));
+  const ungrouped = groupId === "ungrouped";
+  const groups = saved.groups.filter((g) => ungrouped || selected.has(g.id));
+  if (String(saved.version) !== version || (!ungrouped && selected.size !== groups.length))
+    throw new HttpError(409, "order_group_changed", "订单组已变更，请刷新后重新选择");
+  const union = new Set(groups.flatMap((g) => g.ids));
+  return ungrouped
+    ? new Set(rows.map((o) => o.id).filter((k) => !union.has(k)))
+    : union;
 }

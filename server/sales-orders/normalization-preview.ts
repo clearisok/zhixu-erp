@@ -62,6 +62,8 @@ export const NORMALIZATION_REFERENCES = [
  ['production_schedule_execution_versions','sales_order_id','assignment_id'],
  ['production_order_execution_trackings','sales_order_id','id'],
  ['production_order_execution_tracking_versions','sales_order_id','tracking_id'],
+ ['material_change_events','sales_order_id','id'],
+ ['material_follow_notes','sales_order_id','id'],
  ['material_demand_decisions','sales_order_id','id'],
  // Declared FK, not execution evidence. See the private preference filter below.
  ['personal_order_group_members','sales_order_id','sales_order_id'],
@@ -82,6 +84,9 @@ const references=NORMALIZATION_REFERENCES;
 /** Optional only for an unupgraded rehearsal. A partial financial schema fails
  * closed. Observations are reference evidence, never actual bank payments. */
 export async function normalizationReferences(client:PoolClient){
+ const changeTables=['material_change_events','material_follow_notes','material_change_heads','material_change_reads'];
+ const changeCount=(await client.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname=ANY($1::text[])",[changeTables])).rows[0].n;
+ if(changeCount!==0&&changeCount!==changeTables.length)throw new HttpError(503,'material_history_schema_incomplete','Material change schema is incomplete');
  const groupTables=['personal_order_groups','personal_order_group_members','personal_order_group_revisions'];
  const groupCount=(await client.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relname=ANY($1::text[])",[groupTables])).rows[0].n;
  if(groupCount!==0&&groupCount!==groupTables.length)throw new HttpError(503,'order_group_reference_schema_incomplete','Personal order group schema is incomplete');
@@ -102,6 +107,7 @@ export async function normalizationReferences(client:PoolClient){
   // A personal bookmark stays on the original order. It cannot change business
   // ownership. Never expose or count these links in shared previews or proofs.
   table!=='personal_order_group_members'&&
+  (changeCount===changeTables.length||!changeTables.includes(table))&&
   (demandCount===demandTables.length||table!=='material_demand_decisions')&&
   (catalogCount===catalogTables.length||!catalogTables.includes(table))&&(laborAdoptionsReady||table!=='order_labor_adoption_commands')&&(garmentTargetsReady||table!=='ainuoke_garment_target_commands')&&(garmentCommandsReady||table!=='ainuoke_garment_collection_commands')&&(refreshReady||table!=='ainuoke_order_source_refresh_receipts')&&(planRequestsReady||table!=='sales_order_delivery_plan_requests'));
  const present=(await client.query<{n:number}>(`SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace

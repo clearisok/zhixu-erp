@@ -1,4 +1,12 @@
+2026-12-26 · main **090dcc294763939730a026ea44bfb4a47fb133ec** · [PR #244](https://github.com/clearisok/zhixu-erp/pull/244) · [出运物料核对](tasks/active/issue242-shipment-items.md) · [用户合并与上线授权](https://github.com/clearisok/zhixu-erp/pull/244#issuecomment-8082844094)
+
 2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [Next #242 逐行确认到厂和 #243 关联物料](tasks/active/issue242-shipment-items.md) · [页面](features/NEXT_DESK.md)
+
+2026-12-26 · main **37676f8aea3113ed00d80f14de373060ca319d9c** · [Next #236 v4](tasks/active/issue236-next-material-recovery.md#v4-目录复用与分开恢复) · [同步保护](features/AINUOKE_SYNC_RELIABILITY.md)
+
+2026-12-25 · main **f7fc9b39469cbceeae0977275200f2346f07fc95** · [#230 物料变更与内部备注 B v2](tasks/active/issue230-material-changes.md) · [功能](features/NEXT_DESK.md) · [权限](features/PERMISSIONS.md)
+
+2026-12-25 · main **03c8d6c7837263493ac75c5a12eb166724d8cc61** · [#241 发布记录](https://github.com/clearisok/zhixu-erp/pull/241#issuecomment-8055624099) · [个人艾诺科账号首次发布](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测) · [当前状态](CURRENT_STATE.md)
 
 2026-12-25 · main **5fddc5b44d9dc492daf1885da13fc5c83b236930** · [#239 个人字段组](tasks/active/issue239-material-fields.md) · [#238 整批到厂](tasks/active/issue238-batch-arrivals.md) · [Next #237 切窗稳定性](tasks/active/issue237-next-ledger-focus.md) · [页面](features/NEXT_DESK.md)
 
@@ -10,6 +18,8 @@
 
 2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · [Next #230 物料跟进 A](tasks/active/issue230-follow-up.md) · [功能入口](features/NEXT_DESK.md) · [决策](DECISION_LOG.md)
 
+2026-12-24 · main **24e2190c860a8686ef065b9d6a421c5fc7166a7d** · [Next V5 部署核对](tasks/active/issue226-demand.md#v5-部署核对) · [个人艾诺科账号发布实测](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)
+
 2026-12-24 · main **143e1c96a5da268cd12363daf880fdd8382be89e** · [Next #226 V5 需求确认与更新](tasks/active/issue226-demand.md)
 
 2026-12-24 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [Next #226 V4 物料整页、入库差额和出运建议](tasks/active/issue226-next.md)
@@ -18,9 +28,9 @@
 
 2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [Next #214 U2 v1 申购与厂供复核](tasks/active/issue214-u2-20261223.md) · [物料追踪](features/NEXT_DESK.md) · [申购单位与核料记录](features/AINUOKE_IT_MATERIAL_SOURCE.md) · [采集](features/AINUOKE_SYNC_RELIABILITY.md) · [此前索引](tasks/completed/2026-12-23-before-issue214-u2/PROJECT_INDEX.md)
 
-2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [个人艾诺科账号 #221](tasks/active/issue221-personal-ainuoke-20261223.md) · [个人账号边界](features/AINUOKE_API_SYNC.md) · [此前索引](tasks/completed/2026-12-23-before-issue221/PROJECT_INDEX.md)
+2026-12-23 · main **d7a5c6855aee39770a436ed5ed7739ee939a1948** · [个人艾诺科账号 #221](tasks/active/issue221-personal-ainuoke-20261223.md) · [个人账号边界](features/AINUOKE_API_SYNC.md) · [本人业务验收](tasks/active/issue221-personal-ainuoke-20261223.md#本人业务验收) · [此前索引](tasks/completed/2026-12-23-before-issue221/PROJECT_INDEX.md)
 
-2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#219 Next 个人报价归档、页头及 U1 试查](tasks/active/issue219-next-quote-workspace-20261223.md) · [报价](features/QUOTE_CENTER.md#next-个人归档--219) · [页面](features/NEXT_DESK.md) · 开发验证，未部署。
+2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#219 开发记录 · Next 个人报价归档、页头及 U1 试查](tasks/active/issue219-next-quote-workspace-20261223.md) · [报价](features/QUOTE_CENTER.md#next-个人归档--219) · [页面](features/NEXT_DESK.md) · 此条记录开发阶段，后续见 [#220 发布核对](tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)。
 
 2026-12-23 · main **ed3537f2bb9d7d8384eb9672634cf8ebf2e0132c** · [#214 自动纳入后续合格合同及实采](tasks/active/issue214-material-trial-20261223.md#自动采集) · [独立进程](features/AINUOKE_SYNC_RELIABILITY.md) · [物料追踪](features/NEXT_DESK.md)
 

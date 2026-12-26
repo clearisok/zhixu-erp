@@ -239,7 +239,7 @@ function previousRecords(archive: GpsSnapshot) {
       }
   return records;
 }
-export function projectFreight(f: Freight, archive: GpsSnapshot): GpsSnapshot {
+export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Parameters<typeof bindTracking>[2]): GpsSnapshot {
   if (
     !Number.isFinite(Date.parse(f.at)) ||
     !Array.isArray(f.contracts) ||
@@ -368,7 +368,7 @@ export function projectFreight(f: Freight, archive: GpsSnapshot): GpsSnapshot {
     const phase = batchPhase(lines, archive.start, day);
     phaseCounts[phase] = (phaseCounts[phase] ?? 0) + 1;
   }
-  if (f.materials.fields.includes('InStorageNum')) bindTracking(f,origins);
+  if (f.materials.fields.includes('InStorageNum')) bindTracking(f,origins,observe);
   return {
     direct: true,
     ...(incompleteBatches.size ? { incompleteBatches } : {}),

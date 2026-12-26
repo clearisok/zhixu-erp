@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "03c8d6c7837263493ac75c5a12eb166724d8cc61",
-  "verifiedAt": "2026-12-25",
+  "baselineSha": "090dcc294763939730a026ea44bfb4a47fb133ec",
+  "verifiedAt": "2026-12-26",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -7019,6 +7019,42 @@
       "sha256": "417477e92ed1a7459b709555eaad5e41f109ef6e6caec25d0776d59bc05e557e",
       "supersedes": "next-batch-arrivals-20261225",
       "changeReason": "Record D239-P for per-account, ordered field definitions and local view selection."
+    },
+    {
+      "id": "next-material-changes-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "915f77727962f68ea6437a811f62fed9c362d1d5",
+      "sha256": "f1b7eadcf9b9f0093ca384755ea1daa7f1a8716553c2d5f6227abedd1142831f",
+      "supersedes": "next-material-fields-20261225",
+      "changeReason": "Record D230-B for verified material events, per-user receipts and independently authorized internal notes."
+    },
+    {
+      "id": "next-material-changes-main-sync-20261225",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "99f90120c24eb60e6697363705678b9784c1abcb",
+      "sha256": "f1b7eadcf9b9f0093ca384755ea1daa7f1a8716553c2d5f6227abedd1142831f",
+      "supersedes": "next-material-changes-20261225",
+      "changeReason": "Preserve D230-B unchanged at the two-parent integration of #229 into #246. Both release history and the independent note permission remain intact."
+    },
+    {
+      "id": "next-sync-resilience-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d286d048b8adea0ebff6ca24e222cb1e6ccdbb6a",
+      "sha256": "b4564c9a8b15fbbdc0d6e1befa800a1e7efc99407709a2034c0b1a7e57a38631",
+      "supersedes": "next-material-fields-20261225",
+      "changeReason": "Add D236-B for scoped Next directory reuse, isolated publication and bounded retries. Retain D236 and D239-P."
+    },
+    {
+      "id": "next-sync-resilience-main-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3df3acef446cc99c3d6b6309f3f00469685da232",
+      "sha256": "a8ca6a7c85805b1b1b59af61089416d9c450abf5a4a413a2e0319ea584ee9435",
+      "mergeOf": ["next-material-changes-main-sync-20261225", "next-sync-resilience-20261226"],
+      "changeReason": "Preserve D230-B publication history and D236-B scoped retries from the two parents of the integration with #246."
     }
   ],
   "pages": [

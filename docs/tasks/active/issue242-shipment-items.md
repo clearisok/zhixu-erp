@@ -41,3 +41,9 @@ WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=1 server/i
 ```
 
 使用 [#237 运行环境](issue237-next-ledger-focus.md) 的 PostgreSQL、客户端和 Chrome 路径。Next 构建在干净提交上运行，开发时使用相同构建变量。实际业务页为 Junto Next 的 /transit，本次评审候选未上线。
+
+## 同步主线与发布 · 2026-12-26 上海时间
+
+[用户合并与上线授权](https://github.com/clearisok/zhixu-erp/pull/244#issuecomment-8082844094)。原分支 feat/242-arrival-items，HEAD 5cd83420208bdc1d931d79ad200ae35664dd1c9e，工作区干净。最新 main 090dcc294763939730a026ea44bfb4a47fb133ec 已合入 #246 和 #247。冲突限于接力、当前状态、索引、Next 功能文档及发布清单。两份历史摘要各自归档，V2 记录使用本次主线，冻结证据沿用主线。两项出运变更的代码和测试无需手动合并。
+
+应用与采集服务版本分开核对。保留 0075、物料发布历史和独立进程，本次不迁移。实际合并、数据库备份、隔离恢复、切换及 Windows 验收记录见 [PR #244](https://github.com/clearisok/zhixu-erp/pull/244)、[#242](https://github.com/clearisok/zhixu-erp/issues/242) 和 [#243](https://github.com/clearisok/zhixu-erp/issues/243)。

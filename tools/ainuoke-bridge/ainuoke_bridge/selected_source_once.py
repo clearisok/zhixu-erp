@@ -132,7 +132,12 @@ class BudgetClient:
     def read_report(self, definition, *, jwt_token, page, page_size, query_context):
         report = str(definition.report_id)
         detail = "none" if self.mode == "catalog-discovery" else "6087105" if self.mode == "selected-bindings" else "6087050"
-        if not 1 <= page <= page_count(self.directory_row_limit if report == "6086103" else POLICY['reportMaxRows'], self.page_size) or page_size != self.page_size:
+        if self.page_size == 1000 and self.mode == "catalog-discovery" and report == "6086103":
+            # Only the dedicated Next directory reader sets this size.
+            limit = 2
+        else:
+            limit = page_count(self.directory_row_limit if report == "6086103" else POLICY['reportMaxRows'], self.page_size)
+        if not 1 <= page <= limit or page_size != self.page_size:
             raise Refused("selected_source_page_limit")
         if report == "6086103":
             allowed = definition.key == "order_discovery" and query_context == {}

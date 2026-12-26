@@ -1,3 +1,8 @@
+import {
+  bindDirectory,
+  DirectoryIssue,
+  type NextWindow,
+} from "./next-directory.js";
 import { isDeepStrictEqual } from "node:util";
 import type { CollectorConfig } from "./collector.js";
 import { SourceError } from "./contract.js";
@@ -187,10 +192,50 @@ export async function validateMaterialCapture(
   request: SelectedSourceRequest,
   now: number,
   live: boolean,
+  window?: NextWindow,
 ) {
+  if (window && !live) throw new SourceError("selected_source_scope_mismatch");
   try {
-    return await validateCatalogDiagnostic(raw, cfg, request, now);
+    const checked = await validateCatalogDiagnostic(
+      raw,
+      cfg,
+      request,
+      now,
+      [],
+      [],
+      window,
+    );
+    const { capture } = checked;
+    if (
+      window &&
+      "integrity" in capture &&
+      capture.mode === "catalog-discovery"
+    ) {
+      const envelope = (raw as { capture: ReliableEnvelope }).capture;
+      if (
+        !envelope.metrics.authRenewals &&
+        !cleanRequests(envelope, checked.diagnostics)
+      )
+        throw new SourceError("sync_diagnostics_invalid");
+      bindDirectory(capture.preview, window.key, envelope.sourceFingerprint);
+    }
+    return checked;
   } catch (error) {
+    if (
+      window &&
+      request.mode === "catalog-discovery" &&
+      error instanceof CatalogDiagnosticValidationError &&
+      ((error.cause instanceof DirectoryIssue &&
+        error.cause.kind === "boundary") ||
+        (error.cause instanceof CatalogConsistencyError &&
+          error.code === "catalog_additions_observed")) &&
+      cleanRequests(
+        (raw as { capture: ReliableEnvelope }).capture,
+        error.diagnostics,
+      )
+    ) {
+      throw new MaterialDrift(error.code, undefined, { cause: error.cause });
+    }
     if (
       live &&
       cfg.operatorUsername === "next-material" &&

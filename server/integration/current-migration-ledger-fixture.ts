@@ -75,6 +75,7 @@ export const CURRENT_MIGRATION_FILES = Object.freeze([
   '0072_personal_order_groups.sql',
   '0073_batch_arrivals.sql',
   '0074_material_field_groups.sql',
+  '0075_material_changes.sql',
 ]);
 
 export const migrationFilesAfter = (version: number) =>

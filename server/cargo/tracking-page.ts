@@ -57,7 +57,7 @@ export function applicablePlan(r: Material, plans: ScheduleHint[]) {
   );
 }
 const index = new WeakMap<Material, string>();
-function matches(r: Material, words: string[], orderTerms: string) {
+export function matches(r: Material, words: string[], orderTerms: string, historical = "") {
   if (!words.length) return true;
   let hay = index.get(r);
   if (!hay) {
@@ -87,7 +87,7 @@ function matches(r: Material, words: string[], orderTerms: string) {
       ? colorCode(r.color) === w
       : /^[0-9]{4}$/.test(w)
         ? normalize(r.style).includes(w) || orderTerms.includes(w)
-        : hay!.includes(w) || orderTerms.includes(w),
+        : hay!.includes(w) || orderTerms.includes(w) || historical.includes(w),
   );
 }
 export type TrackingParams = Options & {
