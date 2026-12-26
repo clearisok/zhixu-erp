@@ -25,3 +25,9 @@ GRANT USAGE, SELECT ON SEQUENCE wo_cargo_history_seq_seq, quote_price_records_id
   quote_customer_templates_id_seq TO quote_trial;
 -- No local process needs the ability to rewrite migration or sync history.
 REVOKE INSERT, UPDATE, DELETE ON schema_migrations FROM quote_trial;
+GRANT SELECT, INSERT, UPDATE (publication,captured_at,baseline,gap_from,gap_to,initial)
+  ON material_change_heads TO quote_trial;
+GRANT SELECT, INSERT ON material_change_events TO quote_trial;
+GRANT SELECT (owner_id,event_id), INSERT (owner_id,event_id) ON material_change_reads TO quote_trial;
+GRANT SELECT, INSERT (binding,sales_order_id,source_id,contract,anchor,actor_id,request_id,body)
+  ON material_follow_notes TO quote_trial;

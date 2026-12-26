@@ -84,6 +84,9 @@ export function directSink(
   owner: ReturnType<typeof createSessionCollector>,
 ): DirectSink {
   return async (bundle) => {
+    // A slower unit lookup may have failed after this round already published.
+    // A retry of that lookup must not replace or orphan the successful frame.
+    if (feed.publishedInRound()) return;
     const checked = await previewCatalog(bundle);
     if (!checked.rows.length) throw new SourceError("next_catalog_empty");
     const requestId = randomUUID();

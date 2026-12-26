@@ -216,7 +216,7 @@ function combine(rows: Material[]) {
 }
 
 // Keep the new ledgers out of the legacy serialized GPS detail and shipment APIs.
-export function bindTracking(f: Freight, origins: Origin[]) {
+export function bindTracking(f: Freight, origins: Origin[], observe?: (track: GpsTrack, material: Material, entries: Raw[]) => void) {
   const l = f.ledgers;
   const byId = (r: Raw) => key(r.ExpContractNo, r.id);
   const fabric = lookup(l?.["6086257"], byId),
@@ -483,6 +483,7 @@ export function bindTracking(f: Freight, origins: Origin[]) {
     });
     if (r.o.some((o) => !o.sid))
       r.review.push("已出库未关联出运，排除出运建议");
+    observe?.(track, r, entries);
     const list = groups.get(track) ?? [];
     list.push(r);
     groups.set(track, list);

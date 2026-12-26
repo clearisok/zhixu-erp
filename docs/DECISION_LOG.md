@@ -1898,3 +1898,7 @@
 
 - 状态：基础设置 repository 可读取旧版本 key 并迁移，但新数据写入当前 key。
 - 约束：不要以旧 key 的结构扩展新功能；保留兼容读取直到有明确数据迁移/清理决定。
+
+### D230-B Next 物料历史与团队跟进备注
+
+2026-12-25 · Active · [批准的 v2 加独立备注权](tasks/active/issue230-material-changes.md)。沿用单一直采发布链，来源按正式订单、来源合同、原始明细与单位比较，人工决定独立留痕。只读历史和个人已读需订单、款式进度、历史三权。内部备注另需 style_progress.note.append，默认管理员、物控经理、跟单经理。绑定来源明细集合，禁止进入供应商清单。证据见 server/local-edition/change-replay.ts、server/cargo/change-facts.ts、database/migrations/0075_material_changes.sql 和 server/auth/team-roles.ts。未授权生产升级。

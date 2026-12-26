@@ -29,7 +29,7 @@ export function useGpsQuery<T>(
   delay = 0,
   onDenied?: () => void,
   refreshOnFocus = false,
-  source: "gps" | "ainuoke" = "gps",
+  source: "gps" | "ainuoke" | "material-changes" | "material-notes" = "gps",
   root?: { edition: Cargo["edition"]; ledger: boolean },
 ) {
   const parent = useContext(Overview);
@@ -78,7 +78,9 @@ export function useGpsQuery<T>(
           set({
             key,
             error:
-              e.status === 409 && path.includes("orderGroupId=")
+              source === "material-changes" || source === "material-notes"
+                ? (e.status === 403 || e.status === 401 ? "登录或权限已变更" : e.message || "物料历史暂不可用")
+                : e.status === 409 && path.includes("orderGroupId=")
                 ? "订单组已变更，请刷新"
                 : e.status === 404
                 ? "未找到匹配的来源记录"
