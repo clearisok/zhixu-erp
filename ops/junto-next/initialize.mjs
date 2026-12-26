@@ -67,6 +67,7 @@ try {
     "0073_batch_arrivals.sql",
     "0074_material_field_groups.sql",
     "0075_material_changes.sql",
+    "0076_shipment_merges.sql",
   ]);
   const sql = await Promise.all(
     ["scripts/next-local/cargo.sql", "scripts/local-edition/access.sql"].map(

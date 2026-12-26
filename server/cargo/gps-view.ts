@@ -62,6 +62,7 @@ function min(values: string[]) {
 // A subset of a shared shipment has its own totals, invoices and phase.
 export function batchPhase(lines: GpsBatch[], start: string, date: string) {
   if (!lines.length) throw Error("empty_shipment");
+  if (lines.some(b => b.mergeConflict)) return "待复核";
   if (lines[0].unresolved === "undeclared-express") return "未报关快递";
   if (lines[0].unresolved === "pending") return "暂未报关";
   if (lines.some((b) => b.review)) return "待复核";
@@ -115,11 +116,13 @@ function summary(entries: Entry[], s: GpsSnapshot) {
     ...(s.direct
       ? {
           materialPreview: materialPreview(entries),
+          mergedIssues: distinct(b.filter(x=>x.mergedFrom).map(x=>x.issue)),
+          mergeConflict: b.some(x=>x.mergeConflict),
           originals: distinct(b.flatMap((x) => x.originals ?? [])),
           arrivalSource: b[0].arrivalSource,
           unresolved: b[0].unresolved,
           expressByDay: b[0].expressByDay,
-          unassignedIssue: b[0].unresolved ? b[0].issue : undefined,
+          unassignedIssue: b[0].unresolved || (b[0].mergeConflict && !b[0].invoice) ? b[0].issue : undefined,
         }
       : {}),
     unmatched: b.filter((x) => !x.invoice).length,

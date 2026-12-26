@@ -51,6 +51,38 @@ export function unassignedLabel(value: GpsShipmentSummary["unresolved"]) {
 }
 export const shipmentTitle = (s: GpsShipmentSummary) =>
   s.invoices.join(" / ") || unassignedLabel(s.unresolved);
+// Keep follow-up priority local to the direct shipment list. The phase is
+// resolved against the server snapshot, never against the browser clock.
+const shipmentPriority = [
+  "逾期待核实", "今日预计", "暂未报关", "未报关快递", "待复核", "待补时效",
+  "部分到厂", "在途", "预约出运", "历史未核实", "全部到厂",
+];
+const documentNumber = new Intl.Collator("zh-CN", { numeric: true });
+function shipmentDate(s: GpsShipmentSummary) {
+  switch (s.phase) {
+    case "逾期待核实":
+    case "部分到厂":
+    case "在途":
+      return s.eta[0];
+    case "全部到厂":
+      return s.arrivals.at(-1);
+    default:
+      return s.day;
+  }
+}
+export function compareShipments(a: GpsShipmentSummary, b: GpsShipmentSummary) {
+  const rank = shipmentPriority.indexOf(a.phase) - shipmentPriority.indexOf(b.phase);
+  if (rank) return rank;
+  const x = shipmentDate(a), y = shipmentDate(b);
+  if (!!x !== !!y) return x ? -1 : 1;
+  const soonest = ["逾期待核实", "部分到厂", "在途", "预约出运"].includes(a.phase);
+  return (
+    (x && y && (soonest ? x.localeCompare(y) : y.localeCompare(x))) ||
+    (b.day || "").localeCompare(a.day || "") ||
+    documentNumber.compare(a.unassignedIssue || shipmentTitle(a), b.unassignedIssue || shipmentTitle(b)) ||
+    a.id.localeCompare(b.id)
+  );
+}
 export const shipmentFields = (s: GpsShipmentSummary) => [
   s.invoices.join(" / "),
   s.day || "",
@@ -61,6 +93,7 @@ export const shipmentFields = (s: GpsShipmentSummary) => [
   range(s.eta) || "",
   s.arrivals.join(" / "),
   s.phase,
+  s.mergeConflict ? "归并待复核" : s.mergedIssues?.length ? "人工归并 "+s.mergedIssues.join(" / ") :
   s.expressByDay ? "按出库日归批" : s.unassignedIssue || (s.undated ? s.undated + " 行历史到厂未录日期" : ""),
 ];
 export function materialState(d: GpsMaterial) {
@@ -195,6 +228,7 @@ export function shipmentMatches(
     s.day,
     shipmentTitle(s),
     s.unassignedIssue,
+    ...(s.mergedIssues ?? []),
     ...(s.originals??[]),
     ...s.orderIds.flatMap((id) => {
       const o = index.get(id);

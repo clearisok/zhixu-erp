@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS wo_edition_install (
 GRANT SELECT ON wo_edition_install, wo_cargo_balance_v3 TO quote_trial;
 GRANT SELECT (owner_id, version, groups), INSERT (owner_id, version, groups)
   ON personal_material_field_revisions TO quote_trial;
+GRANT SELECT (source_ids, source_key, target_key, invoice, source_hash, before_hash, after_hash, before_count, eta, arrived, basis),
+  INSERT (source_key, target_key, invoice, source_hash, before_hash, after_hash, before_count, members, eta, arrived, basis, captured_at, actor_id)
+  ON cargo_shipment_merges TO quote_trial;
 GRANT SELECT (group_key, fingerprint, arrived),
   INSERT (group_key, fingerprint, members, captured_at, departed, arrived, actor_id)
   ON cargo_batch_arrivals TO quote_trial;
