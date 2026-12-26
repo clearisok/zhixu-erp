@@ -1,5 +1,9 @@
 # 决策日志
 
+### D254-B · 车间月度登记和关账价格只读核对
+
+2026-12-26 · Active · [#254 的 N1、N2](tasks/active/issue254-next-ideas.md)。[价格核对](features/SERVER_CLOSING_ANNUAL_READ.md)保留冻结金额与原单成交版本的区别。[车间清单](features/SERVER_PRODUCTION_EXECUTION.md)仅对有明确同月实际起止及可追溯更正的排单展示试算。跨月的登记差额仅供核查，不能代替月度实报。两者不互相推导，不新增实际完成、计薪、改价或关账写入。延续 D169–172 的价格和数量边界。
+
 ### D254-A · 筛选合计与入库数量核对
 
 2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-next-ideas.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。

@@ -2,6 +2,7 @@
 .wn-user-menu,
 .wn-user-popover,
 .wn-price-review,
+.wn-workshop-review,
 .wn-drawer {
   --ink: #182039;
   --muted: #68748c;
@@ -5398,25 +5399,25 @@ fieldset:disabled:not([data-cost-picker="interactive"]) .ws-picker aside > .qc-b
 
 /* Monthly price checks use the same month selection and order scope. */
 .wb-month-detail > .wb-period-actions,
-.wn-price-review .wr-bar,
-.wn-price-review .wr-bar > div,
-.wn-price-review .wr-summary {
+:is(.wn-price-review, .wn-workshop-review) .wr-bar,
+:is(.wn-price-review, .wn-workshop-review) .wr-bar > div,
+:is(.wn-price-review, .wn-workshop-review) .wr-summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 .wb-period-actions { justify-content: end; }
-.wn-price-review.qc-modal { width: min(980px, 100%); }
-.wn-price-review.qc-modal h2 { font: inherit; font-size: 18px; line-height: 1.4; font-weight: 600; }
-.wn-price-review .wr-bar,
-.wn-price-review .wr-summary { justify-content: space-between; }
-.wn-price-review .wr-summary { margin: 16px 0 10px; color: var(--muted); font-size: 13px; }
-.wn-price-review table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; text-align: left; font-size: 14px; }
-.wn-price-review th { background: var(--cream); color: var(--muted); font-size: 13px; }
-.wn-price-review td, .wn-price-review td > strong, .wn-price-review td > a { color: var(--ink); font-size: 14px; }
-.wn-price-review td > a { color: var(--forest-dark); }
-.wn-price-review :is(td, th) {
+:is(.wn-price-review, .wn-workshop-review).qc-modal { width: min(980px, 100%); }
+:is(.wn-price-review, .wn-workshop-review).qc-modal h2 { font: inherit; font-size: 18px; line-height: 1.4; font-weight: 600; }
+:is(.wn-price-review, .wn-workshop-review) .wr-bar,
+:is(.wn-price-review, .wn-workshop-review) .wr-summary { justify-content: space-between; }
+:is(.wn-price-review, .wn-workshop-review) .wr-summary { margin: 16px 0 10px; color: var(--muted); font-size: 13px; }
+:is(.wn-price-review, .wn-workshop-review) table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; text-align: left; font-size: 14px; }
+:is(.wn-price-review, .wn-workshop-review) th { background: var(--cream); color: var(--muted); font-size: 13px; }
+:is(.wn-price-review, .wn-workshop-review) td, :is(.wn-price-review, .wn-workshop-review) td > strong, :is(.wn-price-review, .wn-workshop-review) td > a { color: var(--ink); font-size: 14px; }
+:is(.wn-price-review, .wn-workshop-review) td > a { color: var(--forest-dark); }
+:is(.wn-price-review, .wn-workshop-review) :is(td, th) {
   white-space: normal;
   min-height: 0;
   border-bottom: 1px solid var(--line);
@@ -5425,16 +5426,48 @@ fieldset:disabled:not([data-cost-picker="interactive"]) .ws-picker aside > .qc-b
   overflow-wrap: anywhere;
 }
 .wn-price-review th:nth-child(2) { width: 16%; }
-.wn-price-review a { color: var(--forest-dark); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.wn-price-review :is(small, .wr-reasons) { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
-.wn-price-review :is(.wr-reasons, [role="alert"]) { color: #984b13; }
+:is(.wn-price-review, .wn-workshop-review) a { color: var(--forest-dark); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+:is(.wn-price-review, .wn-workshop-review) :is(small, .wr-reasons) { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+:is(.wn-price-review, .wn-workshop-review) :is(.wr-reasons, [role="alert"]) { color: #984b13; }
 @media (max-width: 760px) {
   .wb-month-detail > .wb-period-actions .qc-button { flex: auto; }
-  .wn-price-review thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .wn-price-review :is(table, tbody) { display: block; }
-  .wn-price-review tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); padding: 8px 0; }
-  .wn-price-review td { border: 0; padding: 6px; }
-  .wn-price-review td[data-label] { background: var(--cream); }
-  .wn-price-review td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; margin-bottom: 5px; }
+  :is(.wn-price-review, .wn-workshop-review) thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  :is(.wn-price-review, .wn-workshop-review) :is(table, tbody) { display: block; }
+  :is(.wn-price-review, .wn-workshop-review) tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); padding: 8px 0; }
+  :is(.wn-price-review, .wn-workshop-review) td { border: 0; padding: 6px; }
+  :is(.wn-price-review, .wn-workshop-review) td[data-label] { background: var(--cream); }
+  :is(.wn-price-review, .wn-workshop-review) td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; margin-bottom: 5px; }
   .wn-price-review td[data-label]:nth-child(3):last-child { grid-column: 1 / -1; }
+}
+
+.wn-workshop-review.qc-modal { width: min(1160px,100%); }
+.wmr-tools { display: grid; grid-template-columns: minmax(168px, .75fr) minmax(190px, 1fr) minmax(210px,1.25fr) auto; align-items: end; gap: 12px; }
+.wmr-tools > label:not(.qc-search-field) { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.wmr-tools :is(label,input,select) { min-width: 0; width: 100%; }
+.wmr-tools :is(input[type="month"], select) { background: #fff; border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 0 10px; font-size: 14px; }
+.wmr-tools :is(input[type="month"], select, .qc-search-field, .qc-button) { height: 40px; }
+.wn-workshop-review th:first-child { width: 13%; }
+.wn-workshop-review th:nth-child(2) { width: 21%; }
+.wn-workshop-review th:is(:nth-child(3), :nth-child(4)) { width: 16%; }
+.wn-workshop-review th:nth-child(5) { width: 21%; }
+.wn-workshop-review .wmr-result > strong { color: var(--forest-dark); }
+.wn-workshop-review td .qc-button-text { padding: 0; min-height: 24px; height: auto; }
+.wn-workshop-review tr[hidden] { display: none; }
+.wn-workshop-review .wmr-history > td { background: var(--cream); padding: 14px; font-size: 13px; }
+.wmr-history ol { margin: 8px 0 0; padding: 0; list-style: none; }
+.wmr-history li { display: grid; grid-template-columns: 1fr 1.1fr 2fr; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.wmr-history .wmr-reason { grid-column: 1/-1; color: var(--forest-dark); }
+@media (max-width: 900px) {
+  .wmr-tools { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .wmr-tools { gap: 10px 8px; grid-template-columns: minmax(0, 1fr) minmax(0,1fr); }
+  .wmr-tools :is(input[type="month"], select) { padding: 0 4px; font-size: 13px; }
+  .wmr-tools .qc-search-field { grid-column: 1 / -1; }
+  .wmr-tools .qc-button { grid-column: 1 / -1; }
+  .wn-workshop-review .wmr-history { display: block; padding: 0; }
+  .wn-workshop-review .wmr-history[hidden] { display: none; }
+  .wn-workshop-review .wmr-history > td { display:block; }
+  .wmr-history li { grid-template-columns: 1fr; }
+  .wn-workshop-review td .qc-button-text { min-height: 40px; }
 }

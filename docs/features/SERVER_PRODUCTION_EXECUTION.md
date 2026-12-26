@@ -49,3 +49,13 @@ remaining/overassigned/allocation以accountedQuantity聚合后筛选分页，未
 当前30路径受控前移，2处三方差异保留；新的before使用精确旧C规划构建和一条合成计划观察无执行入口/零实际写入，after只能新当前构建。源、SQL、测试、截图和文档结果按本轮checkpoint另记，不借原27b或G6B验收。
 新增npm execution仅四个新文件，原planning已含outbox/升级不重复；现有PR CI只新增一条执行命令，不增加事件/任务、削门槛或重跑旧付费CI。
 所有升级/运行验证仅自建一次性合成PG/HTTP/私有Chromium，保留现有3001/50426/59069/62426和真实账号/业务库/卷/备份。没有真实Source/凭据读取、绑定/激活/调度、自动merge/close/deploy或退役。4C/物流/出货/Server关账另有Gate及未决业务前置，不能由本次执行工程通过推定完成。
+
+## N2 · Next 车间月度加工记录 · 2026-12-26
+
+[入口](../tasks/active/issue254-next-ideas.md)在生产排单。用 `GET /api/v1/production-scheduling/monthly-executions?month=YYYY-MM` 读取，支持 groupId、search、offset、limit。每次 fresh 校验 order.view 与 schedule.view，同一只读事务核对原物理订单、执行归属、资源快照及连续版本。仅包含已有执行记录的内制排单，取消后仍保留。按实际日期覆盖或当月存在登记、修订的日期证据取数。月份按上海时间，历史车间与组名取排单采用资源，当前款号仅作查找。组下拉使用月内该组最近一条排单的原名，每行仍显示各自原名。
+
+- 期初列出月初之前末次登记的累计与日期，期末列出月内末次累计与日期。仅当确有当月开工、无前期累计时可显示开工前 0。缺少记录不补 0。当月实际开工且当月已完工、登记日期合理、历史连续、更正可追溯且未影响月界时，才显示最新累计减开工前数量的只读试算。
+- 跨月一律待核。上月底末日有登记、本月月末已过且末日有登记或本月明确完工时，可另列精确登记差额。月后补录、重开或跨期更正、累计倒挂、缺日期或缺月界不得借用新值补齐。展开可核对每次登记、实际起止日及更正说明。技术登记时间不能证明产量所属日，不据此记月度实绩。
+- 查询按组和订单等筛选，先计数再分页，默认 20、上限 25 条。每页 2000 份执行版本及资源总计 8 MiB，响应沿用 1 MiB 限制。超限拒绝整页，不能截短版本链。无新增表、写命令、实报、薪资、成本、产值或关账授权。现有登记命令只提取同一更正原因判断供共用，行为不变。
+
+[读取](../../server/production-scheduling/monthly-execution-service.ts) · [规则与投影](../../server/production-scheduling/monthly-executions.ts) · [边界](../../server/production-scheduling/monthly-executions.test.ts) · [数据库及权限](../../server/integration/next-monthly-executions.integration.test.mjs) · [浏览器](../../server/integration/next-monthly-ui.integration.test.mjs)

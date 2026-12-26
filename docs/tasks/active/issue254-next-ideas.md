@@ -65,3 +65,15 @@ C 已送达 [486be115cdddcd66d9e7ca939700ea8595c18383](https://github.com/cleari
 | N1 | 新增只读核对 | 关账中心 → 选择月份 → [核对价格](evidence/issue254/n1-pending.png)。默认待核，另有本月全部和原单链接。[手机](evidence/issue254/n1-phone.png)按订单行分列 CNY 销售与 USD 加工。仅缺税率时可核对已采用的单价，不补金额。列明缺成交依据、非 USD 工价、缺期间税率和版本变化。[锁定后议价](evidence/issue254/n1-frozen.png)仍显示冻结 V1 的 ¥113，提示当前为 V2。未变更行留在本月全部。 |
 
 原年度 GET 同一事务按月份、筛选及权限读取，仅展示可见项，25 行分页前计算待核范围。无确认或改价写命令。未改锁月规则、正式账本、数据库和普通站入口。隔离 PostgreSQL、Chrome、关账投影与模型共 145 项通过，含 28 行跨页、单项金额权限、无权限和锁定后变更。初次实拍发现旧表格最小宽度造成滚动，已修正局部样式并验证桌面与 390px。另修正一处演练脚本漏取等待函数。类型、Server 与 Next 构建通过。
+
+### E · N2 每月车间加工记录
+
+D 功能 949e0535061b24b6bebf7312d13ed1f14298e5e5 和文档绑定 [ff2f0bbec95a69685358793cbd1e13975c9f4ccc](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8084484389) 已送达。E 从后者干净起步，沿用同一分支。执行中远端 main 从 88c4dec6 前进到 fb20208310f30bbaad8f5cc87bfbbb313a5b869c。E 保留原阶段基线，最终评审对齐新主线。
+
+| 对应 | 结果 | 实际入口与边界 |
+|---|---|---|
+| N2 | 新增只读记录和有条件试算 | [生产排单](evidence/issue254/n2-entry.png) → [月度加工记录](evidence/issue254/n2-workshop.png)。按月、车间及原生产组筛选，搜订单、款号、颜色或排单。可点原单或[展开历次登记](evidence/issue254/n2-history.png)。[手机入口](evidence/issue254/n2-entry-phone.png)及[详情](evidence/issue254/n2-phone.png)同样可用。 |
+
+同月有可靠起止的登记 12 → 24 → 更正至 22，本月试算 22 件。跨月累计 35 缺上月底登记，保留待核。已取消的原产出继续显示，无报工计划和外发不混入。只有累计登记历史，没有逐日实报。跨月差额不能认定为月度实绩。未新增写回、计薪、产值或财务认定。见[规则及限制](../../features/SERVER_PRODUCTION_EXECUTION.md)。
+
+隔离 PostgreSQL、生产和交付投影、浏览器等 205 项通过，含同日多次登记、显式 0、闰月、跨月更正、改名、取消、撤权、21 行跨页、月份与生产组切换、390px 屏和 N1 复测。类型及构建通过。第一版使用 0n 与前端编译目标不兼容，改为 BigInt(0) 后复测。
