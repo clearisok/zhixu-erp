@@ -7211,6 +7211,15 @@
       "sha256": "5337cd02c7ede18ebff92aeca6e69ac4fe005d9dc6d7887746d047ce66ceef4c",
       "mergeOf": ["cost-next-v11-sync-v5-20261226", "next-shipment-merges-isolation-20261226"],
       "changeReason": "Preserve the costing, shipment merge and source isolation decisions from both parents of the #255 integration."
+    },
+    {
+      "id": "next-261-live-cost-reconciliation-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b5545a491ee6ce60cb5fee26efef15b858b980f5",
+      "sha256": "f8f0d500a258d14cc95f964be12067f353ff4c2bf165ebe3c20e6c275ccd3c71",
+      "mergeOf": ["next-weaveops-accepted-material-20261226", "cost-next-shipment-isolation-20261226"],
+      "changeReason": "Retain D254-A and the live costing decisions from both parents along with D252 and D236-D. No quantity, costing or access rule changes."
     }
   ],
   "pages": [

@@ -8,4 +8,6 @@
 
 发布需另行授权。切换前重新核实主线、现网版本、共享发布锁、人员及核算任务、数据库与配对备份恢复、独立成本读取和采集版本。保留个人服务及货运定位。回退前核对含新列的个人组，旧版不得改写新组。
 
+兼容代码 `b5545a49` 已完成本机隔离测试。权限、侧栏、报价和台账联合验收通过，未在生产账号上试写。浏览器实拍见[管理员桌面](tasks/active/evidence/issue261-cost-compat/261-admin-overview.png)、[收起与退出](tasks/active/evidence/issue261-cost-compat/261-collapsed-signout.png)、[移动端导航](tasks/active/evidence/issue261-cost-compat/261-mobile-menu.png)、[无权限状态](tasks/active/evidence/issue261-cost-compat/261-no-access.png)。移动端用 Chrome 触控模拟。
+
 [整合前主线](tasks/completed/2026-12-26-before-261-cost-compat/main-CURRENT_STATE.md) · [整合前线上来源](tasks/completed/2026-12-26-before-261-cost-compat/live-CURRENT_STATE.md)
