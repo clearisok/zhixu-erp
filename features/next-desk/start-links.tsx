@@ -200,7 +200,7 @@ function Trail({ scope, capturedAt, refresh, revision, children }: Origin & {
     if (checking) return;
     const node = root.current!;
     const focus = Array.from(node.querySelectorAll("button")).findIndex(b => b === document.activeElement);
-    const topOffset = node.closest(".qc-drawer-body, .ops-workspace")?.scrollTop ?? window.scrollY;
+    const topOffset = node.closest(".qc-drawer-body, .qc-modal-body, .ops-workspace")?.scrollTop ?? window.scrollY;
     // A material and its schedule share a URL but require independent checks.
     if (pathFor(scope, next, 0) === path) req.retry();
     set(list => [...list, { target: next, focus, top: topOffset, page: 0,
@@ -252,7 +252,7 @@ function Trail({ scope, capturedAt, refresh, revision, children }: Origin & {
     const button = buttons[restore?.focus ?? 0] ?? buttons[0];
     button?.focus({ preventScroll: true });
     if (restore) {
-      const container = node.closest(".qc-drawer-body, .ops-workspace");
+      const container = node.closest(".qc-drawer-body, .qc-modal-body, .ops-workspace");
       if (container) container.scrollTop = restore.top;
       else window.scrollTo(0, restore.top);
     } else button?.scrollIntoView({ block: "nearest" });

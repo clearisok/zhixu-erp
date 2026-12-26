@@ -49,10 +49,15 @@
 .mt-c1-links .mt-c1-detail {
   padding-block: 4px;
   font-size: 13px;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
 }
+.wg-shipment-modal .wn.mt-c1-shipment { padding: 0; }
+.wg-shipment-modal .mt-c1-shipment:empty,
 .mt-events:has(.mt-c1-detail) > :not(.mt-c1-links),
 .wg-detail:has(> .mt-c1-links > .mt-c1-detail) > :not(.mt-c1-links),
-.wg-shipment-modal .mt-c1-links:has(.mt-c1-detail) ~ .wg-scroll {
+.wg-shipment-modal .qc-modal-body:has(.mt-c1-detail) > :is(.wg-facts, .wg-scroll) {
   display: none;
 }
 @container logistics (max-width: 620px) {

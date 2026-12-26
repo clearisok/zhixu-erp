@@ -423,6 +423,18 @@ test("Start drawer supports touch, keyboard, shipment lookup and returning to th
       await inspectBatch();
       await screen("start-from-transit-" + width);
     }
+    await visit("/transit");
+    const linked = `Array.from(document.querySelectorAll('td[data-label="关联物料"] button')).find(b=>b.closest("tr").innerText.includes("LINK-CX"))`;
+    await press("关联物料", linked);
+    await press("关联物料与开工");
+    await inspectBatch();
+    assert.equal(await evaluate("document.querySelectorAll('.wg-shipment-modal [role=dialog]').length"), 0);
+    assert.equal(await evaluate(find('.wg-shipment-modal .wg-facts') + '.offsetHeight'), 0);
+    assert.equal(await evaluate(find('.wg-shipment-modal .wg-scroll') + '.offsetHeight'), 0);
+    await screen("start-from-items-320");
+    await press("返回");
+    await ready("!!" + find('.wg-shipment-modal .wg-scroll') + '?.offsetHeight', "restore shipment lines");
+    assert.equal(await evaluate("document.activeElement===" + button("关联物料与开工")), true);
     await visit("/materials");
     await press("首批");
     await ready(button("首批") + "?.getAttribute('aria-pressed')==='true'", "narrowed order group");
@@ -447,6 +459,18 @@ test("Start drawer supports touch, keyboard, shipment lookup and returning to th
     await press("LINK-CX");
     await has("LINK-CX-A / LINK-CX-B");
     assert.equal(await evaluate("!!" + button("关联物料与开工")), false);
+    await login("follow");
+    app.edition.gps = { ...app.edition.gps, capturedAt: new Date(Date.now() - 61 * 60000).toISOString() };
+    await visit("/materials");
+    await has("斜纹布");
+    await press("跟进");
+    await press("按开工");
+    await has("暂停风险判断");
+    await press("过期物料", group("DEMO-670"));
+    await press("到厂明细", find(".mt-follow-row button[data-field=到厂明细]"));
+    await ready(find(".mt-events") + '?.innerText.includes("暂停风险判断")', "suspend stale coverage in events");
+    assert.doesNotMatch(await evaluate(find(".mt-events") + ".innerText"), /登记覆盖日|预计覆盖日|尚差|查看批次与开工/);
+    await screen("start-stale-320");
     assert.deepEqual(errors, []);
   });
 });

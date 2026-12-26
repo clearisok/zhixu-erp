@@ -64,12 +64,14 @@ export function ShipmentItemsDialog({
         ]}
       />
       {!!items.lines?.length && !items.changed && (
-        <ShipmentStart
-          group={batch.id}
-          orderId={orderId || ""}
-          capturedAt={capturedAt}
-          refresh={items.retry}
-        />
+        <div className="wn mt-c1-shipment">
+          <ShipmentStart
+            group={batch.id}
+            orderId={orderId || ""}
+            capturedAt={capturedAt}
+            refresh={items.retry}
+          />
+        </div>
       )}
       <ShipmentItems items={items} />
     </Modal>
