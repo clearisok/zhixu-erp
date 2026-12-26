@@ -7181,6 +7181,15 @@
       "sha256": "52d773415b7033bc46ddde1119daa5251bf8cf2219f2d1c8cc7f49052cc645e7",
       "supersedes": "next-shipment-merges-isolation-20261226",
       "changeReason": "Record D258 for direct shipment navigation and legacy manual links while preserving D209 contract scope and D252 shipment history."
+    },
+    {
+      "id": "next-direct-transit-main-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "dcc9eaa2b4166474a091e8cc511a464bb24ece1c",
+      "sha256": "d04b7009c6b1b428ee8cc784979c40f9512ac9ce1f96892efe2378224cec3a05",
+      "mergeOf": ["next-start-shipping-risk-main-20261226", "next-direct-transit-20261226"],
+      "changeReason": "Keep both the D258 transit navigation decision and the material, FX and start risk decisions from #261, #262 and #260."
     }
   ],
   "pages": [

@@ -51,3 +51,11 @@ WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=1 server/i
 ## 同步 PR #259 · 2026-12-26
 
 22:10 上海时间在本次 Codex 对话记录用户决定「先解决冲突」。从干净的 `feat/258-transit-direct` 及已核实远端 `a747fb55b2dba5e6628ce8cc84e9c7bf5d46bfcb` 合入 main `2fc11be02cf05ac1d5dc6ba1734baba15274d270`。冲突限于状态、接力、决策日志、索引和发布清单。双方原状态和接力逐字节归档，保留 D258、D254-A、D204-V5、D230-C1 和 D230-C1.1，V3 影响记录更新比较基线。主导航和直采出运浏览器测试自动合并，去掉 diff 的对象编号和行号后，10 个代码及测试文件的补丁与原评审逐字节相同。无新增交互、合并或部署授权。
+
+合入主线后的本地检查使用 `dcc9eaa2b4166474a091e8cc511a464bb24ece1c` 的应用和测试。已按实际两个父提交核对 785 条历史证据，使用该次合并的决策日志追加一条共同后继。未改旧证据及截图。复用上文检查命令，基线替换为 `2fc11be02cf05ac1d5dc6ba1734baba15274d270`。另运行以下四个文件，19 项通过，包含 Chrome 原生 125% 缩放下的滚动和分页、按开工跟进、四档出运风险、同版汇率与订单选价。
+
+```sh
+WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=1 server/integration/{next-ledger-viewport-ui.integration.test.mjs,next-start-follow.integration.test.mjs,start-follow.test.mjs,next-fx-ledger-ui.integration.test.mjs}
+```
+
+类型、lint、常规构建和 Junto Next 本地构建通过。发布检查覆盖 6 个界面文件。常规测试 1,113 项、基线自测 192 项、原 23 个文件联合回归 92 项均通过，无跳过。Chrome 复核手工书签、单合同导航、出运列表、归并、到厂和导出。构建与集成使用本地合成数据，未部署本次改动。最终提交、远端送达及 GitHub 检查见 [PR #259](https://github.com/clearisok/zhixu-erp/pull/259)。
