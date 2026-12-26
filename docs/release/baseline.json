@@ -7064,6 +7064,15 @@
       "sha256": "c75f1f5de1ba90879277a431384bebc95da1850741db05f24b193522b56f9283",
       "supersedes": "next-sync-resilience-main-20261226",
       "changeReason": "Record D236-C for Next recovery after business changes, retained missing bindings and per-channel health."
+    },
+    {
+      "id": "next-business-sync-main-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6da5bab003400a9c76831795cab1fd76d6215476",
+      "sha256": "c75f1f5de1ba90879277a431384bebc95da1850741db05f24b193522b56f9283",
+      "supersedes": "next-business-sync-20261226",
+      "changeReason": "Carry D236-C forward at the verified integration of the shipment detail release in #244. Preserve both parents and the original review evidence."
     }
   ],
   "pages": [

@@ -50,3 +50,7 @@
 ### #248 同步主线
 
 2026-12-26 · [用户仅授权同步到任务分支并复验](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8083502948)。干净 9c97bddaa897996299426421a0df0efc64374779 与最新 main 88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2 同步。[#244](https://github.com/clearisok/zhixu-erp/pull/244) 的出运业务代码、界面、测试和 [#248](https://github.com/clearisok/zhixu-erp/pull/248) 的同步实现均保留各自版本。仅三份共享摘要冲突。双方原接力及状态按 Git 原文[归档](../completed/2026-12-26-before-248-sync/)，项目索引保留双方入口。发布清单使用本次主线 SHA。D236-C 证据仍绑定 13ec8397。复验结果见 [#236](https://github.com/clearisok/zhixu-erp/issues/236)。线上应用 11:26 已为 94d6b292，独立采集仍为 d26efb00。此次未改变部署。
+
+合并检查点 6da5bab003400a9c76831795cab1fd76d6215476 的父提交依次为 9c97bdda 与 88c4dec6。D236-C 在前序分支的记录早于新 main，按单侧文档整合规则追加相同文档的合并见证，原记录及哈希不变。
+
+复验以 6da5bab0 为构建来源。候选包 447 个文件与原 v5 比对，仅版本信息和 #244 的 gps-view.js 不同。目录离线 1218 条、2532 次调用与 v5 原记录完全一致。专项 122、Python 258、合并后出运与历史等 49 项通过，含桌面与移动 Chrome、隔离 PostgreSQL。原评审 9c97bdda 三组 GitHub 检查已通过，新 PR 头部结果单独核对。
