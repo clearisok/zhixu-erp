@@ -44,6 +44,7 @@ import { stamp } from "./gps-model";
 import {
   manualLinePath,
   sourceOf,
+  spacePath,
   stageKeys,
   stages,
   totalQty,
@@ -218,13 +219,22 @@ function SessionDesk({ page }: { page: Page }) {
   const source = sourceOf(query);
   const hasGps = !!(book?.edition?.gpsAt && read);
   const ledger = page === "materials" || page === "transit";
-  const directLedger = ledger && hasGps && !!book?.edition?.direct;
+  const directEdition = !!book?.edition?.direct;
+  const directTransit = page === "transit" && directEdition;
+  // Older journal bookmarks can have a search or filter but no source.
+  const manualLink = source
+    ? source === "manual"
+    : query.has("filter") || query.has("q");
+  const redirect = directTransit && read && manualLink
+    ? spacePath("ship", scope, "", "manual")
+    : "";
+  useEffect(() => {
+    if (redirect) router.replace(redirect);
+  }, [redirect, router]);
+  const directLedger = ledger && hasGps && directEdition;
   const accessError = useLedgerAccess(directLedger);
   const live = hasGps && page === "materials" && showLiveMaterials(book?.edition, query, scope);
-  const showGps =
-    hasGps &&
-    ledger &&
-    (live || (source ? source === "gps" : !query.has("filter") && !query.has("q")));
+  const showGps = directTransit || (hasGps && ledger && (live || !manualLink));
   const [search, find] = useState(query.get("q") || ""),
     [view, choose] = useState("明细"),
     [filter, setFilter] = useState(query.get("filter") || "全部"),
@@ -386,9 +396,9 @@ function SessionDesk({ page }: { page: Page }) {
         action("新建出运批次", () => open({ kind: "ship", order: scope }))}
     </div>
   );
-  if (!book || accessError)
+  if (!book || accessError || redirect)
     return (
-      <AppShell title={title}>
+      <AppShell title={title} directTransit={!book || directEdition}>
         <div className="wn-empty">
           {accessError || error ? (
             <>
@@ -791,7 +801,7 @@ function SessionDesk({ page }: { page: Page }) {
     );
   }
   return (
-    <AppShell title={title} headerActions={top}>
+    <AppShell title={title} headerActions={top} directTransit={directEdition}>
       <GpsProvider
         key={pending}
         ledger={directLedger}
@@ -839,7 +849,7 @@ function SessionDesk({ page }: { page: Page }) {
               orderId={scope}
               active={showGps}
               live={live}
-              choose={setSource}
+              choose={directTransit ? undefined : setSource}
               materialGo={page === "materials" ? go : undefined}
             />
           )}
@@ -904,6 +914,8 @@ function SessionDesk({ page }: { page: Page }) {
           )}
           {(page === "materials" || page === "transit") && !read ? (
             "无权查看物料跟进"
+          ) : directTransit && !hasGps ? (
+            <div className="wn-empty" role="alert">艾诺科出运数据暂不可用</div>
           ) : materialPage ? (
             <MaterialDesk key={scope+":"+pending} orderId={scope} orders={book.orders}/>
           ) : live ? (

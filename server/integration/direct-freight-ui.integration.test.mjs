@@ -233,6 +233,8 @@ test(
           });
           await visit("/transit");
           await has("DEMO-CX");
+          await has("艾诺科同步");
+          assert.equal(await evaluate("document.querySelectorAll('[aria-label=记录来源]').length"), 0);
           await has("按预计日补录");
           await has("共 3 批");
           await has("快递2026-12-07");
@@ -252,7 +254,7 @@ test(
           );
           assert.doesNotMatch(
             await evaluate("document.body.innerText"),
-            /部分到厂|Cargo-GPS/,
+            /部分到厂|Cargo-GPS|手工台账|新建出运批次|NB-260/,
           );
           await screen("invoice-" + width);
           assert.deepEqual(

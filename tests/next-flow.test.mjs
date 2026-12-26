@@ -120,6 +120,23 @@ test("desk links keep the selected contract across workbench and ledgers, withou
   );
 });
 
+test("direct transit navigation carries the explicit contract only, independent of the manual journal", () => {
+  for (const [page, scope] of [
+    ["/workbench", "space=ship&focus=a+%26+b&order=wrong&source=manual"],
+    ["/materials", "order=a+%26+b&focus=wrong&line=old"],
+  ]) {
+    const params = new URLSearchParams(scope + "&filter=late&q=old");
+    const links = deskLinks(page, params, true, true);
+    assert.equal(links.transit, "/transit?order=a+%26+b");
+    assert.equal(links.materials, "/materials?order=a+%26+b&source=manual");
+    assert.equal(links.follow, "/workbench?focus=a+%26+b&source=manual");
+    assert.equal(deskLinks(page, params, false, true).transit, "/transit");
+  }
+  const all = new URLSearchParams("space=ship&source=manual&batch=old");
+  assert.equal(deskLinks("/workbench", all, true, true).transit, "/transit");
+  assert.equal(deskLinks("/workbench", all, true).transit, "/transit?source=manual");
+});
+
 test("stage navigation only carries the chosen order and explicit source", () => {
   const query = new URLSearchParams(
     "focus=670&source=manual&line=old&batch=stale&gpsRisk=late",

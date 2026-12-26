@@ -1,3 +1,9 @@
+2026-12-27 · main **9942623333d325ee13c46839c9cc4c9171ea351c** · [#259](https://github.com/clearisok/zhixu-erp/pull/259) · [#258 直采出运](tasks/active/issue258-direct-transit.md) · [合并与发布授权](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8097795315)
+
+2026-12-26 · main **2fc11be02cf05ac1d5dc6ba1734baba15274d270** · [#259](https://github.com/clearisok/zhixu-erp/pull/259) · [#258 直采出运和旧链接](tasks/active/issue258-direct-transit.md) · [#230 四档出运风险](tasks/active/issue230-c1-shipping-risk.md)
+
+2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [#258 直采出运和旧链接](tasks/active/issue258-direct-transit.md) · [Next 工作区](features/NEXT_DESK.md)
+
 2026-12-26 · main **2fc11be02cf05ac1d5dc6ba1734baba15274d270** · [#245 成本核算同步](CURRENT_STATE.md) · [#217](tasks/active/issue217-cost-v1-20261223.md) · [接力](AI_HANDOFF.md)
 
 2026-12-26 · main **edf4ed87c091f975806ab9f6e82da49eebbc62d1** · [#230 C1 v1.1 四档出运](tasks/active/issue230-c1-shipping-risk.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8090332554) · [载入 C1 v1](https://github.com/clearisok/zhixu-erp/pull/251)

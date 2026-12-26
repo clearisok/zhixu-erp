@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "2fc11be02cf05ac1d5dc6ba1734baba15274d270",
-  "verifiedAt": "2026-12-26",
+  "baselineSha": "9942623333d325ee13c46839c9cc4c9171ea351c",
+  "verifiedAt": "2026-12-27",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -7292,6 +7292,33 @@
       "sha256": "31a4d8e84ed4b5ce833332026dd20b81b53c4d49aed996e0ad3d22e9515cb9f9",
       "mergeOf": ["cost-fabric-requisition-states-20261226", "next-start-shipping-risk-main-20261226"],
       "changeReason": "Retain D217-F alongside D204-V5, D230-C1 and D230-C1.1 when bringing #262 and #260 into #245. No change to costing or access rules."
+    },
+    {
+      "id": "next-direct-transit-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7d98eba3679e481ef200e344e4eaee11febbe962",
+      "sha256": "52d773415b7033bc46ddde1119daa5251bf8cf2219f2d1c8cc7f49052cc645e7",
+      "supersedes": "next-shipment-merges-isolation-20261226",
+      "changeReason": "Record D258 for direct shipment navigation and legacy manual links while preserving D209 contract scope and D252 shipment history."
+    },
+    {
+      "id": "next-direct-transit-main-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "dcc9eaa2b4166474a091e8cc511a464bb24ece1c",
+      "sha256": "d04b7009c6b1b428ee8cc784979c40f9512ac9ce1f96892efe2378224cec3a05",
+      "mergeOf": ["next-start-shipping-risk-main-20261226", "next-direct-transit-20261226"],
+      "changeReason": "Keep both the D258 transit navigation decision and the material, FX and start risk decisions from #261, #262 and #260."
+    },
+    {
+      "id": "next-direct-transit-cost-20261227",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b258225d1194f2c1c8175259d0197ee3bd1b339e",
+      "sha256": "4d95c296342157c9fee48f62c8a1edafcfe8e773915ef8bd50688c16f4a5624c",
+      "mergeOf": ["cost-245-fx-shipping-risk-sync-20261226", "next-direct-transit-main-20261226"],
+      "changeReason": "Retain D217-F and D258 across the integration of #245 with the approved #259 navigation."
     }
   ],
   "pages": [

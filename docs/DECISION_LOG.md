@@ -1,5 +1,9 @@
 # 决策日志
 
+### D258 · Next 直采版独立出运页的来源和旧链接
+
+2026-12-26 · Active · [v1-A 用户批准与验证](tasks/active/issue258-direct-transit.md)。补充 D209 的导航范围。[主导航](../features/next-desk/flow-model.ts)进入直采版独立出运页时仅保留明确合同。[独立出运页](../features/next-desk/desk.tsx)只展示艾诺科，原手工链接按原合同转至物流调度的手工台账。[跟单台](../features/next-desk/follow.tsx)手工入口直达该处，[物流调度](../features/next-desk/operations.tsx)取消返回独立手工页的回链。合同不可见时不扩大范围。保持原授权和历史记录，不跨来源匹配批次。物料追踪、生产排单及非直采版本沿用原规则。
+
 ### D217-F · 自购面料缺项按需求判定
 
 2026-12-26 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8092951110)。延续 D217-11 及 D217-N，限本机开发和真实只读验收。[读取](../tools/cost/read_style.py)按销售合同及需求编号核实自购面料申购和采购凭证。[判定](../server/cost/model.ts)中，未采购且申购开放显示“待采购”，已结束且没有相应采购凭证显示“已结束未采购”，有采购依据而明细无法匹配时优先显示“采购关联异常”。没有可靠申购状态时保留待核。异常行不带入成本，不估价，不改写历史。已出库而无法核对采购、跨合同或金额冲突仍阻止同步。详见[核算口径](features/COST_TOOL.md)。
