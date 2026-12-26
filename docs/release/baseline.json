@@ -7082,6 +7082,24 @@
       "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
       "supersedes": "project-audit-closing-current-20261104",
       "changeReason": "Document the approved Next month selection, permission-filtered price review and unchanged original orders."
+    },
+    {
+      "id": "next-ideas-workshop-read-254-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "2d0b19742aeda00764547b12d88920b4e2706f21",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "server-production-execution-current-20261024",
+      "changeReason": "Add the monthly read-only workshop register, correction evidence and limit on cross-month inference. Preserve the original execution history and write contract."
+    },
+    {
+      "id": "next-ideas-months-254-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2d0b19742aeda00764547b12d88920b4e2706f21",
+      "sha256": "abebfc371441ce94477af8271ad523734eb2e16233c25ff7dc285503120ceb8b",
+      "supersedes": "next-ideas-receipts-254-20261226",
+      "changeReason": "Record the D254-B restriction on monthly production and price inference and keep the earlier receipt comparison decision."
     }
   ],
   "pages": [
