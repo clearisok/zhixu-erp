@@ -402,13 +402,13 @@ export function createQuoteMasterService(pool: Pool) {
         };
       });
     },
-    async resolveDefaults(brandId?: string, salespersonId?: string): Promise<ResolvedQuoteDefaultsDto> {
+    async resolveDefaults(brandId?: string, salespersonId?: string, quoteDate?: string): Promise<ResolvedQuoteDefaultsDto> {
       const system = await repository.getGlobalSettings(pool);
       const brand = brandId ? await repository.getBrand(pool, brandId) : null;
       const salesperson = salespersonId ? await repository.getSalesperson(pool, salespersonId) : null;
       const activeBrand = brand?.status === "active" ? brand : null;
       const activeSalesperson = salesperson?.status === "active" && salesperson.brandId === activeBrand?.id ? salesperson : null;
-      const policy=await brandPolicy(pool,activeBrand);
+      const policy=await brandPolicy(pool,activeBrand,quoteDate);
       const rate = policy?.active ? policy.rate : activeSalesperson?.defaults.defaultUsdCnyRate ?? activeBrand?.defaults.defaultUsdCnyRate ?? system?.defaultUsdCnyRate ?? null;
       // Explicit brand/person defaults remain; hidden legacy system supplements
       // must not be reintroduced when a user chooses a brand on a Server draft.

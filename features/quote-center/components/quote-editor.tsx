@@ -850,6 +850,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   };
 
   const reportServerSaveFailure = (error: unknown) => {
+    if(error instanceof Error && "code" in error && error.code==="fx_default_changed"){ notify(error.message); return; }
     const status = error && typeof error === "object" && "status" in error ? `HTTP ${String(error.status)}` : "网络/精度";
     const prefix = error && typeof error === "object" && "quoteSavedVersion" in error ? "前一步报价已保存；估算保存未确认。" : "";
     setServerError(`${prefix}Server 保存未完成（${status}）；未保存草稿保留。请显式重新读取并核对，不自动重试、不保存至 Browser。`);
@@ -937,6 +938,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     }
     try { await requestPersist("navigate"); } catch (error) {
       if (!serverMode) throw error;
+      if(error instanceof Error && "code" in error && error.code==="fx_default_changed"){ notify(error.message); return; }
       setServerError("Server 保存未确认，未保存草稿保留；请显式核对。未离开页面、未写 Browser。");
     }
   };
@@ -1178,7 +1180,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     if (mode === "apply") {
       let defaults: ResolvedQuoteDefaults;
       try {
-        if (q3Authority === "server") defaults = await serverMasters.resolveDefaults(brandId, salespersonId);
+        if (q3Authority === "server") defaults = await serverMasters.resolveDefaults(brandId, salespersonId, nextDeskEnabled() ? baseInfo.quoteDate || undefined : undefined);
         else {
           const systemSettings = masterSettings ?? loadGlobalQuoteSettings();
           defaults = resolveQuoteDefaults(sourceState, brandId, salespersonId, {
@@ -1190,6 +1192,11 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       } catch (error) {
         if (sequence !== masterSwitchSequenceRef.current) return;
         if (error instanceof QuoteMasterServerError && error.status === 401) serverSession.invalidate();
+        if(error instanceof QuoteMasterServerError && error.code==="fx_missing_policy"){
+          setMasterSwitchIntent(intent);
+          notify("该报价日缺少历史汇率，请保留原资料并在备注补充核实依据。");
+          return;
+        }
         setMasterError("Server 默认资料读取失败；当前报价草稿未改变，也未回退 Browser。");
         setMasterSwitchIntent(intent);
         notify("Server 默认资料读取失败；当前报价草稿已保留。");

@@ -143,6 +143,6 @@ export async function routeQuoteMasters(request: IncomingMessage,response:Server
   }
   const preset=/^\/api\/v1\/quote-settings\/manufacturing-presets\/([^/]+)$/.exec(path);
   if(preset){const id=pathId(preset[1]);if(request.method==="GET"){readAny("quote.view","settings.global.edit");const value=await service.getPreset(id);if(!value)throw new HttpError(404,"quote_master_not_found","Manufacturing preset was not found");sendJson(response,200,{manufacturingPreset:value});return true;}if(request.method==="PATCH"){const parsed=presetWrite(await readJsonBody(request),true);sendJson(response,200,{manufacturingPreset:await service.updatePreset(actor,id,parsed.expectedVersion!,parsed.input,context)});return true;}}
-  if(path==="/api/v1/quote-settings/resolved-defaults"&&request.method==="GET"){readAny("quote.view");const p=query(request,["brandId","salespersonId"]);sendJson(response,200,{defaults:await service.resolveDefaults(p.get("brandId")||undefined,p.get("salespersonId")||undefined)});return true;}
+  if(path==="/api/v1/quote-settings/resolved-defaults"&&request.method==="GET"){readAny("quote.view");const p=query(request,["brandId","salespersonId","quoteDate"]);sendJson(response,200,{defaults:await service.resolveDefaults(p.get("brandId")||undefined,p.get("salespersonId")||undefined,p.get("quoteDate")||undefined)});return true;}
   throw new HttpError(404,"not_found","Route not found");
 }

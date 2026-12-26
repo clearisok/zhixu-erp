@@ -289,6 +289,27 @@ test(
     process.env.WEAVEOPS_FX_LEDGER = "read";
     await assert.rejects(decide(split, "lock"), /暂停/);
     assert.equal((await review(split)).readOnly, true);
+    const unrelated = await order(q.revisions[0], 40, 60, 0, null);
+    assert.equal((await line(unrelated))[0].salePrice, "32.6");
+    const pausedOrder = await order(r, 40, 60, 0, "2027-02-01", false);
+    await assert.rejects(
+      previewOrderBusinessSource(pool, actor, pausedOrder, {
+        kind: "quote",
+        quoteId: q.id,
+        revisionId: r.revisionId,
+        priceVersionId: pv.id,
+        priceId: selectedPrice,
+      }),
+      /暂停/,
+    );
+    const restrained = await previewSaleAdjustment(pool, actor, {
+      rule,
+      items: [{ salesOrderId: base }, { salesOrderId: unrelated }],
+    });
+    assert.equal(restrained.items.find((x) => x.salesOrderId === base)?.status, "failed");
+    assert.equal(restrained.items.find((x) => x.salesOrderId === unrelated)?.status, "ready");
+    assert.equal((await run<FxOverview>("overview", { quoteId: q.id })).prices.length, overview.prices.length);
+    await assert.rejects(fxEvent(pool, actor, { action: "apply" }), /升级/);
   },
 );
 

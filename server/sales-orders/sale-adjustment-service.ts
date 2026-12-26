@@ -1,5 +1,5 @@
 import {ledgerEnabled} from '../quotes/fx-ledger/common.js';
-import {deliveryBases,protectDeal} from '../quotes/fx-ledger/delivery.js';
+import {deliveryBases,protectCommercialChange} from '../quotes/fx-ledger/delivery.js';
 import {randomUUID} from "node:crypto";
 import type {Pool,PoolClient} from 'pg';
 import type {TrustedIdentity} from '../auth/session.js';
@@ -66,7 +66,7 @@ async function previewOne(c:PoolClient,actor:TrustedIdentity,item:Item,rule:Sale
  const {state,lines}=await currentLines(c,item.salesOrderId);
  const basis=ledgerEnabled()?(await deliveryBases(c,[item.salesOrderId])).get(item.salesOrderId):undefined;
  if(ledgerEnabled()){
-  protectDeal(basis);
+  await protectCommercialChange(c,item.salesOrderId,basis);
   if(state.current?.lines?.some(l=>!lines.some(x=>x.colorId===l.colorId&&x.quantity===l.quantity)))pricingFail(409,'order_colors_changed');
  }
  if(item.expectedVersion!==undefined&&item.expectedVersion!==state.version)pricingFail(409,'order_commercial_version_conflict');

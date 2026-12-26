@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import { effectiveOrderJoins, sourceOwnerSql } from "../../sales-orders/effective-order-sql.js";
 import { productHash } from "../../sales-orders/product-snapshot.js";
 import { validDay, type FxDate, type FxVerification } from "../../../features/quote-center/model/fx-ledger.js";
-import { assertLedgerWrite, conflict } from "./common.js";
+import { assertLedgerWrite, conflict, ledgerReadOnly } from "./common.js";
 
 export type DateBasis = {
   id: string;
@@ -220,8 +220,35 @@ export async function deliveryBases(c: PoolClient, ids: string[]) {
   }
   return bases;
 }
+// During a ledger pause, ordinary orders with no relevant event remain usable.
+export async function protectCommercialChange(
+  c: PoolClient,
+  id: string,
+  basis: DateBasis | undefined,
+  selectedFx = false,
+) {
+  if (ledgerReadOnly()) {
+    if (selectedFx) assertLedgerWrite();
+    const linked = await c.query(
+      `SELECT 1
+      FROM sales_order_commercial_heads h
+      JOIN sales_order_commercial_versions v ON v.id=h.current_version_id
+      JOIN quote_fx_prices p ON p.quote_id=v.quote_id AND p.revision_id=v.revision_id
+      WHERE h.sales_order_id=$1 AND p.event_id IS NOT NULL
+        AND (p.price_version_id=v.price_version_id OR EXISTS (
+          SELECT 1 FROM sales_order_commercial_lines l WHERE l.commercial_version_id=v.id
+            AND (l.price_version_id=p.price_version_id OR l.source_snapshot?'fx'))) LIMIT 1`,
+      [id],
+    );
+    if (linked.rowCount) assertLedgerWrite();
+  }
+  validateDeal(basis);
+}
 export function protectDeal(basis: DateBasis | undefined) {
   assertLedgerWrite();
+  validateDeal(basis);
+}
+function validateDeal(basis: DateBasis | undefined) {
   if (!basis) conflict("订单归属已变更");
   if (basis.locked) conflict("订单已锁价，请先在报价中心解锁");
   if (basis.frozen) conflict("部分或全部数量已确认或锁月，不能调整整单成交");

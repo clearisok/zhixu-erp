@@ -3,6 +3,8 @@
   "level": "V3",
   "paths": [
     "app/closing-center/closing-center.css",
+    "features/basic-settings/server/quote-master-dependencies.ts",
+    "features/basic-settings/server/quote-master-server-client.ts",
     "features/closing-center/components/month-sale-review.tsx",
     "features/closing-center/components/server-closing-period-dialog.tsx",
     "features/closing-center/server/closing-projection.ts",
@@ -34,7 +36,7 @@
     "order-detail",
     "closing-adjustment"
   ],
-  "visibleDifference": "Next 打开报价先看所有版本与独立价格，按行查看原报价明细与逐色成交。汇率事件改为普通行表、双栏选款、草稿和逐单核价。订单中心按可信成衣交期核对价格和变更，不拆分出运。开放月同步显示采用前后版本、单价和本月产值差额。毛利和经营导出采用逐色冻结汇率与成本。多价报价明确选定报价版本和每个方案适用价，客户表单、批量文件、内部汇总、对比复用选价。报价列表显示调价条数。",
+  "visibleDifference": "Next 打开报价先看所有版本与独立价格，按行查看原报价明细与逐色成交。汇率事件改为普通行表、双栏选款、草稿和逐单核价。订单中心按可信成衣交期核对价格和变更，不拆分出运。开放月同步显示采用前后版本、单价和本月产值差额。毛利和经营导出采用逐色冻结汇率与成本。多价报价明确选定报价版本和每个方案适用价，客户表单、批量文件、内部汇总、对比复用选价。报价列表显示调价条数。空白报价选品牌时按报价日解析品牌汇率，需补充覆盖原因时保留报价草稿。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue204-fx-ledger.md"

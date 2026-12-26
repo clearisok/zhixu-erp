@@ -55,10 +55,15 @@ CREATE TABLE quote_fx_brand_rates (
 );
 CREATE INDEX quote_fx_policy_date ON quote_fx_brand_rates(brand_id,effective_on DESC,seq DESC);
 CREATE TABLE quote_fx_defaults (
-  quote_id text PRIMARY KEY, revision_id text NOT NULL, price_version_id text NOT NULL,
-  policy_seq bigint NOT NULL REFERENCES quote_fx_brand_rates(seq),
-  quote_day date NOT NULL, actual_rate numeric CHECK(actual_rate>0 AND actual_rate<'Infinity'),
+  quote_id text NOT NULL, revision_id text NOT NULL, price_version_id text NOT NULL,
+  quote_version integer NOT NULL DEFAULT 1 CHECK(quote_version>0),
+  brand_id text NOT NULL REFERENCES quote_master_brands(id),
+  policy_seq bigint REFERENCES quote_fx_brand_rates(seq),
+  quote_day date NOT NULL, actual_rate numeric NOT NULL CHECK(actual_rate>0 AND actual_rate<'Infinity'),
   override_reason text, actor_id bigint NOT NULL REFERENCES app_users(id),
+  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY(quote_id,quote_version,revision_id,price_version_id),
+  CHECK (policy_seq IS NOT NULL OR nullif(btrim(override_reason),'') IS NOT NULL),
   FOREIGN KEY(quote_id,revision_id) REFERENCES quote_center_revisions(quote_id,id)
 );
 -- Every newly adopted FX basis follows the actual immutable commercial line.

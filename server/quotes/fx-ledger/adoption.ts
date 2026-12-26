@@ -6,7 +6,7 @@ import { productHash } from "../../sales-orders/product-snapshot.js";
 import { loadBooks } from "./books.js";
 import { assignment } from "./orders.js";
 import { conflict, revisionAccess } from "./common.js";
-import { deliveryBases, protectDeal, pricedDay } from "./delivery.js";
+import { deliveryBases, protectCommercialChange, pricedDay } from "./delivery.js";
 
 export type PriceSelection = { priceId?: string; assignments?: { colorId: string; priceId?: string }[] };
 export async function selectPrices(
@@ -18,7 +18,12 @@ export async function selectPrices(
 ) {
   const books = await loadBooks(c, [lines[0].source.quoteId]);
   const basis = (await deliveryBases(c, [id])).get(id);
-  protectDeal(basis);
+  await protectCommercialChange(
+    c,
+    id,
+    basis,
+    lines.some((l) => (books.book.get(sourceKey(l.source))?.length ?? 0) > 1),
+  );
   const check = new Set<string>();
   for (const l of lines) {
     const key = sourceKey(l.source),
