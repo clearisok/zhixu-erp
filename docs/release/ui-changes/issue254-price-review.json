@@ -1,0 +1,22 @@
+{
+  "baselineSha": "88c4dec6efb6e1f364c8f106a5f4f80c87c01bf2",
+  "level": "V2",
+  "pages": ["closing-adjustment", "order-detail"],
+  "paths": [
+    "app/next-desk.css",
+    "features/closing-center/components/closing-price-review.tsx",
+    "features/closing-center/components/server-closing-adjustment-page.tsx",
+    "features/closing-center/server/closing-projection.ts",
+    "features/closing-center/server/closing-year-projection.ts",
+    "features/next-desk/model.ts"
+  ],
+  "visibleDifference": "Next 关账中心选月后新增只读价格核对，按权限并列 CNY 和 USD，标明缺依据、币种、税率与版本差异。复用原单链接及年度筛选，不改订单详情或冻结值。",
+  "approval": {"status": "user-approved", "reference": "docs/tasks/active/issue254-next-ideas.md"},
+  "evidence": [
+    "docs/tasks/active/issue254-next-ideas.md",
+    "docs/tasks/active/evidence/issue254/n1-pending.png",
+    "docs/tasks/active/evidence/issue254/n1-frozen.png",
+    "server/integration/next-price-review-ui.integration.test.mjs",
+    "server/integration/closing-annual-read.integration.test.ts"
+  ]
+}

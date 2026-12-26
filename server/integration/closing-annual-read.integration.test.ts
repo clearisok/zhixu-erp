@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {closingFixture} from './closing-fixture.js';
+import {parseClosingYear} from '../../features/closing-center/server/closing-year-projection.js';
+import {parseClosingYearQuery} from '../closing/annual-contract.js';
+import {priceReviewReasons} from '../closing/price-review.js';
 import {readClosingYear} from '../closing/annual-service.js';
 import {readClosingPeriodDetail} from '../closing/read-service.js';
 import {CLOSING_READ_PERMISSIONS} from '../closing/contract.js';
@@ -14,6 +17,11 @@ import {createAinuokeSalesOrder} from '../sales-orders/service.js';
 test('owned PostgreSQL/HTTP: annual two-output view has one scope, live references and exact frozen history',{timeout:180000},async t=>{
  const f=await closingFixture(t),order=await f.order(),processing=await f.processing('USD');
  const year=async(extra='',who=f.editor,selected='2027')=>readClosingYear(f.pool,who.actor,new URLSearchParams('year='+selected+extra));
+ const review = async (extra="", who=f.editor, view={sale:true,work:true}) => {
+  const params = new URLSearchParams("year=2027&priceMonth=2027-02&priceFilter=pending"+extra);
+  const data = await readClosingYear(f.pool,who.actor,params);
+  return parseClosingYear(data,parseClosingYearQuery(params),view);
+ };
  const feb=(value:Awaited<ReturnType<typeof year>>)=>value.months[1];
  const move=async(intent:ClosingMonthIntent)=>{const p=await previewClosingMonthMove(f.pool,f.editor.actor,intent);
   assert.equal((await executeClosingMonthMove(f.pool,f.editor.actor,{requestId:randomUUID(),intent:p.intent,previewHash:p.previewHash})).status,'applied');};
@@ -27,6 +35,22 @@ test('owned PostgreSQL/HTTP: annual two-output view has one scope, live referenc
   assert.equal(d.pendingPortions,1);assert.equal(d.pendingNotAssignedToYear,true);assert(d.items.every(row=>row.order.productionStatus==='not_started'));
  });
  const internal=await f.assignment(order.id,blue.colorId),factory=await f.resource('factories',{name:'Synthetic annual outsource',enabled:true,remark:'',shortName:'SYN',contactPerson:'',phone:''});
+ await t.test("price review filters before paging, keeps two independent blockers and never invents a tax rate",async()=>{
+  const rows=await review("&limit=1"),next=await review("&offset=1&limit=1");
+  assert(rows.total>1);assert.equal(rows.total,next.total);
+  assert.notEqual(rows.items[0].id,next.items[0].id);
+  assert.equal(rows.pendingPortions,0);
+  const d=await review();
+  assert(d.items.every(item=>item.month==="2027-02"));
+  const blocked=d.items.find(item=>priceReviewReasons(item,"work",true).includes("usd_labor_version_required"))!;
+  assert(blocked && priceReviewReasons(blocked,"sales",true).includes("period_tax_required"));
+  assert.notEqual(blocked.priceReview?.saleReference,null);
+  assert.equal((await review("&search=NO-MATCH-IN-FIXTURE")).total,0);
+  assert((await year()).items.every(item=>!("priceReview" in item)));
+  for (const extra of ["&priceMonth=2027-02","&priceFilter=pending","&priceMonth=2028-01&priceFilter=all",
+   "&priceMonth=2027-13&priceFilter=all","&priceMonth=2027-02&priceFilter=paid","&priceMonth=2027-02&priceFilter=all&priceFilter=pending"])
+    assert.equal((await f.request("/year?year=2027"+extra)).response.status,400);
+ });
  const plans=await readOrderProductionPlans(f.pool,f.editor.actor,order.id),preview=await previewProductionPlan(f.pool,f.editor.actor,{action:'create',orderId:order.id,assignmentId:null,expectedVersion:0,expectedPlanVersion:plans.order.planVersion,
   data:{executionType:'outsource',executorId:factory.id,colorId:blue.colorId,plannedQuantity:'20',duration:{mode:'workdays',workdays:2},dates:{mode:'manual_fixed',startDate:'2027-01-04',endDate:'2027-01-05'},remark:''}});
  const saved=await executeProductionPlan(f.pool,f.editor.actor,{requestId:randomUUID(),intent:preview.intent,previewHash:preview.previewHash});assert.equal(saved.status,'applied');if(saved.status!=='applied')assert.fail();
@@ -57,7 +81,9 @@ test('owned PostgreSQL/HTTP: annual two-output view has one scope, live referenc
   const p=await plan();await move({action:'move_months',orderId:order.id,expectedVersion:p.version,targetMonth:'2027-03',reason:'White outside USD month',
    selection:{mode:'partial',items:[{lineId:p.lines.find(row=>row.colorId===white.colorId)!.id,quantity:'50'}]}});
   const synced=await f.apply({action:'sync_month_outputs',periodId,expectedPeriodVersion:1,channels:{sales:true,work:true},reason:'Explicit frozen month'});
-  const confirmed=await f.apply({action:'confirm_period',periodId,expectedPeriodVersion:synced.result.periodVersion,reason:''});
+  const live = await year("&priceMonth=2027-02&priceFilter=all");
+  assert(live.items.some(row=>row.priceReview?.salesVersion && row.priceReview.currentVersion===row.priceReview.salesVersion));
+  const confirmed=await f.apply({action:'confirm_period' ,periodId,expectedPeriodVersion:synced.result.periodVersion,reason:''});
   await f.completion(order.id,internal,'14','2027-01-06','Correct current completion');
   const corrected=await f.request('/year?year=2027');assert.equal(corrected.response.status,200);
   assert(corrected.body.items.some((row:{executionReview:{requiresReview:boolean}|null})=>row.executionReview?.requiresReview));
@@ -76,6 +102,13 @@ test('owned PostgreSQL/HTTP: annual two-output view has one scope, live referenc
    row.executionReview?.lockedSnapshotPreserved&&!row.executionReview.requiresReview&&row.executionReview.laterCorrection&&row.issues.includes('locked_snapshot_with_later_correction')));
   const rule={kind:'amount',value:'1'},negotiation=await previewSaleAdjustment(f.pool,f.editor.actor,{rule,items:[{salesOrderId:order.id}]}),row=negotiation.items[0];if(row.status!=='ready')assert.fail();
   assert.equal((await commitSaleAdjustment(f.pool,f.editor.actor,{requestId:randomUUID(),reason:'Later quote-center negotiation',rule,items:[{salesOrderId:order.id,expectedVersion:row.expectedVersion,fingerprint:row.fingerprint}]})).items[0].status,'updated');
+  const frozen = await review();
+  const changed = frozen.items.find(item=>item.order.id===order.id && priceReviewReasons(item,"sales",false).includes("commercial_version_changed"));
+  assert.ok(changed?.priceReview?.salesVersion);
+  assert.notEqual(changed.priceReview.salesVersion, changed.priceReview.currentVersion);
+  assert.equal(changed.basis.kind,"frozen_financial_snapshot");
+  assert.deepEqual(changed.garmentSale, d.items.find(item=>item.id===changed.id && item.month===changed.month)?.garmentSale);
+  assert.equal(changed.priceReview.saleReference,null);
   const after=await year();assert.deepEqual(feb(after),feb(d));assert.deepEqual(after.items.filter(row=>row.month==='2027-02').map(row=>row.basis),refs);
   assert(after.items.filter(row=>row.month==='2027-03').every(row=>row.basis.kind==='current_adopted_order_reference'));
  });
@@ -99,6 +132,14 @@ test('owned PostgreSQL/HTTP: annual two-output view has one scope, live referenc
  });
  await t.test('fresh amount grants apply to annual totals and every row; HTTP is read-only and strict',async()=>{
   const viewer=await f.user('year.viewer',CLOSING_READ_PERMISSIONS),saleOnly=await f.user('year.sale',[...CLOSING_READ_PERMISSIONS,'commercial.sale.view']);
+  assert.equal((await f.request("/year?year=2027&priceMonth=2027-02&priceFilter=all",undefined,viewer.cookie)).response.status,403);
+  const sales=await review("",saleOnly,{sale:true,work:false});
+  assert(sales.items.length>0 && sales.items.every(row=>row.priceReview?.workVersion===null && row.priceReview.workReason===null));
+  const forged=structuredClone(sales);forged.items[0].priceReview!.workVersion=42;
+  assert.throws(()=>parseClosingYear(forged,sales.query,{sale:true,work:false}));
+  const laborOnly=await f.user("year.labor",[...CLOSING_READ_PERMISSIONS,"commercial.labor.view"]);
+  const labor=await review("",laborOnly,{sale:false,work:true});
+  assert(labor.items.every(row=>row.priceReview?.salesVersion===null && row.priceReview.saleReference===null && row.priceReview.saleReason===null));
   for(const who of [viewer,saleOnly]){const response=await f.request('/year?year=2027',undefined,who.cookie);assert.equal(response.response.status,200);
    assert.deepEqual(response.body.totals.processingUsd,{visibility:'restricted'});assert(response.body.items.every((row:{processing:unknown})=>JSON.stringify(row.processing)==='{"visibility":"restricted"}'));
    if(who===viewer)assert.deepEqual(response.body.totals.garmentSalesCny,{visibility:'restricted'});
