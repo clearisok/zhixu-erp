@@ -1,6 +1,6 @@
 # 织序 · 开发控制台接力
 
-2026-12-27 · [对话自动接入](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099612765) 在独立分支 `chore/codex-console-discovery` 接续已核实的干净 #264 提交 `ea213b1fa20133f1e070a49cf2a80ef507837e1f`。D263-2 和元数据核对通过 29 项脚本测试。保留前一任务的工作树和安装操作，原主线是 #264 的祖先。交付前按实际主线核实证据、安装版本和回读结果。
+2026-12-27 · [对话自动接入](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099612765) 在独立分支 `chore/codex-console-discovery` 接续已核实的干净 #264 提交 `ea213b1fa20133f1e070a49cf2a80ef507837e1f`。D263-2 和元数据核对通过 29 项脚本测试。保留前一任务的工作树和安装操作，原主线是 #264 的祖先。[主线整合](https://github.com/clearisok/zhixu-erp/commit/c36fe5e616246002822944e1ead7a64f3a4b1e19) 的树与 ea213b1f 一致，已在本任务分支对齐。交付前核实证据、安装版本和回读结果。
 
 2026-12-27 · main **d5d7e099923ad8361559b24b1b0210d6910dfdd2** · [#263 用户范围](https://github.com/clearisok/zhixu-erp/issues/263) · [06 · Codex 开发控制台](https://github.com/users/clearisok/projects/1/views/7)
 
