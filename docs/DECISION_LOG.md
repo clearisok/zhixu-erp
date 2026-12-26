@@ -1,5 +1,9 @@
 # 决策日志
 
+### D258 · Next 直采版独立出运页的来源和旧链接
+
+2026-12-26 · Active · [v1-A 用户批准与验证](tasks/active/issue258-direct-transit.md)。补充 D209 的导航范围。[主导航](../features/next-desk/flow-model.ts)进入直采版独立出运页时仅保留明确合同。[独立出运页](../features/next-desk/desk.tsx)只展示艾诺科，原手工链接按原合同转至物流调度的手工台账。[跟单台](../features/next-desk/follow.tsx)手工入口直达该处，[物流调度](../features/next-desk/operations.tsx)取消返回独立手工页的回链。合同不可见时不扩大范围。保持原授权和历史记录，不跨来源匹配批次。物料追踪、生产排单及非直采版本沿用原规则。
+
 ### D252 · Next 暂未报关原组的人工归并
 
 2026-12-26 · Active · [v1 用户批准与验证](tasks/active/issue252-shipment-merge.md)。只对经用户明确核对的人工归并补充 D224-B、D238。仍须有唯一已核实的真实发票。按[完整分配身份](../server/cargo/shipment-scope.ts)验证当前归属及双方明细，使用[独立追加记录](../database/migrations/0076_shipment_merges.sql)保留操作者和依据。原到厂记录不可更改。仅[重放](../server/cargo/shipment-merges.ts)顺序、成员、日期和原票一致的明确新增范围才能继承已记到厂。目标票预计日沿用目标口径，最晚出库日取合并范围。预计补录不作为实收。上游补号一致时只计一次，冲突保留历史并待复核。不改变其他自动归批、独立手工台账或已确认数量规则。

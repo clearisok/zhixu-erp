@@ -41,7 +41,12 @@ export function spacePath(
 
 // Only an explicit order and its source travel between desks. A row, batch,
 // quote or search hit belongs to the page that opened it.
-export function deskLinks(path: string, params: Params, canViewOrders: boolean) {
+export function deskLinks(
+  path: string,
+  params: Params,
+  canViewOrders: boolean,
+  directTransit = false,
+) {
   const workbench = path === "/workbench";
   const ledger = path === "/materials" || path === "/transit";
   const scoped = canViewOrders && (workbench || ledger);
@@ -49,6 +54,7 @@ export function deskLinks(path: string, params: Params, canViewOrders: boolean) 
   const source = scoped ? sourceOf(params) : "";
   const query = new URLSearchParams();
   if (order) query.set("order", order);
+  const orderOnly = query.size ? "?" + query : "";
   if (source) query.set("source", source);
   const suffix = query.size ? "?" + query : "";
   return {
@@ -58,7 +64,7 @@ export function deskLinks(path: string, params: Params, canViewOrders: boolean) 
     follow: followPath(order, source),
     workflow: spacePath(canViewOrders ? "orders" : "pricing", order, "", source),
     materials: "/materials" + suffix,
-    transit: "/transit" + suffix,
+    transit: "/transit" + (directTransit ? orderOnly : suffix),
   };
 }
 

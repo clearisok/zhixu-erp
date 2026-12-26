@@ -498,18 +498,20 @@ export function Logistics({
   return (
     <>
       <Heading title="发运与到厂">
-        <button
-          className="wn-btn"
-          onClick={() =>
-            go(
-              "/transit" +
-                (current ? "?order=" + current.order.id : "") +
-                (book.edition ? (current ? "&" : "?") + "source=manual" : ""),
-            )
-          }
-        >
-          批次明细与核对 <ArrowUpRight />
-        </button>
+        {!book.edition?.direct && (
+          <button
+            className="wn-btn"
+            onClick={() =>
+              go(
+                "/transit" +
+                  (current ? "?order=" + current.order.id : "") +
+                  (book.edition ? (current ? "&" : "?") + "source=manual" : ""),
+              )
+            }
+          >
+            批次明细与核对 <ArrowUpRight />
+          </button>
+        )}
         {edit && (
           <button
             className="wn-btn solid"

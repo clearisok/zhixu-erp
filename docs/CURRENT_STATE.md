@@ -1,11 +1,11 @@
 # 织序 Next · 当前状态
 
-2026-12-26 · main **b0fc4f1acb71441e18db085bebdb557e63b32c05** · [#255 发票归并和排序](tasks/active/issue252-shipment-merge.md) · [#256 单合同隔离](tasks/active/issue236-next-material-recovery.md#v6-单合同格式隔离)
+2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [#258 直采出运和旧链接](tasks/active/issue258-direct-transit.md) · [Next 工作区](features/NEXT_DESK.md)
 
-[#255](https://github.com/clearisok/zhixu-erp/pull/255) 已获[补录修复、复测、合并及 Junto Next 发布授权](https://github.com/clearisok/zhixu-erp/issues/255#issuecomment-8087272577)。暂未报关的原组可以核对后归入已有发票。继承原票已核实的到厂日，预计补录不算实收。列表与筛选导出统一按逾期、当日预计、暂未报关、在途、已到厂排列。未部署，Windows 验收待后续发布。
+[PR #255](https://github.com/clearisok/zhixu-erp/pull/255) 已合并。[Junto Next 组合发布](https://github.com/clearisok/zhixu-erp/pull/255#issuecomment-8087854131) 使用 25b2215582ba00462f1d752c1a5c7fcedda61e31，已应用 0076，保留成本核算和 #256 单合同隔离。用户已在 Windows 验收，已有发票归并 [#252](https://github.com/clearisok/zhixu-erp/issues/252#issuecomment-8088305748) 和跟进排序 [#253](https://github.com/clearisok/zhixu-erp/issues/253#issuecomment-8088306525) 已关闭。
 
-Junto Next [#244 组合发布](https://github.com/clearisok/zhixu-erp/pull/244#issuecomment-8083528062) 版本 bef995c6 的 [#242](https://github.com/clearisok/zhixu-erp/issues/242#issuecomment-8083836583) 和 [#243](https://github.com/clearisok/zhixu-erp/issues/243#issuecomment-8083836870) 已通过用户 Windows 验收并关闭。主线已合入 [#256](https://github.com/clearisok/zhixu-erp/pull/256) 的单合同异常隔离。实机应用应兼容隔离标记，发布必须保留成本核算及所有独立服务。
+[用户批准 #258 v1-A](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8090183199) 开发与提交评审。候选的独立出运批次只显示艾诺科，旧手工链接保留原合同转到物流调度。物料追踪和非直采版本保留原有来源。未合并或部署。
 
-上线前重核届时应用和采集版本，保留成本核算等并行交付。验证数据库备份和恢复后再前向应用 0076 与最小授权。更新采集服务和探针前先确保 Next 目录消费端支持保留暂缺绑定，避免误判来源删除。
+手工原单可在物流调度中重新选择。后续发布须另行授权并核实届时的组合版本、成本核算和采集服务。回退本次导航不涉及数据库，原票和关联的签收范围继续遵守 D252。
 
-[同步前主线](tasks/completed/2026-12-26-before-255-sync/main-CURRENT_STATE.md) · [同步前评审](tasks/completed/2026-12-26-before-255-sync/review-CURRENT_STATE.md)
+[#258 开始前的记录](tasks/completed/2026-12-26-before-258/CURRENT_STATE.md)

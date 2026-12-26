@@ -5,7 +5,7 @@ import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 
 test(
-  "switching transit ledgers loads the full order picker in two rounds without quotes",
+  "non-direct transit still switches ledgers and loads the full order picker in two rounds without quotes",
   { timeout: 60000 },
   async (t) => {
     const f = await startFulfillment(t, { withUi: true });
@@ -80,5 +80,123 @@ test(
         assert.deepEqual(manual.sort(), expected);
       },
     );
+  },
+);
+
+test(
+  "direct transit keeps manual bookmarks in logistics, scoped navigation in Ainuoke and material journals intact",
+  { timeout: 90000 },
+  async (t) => {
+    const f = await startFulfillment(t, { withUi: true });
+    const edition = await syntheticEdition(f.pool);
+    edition.gps.direct = true;
+    const origin = await f.serve("enabled", edition);
+    const journal = () => f.request("buyer", "cargo", undefined, 200, origin);
+    const before = await journal();
+    await withDeskBrowser(
+      t,
+      { ...f, origin },
+      async ({ login, visit, command, evaluate, has, until, screen, errors }) => {
+        const route = () => evaluate("location.pathname + location.search");
+        const ship = "/workbench?space=ship&focus=" + f.primary + "&source=manual";
+        const scoped = "/transit?order=" + f.primary;
+        const manualTab = "document.querySelector('[aria-label=记录来源] [aria-pressed=true]')?.textContent";
+        const checkTransit = async () => {
+          await has("艾诺科同步");
+          assert.equal(await evaluate(manualTab), undefined);
+          assert.doesNotMatch(
+            await evaluate("document.body.innerText"),
+            /手工台账|新建出运批次|核对 Cargo-GPS|NB-260/,
+          );
+        };
+        const click = async (selector, label) => {
+          const target = `[...document.querySelectorAll('${selector}')].find(b=>b.getClientRects().length && b.textContent.includes('${label}'))`;
+          await until("!!" + target, label);
+          await evaluate(target + ".click()");
+        };
+        await login("buyer");
+        for (const width of [1440, 390]) {
+          const mobile = width === 390;
+          await command("Emulation.setDeviceMetricsOverride", {
+            width,
+            height: mobile ? 844 : 1000,
+            deviceScaleFactor: 1,
+            mobile,
+          });
+          await visit(scoped + "&source=manual&batch=old&line=old&q=old&filter=late");
+          await has("发运与到厂");
+          await has("NB-26080");
+          assert.equal(await route(), ship);
+          assert.equal(await evaluate(manualTab), "手工台账");
+          await has("新建出运");
+          assert.doesNotMatch(await evaluate("document.body.innerText"), /批次明细与核对|NB-26081/);
+          await screen("legacy-logistics-" + width);
+          if (mobile) await evaluate("document.querySelector('[aria-label=打开主导航]').click()");
+          await click(mobile ? ".ops-touch-navigation button" : ".ops-sidebar button", "出运批次");
+          await has("INV-1");
+          await has("同步延迟，显示上次结果");
+          await checkTransit();
+          assert.equal(await route(), scoped);
+          assert.doesNotMatch(await evaluate("document.querySelector('.wg-panel').innerText"), /INV-2/);
+          await screen("direct-scoped-" + width);
+        }
+
+        await visit("/transit?batch=old");
+        await has("发运与到厂");
+        assert.equal(await route(), "/workbench?space=ship&source=manual");
+        await visit(scoped + "&filter=late&q=old");
+        await has("发运与到厂");
+        assert.equal(await route(), ship);
+        await visit("/transit?line=old&order=00000000-0000-4000-8000-000000000000");
+        await has("该订单不存在或不可见");
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /发运与到厂|NB-260/);
+        await visit("/workbench?focus=" + f.primary + "&source=manual&batch=old");
+        await click(".wf-footer button", "出运台账");
+        await has("发运与到厂");
+        assert.equal(await route(), ship);
+
+        await visit("/materials?source=manual&order=" + f.primary);
+        await has("手工台账");
+        assert.equal(await evaluate(manualTab), "手工台账");
+        await evaluate("document.querySelector('[aria-label=打开主导航]').click()");
+        await click(".ops-touch-navigation button", "出运批次");
+        await has("INV-1");
+        await checkTransit();
+        assert.equal(await route(), scoped);
+        // Fail the next overview only. Retrying must stay on the same contract.
+        await command("Network.setBlockedURLs", { urls: ["*/api/v1/cargo/gps"] });
+        await evaluate("document.querySelector('[aria-label=刷新记录]').click()");
+        await has("艾诺科读取失败");
+        await checkTransit();
+        await command("Network.setBlockedURLs", { urls: [] });
+        await click(".wg-pending button", "重试");
+        await has("INV-1");
+        assert.equal(await route(), scoped);
+        await login("follow");
+        await visit(scoped + "&source=manual");
+        await has("发运与到厂");
+        assert.equal(await route(), ship);
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /新建出运/);
+        await visit("/transit?source=gps&batch=old&q=old");
+        await has("INV-1");
+        await checkTransit();
+        await visit("/transit?order=00000000-0000-4000-8000-000000000000");
+        await has("该合同未匹配到来源记录");
+        await checkTransit();
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /INV-1/);
+        const snapshot = edition.gps;
+        edition.gps = { ...snapshot, orders: [] };
+        await visit("/transit");
+        await has("共 0 批");
+        await checkTransit();
+        edition.gps = snapshot;
+        await login("finance");
+        await visit(scoped + "&source=manual");
+        await has("无权查看物料跟进");
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /发运与到厂|NB-260|INV-1/);
+        assert.deepEqual(errors, []);
+      },
+    );
+    assert.deepEqual(await journal(), before);
   },
 );
