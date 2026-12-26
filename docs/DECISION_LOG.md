@@ -1,5 +1,9 @@
 # 决策日志
 
+### D236-D · Next 已验证合同的单独隔离
+
+2026-12-26 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8084691471)。仅限 Next 直采，补充 D236-C。身份已核实且能唯一定位的合同键、单位查询或明细缺陷只影响该合同。保留[原始查询和双读](../tools/ainuoke-bridge/ainuoke_bridge/reliable_capture.py)，单合同失败不推进成功时间。[货运](../server/local-edition/freight-isolation.ts)允许在完整核验其余范围后显式隔离，保留原目录绑定和失败状态。[应用](../server/cargo/direct-freight.ts)保护相关到厂登记。不得用遗漏代替空结果、将旧行冒充本轮结果或放行跨合同响应。无法归属的共享失败仍按 D236-C 处理。
+
 ### D236-C · Next 业务变化与故障隔离
 
 2026-12-26 · Active · [批准 v5](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8082864448)。仅限 Next 直采和 Next 私有目录入口，部分替代 D236-B 的目录异常分类及 D198 的缺席处理。完整可信目录中暂缺的合同保留历史，等待原身份重现。[目录核对](../server/local-edition/direct-sync.ts)持久保留双向绑定摘要，[应用消费](../server/ainuoke-source/catalog-lifecycle.ts)只确认重现，不能用缺席认定来源删除。原有非 Next 确认流程不变。
