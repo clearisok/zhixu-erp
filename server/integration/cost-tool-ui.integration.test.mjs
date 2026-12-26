@@ -140,6 +140,71 @@ test(
   },
 );
 
+test("cost • open, closed and unlinked fabric rows stay distinct on the same report", async (t) => {
+  const e = dualFixture();
+  e.purchases = e.purchases.filter((p) => p.category !== "面料");
+  e.issues = e.issues.filter((p) => p.category !== "面料");
+  for (const [i, c] of e.contracts.entries()) {
+    const m = c.materials[0];
+    c.materials[0] = {
+      ...c.materials.at(-1),
+      lx: "面料",
+      id: m.id,
+      CnName: "针织布",
+      fabricPurStatus: ["未采购", "未采购", "已结束", "已结束"][i],
+      ...(i === 3 ? { unlinkedPO: "PO-TEST" } : {}),
+    };
+  }
+  const db = new Ledger(":memory:");
+  db.sync(e, "D", "6.5");
+  const app = localServer(
+    db,
+    async () => assert.fail("history must not sync"),
+    await bundle(),
+  );
+  app.listen(0, "127.0.0.1");
+  await once(app, "listening");
+  t.after(() => {
+    app.closeAllConnections();
+    app.close();
+    db.close();
+  });
+  const origin = "http://127.0.0.1:" + app.address().port;
+  await withDeskBrowser(
+    t,
+    { origin },
+    async ({ visit, has, evaluate, screen, errors }) => {
+      await visit("/zhixu");
+      await has("自购面料缺项，综合成本暂计");
+      const buttons =
+        "[...document.querySelectorAll('.cost-factory button[aria-label*=\" 面料成本 \"]')]";
+      assert.deepEqual(
+        await evaluate(
+          buttons +
+            ".map(b=>[b.ariaLabel.split(' ')[0],b.innerText.split('\\n')[0]]).sort()",
+        ),
+        [
+          ["D-3", "已结束未采购"],
+          ["D-4", "采购关联异常"],
+          ["D-A", "待采购"],
+        ],
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('.cost-master').innerText.includes('已结束未采购')",
+        ),
+        false,
+      );
+      await evaluate(
+        buttons + ".find(b=>b.ariaLabel.startsWith('D-4 ')).click()",
+      );
+      await has("PO-TEST");
+      await screen("cost-fabric-link");
+      assert.deepEqual(errors, []);
+    },
+  );
+});
+
 test(
   "cost • Next page and standalone entry share data, controls, export and history",
   { timeout: 60000 },

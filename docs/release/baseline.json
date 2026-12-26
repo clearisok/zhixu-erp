@@ -7220,6 +7220,15 @@
       "sha256": "f8f0d500a258d14cc95f964be12067f353ff4c2bf165ebe3c20e6c275ccd3c71",
       "mergeOf": ["next-weaveops-accepted-material-20261226", "cost-next-shipment-isolation-20261226"],
       "changeReason": "Retain D254-A and the live costing decisions from both parents along with D252 and D236-D. No quantity, costing or access rule changes."
+    },
+    {
+      "id": "cost-fabric-requisition-states-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "1ae839a7f7107815cec787f0bfb9b80e7fbf1d7f",
+      "sha256": "cc0d40e96912d397dd5e6df68f259d66ae1a0ab240c0fb015f8d00fabc3bcd43",
+      "supersedes": "next-261-live-cost-reconciliation-20261226",
+      "changeReason": "Record D217-F for local verification of missing self-purchased fabric. Preserve the prior decision chain and access controls."
     }
   ],
   "pages": [

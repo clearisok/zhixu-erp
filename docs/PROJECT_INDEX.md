@@ -1,4 +1,4 @@
-2026-12-26 · main **0369a311a7228b809b0d79e70a8960d59ba3c7f8** · [#261 合并与线上成本核算兼容核对](CURRENT_STATE.md) · [Next](features/NEXT_DESK.md) · [成本](features/COST_TOOL.md) · [接力](AI_HANDOFF.md)
+2026-12-26 · main **0369a311a7228b809b0d79e70a8960d59ba3c7f8** · [#217 自购面料本机验收](CURRENT_STATE.md) · [#261 与线上成本兼容核对](tasks/completed/2026-12-26-before-217-fabric/CURRENT_STATE.md) · [Next](features/NEXT_DESK.md) · [成本](features/COST_TOOL.md) · [接力](AI_HANDOFF.md)
 
 2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [Weaveops 已确认的 W18–W28 与本机演示](tasks/active/issue254-weaveops-ok.md) · [Next](features/NEXT_DESK.md) · [报价](features/QUOTE_CENTER.md) · [此前主线](tasks/completed/2026-12-26-before-254-weaveops-ok/CURRENT_STATE.md)
 
