@@ -95,6 +95,11 @@ function allocationTotals(lines: GpsBatch[]) {
 }
 const distinct = (values: string[]) =>
   [...new Set(values.filter(Boolean))].sort();
+function materialPreview(entries: Entry[]) {
+  // Summarize only these matched allocations. Fetch quantities on demand.
+  const names = distinct(entries.map(({ item }) => item.name.trim()));
+  return { names: names.slice(0, 2), count: names.length };
+}
 function summary(entries: Entry[], s: GpsSnapshot) {
   const b = entries.map((e) => e.batch);
   const dates = distinct(b.flatMap((x) => (x.eta ? [x.eta] : [])));
@@ -109,6 +114,7 @@ function summary(entries: Entry[], s: GpsSnapshot) {
     invoices: distinct(b.flatMap((x) => x.invoice.split(" / "))),
     ...(s.direct
       ? {
+          materialPreview: materialPreview(entries),
           originals: distinct(b.flatMap((x) => x.originals ?? [])),
           arrivalSource: b[0].arrivalSource,
           unresolved: b[0].unresolved,
