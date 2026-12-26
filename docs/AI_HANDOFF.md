@@ -1,11 +1,9 @@
 # 织序 Next · 成本核算 V1.1 接力
 
-2026-12-26 · main **fb20208310f30bbaad8f5cc87bfbbb313a5b869c** · [成本核算 V1.1](features/COST_TOOL.md) · [Next 发布授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083880562) · [#245](https://github.com/clearisok/zhixu-erp/pull/245) · [同步 v5](tasks/active/issue236-next-material-recovery.md#v5-业务变化与故障隔离)
+2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [成本核算](features/COST_TOOL.md) · [特殊款号授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8090354579) · [#245](https://github.com/clearisok/zhixu-erp/pull/245) · [出运合并](tasks/active/issue252-shipment-merge.md) · [同步隔离](features/AINUOKE_SYNC_RELIABILITY.md)
 
-[#248](https://github.com/clearisok/zhixu-erp/pull/248) 和 [#244](https://github.com/clearisok/zhixu-erp/pull/244) 已合入主线。保留出运物料核对、按业务变化重采的目录、独立采集服务与健康检查。成本核算仍限系统管理员。同步 v5 的上线与整轮验证由 [#236](https://github.com/clearisok/zhixu-erp/issues/236) 记录。
+[成本核算 V1.1](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8084769273) 已在 Next 上线，沿用系统管理员限制。主线已包含 #255 出运合并和 #256 同步隔离。18:01 上海时间核对 Next，应用 `25b22155`、成本读取 `89b75ad1`、独立采集 `a59d11da`，已应用迁移 0076。保留现有账号、库、配置、历史、出运及采集服务。
 
-本轮从干净的 `feat/217-cost-next-page`、`445990bb` 开始。与 main 的冲突仅涉及 5 份文档和清单。两边非文档文件与组合构建 `4ef3312d` 一致，保留两方发布证据。 [隔离验收](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8084145460) 不代替正式发布或用户业务验收。
+从干净的 `feat/217-cost-next-page`、`89b75ad1` 整合主线。六处文档与清单冲突保留两边记录，整合前双方状态已归档。合并点非文档文件与当前线上应用一致。 用真实目录和只读来源验收，CI 通过后按 [#217](https://github.com/clearisok/zhixu-erp/issues/217) 的授权发布。核实发布锁和原版本，备份并隔离还原，仅切换应用与成本读取。发布结果与已知限制见需求记录。无需变更迁移、授权或合并 #245。
 
-用户批准在 CI 通过后发布至 Next。先核实当前应用与独立采集版本、配对备份及隔离演练，持共享发布锁更新应用及成本读取服务。保留独立采集、个人服务、原库、核算历史和权限。实际运行版本与结果见 [#217](https://github.com/clearisok/zhixu-erp/issues/217)。不自动合并 #245 或关闭需求。
-
-[整合前主线](tasks/completed/2026-12-26-cost-before-sync-v5/main-AI_HANDOFF.md) · [整合前评审](tasks/completed/2026-12-26-cost-before-sync-v5/review-AI_HANDOFF.md)
+[整合前主线](tasks/completed/2026-12-26-cost-before-255/main-AI_HANDOFF.md) · [整合前评审](tasks/completed/2026-12-26-cost-before-255/review-AI_HANDOFF.md)

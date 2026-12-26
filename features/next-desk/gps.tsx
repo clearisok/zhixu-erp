@@ -21,6 +21,7 @@ import { TrackingTable, TrackingFilters } from "./material-tracking";
 import { LiveMaterials, showLiveMaterials } from "./live-materials";
 import { materialRange } from "./material-range";
 import { BatchArrival, type ArrivalDraft } from "./batch-arrival";
+import { ShipmentMerge, type MergeDraft } from "./shipment-merge";
 import { ShipmentItemsDialog } from "./shipment-items";
 import { GpsDrawer, type PickGps } from "./gps-details";
 import {
@@ -36,6 +37,7 @@ import {
   shipmentTitle,
   shipmentFields,
   shipmentMatches,
+  compareShipments,
 } from "./gps-model";
 import {
   GpsPending,
@@ -357,11 +359,25 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   );
   const ctx = useGps();
   const [draft, setDraft] = useState<ArrivalDraft>();
+  const [merge, setMerge] = useState<MergeDraft>();
+  const [merged, setMerged] = useState("");
   const [itemsBatch, showItems] = useState<GpsOverview["shipments"][number]>();
   function arrival(s: GpsOverview["shipments"][number]) {
     if (s.arrivalSource) return <div key="arrival">{s.arrivals[0]}<small>{arrivalLabel(s.arrivalSource)}</small></div>;
     if (!overview.direct || !ctx?.ledger || s.confirmed)
       return range(s.arrivals) || (s.undated ? "未录日期" : "—");
+    if (s.mergeConflict) return <small key="arrival">归并待复核</small>;
+    if (s.unresolved === "pending") {
+      if (!overview.arrivals) return <small key="arrival">无归并权限</small>;
+      const source = overview.shipments.find(b => b.id === s.id);
+      if (source?.unresolved !== "pending") return <small key="arrival">批次已变更</small>;
+      return (
+        <button key="arrival" className="wn-link" onClick={() => {
+          setMerged("");
+          setMerge({ batch: source, capturedAt: overview.capturedAt });
+        }}>归并发票</button>
+      );
+    }
     if (s.unresolved) return <small key="arrival">待归批</small>;
     const option = overview.arrivals?.[s.id];
     const batch = overview.shipments.find(b => b.id === s.id);
@@ -385,7 +401,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           ? "待复核"
           : "全部批次",
     );
-  const [start, page] = useState(0);
+  const [offset, page] = useState(0);
   const [busy, lock] = useState(false),
     [error, fail] = useState("");
   const rows = orderId ? req.data?.shipments : overview.shipments;
@@ -401,6 +417,8 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           : filter === s.phase || (filter === "待复核" && s.reviewLines > 0))) &&
       shipmentMatches(s, index, q),
   );
+  if (overview.direct) list.sort(compareShipments);
+  const start = Math.min(offset, Math.max(0, Math.ceil(list.length / size) - 1) * size);
   const conflicts = list.filter(s => s.unresolved === "ambiguous").length;
   const unreported = list.filter(s => s.unresolved && s.unresolved !== "ambiguous").length;
   async function download() {
@@ -465,6 +483,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           <FileDown /> {busy ? "正在导出" : "导出筛选结果"}
         </button>
       </div>
+      {merged && <p role="status">已归入 {merged}</p>}
       {error && <p role="alert">{error}</p>}
       <GpsTable
         label={overview.direct?"艾诺科出运":"Cargo-GPS 出运"}
@@ -490,6 +509,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
                 {shipmentTitle(s)}
               </button>
               {s.expressByDay && <small>按出库日归批</small>}
+              {!!s.mergedIssues?.length && <small>含人工归并</small>}
               {s.unassignedIssue ? <small>{s.unassignedIssue}</small> :
                 !!s.unmatched && <small>{s.unmatched} 行未匹配发票</small>}
             </div>,
@@ -556,6 +576,13 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           orderId={orderId}
           close={() => showItems(undefined)}
         />
+      )}
+      {merge && (
+        <ShipmentMerge draft={merge} close={() => setMerge(undefined)} refresh={(invoice) => {
+          if (invoice) setMerged(invoice);
+          ctx?.refresh();
+          if (orderId) req.refresh();
+        }} />
       )}
       {draft && (
         <BatchArrival draft={draft} close={() => setDraft(undefined)} refresh={() => {

@@ -31,6 +31,15 @@
 - 2026-12-23 · Superseded，后续同步由同日 D217-COST 双口径修订替代，既有记录沿用原版。仅限 [#217 已批准的独立工具](tasks/active/issue217-cost-v1-20261223.md)。手动只读查询，按每份销售合同在已出足时用成衣出运登记数，未出或未出完按订单数。短装有依据时本机可确认完结，数量或出运记录变更后重新判断。逐合同确定分母，再按工厂款、业务款汇总金额和件数后相除。
 - [按类型与采购明细去重并复核单据金额](../server/cost/model.ts)，自购面料、辅料与客供辅料单列，缺采购保留待核。仅限已知人民币采购金额。[本机版本](../tools/cost/ledger.ts) 记录同步、确认和撤回，不写入织序、艾诺科或报价数据。D210 试算及关账规则不变。此次未批准部署。
 
+### D252 · Next 暂未报关原组的人工归并
+
+2026-12-26 · Active · [v1 用户批准与验证](tasks/active/issue252-shipment-merge.md)。只对经用户明确核对的人工归并补充 D224-B、D238。仍须有唯一已核实的真实发票。按[完整分配身份](../server/cargo/shipment-scope.ts)验证当前归属及双方明细，使用[独立追加记录](../database/migrations/0076_shipment_merges.sql)保留操作者和依据。原到厂记录不可更改。仅[重放](../server/cargo/shipment-merges.ts)顺序、成员、日期和原票一致的明确新增范围才能继承已记到厂。目标票预计日沿用目标口径，最晚出库日取合并范围。预计补录不作为实收。上游补号一致时只计一次，冲突保留历史并待复核。不改变其他自动归批、独立手工台账或已确认数量规则。
+
+
+### D236-D · Next 已验证合同的单独隔离
+
+2026-12-26 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8084691471)。仅限 Next 直采，补充 D236-C。身份已核实且能唯一定位的合同键、单位查询或明细缺陷只影响该合同。保留[原始查询和双读](../tools/ainuoke-bridge/ainuoke_bridge/reliable_capture.py)，单合同失败不推进成功时间。[货运](../server/local-edition/freight-isolation.ts)允许在完整核验其余范围后显式隔离，保留原目录绑定和失败状态。[应用](../server/cargo/direct-freight.ts)保护相关到厂登记。不得用遗漏代替空结果、将旧行冒充本轮结果或放行跨合同响应。无法归属的共享失败仍按 D236-C 处理。
+
 ### D236-C · Next 业务变化与故障隔离
 
 2026-12-26 · Active · [批准 v5](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8082864448)。仅限 Next 直采和 Next 私有目录入口，部分替代 D236-B 的目录异常分类及 D198 的缺席处理。完整可信目录中暂缺的合同保留历史，等待原身份重现。[目录核对](../server/local-edition/direct-sync.ts)持久保留双向绑定摘要，[应用消费](../server/ainuoke-source/catalog-lifecycle.ts)只确认重现，不能用缺席认定来源删除。原有非 Next 确认流程不变。

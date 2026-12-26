@@ -19,7 +19,7 @@ const dataset = (report, rows) => {
 
 // The real source projection, including purchase/receipt ownership, verified
 // units and a declaration. These synthetic contracts share a material, not stock.
-function snapshot(archive, extra = 0, at = new Date().toISOString()) {
+function snapshot(archive, extra = 0, at = new Date().toISOString(), pending) {
   const contracts = archive.orders
     .slice(0, 2)
     .map((o, i) => [o.sourceId, o.contract, i ? "S-01-1" : "S-01"]);
@@ -68,6 +68,20 @@ function snapshot(archive, extra = 0, at = new Date().toISOString()) {
       make(0, i + 201, 300 + i + " 样色", 85),
     ),
   ];
+  if (pending) {
+    Object.assign(rows[1], {
+      ckmxid: 12,
+      ckdh: "OUT2",
+      ckrq: day(-1),
+      OutStoreNum: 15,
+      ckhdyc: 15,
+      cymxid: 22,
+      cydh: "SEND2",
+      cyrq: day(-1),
+      CYNum: 15,
+      TransType: "Sea",
+    });
+  }
   const feed = {
     at,
     contracts,
@@ -106,6 +120,18 @@ function snapshot(archive, extra = 0, at = new Date().toISOString()) {
       ]),
     },
   };
+  if (pending) {
+    feed.ledgers[6086930].rows.push([
+      rows[1].ExpContractNo,
+      22,
+      "面料",
+      "SEND2",
+      15,
+      "米",
+      "生效",
+    ]);
+    if (pending !== true) pending(feed);
+  }
   return projectFreight(feed, archive);
 }
 
@@ -113,8 +139,8 @@ async function fixture(t, withUi) {
   const app = await startFulfillment(t, { withUi });
   const edition = await syntheticEdition(app.pool);
   const archive = edition.gps;
-  const refresh = (extra, at) => {
-    edition.gps = snapshot(archive, extra, at);
+  const refresh = (extra, at, pending) => {
+    edition.gps = snapshot(archive, extra, at, pending);
   };
   refresh();
   edition.materialSync = async () => {
@@ -554,4 +580,369 @@ test("Batch arrival uses current grants and whole membership, survives reorderin
   assert.equal(drifted.shipments[0].confirmed, 0);
   assert.equal(drifted.arrivals[group].signature, undefined);
   await request("buyer", api, current, 409);
+});
+
+const mergeApi = "cargo/shipment-merges";
+async function mergeCase(t) {
+  const f = await fixture(t, false);
+  const { request, refresh, pool } = f;
+  const overview = () => request("buyer", "cargo/gps");
+  const reset = (edit = true) => refresh(0, undefined, edit);
+  reset();
+  const initial = await overview();
+  const target = initial.shipments.find((s) => !s.unresolved).id;
+  const source = initial.shipments.find((s) => s.unresolved).id;
+  const input = {
+    group: source,
+    invoice: " DEMO-CX-A ",
+    capturedAt: initial.capturedAt,
+  };
+  const preview = (data = input, status = 200) =>
+    request("buyer", mergeApi + "/preview", data, status);
+  const submit = (result, status = 200) =>
+    request(
+      "buyer",
+      mergeApi,
+      { ...input, signature: result.signature },
+      status,
+    );
+  const arrive = (view, status = 200) =>
+    request(
+      "buyer",
+      "cargo/arrivals",
+      {
+        group: target,
+        signature: view.arrivals[target].signature,
+        arrived: day(),
+      },
+      status,
+    );
+  const count = async () =>
+    (await pool.query("SELECT * FROM cargo_shipment_merges")).rowCount;
+  return {
+    ...f,
+    input,
+    preview,
+    submit,
+    arrive,
+    count,
+    overview,
+    target,
+    initial,
+    reset,
+  };
+}
+
+test("Merge: checked invoice only, stale preview, permissions, immutable receipt and upstream reconciliation", async (t) => {
+  const {
+    pool,
+    request,
+    read,
+    initial,
+    target,
+    preview,
+    submit,
+    arrive,
+    count,
+    input,
+    overview,
+    reset,
+    edition,
+    origin,
+    login,
+  } = await mergeCase(t);
+  await request("follow", mergeApi + "/preview", input, 403);
+  await request("buyer", mergeApi, undefined, 405);
+  await request("buyer", mergeApi, input, 400);
+  await preview({ ...input, invoice: "DEMO-CX-NOT-REAL" }, 409);
+  await preview({ ...input, group: target }, 409);
+  await preview({ ...input, capturedAt: "old" }, 409);
+  const old = await preview();
+  assert.equal(old.lines, 2);
+  assert.equal(old.contracts, 2);
+  assert.equal(old.arrived, null);
+  assert.equal(await count(), 0);
+  await arrive(initial);
+  await submit(old, 409);
+  const before = await pool.query("SELECT * FROM cargo_batch_arrivals");
+  const p = await preview();
+  assert.equal(p.arrived, day());
+  assert.equal(p.basis, "manual");
+  assert.equal(p.source.lines[0].batch.qty, 15);
+  assert.equal(p.invoice, "DEMO-CX");
+  await request("follow", mergeApi, { ...input, signature: p.signature }, 403);
+  const cookie = await login("buyer", origin);
+  const post = async () =>
+    (
+      await fetch(origin + "/api/v1/" + mergeApi, {
+        method: "POST",
+        headers: {
+          Cookie: cookie,
+          Origin: origin,
+          "Content-Type": "application/json",
+          "X-Zhixu-Request": "1",
+        },
+        body: JSON.stringify({ ...input, signature: p.signature }),
+      })
+    ).status;
+  assert.deepEqual((await Promise.all([post(), post()])).sort(), [200, 409]);
+  await submit(p, 409);
+  assert.equal(await count(), 1);
+  assert.deepEqual(
+    (await pool.query("SELECT * FROM cargo_batch_arrivals")).rows,
+    before.rows,
+  );
+  for (const sql of [
+    "UPDATE cargo_shipment_merges SET invoice=invoice",
+    "DELETE FROM cargo_shipment_merges",
+    "TRUNCATE cargo_shipment_merges",
+  ])
+    await assert.rejects(pool.query(sql), /immutable/);
+  const check = async () => {
+    const { shipments } = await overview();
+    assert.equal(shipments.length, 1);
+    assert.equal(shipments[0].confirmed, 2);
+    assert.equal(shipments[0].arrivalSource, "manual");
+    assert.deepEqual(shipments[0].mergedIssues, ["OUT2"]);
+    assert.deepEqual(shipments[0].arrivals, [day()]);
+    const detail = await request(
+      "follow",
+      "cargo/gps/shipment?group=" + target,
+    );
+    assert.deepEqual(
+      detail.lines.map((x) => x.batch.qty).sort((a, b) => a - b),
+      [15, 60],
+    );
+    const params = { follow: "supplier", filter: "all", batch };
+    const data = await read("follow", params);
+    const { detail: coverage } = await read("follow", {
+      ...params,
+      group: data.groups.find((g) => g.name === supplier).id,
+      revision: data.revision,
+      part: 0,
+    });
+    const material = coverage.rows.find(
+      (r) => r.material.ps[0].no === "PO-102",
+    );
+    assert.equal(material.facts.arrived, 15);
+    assert.equal(material.facts.arrivalGap, 85);
+    assert.equal(material.material.b[0].inv, "DEMO-CX");
+  };
+  await check();
+  assert.ok(
+    edition.gps.orders.some((o) =>
+      o.items.some((i) => i.batches.some((b) => b.unresolved === "pending")),
+    ),
+  );
+  reset();
+  edition.gps.orders.reverse();
+  await check();
+  reset((feed) =>
+    feed.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]),
+  );
+  await check();
+  reset((feed) => {
+    feed.invoices.rows.push(["OUT2", "SEND2", "面料", "OTHER"]);
+    feed.declarations.rows.push(["E", "OTHER"]);
+  });
+  const changed = (await overview()).shipments;
+  assert.equal(changed.find((s) => s.id === target).confirmed, 1);
+  assert.equal(changed.find((s) => s.id !== target).confirmed, 0);
+  assert.equal(changed.find((s) => s.id !== target).phase, "待复核");
+  assert.equal(await count(), 1);
+});
+
+test("Merge: unreceived invoice gets one complete confirmation and cannot use an old signature", async (t) => {
+  const {
+    initial,
+    overview,
+    arrive,
+    preview,
+    submit,
+    input,
+    target,
+    pool,
+    edition,
+    reset,
+  } = await mergeCase(t);
+  const pending = edition.gps.orders
+    .flatMap((o) => o.items.flatMap((i) => i.batches))
+    .find((b) => b.unresolved);
+  const p = await preview({ ...input, invoice: "DEMO-CX" });
+  const data = await preview();
+  assert.equal(p.lines, data.lines);
+  for (const patch of [
+    { issueDay: day(1) },
+    { unresolved: "undeclared-express" },
+    { unresolved: "ambiguous" },
+    { issue: "" },
+  ]) {
+    const copy = { ...pending };
+    Object.assign(pending, patch);
+    await preview(input, 409);
+    Object.assign(pending, copy);
+  }
+  pending.qty++;
+  await submit(data, 409);
+  pending.qty--;
+  await submit(data);
+  await arrive(initial, 409);
+  const merged = await overview();
+  assert.equal(merged.shipments.length, 1);
+  assert.equal(merged.shipments[0].confirmed, 0);
+  assert.equal(merged.shipments[0].lines, 2);
+  await arrive(merged);
+  reset();
+  assert.equal((await overview()).shipments[0].confirmed, 2);
+  const saved = await pool.query("SELECT members FROM cargo_batch_arrivals");
+  assert.equal(saved.rows[0].members.length, 2);
+  reset((feed) =>
+    feed.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]),
+  );
+  assert.equal((await overview()).shipments[0].confirmed, 2);
+  reset();
+  edition.gps.orders
+    .flatMap((o) => o.items.flatMap((i) => i.batches))
+    .find((b) => b.unresolved).qty++;
+  const drift = await overview();
+  assert.ok(drift.shipments.every((b) => !b.confirmed));
+  assert.equal(drift.arrivals[target]?.signature, undefined);
+});
+
+test("Merge: inherited original dates and historical estimates remain distinct, impossible dates blocked", async (t) => {
+  for (const basis of ["recorded", "eta"]) {
+    await t.test(basis, async (t) => {
+      const { edition, preview, submit, input, overview, read, count } =
+        await mergeCase(t);
+      const target = edition.gps.orders
+        .flatMap((o) => o.items.flatMap((i) => i.batches))
+        .find((b) => b.invoice);
+      const pending = edition.gps.orders
+        .flatMap((o) => o.items.flatMap((i) => i.batches))
+        .find((b) => b.unresolved);
+      target.arrivalSource = basis;
+      target.arrived = day(-2);
+      await preview(input, 409);
+      target.arrived = day(-1);
+      if (basis === "eta") target.eta = target.arrived;
+      edition.gps.incompleteBatches = new Set([pending.group]);
+      await preview(input, 409);
+      edition.gps.incompleteBatches.clear();
+      const p = await preview();
+      assert.equal(p.basis, basis);
+      await submit(p);
+      const [s] = (await overview()).shipments;
+      assert.equal(s.arrivalSource, basis);
+      assert.equal(s.confirmed, 2);
+      assert.equal(await count(), 1);
+      const params = { follow: "supplier", filter: "all", batch };
+      const data = await read("follow", params);
+      const { detail } = await read("follow", {
+        ...params,
+        group: data.groups.find((g) => g.name === supplier).id,
+        revision: data.revision,
+        part: 0,
+      });
+      const row = detail.rows.find((r) => r.material.ps[0].no === "PO-102");
+      assert.equal(row.facts.arrived, basis === "eta" ? 0 : 15);
+    });
+  }
+});
+
+test("Merge: a matching declaration preserves the original ETA backfill, never a conflicting arrival", async (t) => {
+  const { reset, overview, preview, request, edition, count } =
+    await mergeCase(t);
+  function historical(feed) {
+    const { rows, fields } = feed.materials;
+    for (const row of rows) {
+      const bill = row[fields.indexOf("ckdh")];
+      if (!bill) continue;
+      const date = bill === "OUT" ? "2026-11-01" : "2026-11-02";
+      row[fields.indexOf("ckrq")] = row[fields.indexOf("cyrq")] = date;
+    }
+  }
+  reset(historical);
+  const initial = await overview();
+  const input = {
+    group: initial.shipments.find((s) => s.unresolved).id,
+    invoice: "DEMO-CX",
+    capturedAt: initial.capturedAt,
+  };
+  const p = await preview(input);
+  assert.equal(p.basis, "eta");
+  assert.equal(p.arrived, "2026-11-19");
+  await request("buyer", mergeApi, { ...input, signature: p.signature });
+  async function checkBackfill() {
+    const { shipments } = await overview();
+    assert.equal(shipments.length, 1);
+    const [batch] = shipments;
+    assert.deepEqual(batch.eta, ["2026-11-19"]);
+    assert.deepEqual(batch.arrivals, batch.eta);
+    assert.equal(batch.arrivalSource, "eta");
+    assert.equal(batch.confirmed, 2);
+    assert.deepEqual(batch.mergedIssues, ["OUT2"]);
+  }
+  await checkBackfill();
+  reset((feed) => {
+    historical(feed);
+    feed.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]);
+  });
+  await checkBackfill();
+  const original = edition.gps.orders
+    .flatMap((o) => o.items.flatMap((i) => i.batches))
+    .find((b) => b.issue === "OUT");
+  assert.equal(original.arrived, "2026-11-20");
+  assert.equal(await count(), 1);
+  original.arrivalSource = "recorded";
+  assert.equal((await overview()).shipments[0].phase, "待复核");
+  original.arrivalSource = "eta";
+  original.arrived = "2026-11-21";
+  assert.equal((await overview()).shipments[0].phase, "待复核");
+});
+
+test("Merge: successive additions keep the signed prefix and target estimate when declarations catch up", async (t) => {
+  const { reset, request, overview, preview, arrive, count } =
+    await mergeCase(t);
+  function extra(feed) {
+    const cols = feed.materials.fields;
+    const second = feed.materials.rows[1];
+    second[cols.indexOf("ckrq")] = day();
+    const third = [...second];
+    for (const key of ["id", "cgmxid", "rkmxid", "ckmxid", "cymxid"])
+      third[cols.indexOf(key)] = 502;
+    third[cols.indexOf("ckdh")] = "OUT3";
+    third[cols.indexOf("cydh")] = "SEND3";
+    feed.materials.rows.push(third);
+  }
+  reset(extra);
+  const initial = await overview();
+  const [target] = initial.shipments.filter((s) => s.invoices.length);
+  assert.deepEqual(target.eta, [day(17)]);
+  await arrive(initial);
+  const pending = initial.shipments.filter((s) => s.unresolved);
+  assert.equal(pending.length, 2);
+  const drafts = pending.map((s) => ({
+    group: s.id,
+    invoice: "DEMO-CX",
+    capturedAt: initial.capturedAt,
+  }));
+  const save = (input, p, status = 200) =>
+    request("buyer", mergeApi, { ...input, signature: p.signature }, status);
+  const stale = await preview(drafts[1]);
+  await save(drafts[0], await preview(drafts[0]));
+  await save(drafts[1], stale, 409);
+  await save(drafts[1], await preview(drafts[1]));
+  assert.equal(await count(), 2);
+  reset((feed) => {
+    extra(feed);
+    feed.invoices.rows.push(
+      ["OUT2", "SEND2", "面料", "DEMO-CX-A"],
+      ["OUT3", "SEND3", "面料", "DEMO-CX-A"],
+    );
+  });
+  const view = await overview();
+  assert.equal(view.shipments.length, 1);
+  assert.equal(view.shipments[0].confirmed, 3);
+  assert.deepEqual(view.shipments[0].eta, target.eta);
+  assert.deepEqual(view.shipments[0].mergedIssues, ["OUT2", "OUT3"]);
 });

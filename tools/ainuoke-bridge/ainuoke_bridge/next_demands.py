@@ -8,8 +8,8 @@ from .capture_failure import CaptureFault
 from .contracts import REPORT_CATALOG
 from .next_logistics import FixedReport, transport_problem
 from .pagination import PAGE_SIZE, POLICY, row_multiset
-from .selected_source_once import BudgetTransport, Refused, reject_secret_values
-from .server_source import ProtectedTransport, identity
+from .selected_source_once import BudgetTransport, Refused, next_contract_no, reject_secret_values
+from .server_source import ProtectedTransport
 
 
 # The two reports have different "all purchase states" views. Never accept a
@@ -34,7 +34,7 @@ class ExactContract:
             key = condition["compareValue"]
             raw = self.numbers.get(key)
             field = "BillNo" if body["reportId"] == 6087105 else "ExpContractNo"
-            if not raw or identity(raw) != key or condition["fieldName"] != field:
+            if not raw or next_contract_no(raw) != key or condition["fieldName"] != field:
                 raise Refused("selected_source_query_refused")
             if len(raw) > 120:
                 raise Refused("report_contract_key")
@@ -74,13 +74,13 @@ def read_pair(base, budget, token, contract, kind, remaining, *, exact=False):
         remaining -= page.total
         if exact:
             aliases = {r.get("ExpContractNo") for r in page.rows if isinstance(r.get("ExpContractNo"), str)
-                       and r["ExpContractNo"].strip()}
-            if len(aliases) > 1 or any(identity(v) != contract for v in aliases):
+                       and next_contract_no(r["ExpContractNo"])}
+            if len(aliases) > 1 or any(next_contract_no(v) != contract for v in aliases):
                 raise Refused("source_scope_mismatch")
         ids, rows = set(), []
         for r in page.rows:
             key = r.get("id")
-            bill = identity(r.get("ExpContractNo")) if exact else r.get("ExpContractNo")
+            bill = next_contract_no(r.get("ExpContractNo")) if exact else r.get("ExpContractNo")
             if (bill != contract or type(key) is not int
                     or key <= 0 or key in ids):
                 raise ValueError("demand_identity")
@@ -113,7 +113,7 @@ def next_demands(data, capture, owner, started, transport=None, *, numbers=None)
         return []
     lines = [r["values"] for p in primary[0]["pages"] for r in p["rows"]]
     exact = numbers is not None
-    if not lines or any((identity(r.get("ExpContractNo")) if exact else r.get("ExpContractNo")) != contract for r in lines):
+    if not lines or any((next_contract_no(r.get("ExpContractNo")) if exact else r.get("ExpContractNo")) != contract for r in lines):
         return []
     base = data["baseUrl"]
     remaining = POLICY["sourceRowLimit"] - capture["metrics"]["sourceRows"]
