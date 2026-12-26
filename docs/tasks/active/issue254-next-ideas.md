@@ -77,3 +77,13 @@ D 功能 949e0535061b24b6bebf7312d13ed1f14298e5e5 和文档绑定 [ff2f0bbec95a6
 同月有可靠起止的登记 12 → 24 → 更正至 22，本月试算 22 件。跨月累计 35 缺上月底登记，保留待核。已取消的原产出继续显示，无报工计划和外发不混入。只有累计登记历史，没有逐日实报。跨月差额不能认定为月度实绩。未新增写回、计薪、产值或财务认定。见[规则及限制](../../features/SERVER_PRODUCTION_EXECUTION.md)。
 
 隔离 PostgreSQL、生产和交付投影、浏览器等 205 项通过，含同日多次登记、显式 0、闰月、跨月更正、改名、取消、撤权、21 行跨页、月份与生产组切换、390px 屏和 N1 复测。类型及构建通过。第一版使用 0n 与前端编译目标不兼容，改为 BigInt(0) 后复测。
+
+### F · 主线同步与 N3 成本系统
+
+E 的代码 2d0b19742aeda00764547b12d88920b4e2706f21 和文档绑定 [2282e3337dad35568405e4126e40f9d76811cbab](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8084646996) 已核实精确远端。2026-12-26 从最新主线 fb20208310f30bbaad8f5cc87bfbbb313a5b869c 建立干净的 `feat/next-ideas-v1-review`，在该分支接续 E，保留 #250 和 #248 两边历史。整合点 e0fbdcbcb42205a60886ad0dfffbc8620586c3b7。逐文件比对非文档路径，本次 69 条与 E 一致，主线独有 23 条与 #248 一致。仅合并共享索引、接力、状态、决策和发布清单。[主线原状态](../completed/2026-12-26-before-254-review/main-CURRENT_STATE.md)和[本次阶段接力](../completed/2026-12-26-before-254-review/ideas-AI_HANDOFF.md)保留。相对新主线发布检查覆盖 34 个 UI 路径、13 页和 68 项能力。
+
+| 对应 | 结果 | 实际入口与边界 |
+|---|---|---|
+| N3 | 已有独立成本系统，复核 [#217](https://github.com/clearisok/zhixu-erp/issues/217) 和 [#245](https://github.com/clearisok/zhixu-erp/pull/245) | 仅系统管理员范围。成本核算 → 搜业务款或工厂款 → 核对[单件](evidence/issue254/n3-unit.png)、[总额](evidence/issue254/n3-total.png)、[工厂明细](evidence/issue254/n3-detail.png)和[手机](evidence/issue254/n3-phone.png)。由独立代码 89b75ad1ef82bda8414ad49bdbd7e3e2be63df41 生成，不纳入本分支，不扩大权限。 |
+
+在上述独立提交的临时目录，用合成款 D、汇率 7 复核可比范围。采购按 30 件共 305.469146 元，单件 10.1823。出库按实出 29 件共 266.369146 元，单件 9.1851。总额差 −39.10。采购全组 40 件与可比 30 件分开，无实出或未生效时不补出库成本，客供单列。合成数据构建及 43 项 Node、12 项 Python 检查通过，含导出回读、管理员权限、账号隔离和撤权。临时副本给原浏览器演练增加取图及总额断言并重跑成功，未修改 #245 工作树，未连接业务数据或线上应用。

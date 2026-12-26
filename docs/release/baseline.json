@@ -7118,6 +7118,45 @@
       "sha256": "abebfc371441ce94477af8271ad523734eb2e16233c25ff7dc285503120ceb8b",
       "supersedes": "next-ideas-receipts-254-20261226",
       "changeReason": "Record the D254-B restriction on monthly production and price inference and keep the earlier receipt comparison decision."
+    },
+    {
+      "id": "next-ideas-254-review-decisions-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "e9c410acca7738ca4c31a115929511c59daae6486e1ad567dc85eab4be63224c",
+      "mergeOf": [
+        "next-business-sync-main-20261226",
+        "next-ideas-months-254-20261226"
+      ],
+      "changeReason": "Preserve D236-C from the main parent and both D254 decisions from the review parent at their actual integration."
+    },
+    {
+      "id": "next-ideas-254-review-annual-read-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "next-ideas-closing-read-254-20261226",
+      "changeReason": "Carry the exact N1 annual read contract into the integration with #248."
+    },
+    {
+      "id": "next-ideas-254-review-closing-ui-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "next-ideas-closing-ui-254-20261226",
+      "changeReason": "Carry the exact monthly price review UI contract into the integration with #248."
+    },
+    {
+      "id": "next-ideas-254-review-workshop-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "next-ideas-workshop-read-254-20261226",
+      "changeReason": "Preserve the original execution documentation and the N2 read-only monthly register from the review parent."
     }
   ],
   "pages": [
