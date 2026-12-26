@@ -703,7 +703,7 @@ async function route(
     assertMutationBoundary(request,dependencies.allowedOrigins);
     const actor=await dependencies.identityAuthority.resolve(request);
     if(!actor)throw new HttpError(401,"authentication_required","Authentication is required");
-    sendJson(response,200,await (path.endsWith("fx-event")?fxEvent:compareQuotes)(dependencies.pool,actor,await readJsonBody(request)));return;
+    sendJson(response,200,await (path.endsWith("fx-event")?fxEvent:compareQuotes)(dependencies.pool,actor,await readJsonBody(request,path.endsWith("fx-event")?QUOTE_AGGREGATE_MAX_BODY_BYTES:undefined)));return;
   }
   const priceRecordsMatch=/^\/api\/v1\/quotes\/([^/]+)\/price-records$/.exec(path);
   if(priceRecordsMatch && request.method==="POST"){

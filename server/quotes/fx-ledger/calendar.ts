@@ -204,9 +204,9 @@ export function adjusted(previous: Price, input: FxInput, rate: string, startsOn
   };
 }
 export async function storePrice(c: PoolClient, actorId: string, batchId: string | null, p: Price) {
-  await c.query(
+  const result = await c.query(
     `INSERT INTO quote_fx_prices(id,batch_id,event_id,quote_id,revision_id,price_version_id,predecessor,starts_on,rate,quoted,confirmed,confirmed_on,evidence,origin_hash,snapshot,actor_id)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING seq::float8`,
     [
       p.id,
       batchId,
@@ -226,6 +226,7 @@ export async function storePrice(c: PoolClient, actorId: string, batchId: string
       actorId,
     ],
   );
+  p.seq = result.rows[0].seq;
 }
 export async function protectPublished(c: PoolClient, q: ServerQuote) {
   const rows = (

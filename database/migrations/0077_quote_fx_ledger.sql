@@ -34,7 +34,7 @@ CREATE TABLE quote_fx_prices (
   actor_id bigint NOT NULL REFERENCES app_users(id),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   FOREIGN KEY (quote_id,revision_id) REFERENCES quote_center_revisions(quote_id,id),
-  FOREIGN KEY (batch_id,event_id) REFERENCES quote_fx_batches(id,event_id) MATCH FULL,
+  FOREIGN KEY (batch_id,event_id) REFERENCES quote_fx_batches(id,event_id) MATCH FULL DEFERRABLE INITIALLY DEFERRED,
   UNIQUE (event_id,quote_id,revision_id,price_version_id),
   UNIQUE (id,quote_id,revision_id,price_version_id),
   FOREIGN KEY (predecessor,quote_id,revision_id,price_version_id)
@@ -54,6 +54,13 @@ CREATE TABLE quote_fx_brand_rates (
   UNIQUE(brand_id,event_id), CHECK (NOT active OR rate IS NOT NULL)
 );
 CREATE INDEX quote_fx_policy_date ON quote_fx_brand_rates(brand_id,effective_on DESC,seq DESC);
+CREATE TABLE quote_fx_defaults (
+  quote_id text PRIMARY KEY, revision_id text NOT NULL, price_version_id text NOT NULL,
+  policy_seq bigint NOT NULL REFERENCES quote_fx_brand_rates(seq),
+  quote_day date NOT NULL, actual_rate numeric CHECK(actual_rate>0 AND actual_rate<'Infinity'),
+  override_reason text, actor_id bigint NOT NULL REFERENCES app_users(id),
+  FOREIGN KEY(quote_id,revision_id) REFERENCES quote_center_revisions(quote_id,id)
+);
 -- Every newly adopted FX basis follows the actual immutable commercial line.
 CREATE TABLE quote_fx_adoptions (
   line_id uuid PRIMARY KEY REFERENCES sales_order_commercial_lines(id),
@@ -114,7 +121,7 @@ END; $$;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['batches','drafts','prices','brand_rates','adoptions','decisions','receipts','observations']
+  FOREACH t IN ARRAY ARRAY['batches','drafts','prices','brand_rates','defaults','adoptions','decisions','receipts','observations']
   LOOP
     EXECUTE format('CREATE TRIGGER preserve_fx BEFORE UPDATE OR DELETE ON quote_fx_%I FOR EACH ROW EXECUTE FUNCTION quote_fx_immutable()',t);
   END LOOP;

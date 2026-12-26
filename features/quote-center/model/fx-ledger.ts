@@ -74,6 +74,8 @@ export type PriceOption = FxSource & {
   brandVersion: number;
   labor: string;
   previous: CalendarRow;
+  original?: CalendarRow;
+  history?: { event: string; rate: string; confirmed: string; quoted: string };
   originHash: string;
   conflict?: string;
 };
@@ -81,6 +83,7 @@ export type FxInput = FxSource & {
   version: number;
   brandVersion: number;
   previousId: string;
+  historicalEvent?: string;
   originHash: string;
   delta: string;
   confirmed: string;
@@ -105,6 +108,8 @@ export type FxChange = FxSource & {
   before: CalendarRow;
   after: CalendarRow;
   suggested: string;
+  evidence: string;
+  historicalEvent?: string;
   delta: string;
 };
 export type FxDate = {
@@ -158,6 +163,7 @@ export type OrderProposal = {
 export type FxPreviewV5 = {
   fingerprint: string;
   changes: FxChange[];
+  excluded: FxSource[];
   orders: OrderProposal[];
   brands: { name: string; before: string | null; after: string | null; enabled: boolean }[];
   canAdjust: boolean;
@@ -175,6 +181,7 @@ export type FxBatch = {
   brands: FxPreviewV5["brands"];
   orders: OrderProposal[];
   selected: string[];
+  excluded: FxSource[];
 };
 export type FxActivity = { kind: string; at: string; actor: string; reason: string; detail?: string };
 export type PriceChoice = {
@@ -203,11 +210,20 @@ export type PriceSummary = FxSource & {
   trim: number | null;
   other: number | null;
   archived: boolean;
+  current: boolean;
+  until: string | null;
+  evidence?: string;
+  batchSeq?: number;
   eligible: boolean;
   conflict?: string;
 };
 export type FxOverview = {
   prices: PriceSummary[];
+  quoteCode: string;
+  version: number;
+  style: string;
+  brand: string;
+  canSeeOrders: boolean;
   orders: OrderProposal[];
   canAdjust: boolean;
   canEdit: boolean;
@@ -221,6 +237,7 @@ export type FxReview = {
   canVerify: boolean;
   canAdjust: boolean;
   canDate: boolean;
+  directoryAdoption: boolean;
   readOnly: boolean;
 };
 export type FxVerification = {
@@ -231,3 +248,52 @@ export type FxVerification = {
   evidence: string;
 };
 export type FxDecision = "date" | "keep_date" | "apply" | "keep" | "lock" | "unlock" | "verify" | "finance";
+
+export type EventRow = {
+  eventId: string;
+  seq: number;
+  at: string;
+  actor: string;
+  rate: string;
+  startsOn: string;
+  reason: string;
+  count: number;
+  batches: number;
+  styles: string[];
+  brands: string[];
+};
+export type FxDesk = {
+  events: EventRow[];
+  drafts: FxDraft[];
+  readOnly: boolean;
+  brands: { id: string; name: string }[];
+};
+export type FxSearch = { items: PriceOption[]; total: number };
+export type FxSave = {
+  batchId?: string;
+  draftId?: string;
+  version?: number;
+  remainingId?: string;
+  updated?: number;
+  replayed?: boolean;
+};
+export type FxRange = {
+  date: FxDate;
+  options: (FxSource & { price: PriceChoice | null; all: CalendarRow[]; reason: string | null })[];
+  canDate: boolean;
+  directoryAdoption: boolean;
+};
+export type FxQueueRow = {
+  id: string;
+  number: string;
+  style: string;
+  brand: string;
+  revision: string;
+  quoteId: string;
+  revisionId: string;
+  status: string;
+  reason: string | null;
+  date: string | null;
+  delta: string;
+  version: number;
+};

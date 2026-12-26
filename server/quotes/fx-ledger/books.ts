@@ -6,6 +6,7 @@ import type { findTermsByQuoteProvenance } from "../../confirmed-commercial-term
 import { calendars, original, type Revision, type Plan, type Price } from "./calendar.js";
 
 export type Entry = FxSource & {
+  confirmed: string | null;
   code: string;
   version: number;
   revision: Revision;
@@ -69,6 +70,9 @@ export async function loadBooks(c: PoolClient, ids: string[]) {
     if (!frozen && origin) book.set(key, [origin]);
     entries.set(key, {
       ...triple,
+      confirmed: bySource.has(key)
+        ? bySource.get(key)!.customer_confirmed_price
+        : (plan.confirmation?.confirmedGarmentPrice ?? null),
       code: row.quote_code,
       version: row.version,
       revision,

@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readPricingColors } from "../sales-orders/color-commercial.js";
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
-import pg from "pg";
-import { startDisposablePostgres } from "./postgres-container.js";
-import { runMigrations } from "../db/migration-runner.js";
-import { synchronizePermissionCatalog, permissionsForUser } from "../auth/permissions.js";
-import { PERMISSION_KEYS } from "../../features/permissions/model/permissions.js";
-import type { TrustedIdentity } from "../auth/session.js";
-import { createSyntheticQuoteFixture } from "./quote-fixture.js";
-import { createQuoteRepository } from "../quotes/repository.js";
-import { quoteSnapshotFromBrowser } from "../quotes/model.js";
-import { createAinuokeSalesOrder } from "../sales-orders/service.js";
+import { ledgerFixture } from "./fx-ledger-fixture.js";
 import { previewOrderBusinessSource, adoptOrderBusinessSource } from "../sales-orders/business-source-service.js";
-
+import { readOrderCommercialState } from "../sales-orders/commercial-version-service.js";
+import type {
+  FxDesk,
+  FxDraft,
+  FxSearch,
+  FxPreviewV5,
+  FxReview,
+  FxRange,
+  FxOverview,
+  FxSave,
+  FxBatch,
+} from "../../features/quote-center/model/fx-ledger.js";
 import { inventory } from "../quotes/fx-ledger/inventory.js";
 import { loadBooks } from "../quotes/fx-ledger/books.js";
 import { orderHeads, readCandidates, propose } from "../quotes/fx-ledger/orders.js";
@@ -40,122 +40,7 @@ test("precise ledger math preserves negotiations, zero and sub-cent differences"
   assert.equal(total("100", "900", "0.00"), "1000");
 });
 test("Next append-only pricing ledger", { timeout: 180000 }, async (t) => {
-  process.env.WEAVEOPS_FX_LEDGER = "1";
-  t.after(() => {
-    delete process.env.WEAVEOPS_FX_LEDGER;
-  });
-  const db = await startDisposablePostgres(),
-    pool = new pg.Pool({ connectionString: await db.createDatabase("quote_workspace") });
-  t.after(async () => {
-    await pool.end();
-    await db.stop();
-  });
-  await runMigrations(pool, resolve("database/migrations"));
-  await synchronizePermissionCatalog(pool);
-  await pool.query("INSERT INTO app_roles(id,name) VALUES('price-test','Synthetic')");
-  for (const p of PERMISSION_KEYS) await pool.query("INSERT INTO app_role_permissions VALUES('price-test',$1)", [p]);
-  const u = (
-    await pool.query(
-      "INSERT INTO app_users(username,password_hash,display_name,role) VALUES('price-test','unused','Synthetic','viewer') RETURNING id::text,public_id::text",
-    )
-  ).rows[0];
-  await pool.query("INSERT INTO app_user_roles VALUES($1,'price-test')", [u.id]);
-  const actor: TrustedIdentity = {
-    internalUserId: u.id,
-    userId: u.public_id,
-    username: "price-test",
-    userName: "Synthetic",
-    permissions: await permissionsForUser(pool, u.id),
-  };
-  await pool.query(
-    "INSERT INTO quote_master_brands(id,name,normalized_name,status,default_usd_cny_rate) VALUES('missing-brand','Synthetic','synthetic','active',6.7)",
-  );
-  const q = createSyntheticQuoteFixture("fx-sample");
-  for (const r of q.revisions) {
-    r.imageAttachmentIds = [];
-    r.fileAttachmentIds = [];
-    r.styleImageAttachmentId = null;
-    r.baseInfo.quoteStyleNo = "sample";
-    r.baseInfo.styleName = "test";
-    for (const pv of r.priceVersions) {
-      pv.quantity = r === q.revisions[0] ? 9000 : 100;
-      pv.fabrics = [];
-      pv.trims = [];
-      pv.labor.value = 2;
-      pv.pricingParameters.laborCurrency = "USD";
-      pv.pricingParameters.usdCnyRate = 6.7;
-      pv.otherCosts[0].amount = 14.9;
-      pv.confirmation = {
-        quotedGarmentPrice: 30,
-        confirmedGarmentPrice: r === q.revisions[0] ? 32.6 : 29,
-        quotedLaborPrice: 2,
-        confirmedLaborPrice: 2,
-        note: "original",
-        confirmedAt: "2026-10-02T01:00:00Z",
-      };
-    }
-  }
-  const r = q.revisions[1],
-    pv = r.priceVersions[0];
-
-  const repo = createQuoteRepository(pool);
-  await repo.create(quoteSnapshotFromBrowser(q));
-  let n = 0;
-  const order = async (
-    revision: { revisionId: string; priceVersions: { id: string }[] } = r,
-    black = 40,
-    white = 60,
-    planIndex: number | "split" = 0,
-    day: string | null = "2026-12-01",
-    adopt = true,
-  ) => {
-    const i = ++n;
-    const id = (
-      await createAinuokeSalesOrder(pool, actor, {
-        source: {
-          sourceId: "PRICE-" + i,
-          sourceRowIdentity: "ROW-" + i,
-          salesContractNo: "SYN-PRICE-" + i,
-          insideOrderNo: "IN-" + i,
-          lifecycleStatusRaw: "生效",
-          contractDate: "2026-10-01",
-          contractDeliveryDate: day,
-          styleNo: "Synthetic",
-          companyNameSnapshot: "Synthetic",
-          customerNameSnapshot: "Synthetic",
-          brandNameSnapshot: "Synthetic",
-          quantity: black + white,
-          sourceHash: "HASH-" + i,
-          fetchedAt: "2026-10-17T00:00:00Z",
-        },
-        colors: [
-          { sourceLineIdentity: "black", colorName: "Black", quantity: black, deliveryDate: null, sourceHash: "black" },
-          { sourceLineIdentity: "white", colorName: "White", quantity: white, deliveryDate: null, sourceHash: "white" },
-        ],
-      })
-    ).salesOrder.id;
-    if (!adopt) return id;
-    const plans =
-      planIndex === "split"
-        ? {
-            assignments: (await readPricingColors(pool, id)).map((color) => ({
-              colorId: color.id,
-              priceVersionId: revision.priceVersions[color.colorName === "White" ? 1 : 0].id,
-            })),
-          }
-        : { priceVersionId: revision.priceVersions[planIndex].id };
-    const selection = { kind: "quote", quoteId: q.id, revisionId: revision.revisionId, ...plans },
-      p = await previewOrderBusinessSource(pool, actor, id, selection);
-    await adoptOrderBusinessSource(pool, actor, id, {
-      selection,
-      requestId: randomUUID(),
-      expectedVersion: 0,
-      fingerprint: p.fingerprint,
-      reason: "Synthetic basis",
-    });
-    return id;
-  };
-
+  const { pool, actor, repo, q, r, pv, order } = await ledgerFixture(t);
   const id = await order();
   const c = await pool.connect();
   try {
@@ -270,3 +155,270 @@ test("Next append-only pricing ledger", { timeout: 180000 }, async (t) => {
     c.release();
   }
 });
+
+test(
+  "V5 batch, repeated changes, revision isolation, refusal, new-date selection and replay",
+  { timeout: 180000 },
+  async (t) => {
+    const { pool, actor, q, r, pv, repo, order } = await ledgerFixture(t);
+    const run = <T>(action: string, data: Record<string, unknown> = {}) =>
+      fxEvent(pool, actor, { action: "v5." + action, ...data }) as Promise<T>;
+    const options = () => run<FxSearch>("search", { brandIds: ["missing-brand"], term: "sample" });
+    const draft = async (rate: string, startsOn: string, confirmed: string, revision = r, price = pv) => {
+      const o = (await options()).items.find(
+        (x) => x.revisionId === revision.revisionId && x.priceVersionId === price.id,
+      )!;
+      const value: FxDraft = {
+        id: randomUUID(),
+        version: 0,
+        reason: "Customer amendment",
+        rate,
+        startsOn,
+        lines: [
+          {
+            quoteId: q.id,
+            revisionId: o.revisionId,
+            priceVersionId: o.priceVersionId,
+            version: o.version,
+            brandVersion: o.brandVersion,
+            previousId: o.previous.id,
+            originHash: o.originHash,
+            delta: "0.45",
+            confirmed,
+            confirmedOn: "2026-10-01",
+            evidence: "Agreement No. 5",
+            ack: true,
+          },
+        ],
+      };
+      return value;
+    };
+    const preview = (draft: FxDraft) => run<FxPreviewV5>("preview", { draft });
+    const review = (orderId: string) => run<FxReview>("review", { orderId });
+    const decide = async (orderId: string, kind: string) =>
+      run<FxSave>("decide", {
+        orderId,
+        kind,
+        quoteId: q.id,
+        fingerprint: (await review(orderId)).fingerprint,
+        requestId: randomUUID(),
+        reason: "Reviewed",
+      });
+    const publish = async (draft: FxDraft, selected: string[]) =>
+      run<FxSave>("publish", {
+        draft,
+        selected,
+        fingerprint: (await preview(draft)).fingerprint,
+        requestId: randomUUID(),
+      });
+    const line = async (id: string) => (await readOrderCommercialState(pool, id)).current!.lines!;
+    const base = await order(r, 200, 200, 0, "2027-02-01"),
+      split = await order(r, 60, 40, "split", "2027-02-01"),
+      other = await order(q.revisions[0]),
+      skip = await order(r, 50, 50, 0, "2027-02-02");
+    const rule = { kind: "amount" as const, value: "-1" };
+    const change = (await previewSaleAdjustment(pool, actor, { rule, items: [{ salesOrderId: skip }] })).items[0];
+    assert.ok(change.status === "ready");
+    await commitSaleAdjustment(pool, actor, {
+      requestId: randomUUID(),
+      reason: "Negotiation",
+      rule,
+      items: [{ salesOrderId: skip, expectedVersion: change.expectedVersion, fingerprint: change.fingerprint }],
+    });
+    const d = await draft("6.50", "2026-12-01", "28.55");
+    const saved = await run<FxSave>("save", { draft: d, requestId: randomUUID() });
+    assert.equal(saved.version, 1);
+    d.version = 1;
+    d.rate = "6.5";
+    assert.deepEqual((await run<FxDesk>("desk")).drafts, [d]);
+    assert.equal((await repo.getById(q.id))!.version, 1);
+    await assert.rejects(preview({ ...d, lines: [{ ...d.lines[0], ack: false }] }), /至少/);
+    const initial = await preview(d);
+    assert.equal(initial.orders.find((x) => x.id === split)?.delta, "-27");
+    assert.equal(initial.orders.find((x) => x.id === other)?.reason, "其他修订或方案");
+    const late = await order(r, 20, 80, 0, "2026-11-30");
+    const selected = [base, split];
+    await assert.rejects(
+      run("publish", { draft: d, fingerprint: initial.fingerprint, selected, requestId: randomUUID() }),
+      /重新预览/,
+    );
+    const scope = { draft: d, fingerprint: (await preview(d)).fingerprint, selected, requestId: randomUUID() };
+    const success = await Promise.all([run<FxSave>("publish", scope), run<FxSave>("publish", scope)]);
+    assert.equal(success.filter((x) => x.replayed).length, 1);
+    await assert.rejects(run("publish", { ...scope, selected: [] }), /同一请求/);
+    assert.equal((await run<FxSave>("receipt", { requestId: scope.requestId })).updated, 2);
+    assert.equal((await run<FxDesk>("desk")).drafts.length, 0);
+    assert.equal((await run<FxBatch[]>("detail", { eventId: d.id }))[0].orders.length, 5);
+    assert.equal((await line(base))[0].salePrice, "28.55");
+    assert.equal((await line(skip))[0].salePrice, "28");
+    assert.equal((await line(late))[0].salePrice, "29");
+    assert.equal((await line(other))[0].salePrice, "32.6");
+    assert.equal((await line(split)).find((l) => l.colorName === "White")!.salePrice, "29");
+    assert.equal((await review(skip)).proposal.skipped, true);
+    const d2 = await draft("6.30", "2027-01-01", "28.10");
+    const p2 = await preview(d2);
+    assert.equal(p2.orders.find((o) => o.id === skip)?.lines[0].after, "27.1");
+    assert.equal(p2.orders.find((o) => o.id === base)?.delta, "-180");
+    await publish(d2, [base, skip]);
+    assert.equal((await line(skip))[0].salePrice, "27.1");
+    await decide(split, "lock");
+    const d3 = await draft("6.10", "2027-02-01", "27.65");
+    const p3 = await preview(d3);
+    assert.equal(p3.orders.find((o) => o.id === split)?.reason, "长期锁价");
+    await publish(d3, [base]);
+    assert.equal((await line(base))[0].salePrice, "27.65");
+    assert.equal((await line(other))[0].salePrice, "32.6");
+    await decide(split, "unlock");
+    assert.equal((await review(split)).proposal.pending, true);
+    await decide(split, "keep");
+    assert.equal((await review(split)).proposal.kept, true);
+    const overview = await run<FxOverview>("overview", { quoteId: q.id });
+    assert.equal(overview.prices.filter((p) => p.revisionId === r.revisionId && p.priceVersionId === pv.id).length, 4);
+    assert.equal(overview.version, 1);
+    assert.equal(overview.orders.length, 5);
+    const selectedPrice = overview.orders.find((o) => o.id === base)!.lines[0].priceId!;
+    const sheet = await run<{
+      quote: { revisions: { priceVersions: { confirmation: { confirmedGarmentPrice: string } }[] }[] };
+    }>("sheet", { quoteId: q.id, priceId: selectedPrice });
+    assert.equal(sheet.quote.revisions[0].priceVersions[0].confirmation.confirmedGarmentPrice, "27.65");
+    const select = async (day: string | null, expected: string | null) => {
+      const orderId = await order(r, 40, 60, 0, day, false);
+      const prices = await run<FxRange>("ranges", { quoteId: q.id, orderId });
+      const pick = prices.options.find((v) => v.revisionId === r.revisionId && v.priceVersionId === pv.id)!;
+      assert.equal(pick.price?.confirmed ?? null, expected);
+      const selection = {
+        kind: "quote",
+        quoteId: q.id,
+        revisionId: r.revisionId,
+        priceVersionId: pv.id,
+        priceId: selectedPrice,
+      };
+      await assert.rejects(previewOrderBusinessSource(pool, actor, orderId, selection), /交期/);
+      if (pick.price) {
+        selection.priceId = pick.price.id;
+        const p = await previewOrderBusinessSource(pool, actor, orderId, selection);
+        await adoptOrderBusinessSource(pool, actor, orderId, {
+          selection,
+          expectedVersion: 0,
+          fingerprint: p.fingerprint,
+          reason: "Verified",
+          requestId: randomUUID(),
+        });
+        assert.equal((await line(orderId))[0].salePrice, expected);
+      }
+      return orderId;
+    };
+    await select("2026-12-31", "28.55");
+    await select("2027-01-01", "28.1");
+    await select(null, null);
+    await assert.rejects(fxEvent(pool, actor, { action: "apply" }), /升级/);
+    await assert.rejects(fxEvent(pool, { ...actor, permissions: ["quote.view"] }, { action: "v5.preview", draft: d }), {
+      status: 403,
+    });
+    const masked = (await fxEvent(
+      pool,
+      { ...actor, permissions: ["quote.view"] },
+      { action: "v5.overview", quoteId: q.id },
+    )) as FxOverview;
+    assert.equal(masked.orders.length, 0);
+    assert.ok(masked.prices.every((x) => !x.price.confirmed && x.fabric === null && !x.evidence));
+    process.env.WEAVEOPS_FX_LEDGER = "read";
+    await assert.rejects(decide(split, "lock"), /暂停/);
+    assert.equal((await review(split)).readOnly, true);
+  },
+);
+
+test(
+  "append, same-day precedence, immutable history, policy precedence and complete rollback",
+  { timeout: 180000 },
+  async (t) => {
+    const { actor, pool, q, r, pv, repo, order } = await ledgerFixture(t);
+    const run = <T>(name: string, data: Record<string, unknown> = {}) =>
+      fxEvent(pool, actor, { action: "v5." + name, ...data }) as Promise<T>;
+    const a = await order(),
+      b = await order();
+    const lines = async () => {
+      const opts = await run<FxSearch>("search", { quoteIds: [q.id] });
+      return opts.items
+        .filter((o) => o.revisionId === r.revisionId)
+        .map((o) => ({
+          quoteId: q.id,
+          revisionId: r.revisionId,
+          priceVersionId: o.priceVersionId,
+          version: o.version,
+          brandVersion: o.brandVersion,
+          previousId: o.previous.id,
+          originHash: o.originHash,
+          delta: "0.45",
+          confirmed: "28.55",
+          confirmedOn: "2026-11-03",
+          evidence: "AJ3",
+          ack: o.priceVersionId === pv.id,
+        }));
+    };
+    const d = {
+      id: randomUUID(),
+      version: 0,
+      rate: "6.5",
+      startsOn: "2026-12-01",
+      reason: "batch 1",
+      lines: await lines(),
+    };
+    const payload = async (draft: FxDraft, selected: string[] = []) => ({
+      draft,
+      selected,
+      requestId: randomUUID(),
+      fingerprint: (await run<FxPreviewV5>("preview", { draft })).fingerprint,
+    });
+    const input = await payload(d, [a, b]);
+    await pool.query(`CREATE FUNCTION reject_synthetic_fx() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF (SELECT count(*) FROM quote_fx_adoptions)=3 THEN RAISE EXCEPTION 'synthetic abort'; END IF; RETURN NEW; END; $$;
+ CREATE TRIGGER synthetic_failure BEFORE INSERT ON quote_fx_adoptions FOR EACH ROW EXECUTE FUNCTION reject_synthetic_fx()`);
+    await assert.rejects(run("publish", input), /synthetic abort/);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM quote_fx_prices")).rows[0].n, 0);
+    assert.equal((await readOrderCommercialState(pool, a)).version, 1);
+    await pool.query("DROP TRIGGER synthetic_failure ON quote_fx_adoptions");
+    const result = await run<FxSave>("publish", input);
+    const next = (await run<FxDesk>("desk")).drafts[0];
+    assert.equal(next.id, result.remainingId);
+    assert.equal(next.appendTo, d.id);
+    assert.equal(next.lines.length, 1);
+    next.lines[0].ack = true;
+    await run("publish", await payload(next));
+    assert.equal((await run<FxBatch[]>("detail", { eventId: d.id })).length, 2);
+    assert.equal(
+      (await pool.query("SELECT version FROM quote_master_brands WHERE id=$1", ["missing-brand"])).rows[0].version,
+      2,
+    );
+    const d2 = { ...d, lines: await lines(), rate: "6.3", id: randomUUID() };
+    d2.lines = d2.lines.filter((l) => l.ack);
+    const p = await payload(d2, [a]);
+    await run("publish", p);
+    const prior = (await readOrderCommercialState(pool, b)).current!.lines![0].source.fx;
+    const newer = (await readOrderCommercialState(pool, a)).current!.lines![0].source.fx;
+    assert.equal(newer?.confirmed, prior?.confirmed);
+    assert.notEqual(newer?.priceId, prior?.priceId);
+    assert.equal(newer?.rate, "6.3");
+    const duplicate = { ...d, appendTo: d.id, id: randomUUID(), lines: await lines() };
+    await assert.rejects(payload(duplicate), /已选/);
+    const old = { ...duplicate, lines: duplicate.lines.map((l) => ({ ...l, revisionId: q.revisions[0].revisionId })) };
+    const lookup = await run<FxSearch>("search", { quoteIds: [q.id] });
+    const prev = lookup.items.find((o) => o.priceVersionId === pv.id && o.revisionId === q.revisions[0].revisionId)!;
+    old.lines = [{ ...old.lines.find((l) => l.ack)!, previousId: prev.previous.id, originHash: prev.originHash }];
+    await run("publish", await payload(old));
+    assert.equal(
+      (await pool.query("SELECT default_usd_cny_rate::text AS rate FROM quote_master_brands WHERE id='missing-brand'"))
+        .rows[0].rate,
+      "6.3",
+    );
+    const record = (await repo.getById(q.id))!;
+    const current = record.quote.revisions.find((v) => v.revisionId === r.revisionId)!;
+    current.note = "non-price note";
+    await repo.save(record.quote, 1);
+    assert.equal(
+      (await run<FxOverview>("overview", { quoteId: q.id })).prices.filter((l) => l.price.eventId).length,
+      4,
+    );
+    current.priceVersions[0].labor.value = "4";
+    await assert.rejects(repo.save(record.quote, 2), /另建报价版本/);
+  },
+);

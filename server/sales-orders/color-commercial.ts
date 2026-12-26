@@ -1,3 +1,5 @@
+import {ledgerEnabled} from '../quotes/fx-ledger/common.js';
+import {selectPrices} from '../quotes/fx-ledger/adoption.js';
 import {readStableOrderColors} from './color-identities.js';
 import type {Pool,PoolClient} from 'pg';
 import type {TrustedIdentity} from '../auth/session.js';
@@ -25,6 +27,7 @@ export async function readCommercialLines(c:Queryable,orderId:string,versionId:s
 }
 export function projectPricingLines(actor:TrustedIdentity,lines:CommercialLine[]){
  return lines.map(l=>({colorId:l.colorId,colorName:l.colorName,quantity:l.quantity,priceVersionId:l.priceVersionId,priceVersionName:l.priceVersionName,
+  ...(l.source.fx&&actor.permissions.includes('quote.view')&&actor.permissions.includes('commercial.sale.view')?{fx:{priceId:l.source.fx.priceId,confirmed:l.source.fx.confirmed,rate:l.source.fx.rate,deliveryDate:l.source.fx.deliveryDate}}:{}),
   sale:actor.permissions.includes('commercial.sale.view')?{visibility:'allowed' as const,value:{price:l.salePrice,basePrice:l.baseSalePrice,currency:'CNY' as const}}:{visibility:'restricted' as const},
   labor:actor.permissions.includes('commercial.labor.view')?{visibility:'allowed' as const,value:{price:l.laborPrice,currency:l.laborCurrency}}:{visibility:'restricted' as const}}));
 }
@@ -61,12 +64,14 @@ export async function pricingActor(c:PoolClient,actor:TrustedIdentity,permission
  if(permission==='order.commercial.adopt')requirePermission(a.permissions,'commercial.labor.view');
  requirePermission(a.permissions,'commercial.sale.view');if(permission==='quote.order_price.adjust')requirePermission(a.permissions,'commercial.sale.edit');return a;
 }
-type Selection={kind:'quote';quoteId:string;revisionId:string;priceVersionId?:string;assignments?:{colorId:string;priceVersionId:string}[]};
+type Selection={kind:'quote';quoteId:string;revisionId:string;priceVersionId?:string;priceId?:string;assignments?:{colorId:string;priceVersionId:string;priceId?:string}[]};
 export function parseColorSelection(raw:Record<string,unknown>):Selection{
  if(raw.kind==='reorder')pricingFail(410,'reorder_source_retired');
- const allowed=['kind','quoteId','revisionId','priceVersionId','assignments'];
+ const allowed=['kind','quoteId','revisionId','priceVersionId','assignments',...(ledgerEnabled()?['priceId']:[])];
+ const validPrice=(s:unknown)=>s===undefined||ledgerEnabled()&&typeof s==='string'&&/^(fx|base)-[a-f0-9]{64}$/.test(s);
+ if(!validPrice(raw.priceId)||raw.priceId!==undefined&&raw.assignments!==undefined)pricingFail(400,'invalid_price_id');
  if(raw.kind!=='quote'||Object.keys(raw).some(k=>!allowed.includes(k))||['quoteId','revisionId'].some(k=>typeof raw[k]!=='string'||!(raw[k] as string).trim()||(raw[k] as string).length>256))pricingFail(400,'invalid_business_source_selection');
- if(raw.assignments!==undefined&&(!Array.isArray(raw.assignments)||raw.assignments.length>1000||raw.assignments.some(v=>!v||typeof v!=='object'||Object.keys(v).sort().join(',')!=='colorId,priceVersionId'||!identityUuid.test(v.colorId)||typeof v.priceVersionId!=='string'||!v.priceVersionId||v.priceVersionId.length>256)))pricingFail(400,'invalid_color_assignments');
+ if(raw.assignments!==undefined&&(!Array.isArray(raw.assignments)||raw.assignments.length>1000||raw.assignments.some(v=>!v||typeof v!=='object'||!['colorId,priceVersionId','colorId,priceId,priceVersionId'].includes(Object.keys(v).sort().join(','))||!validPrice(v.priceId)||!identityUuid.test(v.colorId)||typeof v.priceVersionId!=='string'||!v.priceVersionId||v.priceVersionId.length>256)))pricingFail(400,'invalid_color_assignments');
  if(raw.priceVersionId!==undefined&&(typeof raw.priceVersionId!=='string'||!raw.priceVersionId||raw.priceVersionId.length>256))pricingFail(400,'invalid_business_source_selection');
  if(raw.priceVersionId!==undefined&&raw.assignments!==undefined)pricingFail(400,'invalid_business_source_selection');
  return raw as Selection;
@@ -91,24 +96,26 @@ function requireSourceContext(actor:TrustedIdentity,businessType:string,head:{qu
  }else if(head)pricingFail(409,'source_change_requires_quote_center');
 }
 export async function previewColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:Record<string,unknown>,quoteContextId?:string){
- const selection=parseColorSelection(raw),c=await pool.connect();try{await c.query('BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');const business=await pricingTarget(c,id);
+ const selection=parseColorSelection(raw),c=await pool.connect();try{await c.query(ledgerEnabled()?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');const business=await pricingTarget(c,id);
  const head=(await c.query('SELECT h.version,h.current_version_id::text,v.quote_id FROM sales_order_commercial_heads h JOIN sales_order_commercial_versions v ON v.id=h.current_version_id WHERE h.sales_order_id=$1',[id])).rows[0];
  requireSourceContext(a,business.businessType,head,quoteContextId);
  const lines=await selectedLines(c,id,selection);if((business.businessType==='processing')!==(lines[0].source.quoteType==='processing'))pricingFail(409,'order_quote_business_type_conflict');
- const fingerprint=productHash({selection,lines});await c.query('ROLLBACK');return {version:Number(head?.version??0),selection,fingerprint,pricingMode:pricingMode(lines),lines:projectPricingLines(a,lines),quoteCode:lines[0].product.quoteCode,revisionLabel:String(lines[0].product.revision.revisionLabel??'')};
+ const context=ledgerEnabled()&&business.businessType==='ainuoke_contract'?await selectPrices(c,a,id,selection,lines):undefined;
+ const fingerprint=productHash({selection,lines,context});await c.query('ROLLBACK');return {version:Number(head?.version??0),selection,fingerprint,pricingMode:pricingMode(lines),lines:projectPricingLines(a,lines),quoteCode:lines[0].product.quoteCode,revisionLabel:String(lines[0].product.revision.revisionLabel??'')};
  }catch(e){await c.query('ROLLBACK');throw orderCommandControlError(e);}finally{c.release();}
 }
 export async function adoptColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:Record<string,unknown>,quoteContextId?:string){
  const keys=['selection','requestId','expectedVersion','fingerprint','reason'];if(Object.keys(raw).sort().join(',')!==keys.sort().join(',')||!raw.selection||typeof raw.selection!=='object'||Array.isArray(raw.selection)||!identityUuid.test(String(raw.requestId))||!Number.isSafeInteger(raw.expectedVersion)||Number(raw.expectedVersion)<0||(!quoteContextId&&raw.expectedVersion!==0)||typeof raw.fingerprint!=='string'||!/^([a-f0-9]{64})$/u.test(raw.fingerprint)||typeof raw.reason!=='string'||!raw.reason.trim()||raw.reason.length>2000)pricingFail(400,'invalid_business_source_command');
  const selection=parseColorSelection(raw.selection as Record<string,unknown>),hash=productHash({orderId:id,raw,...(quoteContextId?{quoteContextId}:{})}),c=await pool.connect();try{
-  await c.query('BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');
+  await c.query(ledgerEnabled()?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');
   if(quoteContextId){requirePermission(a.permissions,'quote.order_price.adjust');requirePermission(a.permissions,'commercial.sale.edit');}
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['order-commercial-request:'+a.internalUserId+':'+raw.requestId]);
   const old=(await c.query('SELECT id::text,payload_hash FROM sales_order_commercial_versions WHERE actor_id=$1 AND request_id=$2',[a.internalUserId,raw.requestId])).rows[0];if(old){if(old.payload_hash!==hash)pricingFail(409,'business_source_retry_mismatch');await c.query('COMMIT');return {commercialVersionId:old.id,replayed:true};}
   const business=await pricingTarget(c,id),head=(await c.query('SELECT h.version,h.current_version_id::text,v.quote_id FROM sales_order_commercial_heads h JOIN sales_order_commercial_versions v ON v.id=h.current_version_id WHERE h.sales_order_id=$1',[id])).rows[0];
   requireSourceContext(a,business.businessType,head,quoteContextId);
   if(Number(head?.version??0)!==raw.expectedVersion)pricingFail(409,'order_commercial_version_conflict');
-  const lines=await selectedLines(c,id,selection);if(productHash({selection,lines})!==raw.fingerprint)pricingFail(409,'business_source_changed');if((business.businessType==='processing')!==(lines[0].source.quoteType==='processing'))pricingFail(409,'order_quote_business_type_conflict');
+  const lines=await selectedLines(c,id,selection);const context=ledgerEnabled()&&business.businessType==='ainuoke_contract'?await selectPrices(c,a,id,selection,lines):undefined;
+  if(productHash({selection,lines,context})!==raw.fingerprint)pricingFail(409,'business_source_changed');if((business.businessType==='processing')!==(lines[0].source.quoteType==='processing'))pricingFail(409,'order_quote_business_type_conflict');
   for(const color of await readPricingColors(c,id))await c.query('INSERT INTO sales_order_color_identities(id,sales_order_id,business_key,color_name) VALUES($1,$2,$3,$4) ON CONFLICT(sales_order_id,business_key) DO NOTHING',[color.id,id,color.businessKey,color.colorName]);
   const version=Number(raw.expectedVersion)+1,next=await appendLineCommercialVersion(c,{orderId:id,version,previousVersionId:head?.current_version_id??null,actorId:a.internalUserId,requestId:String(raw.requestId),payloadHash:hash,reason:String(raw.reason),lines,changeKind:quoteContextId?'source_replacement':'source_adoption'});
   await appendOperationLog(c,a,{module:quoteContextId?'报价中心':'订单中心',action:'维护订单业务来源',entityType:'OrderCommercialVersion',entityId:next.id,quoteId:selection.quoteId,afterData:{values:{salesOrderId:id,version}},metadata:{businessSource:'quote',colorCount:lines.length}});await c.query('COMMIT');return {commercialVersionId:next.id,replayed:false};
