@@ -26,3 +26,24 @@
 - [浏览器导航](../../../server/integration/next-ledger-loading-ui.integration.test.mjs) 以隔离 PostgreSQL 和 Chrome 运行 1440 × 1000 及 390 × 844，检查旧书签、手工物流调度、主导航和来源切换。比对导航前后的整份手工台账，另测读取失败和权限边界。
 - [非直采来源隔离](../../../server/integration/next-source-boundaries-ui.integration.test.mjs) 保留原手工批次入口。[直采出运](../../../server/integration/direct-freight-ui.integration.test.mjs) 复验全局和合同、归并、到厂、筛选排序与导出。[焦点恢复](../../../server/integration/next-tracking.integration.test.mjs) 复验切窗、空白点击和权限变化。
 - 本地合成数据的检查结果和截图随评审提交，最终提交和远端检查回链 [#258](https://github.com/clearisok/zhixu-erp/issues/258)。后续若获授权部署，在 Windows 验收全局列表、单合同及手工历史去向，复核归并和到厂入口，不使用真实单据做试写。
+
+## 本地工程检查 · 2026-12-26
+
+代码和浏览器构建来自 [7d98eba3679e481ef200e344e4eaee11febbe962](https://github.com/clearisok/zhixu-erp/commit/7d98eba3679e481ef200e344e4eaee11febbe962)，[检查点](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8090372119)已核实远端一致。后续从该干净提交追加 D258 的文档证据与本轮验证结果。未改历史文档哈希或基准截图。
+
+Node 24.24.0、PostgreSQL 16.15 临时库、Chrome 159 独立配置。类型、lint、常规构建和 Junto Next 本地构建通过。补入决策文档证据后，发布基线检查覆盖 6 个界面文件，基线自测 192 项和常规测试 1,109 项均通过，无跳过。两套计数存在重叠。
+
+```sh
+npm run typecheck
+npm run lint
+npm run build
+sh ops/junto-next/build.sh
+npm run check:release-baseline -- --base-sha 4a250688645052f2eef119acda226c53dcc667db
+npm run test:release-baseline
+npm test
+WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=1 server/integration/{next-follow-up.integration.test.mjs,direct-freight-ui.integration.test.mjs,migration-activation.integration.test.ts,ainuoke-storage-v2.integration.test.ts,direct-freight.test.mjs,next-direct.integration.test.ts,next-tracking.integration.test.mjs,follow-up.test.mjs,follow-page.test.mjs,personal-order-groups.integration.test.mjs,material-field-groups.integration.test.mjs,next-field-groups.integration.test.mjs,next-personal-groups.integration.test.mjs,next-group-scope.integration.test.mjs,next-factory-style-ui.integration.test.mjs,gps-ui.integration.test.mjs,next-ledger-loading-ui.integration.test.mjs,next-source-boundaries-ui.integration.test.mjs,fresh-start.integration.test.ts,next-contract-scope-ui.integration.test.mjs,next-cross-scope-ui.integration.test.mjs,next-module-navigation-ui.integration.test.mjs,next-material-trial-ui.integration.test.mjs}
+```
+
+23 个文件的联合回归 91 项通过，无跳过。合成手工批次 NB-26080 在原合同的物流调度可见，另一合同 NB-26081 未混入。回到出运批次仍限定同一合同，读取失败可重试，空快照显示 0 批。物料手工入口可用，非直采版的 716 单完整加载和手工切换通过。另验证归并和到厂、27 票筛选结果与导出一致，以及失焦返回、空白点击和撤权保护。导航前后手工台账完全一致。
+
+评审材料为该构建的 Chrome 原图，随 Codex 对话交付。两种宽度各有全局出运、单合同出运和原合同手工物流调度三张图。可用上面的命令和隔离测试环境复现，图片目录见运行日志中的 Isolated evidence。此次没有部署、线上写入或 Windows 人工验收。
