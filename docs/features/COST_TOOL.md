@@ -1,5 +1,9 @@
 # 款号成本核算 V1
 
+## V1.1 的 Next 发布范围 · 2026-12-26
+
+[追加授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083880562) 允许 CI 通过后更新 Next。菜单与核算接口仅供系统管理员。按当前启用来源的已发布可见目录检索业务款和工厂款，候选上限只限制每次显示条数。基于空历史账号复核目录覆盖，避免历史记录掩盖缺项。联想可忽略反斜杠，手动同步的款号校验仍限制该字符。实际运行版本、权限及验收以 [#217](https://github.com/clearisok/zhixu-erp/issues/217) 为准。
+
 ## V1.1 本机验收 · 2026-12-26
 
 [本轮授权](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083476047) 仅限开发、真实只读验收和处理 #245 冲突。[此前的 Next 发布](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083306612) 对应 V1。V1.1 尚未部署。

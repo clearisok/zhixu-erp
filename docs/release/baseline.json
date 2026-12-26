@@ -7148,6 +7148,15 @@
       "sha256": "c75f1f5de1ba90879277a431384bebc95da1850741db05f24b193522b56f9283",
       "supersedes": "next-business-sync-20261226",
       "changeReason": "Carry D236-C forward at the verified integration of the shipment detail release in #244. Preserve both parents and the original review evidence."
+    },
+    {
+      "id": "cost-next-v11-sync-v5-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3a8b3312db4f3bc3805e96f8f65146c5209e8c9e",
+      "sha256": "f22552db6e876e14cf1fce8b34e8ecc6a817e6c1bfd1fb69c0ffc6750a497cc7",
+      "mergeOf": ["cost-next-v11-20261226", "next-business-sync-main-20261226"],
+      "changeReason": "Retain D217-11 costing and D236-C recovery decisions at the integration of #248 into #245."
     }
   ],
   "pages": [
