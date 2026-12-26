@@ -266,6 +266,8 @@ function Shipment({ orderId, id, pick, go }: PickGps & Nav) {
                   .filter(Boolean)
                   .join(" · ")}
               </small>
+              {d.batch.mergeConflict ? <small>归并待复核</small> :
+                d.batch.mergedFrom && <small>人工归并</small>}
               {d.failed && <small>来源待核</small>}
             </div>,
             amount(d.batch.qty) + " " + (d.unit || "单位待核"),

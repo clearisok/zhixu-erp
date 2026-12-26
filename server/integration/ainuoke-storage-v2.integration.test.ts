@@ -73,7 +73,7 @@ test('storage v2 retains A-B-A events, shares bodies, confirms unchanged generat
    await assert.rejects(saveCatalogEvidence(collision,sourceKey,existing.account_fingerprint,directory),/catalog_evidence_hash_collision/);
   }finally{await collision.query('ROLLBACK');collision.release();}
   const allTables=(await pool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n;
-  assert.equal(allTables,163); // 0075 adds material history, baseline, receipts and notes.
+  assert.equal(allTables,164); // 0076 adds local shipment attributions.
   await configureSync(pool,actor,{sourceKey,enabled:false,expectedVersion:0,policy:{...DEFAULT_SYNC_POLICY}});
   const directory={schemaVersion:'ainuoke-order-addition-discovery.v1' as const,discoveryBefore:selected.bundle.discoveryBefore,discoveryAfter:selected.bundle.discoveryAfter};
   const directoryPreview=await previewCatalog(directory);

@@ -167,7 +167,19 @@ test("Personal material fields are versioned per user across devices with guarde
     await c.query(
       "SELECT group_key,fingerprint,arrived FROM cargo_batch_arrivals",
     );
+    await c.query(
+      `INSERT INTO cargo_shipment_merges
+       (source_key,target_key,invoice,source_hash,before_hash,after_hash,before_count,members,eta,captured_at,actor_id)
+       VALUES (repeat('1',32),repeat('a',32),'TEST',repeat('b',64),repeat('a',64),repeat('c',64),1,'[{"line":"test"}]',current_date,now(),$1) ON CONFLICT DO NOTHING`,
+      [owner],
+    );
+    const merges = await c.query("SELECT source_ids,source_key,target_key,invoice,source_hash,before_hash,after_hash,before_count,eta,arrived,basis FROM cargo_shipment_merges");
+    assert.deepEqual(merges.rows[0].source_ids, ["test"]);
     for (const sql of [
+      "SELECT members FROM cargo_shipment_merges",
+      "SELECT actor_id FROM cargo_shipment_merges",
+      "DELETE FROM cargo_shipment_merges",
+      "UPDATE cargo_shipment_merges SET invoice='BAD'",
       "UPDATE personal_material_field_revisions SET groups='[]'",
       "SELECT members FROM cargo_batch_arrivals",
       "DELETE FROM cargo_batch_arrivals",
