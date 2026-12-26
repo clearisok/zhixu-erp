@@ -4,7 +4,7 @@ import type { FollowFacts } from "./follow-contract.js";
 import { coverage, effectiveNeed } from "./follow-coverage.js";
 import { materialProgress } from "./material-progress.js";
 import { colorKey, supplierConflict } from "./tracking-index.js";
-import { round, spec, sum, type Material } from "./tracking-values.js";
+import { allocateReceipts, round, spec, sum, type Material, type PurchaseTotal } from "./tracking-values.js";
 
 // This key is only for reading across contracts. It never identifies a demand
 // for confirmation or moves a purchase/receipt from one order to another.
@@ -34,36 +34,6 @@ export function materialGroupKey(r: Material): string {
     d.way === "客供" ? [d.styleColor, d.sizes] : null,
     r.unit,
   ]);
-}
-
-type PurchaseTotal = { no: string; ordered: number; received: number };
-type Allocation = { reason: string; orders: PurchaseTotal[] };
-const hold = (reason: string): Allocation => ({ reason, orders: [] });
-
-// Receipts identify a purchase by number, not by detail ID. Aggregate the
-// distinct projected purchase details for that number before allocating once.
-function allocate(r: Material, supplier: string): Allocation {
-  if (!r.ps.length) return hold("未见采购单");
-  if (!supplier) return hold("供应商待核");
-  const orders = new Map<string, PurchaseTotal>();
-  for (const p of r.ps) {
-    if (!p.id || !p.no || !Number.isFinite(p.n) || p.n <= 0)
-      return hold("采购单号或数量待核");
-    if (p.unit !== r.unit) return hold("采购单位待核");
-    const entry = orders.get(p.no) ?? { no: p.no, ordered: 0, received: 0 };
-    entry.ordered = round(entry.ordered + p.n);
-    orders.set(p.no, entry);
-  }
-  for (const i of r.i) {
-    const entry = orders.get(i.buy);
-    if (!i.id || !i.no || !entry) return hold("入库归属待核");
-    if (i.unit !== r.unit) return hold("入库单位待核");
-    entry.received = round(entry.received + i.n);
-  }
-  const entries = [...orders.values()];
-  if (entries.some((p) => !Number.isFinite(p.received) || p.received < 0))
-    return hold("净入库数量待核");
-  return { reason: "", orders: entries };
 }
 
 function responsibility(r: Material) {
@@ -116,7 +86,9 @@ export function followFacts(
       : "";
   const self =
     r.demand?.status !== "overseas" && r.d.some((d) => d.way === "自购");
-  const allocation = allocate(r, supplier);
+  const allocation = r.ps.length && !supplier
+    ? { reason: "供应商待核", orders: [] }
+    : allocateReceipts(r);
   const shipmentIssue =
     r.b.some(
       (b) =>

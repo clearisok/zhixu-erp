@@ -14,8 +14,10 @@ const positions = new Map<string, number>([
   ["purchase", 9],
   ["inbound", 10],
   ["balance", 11],
+  ["purchaseBalance", 22],
   ["capacity", 12],
   ["extra", 13],
+  ["physicalInbound", 23],
   ["outbound", 14],
   ["shipment", 15],
   ["reserved", 16],
@@ -32,9 +34,9 @@ export const materialFields = Array.from(positions, ([id, index]) => ({
 export const fieldDefaults = ["name", "color"];
 export const fieldModes = {
   常用列: [-1, 7, 9, 10, 11, 18, 19, 20],
-  入库: [-1, 6, 7, 9, 10, 11, 12, 13, 14],
+  入库: [-1, 6, 7, 9, 10, 11, 22, 12, 13, 23, 14],
   出运: [-1, 6, 14, 15, 16, 17, 18, 19, 20],
-  "全部 21 列": [...positions.values()],
+  "全部 23 列": [...positions.values()],
 };
 export function fieldColumns(ids: string[], flat: boolean) {
   if (!ids.includes("name") || new Set(ids).size !== ids.length) return null;

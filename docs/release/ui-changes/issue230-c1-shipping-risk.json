@@ -1,5 +1,5 @@
 {
-  "baselineSha": "4a250688645052f2eef119acda226c53dcc667db",
+  "baselineSha": "edf4ed87c091f975806ab9f6e82da49eebbc62d1",
   "level": "V2",
   "paths": [
     "features/next-desk/gps-details.tsx",

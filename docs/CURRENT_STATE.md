@@ -1,9 +1,9 @@
 # 织序 Next · 当前状态
 
-2026-12-26 · main **4a250688645052f2eef119acda226c53dcc667db** · [#230 C1 v1.1 四档出运](tasks/active/issue230-c1-shipping-risk.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8090332554) · [载入 C1 v1](https://github.com/clearisok/zhixu-erp/pull/251)
+2026-12-26 · main **edf4ed87c091f975806ab9f6e82da49eebbc62d1** · [#260](https://github.com/clearisok/zhixu-erp/pull/260) · [#230 C1 v1.1](tasks/active/issue230-c1-shipping-risk.md) · [同步与发布范围](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8094170960)
 
-本分支已完成按开工跟进与四档出运，本地工程验证通过，待用户评审。海运常规项可在「全部已排单 → 显示全部」查看。四档只试算未出运需求，在途仍按批次核对。发票归并后旧详情要求刷新。现有权限、单合同隔离、订单组和备注保持不变。
+本分支已保留主线的按单位合计、按采购单核对和实物入库含余。按开工增加未发需求的海运、陆运、快陆、快递四档。在途按批次判断，主表不增列。原提交三组 CI 通过，最新主线整合后以 PR 对应提交的检查为准。
 
-本次未合并或部署，未做真实账号业务验收。[此前 #255 的发布记录](https://github.com/clearisok/zhixu-erp/issues/255#issuecomment-8087854131)单独保留。
+[线上核对](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8094162625)的 Next 应用为 6e509ffbf1973285acf56cee22e8c98080a648eb。保留已运行的 [#261](tasks/active/issue254-weaveops-ok.md)、[#204 报价与关账](tasks/active/issue204-fx-ledger.md)、[成本核算](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8090946668)及 0077。目录日直接计价关闭，个人连接、物料采集与成本读取继续独立运行。不能直接用缺少成本功能的主线包覆盖现网。
 
-[此前主线原文](tasks/completed/2026-12-26-before-230-c11/CURRENT_STATE.md) · [物料跟进](features/NEXT_DESK.md) · [原评审记录](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083656794)
+[同步前主线](tasks/completed/2026-12-26-before-260-sync/main-CURRENT_STATE.md) · [同步前 #260](tasks/completed/2026-12-26-before-260-sync/pr260-CURRENT_STATE.md) · 实际合并、发布及人工验收分别见 [#230](https://github.com/clearisok/zhixu-erp/issues/230)。

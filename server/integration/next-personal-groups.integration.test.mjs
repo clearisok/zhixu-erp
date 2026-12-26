@@ -124,6 +124,9 @@ test(
         await rows([b, c]);
         await press("首批");
         await rows([a, b, c]);
+        const sums = "document.querySelector('.mt-total').innerText";
+        assert.match(await evaluate(sums), /筛选合计 · 3 行/);
+        assert.match(await evaluate(sums), /240/);
 
         // Exercise the real preview and copy handler without changing the OS clipboard.
         await evaluate(`window.copies = []; Object.defineProperty(navigator,'clipboard',{
@@ -152,6 +155,7 @@ test(
         await screen("groups-outside-1440");
         await press("组外命中", find(".og-outside"));
         await rows([d]);
+        assert.match(await evaluate(sums), /筛选合计 · 1 行/);
         await press("返回原组");
         await chosen("首批");
         await chosen("补单");
@@ -266,11 +270,13 @@ test(
         await until(`!!${button("首批")} && !!${button("补单")}`, "same account groups");
         await evaluate(`${button("补单")}.click()`);
         const captions =
-          "Array.from(document.querySelectorAll('.mt-grid caption button'), e=>e.textContent)";
+          "Array.from(document.querySelectorAll('.mt-grid caption .wg-track-group > button'), e=>e.textContent)";
         await until(
           `${captions}.sort().join(',')===${JSON.stringify([b, c].sort().join(","))}`,
           "same members on new device",
         );
+        assert.match(await evaluate("document.querySelector('.mt-total').innerText"), /筛选合计 · 2 行/);
+        assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 2);
         // Another session deletes the active group. Its stored ID must never
         // silently expand the next visit to all orders or expose stale rows.
         const endpoint = app.origin + "/api/v1/cargo/order-groups";

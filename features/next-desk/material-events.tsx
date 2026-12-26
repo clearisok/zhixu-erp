@@ -16,7 +16,8 @@ import {
   iname,
   sum,
   quantity,
-  total,
+  balance,
+  purchaseReceipts,
   values,
   type Material,
   type Options,
@@ -45,7 +46,7 @@ export function eventFor(r: Material, col = 2): Detail {
   const tab =
     col >= 7 && col <= 20
       ? [0, 1, 2, 3, 3, 2, 3, 4, 5, 5, 5, 5, 6, 6][col - 7]
-      : 7;
+      : col === 22 || col === 23 ? 3 : 7;
   return {
     id: materialId(r),
     tab: tabs[tab],
@@ -212,7 +213,8 @@ export function Events({
 }) {
   const { tab, source } = detail,
     { opt } = settings,
-    v = values(r, opt, day);
+    po = purchaseReceipts(r),
+    v = values(r, opt, day, po);
   const unit = r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
   const n = "数量（" + unit + "）";
   const merge = r.d.length > 1 &&
@@ -367,11 +369,22 @@ export function Events({
             rows={[
               ["需求", fmt(v[7]) + " " + unit],
               ["入库数", fmt(v[10])],
-              ["入库差额", r.demand?.issue || gap(v[11])],
+              ["需求入库差", r.demand?.issue || gap(v[11])],
               ["多余仓", fmt(v[13])],
-              ["入库含多余仓", fmt(r.incomplete ? null : total(r.i, true))],
+              ["实物入库（含多余仓）", fmt(v[23])],
+              ["实物与需求之差", r.demand?.issue || fmt(balance(v[23], v[7]))],
             ]}
           />
+          {po.reason ? (
+            <p className="mt-inline">采购入库差 · {po.reason}</p>
+          ) : grid(
+            "按采购单核对",
+            ["采购单号", "采购量", "净入库", "采购入库差", "实物入库", "实物与采购之差"],
+            po.orders.map((p) => [
+              p.no, fmt(p.ordered), fmt(p.received), gap(balance(p.received, p.ordered)),
+              fmt(p.physical), fmt(balance(p.physical, p.ordered)),
+            ]),
+          )}
           {grid(
             tab,
             [

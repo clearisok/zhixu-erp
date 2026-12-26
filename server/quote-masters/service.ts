@@ -1,3 +1,4 @@
+import {brandPolicy,manualPolicy} from '../quotes/fx-ledger/policy.js';
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { PermissionKey } from "../../features/permissions/model/permissions.js";
@@ -222,6 +223,7 @@ export function createQuoteMasterService(pool: Pool) {
       return transaction(pool, async (client) => {
         const id = randomUUID();
         const after = await repository.insertBrand(client, { id, ...input, normalizedName: normalizeMasterName(input.name), defaultTrimIds: uuidList(input.defaults.defaultTrims.length) });
+        await manualPolicy(client,actor.internalUserId,null,after);
         await audit(client, actor, "新增品牌", "Brand", id, null, brandSnapshot(after), context);
         return after;
       });
@@ -231,6 +233,7 @@ export function createQuoteMasterService(pool: Pool) {
       return transaction(pool, async (client) => {
         const before = await repository.getBrand(client, id, true);
         const after = requireVersion(before, await repository.updateBrand(client, { id, expectedVersion, ...input, normalizedName: normalizeMasterName(input.name), defaultTrimIds: stableDefaultTrimIds(before, input.defaults) }));
+        await manualPolicy(client,actor.internalUserId,before,after);
         await audit(client, actor, "修改品牌", "Brand", id, brandSnapshot(before), brandSnapshot(after), context);
         return after;
       });
@@ -399,13 +402,14 @@ export function createQuoteMasterService(pool: Pool) {
         };
       });
     },
-    async resolveDefaults(brandId?: string, salespersonId?: string): Promise<ResolvedQuoteDefaultsDto> {
+    async resolveDefaults(brandId?: string, salespersonId?: string, quoteDate?: string): Promise<ResolvedQuoteDefaultsDto> {
       const system = await repository.getGlobalSettings(pool);
       const brand = brandId ? await repository.getBrand(pool, brandId) : null;
       const salesperson = salespersonId ? await repository.getSalesperson(pool, salespersonId) : null;
       const activeBrand = brand?.status === "active" ? brand : null;
       const activeSalesperson = salesperson?.status === "active" && salesperson.brandId === activeBrand?.id ? salesperson : null;
-      const rate = activeBrand?.fxEventActive ? activeBrand.defaults.defaultUsdCnyRate : activeSalesperson?.defaults.defaultUsdCnyRate ?? activeBrand?.defaults.defaultUsdCnyRate ?? system?.defaultUsdCnyRate ?? null;
+      const policy=await brandPolicy(pool,activeBrand,quoteDate);
+      const rate = policy?.active ? policy.rate : activeSalesperson?.defaults.defaultUsdCnyRate ?? activeBrand?.defaults.defaultUsdCnyRate ?? system?.defaultUsdCnyRate ?? null;
       // Explicit brand/person defaults remain; hidden legacy system supplements
       // must not be reintroduced when a user chooses a brand on a Server draft.
       const cost = activeSalesperson?.defaults.defaultOtherCost ?? activeBrand?.defaults.defaultOtherCost ?? null;
@@ -416,7 +420,7 @@ export function createQuoteMasterService(pool: Pool) {
         ? await repository.getPreset(pool, system.defaultManufacturingPresetId)
         : null;
       const manufacturingPreset = referencedManufacturingPreset?.status === "active" ? referencedManufacturingPreset : null;
-      return { usdCnyRate:rate,markupRate:system?.defaultMarkupRate??null,laborCurrency:system?.defaultLaborCurrency??null,laborDescription:null,otherCost:cost,manufacturingPreset,trims,source:{usdCnyRate:activeSalesperson?.defaults.defaultUsdCnyRate!==null&&activeSalesperson?.defaults.defaultUsdCnyRate!==undefined?"salesperson":activeBrand?.defaults.defaultUsdCnyRate!==null&&activeBrand?.defaults.defaultUsdCnyRate!==undefined?"brand":system?.defaultUsdCnyRate!==null&&system?.defaultUsdCnyRate!==undefined?"system":null,otherCost:activeSalesperson?.defaults.defaultOtherCost?"salesperson":activeBrand?.defaults.defaultOtherCost?"brand":null,trims:trimOwner} };
+      return { usdCnyRate:rate,markupRate:system?.defaultMarkupRate??null,laborCurrency:system?.defaultLaborCurrency??null,laborDescription:null,otherCost:cost,manufacturingPreset,trims,source:{usdCnyRate:policy?.active?"brand":activeSalesperson?.defaults.defaultUsdCnyRate!==null&&activeSalesperson?.defaults.defaultUsdCnyRate!==undefined?"salesperson":activeBrand?.defaults.defaultUsdCnyRate!==null&&activeBrand?.defaults.defaultUsdCnyRate!==undefined?"brand":system?.defaultUsdCnyRate!==null&&system?.defaultUsdCnyRate!==undefined?"system":null,otherCost:activeSalesperson?.defaults.defaultOtherCost?"salesperson":activeBrand?.defaults.defaultOtherCost?"brand":null,trims:trimOwner} };
     },
   };
 }

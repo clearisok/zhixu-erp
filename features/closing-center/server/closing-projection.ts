@@ -23,6 +23,9 @@ export const messages: Record<string, string> = {
   closing_outcome_unknown: '关账结果尚未确认，请先核对原请求。', closing_request_failed: '关账暂不可用，请保留原请求并稍后核对。',
   invalid_closing_command: '请核对月份、税率确认、数量和归属；价格由订单已采用版本提供。', invalid_closing_query: '查询条件无效，请重新选择。',
   closing_period_version_conflict: '月份已更新，请重新读取并预览。', closing_allocation_version_conflict: '关账记录已更新，请重新读取并预览。',
+  closing_month_financial_sync_required: '月份数量有变化，请重新采用本月数量与价格。',
+  closing_sale_reconciliation_required: '销售成交或依据有变化，请预览并重新采用本月数量与价格。',
+  closing_pending_sale_review: '有订单跨过价格生效日，请先在报价中心复核并采用或保价。',
   closing_preview_changed: '关账依据已变化，请重新读取并预览。', closing_execution_review_required: '生产依据已更正，请先人工复核。',
   closing_period_not_open: '月份当前不开放，请先取消确认或按权限重开。', closing_period_state_conflict: '月份状态已变化，请重新读取。',
   closing_usd_work_basis_required: '缺少已采用的 USD 工价，请先在报价中心明确确认和采用。', closing_sale_basis_required: '缺少可用的已采用 CNY 成交价。',
@@ -176,7 +179,7 @@ export function parseClosingPreview(value: unknown, intent: ClosingIntent, view:
   const syncing=intent.action==='sync_month_outputs';
   const row = obj(value); keys(row, ['intent', 'previewHash', 'period', 'before', 'after', 'nextStatus', 'allocationCount', 'warnings', 'quantityConfirmation', 'productionAndShipments',...(syncing?['monthSync']:[])]);
   same(row.intent, intent); hash(row.previewHash); same(row.quantityConfirmation, syncing?'order_month_plan':'manual'); same(row.productionAndShipments, 'reference_only'); num(row.allocationCount, 0, 5000);
-  for (const warning of arr(row.warnings, 6)) member(warning, ['exceeds_order_quantity', 'exceeds_color_quantity', 'exceeds_planned_quantity', 'exceeds_completed_quantity', 'executor_unassigned','no_applicable_month_portions']);
+  for (const warning of arr(row.warnings, 7)) member(warning, ['exceeds_order_quantity', 'exceeds_color_quantity', 'exceeds_planned_quantity', 'exceeds_completed_quantity', 'executor_unassigned','no_applicable_month_portions','closing_pending_sale_review']);
   same(row.nextStatus, intent.action === 'confirm_period' ? 'confirmed' : intent.action === 'lock_period' ? 'locked' : 'open');
   if (intent.action === 'create_period') { same(row.period, null); same(row.before, null); same(row.after, null); same(row.allocationCount, 0); }
   else { const p = obj(row.period); keys(p, ['id', 'month', 'version', 'status', 'taxRatePercent']); same(p.id, intent.periodId); same(p.version, intent.expectedPeriodVersion); str(p.month); tax(p.taxRatePercent); member(p.status, ['open', 'confirmed', 'locked']); }

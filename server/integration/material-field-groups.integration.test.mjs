@@ -9,14 +9,14 @@ import {
 } from "../cargo/material-fields.ts";
 import { startGroupFixture } from "./personal-groups-fixture.mjs";
 
-test("Fields use the visible 21 columns, ordered by stable keys with a detail entry", () => {
-  assert.equal(materialFields.length, 21);
+test("Fields use the visible 23 columns, ordered by stable keys with a detail entry", () => {
+  assert.equal(materialFields.length, 23);
   assert.deepEqual(
     fieldColumns(
       materialFields.map((f) => f.id),
       true,
     ),
-    Array.from({ length: 22 }, (_, i) => i).filter((i) => i !== 8),
+    [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 22, 12, 13, 23, 14, 15, 16, 17, 18, 19, 20, 21],
   );
   assert.deepEqual(fieldColumns(["name", "eta", "color"], true), [1, 2, 20, 5]);
   assert.deepEqual(fieldColumns(["name", "style", "color"], true), [2, 1, 5]);
@@ -122,6 +122,11 @@ test("Personal material fields are versioned per user across devices with guarde
   assert.deepEqual(buyer.groups, []);
   assert.notEqual(buyer.ownerId, saved.ownerId);
   await get(other, { ...buyer, groups: [group] });
+  const extended = { ...group, ids: [...group.ids, "balance", "purchaseBalance", "physicalInbound"] };
+  const upgraded = await get(other, { ...(await get(other)), groups: [extended] });
+  assert.deepEqual(upgraded.groups[0].ids.slice(0, group.ids.length), group.ids);
+  assert.deepEqual((await get(other)).groups[0], extended);
+  await get(other, { ...upgraded, groups: [group] });
   const renamed = {
     ...saved,
     groups: [{ ...group, name: "到厂情况", ids: ["name", "color", "eta"] }],

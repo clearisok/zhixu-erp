@@ -1,3 +1,4 @@
+import { nextDeskEnabled } from "../features/quote-center/authority/quote-authority";
 import { siteMetadata } from "../features/runtime/site-metadata";
 import type { Metadata } from "next";
 import Script from "next/script";
@@ -40,5 +41,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Keep the tab icon relative to the serving origin; metadataBase is not the runtime host.
-  return <html lang="zh-CN"><head><link rel="icon" href="/branding/weaveops-mark-64.png" type="image/png" sizes="64x64" /></head><body data-build-id={buildInfo.buildId} data-environment={buildInfo.environment}>{buildInfo.quoteAuthority === "server" && <Script id="zhixu-workspace-history" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: serverNavigationHistoryScript }} />}<ServerSessionProvider><LocalDataBootstrap><QuoteServerBoundary>{children}</QuoteServerBoundary></LocalDataBootstrap></ServerSessionProvider><BuildInfoIndicator /></body></html>;
+  return <html lang="zh-CN"><head>{nextDeskEnabled()
+    ? <link rel="icon" href="/branding/weaveops-next.svg" type="image/svg+xml" sizes="any" />
+    : <link rel="icon" href="/branding/weaveops-mark-64.png" type="image/png" sizes="64x64" />}</head><body data-build-id={buildInfo.buildId} data-environment={buildInfo.environment}>{buildInfo.quoteAuthority === "server" && <Script id="zhixu-workspace-history" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: serverNavigationHistoryScript }} />}<ServerSessionProvider><LocalDataBootstrap><QuoteServerBoundary>{children}</QuoteServerBoundary></LocalDataBootstrap></ServerSessionProvider><BuildInfoIndicator /></body></html>;
 }
