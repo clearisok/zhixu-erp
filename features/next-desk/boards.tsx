@@ -101,6 +101,7 @@ function planAmount(row: Quote, field: "price" | "confirmed") {
   return amounts.join(" / ");
 }
 function quoteRowPrice(row: Quote) {
+  if(row.fxCount)return row.fxCount+" 条调价";
   return planAmount(row, ["confirmed", "partially_confirmed"].includes(row.summary?.status ?? "")
     ? "confirmed" : "price");
 }
@@ -194,7 +195,7 @@ export function Quotes({
       {q && (
         <aside className="wb-pane wb-inspector">
           <div className="wb-row">
-            <b>方案速览</b>
+            <b>{q.fxCount?"原方案速览":"方案速览"}</b>
             <span>{q.quoteCode}</span>
           </div>
           <div className="wb-feature">

@@ -46,7 +46,7 @@ export function MonthSaleReview({ preview }: { preview: ClosingPreview }) {
         <p role="alert">本月有订单的适用价待复核，当前仍按已采用的成交价计算。确认月份前请在报价中心采用或保价。</p>
       )}
       {!!changes?.length && (
-        <div className="sc-table-scroll">
+        <div className="sc-table-scroll sc-sale-deltas">
           <table aria-label="成衣销售产值核对">
             <thead>
               <tr>

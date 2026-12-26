@@ -303,3 +303,25 @@ export type FxQueueRow = {
   delta: string;
   version: number;
 };
+
+export type FxOutput = {
+  revisionId: string;
+  latest: number;
+  choices: { priceVersionId: string; priceId: string; seq: number }[];
+};
+export type FxOutputItem = { quoteId: string; expectedVersion: number; output?: FxOutput };
+export type FxOutputGroup = {
+  quoteId: string;
+  style: string;
+  revisions: {
+    id: string;
+    name: string;
+    latest: number;
+    plans: { id: string; name: string; prices: CalendarRow[] }[];
+  }[];
+};
+export function pricePeriod(row: CalendarRow, until: string | null) {
+  if (row.startsOn && row.startsOn === until) return row.startsOn + " 同日起点已替代，仅供核对";
+  if (!row.startsOn) return until ? until + " 前" : "全部交期";
+  return row.startsOn + " 起" + (until ? "，至 " + until + " 前" : "");
+}

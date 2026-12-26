@@ -28,13 +28,14 @@ export function ServerListCell({ fields:requestedFields, row, imageLoader }: { f
   }
   const sourceTitle = fields.includes("confirmationStatus") ? row.confirmationSources?.map(source => `${source.priceVersionId}: ${source.linkage}${source.termsVersion === null ? "" : ` / CCT v${source.termsVersion}`}`).join("；") : undefined;
   if (fields.includes("confirmedGarment")) {
+    if(nextDeskEnabled()&&row.fxCount)return <div className="qc-primary-cell"><strong>{row.fxCount} 条调价</strong><small>按版本与交期查看</small></div>;
     const price = row.business?.confirmedGarment;
     const status = fields.includes("confirmationStatus") ? row.business?.confirmationStatus?.display : undefined;
     const unknown = price?.display === "关联未核实";
     const display = unknown ? "—" : price?.display ?? "—";
     const compactDisplay = display.replace(/^(¥[\d,.]+) – ¥([\d,.]+)$/u, "$1–$2");
     return <div className="qc-primary-cell qc-confirmation-cell" title={sourceTitle}>
-      <strong className="qc-list-price-value" title={display}>{row.summary && row.summary.priceVersionCount > 1 && price?.value !== null && price?.value !== undefined && !unknown ? <a href={`/quote-center/detail?id=${encodeURIComponent(row.id)}`} aria-label={`查看价格方案：${display}`} onClick={event => event.stopPropagation()}>{compactDisplay}</a> : compactDisplay}</strong>
+      <strong className="qc-list-price-value" title={display}>{row.summary && row.summary.priceVersionCount > 1 && price?.value !== null && price?.value !== undefined && !unknown ? <a href={`/quote-center/detail?id=${encodeURIComponent(row.id)}${nextDeskEnabled()?"&prices=1&view=detail":""}`} aria-label={`查看价格方案：${display}`} onClick={event => event.stopPropagation()}>{compactDisplay}</a> : compactDisplay}</strong>
       {status && <small title={status}>{status.replace(/（.*）$/u, "")}</small>}
     </div>;
   }

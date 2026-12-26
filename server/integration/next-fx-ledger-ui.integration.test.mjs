@@ -1,3 +1,11 @@
+import { randomUUID } from "node:crypto";
+import { loadExistingBootstrapActor } from "../sales-orders/bootstrap-runner.ts";
+import {
+  previewClosingMonthMove,
+  executeClosingMonthMove,
+  readOrderClosingMonthPlan,
+} from "../closing/month-plan-service.ts";
+import { previewClosingCommand, executeClosingCommand } from "../closing/service.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
@@ -13,6 +21,49 @@ test("Next V5 price rows, transfer, order review, full quote and first adoption"
     "INSERT INTO app_role_permissions SELECT 'drill-planner',key FROM app_permissions ON CONFLICT DO NOTHING",
   );
   await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-buyer','quote.view') ON CONFLICT DO NOTHING");
+  await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-finance','closing.edit') ON CONFLICT DO NOTHING");
+  // A distinct, synthetic reporting month isolates one adopted order. Changing
+  // this assignment must never move the contract's FX pricing date.
+  const actor = await loadExistingBootstrapActor(f.pool, "demo");
+  const plan = (await readOrderClosingMonthPlan(f.pool, actor, f.primary)).plan;
+  const move = await previewClosingMonthMove(f.pool, actor, {
+    action: "move_months",
+    orderId: f.primary,
+    expectedVersion: plan.version,
+    targetMonth: "2025-05",
+    reason: "Synthetic finance fixture",
+    selection: { mode: "whole" },
+  });
+  const m = await executeClosingMonthMove(f.pool, actor, {
+    requestId: randomUUID(),
+    intent: move.intent,
+    previewHash: move.previewHash,
+  });
+  assert.equal(m.status, "applied");
+  async function apply(intent) {
+    const p = await previewClosingCommand(f.pool, actor, intent);
+    const result = await executeClosingCommand(f.pool, actor, {
+      requestId: randomUUID(),
+      intent: p.intent,
+      previewHash: p.previewHash,
+    });
+    assert.equal(result.status, "applied");
+    return result;
+  }
+  const { periodId } = await apply({
+    action: "create_period",
+    month: "2025-05",
+    taxRatePercent: "13",
+    taxRateConfirmed: true,
+    remark: "",
+  });
+  await apply({
+    action: "sync_month_outputs",
+    periodId,
+    expectedPeriodVersion: 1,
+    channels: { sales: true, work: false },
+    reason: "Original sale",
+  });
   await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
     const resize = async (width) => {
       await command("Emulation.setDeviceMetricsOverride", {
@@ -106,6 +157,31 @@ test("Next V5 price rows, transfer, order review, full quote and first adoption"
       await resize(390);
       await screen("overview-390");
       await resize(1440);
+      await command("Page.setDownloadBehavior", { behavior: "deny" });
+      await click("tr[data-selected=true] button", "导出");
+      await has("已生成");
+      await visit("/quote-center?view=board");
+      await click('button[aria-label="更多报价操作"]');
+      await click("button", "批量客户报价");
+      await click('[aria-label="选择 FX-670"]');
+      await click("button", "生成客户报价 ZIP");
+      await has("核对报价版本与价格");
+      const pick = async (label, match) => {
+        const selector = 'select[aria-label$="' + label + '"]';
+        await until("!!" + el(selector), "select " + label);
+        await evaluate(
+          "(()=>{const x=" +
+            el(selector) +
+            ";x.value=[...x.options].find(o=>o.value&&o.innerText.includes(" +
+            JSON.stringify(match) +
+            ")).value;x.dispatchEvent(new Event('change',{bubbles:true}))})()",
+        );
+      };
+      await pick("报价版本", "");
+      await pick("价格", "28.55");
+      await screen("file-choice");
+      await click("button", "确认选价");
+      await has("成功 1");
       await visit("/order-center/server-detail?id=" + f.secondary);
       await click("button", "维护来源");
       await has("选择报价");
@@ -130,6 +206,29 @@ test("Next V5 price rows, transfer, order review, full quote and first adoption"
         { sale: "28.55", rate: "6.5" },
         { sale: "28.55", rate: "6.5" },
       ]);
+      await login("finance");
+      await visit("/closing-center?year=2025");
+      await click("button","管理 2025-05");
+      await click(".sc-channel-options input");
+      await evaluate(
+        `(()=>{const x=document.querySelector('textarea[aria-label="月份操作原因"]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(x,'核对本月成交版本');x.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+      );
+      await click("button", "预览操作");
+      await until("!!document.querySelector('table[aria-label=成衣销售产值核对]')", "monthly delta");
+      await has("28.55");
+      await screen("finance");
+      assert.equal(await evaluate("(()=>{const n=document.querySelector('.sc-sale-deltas');return n.scrollWidth<=n.clientWidth+1||[n.clientWidth,n.scrollWidth,getComputedStyle(n.firstChild).minWidth]})()"),true);
+      await click("button", "确认执行");
+      await until("!document.body.innerText.includes('核对原请求') && !document.querySelector('table[aria-label=成衣销售产值核对]')", "finance confirmation");
+      assert.equal(
+        (
+          await f.pool.query(
+            "SELECT count(*)::int n FROM server_closing_allocation_versions WHERE sale_price=28.55 AND period_id=$1",
+            [periodId],
+          )
+        ).rows[0].n,
+        2,
+      );
       await login("buyer");
       await visit("/quote-center/detail?id=FX-670&prices=1");
       await has("查看报价单");

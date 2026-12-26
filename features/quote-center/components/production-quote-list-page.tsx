@@ -2,6 +2,7 @@
 import { Archive, ArchiveRestore, Settings } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { QuotePageSettings } from "./quote-page-settings";
+import {useOutputPicker} from "./fx-ledger/outputs";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
 import {Quotes,SwitchView} from "@/features/next-desk/boards";
 import { Checkbox } from "@/components/foundation/checkbox";
@@ -139,9 +140,14 @@ function ScopedServerList() {
   const [batchMessage,setBatchMessage]=useState("");
   const batchPending=useRef(false);
   const [fxOpen,setFxOpen]=useState(false),[reviewOpen,setReviewOpen]=useState(false);
+  const pricePicker=useOutputPicker(next&&session.hasPermission("commercial.sale.view"));
+  const outputItems=()=>Object.entries(selected).map(([quoteId,v])=>({quoteId,expectedVersion:v.version}));
   async function compare(){
     setBatchBusy(true);
-    try{setComparison(await workspaceRequest<Comparison[]>("compare",{items:Object.entries(selected).map(([id,v])=>({id,version:v.version}))}));}
+    try{
+      const outputs=await pricePicker.choose(outputItems());if(!outputs)return;
+      setComparison(await workspaceRequest<Comparison[]>("compare",{items:Object.entries(selected).map(([id,v])=>({id,version:v.version,output:outputs.get(id)}))}));
+    }
     catch(e){setBatchMessage(String(e));}finally{setBatchBusy(false);}
   }
   const [copyStyle,setCopyStyle]=useState<string|null>(null);
@@ -165,7 +171,9 @@ function ScopedServerList() {
   const exportBatch=async()=>{
     if(batchPending.current)return;batchPending.current=true;setBatchBusy(true);setBatchMessage("");
     const items=Object.entries(selected).map(([quoteId,value])=>({quoteId,expectedVersion:value.version}));
-    try{const result=await customerBatchExport(items);if(result.file)downloadCustomerFile(result.file);
+    try{
+      const outputs=await pricePicker.choose(items);if(!outputs)return;
+      const result=await customerBatchExport(items.map(i=>({...i,output:outputs.get(i.quoteId)})));if(result.file)downloadCustomerFile(result.file);
       setBatchMessage(`选中 ${result.report.selected} / 成功 ${result.report.success} / 失败 ${result.report.failed.length}${result.report.failed.map(f=>`；${selected[items[f.index].quoteId].label} (${items[f.index].quoteId}): ${f.code}`).join("")}${result.report.warnings.map(w=>`；${selected[items[w.index].quoteId].label}: ${w.count} 项警告（见 ZIP 清单）`).join("")}${!result.file?"；全失败，不提供空 ZIP":"；已生成项不是全库同时快照"}`);
     }catch(cause){setBatchMessage(cause instanceof Error?cause.message:"Server 批量导出未完成；无 Browser fallback");}
     finally{batchPending.current=false;setBatchBusy(false);}
@@ -174,7 +182,10 @@ function ScopedServerList() {
     if (batchPending.current) return;
     batchPending.current = true; setBatchBusy(true); setSummaryError("");
     try {
-      const file = await internalSummaryExport({ items: Object.entries(selected).map(([quoteId, item]) => ({ quoteId, expectedVersion: item.version })), columns, rowMode, estimateColumns });
+      const outputs=columns.some(c=>c==="garmentPrice"||c==="confirmedGarment")||estimateColumns.includes("estimateDifference")
+        ?await pricePicker.choose(outputItems()):new Map();
+      if(!outputs)return;
+      const file = await internalSummaryExport({ items:outputItems().map(i=>({...i,output:outputs.get(i.quoteId)})), columns, rowMode, estimateColumns });
       downloadCustomerFile(file); setSummaryOpen(false); setBatchMessage("内部汇总文件已生成；不代表 Server 已确认保存到本机。");
     } catch (cause) { setSummaryError(cause instanceof Error ? cause.message : "Server 汇总未完成；无 Browser fallback"); }
     finally { batchPending.current = false; setBatchBusy(false); }
@@ -265,6 +276,7 @@ function ScopedServerList() {
         <option value="active">跟进中</option><option value="archived">已归档</option>
       </select></FormItem>}<FormItem label="报价类型"><select className="qc-control" value={query.type} onChange={(event) => setQuery({ ...query, type: event.target.value, offset: 0 })}><option value="">全部类型</option><option value="distribution">经销</option><option value="processing">加工</option></select></FormItem><FormItem label="报价状态"><select className="qc-control" value={query.status} onChange={(event) => setQuery({ ...query, status: event.target.value, offset: 0 })}><option value="">全部状态</option><option value="draft">草稿</option><option value="quoting">报价中</option><option value="partially_confirmed">部分确认</option><option value="confirmed">已确认</option></select></FormItem></>} />
     {selectionMode&&<div className="qc-batch-selection-toolbar qc-server-selection-context">{selectionMode!=="copy"&&<Button disabled={batchBusy||loading} onClick={()=>choose(rows,true)}>本页全选</Button>}{selectionMode==="compare"?<Button disabled={batchBusy||Object.keys(selected).length<2} onClick={()=>void compare()}>横向对比</Button>:selectionMode==="copy"?<Button disabled={batchBusy||Object.keys(selected).length!==1} onClick={()=>{setCopyError("");setCopyStyle("");}}>复制所选报价（选一张）</Button>:selectionMode==='zip'?<Button disabled={batchBusy||!Object.keys(selected).length||!session.hasPermission('quote.export')||!session.hasPermission('quote.cost.view')} onClick={()=>void exportBatch()}>生成客户报价 ZIP</Button>:selectionMode==='summary'?<Button disabled={batchBusy||!Object.keys(selected).length} onClick={()=>{setSummaryError('');setSummaryOpen(true);}}>打开内部汇总</Button>:<Button disabled={batchBusy||!Object.keys(selected).length} onClick={()=>setProcessingOpen(true)}>确认推送所选报价</Button>}<Button variant="secondary" disabled={batchBusy||processingOpen} onClick={()=>{setSelectionMode(null);setSelected({});setBatchMessage('');}}>退出选择</Button><span>已选 {Object.keys(selected).length} / 25 · 支持跨页</span></div>}{batchMessage&&<p role="status">{batchMessage}</p>}
+    {pricePicker.modal}
     {processingOpen&&<DeferredModule key={identityScope} load={loadProcessing} label="加载加工推送" onCancel={()=>setProcessingOpen(false)} componentProps={{selection:Object.entries(selected).map(([quoteId,v])=>({quoteId,expectedVersion:v.version})),onClose:()=>{setProcessingOpen(false);setRetry(v=>v+1);},onDone:()=>setRetry(v=>v+1)}}/>}
 
 

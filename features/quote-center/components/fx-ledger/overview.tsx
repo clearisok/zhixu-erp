@@ -23,6 +23,38 @@ export function PriceOverview({ id }: { id: string }) {
   const [selected, pick] = useState(query.get("row") || ""),
     [basis, show] = useState<PriceSummary>(),
     [order, inspect] = useState(query.get("order") || "");
+  const [exporting, setExporting] = useState(""),
+    [result, tell] = useState("");
+  const canExport = (
+    ["quote.export", "quote.cost.view", "commercial.sale.view", "commercial.labor.view"] as const
+  ).every((x) => session.hasPermission(x));
+  async function download(p: PriceSummary) {
+    if (!data || exporting) return;
+    setExporting(p.price.id);
+    tell("");
+    try {
+      const { customerExport, downloadCustomerFile } = await import("../../server/customer-export-client");
+      const { revisionId, priceVersionId, price } = p;
+      const latest = Math.max(...data.prices.filter((x) => x.revisionId === revisionId).map((x) => x.price.seq));
+      const output = {
+        revisionId,
+        latest,
+        choices: price.seq ? [{ priceVersionId, priceId: price.id, seq: price.seq }] : [],
+      };
+      const file = await customerExport(id, {
+        expectedVersion: data.version,
+        revisionId,
+        priceVersionIds: [priceVersionId],
+        output,
+      });
+      downloadCustomerFile(file);
+      tell([file.fileName + " 已生成", ...file.warnings].join(" · "));
+    } catch {
+      tell("导出未完成，请刷新并核对所选版本与价格。");
+    } finally {
+      setExporting("");
+    }
+  }
   const [term, setTerm] = useState(query.get("find") || ""),
     [commercial, manage] = useState(false);
   const scope =
@@ -31,16 +63,21 @@ export function PriceOverview({ id }: { id: string }) {
     (query.get("filing") === "archived" ? "&filing=archived" : "");
   const list = "/quote-center?" + scope;
   const detail = "/quote-center/detail?id=" + encodeURIComponent(id) + "&" + scope;
+  const versions = new Map(data?.prices.map((p) => [p.revisionId, p.revision]));
+  const [scopeId, setScope] = useState(query.get("group") || "");
   const current = data?.prices.find((p) => p.price.id === selected);
   const orders =
     data?.orders.filter(
-      (o) => (!current || matches(current, o)) && o.number.toLowerCase().includes(term.trim().toLowerCase()),
+      (o) =>
+        (current ? matches(current, o) : !scopeId || o.revisionId === scopeId) &&
+        o.number.toLowerCase().includes(term.trim().toLowerCase()),
     ) ?? [];
   const find = order ? data?.orders.find((o) => o.id === order) : null;
   function open(p?: PriceSummary) {
     const params = new URLSearchParams();
     if (selected) params.set("row", selected);
     if (term) params.set("find", term);
+    if (scopeId) params.set("group", scopeId);
     const before = detail + "&prices=1&" + params.toString();
     window.history.replaceState(window.history.state, "", before);
     params.set("fromPrices", "1");
@@ -88,9 +125,10 @@ export function PriceOverview({ id }: { id: string }) {
                   {data.brand}　{data.quoteCode}
                 </span>
                 <span className="fx5-end">
-                  {new Set(data.prices.map((p) => p.revisionId)).size} 个版本　{data.prices.length} 条价格
+                  {versions.size} 个版本　{data.prices.length} 条价格
                 </span>
               </div>
+              {result && <p role="status">{result}</p>}
               <Grid
                 label="报价版本与价格"
                 heads={[
@@ -108,10 +146,12 @@ export function PriceOverview({ id }: { id: string }) {
               >
                 {data.prices.map((p) => {
                   const selectedNow = p.price.id === selected,
-                    n = data.orders.filter((o) => matches(p, o)).length,
-                    versionCount = data.orders.filter((o) => o.revisionId === p.revisionId).length;
+                    n = data.orders.filter((o) => matches(p, o)).length;
                   const label = p.revision + " · " + p.name;
-                  const choose = () => pick(selectedNow ? "" : p.price.id);
+                  const choose = () => {
+                    setScope("");
+                    pick(selectedNow ? "" : p.price.id);
+                  };
                   return (
                     <tr
                       key={p.price.id}
@@ -130,7 +170,6 @@ export function PriceOverview({ id }: { id: string }) {
                         >
                           {p.revision} · {p.name}
                         </Button>
-                        {data.canSeeOrders && <small>本版本 {versionCount} 单</small>}
                       </td>
                       <td>{money(p.fabric)}</td>
                       <td>{money(p.trim)}</td>
@@ -157,6 +196,16 @@ export function PriceOverview({ id }: { id: string }) {
                         <Button variant="text" onClick={() => show(p)}>
                           价格依据
                         </Button>
+                        {canExport && !p.archived && (
+                          <Button
+                            variant="text"
+                            aria-label={label + " 导出客户报价 " + p.price.rate}
+                            disabled={!!exporting}
+                            onClick={() => void download(p)}
+                          >
+                            {exporting === p.price.id ? "生成中" : "导出"}
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -167,6 +216,24 @@ export function PriceOverview({ id }: { id: string }) {
               <Card>
                 <div className="fx5-bar">
                   <h3>关联订单 · {orders.length}</h3>
+                  {versions.size > 1 && (
+                    <select
+                      aria-label="按报价版本筛选订单"
+                      className="qc-control"
+                      value={current?.revisionId ?? scopeId}
+                      onChange={(e) => {
+                        pick("");
+                        setScope(e.target.value);
+                      }}
+                    >
+                      <option value="">全部版本</option>
+                      {[...versions].map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name} · {data.orders.filter((o) => o.revisionId === id).length} 单
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   {current && (
                     <Button variant="text" onClick={() => pick("")}>
                       {current.revision} · {current.name} · 汇率 {rate(current.price.rate)}　清除筛选 ×

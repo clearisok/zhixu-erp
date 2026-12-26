@@ -1,4 +1,5 @@
 "use client";
+import {useOutputPicker} from "./fx-ledger/outputs";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
 import {Mix} from "@/features/next-desk/quote-studio";
 import {QuoteRail} from "@/features/next-desk/boards";
@@ -183,7 +184,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const frozenPrice=serverMode&&nextDeskEnabled()&&!!listParams.get("frozen");
   const fromPrices=serverMode&&nextDeskEnabled()&&listParams.get("fromPrices")==="1";
   const returnParams=new URLSearchParams({id:initialQuote.id,prices:"1"});
-  for(const k of ["view","filing","row","find"])if(listParams.get(k))returnParams.set(k,listParams.get(k)!);
+  for(const k of ["view","filing","row","find","group"])if(listParams.get(k))returnParams.set(k,listParams.get(k)!);
   const quoteListHref = fromPrices?"/quote-center/detail?"+returnParams.toString():nextDeskEnabled() && (listView === "board" || listView === "detail")
     ? "/quote-center?view=" + listView + (listParams.get("filing") === "archived" ? "&filing=archived" : "")
     : "/quote-center";
@@ -218,6 +219,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const [inlineCost,setInlineCost]=useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const pricePicker=useOutputPicker(serverMode&&nextDeskEnabled()&&serverSession.hasPermission("commercial.sale.view"));
   const [exportPlans,setExportPlans]=useState<import("./quote-export-modal").ExportPlans>({});
   const [exportFields,setExportFields]=useState<import("../export/customer-fields").CustomerField[]>([]);
   const [exportScope, setExportScope] = useState<QuoteExportScope>("all");
@@ -749,9 +751,12 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       const { customerExport, downloadCustomerFile } = await import("../server/customer-export-client");
       const files=[];
       const expectedVersion=persistence.getVersion();
+      const chosen=await pricePicker.choose([{quoteId:targetQuote.id,expectedVersion}],exportPlans);
+      if(!chosen)return false;
+      if(chosen.size&&exportFields.length){notify("汇率调价报价仅导出对客信息，请取消内部成本字段。");return false;}
       for(const [revisionId,priceVersionIds] of Object.entries(exportPlans)){
         if(!priceVersionIds.length)continue;
-        files.push(await customerExport(targetQuote.id,{expectedVersion,revisionId,priceVersionIds,fields:exportFields}));
+        files.push(await customerExport(targetQuote.id,{expectedVersion,revisionId,priceVersionIds,output:chosen.get(revisionId),fields:exportFields}));
       }
       if(!files.length)throw new Error("请至少选择一个价格方案");
       if(files.length===1)downloadCustomerFile(files[0]);
@@ -782,7 +787,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     setExporting(true);
     try {
       const { targetQuote, targetRevision } = await resolveTarget();
-      await runExcelExport(targetQuote, targetRevision);
+      if(await runExcelExport(targetQuote, targetRevision)===false)return false;
       setExportOpen(false);
       return true;
     } catch (error) {
@@ -1422,7 +1427,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     {priceSyncRequest && <PriceVersionCostSyncModal open candidates={priceSyncRequest.candidates} onClose={() => setPriceSyncRequest(null)} onConfirm={commitPriceVersionSync} onCurrentOnly={saveCurrentPriceVersionOnly} />}
     <PriceVersionDifferencesModal open={priceDifferencesOpen} differences={unconfirmedCostDifferences} onClose={() => setPriceDifferencesOpen(false)} />
     <Modal open={exportDifferenceWarningOpen} title="发现未确认的价格版本差异" description="建议确认后再导出；该提醒不会阻止你继续导出。" onClose={() => setExportDifferenceWarningOpen(false)} className="qc-export-difference-modal" footer={<><Button variant="secondary" onClick={() => { setExportDifferenceWarningOpen(false); setPriceDifferencesOpen(true); }}>查看差异</Button><Button onClick={() => { setExportDifferenceWarningOpen(false); setExportOpen(true); }}>仍然导出</Button></>}><div className="qc-export-difference-warning"><strong>{unconfirmedCostDifferences.length} 项未确认差异</strong><p>已明确标记为独立调整的版本差异不会出现在这里。</p></div></Modal>
-    <QuoteExportModal plans={exportPlans} fields={exportFields} onPlans={setExportPlans} onFields={setExportFields} revisions={quote.revisions.filter(r=>!r.readOnly||can("quote.revision.view"))} editTemplate={can("settings.template.edit")} serverMode={serverMode} open={exportOpen} revisionLabel={revision.revisionLabel} scope={exportScope} guardMode={exportGuardMode} loading={exporting} onScopeChange={setExportScope} onClose={() => setExportOpen(false)} onExport={async () => { await exportCurrentRevision(); }} onExportSaved={async () => { await exportSavedRevision(); }} onSaveAndExport={saveAndExportRevision} />
+    {pricePicker.modal}
+    <QuoteExportModal plans={exportPlans} fields={exportFields} onPlans={setExportPlans} onFields={setExportFields} revisions={quote.revisions.filter(r=>!r.readOnly||can("quote.revision.view"))} editTemplate={can("settings.template.edit")} serverMode={serverMode} open={exportOpen&&!pricePicker.modal} revisionLabel={revision.revisionLabel} scope={exportScope} guardMode={exportGuardMode} loading={exporting} onScopeChange={setExportScope} onClose={() => setExportOpen(false)} onExport={async () => { await exportCurrentRevision(); }} onExportSaved={async () => { await exportSavedRevision(); }} onSaveAndExport={saveAndExportRevision} />
     <Modal open={Boolean(versionModal)} title={creatingSecondPriceVersion ? "创建价格版本" : versionModal?.mode === "copy" ? "复制价格版本" : "编辑价格版本"} description={versionModal?.mode === "copy" ? `基于当前${creatingSecondPriceVersion ? "基础价格" : "查看的价格版本"}复制面料、辅料、工价和其他费用；不会复制数量与客户确认结果。` : "修改名称、数量和说明，不改变该版本成本。"} onClose={() => setVersionModal(null)} onSubmit={submitVersionModal} footer={versionModal?.mode === "edit" ? <div className="qc-modal-footer-split"><Button permission="quote.price_version.delete" variant="danger" onClick={() => requestDeletePriceVersion(versionModal.sourceId)}>删除价格版本</Button><div><Button variant="secondary" onClick={() => setVersionModal(null)}>取消</Button><Button type="submit">保存修改</Button></div></div> : <><Button variant="secondary" onClick={() => setVersionModal(null)}>取消</Button><Button type="submit">{creatingSecondPriceVersion ? "确认创建" : "确认复制"}</Button></>}><div className="qc-modal-form"><FormItem label="价格版本名称" required><input className={`qc-control ${versionError ? "qc-control-error" : ""}`} autoFocus value={versionDraft.name} placeholder="请填写价格版本名称" onChange={(event) => { setVersionDraft({ ...versionDraft, name: event.target.value }); if (versionError) setVersionError(""); }} /></FormItem>{versionError && <p className="qc-form-alert">{versionError}</p>}<FormItem label="数量" required><input className="qc-control" inputMode="decimal" placeholder="请输入数量" value={versionDraft.quantity} onChange={(event) => { if (/^\d*(?:\.\d*)?$/.test(event.target.value)) setVersionDraft({ ...versionDraft, quantity: event.target.value }); }} /></FormItem><FormItem label="说明"><textarea className="qc-control" value={versionDraft.description} onChange={(event) => setVersionDraft({ ...versionDraft, description: event.target.value })} /></FormItem></div></Modal>
     <Modal open={Boolean(priceVersionDeleteTargetId)} title="删除价格版本？" description="删除后，此价格版本将从当前报价中移除，操作不可撤销。" onClose={() => setPriceVersionDeleteTargetId(null)} onSubmit={confirmDeletePriceVersion} footer={<><Button variant="secondary" onClick={() => setPriceVersionDeleteTargetId(null)}>取消</Button><Button type="submit" variant="danger">确认删除</Button></>}>
       <div className="qc-delete-price-version-message"><p>确认删除“{revision.priceVersions.find((version) => version.id === priceVersionDeleteTargetId)?.name ?? "当前价格版本"}”吗？</p>{revision.priceVersions.find((version) => version.id === priceVersionDeleteTargetId)?.confirmation && <strong>该价格版本已有客户确认信息，请确认是否删除。</strong>}</div>

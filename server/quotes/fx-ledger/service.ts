@@ -1,3 +1,4 @@
+import { outputGroups } from "./outputs.js";
 import { rememberIntent, readIntent } from "./intent.js";
 import type { Pool, PoolClient } from "pg";
 import type { TrustedIdentity } from "../../auth/session.js";
@@ -20,6 +21,7 @@ async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
     requirePermission(a.permissions, "order.commercial.adopt");
     return action === "v5.intent" ? readIntent(c, a, uuid(b.orderId)) : command(c, a, b, () => rememberIntent(c, a, b));
   }
+  if (action === "v5.outputs") return outputGroups(c, a, b.items);
   if (action === "v5.overview") return overview(c, a, textField(b.quoteId));
   if (action === "v5.sheet") return frozenSheet(c, a, textField(b.quoteId), textField(b.priceId));
   if (action === "v5.ranges") return ranges(c, a, uuid(b.orderId), textField(b.quoteId));
