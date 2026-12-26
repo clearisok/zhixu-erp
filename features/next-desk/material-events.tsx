@@ -186,6 +186,7 @@ export function Events({
   r,
   scope,
   capturedAt,
+  startContext,
   refresh,
   items,
   day,
@@ -199,6 +200,7 @@ export function Events({
   r: Material;
   scope: MaterialScope;
   capturedAt: string;
+  startContext?: { stale: boolean; scopeRevision: string };
   refresh: () => void;
   items: Material[];
   day: string;
@@ -439,9 +441,11 @@ export function Events({
               ["预计到柬日期", v[20]],
             ]}
           />
-          {tab === "到厂" && <ArrivalCoverage r={r} day={day} />}
-          {r.demand && (
-            <EventStart key={materialId(r)} material={r} scope={scope} capturedAt={capturedAt} refresh={refresh} />
+          {startContext?.stale ? <p className="wg-warning">快照已过期，显示上次记录，暂停风险判断。</p>
+            : tab === "到厂" && <ArrivalCoverage r={r} day={day} />}
+          {!startContext?.stale && r.demand && (
+            <EventStart key={materialId(r)} material={r} scope={scope} capturedAt={capturedAt}
+              revision={startContext?.scopeRevision} refresh={refresh} />
           )}
           <div className="mt-inline">
             <Option {...settings} />

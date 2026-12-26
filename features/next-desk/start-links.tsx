@@ -48,7 +48,7 @@ function ScheduleLink({ row, open }: { row: StartRow; open: Open }) {
   </button>;
 }
 
-function Dates({ row }: { row: StartRow }) {
+function Dates({ row, showCoverage = true }: { row: StartRow; showCoverage?: boolean }) {
   const { start, facts: f } = row;
   const late = f.expected && f.deadline && f.expected > f.deadline;
   const after = late && f.expected > start;
@@ -56,7 +56,7 @@ function Dates({ row }: { row: StartRow }) {
     <div className="mt-c1-line wg-line">
       {f.deadline && <span>备料截止 {short(f.deadline)}</span>}
       {start && <span>计划开工 {short(start)}</span>}
-      <span>{f.covered ? "登记覆盖 " + short(f.covered) : "预计覆盖 " + short(f.expected)}</span>
+      {showCoverage && <span>{f.covered ? "登记覆盖 " + short(f.covered) : "预计覆盖 " + short(f.expected)}</span>}
       {late && <span className="mt-start-status" data-label={row.label}>
         晚于{after ? "开工" : "截止"} {days(f.expected, after ? start : f.deadline)} 天
       </span>}
@@ -64,7 +64,7 @@ function Dates({ row }: { row: StartRow }) {
   );
 }
 
-function Lots({ row, open, stale }: { row: StartRow; open: Open; stale: boolean }) {
+function Lots({ row, open, stale, actions }: { row: StartRow; open: Open; stale: boolean; actions?: ReactNode }) {
   const pending = new Set(row.lots.filter(l => !l.logged && !l.reason && l.group).map(l => l.group));
   const sameDay = row.facts.expected && row.lots.filter(l =>
     l.date === row.facts.expected && !l.reason).length > 1;
@@ -82,12 +82,13 @@ function Lots({ row, open, stale }: { row: StartRow; open: Open; stale: boolean 
         </div>
       ))}
       {sameDay && <small>同日多票按当天合计判断覆盖。</small>}
-      {!stale && <Dates row={row} />}
-      {!stale && <div className="mt-c1-line">
-        {pending.size === 1 && <button type="button" className="wn-link"
+      {!stale && <Dates row={row} showCoverage={!actions} />}
+      <div className="mt-c1-line mt-c1-actions">
+        {!stale && pending.size === 1 && <button type="button" className="wn-link"
           onClick={() => open({ kind: "batch", shipmentGroup: [...pending][0] })}>查看批次 <ChevronRight size={14} aria-hidden /></button>}
-        <ScheduleLink row={row} open={open} />
-      </div>}
+        {!stale && <ScheduleLink row={row} open={open} />}
+        {actions}
+      </div>
     </>
   );
 }
@@ -147,7 +148,7 @@ function Batch({ data, open, turn }: { data: StartPage; open: Open; turn: (page:
           .map(l => fmt(l.n) + " " + (l.unit || "单位待核"));
         return (
           <div className="mt-c1-item" key={r.order + ":" + r.id}>
-            <div className="mt-c1-line"><strong>{r.style} · {iname(r)} {r.color}</strong><span>本票 {amounts.join(" / ")}</span></div>
+            <div className="mt-c1-line"><strong>{r.style} · {iname(r)}</strong><span>本票 {amounts.join(" / ")}</span></div>
             <small>{r.contract}</small>
             {!data.stale && <Dates row={row} />}
             <div className="mt-c1-line">
@@ -190,10 +191,18 @@ function Trail({ scope, capturedAt, refresh, revision, children }: Origin & {
     (target?.kind === "batch" ? data.shipment?.id !== target.shipmentGroup :
       !row || data.detail.total !== 1 || row.material.order !== target?.focusOrder ||
       row.material.demand?.key !== target?.demandKey));
+  // A shipment opened outside Follow-up has no prior C1 revision. Pin its
+  // first response for subsequent pages, focus refreshes and return visits.
+  if (top && !top.revision && data?.scopeRevision && !invalid) {
+    set([...stack.slice(0, -1), { ...top, revision: data.scopeRevision }]);
+  }
   const open: Open = next => {
+    if (checking) return;
     const node = root.current!;
     const focus = Array.from(node.querySelectorAll("button")).findIndex(b => b === document.activeElement);
     const topOffset = node.closest(".qc-drawer-body, .ops-workspace")?.scrollTop ?? window.scrollY;
+    // A material and its schedule share a URL but require independent checks.
+    if (pathFor(scope, next, 0) === path) req.retry();
     set(list => [...list, { target: next, focus, top: topOffset, page: 0,
       revision: data?.scopeRevision ?? revision }]);
   };
@@ -201,7 +210,7 @@ function Trail({ scope, capturedAt, refresh, revision, children }: Origin & {
   useEffect(() => () => pending.current?.abort(), []);
   async function back() {
     if (!top || checking) return;
-    if (invalid || req.error) { reset(); return; }
+    if (invalid || req.error || (!data && stack.length === 1)) { reset(); return; }
     if (stack.length === 1 && data && path) {
       const controller = new AbortController();
       pending.current = controller;
@@ -216,6 +225,8 @@ function Trail({ scope, capturedAt, refresh, revision, children }: Origin & {
       }
     }
     saved.current = top;
+    const previous = stack.at(-2);
+    if (previous && pathFor(scope, previous.target, previous.page) === path) req.retry();
     set(list => list.slice(0, -1));
   }
   useEffect(() => {
@@ -260,7 +271,7 @@ function Trail({ scope, capturedAt, refresh, revision, children }: Origin & {
               set(list => [...list.slice(0,-1), { ...top, page }])} /> :
             row && <>
               <div className="mt-c1-line">
-                <strong>{row.material.style} · {iname(row.material)} {row.material.color}</strong>
+                <strong>{row.material.style} · {iname(row.material)}</strong>
                 <span>{row.label}</span>
               </div>
               <small>{row.material.contract}</small>
@@ -283,11 +294,12 @@ function Actions({ children, open }: { children: (open: Open) => ReactNode; open
   return children(open);
 }
 
-export function StartLinks({ row, scope, data, stale, refresh }: {
+export function StartLinks({ row, scope, data, stale, refresh, children }: {
   row: StartRow; data: StartPage; stale: boolean; scope: MaterialScope; refresh: () => void;
+  children: ReactNode;
 }) {
   return <Trail scope={scope} capturedAt={data.capturedAt} revision={data.scopeRevision} refresh={refresh}>
-    {open => <Lots row={row} open={open} stale={stale} />}
+    {open => <Lots row={row} open={open} stale={stale} actions={children} />}
   </Trail>;
 }
 
@@ -305,10 +317,10 @@ export function ShipmentStart({ group, orderId, capturedAt, refresh }: {
   </Trail>;
 }
 
-export function EventStart({ material: r, scope, capturedAt, refresh }: Origin & {material: Material}) {
+export function EventStart({ material: r, scope, capturedAt, refresh, revision }: Origin & {material: Material; revision?: string}) {
   const { hasPermission } = useServerSession();
   if (!hasPermission("schedule.view") || !r.demand) return null;
-  return <Trail scope={scope} capturedAt={capturedAt} refresh={refresh}>
+  return <Trail scope={scope} capturedAt={capturedAt} refresh={refresh} revision={revision}>
     {open => <button type="button" className="wn-link" onClick={() => open(focus("material", r))}>
       查看批次与开工 <ChevronRight size={14} aria-hidden />
     </button>}

@@ -442,6 +442,7 @@ export function MaterialFollowUp({
         {...settings}
         scope={scope}
         capturedAt={data.capturedAt}
+        startContext={start && "allTotal" in data ? data : undefined}
         refresh={refresh}
         {...{ r, items, detail, select, back }}
         day={data.day}

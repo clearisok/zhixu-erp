@@ -100,13 +100,12 @@ export function StartDetail({
         </span>
       </div>
       {f.reason && <div className="wg-line">待核：{f.reason}</div>}
-      <StartLinks row={row} scope={scope} data={data} stale={data.stale} refresh={refresh} />
-      <div className="mt-start-line">
+      <StartLinks row={row} scope={scope} data={data} stale={data.stale} refresh={refresh}>
         <button className="wn-link" data-field="到厂明细" onClick={(e) => drill(e.currentTarget)}>
           到厂明细 <ChevronRight size={14} />
         </button>
         {children}
-      </div>
+      </StartLinks>
     </div>
   );
 }

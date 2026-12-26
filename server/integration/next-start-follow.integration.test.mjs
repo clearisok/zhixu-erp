@@ -320,7 +320,10 @@ test("Start drawer supports touch, keyboard, shipment lookup and returning to th
     const inspectBatch = async () => {
       const view = detail("出运批次");
       await ready(`${view}?.innerText.includes("DEMO-670") && ${view}?.innerText.includes("DEMO-222")`, "both related orders");
-      assert.doesNotMatch(await evaluate(view + ".innerText"), /确认到厂|登记到厂日/);
+      const content = await evaluate(view + ".innerText");
+      assert.match(content, /本票 40 米/);
+      assert.match(content, /本票 20 米/);
+      assert.doesNotMatch(content, /确认到厂|登记到厂日|711 藏青\s+711 藏青/);
     };
     await login("follow");
     for (const width of [1440, 390, 320]) {
@@ -355,13 +358,31 @@ test("Start drawer supports touch, keyboard, shipment lookup and returning to th
       }
       if (await evaluate(main + ".getAttribute('aria-expanded')==='false'")) await press("展开已发物料", main);
       await ready("!!" + button("查看批次"), "shipment shortcut");
+      if (mobile) await evaluate(find(".mt-start-row") + ".scrollIntoView({block:'nearest'})");
       await screen("start-expanded-" + width);
       await press("查看批次");
       await inspectBatch();
       await screen("start-batch-" + width);
       await press("查看物料");
-      await ready(detail("到厂明细") + '?.innerText.includes("到厂缺口 40 米")', "reverse material lookup");
+      const arrival = detail("到厂明细") + '?.innerText.includes("到厂缺口 40 米")';
+      const schedule = detail("正式排单") + '?.innerText.includes("针织一组")';
+      await ready(arrival, "reverse material lookup");
       await screen("start-arrival-" + width);
+      // These views share a URL. Each transition must read fresh plan and demand
+      // evidence, even if neither ID changed and a previous result is cached.
+      const visits = () => evaluate(`performance.getEntriesByType("resource")
+        .map(r=>new URL(r.name)).filter(u=>u.pathname.endsWith("/cargo/gps/materials")
+          && u.searchParams.get("follow")==="start" && u.searchParams.get("focusOrder")==="${app.primary}")
+        .map(u=>u.searchParams.get("demandKey"))`);
+      const keys = await visits();
+      assert.ok(keys.length === 1 && keys[0]);
+      await press("查看排单");
+      await ready(schedule, "plan from same material");
+      assert.deepEqual(await visits(), [keys[0], keys[0]]);
+      await press("返回");
+      await ready(arrival, "return from plan to same material");
+      assert.deepEqual(await visits(), [keys[0], keys[0], keys[0]]);
+      await ready("document.activeElement===" + button("查看排单"), "restore focus in material detail");
       if (mobile) await press("返回");
       else await key("Escape", 27);
       await inspectBatch();
@@ -369,7 +390,7 @@ test("Start drawer supports touch, keyboard, shipment lookup and returning to th
       await ready("document.activeElement===" + button("查看批次"), "restore focus to batch trigger");
       assert.equal(await evaluate(main + ".getAttribute('aria-expanded')"), "true");
       await press("查看排单");
-      await ready(detail("正式排单") + '?.innerText.includes("针织一组")', "official production group");
+      await ready(schedule, "official production group");
       assert.doesNotMatch(await evaluate(detail("正式排单") + ".innerText"), /新建排单|调整排单/);
       await screen("start-plan-" + width);
       await press("返回");

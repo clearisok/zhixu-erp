@@ -11,9 +11,11 @@
   gap: 4px 12px;
   margin: 6px 0;
 }
-.mt-c1-links .mt-c1-line.wg-line {
+.mt-c1-links .mt-c1-line.wg-line,
+.mt-c1-links .mt-c1-actions {
   justify-content: flex-start;
 }
+.mt-c1-links .mt-c1-actions { column-gap: 20px; }
 .mt-c1-links .mt-c1-item,
 .mt-c1-links .mt-c1-lot {
   border-top: 1px solid var(--line);

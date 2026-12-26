@@ -7055,6 +7055,15 @@
       "sha256": "a8ca6a7c85805b1b1b59af61089416d9c450abf5a4a413a2e0319ea584ee9435",
       "mergeOf": ["next-material-changes-main-sync-20261225", "next-sync-resilience-20261226"],
       "changeReason": "Preserve D230-B publication history and D236-B scoped retries from the two parents of the integration with #246."
+    },
+    {
+      "id": "next-start-follow-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9aebc1dbc278f5b91ef2be2e34f0318d40371e75",
+      "sha256": "30b718988f4b35e43d7d25e553ba59f1f8e1dd8fb360fb2ce8dba9bcdd07dde2",
+      "supersedes": "next-sync-resilience-main-20261226",
+      "changeReason": "Record D230-C1 for start dates, allocation-level shipment visibility and read-only schedules. Retain D230-B and D236-B."
     }
   ],
   "pages": [
