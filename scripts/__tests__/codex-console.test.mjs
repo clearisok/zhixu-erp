@@ -25,7 +25,7 @@ const proof = 'https://github.com/' + repo + '/issues/11#issuecomment-123';
 async function isolatedSync(t) {
   const dir = mkdtempSync(join(tmpdir(), 'console-sync-'));
   t.after(() => rmSync(dir, {recursive:true, force:true}));
-  for (const name of ['sync.mjs','model.mjs']) {
+  for (const name of ['sync.mjs','model.mjs','discovery.mjs']) {
     copyFileSync(new URL('../codex-console/' + name, import.meta.url), join(dir,name));
   }
   writeFileSync(join(dir,'github.mjs'), `
@@ -38,7 +38,7 @@ async function isolatedSync(t) {
     }
     export const pullRequests = () => [];
     export function update() { throw new Error('unexpected write'); }
-    export { update as updateRuntime, update as proofFor };
+    export { update as updateRuntime, update as proofFor, update as updateIndex, update as pinnedIndex };
   `);
   writeFileSync(join(dir,'local.mjs'), `
     export const worktrees = () => [], currentTree = () => ({branch:'feat/one'});

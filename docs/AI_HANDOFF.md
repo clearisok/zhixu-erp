@@ -1,5 +1,7 @@
 # 织序 · 开发控制台接力
 
+2026-12-27 · [对话自动接入](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099612765) 在独立分支 `chore/codex-console-discovery` 接续已核实的干净 #264 提交 `ea213b1fa20133f1e070a49cf2a80ef507837e1f`。D263-2 和元数据核对通过 29 项脚本测试。保留前一任务的工作树和安装操作，原主线是 #264 的祖先。交付前按实际主线核实证据、安装版本和回读结果。
+
 2026-12-27 · main **d5d7e099923ad8361559b24b1b0210d6910dfdd2** · [#263 用户范围](https://github.com/clearisok/zhixu-erp/issues/263) · [06 · Codex 开发控制台](https://github.com/users/clearisok/projects/1/views/7)
 
 沿用 Project #1 的原 Issue、六个视图和业务状态。同步只写 16 个新列。Mac 用户服务 `com.weaveops.codex-console` 用工作树外的副本和私有事件目录，按约一分钟核对。核验时看 `status.json` 的时间、差异与回读数量。不同步凭据、命令、原对话或绝对路径。验收和部署须各自核对原始证据。

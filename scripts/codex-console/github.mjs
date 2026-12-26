@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { check, columns, compactPR, link, number, repo, viewName } from './model.mjs';
 
+import { indexKeys, indexTitle } from './discovery.mjs';
+
 const run = promisify(execFile);
 export const home = join(homedir(), 'Library/Application Support/WeaveOps/CodexConsole');
 const endpoint = 'users/clearisok/projectsV2/1/items/';
@@ -35,8 +37,8 @@ const projectQuery = `query($cursor:String){
   fields(first:100){${page} nodes{...on ProjectV2FieldCommon{id name dataType} ...on ProjectV2Field{databaseId}}}
   views(first:100){${page} nodes{id name number layout}}
   items(first:100,after:$cursor){${page} nodes{
-    id fullDatabaseId isArchived
-    content{...on Issue{number repository{nameWithOwner}}}
+    id fullDatabaseId isArchived createdAt
+    content{...on Issue{number repository{nameWithOwner}} ...on DraftIssue{id title}}
     fieldValues(first:100){${page} nodes{
       ...on ProjectV2ItemFieldTextValue{text field{...on ProjectV2FieldCommon{name id}}}
     }}
@@ -106,23 +108,29 @@ export async function readProject(pins) {
     binding = verifyProject(p, binding?.schema ?? pins);
     return p.items;
   }, i => i.id);
-  const issues = new Map();
+  const issues = new Map(), indexes = [];
   for (const item of items) {
-    if (item.isArchived || item.content?.repository?.nameWithOwner !== repo) continue;
+    if (item.isArchived || !item.content) continue;
+    const draft = item.content.title === indexTitle && item.content.id;
+    if (!draft && item.content.repository?.nameWithOwner !== repo) continue;
     const n = item.content.number;
-    check(number(n) && !issues.has(n) && /^\d+$/.test(item.fullDatabaseId), 'ambiguous-issue');
+    check(draft || (number(n) && !issues.has(n) && /^\d+$/.test(item.fullDatabaseId)), 'ambiguous-issue');
     const values = {}, native = [];
     for (const v of complete(item.fieldValues)) {
       if (v.field && columns.includes(v.field.name) && v.field.id === binding.fields[v.field.name].id) {
         values[v.field.name] = v.text;
       }
     }
+    if (draft) {
+      indexes.push({id:item.id, draft, values});
+      continue;
+    }
     if (item.linked?.pullRequests) for (const pr of complete(item.linked.pullRequests)) {
       if (pr.repository.nameWithOwner === repo) native.push(pr.number);
     }
-    issues.set(n, {n, id:item.id, databaseId:item.fullDatabaseId, values, native});
+    issues.set(n, {n, id:item.id, databaseId:item.fullDatabaseId, created:Date.parse(item.createdAt), values, native});
   }
-  return { ...binding, issues };
+  return { ...binding, issues, indexes };
 }
 
 export async function pullRequests() {
@@ -188,4 +196,32 @@ export async function proofFor(event) {
   check(c.body.split(/\r?\n/).some(line => line === marker + ' ' + event.version), 'evidence-marker');
   if (event.action === 'accept') check(/Codex 转录用户决定/.test(c.body) && /^>\s*\S/m.test(c.body), 'missing-user-decision');
   return c.created_at;
+}
+
+// No draft creation during polling. Both the private Project item and the
+// underlying draft must still be the exact IDs recorded at setup.
+export function pinnedIndex(project, config) {
+  const index = project.indexes.length === 1 && project.indexes[0];
+  return index && config.project === project.schema.project && index.id === config.item
+    && index.draft === config.draft ? index : null;
+}
+
+export function indexBatch(project, config, diff) {
+  const item = pinnedIndex(project,config);
+  check(item && Object.keys(diff).length, 'unverified-index');
+  const variables={}, args=[], writes=[];
+  for (const [i,[key,text]] of Object.entries(diff).entries()) {
+    check(indexKeys.includes(key) && typeof text === 'string' && text.length > 0 && text.length <= 1024, 'invalid-index-field');
+    const field = project.fields[key];
+    check(field.id === project.schema.fields[key] && field.name === key && field.dataType === 'TEXT', 'index-field-changed');
+    variables['i'+i] = {projectId:project.schema.project,itemId:item.id,fieldId:field.id,value:{text}};
+    args.push('$i'+i+':UpdateProjectV2ItemFieldValueInput!');
+    writes.push('w'+i+':updateProjectV2ItemFieldValue(input:$i'+i+'){projectV2Item{id}}');
+  }
+  return {query:'mutation('+args.join(',')+'){'+writes.join(' ')+'}',variables};
+}
+
+export async function updateIndex(project,config,diff) {
+  const result = await api('graphql',indexBatch(project,config,diff));
+  check(Object.keys(diff).every((k,i)=>result['w'+i]?.projectV2Item.id===config.item),'unverified-index-write');
 }

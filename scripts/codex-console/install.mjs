@@ -18,7 +18,7 @@ const ctl = (...args) => execFileSync('/bin/launchctl', args, {stdio:'ignore',ti
 const esc = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const scripts = dirname(dirname(fileURLToPath(import.meta.url)));
 const files = ['codex-console.mjs','git-delivery.mjs','git-delivery-state.mjs',
-  ...['model','github','local','sync'].map(n => 'codex-console/' + n + '.mjs')];
+  ...['model','github','local','sync','discovery'].map(n => 'codex-console/' + n + '.mjs')];
 
 try {
   check(process.platform === 'darwin' && process.getuid() !== 0, 'requires-mac-user');
