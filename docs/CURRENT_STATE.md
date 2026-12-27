@@ -4,4 +4,4 @@
 
 艾诺科出运总表可按整票预计日查看待到厂批次。保留原登记、归并与按开工联查。运输时效独立核实历史权限及有效实绩，原四档建议保持不变。无新增数据库迁移、写接口或角色授权。
 
-本地隔离库与 Chrome 验证已走通。真实可用样本数量取决于历史出库日、运输方式和到厂依据。工程验证与用户业务验收分别记录，本阶段未合并、未部署。保留[控制台规则](features/CODEX_CONSOLE.md)和[此前接力](tasks/completed/2026-12-27-before-269/AI_HANDOFF.md)。
+本地隔离库与 Chrome 验证通过，见[桌面与窄屏实拍和回归范围](tasks/active/issue269-transit-calendar.md#工程验证)。真实可用样本数量取决于历史出库日、运输方式和到厂依据。待用户评审，本阶段未合并、未部署。保留[控制台规则](features/CODEX_CONSOLE.md)和[此前接力](tasks/completed/2026-12-27-before-269/AI_HANDOFF.md)。
