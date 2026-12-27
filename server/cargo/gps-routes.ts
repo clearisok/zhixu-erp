@@ -33,7 +33,7 @@ import {
   materialPage,
   type MaterialReader,
 } from "./next-materials.js";
-import type { GpsSnapshot } from "./gps-source.js";
+import type { GpsSnapshot, GpsTrack } from "./gps-source.js";
 import {
   gpsOverview,
   gpsDetail,
@@ -244,11 +244,16 @@ export async function routeGps(
   const viewWithMerges = projectMerges(edition.gps,rows,receipts,merges);
   const s = viewWithMerges.snapshot,
     linked = matchContracts(s, rows);
-  const arrivals = applyArrivals(s, linked, viewWithMerges.receipts, editor);
-  const transit = s.direct && (pathname === prefix || revision !== null)
-    ? transitScope(s, linked, actor.userId, transitHistory,
-        new Set(viewWithMerges.receipts.map(r => r.group_key)), Date.now(), times || sample)
-    : undefined;
+  const projected = s.direct && (pathname === prefix || revision !== null)
+    ? new Map<GpsTrack, GpsTrack>() : undefined;
+  const arrivals = applyArrivals(s, linked, viewWithMerges.receipts, editor, projected);
+  // Preserve every source row, including unmatched contracts. Only replace the
+  // exact objects copied by receipt projection, never another row with the same ID.
+  const transit = projected && transitScope(
+    projected.size ? { ...s, orders: s.orders.map(t => projected.get(t) ?? t) } : s,
+    linked, actor.userId, transitHistory, new Set(viewWithMerges.receipts.map(r => r.group_key)),
+    Date.now(), times || sample,
+  );
   if (revision !== null) {
     if (!transit || revision !== transit.calendar.revision ||
         ((times || sample) && !transit.calendar.freshFor))

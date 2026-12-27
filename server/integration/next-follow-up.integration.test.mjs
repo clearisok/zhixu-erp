@@ -509,6 +509,10 @@ test("Batch arrival uses current grants and whole membership, survives reorderin
   });
   const hidden = await overview();
   assert.equal(hidden.arrivals[group].reason, "合同范围待核");
+  assert.ok(Object.hasOwn(initial.calendar.dates, group));
+  assert.ok(!Object.hasOwn(hidden.calendar.dates, group));
+  await request("buyer", "cargo/gps/shipment?group=" + group +
+    "&transitRevision=" + initial.calendar.revision, undefined, 409);
   assert.doesNotMatch(JSON.stringify(hidden), /HIDDEN/);
   await request("buyer", api, draft, 409);
   gps.orders.pop();
@@ -576,6 +580,7 @@ test("Batch arrival uses current grants and whole membership, survives reorderin
   assert.equal(batchLine.arrived, null);
   batchLine.qty++;
   const drifted = await overview();
+  assert.ok(!Object.hasOwn(drifted.calendar.dates, group));
   assert.equal(drifted.shipments[0].phase, "待复核");
   assert.equal(drifted.shipments[0].confirmed, 0);
   assert.equal(drifted.arrivals[group].signature, undefined);
@@ -634,12 +639,17 @@ async function mergeCase(t) {
 }
 
 test("Start follow-up rechecks invoice membership before arrival even on an unchanged snapshot", async (t) => {
-  const { read, target, preview, submit, initial, overview } = await mergeCase(t);
+  const { read, target, preview, submit, initial, overview, request } = await mergeCase(t);
   const query = { follow: "start", shipmentGroup: target };
   const before = await read("follow", query);
   assert.equal(before.detail.total, 1);
   await submit(await preview());
-  assert.equal((await overview()).capturedAt, initial.capturedAt);
+  const merged = await overview();
+  assert.equal(merged.capturedAt, initial.capturedAt);
+  assert.deepEqual(merged.calendar.dates, { [target]: initial.calendar.dates[target] });
+  assert.notEqual(merged.calendar.revision, initial.calendar.revision);
+  await request("buyer", "cargo/gps/shipment?group=" + target +
+    "&transitRevision=" + initial.calendar.revision, undefined, 409);
   const expired = await read("follow", { ...query, revision: before.revision });
   assert.ok(expired.changed && !expired.detail);
   const after = await read("follow", query);
@@ -714,7 +724,8 @@ test("Merge: checked invoice only, stale preview, permissions, immutable receipt
   ])
     await assert.rejects(pool.query(sql), /immutable/);
   const check = async () => {
-    const { shipments } = await overview();
+    const { shipments, calendar } = await overview();
+    assert.deepEqual(calendar.dates, {});
     assert.equal(shipments.length, 1);
     assert.equal(shipments[0].confirmed, 2);
     assert.equal(shipments[0].arrivalSource, "manual");
@@ -820,6 +831,7 @@ test("Merge: unreceived invoice gets one complete confirmation and cannot use an
     .flatMap((o) => o.items.flatMap((i) => i.batches))
     .find((b) => b.unresolved).qty++;
   const drift = await overview();
+  assert.deepEqual(drift.calendar.dates, {});
   assert.ok(drift.shipments.every((b) => !b.confirmed));
   assert.equal(drift.arrivals[target]?.signature, undefined);
 });

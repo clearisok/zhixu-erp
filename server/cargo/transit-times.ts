@@ -37,8 +37,7 @@ function reliable({ owner, track, item, batch: b }: Line, day: string) {
   );
 }
 
-// Receipts copy tracks for this request only. Restore the full source catalogue
-// around those copies so an unmatched contract can never shrink a shared ticket.
+// The full catalogue and linked contracts must share their request-local tracks.
 export function transitScope(
   s: GpsSnapshot,
   linked: Linked,
@@ -48,15 +47,13 @@ export function transitScope(
   now = Date.now(),
   collect = false,
 ) {
-  const projected = new Map(linked.flatMap((o) => o.tracks.map((t) => [t.track, t] as const)));
-  const orders = s.orders.map((t) => projected.get(t.track) ?? t);
   const day = beijingDate(now);
   const age = now - Date.parse(s.capturedAt);
   const freshFor = Number.isFinite(age) && age >= -60000 && age <= 3600000 ? 3600001 - age : 0;
   const dates: TransitCalendar["dates"] = {};
   const samples = new Map<string, Sample[]>();
   const basis: unknown[] = [user, s.day, s.capturedAt, day, history];
-  for (const [id, lines] of batches({ ...s, orders }, linked, () => true)) {
+  for (const [id, lines] of batches(s, linked, () => true)) {
     if (s.incompleteBatches?.has(id) || !lines.every((l) => reliable(l, s.day))) continue;
     const members = lines.map((l) => l.batch),
       first = members[0];
