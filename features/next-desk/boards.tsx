@@ -595,49 +595,38 @@ export function Orders({
 export function QuoteRail({
   extra,
   sections,
-  versions,
-  active,
-  select,
+  hasPlanBar,
 }: {
   extra?: ReactNode;
   sections: { id: string; label: string }[];
-  versions: { id: string; name: string }[];
-  active: string;
-  select: (id: string) => void;
+  hasPlanBar: boolean;
 }) {
   const [index, set] = useState(0);
   const key = sections.map((s) => s.id).join(",");
   useEffect(() => {
     const nodes = key.split(",").map((id) => document.getElementById(id));
-    const watch = () =>
+    const planBar = hasPlanBar ? document.getElementById("quote-section-price-versions") : null;
+    const watch = () => {
+      const trigger = planBar && getComputedStyle(planBar).position === "sticky"
+        ? Math.max(220, parseFloat(getComputedStyle(planBar).top) + planBar.offsetHeight + 32)
+        : 220;
       set(
         Math.max(
           0,
           nodes.reduce(
             (result, n, i) =>
-              n && n.getBoundingClientRect().top < 220 ? i : result,
+              n && n.getBoundingClientRect().top < trigger ? i : result,
             0,
           ),
         ),
       );
+    };
     watch();
     window.addEventListener("scroll", watch, true);
     return () => window.removeEventListener("scroll", watch, true);
-  }, [key]);
+  }, [key, hasPlanBar]);
   return (
     <nav className="wb-rail" aria-label="报价编辑分区">
-      {versions.length > 1 && (
-        <label>
-          当前方案
-          <select value={active} onChange={(e) => select(e.target.value)}>
-            {versions.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       {sections.map(({ id, label }, i) => (
         <button
           type="button"

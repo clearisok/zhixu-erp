@@ -1,4 +1,4 @@
-2026-12-27 · main **08414bba6c56c48f2cafbea77df0ec7e03bc22fa** · [#266 价格方案 v1.2](https://github.com/clearisok/zhixu-erp/issues/266#issuecomment-8114488503) · [用户批准范围](https://github.com/clearisok/zhixu-erp/issues/266#issuecomment-8116162005) · [PR #267](https://github.com/clearisok/zhixu-erp/pull/267) · [报价中心](features/QUOTE_CENTER.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+2026-12-27 · main **08414bba6c56c48f2cafbea77df0ec7e03bc22fa** · [#266 价格方案 v1.2](tasks/active/issue266-next.md) · [用户批准范围](https://github.com/clearisok/zhixu-erp/issues/266#issuecomment-8116162005) · [PR #267](https://github.com/clearisok/zhixu-erp/pull/267) · [报价中心](features/QUOTE_CENTER.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-27 · [#266 价格方案保存演示 v1.1](tasks/active/issue266-demo/README.md) · [PR #267](https://github.com/clearisok/zhixu-erp/pull/267) · 仅本机样例。
 
