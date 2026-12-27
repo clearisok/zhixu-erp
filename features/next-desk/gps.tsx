@@ -1,8 +1,10 @@
 "use client";
 import { buildInfo } from "../runtime/build-info";
 
-import { useState, type ReactNode } from "react";
-import { ArrowUpRight, FileDown } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUpRight, CalendarDays, FileDown } from "lucide-react";
+import { TransitFilters, useTransitExpiry } from "./transit-calendar";
+import { arrivalWindow } from "./transit-model";
 import { useSearchParams } from "next/navigation";
 import type {
   GpsOverview,
@@ -361,11 +363,39 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   const [draft, setDraft] = useState<ArrivalDraft>();
   const [merge, setMerge] = useState<MergeDraft>();
   const [merged, setMerged] = useState("");
-  const [itemsBatch, showItems] = useState<GpsOverview["shipments"][number]>();
+  const [itemsBatch, showItems] = useState<{
+    batch: GpsOverview["shipments"][number];
+    capturedAt: string;
+    transitRevision?: string;
+  }>();
+  const calendar = overview.direct && !orderId && ctx?.ledger ? overview.calendar : undefined;
+  const [showDates, toggle] = useState(false);
+  const active = showDates ? calendar : undefined;
+  const stale = useTransitExpiry(calendar);
+  const [selected, selectDate] = useState("today");
+  const [dateOffset, datePage] = useState(0);
+  const [ticket, inspect] = useState<PickGps>();
+  const [saved, notice] = useState("");
+  const result = useRef<HTMLDivElement>(null);
+  const receipt = saved && overview.shipments.find(row => row.id === saved && row.confirmed);
+  const receiptId = receipt && receipt.id;
+  useEffect(() => {
+    if (receiptId) result.current?.focus({ preventScroll:true });
+  }, [receiptId]);
+  function openTicket(id: string) {
+    if (active) inspect({type:"shipment", id, orderId, transitRevision:active.revision});
+    else pick({type:"shipment", id, orderId});
+  }
+  function changeDate(key: string) {
+    selectDate(key);
+    datePage(0);
+    notice("");
+  }
   function arrival(s: GpsOverview["shipments"][number]) {
     if (s.arrivalSource) return <div key="arrival">{s.arrivals[0]}<small>{arrivalLabel(s.arrivalSource)}</small></div>;
     if (!overview.direct || !ctx?.ledger || s.confirmed)
       return range(s.arrivals) || (s.undated ? "未录日期" : "—");
+    if (active && stale) return <small key="arrival">请刷新快照</small>;
     if (s.mergeConflict) return <small key="arrival">归并待复核</small>;
     if (s.unresolved === "pending") {
       if (!overview.arrivals) return <small key="arrival">无归并权限</small>;
@@ -386,6 +416,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
       return <small key="arrival">{option && "reason" in option ? option.reason : "批次已变更"}</small>;
     return (
       <button key="arrival" className="wn-link" onClick={() => setDraft({
+        transitRevision: active?.revision,
         batch, ...option, contracts: batch.orderIds.map(id => index.get(id)!.contract).sort(),
       })}>
         确认到厂
@@ -409,16 +440,18 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
     return <GpsPending retry={req.retry} error="返回批次与当前合同不一致" />;
   if (!rows) return <GpsPending {...req} />;
   const actions = ["逾期待核实", "待复核", "待补时效", "今日预计", "部分到厂"];
-  const list = rows.filter(
+  const searched = rows.filter(s => shipmentMatches(s, index, q));
+  const dates = active && arrivalWindow(searched, active, overview.day, selected);
+  const list = dates?.list ?? searched.filter(
     (s) =>
       (filter === "全部批次" ||
         (filter === "需跟进"
           ? actions.includes(s.phase)
-          : filter === s.phase || (filter === "待复核" && s.reviewLines > 0))) &&
-      shipmentMatches(s, index, q),
+          : filter === s.phase || (filter === "待复核" && s.reviewLines > 0))),
   );
   if (overview.direct) list.sort(compareShipments);
-  const start = Math.min(offset, Math.max(0, Math.ceil(list.length / size) - 1) * size);
+  const start = Math.min(active ? dateOffset : offset, Math.max(0, Math.ceil(list.length / size) - 1) * size);
+  const current = ticket && list.find(r => r.id === ticket.id);
   const conflicts = list.filter(s => s.unresolved === "ambiguous").length;
   const unreported = list.filter(s => s.unresolved && s.unresolved !== "ambiguous").length;
   async function download() {
@@ -438,7 +471,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   return (
     <>
       <div className="wg-row">
-        <select
+        {!active && <select
           aria-label="筛选来源批次"
           value={filter}
           onChange={(e) => {
@@ -461,12 +494,18 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
                 : ""}
             </option>
           ))}
-        </select>
+        </select>}
+        {calendar && <button className="wn-btn wg-arrival-toggle" aria-pressed={!!active}
+          onClick={() => { toggle(!active); notice(""); setMerged(""); }}>
+          <CalendarDays />到厂日历
+        </button>}
         <SearchBox
           value={q}
           set={(v) => {
             find(v);
             page(0);
+            datePage(0);
+            notice("");
           }}
           placeholder="发票、合同、款号、运输方式"
         />
@@ -483,10 +522,21 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           <FileDown /> {busy ? "正在导出" : "导出筛选结果"}
         </button>
       </div>
+      {active && dates && <TransitFilters
+        day={overview.day} calendar={active} rows={rows} count={dates.count}
+        choose={changeDate} {...{selected,stale,go}} />}
+      {receipt && <div role="status" tabIndex={-1} ref={result} className="wg-arrival-result">
+        {shipmentTitle(receipt)} 已登记到厂 · {receipt.lines} 行
+        <button className="wn-link" onClick={() => pick({type:"shipment", orderId, id:receipt.id})}>查看记录</button>
+      </div>}
       {merged && <p role="status">已归入 {merged}</p>}
       {error && <p role="alert">{error}</p>}
-      <GpsTable
-        key={overview.direct && ctx?.ledger ? start : undefined}
+      {active && !list.length ? <div className="wg-pending" role="status">
+        {q.trim() ? "没有符合搜索条件的批次" : "当前范围暂无待到厂批次"}
+        {q.trim() ? <button className="wn-link" onClick={() => {find(""); page(0); datePage(0);}}>清除搜索</button> :
+          selected !== "today" && <button className="wn-link" onClick={() => changeDate("today")}>回到今天</button>}
+      </div> : <GpsTable
+        key={overview.direct && ctx?.ledger ? (active ? selected : filter) + start : undefined}
         label={overview.direct?"艾诺科出运":"Cargo-GPS 出运"}
         columns={[
           overview.direct ? "发票号 / 快递批次" : "报关发票号",
@@ -505,7 +555,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
             <div key="invoice">
               <button
                 className="wn-link"
-                onClick={() => pick({ type: "shipment", id: s.id, orderId })}
+                onClick={() => openTicket(s.id)}
               >
                 {shipmentTitle(s)}
               </button>
@@ -526,7 +576,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
                       key="o"
                       className="wn-link"
                       onClick={() =>
-                        pick({ type: "shipment", id: s.id, orderId })
+                        openTicket(s.id)
                       }
                     >
                       {s.orderIds.length} 份合同
@@ -539,7 +589,11 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
                     key="materials"
                     className="wn-link wg-shipment-preview"
                     aria-haspopup="dialog"
-                    onClick={() => showItems(s)}
+                    onClick={() => showItems({
+                      batch: s,
+                      capturedAt: req.data?.capturedAt ?? overview.capturedAt,
+                      transitRevision: active?.revision,
+                    })}
                   >
                     <span>{s.materialPreview?.names.join("、") || "品名待核"}</span>
                     {s.materialPreview && s.materialPreview.count > 2 && (
@@ -552,7 +606,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
               {s.confirmed} / {s.lines} 行
               {!!s.undated && <small>其中 {s.undated} 行无日期</small>}
             </div>,
-            range(s.eta) || "—",
+            range(s.eta) || (active?.dates[s.id] === null ? "运输方式待核" : "—"),
             arrival(s),
             <Badge
               key="status"
@@ -568,12 +622,13 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
             </Badge>,
           ],
         }))}
-      />
-      <GpsPager total={list.length} start={start} size={size} set={page} />
+      />}
+      <GpsPager total={list.length} start={start} size={size} set={active ? datePage : page} />
+      {ticket && <GpsDrawer value={ticket} go={go} close={() => inspect(undefined)}
+        action={current ? arrival(current) : undefined}/>}
       {itemsBatch && (
         <ShipmentItemsDialog
-          batch={itemsBatch}
-          capturedAt={req.data?.capturedAt ?? overview.capturedAt}
+          {...itemsBatch}
           orderId={orderId}
           close={() => showItems(undefined)}
         />
@@ -586,7 +641,10 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
         }} />
       )}
       {draft && (
-        <BatchArrival draft={draft} close={() => setDraft(undefined)} refresh={() => {
+        <BatchArrival draft={draft} close={() => setDraft(undefined)}
+          expired={!!active && stale}
+          saved={active ? () => {inspect(undefined); notice(draft.batch.id);} : undefined}
+          refresh={() => {
           ctx?.refresh();
           if (orderId) req.refresh();
         }} />

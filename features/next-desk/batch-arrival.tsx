@@ -14,23 +14,29 @@ export type ArrivalDraft = {
   contracts: string[];
   signature: string;
   today: string;
+  transitRevision?: string;
 };
 
 export function BatchArrival({
   draft,
   close,
   refresh,
+  saved,
+  expired,
 }: {
   draft: ArrivalDraft;
   close: () => void;
   refresh: () => void;
+  saved?: () => void;
+  expired?: boolean;
 }) {
   const { batch, contracts, signature, today } = draft;
   const overview = useGps()?.data;
   const option = overview?.arrivals?.[batch.id];
   // Even when opened from a single order, confirmation covers the full batch.
-  const items = useShipmentItems(batch, overview?.capturedAt);
+  const items = useShipmentItems(batch, overview?.capturedAt, undefined, draft.transitRevision);
   const changed =
+    !!expired || (!!draft.transitRevision && draft.transitRevision !== overview?.calendar?.revision) ||
     !option || !("signature" in option) || option.signature !== signature ||
     !!items.data?.shipment.confirmed;
   const [expanded, expand] = useState(false);
@@ -49,6 +55,7 @@ export function BatchArrival({
         signal: AbortSignal.timeout(20000),
         body: JSON.stringify({ group: batch.id, signature, arrived }),
       });
+      saved?.();
       close();
     } catch (e) {
       fail(

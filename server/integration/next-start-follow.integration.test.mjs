@@ -65,11 +65,171 @@ async function fixture(t, withUi = false, extra = 0) {
   const overview = await request("buyer", "cargo/gps");
   const group = name => overview.shipments.find(s => s.invoices.includes(name)).id;
   const first = group("FIRST-CX"), shared = group("LINK-CX");
-  const register = () => request("buyer", "cargo/arrivals", {
+  const register = (status = 200) => request("buyer", "cargo/arrivals", {
     group: first, signature: overview.arrivals[first].signature, arrived: day(),
-  });
+  }, status);
   return { ...app, read, request, shared, register };
 }
+
+test("C2 separates shipment, history and schedule grants and rejects stale snapshots and receipts", async t => {
+  const { request, register, shared, edition, pool } = await fixture(t);
+  const read = role => request(role,"cargo/gps");
+  const buyer = await read("buyer"), viewer = await read("follow");
+  assert.equal(viewer.calendar.history,false);
+  assert.equal(viewer.calendar.dates[shared],day(1));
+  assert.equal(buyer.calendar.dates[shared],day(1));
+  assert.equal(Object.keys(buyer.calendar.dates).length,2);
+  const stats = (overview, role="buyer",status=200) =>
+    request(role,"cargo/gps/transit-times?transitRevision="+overview.calendar.revision,undefined,status);
+  await stats(viewer,"follow",403);
+  await stats(buyer,"finance",403);
+  await stats(viewer,"buyer",409);
+  await request("buyer","cargo/gps/transit-times",undefined,400);
+  await request("buyer","cargo/gps/transit-times?transitRevision="+buyer.calendar.revision+"&orderId=bad",undefined,400);
+  const express = result=>result.methods.find(m=>m.mode==="Express");
+  assert.equal(express(await stats(buyer)).count,0);
+  await register();
+  await register(409);
+  await request("buyer","cargo/gps/shipment?group="+shared+"&transitRevision="+buyer.calendar.revision,undefined,409);
+  await stats(buyer,"buyer",409);
+  const after = await read("buyer");
+  assert.deepEqual(Object.keys(after.calendar.dates),[shared]);
+  const actual = express(await stats(after));
+  assert.equal(actual.count,1);
+  assert.equal(actual.median,4);
+  const samplePath = "cargo/gps/shipment?sample=1&transitRevision="+after.calendar.revision+"&group=";
+  await request("buyer",samplePath+shared,undefined,404);
+  const detail=await request("buyer",samplePath+actual.recent[0].id);
+  assert.equal(detail.shipment.arrivalSource,"manual");
+  await request("follow",samplePath+actual.recent[0].id,undefined,403);
+  edition.gps = {...edition.gps, capturedAt:new Date(Date.now()-3700000).toISOString()};
+  const stale=await read("buyer");
+  assert.equal(stale.calendar.freshFor,0);
+  await stats(stale,"buyer",409);
+  await pool.query("DELETE FROM app_role_permissions WHERE role_id='drill-buyer' AND permission_key='style_progress.view_history'");
+  await stats(after,"buyer",403);
+  assert.equal((await read("buyer")).calendar.history,false);
+});
+
+test("C2 calendar returns to the selected day, confirms once, inspects samples and protects stale views", {timeout:120000}, async t => {
+  const app = await fixture(t, true);
+  await withDeskBrowser(t, app, async ({command,evaluate,until,login,visit,has,screen,errors}) => {
+    const query = s => `document.querySelector(${JSON.stringify(s)})`;
+    const match = (label,selector="button") =>
+      `[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.offsetWidth && !b.disabled &&
+        (b.textContent.trim().startsWith(${JSON.stringify(label)}) || b.getAttribute("aria-label")===${JSON.stringify(label)}))`;
+    async function click(label, selector) {
+      const b=match(label,selector);
+      await until("!!"+b,label);
+      await evaluate(b+".click()");
+    }
+    const toggle=".wg-arrival-toggle";
+    const historyRequests = () => evaluate("performance.getEntriesByType('resource').filter(e=>e.name.includes('/gps/transit-times?')).length");
+    const today=".wg-arrival-tabs button:nth-child(2)";
+    const checkDay=n=>until(query(today)+`?.innerText.includes("${n}")`,"today count "+n);
+    const close = async () => {
+      for (const type of ["keyDown","keyUp"])
+        await command("Input.dispatchKeyEvent",{type,key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+    };
+    try {
+      await login("buyer");
+      for (const width of [1440,390,320]) {
+        await command("Emulation.setDeviceMetricsOverride",{width,height:width<600?844:920,deviceScaleFactor:1,mobile:width<600});
+        await visit("/transit");
+        await has("FIRST-CX");
+        assert.equal(await evaluate(query(toggle)+".getAttribute('aria-pressed')"),"false");
+        if (width === 1440) {
+          await evaluate(query(toggle)+".focus()");
+          for (const type of ["keyDown","keyUp"]) await command("Input.dispatchKeyEvent", {
+            type, key:"Enter", code:"Enter", windowsVirtualKeyCode:13,
+            ...(type === "keyDown" ? {text:"\r",unmodifiedText:"\r"} : {}),
+          });
+        } else {
+          await command("Emulation.setTouchEmulationEnabled",{enabled:true});
+          const point=await evaluate(`(() => {const r=${query(toggle)}.getBoundingClientRect();
+            return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+          await command("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[point]});
+          await command("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+        }
+        await checkDay(1);
+        await screen("c2-today-"+width);
+        await click("未来 7 天");
+        await has("LINK-CX");
+        await screen("c2-week-"+width);
+        await click(day(1)+" 待到厂 1 批", ".wg-week button");
+        await has(day(1));
+        await click(day(1), ".wg-pick-day");
+        await has("本月待到厂");
+        await screen("c2-month-"+width);
+        await click("下个月");
+        await click("上个月");
+        await click(day(1)+" 待到厂 1 批",".wg-month-days button");
+        await click("LINK-CX");
+        await has("整票预计到厂");
+        await has("DEMO-670");
+        await has("DEMO-222");
+        await close();
+        await until("!document.querySelector('[role=dialog]')","return to date");
+        assert.equal(await evaluate(query(".wg-pick-day")+".textContent.trim()"),day(1));
+        await click("无预计");
+        await has("暂无待到厂批次");
+        await click("回到今天");
+        const before = await historyRequests();
+        await click("运输时效");
+        await has("已核实整票");
+        assert.equal(await historyRequests(), before + 1);
+        if (width === 1440) assert.equal(before, 0);
+        await click("快递",".wg-duration");
+        await has("暂无合格样本");
+        await close();
+        await click("到厂日历");
+        await has("LINK-CX");
+      }
+      await click("到厂日历");
+      await click("FIRST-CX");
+      await has("整票预计到厂");
+      await click("确认到厂","[role=dialog] button");
+      await click("确认整批到厂");
+      await has("查看记录");
+      await checkDay(0);
+      await click("查看记录");
+      await has("人工登记");
+      await close();
+      await click("运输时效");
+      await click("快递",".wg-duration");
+      await has("FIRST-CX");
+      await screen("c2-history-320");
+      await command("Emulation.setDeviceMetricsOverride",{width:1440,height:920,deviceScaleFactor:1,mobile:false});
+      await screen("c2-history-1440");
+      await click("FIRST-CX",".wg-transit-samples button");
+      await has("人工登记");
+      await click("返回",".wg-drawer footer button");
+      await until("!!document.querySelector('.wg-transit-samples button')","return to sample");
+      await close();
+      await login("follow");
+      await visit("/transit");
+      await click("到厂日历");
+      await click("未来 7 天");
+      await has("无登记权限");
+      assert.equal(await evaluate("!!document.querySelector('.wg-show-times')"),false);
+      await click("LINK-CX");
+      await click("关联物料与开工");
+      await has("本票 40 米");
+      await has("本票 20 米");
+      app.edition.gps={...app.edition.gps,capturedAt:new Date(Date.now()-3700000).toISOString()};
+      await login("buyer");
+      await visit("/transit");
+      await click("到厂日历");
+      await click("未来 7 天");
+      await has("请刷新快照");
+      assert.equal(await evaluate(query(".wg-show-times")+".disabled"),true);
+      assert.deepEqual(errors,[]);
+    } catch (e) {
+      t.diagnostic(await evaluate("document.body.innerText.slice(-820)"));
+      throw e;
+    }
+  });
+});
 
 async function createGroups(app) {
   const { login, origin, request, primary, secondary } = app;

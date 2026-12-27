@@ -73,6 +73,7 @@ function unique() {
   };
 }
 type InvoiceEvidence = {
+  missingEtaOnly?: boolean;
   originals?: string[];
   arrivalSource?: "eta" | "recorded" | "manual";
   issueDay?: string | null;

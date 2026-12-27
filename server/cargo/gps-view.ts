@@ -1,6 +1,7 @@
 import { materialProgress } from "./material-progress.js";
 import type { GpsBatch, GpsItem, GpsSnapshot, GpsTrack } from "./gps-source.js";
 import { scheduleFor } from "./gps-schedule.js";
+import type { TransitCalendar } from "./transit-times.js";
 
 export type ContractLink = { id: string; contract: string; sourceId: string };
 type Linked = {
@@ -258,10 +259,11 @@ function metadata(s: GpsSnapshot) {
       : {}),
   };
 }
-export function gpsOverview(s: GpsSnapshot, orders: Linked[], arrivals?: import("./batch-arrivals.js").ArrivalOptions) {
+export function gpsOverview(s: GpsSnapshot, orders: Linked[], arrivals?: import("./batch-arrivals.js").ArrivalOptions, calendar?: TransitCalendar) {
   return {
     ...metadata(s),
     ...(arrivals ? { arrivals } : {}),
+    ...(calendar ? { calendar } : {}),
     orders: orders.map((o) => orderSummary(o, s, grouped([o], s).shipments)),
     shipments: grouped(orders, s).shipments,
   };

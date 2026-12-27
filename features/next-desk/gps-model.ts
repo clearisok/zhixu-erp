@@ -225,6 +225,7 @@ export function shipmentMatches(
   const text = [
     s.mode,
     mode(s.mode),
+    s.mode === "Land quickly" ? "快陆" : "",
     s.day,
     shipmentTitle(s),
     s.unassignedIssue,

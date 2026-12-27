@@ -63,6 +63,7 @@ export function applyArrivals(
   linked: Linked,
   receipts: Receipt[],
   editor?: string,
+  projected?: Map<GpsTrack, GpsTrack>,
 ) {
   const options: ArrivalOptions = {};
   if (!s.direct) return options;
@@ -134,6 +135,7 @@ export function applyArrivals(
           }),
         })),
       );
+    projected?.set(track, copy);
     return copy;
   }
   for (const o of linked) o.tracks = o.tracks.map(project);

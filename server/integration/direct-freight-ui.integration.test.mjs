@@ -481,7 +481,7 @@ test(
         assert.deepEqual(await evaluate(numbers), ["NEW-CX"]);
 
         // Second snapshot, deliberately reverse document numbers across the page boundary.
-        for (let i = 27; i > 0; i--) {
+        for (let i = 29; i > 0; i--) {
           const row = [...materials.rows[0]];
           for (const name of ["id", "cymxid", "ckmxid", "rkmxid", "cgmxid"])
             row[materials.fields.indexOf(name)] = 1000 + i;
@@ -508,16 +508,18 @@ test(
         assert.equal(await evaluate(mergeButton + "===undefined"), true);
         await screen("priority");
         await search("INV-");
-        await has("1–25 / 27");
-        const expected = Array.from({ length: 27 }, (_, i) => "INV-" + (i + 1));
+        await has("1–25 / 29");
+        const expected = Array.from({ length: 29 }, (_, i) => "INV-" + (i + 1));
         assert.deepEqual(await evaluate(numbers), expected.slice(0, 25));
         await evaluate(
           "document.querySelector('.wg-pages button:last-child').click()",
         );
-        await has("26–27 / 27");
+        await has("26–29 / 29");
         assert.deepEqual(await evaluate(numbers), expected.slice(25));
         // Consume the application's real XLSX blob without a system download.
-        await evaluate(`(() => {
+        async function exported() {
+          await evaluate(`(() => {
+          delete window.sheetBytes;
           const click = HTMLAnchorElement.prototype.click;
           HTMLAnchorElement.prototype.click = async function() {
             HTMLAnchorElement.prototype.click=click;
@@ -526,13 +528,24 @@ test(
           };
           [...document.querySelectorAll('button')].find(b=>b.textContent.includes('导出筛选结果')).click();
         })()`);
-        await until("!!window.sheetBytes", "shipment workbook");
-        const book = new ExcelJS.Workbook();
-        await book.xlsx.load(Buffer.from(await evaluate("window.sheetBytes")));
-        assert.deepEqual(
-          book.worksheets[0].getColumn(1).values.slice(2),
-          expected,
-        );
+          await until("!!window.sheetBytes", "shipment workbook");
+          const book = new ExcelJS.Workbook();
+          await book.xlsx.load(Buffer.from(await evaluate("window.sheetBytes")));
+          return book.worksheets[0].getColumn(1).values.slice(2);
+        }
+        assert.deepEqual(await exported(),expected);
+        await evaluate("document.querySelector('.wg-arrival-toggle').click()");
+        await until(numbers+".length===1","today after search");
+        assert.deepEqual(await evaluate(numbers),["INV-2"]);
+        await evaluate("document.querySelector('.wg-arrival-tabs button:nth-child(3)').click()");
+        await has("1–25 / 27");
+        assert.deepEqual(await evaluate(numbers),expected.slice(2,27));
+        await evaluate("document.querySelector('.wg-pages button:last-child').click()");
+        await has("26–27 / 27");
+        assert.deepEqual(await exported(),expected.slice(2));
+        await evaluate("document.querySelector('.wg-arrival-toggle').click()");
+        await has("26–29 / 29");
+        assert.deepEqual(await evaluate(numbers),expected.slice(25));
         assert.deepEqual(errors, []);
       },
     );
