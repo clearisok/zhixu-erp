@@ -13,3 +13,5 @@
 接续 508ee6b9 的隔离还原。旧登记的对照依托站点固定发布指针及去标识索引，应用仍按三列最小授权读取。备份与还原后，分别核对旧指纹、稳妥沿用与必须待核的整票。真实范围与环境证据留在站点，不进仓库。
 
 整合主线 [#267](https://github.com/clearisok/zhixu-erp/pull/267)，保留[价格方案 v1.2](tasks/active/issue266-next.md)及其独立验收范围。本次 PR 不改报价功能。[报价版本原文](tasks/completed/2026-12-27-before-planning-271/main-AI_HANDOFF.md) · [合入前试排记录](tasks/completed/2026-12-27-before-planning-271/pr-AI_HANDOFF.md)
+
+本轮整合提交 dcbb3835b2e033c1735bf37e9eaa5732655b018b 基于 #267，原 PR #271 承接 5e39fea3。保护现场，无需覆盖或回退其他工作树。最终按合并结果重新构建并核对目标版本。
