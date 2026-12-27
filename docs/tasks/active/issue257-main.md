@@ -29,3 +29,5 @@ N1、N2 属于 New Idea。没有 Weaveops 行处于制作中或未完成。保�
 
 - [W14 评审](https://github.com/clearisok/zhixu-erp/pull/257#discussion_r5058921812) 已复现。新增单独确认、0 和空位断言，按方案和价格渠道独立读取。工作台及导出延续原口径。
 - 临时 PostgreSQL 与独立无头 Chrome。Next 构建、Server 构建、类型、lint 通过。专项 33 项和主线回归 66 项通过。横向对比使用主线价格台账，汇率调价测试只预览所选方案。实际生产数据、人工业务验收与发布不在本轮范围。
+- 双亲整合点 [679bd83f](https://github.com/clearisok/zhixu-erp/commit/679bd83fd9e675295aee6ce07b749ce398251173)。保留父提交中的证据与原始图像散列，前向绑定决策日志、生产执行、关账年度读取和月度界面四份文档。
+- 普通前端构建通过。npm test 1134 项、npm run test:release-baseline 192 项、报价列表与工作流、关账及生产执行接口回归 93 项通过。集合存在重叠，不累加。按上述 main 运行 npm run check:release-baseline，通过 17 个变更界面文件、13 个页面及 68 项能力的检查。仓库检查和生产验收分别记录。

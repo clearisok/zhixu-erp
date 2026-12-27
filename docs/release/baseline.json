@@ -7412,6 +7412,45 @@
       "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
       "supersedes": "next-ideas-workshop-read-254-20261226",
       "changeReason": "Preserve the original execution documentation and the N2 read-only monthly register from the review parent."
+    },
+    {
+      "id": "next-review-257-decisions-20261227",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "679bd83fd9e675295aee6ce07b749ce398251173",
+      "sha256": "007c9fd0f5928f9f725b05d71f26061dfe3be3ee91498850eb236f8a9426bc92",
+      "mergeOf": [
+        "codex-project-console-263-20261227",
+        "next-ideas-254-review-decisions-20261226"
+      ],
+      "changeReason": "Preserve main through D263 and the approved read-only monthly D254-B. D254-A already shipped in #261."
+    },
+    {
+      "id": "next-review-257-workshop-20261227",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "679bd83fd9e675295aee6ce07b749ce398251173",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "next-ideas-254-review-workshop-20261226",
+      "changeReason": "Keep the read-only monthly workshop boundaries on current main without altering execution writes."
+    },
+    {
+      "id": "next-review-257-annual-20261227",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "679bd83fd9e675295aee6ce07b749ce398251173",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "next-ideas-254-review-annual-read-20261226",
+      "changeReason": "Retain version-aware review of frozen and current terms with the main annual contract."
+    },
+    {
+      "id": "next-review-257-closing-20261227",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "679bd83fd9e675295aee6ce07b749ce398251173",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "next-ideas-254-review-closing-ui-20261226",
+      "changeReason": "Bind the read-only monthly price review to the integrated closing UI without changing financial actions."
     }
   ],
   "pages": [
