@@ -17,7 +17,8 @@ import {
   shipmentFields,
   receipt,
 } from "../../features/next-desk/gps-model.ts";
-import { gpsSample } from "./gps-fixture.mjs";
+import { batches, evidence } from "../cargo/shipment-scope.ts";
+import { gpsSample, withShipmentLedger } from "./gps-fixture.mjs";
 
 const data = (report, rows) => ({
   report,
@@ -72,22 +73,22 @@ function sample(dates = ["08", "08"], numbers = ["TEST-CX-A", "TEST-CX-B"]) {
     arrived: "2026-12-19",
     review: false,
   });
-  const make = (isolated) =>
+  const make = (isolated, verified) =>
     verifyGpsPhases(
       projectFreight(
         {
           contracts,
           isolated,
           at: "2026-12-23T16:00:00Z",
-          materials: data("6087051", materials),
+          ...(verified ? withShipmentLedger(data("6087051", materials)) : {materials: data("6087051", materials)}),
           invoices: data("6087119", invoices),
           declarations,
         },
         archive,
       ),
     );
-  const project = (isolated) => {
-    const s = make(isolated),
+  const project = (isolated, verified = false) => {
+    const s = make(isolated, verified),
       linked = matchContracts(
         s,
         contracts.map(([sourceId, contract]) => ({
@@ -352,8 +353,17 @@ test("isolating an unrelated bill leaves a complete invoice signable", () => {
   const { project, materials, archive } = sample(["10", "10"], ["TEST-CX-A", "OTHER"]);
   archive.orders[0].items[0].batches[0].arrived = null;
   materials.pop();
-  const { s, linked, groups: [group] } = project(["DEMO-222"]);
+  const missing = project(["DEMO-222"]);
+  assert.match(applyArrivals(missing.s, missing.linked, [], "buyer")[missing.groups[0].id].reason, /依据/);
+  const { s, linked, groups: [group] } = project(["DEMO-222"], true);
   assert.ok(applyArrivals(s, linked, [], "buyer")[group.id].signature);
+  const lines = batches(s, linked, k => k === group.id).get(group.id);
+  const saved = {group_key: group.id, fingerprint: evidence(lines).legacy(), arrived: "2026-12-21"};
+  const options = applyArrivals(s, linked, [saved], "buyer");
+  assert.match(options[group.id].reason, /历史/);
+  assert.equal(gpsOverview(s, linked).shipments[0].phase, "待复核");
+  assert.equal(gpsOverview(s, linked).shipments[0].confirmed, 0);
+  assert.equal(s.orders[0].items[0].batches[0].review, false);
 });
 
 test("direct list and export prioritize follow-up across pages, with stable numeric ties", () => {
@@ -384,4 +394,44 @@ test("direct list and export prioritize follow-up across pages, with stable nume
   assert.deepEqual(exported.slice(24, 27).map(r => r[0]), ["N21", "N22", "N23"]);
   assert.equal(exported[0][0], "first");
   assert.equal(exported.at(-1)[0], "old");
+});
+
+test("only an exact archived issuance can establish the missing v1 identity", async () => {
+  const { validateArchivedReceipts } = await import("../local-edition/historical-arrivals.ts");
+  const { projectMerges } = await import("../cargo/shipment-merges.ts");
+  const { project, materials, archive } = sample(["10","10"], ["TEST-CX-A","OTHER"]);
+  archive.orders[0].items[0].batches[0].arrived = null;
+  materials.pop();
+  const { s, linked, groups: [group] } = project(["DEMO-222"],true);
+  const owners=linked.map(l=>({id:l.id,contract:l.contract,sourceId:l.tracks[0].sourceId}));
+  const proof = evidence(batches(s, linked, k=>k===group.id).get(group.id));
+  const saved = {group_key:group.id, fingerprint:proof.legacy(), capture:new Date(s.capturedAt),arrived:"2026-12-21"};
+  assert.equal(validateArchivedReceipts(s,owners,[{...saved,capture:new Date(0)}]).size,0);
+  assert.equal(validateArchivedReceipts(s,[],[saved]).size,0);
+  s.arrivalProofs=validateArchivedReceipts(s,owners,[saved]);
+  const {receipts} = projectMerges(s,owners,[{...saved,capture:undefined}],[]);
+  assert.equal(projectMerges(s,owners,[{...saved,arrived:"2026-12-22"}],[]).receipts[0].fingerprint,proof.legacy());
+  assert.equal(receipts[0].fingerprint,proof.fingerprint);
+  assert.equal(saved.fingerprint,proof.legacy());
+  applyArrivals(s,linked,receipts);
+  assert.equal(linked[0].tracks[0].items[0].batches[0].arrived,saved.arrived);
+  const changed=project(["DEMO-222"],true);
+  changed.s.orders[0].items[0].name="changed";
+  assert.match(applyArrivals(changed.s,changed.linked,receipts,"buyer")[group.id].reason,/有变/);
+});
+
+test("historical projection works with the app role's three receipt columns", async () => {
+  const {historicalArrivals}=await import("../local-edition/historical-arrivals.ts");
+  const granted = /^SELECT group_key, fingerprint, arrived::text FROM cargo_batch_arrivals$/;
+  let reads=0,releases=0;
+  const pool={connect:async()=>({
+    query:async sql=>{
+      if(sql.includes("cargo_batch_arrivals")){ assert.match(sql,granted);reads++ }
+      return {rows:[]}
+    },
+    release:()=>{releases++}
+  })};
+  const feed={receiptPins:async()=>[[1,"stub",[]]],freight:{arrivalProof:async()=>{throw Error("missing")}}};
+  assert.equal((await historicalArrivals(pool,feed,{})).size,0);
+  assert.equal(reads,1);assert.equal(releases,1);
 });

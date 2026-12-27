@@ -1,0 +1,22 @@
+{
+  "baselineSha": "f875ff39bc937a6c0189f214e782f3b3212f16e9",
+  "level": "V2",
+  "paths": [
+    "features/production-scheduling/components/dynamic-planning.tsx",
+    "features/production-scheduling/components/server-production-scheduling-page.tsx"
+  ],
+  "pages": [
+    "navigation",
+    "material"
+  ],
+  "visibleDifference": "生产排单为拥有订单、排单和物料权限的 Next 用户增加动态齐套入口、试排对比和 Excel。签收依据不符时提示复核。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue270-next-planning.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue270-next-planning.md",
+    "server/integration/next-follow-up.integration.test.mjs",
+    "planning/dispatch-refresh.test.ts"
+  ]
+}

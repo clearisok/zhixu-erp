@@ -14,7 +14,14 @@ import type { GpsSnapshot, GpsTrack } from "./gps-source.js";
 import { matchContracts } from "./gps-view.js";
 import { materialsByTrack } from "./tracking-index.js";
 
-import { batches, evidence, today, type Linked, type Line, type Receipt } from "./shipment-scope.js";
+import {
+  batches,
+  evidence,
+  today,
+  type Linked,
+  type Line,
+  type Receipt,
+} from "./shipment-scope.js";
 import { projectMerges, readMerges, lockShipments } from "./shipment-merges.js";
 
 export type ArrivalOptions = Record<
@@ -29,11 +36,12 @@ export async function readArrivals(c: PoolClient) {
     )
   ).rows;
 }
-function blocked(s: GpsSnapshot, lines: Line[], day: string, existing = false) {
+export function blocked(s: GpsSnapshot, lines: Line[], day: string, existing = false) {
   if (s.incompleteBatches?.has(lines[0].batch.group)) return "合同范围待核";
   if (lines.some((l) => !l.owner || l.track.failed || !l.track.active))
     return "合同范围待核";
-  if (!existing && lines.some(l => l.batch.mergeConflict)) return "归并待复核";
+  if (!existing && lines.some((l) => l.batch.mergeConflict))
+    return "归并待复核";
   if (lines.some(({ batch: b }) => b.unresolved || !b.invoice)) return "待归批";
   if (lines.some(({ batch: b }) => b.arrived || b.undated)) return "已记到厂";
   if (
@@ -43,7 +51,7 @@ function blocked(s: GpsSnapshot, lines: Line[], day: string, existing = false) {
   )
     return "尚未全部出库";
   if (lines.some(({ batch: b }) => b.review)) return "批次待复核";
-  return "";
+  return lines.find((l) => l.receiptIssue)?.receiptIssue ?? "";
 }
 const signature = (s: GpsSnapshot, key: string, hash: string, userId: string) =>
   digest([s.capturedAt, key, hash, userId]);
@@ -57,35 +65,38 @@ export function applyArrivals(
   editor?: string,
 ) {
   const options: ArrivalOptions = {};
-  if (!s.direct || (!receipts.length && !editor)) return options;
+  if (!s.direct) return options;
   const saved = new Map(receipts.map((r) => [r.group_key, r]));
   const applied = new Map<string, string>();
   const day = today();
-  for (const [key, lines] of batches(
-    s,
-    linked,
-    (k) => !!editor || saved.has(k),
-  )) {
+  for (const [key, lines] of batches(s, linked, () => true)) {
     if (!lines.some((l) => l.owner)) continue;
     const first = lines[0].batch;
     if (first.arrived || first.undated || first.unresolved) continue;
     const receipt = saved.get(key);
     const reason = blocked(s, lines, day, !!receipt);
     if (reason) {
+      if (receipt || lines.some((l) => l.receiptIssue)) applied.set(key, "");
       if (editor) options[key] = { reason };
       continue;
     }
-    const { fingerprint } = evidence(lines);
     if (receipt) {
+      const { fingerprint, legacy } = evidence(lines);
       if (receipt.fingerprint === fingerprint)
         applied.set(key, receipt.arrived);
       else {
         applied.set(key, "");
-        if (editor) options[key] = { reason: "已登记，批次有变" };
+        if (editor)
+          options[key] = {
+            reason:
+              receipt.fingerprint === legacy()
+                ? "历史登记缺少物料依据，待复核"
+                : "已登记，批次有变",
+          };
       }
     } else if (editor)
       options[key] = {
-        signature: signature(s, key, fingerprint, editor),
+        signature: signature(s, key, evidence(lines).fingerprint, editor),
         today: day,
       };
   }
@@ -172,7 +183,12 @@ export async function routeArrival(
     const snapshot = edition.gps;
     if (!snapshot.direct)
       throw new HttpError(404, "arrival_disabled", "未启用艾诺科出运");
-    const { snapshot: s } = projectMerges(snapshot, owners, await readArrivals(c), await readMerges(c));
+    const { snapshot: s } = projectMerges(
+      snapshot,
+      owners,
+      await readArrivals(c),
+      await readMerges(c),
+    );
     const lines = batches(s, matchContracts(s, owners), (k) => k === group).get(
       group,
     );

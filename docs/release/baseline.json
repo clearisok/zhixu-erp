@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "08414bba6c56c48f2cafbea77df0ec7e03bc22fa",
+  "baselineSha": "f875ff39bc937a6c0189f214e782f3b3212f16e9",
   "verifiedAt": "2026-12-27",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7355,6 +7355,24 @@
       "sha256": "d798b2bea572b6223f2c87bf01c67207d8fafde07a8fb7f10bf22ea07cd494f4",
       "supersedes": "codex-module-start-263-20261227",
       "changeReason": "D266 scopes the approved price plan selector, explicit field copies and save-before-switch flow to Next quote detail. All previous decisions remain available."
+    },
+    {
+      "id": "next-planning-arrivals-20261227",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "804d1ba14a20aa089e6b217925767ec0bd073598",
+      "sha256": "e6d8fb429b5ab57b9789dd386222730cfbc78724fbb2bb76e9c9aa6e4c3c2bcf",
+      "supersedes": "codex-module-start-263-20261227",
+      "changeReason": "Preserve V1 planning and arrival decisions and specify authenticated Next preview integration, including archival safeguards."
+    },
+    {
+      "id": "next-planning-arrivals-pr271",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "dcbb3835b2e033c1735bf37e9eaa5732655b018b",
+      "sha256": "74a104827cae38fad5174c98bb1ef3adc0014c37dfa1c5ebe435be15a9668924",
+      "mergeOf": ["next-planning-arrivals-20261227", "next-price-plan-266-20261227"],
+      "changeReason": "Retain the main price plan decision and add the authenticated planning and whole-ticket arrival decisions for #270."
     }
   ],
   "pages": [

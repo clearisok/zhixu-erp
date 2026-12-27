@@ -49,7 +49,8 @@ export function complete(s: GpsSnapshot, key: string, lines: Line[]) {
     lines.length > 0 &&
     !s.incompleteBatches?.has(key) &&
     lines.every(
-      ({ owner, track, item, batch: b }) =>
+      ({ owner, track, item, batch: b, receiptIssue }) =>
+        !receiptIssue &&
         owner &&
         track.active &&
         !track.failed &&
@@ -64,8 +65,7 @@ export function complete(s: GpsSnapshot, key: string, lines: Line[]) {
   );
 }
 
-// Keep the receipt fingerprint format unchanged. A merge additionally binds
-// the displayed item facts, even if a source reuses the same allocation ID.
+// Merge replay keeps its own historical evidence and does not grant a receipt.
 export function mergeHash(lines: Line[], source = false) {
   return digest(
     lines
@@ -168,6 +168,13 @@ export function projectMerges(
   receipts: Receipt[],
   records: Awaited<ReturnType<typeof readMerges>>,
 ) {
+  if (snapshot.arrivalProofs?.size)
+    receipts = receipts.map((r) => {
+      const fingerprint = snapshot.arrivalProofs?.get(
+        digest([r.group_key, r.fingerprint, r.arrived]),
+      );
+      return fingerprint ? { ...r, fingerprint } : r;
+    });
   if (!snapshot.direct || !records.length) return { snapshot, receipts };
   const keys = new Set(records.map((m) => m.source_key));
   const byAllocation = new Map(

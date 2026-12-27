@@ -1,3 +1,4 @@
+import { historicalArrivals } from "./historical-arrivals.js";
 import { verifyFreightDirectory } from "./freight-isolation.js";
 import { replayChanges } from "./change-replay.js";
 import type { Pool } from "pg";
@@ -16,6 +17,7 @@ export async function directService(
   fingerprint: string,
   archive: GpsSnapshot,
 ) {
+  const arrivalProofs = await historicalArrivals(pool, feed, archive);
   let directory: string | undefined,
     freight: string | undefined,
     current: GpsSnapshot | undefined;
@@ -58,6 +60,7 @@ export async function directService(
       await verifyFreightDirectory(paired, f, pair.checked);
     }
     const snapshot = verifyGpsPhases(projectFreight(f, archive));
+    snapshot.arrivalProofs = arrivalProofs;
     current = snapshot;
     freight = next.key;
     console.log(

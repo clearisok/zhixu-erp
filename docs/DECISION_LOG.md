@@ -1,5 +1,37 @@
 # 决策日志
 
+### D270 · Next 动态齐套与签收依据
+
+2026-12-27 · Active · [交付范围](tasks/active/issue270-next-planning.md)。正式 Next 的试排复用本机 V1 引擎，凭正式会话读取当前生效合同与物料追踪口径。分色按订单色量试分，不代替确认单耗。没有真实在制扣除，试算与正式排单、签收、库存写入隔离。登录和授权仍由正式系统决定。本机免登录体验只在其原有隔离入口有效。
+
+旧签收缺少物料身份时，只允许从登记当时已经发布的原始指针按安装绑定、内容摘要、采集时间、全票旧指纹、明细有效性重建内存核对依据。再以当前整票新指纹验证。任意环节失败保留复核，不反写登记。见 [原始依据](../server/local-edition/historical-arrivals.ts)。
+
+### D-ARRIVAL-2 · 整票签收依据
+
+2026-12-27 · Active · 本地到厂专项。整票手工确认和归并承接签收都要求每行对应唯一生效的出运分配，出库出运数量、单位、来源一致。新登记关联当时物料身份与发运日期。后续依据不符或旧登记缺少身份依据时保留原登记，暂停计入到厂并复核，禁止用新快照猜填历史。来源明确的实际签收沿用原优先级。证据见 [批次范围](../server/cargo/shipment-scope.ts)、[签收](../server/cargo/batch-arrivals.ts)、[归并](../server/cargo/shipment-merges.ts) 和 [隔离测试](../server/integration/next-follow-up.integration.test.mjs)。
+
+
+### D-Local-Planning-3 · 分批备货与重算
+
+2026-12-27 · Active，仅适用本机排单 V1。有效的国内现货先发，补料按各自可发日进入模拟口径，保留原库存和已发、预约、未关联出库的扣减。合并批次与自定义总量仍受各批可发量和可发日限制。依据见 [库存](../planning/stock.ts)、[运输](../planning/shipping.ts) 与 [单单试算](../planning/order-decision.ts)。
+
+开始模拟发运后，再编辑排单、供料、在途或运输条件，先撤掉自动调拨，再按全部新条件重算。没有缺口时仍保留自动重算状态。人工到货、显式调整的模拟批次、载入和撤销的方案快照保持原值。模拟批次仅为备料建议，不能登记正式出运、签收或扣减真实库存。见 [重算](../planning/compare.ts) 和 [回归](../planning/dispatch-refresh.test.ts)。
+
+### D-Local-Planning-2 · 已有订单与物流副本的本机试排
+
+2026-12-24 · Active，仅增补 D-Local-Planning-1。用户在当前任务追加授权使用织序已有真实业务数据副本做独立 Demo。合成入口保持原状，正式权限、生产规则和版本发布均不变。
+
+- [来源校验](../planning/local-source.ts)只读已安装本机版本的固定归档和配对物流快照。校验失败即停，禁止在线更新、还原到数据库或退回示例。独立回环端口及私有方案库，[方案版本](../planning/api.ts)隔离来源、选单与试排粒度。原始数据、试算库和浏览器实单证据均不入 Git。
+- [试排投影](../planning/local-catalog.ts)按来源 ID 和合同匹配，保留物料池边界。使用合同需求和物流分配，排除多追踪歧义。订单按全量试排，工厂仅以到厂累计未领用为假设。分色可用订单件数比例试分。同正式确认需求、实际在制、实盘库存及发货指令分开。
+
+### D-Local-Planning-1 · 动态生产物料试算
+
+2026-12-24 · Active，仅适用于 [用户授权的本机 V1](tasks/active/planning/README.md)。不取代 D226、D226-V5、D224 或生产排单、库存及整票到厂规则。
+
+- [独立入口](../planning/preview.mjs)仅回环，使用 [模拟契约](../planning/model.ts)、合成输入和本机 SQLite 追加方案，独立导出，不启用正式服务、来源、授权、导航或写回。
+- [引擎](../planning/engine.ts)按授权池分配，区分计划、可执行、各工序与发运缺口。已发未到不能抵当前生产，生成新增物流建议须排除已发和预约，分批接收仅接受独立实验数据。调整工序与排序只适用于当前试算。实际业务口径待另行确认。
+
+
 ### D266 · Next 价格方案的单次复制与切换
 
 2026-12-27 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/266#issuecomment-8116162005) · [评审对比与回读](tasks/active/issue266-next.md)。仅在 Next Server 报价明细用成本前的方案条和按需对比。保存整单时默认不向其他方案传播字段，需逐项勾选。本次选择不改变长期独立标记。遇到不唯一关联、跨单位或目标手改不复制，保留原权限与服务端发布保护。带草稿的方案切换仅在保存成功后执行。其他运行模式沿用既有规则。[编辑器](../features/quote-center/components/quote-editor.tsx) · [候选与应用](../features/quote-center/model/next-price-plan-sync.ts) · [回归](../tests/next-price-plan-sync.test.mjs)
