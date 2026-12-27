@@ -105,7 +105,9 @@ import { assertBrowserQuoteWrite, isBrowserQuoteFrozen } from "../authority/quot
 import { deleteBrowserQuoteAttachment } from "../model/quote-attachment-controller";
 import { indexedDbAttachmentRepository } from "../repository/indexeddb-attachment-repository";
 import { CostTable, FabricCostTable, TrimCostTable } from "./cost-table";
-import { PriceVersionSelector } from "./price-version-selector";
+import { NextPricePlanSaveModal } from "./next-price-plan-save-modal";
+import { createNextCostSyncCandidates, applyNextCostSyncDecisions } from "../model/next-price-plan-sync";
+import { PriceVersionSelector, pricePlanLabel } from "./price-version-selector";
 import { QuoteBaseInfo } from "./quote-base-info";
 import { QuoteCockpit } from "./quote-metrics";
 import { QuotePricingSettings } from "./quote-pricing-settings";
@@ -138,7 +140,7 @@ import {
 type VersionModalState = { mode: "copy" | "edit"; sourceId: string } | null;
 type MasterSwitchIntent = { kind: "brand" | "salesperson"; value: string; label: string } | null;
 type PersistIntent = "save" | "navigate" | "export";
-type PriceSyncRequest = { candidates: CostSyncCandidate[]; intent: PersistIntent } | null;
+type PriceSyncRequest = { candidates: CostSyncCandidate[]; intent: PersistIntent; switchTo?: string; baseline?: QuoteRevision } | null;
 type ServerTermsState = "idle" | "legacy_pre_activation" | "loading" | "ready" | "login_required" | "forbidden" | "error";
 type ConfirmationTarget = { quoteId: string; revisionId: string; priceVersionId: string; expectedQuoteVersion: number; termsVersion: number; linked: boolean; laborCurrency: "CNY" | "USD"; previousCurrency: "CNY" | "USD" | null; quoteType: "processing" | "distribution"; label: string };
 
@@ -164,6 +166,7 @@ function estimateId() {
 
 export function QuoteEditor({ initialQuote, isNew = false, persistence }: { initialQuote: Quote; isNew?: boolean; persistence?: QuoteEditorPersistence }) {
   const serverMode = Boolean(persistence);
+  const nextPlans = serverMode && nextDeskEnabled();
   const [serverBusy, setServerBusy] = useState(false);
   const [serverError, setServerError] = useState("");
 
@@ -249,7 +252,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const [serverTermsState, setServerTermsState] = useState<ServerTermsState>("idle");
   const [revisionManagerOpen, setRevisionManagerOpen] = useState(false);
   const [operationLogOpen, setOperationLogOpen] = useState(false);
-  const [priceSyncRequest, setPriceSyncRequest] = useState<PriceSyncRequest>(null);
+  const [priceSyncRequest, setSyncDialog] = useState<PriceSyncRequest>(null);
   const confirmedNavigation = useServerNavigationProtection({ dirty: isDirty, blocked: serverMode && (serverBusy || Boolean(serverError) || Boolean(priceSyncRequest)), message: "请先完成当前报价保存或核对原请求，再离开。" });
   const [priceDifferencesOpen, setPriceDifferencesOpen] = useState(false);
   const [exportDifferenceWarningOpen, setExportDifferenceWarningOpen] = useState(false);
@@ -685,18 +688,38 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     notify("报价草稿已保存");
   };
 
-  const serverVersionAction = async (command?: QuoteVersionAction, view?: () => void) => {
+  const setPriceSyncRequest = (request: PriceSyncRequest) => {
+    if (!request || !nextPlans) return setSyncDialog(request);
+    // Capture the same persisted snapshot as the choices, before opening the modal.
+    const baseline = savedQuoteRef.current?.revisions.find(item => item.revisionId === revision.revisionId);
+    setSyncDialog({ ...request, baseline });
+  };
+
+  const syncCandidates = () => {
+    if (isHistorical) return [];
+    const savedRevision = savedQuoteRef.current?.revisions.find(item => item.revisionId === revision.revisionId);
+    return nextPlans
+      ? createNextCostSyncCandidates(savedRevision, revision, activeVersion.id)
+      : createCostSyncCandidates(savedRevision, revision, activeVersion.id);
+  };
+
+  const serverVersionAction = async (command?: QuoteVersionAction, view?: () => void, switchTo?: string) => {
     if (!persistence || versionActionPending.current || serverBusy || serverError || unsafeNumbers.size) return false;
     versionActionPending.current = true;
     let savedFirst = false;
     try {
       if (isDirty) {
-        if (!window.confirm("有未保存修改。保存成功后继续版本操作？取消会保留草稿。")) return false;
-        const savedRevision = savedQuoteRef.current?.revisions.find(item => item.revisionId === revision.revisionId);
-        const candidates = isHistorical ? [] : createCostSyncCandidates(savedRevision, revision, activeVersion.id);
+        const target = nextPlans && revision.priceVersions.find(plan => plan.id === switchTo);
+        const candidates = syncCandidates();
+        if (target && candidates.length) {
+          setPriceSyncRequest({ candidates, intent: "save", switchTo: target.id });
+          return false;
+        }
+        const prompt = target ? `保存草稿并切换到${pricePlanLabel(revision.priceVersions, target)}？` : "有未保存修改。保存成功后继续版本操作？取消会保留草稿。";
+        if (!window.confirm(prompt)) return false;
         if (candidates.length) {
           setPriceSyncRequest({ candidates, intent: "save" });
-          notify("先完成显式成本同步选择并保存，再继续版本操作；尚未执行版本命令。");
+          notify(nextPlans ? "保存后请重新打开方案操作。" : "先完成显式成本同步选择并保存，再继续版本操作；尚未执行版本命令。");
           return false;
         }
         await persistQuote(quote); savedFirst = true;
@@ -725,8 +748,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     try {
       if (isDirty) {
         if (!window.confirm("有未保存修改。保存成功后继续估算操作？取消会保留草稿。")) return false;
-        const baseline = savedQuoteRef.current?.revisions.find(r => r.revisionId === revision.revisionId);
-        const candidates = isHistorical ? [] : createCostSyncCandidates(baseline, revision, activeVersion.id);
+        const candidates = syncCandidates();
         if (candidates.length) {
           setPriceSyncRequest({ candidates, intent: "save" });
           notify("先完成显式成本同步选择并保存，再继续估算操作；尚未执行估算命令。");
@@ -837,8 +859,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
         return false;
       }
     }
-    const savedRevision = savedQuoteRef.current?.revisions.find((item) => item.revisionId === revision.revisionId);
-    const candidates = isHistorical ? [] : createCostSyncCandidates(savedRevision, revision, activeVersion.id);
+    const candidates = syncCandidates();
     if (candidates.length) {
       if (intent === "export") setExportOpen(false);
       setPriceSyncRequest({ candidates, intent });
@@ -860,7 +881,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     if (!priceSyncRequest || costSyncPending.current || (persistence && (serverBusy || serverError || unsafeNumbers.size))) return;
     costSyncPending.current = true;
     try {
-    const applied = applyCostSyncDecisions(revision, priceSyncRequest.candidates, decisions);
+    const applyDecisions = nextPlans ? applyNextCostSyncDecisions : applyCostSyncDecisions;
+    const applied = applyDecisions(revision, priceSyncRequest.candidates, decisions);
     const finalQuote: Quote = {
       ...quote,
       revisions: quote.revisions.map((item) => item.revisionId === applied.revision.revisionId ? applied.revision : item),
@@ -884,6 +906,10 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     setQuote(finalQuote);
     setIsDirty(true);
     await persistQuote(finalQuote, [syncLog]);
+    const targetId = priceSyncRequest.switchTo;
+    if (targetId && savedQuoteRef.current?.revisions.some(item =>
+      item.revisionId === revision.revisionId && item.priceVersions.some(plan => plan.id === targetId)
+    )) setActivePriceId(targetId);
     setPriceSyncRequest(null);
     await finishPersistIntent(intent, finalQuote);
     } catch (error) {
@@ -1333,7 +1359,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   };
   const quickNavigationItems: QuoteQuickNavigationItem[] = [
     { id: "quote-section-base-info", label: "基本信息" },
-    ...(revision.priceVersions.length >= 2 ? [{ id: "quote-section-price-versions", label: "价格版本" }] : []),
+    ...(!nextPlans && revision.priceVersions.length >= 2 ? [{ id: "quote-section-price-versions", label: "价格版本" }] : []),
     ...(revision.baseInfo.quoteType !== "processing" ? [{ id: "quote-section-fabrics", label: "面料" }, { id: "quote-section-trims", label: "辅料" }] : []),
     { id: "quote-section-labor", label: "加工费" },
     ...(revision.baseInfo.quoteType!=='processing'?[{ id: "quote-section-other-costs", label: "其他费用" }]:[]),
@@ -1404,7 +1430,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       <ValidationSummary issues={liveRevisionValidationIssues} title={isNew ? "完成新建报价前请完成以下内容" : isHistorical ? "当前报价版本尚有以下资料未完成" : "更新报价版本前请完成以下内容"} onSelect={isHistorical ? undefined : (issue) => { if (issue.priceVersionId) setActivePriceId(issue.priceVersionId); focusQuoteValidationIssue(issue); }} />
       <ValidationSummary issues={confirmationValidationIssues} title="客户确认前请完成以下内容" onSelect={(issue) => { if (issue.priceVersionId) setActivePriceId(issue.priceVersionId); focusQuoteValidationIssue(issue); }} />
     </div>
-    {nextDeskEnabled()&&<QuoteRail extra={allowEstimate?<Button variant="secondary" aria-expanded={inlineCost} onClick={()=>{setInlineCost(value=>!value);if(!inlineCost)requestAnimationFrame(()=>document.querySelector(".qc-inline-estimate")?.scrollIntoView({block:"start"}));}}>{inlineCost?"收起成本版本":"成本版本"}</Button>:null} sections={quickNavigationItems.filter(x=>can("quote.cost.view")||!["quote-section-fabrics","quote-section-trims","quote-section-labor","quote-section-other-costs"].includes(x.id))} versions={revision.priceVersions} active={activeVersion.id} select={id=>void serverVersionAction(undefined,()=>setActivePriceId(id))}/>}
+    {nextDeskEnabled()&&<QuoteRail extra={allowEstimate?<Button variant="secondary" aria-expanded={inlineCost} onClick={()=>{setInlineCost(value=>!value);if(!inlineCost)requestAnimationFrame(()=>document.querySelector(".qc-inline-estimate")?.scrollIntoView({block:"start"}));}}>{inlineCost?"收起成本版本":"成本版本"}</Button>:null} sections={quickNavigationItems.filter(x=>can("quote.cost.view")||!["quote-section-fabrics","quote-section-trims","quote-section-labor","quote-section-other-costs"].includes(x.id))} hasPlanBar={nextPlans && revision.priceVersions.length >= 2}/>}
     <div id="quote-section-base-info" className="qc-editor-surface qc-page-section-anchor" data-validation-anchor="base-info">{serverMode && masterStatus === "error" && <ErrorState title="品牌与报价设置读取失败" description={masterError} onRetry={() => setMasterRetry(current => current + 1)} />}<QuoteBaseInfo revision={revision} onStylePaste={items => stylePasteRef.current?.paste(items) ?? false} readOnly={quoteReadOnly} pendingEdit={pendingEdit} readOnlyLabel={pendingEdit ? saveLabel : quoteFrozen ? "迁移冻结" : isHistorical ? "历史只读" : "权限只读"} brandOptions={brandOptions} salespersonOptions={salespersonOptions} onBrandChange={requestBrandChange} onSalespersonChange={requestSalespersonChange} onCreateBrand={(query) => setQuickMasterRequest({ kind: "brand", query })} onCreateSalesperson={(query) => setQuickMasterRequest({ kind: "salesperson", query, brandId: revision.baseInfo.brandId })} canCreateBrand={canQ3("settings.brand.edit")} canCreateSalesperson={canQ3("settings.salesperson.edit")} onChange={updateRevision} styleImage={styleImageAsset ? { url: styleImageAsset.url, name: styleImageAsset.attachment.name } : null} onStyleImagePreview={() => revision.styleImageAttachmentId && setAttachmentPreviewId(revision.styleImageAttachmentId)} /></div>
     {allowEstimate && (!nextDeskEnabled()||inlineCost) && <section className="qc-inline-estimate">
       {!nextDeskEnabled()&&<Button variant="secondary" onClick={()=>setInlineCost(value=>!value)}>{inlineCost?"收起成本版本":"成本版本"}</Button>}
@@ -1413,7 +1439,11 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
         else {setQuote(current=>ignoreEstimateCostForCurrentRevision(readableEstimateQuote(current)));setIsDirty(true);}
       }}/>}
     </section>}
-    {revision.priceVersions.length >= 2 && <PriceVersionSelector canViewSale={canViewCommercialSale} sectionId="quote-section-price-versions" revision={revision} activeId={activeVersion.id} readOnly={isHistorical} canEdit={canEditQuote && !writeLocked} snapshotLabels={serverMode || quoteTermsServerLinkageActivated} activeConfirmation={!isHistorical && (activeConfirmationAuthority === "linked_server" || activeConfirmationAuthority === "unknown_blocked") ? { label: activeConfirmationLabel, detail: activeServerTerms?.current ? commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing") : undefined } : undefined} onSelect={(id) => serverMode ? void serverVersionAction(undefined, () => setActivePriceId(id)) : setActivePriceId(id)} onEdit={(version) => openVersionModal("edit", version)} />}
+    {revision.priceVersions.length >= 2 && <PriceVersionSelector nextPlans={nextPlans} canViewCost={can("quote.cost.view")} canViewSale={canViewCommercialSale} sectionId="quote-section-price-versions" revision={revision} activeId={activeVersion.id} readOnly={isHistorical} canEdit={canEditQuote && !writeLocked} snapshotLabels={serverMode || quoteTermsServerLinkageActivated} activeConfirmation={!isHistorical && (activeConfirmationAuthority === "linked_server" || activeConfirmationAuthority === "unknown_blocked") ? { label: activeConfirmationLabel, detail: activeServerTerms?.current ? commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing") : undefined } : undefined} onSelect={(id) => {
+      if (nextPlans && (id === activeVersion.id || priceSyncRequest)) return;
+      if (serverMode) void serverVersionAction(undefined, () => setActivePriceId(id), id);
+      else setActivePriceId(id);
+    }} onEdit={(version) => openVersionModal("edit", version)} />}
     {nextDeskEnabled()&&can("quote.cost.view")&&revision.baseInfo.quoteType!=="processing"&&metrics?<Mix name={activePriceDisplayName} metrics={metrics}/>:    <section id="quote-section-costs" className="qc-cost-heading qc-page-section-anchor"><div><span className="qc-section-index">02</span><div><h2>{activePriceDisplayName} · {revision.baseInfo.quoteType==='processing'?'工价明细':'成本明细'}</h2></div></div></section>}
     {can("quote.cost.view") ? <fieldset disabled={costReadOnly} className="qc-editor-surface"
       data-cost-picker={nextDeskEnabled() && !isHistorical && canEditCosts ? "interactive" : undefined}><div className="qc-cost-stack">
@@ -1447,7 +1477,16 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     <QuickMasterDataCreate request={quickMasterRequest} state={masterData} authority={q3Authority} canMaster={canQ3} persistMaster={persistMaster} onStateChange={setMasterData} onClose={() => setQuickMasterRequest(null)} onBrandCreated={(brand, nextState) => { setMasterData(nextState); requestBrandChange(brand.id, { label: brand.name }, nextState); }} onSalespersonCreated={(salesperson, nextState) => { setMasterData(nextState); requestSalespersonChange(salesperson.id, { label: salesperson.name }, nextState); }} notify={notify} />
 
     {(!serverMode || masterStatus === "ready") && <QuotePricingSettings laborOnly={revision.baseInfo.quoteType==='processing'} open={pricingOpen} priceVersion={activeVersion} settings={masterSettings ?? undefined} readOnly={quoteFrozen || isHistorical || !can("quote.settings.edit")} onPriceVersionChange={(priceVersion) => { defaultsStateRef.current.rateTouched = true; defaultsStateRef.current.rateAuto = false; updateActiveVersion(() => priceVersion); }} onClose={() => setPricingOpen(false)} />}
-    {priceSyncRequest && <PriceVersionCostSyncModal open candidates={priceSyncRequest.candidates} onClose={() => setPriceSyncRequest(null)} onConfirm={commitPriceVersionSync} onCurrentOnly={saveCurrentPriceVersionOnly} />}
+    {priceSyncRequest && nextPlans && <NextPricePlanSaveModal
+      revision={revision}
+      baseline={priceSyncRequest.baseline}
+      saving={serverBusy}
+      switchTo={priceSyncRequest.switchTo}
+      candidates={priceSyncRequest.candidates}
+      onClose={() => { if (!costSyncPending.current) setPriceSyncRequest(null); }}
+      onConfirm={commitPriceVersionSync}
+    />}
+    {priceSyncRequest && !nextPlans && <PriceVersionCostSyncModal open candidates={priceSyncRequest.candidates} onClose={() => setPriceSyncRequest(null)} onConfirm={commitPriceVersionSync} onCurrentOnly={saveCurrentPriceVersionOnly} />}
     <PriceVersionDifferencesModal open={priceDifferencesOpen} differences={unconfirmedCostDifferences} onClose={() => setPriceDifferencesOpen(false)} />
     <Modal open={exportDifferenceWarningOpen} title="发现未确认的价格版本差异" description="建议确认后再导出；该提醒不会阻止你继续导出。" onClose={() => setExportDifferenceWarningOpen(false)} className="qc-export-difference-modal" footer={<><Button variant="secondary" onClick={() => { setExportDifferenceWarningOpen(false); setPriceDifferencesOpen(true); }}>查看差异</Button><Button onClick={() => { setExportDifferenceWarningOpen(false); setExportOpen(true); }}>仍然导出</Button></>}><div className="qc-export-difference-warning"><strong>{unconfirmedCostDifferences.length} 项未确认差异</strong><p>已明确标记为独立调整的版本差异不会出现在这里。</p></div></Modal>
     {pricePicker.modal}

@@ -1,0 +1,168 @@
+.qc-version-section.plan-pick {
+  padding: 0;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  min-width: 0;
+}
+.plan-bar,
+.plan-tools,
+.plan-switch,
+.plan-switch button {
+  display: flex;
+  align-items: center;
+}
+.plan-bar {
+  padding: 12px 18px;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.plan-bar > strong {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.plan-tools {
+  margin-left: auto;
+  gap: 6px;
+  max-width: 100%;
+}
+.plan-tools .qc-button {
+  min-height: 34px;
+}
+.plan-tools .qc-button-secondary {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.plan-switch {
+  gap: 4px;
+  padding: 4px;
+  background: var(--cream);
+  border-radius: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.plan-switch button {
+  font-size: 14px;
+  gap: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  padding: 9px 14px;
+  border-radius: 7px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.plan-switch button span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.plan-switch button:hover {
+  background: white;
+  color: var(--forest);
+}
+.plan-switch button:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+.plan-switch button[aria-pressed="true"] {
+  background: var(--forest);
+  color: white;
+}
+.plan-switch button[aria-pressed="true"] span {
+  color: white;
+}
+.plan-switch select.qc-control,
+.plan-switch.compact button {
+  display: none;
+}
+.plan-switch.compact select.qc-control {
+  display: block;
+}
+.plan-table {
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+.plan-table table {
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  white-space: nowrap;
+  border-collapse: collapse;
+}
+[data-next-desk="yes"] .qc-version-section.plan-pick .plan-table th {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+  background: var(--qc-soft);
+  padding: 9px 18px;
+}
+[data-next-desk="yes"] .qc-version-section.plan-pick .plan-table td {
+  font-size: 13px;
+  line-height: 1.5;
+  height: 46px;
+  padding: 7px 18px;
+}
+.plan-table small {
+  display: block;
+  max-width: 28ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-next-desk="yes"] .qc-version-section.plan-pick .plan-table tr[aria-current] td {
+  background: var(--mint);
+  color: var(--forest-dark);
+  font-weight: 600;
+}
+.plan-table td:last-child,
+.plan-table th:last-child {
+  text-align: right;
+}
+@media (max-width: 1050px) {
+  .plan-switch:has(button:nth-child(3)) button {
+    display: none;
+  }
+  .plan-switch:has(button:nth-child(3)) select.qc-control {
+    display: block;
+  }
+}
+@media (max-width: 780px) {
+  .plan-bar {
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .plan-switch button {
+    display: none;
+  }
+  .plan-switch select.qc-control {
+    display: block;
+    height: 36px;
+  }
+  .plan-switch {
+    max-width: calc(100% - 72px);
+    padding: 0;
+  }
+  .plan-tools {
+    gap: 4px;
+  }
+}
+@media (min-width: 1051px) and (min-height: 640px) {
+  [data-next-desk="yes"] .qc-server-quote-detail .plan-pick {
+    position: sticky;
+    top: 139px;
+    z-index: 6;
+  }
+  [data-next-desk="yes"] .qc-server-quote-detail .plan-pick .plan-table {
+    max-height: 32vh;
+  }
+  [data-next-desk="yes"] .qc-server-quote-detail:has(.plan-pick) .qc-page-section-anchor:not(#quote-section-base-info) {
+    scroll-margin-top: 226px;
+  }
+  [data-next-desk="yes"] .qc-server-quote-detail:has(.plan-table) .qc-page-section-anchor:not(#quote-section-base-info) {
+    scroll-margin-top: min(458px, calc(226px + 32vh));
+  }
+}
