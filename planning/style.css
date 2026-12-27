@@ -796,3 +796,13 @@ progress::-webkit-progress-value {
   }
 }
 }
+
+@container (max-width: 238px) {
+  .ops-page-views .planning-nav {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .ops-page-views .planning-nav button {
+    padding-inline: 6px;
+  }
+}

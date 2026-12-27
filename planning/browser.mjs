@@ -30,6 +30,7 @@ try {
       process.env.CHROME_PATH ||
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     headless: true,
+    args: process.platform === "darwin" ? ["--use-mock-keychain"] : [],
   });
   const p = await browser.newPage({
     viewport: { width: 1440, height: 950 },

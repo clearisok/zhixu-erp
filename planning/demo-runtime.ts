@@ -78,6 +78,7 @@ const session = {
   logout: async () => navigate("/production-scheduling"),
 };
 export const useServerSession = () => session;
+export const useLedgerAccess = () => "";
 export const usePermissions = () => ({ can });
 export const loadSidebarPreference = () => ({ collapsed: false });
 export const saveSidebarPreference = () => undefined;
@@ -124,6 +125,25 @@ export async function load() {
 export async function json(path: string, init: RequestInit = {}) {
   if (init.method && init.method !== "GET") return unavailable();
   const [key, query = ""] = path.split("?");
+  if (key === "cargo/field-groups" || key === "cargo/order-groups") {
+    const { book } = snapshot();
+    return {
+      ownerId: session.user.id,
+      scopeHash: "demo",
+      version: 0,
+      groups: [],
+      orders: book.orders.map((o) => ({
+        id: o.id,
+        contract: o.salesContractNo ?? "",
+        style: o.styleNo,
+        factoryStyle: o.orderNo,
+        brand: o.brandName,
+        status: o.lifecycleState,
+        quantity: o.quantity,
+        contractDeliveryDate: o.contractDeliveryDate,
+      })),
+    };
+  }
   const source =
     key === "cargo/gps/materials"
       ? "materials"

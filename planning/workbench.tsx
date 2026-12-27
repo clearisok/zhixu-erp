@@ -386,7 +386,11 @@ export function Workbench({
   return (
     <Shell p={p} r={r} update={update} baseline={base} portfolio={portfolio}>
       <NextHeader slot="views">
-        <div className="wn-tabs" role="group" aria-label="排单与物料">
+        <div
+          className="wn-tabs planning-nav"
+          role="group"
+          aria-label="排单与物料"
+        >
           <button
             onClick={() =>
               navigate(

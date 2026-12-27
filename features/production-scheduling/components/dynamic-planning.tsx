@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, PageContainer } from "@/components/foundation";
 import { NextHeader } from "@/components/foundation/app-shell";
 import { useServerSession } from "@/features/server-auth";
+import { useLedgerAccess } from "@/features/next-desk/use-ledger-access";
 import { json } from "@/features/next-desk/data";
 import { Workbench } from "@/planning/workbench";
 import type { Portfolio } from "@/planning/local-catalog";
@@ -12,6 +13,7 @@ import type { Portfolio } from "@/planning/local-catalog";
 // the old advice instead of silently mixing a new lot into the edited plan.
 export default function DynamicPlanning({ selection }: { selection: string }) {
   const session = useServerSession();
+  const accessError = useLedgerAccess(true);
   const [current, set] = useState<Portfolio>();
   const [error, fail] = useState("");
   const [retry, refresh] = useState(0);
@@ -57,6 +59,13 @@ export default function DynamicPlanning({ selection }: { selection: string }) {
       window.removeEventListener("focus", check);
     };
   }, [session, selection, retry]);
+  if (accessError)
+    return (
+      <PageContainer>
+        <p role="alert">{accessError}</p>
+        <Button onClick={() => location.reload()}>重新核对登录状态</Button>
+      </PageContainer>
+    );
   if (error || !current)
     return (
       <PageContainer>

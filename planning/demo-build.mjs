@@ -24,6 +24,7 @@ const adapters = new Set(
     "features/production-scheduling/server/production-plan-client",
     "features/production-scheduling/server/production-plan-outbox",
     "features/next-desk/data",
+    "features/next-desk/use-ledger-access",
     "features/next-desk/commercial",
     "features/next-desk/material-reconciliation",
     "features/operations-settings/components/server-production-reference-picker",

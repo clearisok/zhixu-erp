@@ -1093,14 +1093,16 @@ test("Next dynamic planning checks all three permissions and conserves a split m
 test("Next dynamic planning opens through the authenticated production page", {timeout:90000},async t=>{
   const f=await trialFixture(t,true);
   await withDeskBrowser(t,f,async({login,visit,has,screen,evaluate,until,errors,command})=>{
+    await command("Emulation.setDeviceMetricsOverride",{width:1440,height:950,deviceScaleFactor:1,mobile:false});
     await login("planner");
     await visit("/production-scheduling");
     const click=async text=>{
-      const btn=`[...document.querySelectorAll("button")].find(x=>x.innerText.trim()===${JSON.stringify(text)})`;
-      await until(btn,text);await evaluate(btn+".click()");
+      const btn=`[...document.querySelectorAll("button")].find(x=>(x.querySelector("span")?.innerText||x.innerText).trim()===${JSON.stringify(text)}||x.innerText.trim()===${JSON.stringify(text)})`;
+      await until("!!"+btn,text);await evaluate(btn+".click()");
     };
     await click("动态齐套");
     await has("调整排单");
+    await screen("next-planning-overview");
     await click("物料齐套");
     await has("斜纹布");
     await screen("next-planning-materials");
@@ -1108,11 +1110,19 @@ test("Next dynamic planning opens through the authenticated production page", {t
     await screen("next-planning-shipping");
     await click("方案对比");
     await has("加入本页对比");
+    await evaluate("window.fileSize=0;window.URL.createObjectURL=file=>{window.fileSize=file.size;return 'blob:trial'};HTMLAnchorElement.prototype.click=function(){};true");
+    await click("导出 Excel");
+    await until("window.fileSize>5000","browser Excel workbook");
     await click("选单试排 · 1");
     await has("选择试排合同");
     await screen("next-planning-orders");
     await command("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await screen("next-planning-mobile");
+    await evaluate("document.querySelector('.local-picker input[type=checkbox]').click()");
+    await click("试排 1 份合同");
+    await has("按色量试分用料");
+    await click("分色排单");
+    await screen("next-planning-split");
     assert.deepEqual(errors,[]);
   });
 });
