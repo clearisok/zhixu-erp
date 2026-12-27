@@ -1,0 +1,126 @@
+/* Next 报价明细，按字段选择一同修改的方案。 */
+.plan-delta,
+.plan-change-top,
+.plan-option {
+  display: flex;
+  align-items: center;
+}
+.qc-modal.plan-save {
+  width: min(550px, calc(100vw - 28px));
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+}
+.qc-modal.plan-save .qc-modal-body {
+  padding: 0 22px;
+  overflow: auto;
+  min-height: 0;
+}
+.qc-modal.plan-save > header {
+  align-items: center;
+  padding: 16px 22px;
+}
+.qc-modal.plan-save > header h2 {
+  margin: 0;
+  font:
+    600 19px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    sans-serif;
+}
+.plan-change {
+  display: grid;
+  gap: 8px;
+  padding: 20px 0;
+  overflow-wrap: anywhere;
+}
+.plan-change + .plan-change {
+  border-top: 1px solid var(--line);
+}
+.plan-change-top {
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.plan-change-top > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+.plan-change-top strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+.plan-change small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.plan-delta {
+  gap: 9px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 14px;
+}
+.plan-delta b {
+  font-size: 17px;
+  color: var(--forest);
+}
+.plan-option {
+  padding: 14px;
+  gap: 10px;
+  color: var(--ink);
+  background: var(--qc-soft);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.plan-option input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--forest);
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+}
+.plan-option span {
+  font-weight: 550;
+}
+.plan-option small {
+  margin-left: auto;
+}
+.plan-option small[data-warn="true"] {
+  color: #905819;
+}
+.plan-option[data-on="true"] {
+  border-color: var(--forest);
+  background: var(--mint);
+}
+.plan-option:hover {
+  border-color: var(--forest);
+}
+.plan-save [role="status"] {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.plan-save .qc-button {
+  min-width: 78px;
+}
+
+.qc-modal.plan-save .plan-option input:focus-visible {
+  outline-color: var(--forest);
+}
+.plan-save .plan-change-top small,
+.plan-save .plan-option small {
+  font-size: 12px;
+}
+@media (max-width: 780px) {
+  .plan-option small {
+    margin-left: 27px;
+  }
+  .plan-save .qc-modal-footer-split > div {
+    grid-template-columns: auto minmax(max-content, 1fr);
+  }
+}

@@ -14,9 +14,10 @@ export type TransitCalendar = {
 };
 type Sample = { id: string; departed: string; arrived: string; days: number };
 
-function reliable({ owner, track, item, batch: b }: Line, day: string) {
+function reliable({ owner, track, item, batch: b, receiptIssue }: Line, day: string) {
   return (
     owner &&
+    !receiptIssue &&
     track.active &&
     !track.failed &&
     !item.stale &&

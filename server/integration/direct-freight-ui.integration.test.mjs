@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { syntheticEdition } from "./gps-fixture.mjs";
+import { syntheticEdition, withShipmentLedger } from "./gps-fixture.mjs";
 import { day, startFulfillment } from "./next-fulfillment-fixture.mjs";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { projectFreight } from "../cargo/direct-freight.ts";
@@ -120,7 +120,7 @@ test(
       {
         at: new Date().toISOString(),
         contracts,
-        materials,
+        ...withShipmentLedger(materials),
         invoices,
         declarations,
       },
@@ -497,7 +497,7 @@ test(
           {
             at: new Date().toISOString(),
             contracts,
-            materials,
+            ...withShipmentLedger(materials),
             invoices,
             declarations,
           },

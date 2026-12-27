@@ -161,9 +161,19 @@ export function materialFeed(
     const path = join(root, "next-" + name + ".json");
     async function manifest(
       key?: string,
+      pin?: number,
     ): Promise<{ meta: Meta; hash: string }> {
       const x = JSON.parse(
-        (await read(key ? history(key) : path, true)).toString(),
+        (
+          await read(
+            pin !== undefined
+              ? join(root, "next-arrival-proof-" + pin + ".json")
+              : key
+                ? history(key)
+                : path,
+            true,
+          )
+        ).toString(),
       );
       if (
         !x.meta ||
@@ -175,8 +185,8 @@ export function materialFeed(
         throw Error("direct_manifest");
       return x;
     }
-    async function load(previous?: string, key?: string) {
-      const x = await manifest(key);
+    async function load(previous?: string, key?: string, pin?: number) {
+      const x = await manifest(key, pin);
       if (previous === x.hash) return;
       const bytes = await read(join(root, x.meta.file), true).catch((e) => {
         if (e.code === "ENOENT") throw Error("direct_history_missing");
@@ -191,6 +201,12 @@ export function materialFeed(
     return {
       manifest,
       load,
+      // Only a preserved publication pointer, never a scan of orphan bodies.
+      async arrivalProof(pin: number) {
+        if (name !== "declared-freight" || !Number.isSafeInteger(pin))
+          throw Error("invalid_receipt_pin");
+        return (await load(undefined, undefined, pin))!;
+      },
       async at(key: string) {
         return (await load(undefined, key))!;
       },
@@ -248,6 +264,30 @@ export function materialFeed(
     channel<import("./direct-sync.js").Freight>("declared-freight");
   return {
     binding,
+    // Only the deployment's sealed reference list. No receipt payloads,
+    // queryable audit columns or filesystem enumeration in the app role.
+    async receiptPins(): Promise<[number, string, string[]][]> {
+      const bytes = await read(join(root, "next-arrival-pins.json"), true);
+      if (bytes.length > 1024 * 1024) throw Error("invalid_pin_size");
+      const { site, entries } = JSON.parse(bytes.toString());
+      if (site !== binding || !Array.isArray(entries) || entries.length > 128)
+        throw Error("invalid_pin_index");
+      const seen = new Set<number>();
+      for (const [at, manifest, ids] of entries) {
+        if (
+          !Number.isSafeInteger(at) ||
+          seen.has(at) ||
+          !/^[a-f0-9]{64}$/.test(manifest) ||
+          !Array.isArray(ids) ||
+          !ids.every(
+            (id) => typeof id === "string" && /^[a-f0-9]{64}$/.test(id),
+          )
+        )
+          throw Error("invalid_receipt_pin");
+        seen.add(at);
+      }
+      return entries;
+    },
     roundActive: () => !!round,
     publishedInRound: () => !!round && completed,
     async beginRound() {

@@ -42,3 +42,9 @@
 | `npm run test:release-baseline` | 192 项通过，已包含在常规测试中 |
 
 [Next 出运批次入口](https://next.weaveops.top/transit) 目前仍是原发布版本。C2 仅有本次隔离构建与截图。未验证 Windows 设备、生产数据规模、真实样本合格率及岗位验收。没有迁移、补录或生产操作。回退时撤下入口和只读投影，保留 0073 与 0076 的原始登记及归并记录。
+
+## 同步 PR #272 · 2026-12-27
+
+[合并、部署及解决冲突的授权](https://github.com/clearisok/zhixu-erp/issues/269#issuecomment-8121683891)。原交付 `19fa692a8d9be9a0072683085c8065f33d2e44c3` 的三项检查已通过。主线推进至 `1eb0870f98e155ef7dcf3185442591c6dcc3a49d`，对应 PR #271 和本轮切换前的正式 Next。保留原版本的核对、授权及限制，当前比较基线采用新主线。
+
+整合四份共享文档、发布清单和出运路由。[原主线状态](../completed/2026-12-27-before-calendar-272/main-CURRENT_STATE.md)和[原 C2 状态](../completed/2026-12-27-before-calendar-272/c2-CURRENT_STATE.md)逐字保留。统一使用主线的整票到厂校验和请求内投影，保留动态齐套的三项查看权限。无唯一生效出运依据、单位数量不符时，整票不进入到厂日历或时效统计。56 项模型验证通过。后续合并、部署和业务验收分开记录在 [#269](https://github.com/clearisok/zhixu-erp/issues/269)。

@@ -1,3 +1,4 @@
+import { planningView, readPlanningScope } from "./planning-view.js";
 import { routeMerge } from "./merge-routes.js";
 import { transitScope, transitTimes } from "./transit-times.js";
 import { projectMerges, readMerges } from "./shipment-merges.js";
@@ -137,6 +138,15 @@ export async function routeGps(
   }
   const v4 =
     pathname === prefix + "/materials" && p.get("view") === "tracking-v4";
+  const planning = pathname === prefix + "/planning";
+  let planScope: Awaited<ReturnType<typeof readPlanningScope>> | undefined;
+  if (planning) {
+    if (!edition.gps.direct || !edition.gps.tracking || !edition.materialSync) missing();
+    requirePermission(actor.permissions, "schedule.view");
+    checkQuery(p, ["set", "split"]);
+    if ((p.has("split") && !["0","1"].includes(p.get("split")!)) ||
+        (p.has("set") && !/^C[a-f0-9]{16}(,C[a-f0-9]{16}){0,11}$/.test(p.get("set")!))) bad();
+  }
   const follow = v4 && p.has("follow") ? followQuery(p) : null;
   const id = p.get("orderId");
   if (id !== null && !identityUuid.test(id)) bad();
@@ -197,7 +207,7 @@ export async function routeGps(
     schedule = [actor, current].every((a) =>
       a.permissions.includes("schedule.view"),
     );
-    if (pathname === prefix + "/schedule" || follow?.filter === "risk" || follow?.start || follow?.focusOrder) {
+    if (planning || pathname === prefix + "/schedule" || follow?.filter === "risk" || follow?.start || follow?.focusOrder) {
       requirePermission(actor.permissions, "schedule.view");
       requirePermission(current.permissions, "schedule.view");
     }
@@ -212,7 +222,8 @@ export async function routeGps(
     const ids = rows
       .filter((o) => (!id || o.id === id) && (!members || members.has(o.id)))
       .map((o) => o.id);
-    if (v4)
+    if (planning) planScope = await readPlanningScope(c);
+    if (v4 || planning)
       view = await readDemandView(c, ids);
     if (v4 && (follow || p.get("advice") === "1") && schedule)
       plans = await trackingPlans(c, ids);
@@ -265,6 +276,11 @@ export async function routeGps(
     const group = p.get("group") ?? "";
     if (sample ? !transitTimes(transit).methods.some(m => m.recent.some(r => r.id === group))
                : !Object.hasOwn(transit.calendar.dates, group)) missing();
+  }
+  if (planning) {
+    if (!planScope || !view || !s.direct || !s.tracking) missing();
+    sendJson(response, 200, planningView(s, rows, linked, planScope, view, p));
+    return true;
   }
   // Match ownership against the complete catalog first. Filtering earlier
   // could hide a conflicting owner and incorrectly admit a contract.

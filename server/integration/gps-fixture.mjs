@@ -101,3 +101,26 @@ export async function syntheticEdition(pool) {
     gps: verifyGpsPhases(decodeGps(gpsSample(pairs))),
   };
 }
+
+// Supply a separate effective dispatch ledger for confirmation exercises.
+// Tests with no proof deliberately omit this helper.
+export function withShipmentLedger(materials) {
+  const read = (row, name) => row[materials.fields.indexOf(name)];
+  return {
+    materials: {
+      ...materials,
+      fields: [...materials.fields, "InStorageNum"],
+      rows: materials.rows.map(r => [...r, read(r, "rknum")]),
+    },
+    ledgers: {
+      6086930: {
+        report: "6086930",
+        fields: ["ExpContractNo", "id", "lx", "BillNo", "Num", "qtyunit", "status"],
+        rows: materials.rows.map(row => [
+          ...["ExpContractNo", "cymxid", "lx", "cydh", "CYNum", "QtyUnit"].map(k => read(row, k)),
+          "生效",
+        ]),
+      },
+    },
+  };
+}

@@ -1,4 +1,14 @@
+2026-12-27 · main **1eb0870f98e155ef7dcf3185442591c6dcc3a49d** · [#272 出运日历与动态齐套整合](tasks/active/issue269-transit-calendar.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2026-12-27 · main **08414bba6c56c48f2cafbea77df0ec7e03bc22fa** · [#269 C2 出运日历与运输时效](tasks/active/issue269-transit-calendar.md) · [Next 页面](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md)
+
+2026-12-27 · main **f875ff39bc937a6c0189f214e782f3b3212f16e9** · [#270 正式动态齐套与到厂依据](tasks/active/issue270-next-planning.md) · [本机 V1](features/LOCAL_PLANNING.md)
+
+2026-12-27 · main **08414bba6c56c48f2cafbea77df0ec7e03bc22fa** · [#266 价格方案 v1.2](tasks/active/issue266-next.md) · [用户批准范围](https://github.com/clearisok/zhixu-erp/issues/266#issuecomment-8116162005) · [PR #267](https://github.com/clearisok/zhixu-erp/pull/267) · [报价中心](features/QUOTE_CENTER.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2026-12-27 · [#266 价格方案保存演示 v1.1](tasks/active/issue266-demo/README.md) · [PR #267](https://github.com/clearisok/zhixu-erp/pull/267) · 仅本机样例。
+
+2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#266 价格方案与保存范围 v1 · 待评审](tasks/active/issue266-quote-price-plans.md) · [报价中心](features/QUOTE_CENTER.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#263 新模块开工](features/CODEX_CONSOLE.md#新模块开工) · [对话自动接入](features/CODEX_CONSOLE.md#自动接入) · [表格](https://github.com/users/clearisok/projects/1/views/7) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

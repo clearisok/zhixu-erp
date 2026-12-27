@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>织序 Next · 本机演示</title>
+    <style>
+      body {
+        background: #f5f7fb;
+        color: #18243d;
+        font:
+          16px/1.8 system-ui,
+          sans-serif;
+        margin: 4vh auto;
+        max-width: 680px;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      a {
+        color: #3046bd;
+      }
+      li {
+        margin-bottom: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>织序 Next · 本机演示</h1>
+      <p>
+        本页使用合成订单。排单、追踪和批次只供查阅，试算不会提交到业务系统。
+      </p>
+      <ol>
+        <li>
+          <a href="/production-scheduling?group=2组">生产排单 · 2组</a
+          >　点「试用白色先做」，对比队首、日期和可执行件数。点「恢复原方案」返回起始顺序。
+        </li>
+        <li>
+          <a href="/materials">物料追踪</a>　搜索
+          FT2618-KH，点「黑色拉链」再点「模拟补到 100 条」，可执行量从 1,700
+          件增加到 1,800 件。点「模拟到货」可调整数量或日期。
+        </li>
+        <li>
+          <a href="/production-scheduling?view=0">动态齐套</a
+          >　点款号查当日用量、缺口与库存。整单备料按出运记录展示，动态齐套另计工厂库存、在途与逐日消耗。
+        </li>
+        <li>
+          <a href="/production-scheduling?view=4">出运建议</a
+          >　点物料查最晚采购和发运日。在「方案对比」里点「按建议模拟到货」，对比运输延迟后的结果。
+        </li>
+      </ol>
+      <p>
+        在同一个演示页内切换视图会保留试算。刷新或打开新页面会回到样例。要保留当前调整，请在「方案对比」中保存本地方案。
+      </p>
+    </main>
+  </body>
+</html>

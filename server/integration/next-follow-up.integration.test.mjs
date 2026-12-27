@@ -940,6 +940,9 @@ test("Merge: successive additions keep the signed prefix and target estimate whe
     third[cols.indexOf("ckdh")] = "OUT3";
     third[cols.indexOf("cydh")] = "SEND3";
     feed.materials.rows.push(third);
+    feed.ledgers[6086930].rows.push([
+      third[cols.indexOf("ExpContractNo")], 502, "面料", "SEND3", 15, "米", "生效",
+    ]);
   }
   reset(extra);
   const initial = await overview();
@@ -972,4 +975,167 @@ test("Merge: successive additions keep the signed prefix and target estimate whe
   assert.equal(view.shipments[0].confirmed, 3);
   assert.deepEqual(view.shipments[0].eta, target.eta);
   assert.deepEqual(view.shipments[0].mergedIssues, ["OUT2", "OUT3"]);
+});
+
+test("Receipt integrity: every allocation must be effective, reconciled and in the same unit", async t => {
+  const { refresh, request, pool, edition } = await fixture(t, false);
+  const at = edition.gps.capturedAt;
+  const get = () => request("buyer", "cargo/gps");
+  const initial = await get(), group = initial.shipments[0].id;
+  const draft = { group, signature: initial.arrivals[group].signature, arrived: day() };
+  const check = async (edit, reason) => {
+    refresh(0, at, edit);
+    const current = await get();
+    assert.match(current.arrivals[group].reason, reason);
+    assert.ok(!Object.hasOwn(current.calendar.dates, group));
+    assert.equal(current.shipments.find(s => s.id === group).phase, "待复核");
+    await request("buyer", "cargo/arrivals", draft, 409);
+  };
+  for (const status of ["草拟", "作废", ""])
+    await check(f => { f.ledgers[6086930].rows[0][6] = status; }, /状态/);
+  await check(f => { f.ledgers[6086930].rows.length = 0; }, /状态|依据/);
+  await check(f => { f.ledgers[6086930].rows[0][5] = "千克"; }, /单位/);
+  await check(f => {
+    const {fields, rows} = f.materials;
+    for (const row of rows)
+      if (row[fields.indexOf("cymxid")] === 21) row[fields.indexOf("OutStoreNum")] = 50;
+  }, /数量/);
+  await check(f => {
+    f.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]);
+    f.ledgers[6086930].rows[1][6] = "草拟";
+  }, /状态/);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount, 0);
+  refresh(0, at);
+  await request("buyer", "cargo/arrivals", draft);
+});
+
+test("Receipt integrity: identity changes and subsequent void never inherit a manual arrival", async t => {
+  const { refresh, request, pool, read, edition } = await fixture(t, false);
+  const at = edition.gps.capturedAt;
+  const get = () => request("buyer", "cargo/gps");
+  const initial = await get(), group = initial.shipments[0].id;
+  const draft = { group, signature: initial.arrivals[group].signature, arrived: day() };
+  const unit = f => {
+    for (const table of [f.materials, ...Object.values(f.ledgers)])
+      for (const row of table.rows)
+        for (let i = 0; i < row.length; i++) if (row[i] === "米") row[i] = "千克";
+  };
+  refresh(0, at, unit);
+  await request("buyer", "cargo/arrivals", draft, 409);
+  refresh(0, at);
+  await request("buyer", "cargo/arrivals", draft);
+  const history = () => pool.query("SELECT members, fingerprint FROM cargo_batch_arrivals");
+  const saved = (await history()).rows;
+  for (const edit of [
+    unit,
+    f => { f.ledgers[6086930].rows[0][6] = "作废"; },
+    ...["CnName", "CnColor", "CnComposition"].map(field => f => {
+      for (const table of [f.materials, f.ledgers[6086257]])
+        for (const row of table.rows)
+          if (row[table.fields.indexOf("id")] === 101) row[table.fields.indexOf(field)] = "变更";
+    }),
+  ]) {
+    refresh(0, undefined, edit);
+    const view = await get();
+    assert.equal(view.shipments.find(s => s.id === group).phase, "待复核");
+    assert.equal(view.arrivals[group].signature, undefined);
+    const params = { follow: "supplier", filter: "all", batch };
+    const data = await read("follow", params);
+    const detail = await read("follow", { ...params, group: data.groups.find(g => g.name === supplier).id, revision: data.revision, part: 0 });
+    const row = detail.detail.rows.find(r => r.material.ps[0].no === "PO-101");
+    assert.equal(row.material.b[0].arr, "");
+    assert.equal(row.facts.arrived, 0);
+    assert.equal(row.facts.arrivalGap, 100);
+    await request("buyer", "cargo/arrivals", draft, 409);
+  }
+  refresh();
+  assert.equal((await get()).shipments[0].confirmed, 1);
+  assert.deepEqual((await history()).rows, saved);
+});
+
+test("Receipt integrity: invalid newly merged allocation cannot inherit a signed invoice", async t => {
+  const { reset, arrive, initial, preview, input, count, overview } = await mergeCase(t);
+  await arrive(initial);
+  reset(f => { f.ledgers[6086930].rows[1][6] = "草拟"; });
+  await preview({ ...input, capturedAt: (await overview()).capturedAt }, 409);
+  assert.equal(await count(), 0);
+});
+
+async function trialFixture(t,withUi) {
+  const f=await fixture(t,withUi);
+  const {rows}=await f.pool.query(`
+    INSERT INTO ainuoke_source_profiles(source_key,account_fingerprint) VALUES ('trial-source',repeat('a',64));
+    INSERT INTO ainuoke_catalog_runs(id,source_key,account_fingerprint,request_id,actor_user_id,captured_at,discovery,content_hash)
+    SELECT gen_random_uuid(),'trial-source',repeat('a',64),gen_random_uuid(),id,now(),'[]',repeat('1',64) FROM app_users WHERE username='demo';
+    INSERT INTO ainuoke_catalog_entries(source_key,source_id,sales_contract_no,inside_order_no,style_no,lifecycle_status_raw,observed_run_id)
+      SELECT 'trial-source',source_id,sales_contract_no,inside_order_no,style_no,'生效',r.id
+      FROM ainuoke_sales_order_contract_mirrors CROSS JOIN ainuoke_catalog_runs r WHERE r.source_key='trial-source'
+      RETURNING sales_contract_no,style_no
+  `).then(x=>x.at(-1));
+  for(const track of f.edition.gps.orders)track.style=rows.find(r=>r.sales_contract_no===track.contract).style_no;
+  return f;
+}
+test("Next dynamic planning checks all three permissions and conserves a split material pool",async t=>{
+  const f=await trialFixture(t,false);
+  const path="cargo/gps/planning";
+  assert.equal((await fetch(f.origin+"/api/v1/"+path)).status,401);
+  for(const role of ["buyer","finance"]) await f.request(role,path,undefined,403);
+  await f.request("planner",path,{set:"C001"},405);
+  await f.request("planner",path+"?set=C001",undefined,400);
+  const base=await f.request("follow",path);
+  const key=base.catalog.find(c=>c.contract==="DEMO-670").key;
+  const read=split=>f.request("planner",path+"?set="+key+"&split="+split);
+  const {input:whole}=await read(0);
+  const {input:split}=await read(1);
+  assert.equal(whole.orders.length,1);
+  assert.equal(split.orders.length,2);
+  assert.equal(split.orders.reduce((n,o)=>n+o.qty,0),whole.orders[0].qty);
+  assert.equal(split.orders[0].sourceOrderId,f.primary);
+  assert.deepEqual(split.events,whole.events);
+  assert.equal(whole.materials.length,3);
+  for(const u of whole.usage)assert.equal(split.usage.filter(v=>v.material===u.material).reduce((n,v)=>n+v.confirmed,0),u.confirmed);
+  assert.equal(whole.events.filter(v=>v.kind==="ship").length,1);
+  assert.equal((await read(1)).input.version,split.version);
+  const {download}=await import("../../planning/browser-excel.ts");
+  const {calculate}=await import("../../planning/engine.ts");
+  const file=await download(split,calculate(split),[]);
+  assert.ok(file.size>5000);
+  await f.pool.query("UPDATE ainuoke_catalog_entries SET visible=false WHERE sales_contract_no='DEMO-670'");
+  await f.request("planner",path+"?set="+key,undefined,400);
+});
+test("Next dynamic planning opens through the authenticated production page", {timeout:90000},async t=>{
+  const f=await trialFixture(t,true);
+  await withDeskBrowser(t,f,async({login,visit,has,screen,evaluate,until,errors,command})=>{
+    await command("Emulation.setDeviceMetricsOverride",{width:1440,height:950,deviceScaleFactor:1,mobile:false});
+    await login("planner");
+    await visit("/production-scheduling");
+    const click=async text=>{
+      const btn=`[...document.querySelectorAll("button")].find(x=>(x.querySelector("span")?.innerText||x.innerText).trim()===${JSON.stringify(text)}||x.innerText.trim()===${JSON.stringify(text)})`;
+      await until("!!"+btn,text);await evaluate(btn+".click()");
+    };
+    await click("动态齐套");
+    await has("调整排单");
+    await screen("next-planning-overview");
+    await click("物料齐套");
+    await has("斜纹布");
+    await screen("next-planning-materials");
+    await click("出运决策");
+    await screen("next-planning-shipping");
+    await click("方案对比");
+    await has("加入本页对比");
+    await evaluate("window.fileSize=0;window.URL.createObjectURL=file=>{window.fileSize=file.size;return 'blob:trial'};HTMLAnchorElement.prototype.click=function(){};true");
+    await click("导出 Excel");
+    await until("window.fileSize>5000","browser Excel workbook");
+    await click("选单试排 · 1");
+    await has("选择试排合同");
+    await screen("next-planning-orders");
+    await command("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await screen("next-planning-mobile");
+    await evaluate("document.querySelector('.local-picker input[type=checkbox]').click()");
+    await click("试排 1 份合同");
+    await has("按色量试分用料");
+    await click("分色排单");
+    await screen("next-planning-split");
+    assert.deepEqual(errors,[]);
+  });
 });

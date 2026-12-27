@@ -1,4 +1,7 @@
 "use client";
+import { lazy, Suspense } from "react";
+import { browserIdentityMode } from "@/features/server-auth/identity-mode";
+const DynamicPlanning=lazy(()=>import("./dynamic-planning"));
 import { NextHeader } from "@/components/foundation/app-shell";
 import {useSearchParams} from "next/navigation";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
@@ -275,7 +278,7 @@ function Workspace() {
     : state?.editor ? { [state.editor.order.summary.id]: state.editor.order.summary }
       : state?.action?.kind === "cancel" ? { [state.action.order.summary.id]: state.action.order.summary } : {};
 
-  const views = <div className="ps-view-tabs" role="group" aria-label="生产计划视图">{([["groups", "生产组"], ["orders", "未排订单"], ["warnings", "计划异常"]] as const).map(([key, label]) => <button key={key} aria-pressed={state?.view === key} className={state?.view === key ? "active" : ""} onClick={() => chooseView(key)}>{label}</button>)}</div>;
+  const views = <div className="ps-view-tabs" role="group" aria-label="生产计划视图">{([["groups", "生产组"], ["orders", "未排订单"], ["warnings", "计划异常"]] as const).map(([key, label]) => <button key={key} aria-pressed={state?.view === key} className={state?.view === key ? "active" : ""} onClick={() => chooseView(key)}>{label}</button>)}{nextDeskEnabled() && browserIdentityMode()==="session" && session.hasPermission("style_progress.read") && <button aria-pressed={false} onClick={()=>router.push("/production-scheduling?plan=1&view=0")}>动态齐套</button>}</div>;
   return <PermissionAuthorityProvider can={session.hasPermission}>
     <PageContainer className="ps-scheduling-page ps-server-scheduling-page">
       {nextDeskEnabled()?<><div className="wb-row"><h2>生产计划</h2></div><NextHeader><Button variant="secondary" onClick={refresh}>重新读取</Button></NextHeader></>:<PageHeader eyebrow="PRODUCTION SCHEDULING" title="生产排单" count={directory ? `${directory.total} ${state?.view === "groups" ? "个生产组" : "张订单"}` : undefined}
@@ -429,7 +432,11 @@ function Workspace() {
 }
 
 export function ServerProductionSchedulingPage() {
+  const query=useSearchParams();
+  const selection=new URLSearchParams();
+  for(const key of ["set","split"])if(query.has(key))selection.set(key,query.get(key)!);
+  const planning=nextDeskEnabled()&&browserIdentityMode()==="session"&&query.get("plan")==="1";
   const session = useServerSession();
   return <AppShell title="生产排单">{session.status !== "authenticated" ? <PageContainer><p role="status">正在核对登录状态…</p></PageContainer>
-    : !session.hasPermission("order.view") || !session.hasPermission("schedule.view") ? <PageContainer><EmptyState title="暂无生产排单权限" description="请联系管理员开通订单查看与排单查看权限。" /></PageContainer> : <Workspace />}</AppShell>;
+    : !session.hasPermission("order.view") || !session.hasPermission("schedule.view") ? <PageContainer><EmptyState title="暂无生产排单权限" description="请联系管理员开通订单查看与排单查看权限。" /></PageContainer> : planning && session.hasPermission("style_progress.read") ? <Suspense fallback={<p role="status">正在加载动态齐套…</p>}><DynamicPlanning key={session.user?.id+":"+selection.toString()} selection={selection.toString()}/></Suspense> : <Workspace />}</AppShell>;
 }
