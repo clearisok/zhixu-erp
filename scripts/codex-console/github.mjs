@@ -225,3 +225,14 @@ export async function updateIndex(project,config,diff) {
   const result = await api('graphql',indexBatch(project,config,diff));
   check(Object.keys(diff).every((k,i)=>result['w'+i]?.projectV2Item.id===config.item),'unverified-index-write');
 }
+
+// The workflow never polls for approvals. This read is made only on an explicit
+// module-open command from the Codex handling a verified user decision.
+export async function moduleAuthority(issue) {
+  check(number(issue),'module-issue');
+  return api('graphql',{query:`query($issue:Int!){
+    viewer{login} repository(owner:"clearisok",name:"zhixu-erp"){
+      nameWithOwner defaultBranchRef{name target{oid}}
+      issue(number:$issue){number url state comments(last:50){nodes{url author{login} body lastEditedAt}}}
+    }}`,variables:{issue:+issue}});
+}

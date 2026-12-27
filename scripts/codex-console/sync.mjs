@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { actions, changes, check, fold, hash, isSha, label, number, projectRow, related, time } from './model.mjs';
 import { checklist, classify, enrich, identity, metadata } from './discovery.mjs';
 import { home, pinnedIndex, updateIndex, proofFor, pullRequests, readProject, update, updateRuntime } from './github.mjs';
+import { requireModuleTree } from './module.mjs';
 import { currentTree, gitDir, previews, previewURL, runningVersion, worktrees } from './local.mjs';
 
 const file = name => join(home, name);
@@ -48,6 +49,17 @@ export async function bind() {
   return { view:schema.number, issues:issues.size };
 }
 
+export async function checkNewModule(issue) {
+  const {schema}=read('binding.json');
+  check(number(issue) && schema?.project,'missing-binding');
+  check(!events(status().count).some(e=>e.issue===issue),'module-existing-events');
+  const {issues}=await readProject(schema);
+  const item=issues.get(issue);
+  check(item,'module-project-issue-required');
+  check(!item.native.length && ['Worktree','Git 分支','关联 PR','开发状态'].every(k=>!item.values[k] || item.values[k]==='未知'),
+    'module-existing-task');
+}
+
 export function eventData(opts, tree, now = Date.now()) {
   const { action, issue, title, work, reason, url, proof, version, pr } = opts;
   check(number(issue) && actions.includes(action), 'event-arguments');
@@ -74,6 +86,9 @@ export async function record(opts) {
   check(schema?.project, 'missing-binding');
   const tree = currentTree(common);
   const event = eventData(opts, tree);
+  if (['start','develop','heartbeat','pause','block','complete','preview'].includes(event.action)) {
+    requireModuleTree(home,event.issue,tree,common);
+  }
   const thread = identity(process.env.CODEX_THREAD_ID);
   if (thread) event.thread = thread;
   if (event.pr) {

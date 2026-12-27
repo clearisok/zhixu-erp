@@ -25,7 +25,7 @@ const proof = 'https://github.com/' + repo + '/issues/11#issuecomment-123';
 async function isolatedSync(t) {
   const dir = mkdtempSync(join(tmpdir(), 'console-sync-'));
   t.after(() => rmSync(dir, {recursive:true, force:true}));
-  for (const name of ['sync.mjs','model.mjs','discovery.mjs']) {
+  for (const name of ['sync.mjs','model.mjs','discovery.mjs','module.mjs']) {
     copyFileSync(new URL('../codex-console/' + name, import.meta.url), join(dir,name));
   }
   writeFileSync(join(dir,'github.mjs'), `
