@@ -1,9 +1,8 @@
 import { useState, useMemo, type ReactNode } from "react";
-import { useSearchParams } from "./demo-runtime";
+import { useSearchParams } from "./routing";
 import { Grid, fmt, short, kinds } from "./views.tsx";
 import { plus, stages, type Input, type Segment } from "./model.ts";
 import { withTransport, transportBreakdown } from "./compare.ts";
-import { localMode } from "./local-mode";
 import { strategies } from "./shipping.ts";
 import { type Editor } from "./scenario.tsx";
 import { calculate } from "./engine.ts";
@@ -36,7 +35,8 @@ export function Compare(c: Editor & { display?: "plans" | "parameters" }) {
         : p.today,
     );
   const projected = p.events.some((e) => e.fromDomestic);
-  const splitView = localMode && !c.display && p.orders.length > 1;
+  const splitView =
+    /^(NEXT|LOCAL)-/.test(p.version) && !c.display && p.orders.length > 1;
   const [allMetrics, showAll] = useState(false);
   const saved = history.find((h) => h.input === p);
   const original = useMemo(() => calculate(baseline), [baseline]);
@@ -159,7 +159,7 @@ export function Compare(c: Editor & { display?: "plans" | "parameters" }) {
               disabled={!name.trim() || c.pending}
               onClick={() => c.save(name.trim())}
             >
-              保存本地方案
+              {p.version.startsWith("NEXT-") ? "加入本页对比" : "保存本地方案"}
             </button>
             <span>
               {c.display ? "已保存" : "已载入"} {history.length} 份

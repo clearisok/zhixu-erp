@@ -137,7 +137,7 @@ export function Orders(c: Scope & { hidden: string[] }) {
             <span className={s.first ? "alert" : ""} key="gap">
               {short(s.first)}
             </span>,
-            p.version.startsWith("LOCAL-") ? (
+            /^(LOCAL|NEXT)-/.test(p.version) ? (
               <span key="limit" className="local-limit">
                 {s.limit.length ? (
                   <>
@@ -465,7 +465,7 @@ export function Allocation(c: Scope) {
 }
 export function Shipping(c: Scope) {
   const { p, r, ids, open } = c;
-  const local = p.version.startsWith("LOCAL-");
+  const local = /^(LOCAL|NEXT)-/.test(p.version);
   const [status, choose] = useState("");
   const materials = new Map(p.materials.map((m) => [m.id, m])),
     orders = new Map(p.orders.map((o) => [o.id, o]));
@@ -864,7 +864,7 @@ export function Detail({
       rows[0],
   );
   const d = selected;
-  const local = p.version.startsWith("LOCAL-");
+  const local = /^(LOCAL|NEXT)-/.test(p.version);
   const siblings =
     a && local
       ? r.advice.filter((v) => v.status === "建议" && v.material === a.material)
@@ -1172,7 +1172,12 @@ export function Detail({
           );
         })}
       <p>
-        {local ? "本机副本试算" : "合成数据"} {p.version} · {p.updated}
+        {p.version.startsWith("NEXT-")
+          ? "Next 试排"
+          : local
+            ? "本机副本试算"
+            : "合成数据"}{" "}
+        {p.version} · {p.updated}
       </p>
       <p>
         规则 {r.revision} · {p.policy} ·{" "}

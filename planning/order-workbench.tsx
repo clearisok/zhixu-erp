@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Drawer } from "../components/foundation/drawer";
 import { Button } from "../components/foundation/button";
-import { navigate, useSearchParams } from "./demo-runtime";
+import { navigate, useSearchParams } from "./routing";
 import { calculate, type Result } from "./engine";
 import {
   ScheduleStrip,
@@ -380,7 +380,7 @@ export function OrderWorkbench(c: Props) {
         </div>
       </div>
       <div className="order-source">
-        本机副本 · {p.today} ·
+        {p.version.startsWith("NEXT-") ? "Next 试排" : "本机副本"} · {p.today} ·
         假定全单未完工、到厂未领用。用量按合同需求反推，试算不生成出运指令。
       </div>
       {open && (

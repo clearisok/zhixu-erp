@@ -23,6 +23,7 @@ export function LocalPicker({
     [split, setSplit] = useState(source.split),
     [q, search] = useState(""),
     [only, filter] = useState(false);
+  const formal = source.input.version.startsWith("NEXT-");
   const list = source.catalog;
   const visible = list.filter(
     (c) =>
@@ -47,6 +48,7 @@ export function LocalPicker({
             : "";
   function apply(defaults = false) {
     const url = new URL("/production-scheduling", location.origin);
+    if (formal) url.searchParams.set("plan", "1");
     url.searchParams.set("view", "0");
     if (!defaults)
       url.searchParams.set("set", picked.map((c) => c.key).join(","));
@@ -70,7 +72,9 @@ export function LocalPicker({
       <Drawer
         open={open}
         className="wn-drawer local-picker"
-        eyebrow={"本机只读副本 · " + source.input.today}
+        eyebrow={
+          (formal ? "Next 只读试排 · " : "本机只读副本 · ") + source.input.today
+        }
         title="选择试排合同"
         onClose={() => toggle(false)}
         footer={
@@ -93,7 +97,8 @@ export function LocalPicker({
             按合同与来源编号匹配。仅列交期在快照日及之后的可见合同，快照时间为北京时间。各合同的物流核对时间见下表。
           </p>
           <p>
-            副本无有效在制排单。按全单未完工试算，三组初始各 1,000
+            {formal ? "试排不扣除在制计划。" : "副本无有效在制排单。"}
+            按全单未完工试算，三组初始各 1,000
             件/工作日，交期前预留两天。工序与提前期按物料名称和类别推定。
           </p>
           <p>
@@ -149,7 +154,9 @@ export function LocalPicker({
           )}
           {dirty && (
             <div className="amber">
-              重新试排将清除未保存的修改，已保存的方案按合同组合和粒度保留。
+              {formal
+                ? "重新选单后将清除当前页的试算和对比方案。"
+                : "重新试排将清除未保存的修改，已保存的方案按合同组合和粒度保留。"}
             </div>
           )}
         </div>

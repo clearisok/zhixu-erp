@@ -1,3 +1,4 @@
+:where(html:has(.plan), html[data-local]) {
 .ops-workspace:has(.plan) {
   display: flex;
   flex-direction: column;
@@ -767,30 +768,31 @@ progress::-webkit-progress-value {
     width: 128px;
   }
 }
-html[data-local] .detailDrawer .scroll table {
+.detailDrawer .scroll table {
   min-width: 0;
 }
-html[data-local] .detailDrawer .scroll table :is(th, td) {
+.detailDrawer .scroll table :is(th, td) {
   padding: 7px 8px;
 }
-html[data-local] .detailDrawer .facts {
+.detailDrawer .facts {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   overflow-wrap: anywhere;
 }
-html[data-local] .detailDrawer .scroll td:first-child {
+.detailDrawer .scroll td:first-child {
   max-width: 164px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-html[data-local] .detailDrawer .local-batches td:first-child {
+.detailDrawer .local-batches td:first-child {
   white-space: nowrap;
 }
 @media (max-width: 600px) {
-  html[data-local] .detailDrawer .facts {
+  .detailDrawer .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  html[data-local] .detailDrawer footer .wn-btn {
+  .detailDrawer footer .wn-btn {
     padding: 6px 8px;
     font-size: 12px;
   }
+}
 }

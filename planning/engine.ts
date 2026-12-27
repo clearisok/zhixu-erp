@@ -645,7 +645,7 @@ export function calculate(input: Input): Result {
     }
 
     const result = shipping(m, pools.get(id)!.data, lines, input.today, opts);
-    if (input.version.startsWith("LOCAL-")) identifyLots(result.advice);
+    if (/^(LOCAL|NEXT)-/.test(input.version)) identifyLots(result.advice);
     advice.push(...result.advice);
     warnings.push(...result.warnings);
   }

@@ -1,3 +1,4 @@
+:where(html:has(.plan), html[data-local]) {
 /* The host shell owns the top bar. One vertical scroller for all single-order
    sections, including history. Only wide ledgers pan horizontally. */
 .plan .order-workbench {
@@ -1104,4 +1105,5 @@
   .check-preview span:first-child:has(+ span):not(:has(b)) {
     flex-basis: 100%;
   }
+}
 }

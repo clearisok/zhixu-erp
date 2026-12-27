@@ -6,7 +6,7 @@ import type {
 } from "../server/cargo/gps-source.ts";
 import { matchContracts } from "../server/cargo/gps-view.ts";
 import { lead } from "../server/cargo/tracking-values.ts";
-import type { DataRows } from "./local-source.ts";
+import type { DataRows } from "./local-tables.ts";
 import { by, calculate } from "./engine.ts";
 import {
   type Input,
@@ -19,7 +19,7 @@ import {
 import { defaults } from "./shipping.ts";
 import { schedule } from "./schedule.ts";
 
-type Colour = { name: string; qty: number; due: string };
+export type Colour = { name: string; qty: number; due: string };
 export type Candidate = {
   key: string;
   contract: string;
@@ -34,7 +34,7 @@ export type Candidate = {
   issue: string;
   checkedAt: string | null;
 };
-type RecordRow = { card: Candidate; track?: GpsTrack; internal: string };
+export type RecordRow = { card: Candidate; track?: GpsTrack; internal: string };
 export type Portfolio = {
   input: Input;
   catalog: Candidate[];
@@ -156,10 +156,7 @@ function index(rows: DataRows, gps: GpsSnapshot) {
   const tracks = new Map(contracts.map((o) => [o.id, o.tracks]));
   return eligible.map((m, k): RecordRow => {
     const id = m.sales_order_id!,
-      found = tracks.get(id),
-      track = found?.length === 1 ? found[0] : undefined;
-    const material = heads.get(id),
-      items = track?.items ?? [];
+      material = heads.get(id);
     const due = m.contract_delivery_date!,
       qty = Number(m.quantity);
     const lines = (colors.get(id) ?? [])
@@ -169,57 +166,76 @@ function index(rows: DataRows, gps: GpsSnapshot) {
         qty: Number(c.quantity),
         due: c.delivery_date || due,
       }));
-    const grouped = by(lines, (l) => JSON.stringify([l.name, l.due]));
-    const palette = [...grouped.values()]
-      .map((a) => ({ ...a[0], qty: a.reduce((n, c) => n + c.qty, 0) }))
-      .sort(
-        (a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name),
-      );
-    const issue = !found
-      ? "合同与来源未唯一匹配"
-      : !track
-        ? "多条追踪需核对归属"
-        : !track.active ||
-            track.failed ||
-            !track.checkedAt ||
-            !material?.run_id ||
-            material.last_error_code
-          ? "来源更新待核"
-          : track.style !== m.style_no
-            ? "工厂款号不一致"
-            : !items.length
-              ? "无物料记录"
-              : !Number.isSafeInteger(qty) ||
-                  qty <= 0 ||
-                  !palette.length ||
-                  palette.some(
-                    (c) =>
-                      !c.name ||
-                      !Number.isSafeInteger(c.qty) ||
-                      !validDay(c.due),
-                  ) ||
-                  palette.reduce((n, c) => n + c.qty, 0) !== qty
-                ? "合同与颜色数量待核"
-                : "";
-    return {
-      card: {
-        key: "C" + String(k + 1).padStart(3, "0"),
-        contract: m.sales_contract_no!,
-        style: m.style_no!,
-        brand: m.brand_name_snapshot ?? "",
-        due,
-        qty,
-        colors: palette,
-        lines: items.length,
-        pending: items.filter((i) => problem(i)).length,
-        available: items.filter(actionable).length,
-        issue,
-        checkedAt: track?.checkedAt ?? null,
-      },
-      internal: m.inside_order_no ?? "",
-      track,
-    };
+    return catalogRecord(
+      "C" + String(k + 1).padStart(3, "0"),
+      m.sales_contract_no!,
+      m.style_no!,
+      m.inside_order_no ?? "",
+      m.brand_name_snapshot ?? "",
+      due,
+      qty,
+      lines,
+      tracks.get(id),
+      !!material?.run_id && !material.last_error_code,
+    );
   });
+}
+export function catalogRecord(
+  key: string,
+  contract: string,
+  style: string,
+  internal: string,
+  brand: string,
+  due: string,
+  qty: number,
+  lines: Colour[],
+  found?: GpsTrack[],
+  current = true,
+): RecordRow {
+  const track = found?.length === 1 ? found[0] : undefined;
+  const items = track?.items ?? [];
+  const grouped = by(lines, (l) => JSON.stringify([l.name, l.due]));
+  const palette = [...grouped.values()]
+    .map((a) => ({ ...a[0], qty: a.reduce((n, c) => n + c.qty, 0) }))
+    .sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
+  const issue = !found
+    ? "合同与来源未唯一匹配"
+    : !track
+      ? "多条追踪需核对归属"
+      : !track.active || track.failed || !track.checkedAt || !current
+        ? "来源更新待核"
+        : track.style !== style
+          ? "工厂款号不一致"
+          : !items.length
+            ? "无物料记录"
+            : !Number.isSafeInteger(qty) ||
+                qty <= 0 ||
+                !palette.length ||
+                palette.some(
+                  (c) =>
+                    !c.name || !Number.isSafeInteger(c.qty) || !validDay(c.due),
+                ) ||
+                palette.reduce((n, c) => n + c.qty, 0) !== qty
+              ? "合同与颜色数量待核"
+              : "";
+  return {
+    card: {
+      key,
+      contract,
+      style,
+      brand,
+      due,
+      qty,
+      colors: palette,
+      lines: items.length,
+      pending: items.filter((i) => problem(i)).length,
+      available: items.filter(actionable).length,
+      issue,
+      checkedAt: track?.checkedAt ?? null,
+    },
+    internal,
+    track,
+  };
 }
 
 function material(
@@ -360,21 +376,22 @@ function material(
   }
 }
 const capacity = 1000;
-function prepare(
+export function prepare(
   key: string,
   list: RecordRow[],
   gps: GpsSnapshot,
   week: number[],
   split: boolean,
+  calendar?: { off: string[]; on: string[] },
 ): Input {
   const groups = Array.from({ length: 3 }, (_, i) => ({
     id: "试排" + (i + 1) + "组",
     priority: i + 1,
     capacity,
     week,
-    off: [],
-    on: [],
-    site: "本机副本",
+    off: [...(calendar?.off ?? [])],
+    on: [...(calendar?.on ?? [])],
+    site: calendar ? "Next 试排" : "本机副本",
   }));
   const p: Input = {
     version: key,
@@ -437,7 +454,12 @@ function prepare(
     let target = plus(parts[0].due, -2),
       remaining = days;
     while (target > gps.day && remaining > 0) {
-      if (week.includes(new Date(target).getUTCDay())) remaining--;
+      if (
+        calendar?.on.includes(target) ||
+        (week.includes(new Date(target).getUTCDay()) &&
+          !calendar?.off.includes(target))
+      )
+        remaining--;
       if (remaining) target = plus(target, -1);
     }
     jobList.push({ parts, target: target < gps.day ? gps.day : target });

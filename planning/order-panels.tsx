@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { StatusTag } from "../components/foundation/status-tag";
-import { navigate } from "./demo-runtime";
+import { navigate } from "./routing";
 import type { Day } from "./engine";
 import { type Material } from "./model";
 import type { Editor } from "./scenario";
@@ -172,7 +172,7 @@ export function Materials({
   all?: boolean;
 }) {
   const [find, search] = useState("");
-  const order = c.p.orders[0].id;
+  const order = c.p.orders[0].sourceOrderId ?? c.p.orders[0].id;
   const shown = items.filter(({ m, first, unknown }) =>
     all
       ? [m.color, m.name, m.spec, m.supplier, m.id]

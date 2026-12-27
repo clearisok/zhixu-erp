@@ -1,6 +1,6 @@
 import { Compare } from "./editor.tsx";
 import { type Scope, Grid, fmt, short } from "./views.tsx";
-import type { Saved } from "./app.tsx";
+import type { Saved } from "./workbench.tsx";
 import type { Input } from "./model.ts";
 export type Editor = Scope & {
   edit: (change: (p: Input) => void) => void;

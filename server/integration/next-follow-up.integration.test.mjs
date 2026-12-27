@@ -1047,3 +1047,72 @@ test("Receipt integrity: invalid newly merged allocation cannot inherit a signed
   await preview({ ...input, capturedAt: (await overview()).capturedAt }, 409);
   assert.equal(await count(), 0);
 });
+
+async function trialFixture(t,withUi) {
+  const f=await fixture(t,withUi);
+  const {rows}=await f.pool.query(`
+    INSERT INTO ainuoke_source_profiles(source_key,account_fingerprint) VALUES ('trial-source',repeat('a',64));
+    INSERT INTO ainuoke_catalog_runs(id,source_key,account_fingerprint,request_id,actor_user_id,captured_at,discovery,content_hash)
+    SELECT gen_random_uuid(),'trial-source',repeat('a',64),gen_random_uuid(),id,now(),'[]',repeat('1',64) FROM app_users WHERE username='demo';
+    INSERT INTO ainuoke_catalog_entries(source_key,source_id,sales_contract_no,inside_order_no,style_no,lifecycle_status_raw,observed_run_id)
+      SELECT 'trial-source',source_id,sales_contract_no,inside_order_no,style_no,'生效',r.id
+      FROM ainuoke_sales_order_contract_mirrors CROSS JOIN ainuoke_catalog_runs r WHERE r.source_key='trial-source'
+      RETURNING sales_contract_no,style_no
+  `).then(x=>x.at(-1));
+  for(const track of f.edition.gps.orders)track.style=rows.find(r=>r.sales_contract_no===track.contract).style_no;
+  return f;
+}
+test("Next dynamic planning checks all three permissions and conserves a split material pool",async t=>{
+  const f=await trialFixture(t,false);
+  const path="cargo/gps/planning";
+  assert.equal((await fetch(f.origin+"/api/v1/"+path)).status,401);
+  for(const role of ["buyer","finance"]) await f.request(role,path,undefined,403);
+  await f.request("planner",path,{set:"C001"},405);
+  await f.request("planner",path+"?set=C001",undefined,400);
+  const base=await f.request("follow",path);
+  const key=base.catalog.find(c=>c.contract==="DEMO-670").key;
+  const read=split=>f.request("planner",path+"?set="+key+"&split="+split);
+  const {input:whole}=await read(0);
+  const {input:split}=await read(1);
+  assert.equal(whole.orders.length,1);
+  assert.equal(split.orders.length,2);
+  assert.equal(split.orders.reduce((n,o)=>n+o.qty,0),whole.orders[0].qty);
+  assert.equal(split.orders[0].sourceOrderId,f.primary);
+  assert.deepEqual(split.events,whole.events);
+  assert.equal(whole.materials.length,3);
+  for(const u of whole.usage)assert.equal(split.usage.filter(v=>v.material===u.material).reduce((n,v)=>n+v.confirmed,0),u.confirmed);
+  assert.equal(whole.events.filter(v=>v.kind==="ship").length,1);
+  assert.equal((await read(1)).input.version,split.version);
+  const {download}=await import("../../planning/browser-excel.ts");
+  const {calculate}=await import("../../planning/engine.ts");
+  const file=await download(split,calculate(split),[]);
+  assert.ok(file.size>5000);
+  await f.pool.query("UPDATE ainuoke_catalog_entries SET visible=false WHERE sales_contract_no='DEMO-670'");
+  await f.request("planner",path+"?set="+key,undefined,400);
+});
+test("Next dynamic planning opens through the authenticated production page", {timeout:90000},async t=>{
+  const f=await trialFixture(t,true);
+  await withDeskBrowser(t,f,async({login,visit,has,screen,evaluate,until,errors,command})=>{
+    await login("planner");
+    await visit("/production-scheduling");
+    const click=async text=>{
+      const btn=`[...document.querySelectorAll("button")].find(x=>x.innerText.trim()===${JSON.stringify(text)})`;
+      await until(btn,text);await evaluate(btn+".click()");
+    };
+    await click("动态齐套");
+    await has("调整排单");
+    await click("物料齐套");
+    await has("斜纹布");
+    await screen("next-planning-materials");
+    await click("出运决策");
+    await screen("next-planning-shipping");
+    await click("方案对比");
+    await has("加入本页对比");
+    await click("选单试排 · 1");
+    await has("选择试排合同");
+    await screen("next-planning-orders");
+    await command("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await screen("next-planning-mobile");
+    assert.deepEqual(errors,[]);
+  });
+});

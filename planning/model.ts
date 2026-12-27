@@ -11,6 +11,7 @@ export function validDay(day: string) {
   );
 }
 export type Order = {
+  sourceOrderId?: string;
   id: string;
   contract: string;
   style: string;
