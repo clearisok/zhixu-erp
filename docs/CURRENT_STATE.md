@@ -1,9 +1,7 @@
 # 织序 · 当前状态
 
-2026-12-27 · main **d5d7e099923ad8361559b24b1b0210d6910dfdd2** · [#263](https://github.com/clearisok/zhixu-erp/issues/263) · [开发控制台](https://github.com/users/clearisok/projects/1/views/7) · [操作与恢复](features/CODEX_CONSOLE.md)
+2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#266 价格方案与保存范围 v1](tasks/active/issue266-quote-price-plans.md) · [开发控制台](https://github.com/users/clearisok/projects/1/views/7)
 
-控制台沿用原 Project #1，复用已有 Issue，开发状态、用户验收、PR、CI、冲突与 Next 各按独立证据更新。原六视图、业务字段和启用的两条自动化保留。初次回读 45 行，7 个缺乏开发关联的旧 Issue 保留原状。Mac 需要已登录的用户、可用的 GitHub CLI 和本机同步服务。休眠、离线或认证失效时核对进度时间和开发有效期。
+报价明细的「仅保存当前版本」限制成本复制，仍会保存整张草稿。合成样例复现同组重复行、跨单位、独立字段及目标已有手改时的覆盖风险，尚未核实实际数据是否受影响。[#266](https://github.com/clearisok/zhixu-erp/issues/266) 处于 Design。方案条位置、默认同步范围与独立标记语义待评审，业务代码、数据及部署均未改动。
 
-独立任务 [#259](https://github.com/clearisok/zhixu-erp/pull/259) 已合并。其 [Next 发布回执](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8098480724) 和本次只读构建检查对应 d5d7e099。业务验收见 [#258](https://github.com/clearisok/zhixu-erp/issues/258)。此前的 [#245 发布记录](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8096603067) 保留原版本。
-
-#263 仅涉及开发管理。[PR #264](https://github.com/clearisok/zhixu-erp/pull/264) 保留上次成功的事件数，事件减少时阻止重试写入和追加事件，须先补回原记录。[修复与合并授权](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099265673)不涉及 Next 发布、业务采集或数据库变更。控制台使用效果待用户验收。详见[变更前状态](tasks/completed/2026-12-27-before-263/CURRENT_STATE.md)、[变更前接力](tasks/completed/2026-12-27-before-263/AI_HANDOFF.md)。
+[#264](https://github.com/clearisok/zhixu-erp/pull/264) 已合入本次基线。开发控制台使用效果仍待用户验收，事件缺失按[恢复说明](features/CODEX_CONSOLE.md)处理。此前的 [#263 状态与发布证据](tasks/completed/2026-12-27-before-266/CURRENT_STATE.md)和[接力](tasks/completed/2026-12-27-before-266/AI_HANDOFF.md)保留原时点。#266 不改变 [Next 发布记录](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8098480724)。

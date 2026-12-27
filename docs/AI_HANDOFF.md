@@ -1,9 +1,7 @@
-# 织序 · 开发控制台接力
+# 织序 · 价格方案评审接力
 
-2026-12-27 · main **d5d7e099923ad8361559b24b1b0210d6910dfdd2** · [#263 用户范围](https://github.com/clearisok/zhixu-erp/issues/263) · [06 · Codex 开发控制台](https://github.com/users/clearisok/projects/1/views/7)
+2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#266](https://github.com/clearisok/zhixu-erp/issues/266) · [调研、线框、复现与验收 v1](tasks/active/issue266-quote-price-plans.md)
 
-沿用 Project #1 的原 Issue、六个视图和业务状态。同步只写 16 个新列。Mac 用户服务 `com.weaveops.codex-console` 用工作树外的副本和私有事件目录，按约一分钟核对。核验时看 `status.json` 的时间、差异与回读数量。不同步凭据、命令、原对话或绝对路径。验收和部署须各自核对原始证据。
+从干净基线建立 `chore/quote-price-plan-design-266`，本轮限调研与方案 PR。相关测试 57 项通过，另有 8 个纯内存样例记录现状。未验证生产记录或实机业务流程。
 
-首次核实 45 行。[D263](DECISION_LOG.md) 证据固定在 [2e608a57](https://github.com/clearisok/zhixu-erp/commit/2e608a579c166468b0cff8932da0733a74991088)。[用户授权修复并合并 #264](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099265673)，从干净的 `chore/codex-project-console` 提交 `9845bd2f11a0cc2a08bea82e2581787147dbbf3c` 接续。修复重复同步时丢失上次成功事件数的问题，缺失时按[恢复说明](features/CODEX_CONSOLE.md#同步提示事件缺失)处理。CI、合并及安装副本核对见 [#263](https://github.com/clearisok/zhixu-erp/issues/263)，不代替用户验收。
-
-此前的 [#259 接力](tasks/completed/2026-12-27-before-263/AI_HANDOFF.md) 与[状态](tasks/completed/2026-12-27-before-263/CURRENT_STATE.md)保留原时点。后续发布回执以 [#258](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8098480724) 为准。
+下一步核对 Issue 中用户对布局、默认复制与独立标记的决定。未批准前不改变保存行为。若进入开发，先覆盖同组重复行、单位差异、草稿冲突和切换后续动作，按[发布基线](features/RELEASE_BASELINE_GUARD.md)核对当时的 main、权限及 UI 影响。此前的 [#263 接力](tasks/completed/2026-12-27-before-266/AI_HANDOFF.md)和[状态](tasks/completed/2026-12-27-before-266/CURRENT_STATE.md)已归档。
