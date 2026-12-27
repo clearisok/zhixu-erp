@@ -32,7 +32,7 @@ export type ArrivalOptions = Record<
 export async function readArrivals(c: PoolClient) {
   return (
     await c.query<Receipt>(
-      "SELECT group_key, fingerprint, arrived::text, captured_at AS capture FROM cargo_batch_arrivals",
+      "SELECT group_key, fingerprint, arrived::text FROM cargo_batch_arrivals",
     )
   ).rows;
 }

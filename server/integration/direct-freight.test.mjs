@@ -409,7 +409,8 @@ test("only an exact archived issuance can establish the missing v1 identity", as
   assert.equal(validateArchivedReceipts(s,owners,[{...saved,capture:new Date(0)}]).size,0);
   assert.equal(validateArchivedReceipts(s,[],[saved]).size,0);
   s.arrivalProofs=validateArchivedReceipts(s,owners,[saved]);
-  const {receipts} = projectMerges(s,owners,[saved],[]);
+  const {receipts} = projectMerges(s,owners,[{...saved,capture:undefined}],[]);
+  assert.equal(projectMerges(s,owners,[{...saved,arrived:"2026-12-22"}],[]).receipts[0].fingerprint,proof.legacy());
   assert.equal(receipts[0].fingerprint,proof.fingerprint);
   assert.equal(saved.fingerprint,proof.legacy());
   applyArrivals(s,linked,receipts);
@@ -417,4 +418,20 @@ test("only an exact archived issuance can establish the missing v1 identity", as
   const changed=project(["DEMO-222"],true);
   changed.s.orders[0].items[0].name="changed";
   assert.match(applyArrivals(changed.s,changed.linked,receipts,"buyer")[group.id].reason,/有变/);
+});
+
+test("historical projection works with the app role's three receipt columns", async () => {
+  const {historicalArrivals}=await import("../local-edition/historical-arrivals.ts");
+  const granted = /^SELECT group_key, fingerprint, arrived::text FROM cargo_batch_arrivals$/;
+  let reads=0,releases=0;
+  const pool={connect:async()=>({
+    query:async sql=>{
+      if(sql.includes("cargo_batch_arrivals")){ assert.match(sql,granted);reads++ }
+      return {rows:[]}
+    },
+    release:()=>{releases++}
+  })};
+  const feed={receiptPins:async()=>[[1,"stub",[]]],freight:{arrivalProof:async()=>{throw Error("missing")}}};
+  assert.equal((await historicalArrivals(pool,feed,{})).size,0);
+  assert.equal(reads,1);assert.equal(releases,1);
 });

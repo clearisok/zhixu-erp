@@ -171,7 +171,7 @@ export function projectMerges(
   if (snapshot.arrivalProofs?.size)
     receipts = receipts.map((r) => {
       const fingerprint = snapshot.arrivalProofs?.get(
-        digest([r.capture?.getTime(), r.group_key, r.fingerprint]),
+        digest([r.group_key, r.fingerprint, r.arrived]),
       );
       return fingerprint ? { ...r, fingerprint } : r;
     });

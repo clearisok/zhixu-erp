@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { blocked } from "../cargo/batch-arrivals.js";
+import { blocked, readArrivals } from "../cargo/batch-arrivals.js";
 import { ownedContracts } from "../cargo/contract-scope.js";
 import { digest } from "../cargo/demand-exceptions.js";
 import { projectFreight } from "../cargo/direct-freight.js";
@@ -28,7 +28,10 @@ export function validateArchivedReceipts(
       continue;
     const proof = evidence(lines);
     if (proof.legacy() !== old.fingerprint) continue;
-    verified.set(digest([at, key, old.fingerprint]), proof.fingerprint);
+    verified.set(
+      digest([key, old.fingerprint, old.arrived]),
+      proof.fingerprint,
+    );
   }
   return verified;
 }
@@ -41,23 +44,45 @@ export async function historicalArrivals(
   archive: GpsSnapshot,
 ) {
   const proofs = new Map<string, string>();
-  const { rows } = await pool.query<Receipt>(
-    "SELECT group_key, fingerprint, captured_at AS capture, arrived::text FROM cargo_batch_arrivals WHERE NOT (members -> 0 ? 'identity')",
-  );
-  if (!rows.length) return proofs;
+  // Never extend the app role's three-column receipt grant. The sealed
+  // references bind exactly the immutable receipt, timestamp and pointer.
+  const pins = await feed.receiptPins().catch(() => []);
+  if (!pins.length) return proofs;
   const c = await pool.connect();
-  const owners = await ownedContracts(c).finally(() => c.release());
-  for (const at of new Set(rows.map((r) => r.capture!.getTime()))) {
+  let rows: Receipt[], owners: ContractLink[];
+  try {
+    rows = await readArrivals(c);
+    owners = await ownedContracts(c);
+  } finally {
+    c.release();
+  }
+  const seen = new Set<string>();
+  for (const [at, manifest, ids] of pins) {
     try {
-      const { value } = await feed.freight.arrivalProof(at);
-      if (Date.parse(value.at) !== at || value.isolated?.length) continue;
+      const { value, key } = await feed.freight.arrivalProof(at);
+      if (
+        key !== manifest ||
+        Date.parse(value.at) !== at ||
+        value.isolated?.length
+      )
+        continue;
+      const references = new Set(ids);
+      const receipts = rows
+        .filter((r) =>
+          references.has(digest([at, r.group_key, r.fingerprint, r.arrived])),
+        )
+        .map((r) => ({ ...r, capture: new Date(at) }));
+      if (!receipts.length) continue;
       const snapshot = verifyGpsPhases(projectFreight(value, archive));
-      for (const [key, hash] of validateArchivedReceipts(
+      for (const [id, hash] of validateArchivedReceipts(
         snapshot,
         owners,
-        rows,
-      ))
-        proofs.set(key, hash);
+        receipts,
+      )) {
+        if (seen.has(id)) proofs.delete(id);
+        else proofs.set(id, hash);
+        seen.add(id);
+      }
     } catch {
       console.warn("Historical arrival proof unavailable, retaining review");
     }
