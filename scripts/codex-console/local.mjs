@@ -32,9 +32,13 @@ export function worktrees(common) {
   });
   const heads = trees.filter(t => t.branch && t.branch !== 'main');
   if (heads.length) {
-    const subjects = git(prefix,'log','--no-walk','--format=%H %s',...heads.map(t => t.sha));
+    const subjects = git(prefix,'log','--no-walk','--format=%H %ct %s',...heads.map(t => t.sha));
     for (const line of subjects.split('\n')) {
-      for (const tree of heads.filter(t => t.sha === line.slice(0,40))) tree.refs = references(line.slice(41));
+      const [oid, timestamp, ...title] = line.split(' ');
+      for (const tree of heads.filter(t => t.sha === oid)) {
+        tree.committed = Number(timestamp)*1000;
+        tree.refs = references(title.join(' '));
+      }
     }
   }
   return trees;
