@@ -41,6 +41,7 @@ export async function withDeskBrowser(t, x, exercise) {
       "--disable-extensions",
       "--remote-debugging-port=0",
       "--user-data-dir=" + temp,
+      ...(process.platform === "darwin" ? ["--use-mock-keychain"] : []),
       "about:blank",
     ],
     { stdio: "ignore", windowsHide: true },

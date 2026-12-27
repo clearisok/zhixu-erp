@@ -928,6 +928,9 @@ test("Merge: successive additions keep the signed prefix and target estimate whe
     third[cols.indexOf("ckdh")] = "OUT3";
     third[cols.indexOf("cydh")] = "SEND3";
     feed.materials.rows.push(third);
+    feed.ledgers[6086930].rows.push([
+      third[cols.indexOf("ExpContractNo")], 502, "面料", "SEND3", 15, "米", "生效",
+    ]);
   }
   reset(extra);
   const initial = await overview();
@@ -960,4 +963,87 @@ test("Merge: successive additions keep the signed prefix and target estimate whe
   assert.equal(view.shipments[0].confirmed, 3);
   assert.deepEqual(view.shipments[0].eta, target.eta);
   assert.deepEqual(view.shipments[0].mergedIssues, ["OUT2", "OUT3"]);
+});
+
+test("Receipt integrity: every allocation must be effective, reconciled and in the same unit", async t => {
+  const { refresh, request, pool, edition } = await fixture(t, false);
+  const at = edition.gps.capturedAt;
+  const get = () => request("buyer", "cargo/gps");
+  const initial = await get(), group = initial.shipments[0].id;
+  const draft = { group, signature: initial.arrivals[group].signature, arrived: day() };
+  const check = async (edit, reason) => {
+    refresh(0, at, edit);
+    const current = await get();
+    assert.match(current.arrivals[group].reason, reason);
+    assert.equal(current.shipments.find(s => s.id === group).phase, "待复核");
+    await request("buyer", "cargo/arrivals", draft, 409);
+  };
+  for (const status of ["草拟", "作废", ""])
+    await check(f => { f.ledgers[6086930].rows[0][6] = status; }, /状态/);
+  await check(f => { f.ledgers[6086930].rows.length = 0; }, /状态|依据/);
+  await check(f => { f.ledgers[6086930].rows[0][5] = "千克"; }, /单位/);
+  await check(f => {
+    const {fields, rows} = f.materials;
+    for (const row of rows)
+      if (row[fields.indexOf("cymxid")] === 21) row[fields.indexOf("OutStoreNum")] = 50;
+  }, /数量/);
+  await check(f => {
+    f.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]);
+    f.ledgers[6086930].rows[1][6] = "草拟";
+  }, /状态/);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount, 0);
+  refresh(0, at);
+  await request("buyer", "cargo/arrivals", draft);
+});
+
+test("Receipt integrity: identity changes and subsequent void never inherit a manual arrival", async t => {
+  const { refresh, request, pool, read, edition } = await fixture(t, false);
+  const at = edition.gps.capturedAt;
+  const get = () => request("buyer", "cargo/gps");
+  const initial = await get(), group = initial.shipments[0].id;
+  const draft = { group, signature: initial.arrivals[group].signature, arrived: day() };
+  const unit = f => {
+    for (const table of [f.materials, ...Object.values(f.ledgers)])
+      for (const row of table.rows)
+        for (let i = 0; i < row.length; i++) if (row[i] === "米") row[i] = "千克";
+  };
+  refresh(0, at, unit);
+  await request("buyer", "cargo/arrivals", draft, 409);
+  refresh(0, at);
+  await request("buyer", "cargo/arrivals", draft);
+  const history = () => pool.query("SELECT members, fingerprint FROM cargo_batch_arrivals");
+  const saved = (await history()).rows;
+  for (const edit of [
+    unit,
+    f => { f.ledgers[6086930].rows[0][6] = "作废"; },
+    ...["CnName", "CnColor", "CnComposition"].map(field => f => {
+      for (const table of [f.materials, f.ledgers[6086257]])
+        for (const row of table.rows)
+          if (row[table.fields.indexOf("id")] === 101) row[table.fields.indexOf(field)] = "变更";
+    }),
+  ]) {
+    refresh(0, undefined, edit);
+    const view = await get();
+    assert.equal(view.shipments.find(s => s.id === group).phase, "待复核");
+    assert.equal(view.arrivals[group].signature, undefined);
+    const params = { follow: "supplier", filter: "all", batch };
+    const data = await read("follow", params);
+    const detail = await read("follow", { ...params, group: data.groups.find(g => g.name === supplier).id, revision: data.revision, part: 0 });
+    const row = detail.detail.rows.find(r => r.material.ps[0].no === "PO-101");
+    assert.equal(row.material.b[0].arr, "");
+    assert.equal(row.facts.arrived, 0);
+    assert.equal(row.facts.arrivalGap, 100);
+    await request("buyer", "cargo/arrivals", draft, 409);
+  }
+  refresh();
+  assert.equal((await get()).shipments[0].confirmed, 1);
+  assert.deepEqual((await history()).rows, saved);
+});
+
+test("Receipt integrity: invalid newly merged allocation cannot inherit a signed invoice", async t => {
+  const { reset, arrive, initial, preview, input, count, overview } = await mergeCase(t);
+  await arrive(initial);
+  reset(f => { f.ledgers[6086930].rows[1][6] = "草拟"; });
+  await preview({ ...input, capturedAt: (await overview()).capturedAt }, 409);
+  assert.equal(await count(), 0);
 });

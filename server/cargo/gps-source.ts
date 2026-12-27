@@ -221,7 +221,7 @@ export function decodeGps(input: unknown) {
   );
   return { capturedAt, day: date, start, rules, orders, phaseCounts };
 }
-export type GpsSnapshot = ReturnType<typeof decodeGps> & { direct?: boolean; tracking?: boolean; incompleteBatches?: Set<string> };
+export type GpsSnapshot = ReturnType<typeof decodeGps> & { direct?: boolean; tracking?: boolean; incompleteBatches?: Set<string>; arrivalProofs?: ReadonlyMap<string, string> };
 export type GpsTrack = GpsSnapshot["orders"][number];
 export type GpsItem = GpsTrack["items"][number];
 export type GpsBatch = GpsItem["batches"][number];

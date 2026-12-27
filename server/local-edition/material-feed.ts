@@ -161,9 +161,10 @@ export function materialFeed(
     const path = join(root, "next-" + name + ".json");
     async function manifest(
       key?: string,
+      pin?: number,
     ): Promise<{ meta: Meta; hash: string }> {
       const x = JSON.parse(
-        (await read(key ? history(key) : path, true)).toString(),
+        (await read(pin !== undefined ? join(root, "next-arrival-proof-" + pin + ".json") : key ? history(key) : path, true)).toString(),
       );
       if (
         !x.meta ||
@@ -175,8 +176,8 @@ export function materialFeed(
         throw Error("direct_manifest");
       return x;
     }
-    async function load(previous?: string, key?: string) {
-      const x = await manifest(key);
+    async function load(previous?: string, key?: string, pin?: number) {
+      const x = await manifest(key, pin);
       if (previous === x.hash) return;
       const bytes = await read(join(root, x.meta.file), true).catch((e) => {
         if (e.code === "ENOENT") throw Error("direct_history_missing");
@@ -191,6 +192,11 @@ export function materialFeed(
     return {
       manifest,
       load,
+      // Only a preserved publication pointer, never a scan of orphan bodies.
+      async arrivalProof(pin: number) {
+        if (name !== "declared-freight" || !Number.isSafeInteger(pin)) throw Error("invalid_receipt_pin");
+        return (await load(undefined, undefined, pin))!;
+      },
       async at(key: string) {
         return (await load(undefined, key))!;
       },
