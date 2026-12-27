@@ -30,7 +30,7 @@ import {
 export type PickGps =
   | { type: "item"; orderId: string; id: string; allocationId?: string }
   | { type: "plan"; orderId: string; id: string }
-  | { type: "shipment"; orderId: string; id: string };
+  | { type: "shipment"; orderId: string; id: string; transitRevision?: string; sample?: boolean };
 type Nav = { go: (path: string) => void; pick: (item: PickGps) => void };
 export function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
@@ -174,11 +174,15 @@ function Material({
     </>
   );
 }
-function Shipment({ orderId, id, pick, go }: PickGps & Nav) {
+function Shipment({ orderId, id, pick, go, transitRevision, sample, action }: PickGps & Nav & {
+  transitRevision?: string; sample?: boolean; action?: ReactNode;
+}) {
   const [q, search] = useState(""),
     [start, page] = useState(0);
   const url = new URLSearchParams({ group: id });
   if (orderId) url.set("orderId", orderId);
+  if (transitRevision) url.set("transitRevision", transitRevision);
+  if (sample) url.set("sample", "1");
   const req = useGpsQuery<GpsShipment>("/shipment?" + url);
   if (!req.data) return <GpsPending {...req} />;
   const { shipment: s, lines } = req.data;
@@ -203,6 +207,7 @@ function Shipment({ orderId, id, pick, go }: PickGps & Nav) {
   return (
     <>
       <h3>{shipmentTitle(s)}</h3>
+      {action}
       {req.data.direct && (
         <ShipmentStart group={id} orderId={orderId} capturedAt={req.data.capturedAt} refresh={req.retry} />
       )}
@@ -363,12 +368,17 @@ export function GpsDrawer({
   value,
   close,
   go,
+  action,
 }: {
   value: PickGps;
   close: () => void;
   go: Nav["go"];
+  action?: ReactNode;
 }) {
-  const direct = useGps()?.edition.direct;
+  const ctx = useGps();
+  const direct = ctx?.edition.direct;
+  const revision = value.type === "shipment" && value.transitRevision;
+  const changed = revision && ctx?.data?.calendar?.revision !== revision;
   const [stack, navigate] = useState([value]);
   const current = stack[stack.length - 1];
   const pick = (item: PickGps) => navigate((list) => [...list.slice(-6), item]);
@@ -382,8 +392,8 @@ export function GpsDrawer({
   return (
     <Drawer
       open
-      onClose={close}
-      eyebrow={direct?"艾诺科 · 只读":"Cargo-GPS · 只读快照"}
+      onClose={revision && stack.length > 1 ? () => navigate(list => list.slice(0, -1)) : close}
+      eyebrow={action && stack.length === 1 ? "艾诺科" : direct?"艾诺科 · 只读":"Cargo-GPS · 只读快照"}
       title={
         current.type === "item"
           ? "物料明细"
@@ -400,14 +410,15 @@ export function GpsDrawer({
           >
             返回上一级
           </button>
-        ) : null
+        ) : revision ? <button className="wn-btn" onClick={close}>返回</button> : null
       }
     >
       <div
         className="wn wg-detail"
         key={current.type + current.orderId + current.id}
       >
-        <Content {...current} {...nav} />
+        {changed ? <p role="alert">出运批次已变更，请返回重新核对</p> :
+          <Content {...current} {...nav} action={stack.length === 1 ? action : undefined} />}
       </div>
     </Drawer>
   );

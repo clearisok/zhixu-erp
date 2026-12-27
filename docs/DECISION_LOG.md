@@ -1,5 +1,11 @@
 # 决策日志
 
+### D269 · C2 直采出运日历与历史时效
+
+2026-12-27 · Active · [批准的 C2 v1 范围](tasks/active/issue269-transit-calendar.md)。沿用 D224-B、D238、D252 和 D230-C1.1。仅在直采出运总表以[完整最终批次](../server/cargo/transit-times.ts)看待到厂记录，沿用整票预计日及上海快照日期，未来七天为次日起七个自然日。单独缺预计依据的批次可查看，不能由此开放登记。
+
+运输时效另需历史查看权限。同一天、同一方式出库，有一致原登记或人工到厂实绩的完整票按组计一次。全期与最近十批分别计算自然日差中位数及票数，排除预计补录。统计不改变出运建议或开工四档。[界面与回查](../features/next-desk/transit-calendar.tsx)沿用原排单与整票登记权限，不新增写接口。
+
 ### D263-3 · 获批新模块的独立工作树
 
 2026-12-27 · Active · [用户要求与范围 v3](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8113715791)。由接收批准的 Codex 主动调用[开工入口](../scripts/codex-console.mjs)，先核对用户对具体方案和范围的明确授权，再由[工作树脚本](../scripts/codex-console/module.mjs)核验本仓库 Issue、决定回执、远端主线和现有任务。每个新模块使用独立 Issue、工作树和分支。创建前按 Issue 互斥，创建后核对工作树身份与基线，重复命令只核实原绑定。开工后必须在目标目录操作。[进度事件](../scripts/codex-console/sync.mjs)拒绝错目录和错分支。保留既有任务与用户文件，旧任务不迁移。不轮询对话判定批准，不自动启动其他会话、合并或部署。[隔离回归](../scripts/__tests__/codex-console-module.test.mjs)。

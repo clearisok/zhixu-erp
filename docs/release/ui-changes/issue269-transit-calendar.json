@@ -1,0 +1,31 @@
+{
+  "baselineSha": "08414bba6c56c48f2cafbea77df0ec7e03bc22fa",
+  "level": "V2",
+  "paths": [
+    "features/next-desk/batch-arrival.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/gps-model.ts",
+    "features/next-desk/gps.tsx",
+    "features/next-desk/shipment-items.tsx",
+    "features/next-desk/transit-calendar.css",
+    "features/next-desk/transit-calendar.tsx",
+    "features/next-desk/transit-model.ts"
+  ],
+  "pages": [
+    "material",
+    "order-list",
+    "order-detail"
+  ],
+  "visibleDifference": "艾诺科直采总表增加默认收起的到厂日历。日期、周与月历筛选复用原表、整票确认及物料联查。按权限展开历史时效与样本，保留原状态筛选、导出、单合同入口和四档风险。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue269-transit-calendar.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue269-transit-calendar.md",
+    "server/integration/next-start-follow.integration.test.mjs",
+    "server/integration/direct-freight.test.mjs",
+    "tests/next-gps.test.mjs"
+  ]
+}

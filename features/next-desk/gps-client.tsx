@@ -22,7 +22,7 @@ import { json } from "./data";
 import { stamp } from "./gps-model";
 
 const Denied = createContext<() => void>(() => undefined);
-type Result<T> = { key: string; data?: T; error?: string };
+type Result<T> = { key: string; data?: T; error?: string; transitChanged?: boolean };
 
 export function useGpsQuery<T>(
   path: string | null,
@@ -75,6 +75,10 @@ export function useGpsQuery<T>(
         .catch((e) => {
           if (stop.signal.aborted) return;
           if (e.status === 401 || e.status === 403) denied();
+          if (e.status === 409 && path.includes("transitRevision=")) {
+            set({ key, error: "出运批次已变更，请刷新后重新核对", transitChanged: true });
+            return;
+          }
           set({
             key,
             error:
@@ -103,7 +107,10 @@ export function useGpsQuery<T>(
     data: current?.data,
     error: current?.error,
     refresh: () => tick((n) => n + 1),
-    retry: () => again((n) => n + 1),
+    retry: () => {
+      if (current?.transitChanged) parent?.refresh();
+      again((n) => n + 1);
+    },
   };
 }
 export function useGpsSearch(

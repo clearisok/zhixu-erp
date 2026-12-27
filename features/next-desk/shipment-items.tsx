@@ -14,9 +14,11 @@ export function useShipmentItems(
   batch: GpsShipmentSummary,
   capturedAt?: string,
   orderId?: string,
+  transitRevision?: string,
 ) {
   const params = new URLSearchParams({ group: batch.id });
   if (orderId) params.set("orderId", orderId);
+  if (transitRevision) params.set("transitRevision", transitRevision);
   const request = useGpsQuery<GpsShipment>("/shipment?" + params);
   const detail = request.data;
   if (!detail) return { ...request, lines: undefined, changed: false };
@@ -41,14 +43,16 @@ export function ShipmentItemsDialog({
   batch,
   capturedAt,
   orderId,
+  transitRevision,
   close,
 }: {
   batch: GpsShipmentSummary;
   capturedAt: string;
   orderId?: string;
+  transitRevision?: string;
   close: () => void;
 }) {
-  const items = useShipmentItems(batch, capturedAt, orderId);
+  const items = useShipmentItems(batch, capturedAt, orderId, transitRevision);
   return (
     <Modal open title="关联物料" className="wg-shipment-modal" onClose={close}>
       <Facts

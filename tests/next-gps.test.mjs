@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { columns } from "../features/next-desk/model.ts";
+import { arrivalWindow, addDay } from "../features/next-desk/transit-model.ts";
 import {
   amount,
   gpsPriority,
@@ -14,6 +15,24 @@ import {
   shipmentMatches,
   stamp,
 } from "../features/next-desk/gps-model.ts";
+
+test("calendar counts searched tickets before slicing and covers calendar boundaries", () => {
+  const d = "2026-12-26";
+  const dates = { a:"2026-12-25", b:d, c:"2026-12-27", d:"2027-01-02", e:"2027-01-03", f:null };
+  const rows = Object.keys(dates).concat("unresolved").map(id=>({id}));
+  const view = (key, items=rows)=>arrivalWindow(items,{dates},d,key);
+  const ids = key=>view(key).list.map(s=>s.id).join("");
+  assert.deepEqual(["late","today","next","unknown","2026-12-29","2027-01-03"].map(ids),
+    ["a","b","cd","f","","e"]);
+  assert.equal(view("today").count("2026-12"),3);
+  assert.equal(view("today").count("2027-01"),2);
+  assert.equal(view("today",rows.slice(3)).count("next"),1);
+  assert.equal(addDay("2028-03-01",-1),"2028-02-29");
+  const many = Array.from({length:31},(_,i)=>({id:"g"+i}));
+  const full=arrivalWindow(many,{dates:Object.fromEntries(many.map(s=>[s.id,d]))},d,"today");
+  assert.equal(full.count("today"),31);
+  assert.equal(full.list.slice(25).length,6);
+});
 
 test("snapshot time, zero and unknown quantities, and dispatch vs actual receipt stay distinguishable", () => {
   assert.equal(stamp("2026-01-01T16:00:01Z"), "2026-01-02 00:00");
