@@ -7382,6 +7382,15 @@
       "sha256": "a7be82682c33388cd0a03b260c72eed6a705293f5b4265dfd7b2d58b1fa83447",
       "supersedes": "codex-module-start-263-20261227",
       "changeReason": "D269 defines complete-ticket arrival dates and access to verified historical transit times. Preserve D238, D252 and C1 shipping thresholds."
+    },
+    {
+      "id": "next-arrival-calendar-pr272",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "25cd07d7d68fd998c0338b4ac2dc0b40379c29d6",
+      "sha256": "fcf965c9e2ec5084d773669837c4ab7abedc3b49ebb23cb00f646ffc57f7a142",
+      "mergeOf": ["next-arrival-calendar-269-20261227", "next-planning-arrivals-pr271"],
+      "changeReason": "Preserve D269 alongside D270 and D266. Apply the same whole-shipment evidence checks to the arrival calendar and transit history."
     }
   ],
   "pages": [
