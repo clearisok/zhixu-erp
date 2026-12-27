@@ -65,9 +65,9 @@ async function fixture(t, withUi = false, extra = 0) {
   const overview = await request("buyer", "cargo/gps");
   const group = name => overview.shipments.find(s => s.invoices.includes(name)).id;
   const first = group("FIRST-CX"), shared = group("LINK-CX");
-  const register = () => request("buyer", "cargo/arrivals", {
+  const register = (status = 200) => request("buyer", "cargo/arrivals", {
     group: first, signature: overview.arrivals[first].signature, arrived: day(),
-  });
+  }, status);
   return { ...app, read, request, shared, register };
 }
 
@@ -89,6 +89,8 @@ test("C2 separates shipment, history and schedule grants and rejects stale snaps
   const express = result=>result.methods.find(m=>m.mode==="Express");
   assert.equal(express(await stats(buyer)).count,0);
   await register();
+  await register(409);
+  await request("buyer","cargo/gps/shipment?group="+shared+"&transitRevision="+buyer.calendar.revision,undefined,409);
   await stats(buyer,"buyer",409);
   const after = await read("buyer");
   assert.deepEqual(Object.keys(after.calendar.dates),[shared]);
@@ -122,6 +124,7 @@ test("C2 calendar returns to the selected day, confirms once, inspects samples a
       await evaluate(b+".click()");
     }
     const toggle=".wg-arrival-toggle";
+    const historyRequests = () => evaluate("performance.getEntriesByType('resource').filter(e=>e.name.includes('/gps/transit-times?')).length");
     const today=".wg-arrival-tabs button:nth-child(2)";
     const checkDay=n=>until(query(today)+`?.innerText.includes("${n}")`,"today count "+n);
     const close = async () => {
@@ -135,11 +138,24 @@ test("C2 calendar returns to the selected day, confirms once, inspects samples a
         await visit("/transit");
         await has("FIRST-CX");
         assert.equal(await evaluate(query(toggle)+".getAttribute('aria-pressed')"),"false");
-        await click("到厂日历");
+        if (width === 1440) {
+          await evaluate(query(toggle)+".focus()");
+          for (const type of ["keyDown","keyUp"]) await command("Input.dispatchKeyEvent", {
+            type, key:"Enter", code:"Enter", windowsVirtualKeyCode:13,
+            ...(type === "keyDown" ? {text:"\r",unmodifiedText:"\r"} : {}),
+          });
+        } else {
+          await command("Emulation.setTouchEmulationEnabled",{enabled:true});
+          const point=await evaluate(`(() => {const r=${query(toggle)}.getBoundingClientRect();
+            return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+          await command("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[point]});
+          await command("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+        }
         await checkDay(1);
         await screen("c2-today-"+width);
         await click("未来 7 天");
         await has("LINK-CX");
+        await screen("c2-week-"+width);
         await click(day(1)+" 待到厂 1 批", ".wg-week button");
         await has(day(1));
         await click(day(1), ".wg-pick-day");
@@ -158,8 +174,11 @@ test("C2 calendar returns to the selected day, confirms once, inspects samples a
         await click("无预计");
         await has("暂无待到厂批次");
         await click("回到今天");
+        const before = await historyRequests();
         await click("运输时效");
         await has("已核实整票");
+        assert.equal(await historyRequests(), before + 1);
+        if (width === 1440) assert.equal(before, 0);
         await click("快递",".wg-duration");
         await has("暂无合格样本");
         await close();
@@ -180,6 +199,8 @@ test("C2 calendar returns to the selected day, confirms once, inspects samples a
       await click("快递",".wg-duration");
       await has("FIRST-CX");
       await screen("c2-history-320");
+      await command("Emulation.setDeviceMetricsOverride",{width:1440,height:920,deviceScaleFactor:1,mobile:false});
+      await screen("c2-history-1440");
       await click("FIRST-CX",".wg-transit-samples button");
       await has("人工登记");
       await click("返回",".wg-drawer footer button");

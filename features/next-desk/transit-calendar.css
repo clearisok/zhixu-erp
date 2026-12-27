@@ -7,7 +7,7 @@
   margin: 0;
   border: 0;
 }
-.wg-arrival-tabs :is(.wg-pick-day,.wg-show-times),
+.wg-arrival-tabs :is(.wg-pick-day, .wg-show-times),
 .wg-arrival-result,
 .wg-month-title,
 .wg-week button {
@@ -19,7 +19,8 @@
   margin-left: auto;
   color: var(--forest-dark);
 }
-.wg-arrival-tabs svg, .wg-transit-history svg {
+.wg-arrival-tabs svg,
+.wg-transit-history svg {
   width: 15px;
   height: 15px;
 }
@@ -29,7 +30,8 @@
 .wn .wg-arrival-tabs button:hover {
   color: var(--forest);
 }
-.wg-week, .wg-month-days {
+.wg-week,
+.wg-month-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 3px;
@@ -92,7 +94,8 @@
 .wn .wg-month-days button .wg-overdue {
   color: #ad5a11;
 }
-.wn .wg-week button:hover, .wn .wg-month-days button:hover {
+.wn .wg-week button:hover,
+.wn .wg-month-days button:hover {
   background: var(--mint);
 }
 .wn .wg-month-days button[aria-pressed="true"],
@@ -138,11 +141,26 @@
 .wg-transit-history button[aria-expanded="true"] {
   background: var(--mint);
 }
-.wn :is(.wg-month-days,.wg-week,.wg-transit-history) button:focus-visible,
+.wn :is(.wg-month-days, .wg-week, .wg-transit-history) button:focus-visible,
 .wn.wg-transit-history button:focus-visible {
   outline: 2px solid var(--forest);
 }
 @container logistics (max-width: 660px) {
+  .wn .wg-row:has(.wg-arrival-toggle[aria-pressed="true"]) {
+    gap: 8px;
+  }
+  .wn .wg-row:has(.wg-arrival-toggle[aria-pressed="true"]) input.wg-input {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .wn .wg-row:has(.wg-arrival-toggle[aria-pressed="true"]) .wn-btn {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+  .wn .wg-row:has(.wg-arrival-toggle[aria-pressed="true"]) small {
+    order: 2;
+    margin: 0 0 0 auto;
+  }
   .wn .wg-ledger > .wg-arrival-tabs {
     display: grid;
     grid-template-columns: auto auto auto auto;
@@ -159,6 +177,11 @@
     flex-direction: column;
     gap: 3px;
     font-size: 11px;
+  }
+}
+@container logistics (max-width: 295px) {
+  .wg-row:has(.wg-arrival-toggle[aria-pressed="true"]) .wn-btn:last-child svg {
+    display: none;
   }
 }
 @media (max-width: 420px) {

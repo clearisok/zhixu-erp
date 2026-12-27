@@ -130,6 +130,13 @@ test("Only verified whole tickets with one original day, mode and receipt enter 
     return transitTimes(scope).methods.reduce((n,row)=>n+row.count,0);
   }
   assert.equal(view(sample(["09","09"])),1);
+  assert.equal(view(sample(["09","09"]), lines => {
+    for (const line of lines) line.arrived = line.issueDay;
+  }),1);
+  for (const invalid of [{issueDay:"2026-11-31",day:"2026-11-31"},{eta:"2026-12-32"},{qty:Infinity}])
+    assert.equal(view(sample(["09","09"]), lines => {
+      for (const line of lines) Object.assign(line, invalid);
+    }),0);
   assert.equal(view(sample()),0); // pre-cutoff ETA
   assert.equal(view(sample(["09","10"])),0);
   for (const override of [{issueMode:"Sea"},{arrived:null},{arrived:"2026-12-01"},

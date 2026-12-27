@@ -5,7 +5,7 @@ import type {
   GpsShipment,
   GpsShipmentSummary,
 } from "../../server/cargo/gps-view";
-import { GpsPending, GpsTable, useGpsQuery } from "./gps-client";
+import { GpsPending, GpsTable, useGps, useGpsQuery } from "./gps-client";
 import { Facts } from "./gps-details";
 import { amount, shipmentTitle } from "./gps-model";
 import { ShipmentStart } from "./start-links";
@@ -19,9 +19,11 @@ export function useShipmentItems(
   const params = new URLSearchParams({ group: batch.id });
   if (orderId) params.set("orderId", orderId);
   if (transitRevision) params.set("transitRevision", transitRevision);
-  const request = useGpsQuery<GpsShipment>("/shipment?" + params);
+  const overview = useGps()?.data;
+  const changed = !!transitRevision && transitRevision !== overview?.calendar?.revision;
+  const request = useGpsQuery<GpsShipment>(changed ? null : "/shipment?" + params);
   const detail = request.data;
-  if (!detail) return { ...request, lines: undefined, changed: false };
+  if (changed || !detail) return { ...request, lines: undefined, changed };
 
   // Never let the list and its detail silently span different syncs or contracts.
   const actual = new Set(detail.lines.map((line) => line.orderId));
@@ -53,6 +55,11 @@ export function ShipmentItemsDialog({
   close: () => void;
 }) {
   const items = useShipmentItems(batch, capturedAt, orderId, transitRevision);
+  if (items.changed) return (
+    <Modal open title="关联物料" className="wg-shipment-modal" onClose={close}>
+      <ShipmentItems items={items} />
+    </Modal>
+  );
   return (
     <Modal open title="关联物料" className="wg-shipment-modal" onClose={close}>
       <Facts

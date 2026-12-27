@@ -363,7 +363,11 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   const [draft, setDraft] = useState<ArrivalDraft>();
   const [merge, setMerge] = useState<MergeDraft>();
   const [merged, setMerged] = useState("");
-  const [itemsBatch, showItems] = useState<GpsOverview["shipments"][number]>();
+  const [itemsBatch, showItems] = useState<{
+    batch: GpsOverview["shipments"][number];
+    capturedAt: string;
+    transitRevision?: string;
+  }>();
   const calendar = overview.direct && !orderId && ctx?.ledger ? overview.calendar : undefined;
   const [showDates, toggle] = useState(false);
   const active = showDates ? calendar : undefined;
@@ -585,7 +589,11 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
                     key="materials"
                     className="wn-link wg-shipment-preview"
                     aria-haspopup="dialog"
-                    onClick={() => showItems(s)}
+                    onClick={() => showItems({
+                      batch: s,
+                      capturedAt: req.data?.capturedAt ?? overview.capturedAt,
+                      transitRevision: active?.revision,
+                    })}
                   >
                     <span>{s.materialPreview?.names.join("、") || "品名待核"}</span>
                     {s.materialPreview && s.materialPreview.count > 2 && (
@@ -598,7 +606,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
               {s.confirmed} / {s.lines} 行
               {!!s.undated && <small>其中 {s.undated} 行无日期</small>}
             </div>,
-            range(s.eta) || "—",
+            range(s.eta) || (active?.dates[s.id] === null ? "运输方式待核" : "—"),
             arrival(s),
             <Badge
               key="status"
@@ -620,9 +628,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
         action={current ? arrival(current) : undefined}/>}
       {itemsBatch && (
         <ShipmentItemsDialog
-          batch={itemsBatch}
-          transitRevision={active?.revision}
-          capturedAt={req.data?.capturedAt ?? overview.capturedAt}
+          {...itemsBatch}
           orderId={orderId}
           close={() => showItems(undefined)}
         />
