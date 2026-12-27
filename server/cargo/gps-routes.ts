@@ -1,4 +1,5 @@
 import { routeMerge } from "./merge-routes.js";
+import { transitScope, transitTimes } from "./transit-times.js";
 import { projectMerges, readMerges } from "./shipment-merges.js";
 import { routeChanges } from "./change-routes.js";
 import { routeFieldGroups } from "./field-groups.js";
@@ -125,6 +126,15 @@ export async function routeGps(
     );
   const access = ["order.view", "style_progress.read"] as const;
   for (const k of access) requirePermission(actor.permissions, k);
+  const times = pathname === prefix + "/transit-times";
+  const shipment = pathname === prefix + "/shipment";
+  const sample = shipment && p.has("sample");
+  const revision = p.get("transitRevision");
+  if (times || sample || revision !== null) {
+    if (!edition.gps.direct || (!times && !shipment)) missing();
+    checkQuery(p, times ? ["transitRevision"] : ["group", "transitRevision", "sample"]);
+    if (!revision || !/^[a-f0-9]{64}$/.test(revision) || (sample && p.get("sample") !== "1")) bad();
+  }
   const v4 =
     pathname === prefix + "/materials" && p.get("view") === "tracking-v4";
   const follow = v4 && p.has("follow") ? followQuery(p) : null;
@@ -170,6 +180,7 @@ export async function routeGps(
   let merges: Awaited<ReturnType<typeof readMerges>> = [];
   let receipts: Awaited<ReturnType<typeof readArrivals>> = [];
   let history = false;
+  let transitHistory = false;
   let editor: string | undefined;
   let rows: OwnedContract[],
     schedule = false;
@@ -177,7 +188,12 @@ export async function routeGps(
     await c.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const current = await readCurrentActor(c, actor);
     for (const k of access) requirePermission(current.permissions, k);
-    history = !!edition.changes && [actor, current].every(a => a.permissions.includes("style_progress.view_history"));
+    transitHistory = [actor, current].every(a => a.permissions.includes("style_progress.view_history"));
+    history = !!edition.changes && transitHistory;
+    if (times || sample) {
+      requirePermission(actor.permissions, "style_progress.view_history");
+      requirePermission(current.permissions, "style_progress.view_history");
+    }
     schedule = [actor, current].every((a) =>
       a.permissions.includes("schedule.view"),
     );
@@ -229,6 +245,22 @@ export async function routeGps(
   const s = viewWithMerges.snapshot,
     linked = matchContracts(s, rows);
   const arrivals = applyArrivals(s, linked, viewWithMerges.receipts, editor);
+  const transit = s.direct && (pathname === prefix || revision !== null)
+    ? transitScope(s, linked, actor.userId, transitHistory,
+        new Set(viewWithMerges.receipts.map(r => r.group_key)), Date.now(), times || sample)
+    : undefined;
+  if (revision !== null) {
+    if (!transit || revision !== transit.calendar.revision ||
+        ((times || sample) && !transit.calendar.freshFor))
+      throw new HttpError(409, "transit_changed", "出运批次已变更，请刷新");
+    if (times) {
+      sendJson(response, 200, transitTimes(transit));
+      return true;
+    }
+    const group = p.get("group") ?? "";
+    if (sample ? !transitTimes(transit).methods.some(m => m.recent.some(r => r.id === group))
+               : !Object.hasOwn(transit.calendar.dates, group)) missing();
+  }
   // Match ownership against the complete catalog first. Filtering earlier
   // could hide a conflicting owner and incorrectly admit a contract.
   const selected = linked.filter((o) =>
@@ -279,7 +311,7 @@ export async function routeGps(
   } else if (resource === "") {
     checkQuery(p, []);
     sendJson(response, 200, {
-      ...gpsOverview(s, linked, editor ? arrivals : undefined),
+      ...gpsOverview(s, linked, editor ? arrivals : undefined, transit?.calendar),
       weaveopsAt: edition.weaveopsAt,
     });
   } else if (resource === "/schedule") {
@@ -291,7 +323,7 @@ export async function routeGps(
     if (!selected.length) missing();
     sendJson(response, 200, gpsDetail(s, selected[0], schedule));
   } else if (resource === "/shipment") {
-    checkQuery(p, ["orderId", "group"]);
+    if (revision === null) checkQuery(p, ["orderId", "group"]);
     const group = p.get("group") ?? "";
     if (!/^[a-f0-9]{32}$/u.test(group)) bad();
     const shipment = gpsShipment(s, selected, group);

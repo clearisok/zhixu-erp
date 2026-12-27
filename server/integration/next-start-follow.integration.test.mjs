@@ -71,6 +71,44 @@ async function fixture(t, withUi = false, extra = 0) {
   return { ...app, read, request, shared, register };
 }
 
+test("C2 separates shipment, history and schedule grants and rejects stale snapshots and receipts", async t => {
+  const { request, register, shared, edition, pool } = await fixture(t);
+  const read = role => request(role,"cargo/gps");
+  const buyer = await read("buyer"), viewer = await read("follow");
+  assert.equal(viewer.calendar.history,false);
+  assert.equal(viewer.calendar.dates[shared],day(1));
+  assert.equal(buyer.calendar.dates[shared],day(1));
+  assert.equal(Object.keys(buyer.calendar.dates).length,2);
+  const stats = (overview, role="buyer",status=200) =>
+    request(role,"cargo/gps/transit-times?transitRevision="+overview.calendar.revision,undefined,status);
+  await stats(viewer,"follow",403);
+  await stats(buyer,"finance",403);
+  await stats(viewer,"buyer",409);
+  await request("buyer","cargo/gps/transit-times",undefined,400);
+  await request("buyer","cargo/gps/transit-times?transitRevision="+buyer.calendar.revision+"&orderId=bad",undefined,400);
+  const express = result=>result.methods.find(m=>m.mode==="Express");
+  assert.equal(express(await stats(buyer)).count,0);
+  await register();
+  await stats(buyer,"buyer",409);
+  const after = await read("buyer");
+  assert.deepEqual(Object.keys(after.calendar.dates),[shared]);
+  const actual = express(await stats(after));
+  assert.equal(actual.count,1);
+  assert.equal(actual.median,4);
+  const samplePath = "cargo/gps/shipment?sample=1&transitRevision="+after.calendar.revision+"&group=";
+  await request("buyer",samplePath+shared,undefined,404);
+  const detail=await request("buyer",samplePath+actual.recent[0].id);
+  assert.equal(detail.shipment.arrivalSource,"manual");
+  await request("follow",samplePath+actual.recent[0].id,undefined,403);
+  edition.gps = {...edition.gps, capturedAt:new Date(Date.now()-3700000).toISOString()};
+  const stale=await read("buyer");
+  assert.equal(stale.calendar.freshFor,0);
+  await stats(stale,"buyer",409);
+  await pool.query("DELETE FROM app_role_permissions WHERE role_id='drill-buyer' AND permission_key='style_progress.view_history'");
+  await stats(after,"buyer",403);
+  assert.equal((await read("buyer")).calendar.history,false);
+});
+
 async function createGroups(app) {
   const { login, origin, request, primary, secondary } = app;
   const { ownerId, version, scopeHash } = await request("follow", "cargo/order-groups");

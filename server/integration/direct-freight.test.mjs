@@ -1,4 +1,5 @@
 import { applyArrivals } from "../cargo/batch-arrivals.ts";
+import { transitScope, transitTimes } from "../cargo/transit-times.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { projectFreight, invoiceNumber } from "../cargo/direct-freight.ts";
@@ -100,6 +101,52 @@ function sample(dates = ["08", "08"], numbers = ["TEST-CX-A", "TEST-CX-B"]) {
   };
   return { project, materials, invoices, archive, declarations };
 }
+test("Transit calendar counts the latest date once and admits only isolated missing ETAs", () => {
+  const data = sample(["09","10"]);
+  const prior = data.archive.orders[0].items[0].batches[0];
+  prior.arrived = null;
+  function calendar({s,linked}=data.project()) {
+    return transitScope(s,linked,"viewer",true,new Set(),Date.parse(s.capturedAt),true);
+  }
+  const {s,linked,groups:[g]} = data.project();
+  assert.deepEqual(calendar().calendar.dates, {[g.id]:"2026-12-18"});
+  assert.deepEqual(calendar({s,linked:linked.slice(0,1)}).calendar.dates,{});
+  s.incompleteBatches = new Set([g.id]);
+  assert.deepEqual(calendar({s,linked}).calendar.dates,{});
+  data.materials[1].TransType = "Unknown";
+  assert.deepEqual(calendar().calendar.dates,{[g.id]:null});
+  prior.arrived = "2026-12-08";
+  assert.deepEqual(calendar().calendar.dates,{});
+  prior.arrived = null;
+  data.materials[1].ckrq = null;
+  assert.deepEqual(calendar().calendar.dates,{});
+});
+
+test("Only verified whole tickets with one original day, mode and receipt enter the medians", () => {
+  function view(data,mutate) {
+    const {s,linked} = data.project();
+    mutate?.(s.orders.flatMap(o=>o.items.flatMap(i=>i.batches)));
+    const scope = transitScope(s,linked,"viewer",true,new Set(),Date.parse(s.capturedAt),true);
+    return transitTimes(scope).methods.reduce((n,row)=>n+row.count,0);
+  }
+  assert.equal(view(sample(["09","09"])),1);
+  assert.equal(view(sample()),0); // pre-cutoff ETA
+  assert.equal(view(sample(["09","10"])),0);
+  for (const override of [{issueMode:"Sea"},{arrived:null},{arrived:"2026-12-01"},
+    {arrived:"2026-12-22"},{arrivalSource:"manual"},{review:true},{mergeConflict:true},{undated:true}])
+    assert.equal(view(sample(["09","09"]),b=>Object.assign(b[1],override)),0);
+  for (const n of [0,1,9,10,11]) {
+    const samples = new Map([["Sea",Array.from({length:n},(_,i)=>({
+      id:String(i),departed:"2026-01-01",arrived:"2026-01-"+String(i+1).padStart(2,"0"),days:i,
+    }))]]);
+    const sea=transitTimes({samples,calendar:{revision:"test"},day:"2026-12-27"}).methods[0];
+    assert.equal(sea.count,n);
+    assert.equal(sea.median,n?(n-1)/2:null);
+    assert.equal(sea.recentMedian,n>10?5.5:sea.median);
+    assert.equal(sea.recent.length,Math.min(n,10));
+  }
+});
+
 test("shipment names are distinct and bounded within the current contract scope", () => {
   const { project, materials } = sample();
   materials[0].CnName = "A";

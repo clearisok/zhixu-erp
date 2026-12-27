@@ -11,7 +11,7 @@ import { bindTracking } from "./tracking-index.js";
 import { batchPhase } from "./gps-view.js";
 
 const cutoff = "2026-12-17";
-const days = new Map([
+export const transitDays: ReadonlyMap<string, number> = new Map([
   ["Sea", 18],
   ["Land", 10],
   ["Land quickly", 8],
@@ -35,7 +35,7 @@ function transportMode(value: unknown) {
   return /^air$/i.test(mode) ? "Air" : mode;
 }
 export function estimate(day: string | null, mode: string) {
-  const n = days.get(mode);
+  const n = transitDays.get(mode);
   return day && n
     ? new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
     : null;
@@ -388,7 +388,11 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
       } else if (actual) {
         b.arrived = actual;
         b.arrivalSource = "recorded";
-      } else if (!eta || manual.length) b.review = true;
+      } else if (!eta || manual.length) {
+        // Preserve the reason before the public phase collapses all review cases.
+        if (!eta && !manual.length && !b.review) b.missingEtaOnly = true;
+        b.review = true;
+      }
     }
     const phase = batchPhase(lines, archive.start, day);
     phaseCounts[phase] = (phaseCounts[phase] ?? 0) + 1;
