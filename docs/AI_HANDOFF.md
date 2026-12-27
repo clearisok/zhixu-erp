@@ -1,5 +1,7 @@
 # 织序 · 价格方案评审接力
 
+2026-12-27 · [#266 保存演示 v1.1](tasks/active/issue266-demo/README.md) · [PR #267](https://github.com/clearisok/zhixu-erp/pull/267)。从干净的 `00ba41d54c5b47001f395f6561f3edf0cbef0dfb` 接续。独立预览仅使用合成数据，在双方案、三方案中核对默认仅改当前、逐项勾选、取消和保存后切换。未改业务页面或数据。待用户评审。
+
 2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#266](https://github.com/clearisok/zhixu-erp/issues/266) · [调研、线框、复现与验收 v1](tasks/active/issue266-quote-price-plans.md)
 
 从干净基线建立 `chore/quote-price-plan-design-266`，本轮限调研与方案 PR。相关测试 57 项通过，另有 8 个纯内存样例记录现状。未验证生产记录或实机业务流程。
