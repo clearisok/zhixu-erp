@@ -11,6 +11,7 @@ export type QuoteServerListItem = {
   defaultRevisionId: string;
   version: number;
   filingRevision?: number;
+  fxCount?: number;
   unitCosts?: (number | null)[] | null;
   planAmounts?: { price?: string; confirmed?: string }[];
   /** Only selected styleImage, proven default Revision relation; never an object URL/key. */

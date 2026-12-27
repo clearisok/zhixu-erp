@@ -1,6 +1,9 @@
+import { routeMerge } from "./merge-routes.js";
+import { projectMerges, readMerges } from "./shipment-merges.js";
 import { routeChanges } from "./change-routes.js";
 import { routeFieldGroups } from "./field-groups.js";
 import { applyArrivals, readArrivals, routeArrival } from "./batch-arrivals.js";
+import { startPage } from "./start-page.js";
 import { followPage, followQuery } from "./follow-page.js";
 import { routeOrderGroups, selectedMembers } from "./order-groups.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
@@ -86,6 +89,7 @@ export async function routeGps(
   const material = pathname === "/api/v1/cargo/ainuoke/materials";
   const changes = /^\/api\/v1\/cargo\/(material-notes|material-changes(?:\/(?:read|[a-f0-9]{64}))?)$/.exec(pathname)?.[1];
   const demand = pathname === "/api/v1/cargo/demand";
+  const merge = pathname === "/api/v1/cargo/shipment-merges" || pathname === "/api/v1/cargo/shipment-merges/preview";
   const arrival = pathname === "/api/v1/cargo/arrivals";
   const fields = pathname === "/api/v1/cargo/field-groups";
   const groups = pathname === "/api/v1/cargo/order-groups";
@@ -93,6 +97,7 @@ export async function routeGps(
     !material &&
     !changes &&
     !demand &&
+    !merge &&
     !arrival &&
     !fields &&
     !groups &&
@@ -107,6 +112,7 @@ export async function routeGps(
   const actor = await deps.identityAuthority.resolve(request);
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
   if (changes) return routeChanges(request, response, deps, edition, actor, p, changes);
+  if (merge) return routeMerge(request,response,deps,edition,actor,p,pathname.endsWith("/preview"));
   if (arrival) return routeArrival(request, response, deps, edition, actor, p);
   if (fields) return routeFieldGroups(request, response, deps, edition, actor, p);
   if (groups) return routeOrderGroups(request, response, deps, edition, actor, p);
@@ -146,7 +152,8 @@ export async function routeGps(
       "orderGroupVersion",
       "page",
       ...(follow
-        ? ["follow", "batch", "filter", "group", "part", "revision", "preview"]
+        ? ["follow", "batch", "filter", "group", "part", "revision", "preview",
+           "window", "riskOnly", "shipmentGroup", "focusOrder", "demandKey"]
         : ["sort", "desc", "flat", "trim", "extra", "advice"]),
       "review",
       "overseas",
@@ -160,6 +167,7 @@ export async function routeGps(
       bad();
   }
   const c = await deps.pool.connect();
+  let merges: Awaited<ReturnType<typeof readMerges>> = [];
   let receipts: Awaited<ReturnType<typeof readArrivals>> = [];
   let history = false;
   let editor: string | undefined;
@@ -173,13 +181,14 @@ export async function routeGps(
     schedule = [actor, current].every((a) =>
       a.permissions.includes("schedule.view"),
     );
-    if (pathname === prefix + "/schedule" || follow?.filter === "risk") {
+    if (pathname === prefix + "/schedule" || follow?.filter === "risk" || follow?.start || follow?.focusOrder) {
       requirePermission(actor.permissions, "schedule.view");
       requirePermission(current.permissions, "schedule.view");
     }
     rows = await ownedContracts(c);
     if (!material && edition.gps.direct) {
       receipts = await readArrivals(c);
+      merges = await readMerges(c);
       if (pathname === prefix && [actor, current].every(a => a.permissions.includes("style_progress.edit")))
         editor = current.userId;
     }
@@ -216,9 +225,10 @@ export async function routeGps(
     );
     return true;
   }
-  const s = edition.gps,
+  const viewWithMerges = projectMerges(edition.gps,rows,receipts,merges);
+  const s = viewWithMerges.snapshot,
     linked = matchContracts(s, rows);
-  const arrivals = applyArrivals(s, linked, receipts, editor);
+  const arrivals = applyArrivals(s, linked, viewWithMerges.receipts, editor);
   // Match ownership against the complete catalog first. Filtering earlier
   // could hide a conflicting owner and incorrectly admit a contract.
   const selected = linked.filter((o) =>
@@ -236,7 +246,10 @@ export async function routeGps(
   }
   const resource = pathname.slice(prefix.length);
   if (follow && view) {
-    sendJson(response, 200, { ...followPage(s, selected, follow, plans, view), ...(history ? { history } : {}) });
+    const page = follow.start
+      ? startPage(s, selected, follow, plans, view)
+      : followPage(s, selected, follow, plans, view);
+    sendJson(response, 200, { ...page, ...(history ? { history } : {}) });
   } else if (v4) {
     const sort = count(p.get("sort"), -1, 23);
     if (sort === 21 || (sort !== -1 && sort !== 1 && sort < 7)) bad();

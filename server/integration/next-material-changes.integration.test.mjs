@@ -70,7 +70,7 @@ test(
             "按供应商",
           );
         };
-        const change = selector(".mt-follow .cb-switch button:nth-child(3)");
+        const change = "Array.from(document.querySelectorAll('.mt-follow .cb-switch button')).find(b=>b.textContent.trim().startsWith('变更'))";
         try {
           for (const width of [1440, 390, 320]) {
             const mobile = width < 500;

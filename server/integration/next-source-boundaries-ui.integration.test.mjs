@@ -132,6 +132,17 @@ test(
             await evaluate("document.querySelector('.wf-event').innerText")
           ).includes("洗唛"),
         );
+        // A non-direct edition still exposes its original manual batch ledger.
+        await visit("/workbench?space=ship&source=manual&focus=" + f.primary);
+        await click(
+          "[...document.querySelectorAll('button')].find(b=>b.textContent.includes('批次明细与核对'))",
+        );
+        await until("location.pathname==='/transit'", "manual transit");
+        await has("NB-26080");
+        assert.equal(
+          await evaluate("location.search"),
+          "?order=" + f.primary + "&source=manual",
+        );
         const plan = "/workbench?space=make&source=gps&focus=" + f.primary;
         await visit(plan);
         await has("2026-06-10");

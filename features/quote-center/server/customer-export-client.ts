@@ -1,3 +1,4 @@
+import type {FxOutput,FxOutputItem} from "../model/fx-ledger";
 export type CustomerExportFile = { blob: Blob; fileName: string; sha256: string; warnings: string[] };
 import type { InternalSummarySelection } from "../../../server/quotes/internal-summary";
 async function readFileResponse(response:Response):Promise<CustomerExportFile> {
@@ -7,7 +8,7 @@ async function readFileResponse(response:Response):Promise<CustomerExportFile> {
   if (actual !== sha256) throw new Error("Generated file integrity mismatch");
   return { blob, sha256, fileName: decodeURIComponent(response.headers.get("x-zhixu-file-name") ?? ""), warnings: JSON.parse(decodeURIComponent(response.headers.get("x-zhixu-export-warnings") ?? "%5B%5D")) };
 }
-export async function customerExport(quoteId: string, selection: { expectedVersion: number; revisionId: string; priceVersionIds: string[];fields?:string[] }): Promise<CustomerExportFile> {
+export async function customerExport(quoteId: string, selection: { expectedVersion: number; revisionId: string; priceVersionIds: string[];output?:FxOutput;fields?:string[] }): Promise<CustomerExportFile> {
   return readFileResponse(await fetch(`/api/v1/quotes/${encodeURIComponent(quoteId)}/customer-export`, { method: "POST", credentials: "include", cache: "no-store",
     headers: { "Content-Type": "application/json", "X-Zhixu-Request": "1" }, body: JSON.stringify(selection) }));
 }
@@ -16,7 +17,7 @@ export async function internalSummaryExport(selection: InternalSummarySelection)
     headers: { "Content-Type": "application/json", "X-Zhixu-Request": "1" }, body: JSON.stringify(selection) }));
 }
 export type CustomerBatchReport={selected:number;success:number;failed:Array<{index:number;code:string}>;warnings:Array<{index:number;count:number}>};
-export async function customerBatchExport(items:Array<{quoteId:string;expectedVersion:number}>):Promise<{report:CustomerBatchReport;file:CustomerExportFile|null}>{
+export async function customerBatchExport(items:FxOutputItem[]):Promise<{report:CustomerBatchReport;file:CustomerExportFile|null}>{
   const response=await fetch("/api/v1/quotes/customer-batch-export",{method:"POST",credentials:"include",cache:"no-store",
     headers:{"Content-Type":"application/json","X-Zhixu-Request":"1"},body:JSON.stringify({items})});
   if(!response.ok)throw new Error(`Server HTTP ${response.status}; batch not completed`);

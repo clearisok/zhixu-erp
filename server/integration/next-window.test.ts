@@ -38,6 +38,9 @@ def change(report,page,data):
         mutate_rows(data, lambda rows:[r.update(DeliveryDate="2027-01-04",userName="SYN" if int(r["id"])<=24 else "OTHER") for r in rows])
         def alter(rows):
             variant = ${JSON.stringify(variant)}
+            if variant == "wire":
+                rows[0]["BillNo"] = "SYN-\\ufeffSALES-1"
+                rows[1]["BillNo"] = "SYN-" + " " * 122 + "SALES-2"
             if variant == "renumber": rows[-1]['BillNo'] = "SYN-CHANGED"
             if variant == "reassign": rows[-1]['id'] = "4850"
             if variant == "tenant":
@@ -48,8 +51,16 @@ def change(report,page,data):
             for r in rows:
                 sid=r["ExpContractNo"].split("-")[-1]
                 r.update(id=sid,ExpContractID=sid,ExpContractDetailID=sid)
+                if ${variant === "linked-width" ? "True" : "False"} and sid in ("1","2","4"):
+                    r.update(insideorderno="　ＳＹＮ-IN-"+sid+"　",cgmxid=101,rkmxid=201,
+                             lx="面料" if sid=="2" else "辅料")
+                if ${variant === "wire" ? "True" : "False"} and sid=="1":
+                    r["ExpContractNo"]="SYN-\\ufeffSALES-1"
                 if sid=="3" or ${variant === "empty" ? "True" : "False"}:
                     rows.clear()
+            if ${variant === "linked-width" ? "True" : "False"} and rows and sid=="4":
+                rows.append(dict(rows[0],insideorderno="SYN-IN-4",id="404"))
+                data["dataCount"]=len(rows)
         mutate_rows(data,amend)
         if not __import__("json").loads(data["dataList"])["rows"]:data["dataCount"]=0
     if report in (6086257,6086259):
@@ -113,6 +124,55 @@ test("only the same Next worker can reuse its validated pair with real request a
   capture.preview.rows[0].sourceId = "untrusted";
   await assert.rejects(check(), /scope_mismatch/);
 });
+test("linked factory styles bind both unit reports to the literal SDK query", async (t) => {
+  const owner = start(14, "linked-width"),
+    key = randomUUID();
+  t.after(() => owner.close());
+  const { capture } = await validateMaterialCapture(
+    await owner.collect(cfg, discovery, options(key)),
+    cfg,
+    discovery,
+    Date.now(),
+    true,
+    { key },
+  );
+  assert(capture.mode === "catalog-discovery" && "integrity" in capture);
+  for (const sid of ["1", "2"]) {
+    const contract = "SYN-SALES-" + sid;
+    const request = { ...detail, contracts: [contract] };
+    const frame = (await owner.collect(cfg, request, {
+      ...options(key),
+      nextDemands: true,
+    })) as { capture: ReliableEnvelope; nextDemands?: unknown };
+    delete frame.nextDemands;
+    const check = (): ReturnType<typeof validateMaterialCapture> =>
+      validateMaterialCapture(frame, cfg, request, Date.now(), true, {
+        key,
+        directory: capture.preview,
+      });
+    const checked = await check();
+    assert(checked.capture.mode === "catalog-contracts");
+    const result = checked.capture.contracts[contract];
+    assert(!("code" in result));
+    const units = result.materials.rows[0].pages.filter(
+      (p) => p.reportId !== "6087051",
+    );
+    assert.deepEqual(
+      units.map((p) => p.reportId).sort(),
+      sid === "1" ? ["6086354", "6086408"] : ["6086405", "6086875"],
+    );
+    for (const page of units)
+      assert.equal(page.queryContext.insideOrderNo, "ＳＹＮ-IN-" + sid);
+    // Even a visually equivalent query is foreign when the raw key differs.
+    for (const read of frame.capture.reads) {
+      if (read.reportId !== units[0].reportId) continue;
+      read.queryContext.insideOrderNo = "SYN-IN-" + sid;
+      for (const page of read.pages)
+        page.queryContext.insideOrderNo = read.queryContext.insideOrderNo;
+    }
+    await assert.rejects(check(), /selected_source_query_refused/);
+  }
+});
 test("only an independently corroborated boundary repeat allows a new pair", async (t) => {
   const owner = start(1001),
     key = randomUUID();
@@ -166,7 +226,11 @@ import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { accountFingerprint } from "../ainuoke-source/collector.js";
-import { materialFeed } from "../local-edition/material-feed.js";
+import { verifyFreightDirectory } from "../local-edition/freight-isolation.js";
+import {
+  materialFeed,
+  publicationScope,
+} from "../local-edition/material-feed.js";
 import {
   initialSchedule,
   nextHealthy,
@@ -186,6 +250,51 @@ const scope = {
     due: "2027-01-04",
   })),
 };
+test("colliding linked styles isolate one contract while peers still synchronize", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "next-linked-")),
+    normal = start(14),
+    owner = start(14, "linked-width");
+  t.after(async () => {
+    normal.close();
+    owner.close();
+    await rm(root, { recursive: true });
+  });
+  const feed = materialFeed(root, "test", scope),
+    plan = initialSchedule();
+  plan.freight.due = Date.now() + 3600000;
+  const prior = await runNextTick(
+    plan,
+    undefined,
+    feed,
+    scope,
+    cfg,
+    normal,
+    async () => {},
+  );
+  assert(prior);
+  const stale = new Date(Date.now() - 3700000).toISOString();
+  for (const row of prior.results.values()) {
+    row.attemptedAt = stale;
+    if (row.lastGood) row.lastGood.at = stale;
+  }
+  plan.material.due = 0;
+  const state = await runNextTick(
+    plan,
+    prior,
+    feed,
+    scope,
+    cfg,
+    owner,
+    async () => {},
+  );
+  assert(state);
+  for (const sid of ["1", "2", "5", "14"])
+    assert((state.results.get(sid)?.lastGood?.at ?? "") > stale);
+  assert.equal(state.results.get("4")?.problem, "source_incomplete");
+  assert.equal((await feed.previous())?.results.get("4")?.lastGood?.at, stale);
+  assert.equal(plan.material.observation?.succeeded, 12); // 3 is the empty control.
+  assert.equal((await feed.index()).paused, false);
+});
 test("one bad detail leaves peers live; freight-only retry reloads no details and never splices generations", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "next-tick-")),
     owner = start(24);
@@ -510,4 +619,109 @@ test("an entire due batch without valid detail cannot renew success or pass heal
   await runNextTick(saved, retry, feed, scope, cfg, good, async () => {});
   assert.equal(saved.material.observation?.succeeded, 13);
   assert.equal(nextHealthy(saved, Date.now()), true);
+});
+
+test("Next wire limits hold only the affected order and preserve the paired scope across restart", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "next-wire-"));
+  const restart = () => materialFeed(root, "test", scope);
+  const normal = start(14),
+    wire = start(14, "wire");
+  t.after(async () => {
+    normal.close();
+    wire.close();
+    await rm(root, { recursive: true });
+  });
+  const first = initialSchedule();
+  first.freight.due = Date.now() + 3600000;
+  const previous = await runNextTick(
+    first,
+    undefined,
+    restart(),
+    scope,
+    cfg,
+    normal,
+    async () => {},
+  );
+  assert(previous);
+  const old = new Date(Date.now() - 3700000).toISOString();
+  for (const r of previous.results.values()) {
+    r.attemptedAt = old;
+    if (r.lastGood) r.lastGood.at = old;
+  }
+  const wrapped: typeof wire = {
+    ...wire,
+    async collect(c, r, o) {
+      if (!o?.nextLogistics) return wire.collect(c, r, o);
+      const keys = o.nextLedger?.contracts;
+      if (keys) {
+        assert.equal(keys.length, 13);
+        assert(!keys.includes("SYN-SALES-2"));
+        assert(keys.includes("SYN-SALES-1"));
+        return {
+          logistics: {
+            report: o.nextLedger!.report,
+            fields: ["ExpContractNo", "id", "SupplyType", "InStorageNum"],
+            rows: keys.map((key, i) => [key, i + 1, "厂供", 1]),
+          },
+        };
+      }
+      return {
+        logistics: {
+          report: o.nextLogistics === "invoices" ? "6087119" : "6086020",
+          fields: ["BillNo", "InvoiceNo"],
+          rows: [["X", "Y"]],
+        },
+      };
+    },
+  };
+  const plan = initialSchedule();
+  const state = await runNextTick(
+    plan,
+    previous,
+    restart(),
+    scope,
+    cfg,
+    wrapped,
+    async () => {},
+  );
+  assert(state);
+  assert.equal(state.results.get("2")?.problem, "report_contract_key");
+  assert.deepEqual(
+    state.results.get("2")?.lastGood,
+    previous.results.get("2")?.lastGood,
+  );
+  for (const id of ["1", "4", "14"])
+    assert((state.results.get(id)?.lastGood?.at ?? "") > old);
+  assert(nextHealthy(plan, Date.now()));
+  assert.equal(plan.freight.observation?.review, 1);
+  const frame = await restart().freight.load();
+  assert(frame?.link);
+  assert.equal(frame.value.contracts.length, 14);
+  assert.deepEqual(frame.value.isolated, ["SYN-SALES-2"]);
+  const paired = (await restart().directory.at(frame.link.directory)).value;
+  assert(JSON.stringify(paired.bundle).includes("\ufeff"));
+  await verifyFreightDirectory(paired, frame.value, frame.link.checked);
+  const fake = { ...frame.value, isolated: ["SYN-SALES-1"] };
+  assert.notEqual(publicationScope(fake), frame.link.scope);
+  await assert.rejects(
+    verifyFreightDirectory(paired, fake, frame.link.checked),
+    /source_scope_mismatch/,
+  );
+
+  // No history round. An app restart must still use the paired directory,
+  // even if a newer directory-only tick has already moved the pointer.
+  const detached = restart(),
+    requestId = randomUUID();
+  await detached.directory.write({ ...paired, requestId });
+  await detached.freight.write({ ...frame.value, requestId });
+  await detached.directory.write({ ...paired, requestId: randomUUID() });
+  const standalone = await restart().freight.load();
+  assert(standalone?.pair && !standalone.link);
+  const pinned = (await restart().directory.at(standalone.pair.directory))
+    .value;
+  await verifyFreightDirectory(
+    pinned,
+    standalone.value,
+    standalone.pair.checked,
+  );
 });

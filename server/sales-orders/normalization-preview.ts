@@ -77,6 +77,7 @@ export const NORMALIZATION_REFERENCES = [
  ['server_closing_month_plan_versions','sales_order_id','id'],
  ['server_closing_month_plan_heads','sales_order_id','sales_order_id'],
  ['server_closing_month_financial_links','sales_order_id','allocation_id'],
+ ['quote_fx_decisions','sales_order_id','seq'],
  ['order_labor_adoption_commands','sales_order_id','request_id'],
  ['order_labor_adoption_commands','declared_order_id','request_id'],
 ] as const;
@@ -101,12 +102,13 @@ export async function normalizationReferences(client:PoolClient){
  const refreshReady=(await client.query("SELECT to_regclass('public.ainuoke_order_source_refresh_receipts') IS NOT NULL AS ready")).rows[0].ready;
  const planRequestsReady=(await client.query("SELECT to_regclass('public.sales_order_delivery_plan_requests') IS NOT NULL AS ready")).rows[0].ready;
  const laborAdoptionsReady=(await client.query("SELECT to_regclass('public.order_labor_adoption_commands') IS NOT NULL AS ready")).rows[0].ready;
+ const fxReady=(await client.query("SELECT to_regclass('public.quote_fx_decisions') IS NOT NULL AS ready")).rows[0].ready;
  const monthFinancialReady=(await client.query("SELECT to_regclass('public.server_closing_month_financial_links') IS NOT NULL AS ready")).rows[0].ready;
  const laborEvidenceReady=(await client.query("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='sales_order_commercial_lines' AND column_name='labor_confirmation_source') AS ready")).rows[0].ready;
  const references=NORMALIZATION_REFERENCES.filter(([table])=>
   // A personal bookmark stays on the original order. It cannot change business
   // ownership. Never expose or count these links in shared previews or proofs.
-  table!=='personal_order_group_members'&&
+  table!=='personal_order_group_members'&&(fxReady||table!=='quote_fx_decisions')&&
   (changeCount===changeTables.length||!changeTables.includes(table))&&
   (demandCount===demandTables.length||table!=='material_demand_decisions')&&
   (catalogCount===catalogTables.length||!catalogTables.includes(table))&&(laborAdoptionsReady||table!=='order_labor_adoption_commands')&&(garmentTargetsReady||table!=='ainuoke_garment_target_commands')&&(garmentCommandsReady||table!=='ainuoke_garment_collection_commands')&&(refreshReady||table!=='ainuoke_order_source_refresh_receipts')&&(planRequestsReady||table!=='sales_order_delivery_plan_requests'));

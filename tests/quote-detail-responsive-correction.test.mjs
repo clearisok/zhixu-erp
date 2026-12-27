@@ -19,7 +19,9 @@ test("普通 Header 使用完整 QuoteActionBar，Sticky 只保留最小业务�
   assert.match(editor, /leadingAction:visibleActions.find.*confirmation/);
   assert.match(editor, /serverMode && !\["revisions", "current-revision", "create-price-version", "edit-price-version", "confirmation", "export", "operation-log", "settings", "delete"\].includes\(action.id\)/);
   assert.match(editor, /!serverMode && quoteFrozen && !\["revisions", "operation-log", "export", "current-revision"\].includes\(action.id\)/);
-  assert.match(editor, /primaryAction: quoteFrozen \? undefined : primaryAction, quickNavigationItems/);
+  assert.match(editor, /primaryAction: frozenPrice\|\|quoteFrozen \? undefined : primaryAction, quickNavigationItems/);
+  assert.match(editor, /if\(frozenPrice\)continue;/);
+  assert.match(editor, /fromPrices\?"返回报价版本与价格":"返回报价中心"/);
   assert.match(editor, /backTarget=\{\{ href: "\/quote-center", label: "返回报价中心" \}\} onRequestNavigation=\{requestNavigation\}/);
   assert.doesNotMatch(editor, /<PageHeader[^>]+back=/);
   assert.match(editor, /<QuoteActionBar \{\.\.\.quoteActionBarProps\} keepPrimaryVisible onModeChange=\{setHeaderActionMode\}/);

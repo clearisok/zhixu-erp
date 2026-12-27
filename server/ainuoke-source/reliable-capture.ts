@@ -1,4 +1,4 @@
-import {checkNextDirectory,directoryScope,sharedDirectory,type NextWindow} from './next-directory.js';
+import {checkNextDirectory,directoryScope,nextUnitKey,sharedDirectory,type NextWindow} from './next-directory.js';
 import type {AinuokeReportSnapshot} from '../../features/ainuoke-api/model/ainuoke-api.js';
 import type {CaptureFailure,CaptureFailureScope} from '../../features/ainuoke-api/model/ainuoke-capture-failure.js';
 import {AINUOKE_PAGINATION,AINUOKE_PAGE_SIZE,reportPageCount,reportPageRows} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
@@ -98,10 +98,11 @@ export function checkContractReports<T extends {insideOrderNo:string}>(value:Rel
    const reads=value.reads.filter(r=>r.contract===contract);
    const missing=nextSourceId&&checkNextReferences(reads,contract,nextSourceId);
    for(const read of reads)checkRead(read,now);
+   const unitKey=nextSourceId?nextUnitKey:text;
    const scopedUnits=new Set<string>();
    for(const read of reads.filter(r=>r.reportId==='6087051'))for(const p of read.pages)for(const row of p.rows){
     if(!nextSourceId&&contractNo(row.values.ExpContractNo)!==contract)refuse('REPORT.ROW_CONTRACT','foreign material row',contract,'SOURCE','source_scope_mismatch');
-    const inside=text(row.values.insideorderno),prefix=row.values.lx==='面料'?'fabric':row.values.lx==='辅料'?'trim':null;
+    const inside=unitKey(row.values.insideorderno),prefix=row.values.lx==='面料'?'fabric':row.values.lx==='辅料'?'trim':null;
     if(inside&&prefix){if(row.values.cgmxid)scopedUnits.add(canonical([prefix==='fabric'?'6086405':'6086408',{insideOrderNo:inside}]));if(row.values.rkmxid)scopedUnits.add(canonical([prefix==='fabric'?'6086875':'6086354',{insideOrderNo:inside}]));}
    }
    for(const read of reads){
@@ -128,7 +129,7 @@ export function checkContractReports<T extends {insideOrderNo:string}>(value:Rel
    const unitQueries=new Set<string>();
    if(mainId==='6087051')for(const p of main[0].pages)for(const r of p.rows){
     if(contractNo(r.values.ExpContractNo)!==contract)refuse('REPORT.ROW_CONTRACT',contractNo(r.values.ExpContractNo),contract,'SOURCE','source_scope_mismatch');
-    const inside=text(r.values.insideorderno),fabric=r.values.lx==='面料',trim=r.values.lx==='辅料';
+    const inside=unitKey(r.values.insideorderno),fabric=r.values.lx==='面料',trim=r.values.lx==='辅料';
     if(inside&&(fabric||trim)){
      if(r.values.cgmxid)unitQueries.add(canonical([fabric?'6086405':'6086408',{insideOrderNo:inside}]));
      if(r.values.rkmxid)unitQueries.add(canonical([fabric?'6086875':'6086354',{insideOrderNo:inside}]));
@@ -210,7 +211,7 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
    if(candidates.candidates.some(c=>c.colorDetailStatus!=='usable')&&!hasCompleteEmptyColorEvidence(colourPages,contract))throw new SourceError('source_color_incomplete');
    const materialPages=primary.filter(r=>r.reportId!=='6087105').flatMap(r=>r.pages);
    const materials=await validateBundle({schemaVersion:'ainuoke-server-source.v1',discoveryBefore,discoveryAfter,materials:{[contract]:materialPages}},
-    [{id:row.sourceId,version:1,salesContractNo:contract,styleNo:row.styleNo,insideOrderNo:row.insideOrderNo}],now,600000);
+    [{id:row.sourceId,version:1,salesContractNo:contract,styleNo:row.styleNo,insideOrderNo:row.insideOrderNo}],now,600000,!!window?.directory);
    contracts[contract]={addition,candidates,materials};
   }catch(error){
    const f=captureFailure(error,{scope:'CONTRACT',ruleId:'CONTRACT.BUSINESS_VALIDATION',contract},[cfg.password,cfg.username]);

@@ -129,3 +129,23 @@ test("Next detail keeps unconfirmed slots, same prices, zero and per-plan curren
   source.versions[1].confirmation.linkage = "unknown";
   assert.equal(list().confirmedGarment.display, "关联未核实");
 });
+
+test("W14 shows independent linked sale and labor amounts before both channels are confirmed", () => {
+  const source = {
+    baseInfo: { quoteType: "distribution" },
+    versions: [
+      { confirmation: { confirmed: false, linkage: "linked", garment: null, labor: "0", currency: "USD" } },
+      { confirmation: { confirmed: false, linkage: "linked", garment: "42", labor: null, currency: "CNY" } },
+      { confirmation: { confirmed: false, linkage: "linked", garment: "0", labor: null, currency: "USD" } },
+    ],
+  };
+  const sale = nextListValues(source, ["confirmedGarment", "confirmationStatus"]);
+  assert.equal(sale.confirmedGarment.display, "— / ¥42.00 / ¥0.00");
+  assert.equal(sale.confirmedLabor, undefined);
+  assert.equal(sale.confirmationStatus.display, "未确认");
+  const labor = nextListValues(source, ["confirmedLabor"]);
+  assert.equal(labor.confirmedLabor.display, "$0.00 / — / —");
+  assert.equal(labor.confirmedGarment, undefined);
+  source.versions[1].confirmation.linkage = "unknown";
+  assert.equal(nextListValues(source, ["confirmedLabor"]).confirmedLabor.display, "关联未核实");
+});

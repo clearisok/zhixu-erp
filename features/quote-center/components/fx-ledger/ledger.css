@@ -1,0 +1,61 @@
+.qc-modal.qc-fx.fx5 {width:min(1120px,96vw)}
+.qc-modal.qc-fx.fx5-large {width:min(1320px,96vw)}
+.fx5 {min-width:0;font-variant-numeric:tabular-nums}
+.fx5 .qc-card {min-width:0;padding:16px}
+.fx5 .qc-card + .qc-card,.fx5-batch + .fx5-batch {margin-top:16px}
+.fx5 h2 {font-size:18px;margin:0}
+.fx5 h3 {margin:0;font-size:15px;color:var(--ink)}
+.fx5 .fx5-bar,.fx5 .fx5-facts,.fx5 .fx5-order,.fx5 .qc-fx-pages {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fx5 .fx5-bar + .fx5-bar,.fx5-transfer .fx5-bar + input {margin-top:10px}
+.fx5 .fx5-bar>span,.fx5 .fx5-bar>label,.fx5 .fx5-facts dt,.fx5 .fx5-start,.fx5 small {color:var(--muted);font-size:12px}
+.fx5 .fx5-start {margin-right:auto}
+.fx5 .fx5-end {margin-left:auto}
+.fx5 .fx5-bar>.qc-control {width:auto;min-width:0;max-width:100%}
+.fx5 .fx5-bar>input.qc-control {width:min(246px,100%)}
+.fx5 .fx5-facts {margin:0 0 16px;align-items:flex-start;gap:12px 24px}
+.fx5 .fx5-facts dd {margin:4px 0 0;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.fx5 .fx5-fields {display:grid;grid-template-columns:minmax(160px,1fr) minmax(168px,1fr) minmax(220px,2fr);gap:12px}
+.fx5 .fx5-order {flex-wrap:nowrap;gap:8px}
+.fx5 .fx5-order details {flex:1;min-width:0}
+.fx5 .fx5-order summary {padding:12px 6px;gap:12px;display:flex;align-items:center;flex-wrap:wrap}
+.fx5 .fx5-order summary small{margin-left:auto}
+.fx5 .qc-fx-event summary:hover,.fx5 .qc-fx-event[open] summary {background:var(--cream)}
+.fx5 .qc-fx-scroll {max-width:100%;overflow:auto;margin:12px 0 16px;border:1px solid var(--line);border-radius:8px}
+.fx5 .qc-fx-scroll:focus-visible {outline:2px solid var(--forest)}
+.fx5 .qc-fx-scroll table {width:100%;min-width:0;border-collapse:separate;border-spacing:0;color:var(--ink);font-size:13px}
+.fx5 .qc-fx-scroll table :is(th,td) {text-align:right;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.fx5 .qc-fx-scroll table th {background:var(--cream);color:var(--muted);font-weight:600;position:sticky;top:0;z-index:1}
+.fx5 .qc-fx-scroll table :is(td,th):nth-child(-n+2){text-align:left}
+.fx5 .qc-fx-scroll table tr:last-child td {border-bottom:0}
+.fx5 .qc-fx-scroll td small {display:block;margin-top:3px}
+.fx5 .qc-fx-scroll table td.fx5-wrap {min-width:140px;max-width:260px;white-space:normal;overflow-wrap:anywhere}
+.fx5 .qc-fx-scroll table td.fx5-empty {text-align:center;padding:24px;color:var(--muted)}
+.fx5 .qc-fx-scroll table .qc-button {padding:4px 6px;min-height:30px;height:auto}
+.fx5 .qc-fx-scroll input.qc-control {width:106px}
+.fx5 .qc-fx-scroll input[type=date].qc-control {width:145px}
+.fx5 .qc-fx-scroll [type=checkbox] {margin:0}
+.fx5 .fx5-selectable {cursor:pointer}
+.fx5 .fx5-selectable:hover {background:var(--cream)}
+.fx5 .qc-fx-scroll tr[data-selected=true] {background:var(--mint)}
+.fx5 .fx5-transfer {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:12px;margin:18px 0}
+.fx5 .fx5-transfer section {border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.fx5 .fx5-transfer .fx5-bar>*:last-child {margin-left:auto}
+.fx5 .fx5-transfer .fx5-bar>select {flex:1}
+.fx5 .fx5-transfer .fx5-bar>input {flex:1.5}
+.fx5 .fx5-transfer .qc-fx-scroll {max-height:clamp(210px,31vh,390px);margin-bottom:8px}
+.fx5 .fx5-transfer .qc-fx-scroll table :is(td,th) {padding:8px}
+.fx5 .fx5-transfer .qc-fx-scroll table :is(td,th):nth-child(3) {text-align:left}
+.fx5 .fx5-move {align-self:center;display:flex;flex-direction:column;gap:12px;max-width:120px}
+.fx5 .qc-fx-pages {justify-content:center}
+.fx5 [role=alert]{color:var(--red)}
+@media(max-width:900px){
+ .fx5 .fx5-transfer,.fx5 .fx5-fields {grid-template-columns:1fr}
+ .fx5 .fx5-move {flex-direction:row;justify-content:center;max-width:none}
+ .fx5 .fx5-move svg {transform:rotate(90deg)}
+ .fx5 .fx5-transfer section,.fx5 .qc-card{padding:10px}
+ .fx5 .fx5-start {width:100%}
+ .fx5 .fx5-bar>input.qc-control {flex:1;min-width:140px}
+ .fx5 .qc-modal-body {padding:14px;min-width:0}
+ .fx5 footer {flex-wrap:wrap}
+ .fx5 .qc-fx-scroll table :is(th,td) {padding:8px}
+}

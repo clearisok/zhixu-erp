@@ -17,6 +17,9 @@ export async function readStableOrderColors(client: Queryable, orderId: string) 
   const rows = (await client.query<{ sourceLineIdentity: string; colorName: string; quantity: string }>(`SELECT mirror.source_line_identity AS "sourceLineIdentity",mirror.color_name AS "colorName",mirror.quantity::text
     FROM sales_orders so ${effectiveOrderJoins(attributed)} JOIN ainuoke_sales_order_color_mirrors mirror ON mirror.sales_order_id=${sourceOwnerSql(attributed)}
     WHERE so.id=$1 ORDER BY mirror.color_name,mirror.source_line_identity`, [orderId])).rows;
+  return identifyOrderColors(orderId,rows);
+}
+export function identifyOrderColors(orderId:string,rows:{sourceLineIdentity:string;colorName:string;quantity:string}[]){
   const counts = new Map<string, number>();
   for (const row of rows) { const key = orderColorBusinessKey(row.colorName); counts.set(key, (counts.get(key) ?? 0) + 1); }
   return rows.map(row => { const businessKey = orderColorBusinessKey(row.colorName); return { ...row, businessKey, id: stableOrderColorId(orderId, businessKey), ambiguous: counts.get(businessKey) !== 1 }; });

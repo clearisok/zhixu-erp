@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS wo_edition_install (
 GRANT SELECT ON wo_edition_install, wo_cargo_balance_v3 TO quote_trial;
 GRANT SELECT (owner_id, version, groups), INSERT (owner_id, version, groups)
   ON personal_material_field_revisions TO quote_trial;
+GRANT SELECT (source_ids, source_key, target_key, invoice, source_hash, before_hash, after_hash, before_count, eta, arrived, basis),
+  INSERT (source_key, target_key, invoice, source_hash, before_hash, after_hash, before_count, members, eta, arrived, basis, captured_at, actor_id)
+  ON cargo_shipment_merges TO quote_trial;
 GRANT SELECT (group_key, fingerprint, arrived),
   INSERT (group_key, fingerprint, members, captured_at, departed, arrived, actor_id)
   ON cargo_batch_arrivals TO quote_trial;
@@ -31,3 +34,8 @@ GRANT SELECT, INSERT ON material_change_events TO quote_trial;
 GRANT SELECT (owner_id,event_id), INSERT (owner_id,event_id) ON material_change_reads TO quote_trial;
 GRANT SELECT, INSERT (binding,sales_order_id,source_id,contract,anchor,actor_id,request_id,body)
   ON material_follow_notes TO quote_trial;
+-- #204. Append only. No existing order, source or financial grants are extended.
+GRANT SELECT, INSERT ON quote_fx_batches, quote_fx_drafts, quote_fx_prices, quote_fx_brand_rates,
+  quote_fx_defaults, quote_fx_adoptions, quote_fx_decisions, quote_fx_receipts, quote_fx_observations TO quote_trial;
+GRANT USAGE ON SEQUENCE quote_fx_batches_seq_seq, quote_fx_prices_seq_seq, quote_fx_brand_rates_seq_seq,
+  quote_fx_decisions_seq_seq, quote_fx_observations_seq_seq TO quote_trial;

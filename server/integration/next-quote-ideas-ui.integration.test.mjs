@@ -260,7 +260,18 @@ test("Next replacing one fabric adds a distinct master without overwriting the o
   });
 });
 
+// These Next flows use the current ledger endpoints, including the price picker for comparisons.
+function useLedger(t) {
+  const previous = process.env.WEAVEOPS_FX_LEDGER;
+  process.env.WEAVEOPS_FX_LEDGER = "1";
+  t.after(() => {
+    if (previous === undefined) delete process.env.WEAVEOPS_FX_LEDGER;
+    else process.env.WEAVEOPS_FX_LEDGER = previous;
+  });
+}
+
 test("Next quote lifecycle gives explicit choices for FX, copy, deletion and the default revision", { timeout: 85000 }, async t => {
+  useLedger(t);
   const f = await startFulfillment(t, { withUi: true });
   for (const permission of ["quote.edit", "quote.cost.edit", "quote.create", "quote.delete",
     "quote.revision.view", "quote.revision.update", "settings.brand.edit",
@@ -285,25 +296,31 @@ test("Next quote lifecycle gives explicit choices for FX, copy, deletion and the
     await visit("/quote-center");
     await click(listMore);
     await click(button("汇率事件"));
-    await click(button("＋ 新建汇率事件"));
-    await click("[...document.querySelectorAll('.qc-fx-brands label')].find(n=>n.textContent.includes('西棠'))?.querySelector('input')");
-    await has("可调价品牌 · 已选 1");
+    await click(button("新增汇率调整"));
+    const input = async (name, value) => {
+      const field = target('input[aria-label^="' + name + '"]');
+      await until(field + "?.offsetWidth>0", name);
+      await evaluate("(()=>{const x=" + field +
+        ";Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(x," +
+        JSON.stringify(value) + ");x.dispatchEvent(new Event('input',{bubbles:true}))})()");
+    };
+    await input("目标汇率", "6.25");
+    await input("成衣交期起始日", "2026-01-01");
+    await input("调整原因", "确认单一价格方案");
+    const options = ".fx5-transfer input[aria-label^='选择 '][aria-label*='DR-992']";
+    await until("document.querySelectorAll(" + JSON.stringify(options) + ").length>=2", "two price plans");
+    await click(target(options + "[aria-label*='加厚款']"));
     await screen("w03-fx");
-    await click(button("选择款号"));
-    await click("[...document.querySelectorAll('.qc-fx-row')].find(n=>n.textContent.includes('DR-992'))?.querySelector('button')");
-    await click(button("设置调价"));
-    const checks = "document.querySelectorAll('[role=dialog] tbody input[type=checkbox]')";
-    await until(checks + ".length===2", "two price plans");
-    await click(checks + "[0]");
-    await evaluate(`(() => {
-      const field = document.querySelector('[role=dialog] input[placeholder="如 6.5"]');
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "6.25");
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    })()`);
-    await click(button("预览调价"));
-    await has("生效并同步订单");
-    assert.equal(await evaluate("document.querySelectorAll('.qc-fx-result tbody tr').length"), 1);
-    assert.ok(await evaluate("document.querySelector('.qc-fx-result tbody').innerText.includes('加厚款')"));
+    await click(button("移入 1"));
+    await has("逐行确认");
+    await input("客人确认价", "28.55");
+    await input("凭据编号", "PRICE-TEST-03");
+    await click(target("input[aria-label^='确认提交 ']"));
+    await click(button("预览影响"));
+    await has("确认调价影响");
+    const preview = "table[aria-label='本次选中的存量款'] tbody";
+    assert.equal(await evaluate(target(preview) + ".rows.length"), 1);
+    assert.ok(await evaluate(target(preview) + ".innerText.includes('加厚款')"));
     await screen("w03-preview");
     assert.equal((await repo.getById("DR-992")).version, source.version);
 
@@ -359,6 +376,7 @@ test("Next quote lifecycle gives explicit choices for FX, copy, deletion and the
 });
 
 test("Next commercial actions retain the chosen plan, evidence and customer export boundaries", { timeout: 110000 }, async t => {
+  useLedger(t);
   const f = await startFulfillment(t, { withUi:true });
   const permissions = ["quote.edit","quote.cost.edit","quote.revision.view","quote.confirm","quote.export",
     "commercial.sale.edit","commercial.labor.edit","settings.template.edit","quote.settings.edit","estimate.view"];

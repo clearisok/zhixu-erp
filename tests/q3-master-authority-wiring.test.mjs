@@ -23,7 +23,7 @@ test("Quote Editor master writes and new-Quote defaults cannot silently fall bac
   const basic = await read("../features/basic-settings/repository/basic-settings-repository.ts");
   const global = await read("../features/quote-center/model/quote-settings.ts");
   assert.match(editor, /serverMasters\.persist\(scope, masterData, next\)/u);
-  assert.match(editor, /serverMasters\.resolveDefaults\(brandId, salespersonId\)/u);
+  assert.match(editor, /serverMasters\.resolveDefaults\(brandId, salespersonId, nextDeskEnabled\(\) \? baseInfo\.quoteDate \|\| undefined : undefined\)/u);
   assert.match(editor, /mockQuoteRepository\.createDraft\(today, settings\)/u);
   assert.match(editor, /settings=\{masterSettings \?\? undefined\}/u);
   assert.match(quick, /dispatchMasterMutation\(authority/u);

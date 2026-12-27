@@ -10,13 +10,13 @@ import { sendJson } from "../http/responses.js";
 import { ownedContracts } from "./contract-scope.js";
 import { digest } from "./demand-exceptions.js";
 import type { LocalEdition } from "./gps-routes.js";
-import type { GpsBatch, GpsSnapshot, GpsTrack } from "./gps-source.js";
+import type { GpsSnapshot, GpsTrack } from "./gps-source.js";
 import { matchContracts } from "./gps-view.js";
 import { materialsByTrack } from "./tracking-index.js";
 
-type Linked = ReturnType<typeof matchContracts>;
-type Receipt = { group_key: string; fingerprint: string; arrived: string };
-type Line = { owner?: string; track: GpsTrack; item: string; batch: GpsBatch };
+import { batches, evidence, today, type Linked, type Line, type Receipt } from "./shipment-scope.js";
+import { projectMerges, readMerges, lockShipments } from "./shipment-merges.js";
+
 export type ArrivalOptions = Record<
   string,
   { reason: string } | { signature: string; today: string }
@@ -29,35 +29,11 @@ export async function readArrivals(c: PoolClient) {
     )
   ).rows;
 }
-function today() {
-  return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-}
-
-// Index the entire source before applying any contract filter. A missing or
-// ambiguous owner blocks the whole invoice, even if other rows are visible.
-function batches(
-  s: GpsSnapshot,
-  linked: Linked,
-  include: (key: string) => boolean,
-) {
-  const owners = new Map(
-    linked.flatMap((o) => o.tracks.map((t) => [t, o.id] as const)),
-  );
-  const groups = new Map<string, Line[]>();
-  for (const track of s.orders)
-    for (const item of track.items)
-      for (const batch of item.batches) {
-        if (!include(batch.group)) continue;
-        const lines = groups.get(batch.group) ?? [];
-        lines.push({ owner: owners.get(track), track, item: item.id, batch });
-        groups.set(batch.group, lines);
-      }
-  return groups;
-}
-function blocked(s: GpsSnapshot, lines: Line[], day: string) {
+function blocked(s: GpsSnapshot, lines: Line[], day: string, existing = false) {
   if (s.incompleteBatches?.has(lines[0].batch.group)) return "合同范围待核";
   if (lines.some((l) => !l.owner || l.track.failed || !l.track.active))
     return "合同范围待核";
+  if (!existing && lines.some(l => l.batch.mergeConflict)) return "归并待复核";
   if (lines.some(({ batch: b }) => b.unresolved || !b.invoice)) return "待归批";
   if (lines.some(({ batch: b }) => b.arrived || b.undated)) return "已记到厂";
   if (
@@ -68,25 +44,6 @@ function blocked(s: GpsSnapshot, lines: Line[], day: string) {
     return "尚未全部出库";
   if (lines.some(({ batch: b }) => b.review)) return "批次待复核";
   return "";
-}
-function evidence(lines: Line[]) {
-  const members = lines
-    .map(({ owner, track, item, batch: b }) => ({
-      owner,
-      contract: track.contract,
-      sourceId: track.sourceId,
-      item,
-      line: b.id,
-      issue: b.issue,
-      dispatch: b.dispatch,
-      day: b.issueDay,
-      mode: b.issueMode,
-      invoice: b.invoice,
-      originals: b.originals,
-      quantity: b.qty,
-    }))
-    .sort((a, b) => a.line.localeCompare(b.line));
-  return { members, fingerprint: digest(members) };
 }
 const signature = (s: GpsSnapshot, key: string, hash: string, userId: string) =>
   digest([s.capturedAt, key, hash, userId]);
@@ -113,7 +70,7 @@ export function applyArrivals(
     const first = lines[0].batch;
     if (first.arrived || first.undated || first.unresolved) continue;
     const receipt = saved.get(key);
-    const reason = blocked(s, lines, day);
+    const reason = blocked(s, lines, day, !!receipt);
     if (reason) {
       if (editor) options[key] = { reason };
       continue;
@@ -210,10 +167,12 @@ export async function routeArrival(
     const current = await readCurrentActor(c, actor, true);
     for (const k of access) requirePermission(current.permissions, k);
     await c.query("SELECT lock_order_attribution_write_guard()");
+    await lockShipments(c);
     const owners = await ownedContracts(c);
-    const s = edition.gps;
-    if (!s.direct)
+    const snapshot = edition.gps;
+    if (!snapshot.direct)
       throw new HttpError(404, "arrival_disabled", "未启用艾诺科出运");
+    const { snapshot: s } = projectMerges(snapshot, owners, await readArrivals(c), await readMerges(c));
     const lines = batches(s, matchContracts(s, owners), (k) => k === group).get(
       group,
     );
@@ -241,7 +200,7 @@ export async function routeArrival(
         current.internalUserId,
       ],
     );
-    if (result.rowCount !== 1 || edition.gps !== s) conflict();
+    if (result.rowCount !== 1 || edition.gps !== snapshot) conflict();
     await c.query("COMMIT");
     sendJson(response, 200, { group, arrived });
     return true;

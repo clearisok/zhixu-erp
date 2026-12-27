@@ -4,9 +4,81 @@
 
 2026-12-26 · Active · [#254 的 N1、N2](tasks/active/issue254-next-ideas.md)。[价格核对](features/SERVER_CLOSING_ANNUAL_READ.md)保留冻结金额与原单成交版本的区别。[车间清单](features/SERVER_PRODUCTION_EXECUTION.md)仅对有明确同月实际起止及可追溯更正的排单展示试算。跨月的登记差额仅供核查，不能代替月度实报。两者不互相推导，不新增实际完成、计薪、改价或关账写入。延续 D169–172 的价格和数量边界。
 
+### D263 · 开发控制台的证据与写入范围
+
+2026-12-27 · Active · [用户授权和方案 v1](https://github.com/clearisok/zhixu-erp/issues/263)。在原 [Project #1](https://github.com/users/clearisok/projects/1/views/7) 复用已有 Issue。一行可列多个 PR，每个 PR 可关联多个 Issue。原业务 Status 和自动化继续独立运作。同步限新列，不能批准、合并、关闭、触发部署或产生业务写入。
+
+[进度](../scripts/codex-console/model.mjs)只认明确事件，开发活跃有时限。验收按用户原始决定，合并、CI 和冲突按 [GitHub API](../scripts/codex-console/github.mjs)，预览按本机工作树和监听进程，发布按真实回执及 [Next 构建](../scripts/codex-console/local.mjs)。任何一项都不能替代其他项。身份不明、缺证或过期的事实不补猜。凭据、未确认的映射和本机路径留在本机。
+
+### D258 · Next 直采版独立出运页的来源和旧链接
+
+2026-12-26 · Active · [v1-A 用户批准与验证](tasks/active/issue258-direct-transit.md)。补充 D209 的导航范围。[主导航](../features/next-desk/flow-model.ts)进入直采版独立出运页时仅保留明确合同。[独立出运页](../features/next-desk/desk.tsx)只展示艾诺科，原手工链接按原合同转至物流调度的手工台账。[跟单台](../features/next-desk/follow.tsx)手工入口直达该处，[物流调度](../features/next-desk/operations.tsx)取消返回独立手工页的回链。合同不可见时不扩大范围。保持原授权和历史记录，不跨来源匹配批次。物料追踪、生产排单及非直采版本沿用原规则。
+
+### D217-F · 自购面料缺项按需求判定
+
+2026-12-26 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8092951110)。延续 D217-11 及 D217-N，限本机开发和真实只读验收。[读取](../tools/cost/read_style.py)按销售合同及需求编号核实自购面料申购和采购凭证。[判定](../server/cost/model.ts)中，未采购且申购开放显示“待采购”，已结束且没有相应采购凭证显示“已结束未采购”，有采购依据而明细无法匹配时优先显示“采购关联异常”。没有可靠申购状态时保留待核。异常行不带入成本，不估价，不改写历史。已出库而无法核对采购、跨合同或金额冲突仍阻止同步。详见[核算口径](features/COST_TOOL.md)。
+
+### D230-C1.1 · 未出运需求的四档时效
+
+2026-12-26 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8090332554)。补充 D230-C1。沿用[出运建议](../server/cargo/tracking-values.ts)计算上海业务日到备料截止间能赶上的第一种方式。只对有正式排单、需求和可靠未发数量的物料显示。海运为常规运输，陆运为需加急，快陆为紧急出运，快递为开工风险。快递仍晚保持开工风险，明示超过截止的天数。[风险分组](../server/cargo/start-page.ts)保留部分发运中较重的在途风险，常规海运在显示全部中查看。
+
+运输时效试算不构成可出库库存、到厂事实或预计覆盖。有预约、待核、逾期未登、按预计日补录或未关联出库时，不把不确定数量当作未发需求。维持 D224-A 的空运实发时效，不新增第五档。归并后[范围版本](../server/cargo/follow-page.ts)同时绑定分配、批次和预计日，旧详情先失效。
+
+### D230-C1 · Next 开工与物料跟进
+
+2026-12-26 · Active · [实施授权](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083331127) · [方案 v1](https://github.com/clearisok/zhixu-erp/issues/230#issuecomment-8083163136)。延续 D230-A、D226-V5、D232-P、D238。仅正式订单、物料进度和排单三项读取权同时有效时开放。按最早适用正式开工日及颜色核对，同日多段保留段明细，物料需求只计一次。各批按可靠日期累计，登记量与预计量分开，同日多票不归责于某一票。预约、过期未登、按预计补录和不可靠分配不作覆盖证据。
+
+[按开工与反查](../server/cargo/start-page.ts) 以有权合同和核实的出运分配标识关联 V5 需求，整票登记仍独立执行。[只读详情](../features/next-desk/start-links.tsx) 验证版本及正式排单段，不使用存档或试排。原采购责任判断、团队备注和权限不变。
+
+### D204-V5 · 同一报价修订保留独立价格
+
+2026-12-26 · Active · [用户授权及方案](tasks/active/issue204-fx-ledger.md)。仅限 Next。[价格日历](../server/quotes/fx-ledger/calendar.ts)替代旧汇率事件每次新建默认修订的方式，保留 D206 同源隔离和 D-145 正式来源权限。一个产品修订下的同一价格方案可有多条已确认价格，适用档以已核实整单成衣交期和生效序号确定。客户确认、逐色实际成交、财务月份采用分别留据。品牌政策只作用于随后显式取值的报价。历史不能证明时不得推价。
+
+[订单成交](../server/quotes/fx-ledger/orders.ts)按目标确认价加实际议价计算。未选、保价、锁价和目录核实分别记录。改期不自动改成交。新增或更正以[同事务批次](../server/quotes/fx-ledger/events.ts)追加，任何冻结月均保护整单。见 [数据结构](../database/migrations/0077_quote_fx_ledger.sql)、[操作与恢复](features/QUOTE_FX_LEDGER.md)及[财务核验](../server/closing/sale-review.ts)。
+
 ### D254-A · 筛选合计与入库数量核对
 
-2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-next-ideas.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。
+2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-weaveops-ok.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。
+
+### D217-11 · 两类款号联想与成本完整性
+
+2026-12-26 · Active · [V1.1 本机范围](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8083476047)。沿用 D217-N 的管理员授权、按账号隔离、只读来源和历史记录。本次授权不包含发布。业务与工厂款号允许[搜索联想](../server/cost/search.ts)，匹配时可忽略大小写及常用分隔符。仅按精确归属重新核算完整业务款，不能按模糊文本合并订单。选中工厂只定位明细。
+
+[核算规则](../server/cost/summary.ts) 保留原口径。缺工价时综合成本待核，已知小计按已知自购金额、分配运费、已有工价及其对应件数折算，不含客供。单价按同单位面料金额除以面料数量。同组差异仅取销售合同已生效且有成衣实出的合同，按出库综合成本减采购综合成本，差异率分母为同组采购成本。缺比较基础时不计算差异，分母为零时不计算差异率。差额不作为节约或损耗结论。
+
+### D217-N · Next 系统管理员成本核算
+
+2026-12-26 · Active · [用户批准正式发布，仅系统管理员](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8082856455)。取代前一阶段仅本机的范围。只在 Next 接入固定只读通道，沿用双口径与账号隔离历史。使用服务端受保护的系统管理员角色判断，限制可见入口、采集、查询、汇率与导出，授权不随角色复制转移。保留物料服务原有调度及暂停保护，网页容器不接收上游账号凭据。详见 [#217](tasks/active/issue217-cost-v1-20261223.md)。
+
+### D217-COST 织序正式接入
+
+2026-12-25 · Superseded，发布范围由 D217-N 替代 · [用户选定页面并批准正式接入](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056898384)。在 Next 的出运批次与关账中心之间接入成本核算，沿用 D217-COST 双口径，限本机只读重新采集和验收。独立工具及预览保留。未授权上线或更改关账、报价、订单。
+
+[同源核算接口](../server/cost/routes.ts)使用织序可信会话。来源按完整业务款读取，可能横跨多个工厂，须有[整款核算授权](../features/cost-tool/access.ts)、订单查看和工价查看。已有角色不批量授权。仅在显式配置的本机环境启用，按登录账号隔离追加记录，复用原 [Ledger](../tools/cost/ledger.ts)，不导入旧工具历史。采集完成时复核身份和权限，通过后才保存。
+
+### D217-COST 织序页面版
+
+2026-12-25 · Superseded，正式接入范围由同日 D217-COST 织序正式接入替代。依据 [#217 本机页面要求](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8056508654)，允许以当前 Next 页面的布局和组件提供另一种本机呈现。沿用原有 [双口径](../server/cost/summary.ts)、[本机历史](../tools/cost/ledger.ts)与只读边界。D210 单笔试算、正式导航、权限、关账和部署范围不变。
+
+### D217-COST 修订 · 本机款号成本核算 V1 双口径
+
+- 2026-12-23 · Active，[本次用户决定](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-7986264129)适用于独立工具后续同步。按销售合同取采购金额除订单数。合同生效即出清，另有实出时同时提供出库金额除成衣出运登记件数，包含国内领料和多余仓。可比汇总限定在同一组合同，另列全部采购。逐厂、逐合同先汇总金额和数量再相除。
+- [明细复核](../server/cost/detail.ts)与[双口径汇总](../server/cost/summary.ts)按各自分母算单耗和工价。工价保留美元，以手填汇率折算。运费含部门承担的全部已填分配，币种暂按人民币，缺额标明待核。客供辅料单列，综合成本不含客供。未执行采购的自购辅料仅作提醒。
+- [本机记录](../tools/cost/ledger.ts)保留既有采购版和所有原始依据。已保存的汇率调整追加记录。详见[使用与口径](features/COST_TOOL.md)。不改变 D210、织序数据、部署与关账范围。
+
+### D217-COST 原版 · 本机款号成本核算 V1
+
+- 2026-12-23 · Superseded，后续同步由同日 D217-COST 双口径修订替代，既有记录沿用原版。仅限 [#217 已批准的独立工具](tasks/active/issue217-cost-v1-20261223.md)。手动只读查询，按每份销售合同在已出足时用成衣出运登记数，未出或未出完按订单数。短装有依据时本机可确认完结，数量或出运记录变更后重新判断。逐合同确定分母，再按工厂款、业务款汇总金额和件数后相除。
+- [按类型与采购明细去重并复核单据金额](../server/cost/model.ts)，自购面料、辅料与客供辅料单列，缺采购保留待核。仅限已知人民币采购金额。[本机版本](../tools/cost/ledger.ts) 记录同步、确认和撤回，不写入织序、艾诺科或报价数据。D210 试算及关账规则不变。此次未批准部署。
+
+### D252 · Next 暂未报关原组的人工归并
+
+2026-12-26 · Active · [v1 用户批准与验证](tasks/active/issue252-shipment-merge.md)。只对经用户明确核对的人工归并补充 D224-B、D238。仍须有唯一已核实的真实发票。按[完整分配身份](../server/cargo/shipment-scope.ts)验证当前归属及双方明细，使用[独立追加记录](../database/migrations/0076_shipment_merges.sql)保留操作者和依据。原到厂记录不可更改。仅[重放](../server/cargo/shipment-merges.ts)顺序、成员、日期和原票一致的明确新增范围才能继承已记到厂。目标票预计日沿用目标口径，最晚出库日取合并范围。预计补录不作为实收。上游补号一致时只计一次，冲突保留历史并待复核。不改变其他自动归批、独立手工台账或已确认数量规则。
+
+
+### D236-D · Next 已验证合同的单独隔离
+
+2026-12-26 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8084691471)。仅限 Next 直采，补充 D236-C。身份已核实且能唯一定位的合同键、单位查询或明细缺陷只影响该合同。保留[原始查询和双读](../tools/ainuoke-bridge/ainuoke_bridge/reliable_capture.py)，单合同失败不推进成功时间。[货运](../server/local-edition/freight-isolation.ts)允许在完整核验其余范围后显式隔离，保留原目录绑定和失败状态。[应用](../server/cargo/direct-freight.ts)保护相关到厂登记。不得用遗漏代替空结果、将旧行冒充本轮结果或放行跨合同响应。无法归属的共享失败仍按 D236-C 处理。
 
 ### D236-C · Next 业务变化与故障隔离
 

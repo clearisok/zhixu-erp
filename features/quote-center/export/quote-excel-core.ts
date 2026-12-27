@@ -34,6 +34,7 @@ export type QuoteExcelBuildInput = {
   priceVersions: PriceVersion[];
   styleImage?: QuoteExcelImage | null;
   now?: Date;
+  customerTerms?: ReadonlyMap<string,string>;
   mapPriceVersion?: (priceVersion: PriceVersion, revision: QuoteRevision) => ExportPriceVersionData;
 };
 
@@ -328,6 +329,13 @@ export async function buildQuoteExcel(input: QuoteExcelBuildInput): Promise<Quot
     const plan = createExpandedRowPlan(layout, dataRowCounts(data));
     cloneTemplateWithExpansion(templateSheet, worksheet, layout, plan);
     writeBaseInfo(worksheet, layout, plan, input.revision, data);
+    const terms = input.customerTerms?.get(priceVersion.id);
+    if (terms) {
+      const cell=worksheet.getCell(1,1);
+      cell.value=[cell.text,terms].filter(Boolean).join("\n");
+      cell.alignment={...cell.alignment,wrapText:true,vertical:"middle"};
+      worksheet.getRow(1).height=Math.max(48,(worksheet.getRow(1).height??22)*2);
+    }
     writeCostRows(worksheet, layout.sections.fabric, plan.sections.fabric, data.fabricRows);
     writeCostRows(worksheet, layout.sections.trim, plan.sections.trim, data.trimRows);
     writeCostRows(worksheet, layout.sections.labor, plan.sections.labor, data.laborRows);

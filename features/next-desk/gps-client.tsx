@@ -202,7 +202,7 @@ export function GpsSource({
   live = false,
 }: {
   active: boolean;
-  choose: (active: boolean) => void;
+  choose?: (active: boolean) => void;
   orderId?: string;
   manual?: string;
   pageLevel?: boolean;
@@ -214,7 +214,7 @@ export function GpsSource({
     query = useSearchParams();
   if (!ctx) return null;
   const row = ctx.index.get(orderId);
-  const tabs = (
+  const tabs = choose && (
       <div className="wn-tabs" role="group" aria-label="记录来源">
         {materialGo && ctx.edition.materialSync && (
           <button
@@ -250,7 +250,7 @@ export function GpsSource({
   );
   return (
     <>
-      {pageLevel && <NextHeader slot="views"><div className="wg-source">{tabs}</div></NextHeader>}
+      {pageLevel && tabs && <NextHeader slot="views"><div className="wg-source">{tabs}</div></NextHeader>}
       {(!pageLevel || !live) && <div className="wg-source">
       {!pageLevel && tabs}
       {!live && materialGo && !orderId && !ctx.edition.direct && ctx.edition.trialOrders && (

@@ -1,3 +1,4 @@
+import { isolateLedgerRows, unqueryableBills } from "./freight-isolation.js";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import type { AdditionDiscoveryBundle } from "../ainuoke-source/additions.js";
@@ -27,6 +28,7 @@ export type Freight = {
   requestId: string;
   at: string;
   contracts: [string, string, string][];
+  isolated?: string[];
   materials: Dataset;
   invoices: Dataset;
   declarations: Dataset;
@@ -215,13 +217,12 @@ export async function prepareFreight(
       return validateDataset(raw.logistics, report);
     };
     try {
-      if (checked.rows.some((r) => r.salesContractNo.length > 120))
-        throw new SourceError("logistics_ledger_key");
-      const materials = await read(
-          "materials",
-          "6087051",
-          checked.rows.map((r) => r.salesContractNo),
-        ),
+      const excluded = unqueryableBills(checked.bundle);
+      const requested = checked.rows
+        .map((r) => r.salesContractNo)
+        .filter((k) => !excluded.has(k));
+      if (!requested.length) throw new SourceError("logistics_ledger_key");
+      const materials = await read("materials", "6087051", requested),
         invoices = await read("invoices", "6087119"),
         declarations = await read("declarations", "6086020");
       declaredNumbers(declarations);
@@ -233,10 +234,14 @@ export async function prepareFreight(
             string,
           ],
       );
+      isolateLedgerRows(materials, new Set(requested), excluded);
       const active = new Set(
         materials.rows.map((r) => r[materials.fields.indexOf("ExpContractNo")]),
       );
-      const scope = contracts.map((c) => c[1]).filter((k) => active.has(k));
+      const scope = contracts
+        .map((c) => c[1])
+        .filter((k) => active.has(k) && !excluded.has(k));
+      if (!scope.length) throw new SourceError("logistics_ledger_key");
       const ledgers: Record<string, Dataset> = {};
       if (scope.length && materials.fields.includes("InStorageNum")) {
         const factory = new Set(
@@ -255,15 +260,21 @@ export async function prepareFreight(
           const keys =
             report === "6087047" ? scope.filter((k) => factory.has(k)) : scope;
           // A report failure keeps the last complete feed. Do not mix generations.
-          if (keys.length)
-            ledgers[report] = await read("materials", report, keys);
+          if (keys.length) {
+            const ledger = await read("materials", report, keys);
+            isolateLedgerRows(ledger, new Set(keys), excluded);
+            ledgers[report] = ledger;
+          }
         }
       }
+      if (scope.every((k) => excluded.has(k)))
+        throw new SourceError("logistics_ledger_key");
       const at = new Date().toISOString();
       await check();
       await feed.freight.write({
         requestId,
         contracts,
+        ...(excluded.size ? { isolated: [...excluded].sort() } : {}),
         materials,
         invoices,
         declarations,
@@ -273,12 +284,13 @@ export async function prepareFreight(
       console.log(
         JSON.stringify({
           logistics: materials.rows.length,
+          review: excluded.size,
           invoices: invoices.rows.length,
           declarations: declarations.rows.length,
           at,
         }),
       );
-      return { at };
+      return { at, review: excluded.size };
     } catch (e) {
       if (
         !(e instanceof SourceError) ||

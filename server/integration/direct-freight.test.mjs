@@ -12,6 +12,7 @@ import {
 } from "../cargo/gps-view.ts";
 import {
   shipmentMatches,
+  compareShipments,
   shipmentTitle,
   shipmentFields,
   receipt,
@@ -71,11 +72,12 @@ function sample(dates = ["08", "08"], numbers = ["TEST-CX-A", "TEST-CX-B"]) {
     arrived: "2026-12-19",
     review: false,
   });
-  const make = () =>
+  const make = (isolated) =>
     verifyGpsPhases(
       projectFreight(
         {
           contracts,
+          isolated,
           at: "2026-12-23T16:00:00Z",
           materials: data("6087051", materials),
           invoices: data("6087119", invoices),
@@ -84,8 +86,8 @@ function sample(dates = ["08", "08"], numbers = ["TEST-CX-A", "TEST-CX-B"]) {
         archive,
       ),
     );
-  const project = () => {
-    const s = make(),
+  const project = (isolated) => {
+    const s = make(isolated),
       linked = matchContracts(
         s,
         contracts.map(([sourceId, contract]) => ({
@@ -327,4 +329,59 @@ test("Rows outside the catalog block signing a visible part of an invoice", () =
     applyArrivals(s, linked, [], "buyer")[group.id].reason,
     "合同范围待核",
   );
+});
+
+test("isolated orders cannot make a partial invoice appear received or signable", () => {
+  for (const queried of [true, false]) {
+    const { project, materials } = sample(["10", "10"]);
+    if (!queried) materials.pop();
+    const { s, linked, groups: [group] } = project(["DEMO-222"]);
+    assert.equal(group.lines, 1);
+    const [valid, isolated] = s.orders;
+    assert.equal(isolated.failed, true);
+    assert.equal(isolated.checkedAt, null);
+    assert.equal(isolated.items.length, 0);
+    assert.equal(valid.failed, false);
+    assert.equal(valid.items[0].batches[0].arrived, null);
+    assert.equal(applyArrivals(s, linked, [], "buyer")[group.id].reason, "合同范围待核");
+    assert.throws(() => project(["UNKNOWN"]), /direct_contract_identity/);
+  }
+});
+
+test("isolating an unrelated bill leaves a complete invoice signable", () => {
+  const { project, materials, archive } = sample(["10", "10"], ["TEST-CX-A", "OTHER"]);
+  archive.orders[0].items[0].batches[0].arrived = null;
+  materials.pop();
+  const { s, linked, groups: [group] } = project(["DEMO-222"]);
+  assert.ok(applyArrivals(s, linked, [], "buyer")[group.id].signature);
+});
+
+test("direct list and export prioritize follow-up across pages, with stable numeric ties", () => {
+  const batch = (phase, id, date, day = "2026-12-18") => ({
+    phase, id, day, invoices: [id], eta: date ? [date] : [],
+    arrivals: phase === "全部到厂" && date ? [date] : [],
+  });
+  const rows = [
+    batch("全部到厂", "old", "2026-11-20"),
+    batch("全部到厂", "new", "2026-12-23"),
+    batch("在途", "later", "2027-01-02"),
+    batch("在途", "near", "2026-12-31"),
+    batch("暂未报关", "absent", null, null),
+    { ...batch("暂未报关", "a"), unassignedIssue: "OUT-10" },
+    { ...batch("暂未报关", "b"), unassignedIssue: "OUT-2" },
+    batch("今日预计", "today", "2026-12-26"),
+    batch("逾期待核实", "INV-10", "2026-12-21"),
+    batch("逾期待核实", "INV-2", "2026-12-21"),
+    batch("逾期待核实", "first", "2026-12-20"),
+  ];
+  const expected = ["first", "INV-2", "INV-10", "today", "b", "a", "absent", "near", "later", "new", "old"];
+  for (const input of [rows, [...rows].reverse()]) {
+    assert.deepEqual([...input].sort(compareShipments).map(r => r.id), expected);
+  }
+  const fill = Array.from({length: 26}, (_, i) => batch("在途", "N" + (26-i), "2026-12-29"));
+  const list = [...fill, ...rows].filter(r => r.phase !== "暂未报关").sort(compareShipments);
+  const exported = list.map(shipmentFields);
+  assert.deepEqual(exported.slice(24, 27).map(r => r[0]), ["N21", "N22", "N23"]);
+  assert.equal(exported[0][0], "first");
+  assert.equal(exported.at(-1)[0], "old");
 });

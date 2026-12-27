@@ -8,6 +8,7 @@ import type {
 import { GpsPending, GpsTable, useGpsQuery } from "./gps-client";
 import { Facts } from "./gps-details";
 import { amount, shipmentTitle } from "./gps-model";
+import { ShipmentStart } from "./start-links";
 
 export function useShipmentItems(
   batch: GpsShipmentSummary,
@@ -62,6 +63,16 @@ export function ShipmentItemsDialog({
           ["分配行数", batch.lines],
         ]}
       />
+      {!!items.lines?.length && !items.changed && (
+        <div className="wn mt-c1-shipment">
+          <ShipmentStart
+            group={batch.id}
+            orderId={orderId || ""}
+            capturedAt={capturedAt}
+            refresh={items.retry}
+          />
+        </div>
+      )}
       <ShipmentItems items={items} />
     </Modal>
   );
@@ -77,11 +88,15 @@ export function ShipmentItems({
   if (changed || items.changed)
     return <p role="alert">批次已变化，请关闭后刷新并重新核对。</p>;
   if (!items.lines) return <GpsPending {...items} />;
+  return <ShipmentItemTable lines={items.lines} />;
+}
+
+export function ShipmentItemTable({ lines }: { lines: GpsShipment["lines"] }) {
   return (
     <GpsTable
       label="本批物料明细"
       columns={["款号", "品名", "颜色", "数量"]}
-      rows={items.lines.map((line) => ({
+      rows={lines.map((line) => ({
         id: line.batch.id,
         cells: [
           line.style || "—",

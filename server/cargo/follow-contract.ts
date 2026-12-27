@@ -32,6 +32,7 @@ export type FollowGroup = {
 };
 export type FollowPage = {
   history?: boolean;
+  scopeRevision?: string;
   capturedAt: string;
   day: string;
   stale: boolean;

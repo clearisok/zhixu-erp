@@ -1,0 +1,25 @@
+{
+  "baselineSha": "9942623333d325ee13c46839c9cc4c9171ea351c",
+  "level": "V3",
+  "paths": [
+    "components/foundation/app-shell.tsx",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/flow-model.ts",
+    "features/next-desk/follow.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/operations.tsx"
+  ],
+  "pages": ["navigation", "material", "order-list", "order-detail"],
+  "visibleDifference": "直采版独立出运批次去掉来源切换，只显示艾诺科。主导航只继承明确合同。旧手工出运链接和跟单台手工出运台账转至物流调度，取消该处的批次明细回链。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue258-direct-transit.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue258-direct-transit.md",
+    "tests/next-flow.test.mjs",
+    "server/integration/next-ledger-loading-ui.integration.test.mjs",
+    "server/integration/next-source-boundaries-ui.integration.test.mjs",
+    "server/integration/direct-freight-ui.integration.test.mjs"
+  ]
+}

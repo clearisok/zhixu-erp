@@ -352,3 +352,17 @@ export function nextPagingDrift(
   checkRows(reads, false, evidence.rows);
   return true;
 }
+
+// Python str.strip() on a source style is part of the Next unit query.
+// NFKC would change the actual query. JS trim() treats BOM differently.
+export function nextUnitKey(v: unknown) {
+  if (typeof v !== "string") return "";
+  const space = (i: number) =>
+    /\p{White_Space}/u.test(v[i]) ||
+    (v.charCodeAt(i) >= 0x1c && v.charCodeAt(i) <= 0x1f);
+  let start = 0,
+    end = v.length;
+  while (start < end && space(start)) start++;
+  while (end > start && space(end - 1)) end--;
+  return v.slice(start, end);
+}

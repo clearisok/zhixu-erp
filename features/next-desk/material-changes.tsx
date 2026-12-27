@@ -28,7 +28,7 @@ import {
 import "./material-changes.css";
 
 type Filters = { q: string; batch: string; review: boolean; overseas: boolean };
-type Mode = "supplier" | "material" | "changes";
+type Mode = "supplier" | "material" | "start" | "changes";
 type Context = { scope: MaterialScope; owner: string; revoke: () => void };
 function params(scope: MaterialScope, filters?: Filters) {
   const p = new URLSearchParams();
@@ -88,10 +88,11 @@ export function FollowModes({
   filters: Filters;
   unread?: number;
 }) {
+  const canPlan = useServerSession().hasPermission("schedule.view");
   return (
     <div className="wn-tabs cb-switch" role="group" aria-label="跟进分组">
-      {(["supplier", "material", "changes"] as const).map((k) =>
-        k === "changes" && !ctx ? null : (
+      {(["supplier", "material", "start", "changes"] as const).map((k) =>
+        (k === "changes" && !ctx) || (k === "start" && !canPlan) ? null : (
           <button
             type="button"
             key={k}
@@ -104,7 +105,9 @@ export function FollowModes({
               ? "按供应商"
               : k === "material"
                 ? "按物料"
-                : "变更"}
+                : k === "start"
+                  ? "按开工"
+                  : "变更"}
             {k === "changes" &&
               ctx &&
               (mode === "changes" ? (

@@ -615,3 +615,17 @@
 @media(max-width:1200px) { .sc-month-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
 @media(max-width:1000px) { .sc-month-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } .sc-form-grid { grid-template-columns: 1fr 1fr; } .sc-form-grid .qc-form-item:last-child { grid-column: 1/-1; } }
 @media(max-width:600px) { .sc-month-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; } .sc-month-card { padding: 12px; } .sc-annual-totals { grid-template-columns: 1fr; gap: 10px; } .sc-annual-totals strong { font-size: 24px; } .sc-year-select { width: 100%; } .sc-query label { width: 100%; } .sc-query select { flex: 1; } .sc-query p { line-height: 1.6; } .sc-adjustment-dialog.qc-modal,.sc-period-dialog.qc-modal { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); } .sc-form-grid,.sc-period-dialog .sc-form-grid { grid-template-columns: 1fr; } .sc-list-filters .qc-search-field,.sc-status-filter { min-width: 0; width: 100%; } .sc-status-filter select { width: 100%; } }
+
+.sc-period-dialog .sc-preview .sc-table-scroll.sc-sale-deltas table {
+  width: 100%;
+  min-width: 610px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sc-period-dialog .sc-preview .sc-sale-deltas table :is(th,td) {
+  min-width: auto;
+  font-size: 12px;
+  padding: 9px 6px;
+  text-align: right;
+}
+.sc-period-dialog .sc-preview .sc-sale-deltas table :is(th,td):nth-child(-n+2) {text-align: left}

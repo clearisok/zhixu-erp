@@ -505,7 +505,9 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
     [error, fail] = useState("");
   if (!data)
     return <p>{data === null ? "关联报价不可读取" : "正在读取成本依据…"}</p>;
-  if (data.expectedVersion !== deal.quoteVersion)
+  const current = data.expectedVersion === deal.quoteVersion;
+  const historical = deal.lines?.some(line => line.fx);
+  if (!current && !historical)
     return <p>当前报价与采用时的快照版本不同，暂不估算毛利。</p>;
   const revision = data.quote.revisions.find(
     (x) => x.revisionId === deal.revisionId,
@@ -525,15 +527,18 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
         ]
   ).map((l) => {
     const v = revision.priceVersions.find((x) => x.id === l.priceVersionId);
-    const cost = v && ready(v) ? metrics(v).preMarkupTotal : null;
+    const fx = "fx" in l ? l.fx : undefined;
+    const cost = fx ? (fx.cost != null && Number.isFinite(Number(fx.cost)) ? Number(fx.cost) : null)
+      : current && v && ready(v) ? metrics(v).preMarkupTotal : null;
     const price =
       l.sale.visibility === "allowed"
         ? adoptedCnyPrice(l.sale.value.price, l.sale.value.currency)
         : null;
     return {
       name: l.colorName,
+      rate: fx?.rate ?? (current && v ? v.pricingParameters.usdCnyRate : null),
       currency: l.sale.visibility === "allowed" ? l.sale.value.currency : null,
-      quantity: l.quantity === null ? null : Number(l.quantity),
+      quantity: l.quantity === null ? ("colorId" in l && !l.colorId && o.quantity !== null ? Number(o.quantity) : null) : Number(l.quantity),
       cost,
       price,
     };
@@ -585,6 +590,7 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
               <th>颜色</th>
               <th>件数</th>
               <th>成交单价</th>
+              {historical && <th>采用汇率</th>}
               <th>单件成本</th>
             </tr>
           </thead>
@@ -598,6 +604,7 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
                     ? l.currency + " · 未折算"
                     : money(l.price)}
                 </td>
+                {historical && <td>{l.rate ?? "—"}</td>}
                 <td>{money(l.cost)}</td>
               </tr>
             ))}
@@ -622,13 +629,14 @@ function Profit({ deal, o }: { deal: Deal; o: Order }) {
         className="wn-btn"
         onClick={() =>
           exportRows("订单毛利试算", [
-            ["订单", "款号", "颜色", "件数", "成交单价 CNY", "报价成本 CNY/件"],
+            ["订单", "款号", "颜色", "件数", "成交单价 CNY", ...(historical ? ["采用汇率"] : []), "报价成本 CNY/件"],
             ...rows.map((l) => [
               o.salesContractNo || o.orderNo,
               o.styleNo,
               l.name ?? "整单",
               l.quantity ?? "待核",
               l.price ?? "待核",
+              ...(historical ? [l.rate ?? "待核"] : []),
               l.cost ?? "待核",
             ]),
             ["模拟额外成本", extra],

@@ -4,7 +4,7 @@ import sys
 import uuid
 from time import monotonic
 from .capture_session import CaptureSession
-from .selected_source_once import collect_selected, next_source_id
+from .selected_source_once import collect_selected, next_contract_no, next_source_id
 
 
 class NextWindow:
@@ -24,7 +24,6 @@ class NextWindow:
     def remember(self, before, after, owner, now):
         from .contracts import directory_identity_values
         from .pagination import row_multiset
-        from .server_source import identity
         self.reset()
         def values(pages):
             return [directory_identity_values(r['values']) for p in pages for r in p['rows']]
@@ -37,7 +36,7 @@ class NextWindow:
             sid = next_source_id(r.get('id'))
             number = r.get('BillNo')
             raw = number if isinstance(number, str) else next_source_id(number)
-            bill = identity(raw)
+            bill = next_contract_no(raw)
             if not sid or not bill or sid in ids or bill in lookup:
                 return
             ids.add(sid)

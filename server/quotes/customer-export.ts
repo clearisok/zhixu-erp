@@ -1,3 +1,7 @@
+import type {FxOutput} from "../../features/quote-center/model/fx-ledger.js";
+import {ledgerEnabled,verifiedActor} from "./fx-ledger/common.js";
+import {outputBook,parseOutput,resolveOutput} from "./fx-ledger/outputs.js";
+import {transaction} from "./repository.js";
 import {templateBytes} from "./customer-template.js";
 import {customerFields,selectCustomerFields,type CustomerField} from "../../features/quote-center/export/customer-fields.js";
 import { createHash } from "node:crypto";
@@ -18,17 +22,18 @@ import { HttpError } from "../http/errors.js";
 import { createQuoteRepository } from "./repository.js";
 import {resolveConfirmationSource} from '../confirmed-commercial-terms/confirmation-source.js';
 
-export type CustomerExportSelection = { expectedVersion: number; revisionId: string; priceVersionIds: string[]; fields?:CustomerField[] };
+export type CustomerExportSelection = { expectedVersion: number; revisionId: string; priceVersionIds: string[]; output?:FxOutput; fields?:CustomerField[] };
 export const CUSTOMER_EXPORT_MAX_BYTES = 20 * 1024 * 1024;
 const invalid = () => new HttpError(400, "invalid_customer_export", "Invalid customer export selection");
 export function parseCustomerExport(body: Record<string, unknown>): CustomerExportSelection {
-  if (Object.keys(body).some(k => !["expectedVersion", "revisionId", "priceVersionIds","fields"].includes(k))
+  if (Object.keys(body).some(k => !["expectedVersion", "revisionId", "priceVersionIds","fields","output"].includes(k))
     || body.fields!==undefined&&(!Array.isArray(body.fields)||body.fields.some(f=>typeof f!=="string"||!Object.hasOwn(customerFields,f)))
     || !Number.isSafeInteger(body.expectedVersion) || Number(body.expectedVersion) < 1
     || typeof body.revisionId !== "string" || !body.revisionId || body.revisionId.length > 200
     || !Array.isArray(body.priceVersionIds) || !body.priceVersionIds.length || body.priceVersionIds.length > 20
     || body.priceVersionIds.some(id => typeof id !== "string" || !id || id.length > 200)
     || new Set(body.priceVersionIds).size !== body.priceVersionIds.length) throw invalid();
+  parseOutput(body.output);
   return body as CustomerExportSelection;
 }
 export function validateImage(bytes: Buffer): QuoteExcelImage {
@@ -69,7 +74,7 @@ export function validateImage(bytes: Buffer): QuoteExcelImage {
 export function createCustomerExportService(pool: Pool, storage?: AttachmentStorage) {
   const repository = createQuoteRepository(pool);
   return {
-    async generate(actor: TrustedIdentity, quoteId: string, selection: CustomerExportSelection) {
+    async generate(actor: TrustedIdentity, quoteId: string, selection: CustomerExportSelection, wholeQuote=false) {
       for(const permission of ["quote.view","quote.export","quote.cost.view","commercial.labor.view"] as const)requirePermission(actor.permissions,permission);
       const record=await repository.getById(quoteId);
       if(!record)throw new HttpError(404,"quote_not_found","Quote not found");
@@ -78,7 +83,12 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
       if(!source)throw new HttpError(404,"quote_revision_not_found","Selected Revision not found");
       if(source.baseInfo.quoteType!=='processing')requirePermission(actor.permissions,'commercial.sale.view');
       if(source.readOnly)requirePermission(actor.permissions,"quote.revision.view");
-      const selected=selection.priceVersionIds.map(id=>source.priceVersions.find(p=>p.id===id));
+      if(ledgerEnabled()&&source.revisionId!==record.quote.defaultRevisionId)requirePermission(actor.permissions,"quote.revision.view");
+      const resolveRows=async (c:PoolClient)=>resolveOutput(await outputBook(c,[quoteId]),actor,{quoteId,expectedVersion:record.version,output:selection.output},
+        record.quote.defaultRevisionId,source.revisionId,selection.priceVersionIds,wholeQuote);
+      const rows=await transaction(pool,true,resolveRows);
+      if(rows.size&&selection.fields?.length)throw new HttpError(400,"fx_customer_fields","调价记录仅导出对客信息，请取消内部成本字段");
+      const selected=selection.priceVersionIds.map(id=>rows.get(id)?.price.snapshot.plan??source.priceVersions.find(p=>p.id===id));
       if(selected.some(p=>!p))throw new HttpError(404,"quote_price_version_not_found","Selected PriceVersion not found");
       const readBinding=async(client:Pool|PoolClient,pvId:string)=>{
         const partial=await client.query("SELECT 1 FROM sales_orders WHERE source_quote_id=$1 AND (source_revision_id IS NULL OR source_price_version_id IS NULL) LIMIT 1",[quoteId]);
@@ -89,7 +99,7 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
         return{ids,terms};
       };
       const bindings=new Map<string,Awaited<ReturnType<typeof readBinding>>>();
-      if(!source.readOnly)for(const id of selection.priceVersionIds)bindings.set(id,await readBinding(pool,id));
+      if(!source.readOnly)for(const id of selection.priceVersionIds)if(!rows.has(id))bindings.set(id,await readBinding(pool,id));
       // Explicit customer-only root projection. Neither Estimate slice is ever
       // passed to the workbook builder, image loader or generation evidence.
       const revision=projectForBrowser({revisionId:source.revisionId,revisionLabel:source.revisionLabel,baseInfo:source.baseInfo,
@@ -113,8 +123,15 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
       }
       const template=await templateBytes(pool);
       const result=await buildQuoteExcel({template:Uint8Array.from(template).buffer,quote:{quoteCode:record.quote.quoteCode},revision,priceVersions:revision.priceVersions,styleImage,
+        customerTerms:new Map([...rows].map(([id,{price,period}])=>[id,"成衣交期 "+period+"　汇率 "+price.rate])),
         mapPriceVersion:(pv,rev)=>{
           const mapped=mapPriceVersionForExport(pv,rev),binding=bindings.get(pv.id);
+          const price=rows.get(pv.id)?.price;
+          if(price){
+            mapped.summary.garmentSellingPrice=browserNumberFromExactDecimal(price.quoted,"agreed garment quotation");
+            mapped.summary.customerConfirmedPrice=browserNumberFromExactDecimal(price.confirmed,"agreed customer price");
+            mapped.summary.finalQuote="FOB RMB "+price.quoted;
+          }
           if(binding&&source.baseInfo.quoteType==="distribution"){
             const t=binding.terms,confirmation=pv.confirmation;
             const resolved=resolveConfirmationSource({terms:t?{id:t.id,version:t.version,labor:t.confirmed_labor_price,sale:t.customer_confirmed_price,currency:t.labor_currency,confirmedAt:t.updated_at.toISOString()}:null,
@@ -135,10 +152,18 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
         }
         const locked=await client.query("SELECT version FROM quote_center_quotes WHERE id=$1 FOR UPDATE",[quoteId]);
         if(locked.rows[0]?.version!==record.version)throw new HttpError(409,"quote_version_conflict","Source changed while generating file");
+        if(ledgerEnabled()){
+          await resolveRows(client);
+          if(rows.size){
+            const current=await verifiedActor(client,actor);
+            for(const p of ["quote.view","quote.export","quote.cost.view","commercial.sale.view","commercial.labor.view"] as const)requirePermission(current.permissions,p);
+            if(source.readOnly||source.revisionId!==record.quote.defaultRevisionId)requirePermission(current.permissions,"quote.revision.view");
+          }
+        }
         await appendOperationLog(client,actor,{module:"报价中心",action:"导出报价单",entityType:"Export",entityId:quoteId,quoteId,
           context:{revisionId:source.revisionId,priceVersionIds:selection.priceVersionIds},
           afterData:{quoteCode:record.quote.quoteCode,revisionLabel:source.revisionLabel,values:{sourceVersion:record.version,fileName:result.fileName,byteSize:bytes.length,sha256}},
-          metadata:{workflowAction:"customer.export.generated",sourceVersion:record.version,revisionId:source.revisionId,priceVersionIds:selection.priceVersionIds,fields:selection.fields??[]}});
+          metadata:{workflowAction:"customer.export.generated",sourceVersion:record.version,revisionId:source.revisionId,priceVersionIds:selection.priceVersionIds,fields:selection.fields??[],...(selection.output?{priceChoices:selection.output.choices}:{})}});
         await client.query("COMMIT");
       }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
       return {bytes,fileName:result.fileName,sha256,warnings:[...warnings,...result.warnings],revisionId:source.revisionId,priceVersionIds:selection.priceVersionIds,sourceVersion:record.version};

@@ -1,3 +1,5 @@
+import {ledgerEnabled} from './fx-ledger/common.js';
+import {ledgerAction} from './fx-ledger/service.js';
 import {readFxRegister} from "./fx-register.js";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -37,6 +39,10 @@ function price(version: PriceVersion) {
   return (version.pricingParameters.fxOffset === undefined ? truncateFinalQuoteValue(amount) : amount).toFixed(2);
 }
 export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<string, unknown>) {
+  if(ledgerEnabled()){
+    if(typeof body.action==="string" && body.action.startsWith("v5."))return ledgerAction(pool,actor,body);
+    if(body.action==="apply"||body.action==="preview")fail("汇率事件已升级，请刷新后使用新表单");
+  }
   for (const p of [
     "quote.view",
     "quote.cost.view",

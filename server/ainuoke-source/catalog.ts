@@ -123,6 +123,7 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
    ?await reconcileCatalogLifecycle(c,options.sourceKey,options.accountFingerprint,id,checked,
       options.next===nextIntake?'restore-only':'reconcile')
    :{deleted:0,restored:0};
+  if(options.next===nextIntake)await c.query("SET LOCAL weaveops.fx_capture='on'");
   // Visibility follows the latest verified directory. Missing Next contracts
   // keep their last observation and binding until the same identity returns.
   await c.query('UPDATE ainuoke_catalog_entries SET visible=false WHERE source_key=$1 AND visible AND source_id<>ALL($2::text[])',[options.sourceKey,checked.rows.map(row=>row.sourceId)]);

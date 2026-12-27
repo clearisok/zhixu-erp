@@ -1,8 +1,7 @@
 import { promisify } from "node:util";
 import { gzip, gunzip } from "node:zlib";
 import type { Pool } from "pg";
-import { previewCatalog } from "../ainuoke-source/catalog.js";
-import { hash } from "../ainuoke-source/contract.js";
+import { verifyFreightDirectory } from "./freight-isolation.js";
 import { ownedContracts } from "../cargo/contract-scope.js";
 import { verifyGpsPhases } from "../cargo/gps-view.js";
 import type { GpsSnapshot } from "../cargo/gps-source.js";
@@ -34,14 +33,7 @@ async function verified(feed: Feed, archive: GpsSnapshot, key: string) {
   )
     throw Error("change_publication_invalid");
   const directory = (await feed.directory.at(link.directory)).value;
-  const catalog = await previewCatalog(directory.bundle, link.checked);
-  if (
-    directory.requestId !== link.request ||
-    hash(
-      catalog.rows.map((r) => [r.sourceId, r.salesContractNo, r.styleNo ?? ""]),
-    ) !== hash(f.contracts)
-  )
-    throw Error("change_directory_invalid");
+  await verifyFreightDirectory(directory, f, link.checked);
   const facts = collectFacts(frame.key);
   const snapshot = verifyGpsPhases(projectFreight(f, archive, facts.observe));
   if (

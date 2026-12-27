@@ -485,13 +485,11 @@ function Case({
         : "今日预计到厂"
       : "待补预计到厂日"
     : "";
-  const only = (k: string) =>
+  const only = (k: "materials" | "transit") =>
     go(
-      "/" +
-        k +
-        "?order=" +
-        encodeURIComponent(o.id) +
-        (gps ? "&source=manual" : ""),
+      k === "transit" && book.edition?.direct
+        ? spacePath("ship", o.id, "", "manual")
+        : "/" + k + "?order=" + encodeURIComponent(o.id) + (gps ? "&source=manual" : ""),
     );
   const mark = f.lines.filter((l) => flag(l) === "入库满足").length;
   return (

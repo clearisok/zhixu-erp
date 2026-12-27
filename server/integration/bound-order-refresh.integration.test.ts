@@ -39,7 +39,8 @@ test('controlled offline bound-source refresh on owned disposable PG',{timeout:1
  const db=await startDisposablePostgres(),pool=new pg.Pool({connectionString:await db.createDatabase('bound_refresh'),max:8});
  t.after(async()=>{await pool.end();await db.stop();});await runMigrations(pool,resolve('database/migrations'));await synchronizePermissionCatalog(pool);
  await bootstrapAdmin(pool,{username:'synthetic.refresh',displayName:'Synthetic refresh',password:'synthetic-refresh'});
- const actor=await loadExistingBootstrapActor(pool,'synthetic.refresh'),clock=Date.now();
+ // The offline CLI uses the real clock. Its second synthetic capture at +1s must never be in the future on faster machines.
+ const actor=await loadExistingBootstrapActor(pool,'synthetic.refresh'),clock=Date.now()-2000;
  const options={sourceKey:'refresh-test',accountFingerprint:'a'.repeat(64)};
  const initial=bindingBundle(clock);const bound=await bindOrders(pool,actor,{...options,expectedPreview:(await previewBindings(initial,clock)).reviewHash,collect:async()=>initial,now:()=>clock});
  const orderId=bound.orderIds[0],scope={...options,salesOrderId:orderId},bill=initial.discoveryBefore[0].rows[0].values.BillNo as string;

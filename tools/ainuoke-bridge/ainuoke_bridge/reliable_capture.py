@@ -180,6 +180,10 @@ def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, se
             try:
                 if contract not in lookup:
                     raise CaptureFault('source_contract_not_visible','CONTRACT','CONTRACT.DIRECTORY_MEMBERSHIP',retryable=False)
+                # Reject locally before charging an HTTP attempt. A transport
+                # refusal after budgeting has no matching request diagnostic.
+                if shared and len(next_window.numbers[contract]) > 120:
+                    raise CaptureFault('report_contract_key', 'CONTRACT', 'CONTRACT.WIRE_KEY', retryable=False)
                 reader.pair('garment_color_size_details',{'salesContractNo':contract},contract)
                 if checked.get('materialReport')=='6087051':
                     main=reader.pair('material_contract_statistics',{'salesContractNo':contract},contract)
@@ -193,6 +197,8 @@ def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, se
                             if prefix and isinstance(inside,str) and inside.strip():
                                 for ref,suffix in [('cgmxid','purchase_units'),('rkmxid','inbound_units')]:
                                     if values.get(ref):lookups.add((prefix+'_'+suffix,inside.strip()))
+                    if shared and any(len(inside) > 80 for _, inside in lookups):
+                        raise CaptureFault('report_unit_key', 'CONTRACT', 'CONTRACT.UNIT_KEY', retryable=False)
                     for key,inside in sorted(lookups):reader.pair(key,{'insideOrderNo':inside},contract)
                 else:
                     if not lookup[contract]['inside']:

@@ -1,3 +1,4 @@
+import type { CostingRoute } from "./cost/routes.js";
 import { readReconciliationLedger } from "./cargo/reconciliation.js";
 import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
@@ -90,6 +91,7 @@ export type ServerLogger = {
 };
 
 export type AppDependencies = {
+  costing?: CostingRoute;
   localCargo?: boolean;
   localEdition?: LocalEdition;
   pool: Pool;
@@ -107,7 +109,7 @@ export type AppDependencies = {
   normalizationExecution?: NormalizationExecutionOptions;
   orderCommandMode?: OrderCommandMode;
 };
-type ResolvedAppDependencies = Required<Omit<AppDependencies, "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">> & Pick<AppDependencies, "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">;
+type ResolvedAppDependencies = Required<Omit<AppDependencies, "costing" | "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">> & Pick<AppDependencies, "costing" | "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">;
 
 const defaultLogger: ServerLogger = {
   error(event) {
@@ -435,6 +437,10 @@ async function route(
     }
     return;
   }
+  if (path.startsWith("/api/v1/costing/")) {
+    if (!dependencies.costing) throw new HttpError(503, "costing_unavailable", "此环境尚未配置成本核算只读连接");
+    return dependencies.costing(request, response, dependencies);
+  }
   if (await routeQuoteAttachments(request, response, dependencies)) return;
 
   if (dependencies.localEdition && dependencies.localCargo &&
@@ -703,7 +709,13 @@ async function route(
     assertMutationBoundary(request,dependencies.allowedOrigins);
     const actor=await dependencies.identityAuthority.resolve(request);
     if(!actor)throw new HttpError(401,"authentication_required","Authentication is required");
-    sendJson(response,200,await (path.endsWith("fx-event")?fxEvent:compareQuotes)(dependencies.pool,actor,await readJsonBody(request)));return;
+    const isFx = path.endsWith("fx-event");
+    const body = await readJsonBody(request, isFx ? QUOTE_AGGREGATE_MAX_BODY_BYTES : undefined);
+    if (isFx && (body.action === "v5.decide" || body.action === "v5.remember" ||
+        (body.action === "v5.publish" && Array.isArray(body.selected) && body.selected.length))) {
+      await assertOrderCommandsAvailable(dependencies.pool, actor, dependencies.orderCommandMode);
+    }
+    sendJson(response,200,await (isFx?fxEvent:compareQuotes)(dependencies.pool,actor,body));return;
   }
   const priceRecordsMatch=/^\/api\/v1\/quotes\/([^/]+)\/price-records$/.exec(path);
   if(priceRecordsMatch && request.method==="POST"){

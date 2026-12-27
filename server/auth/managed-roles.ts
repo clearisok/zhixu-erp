@@ -2,11 +2,11 @@ import {createHash,randomUUID} from "node:crypto";
 import type {Pool,PoolClient} from "pg";
 import type {TrustedIdentity} from "./session.js";
 import {requireServerAdministrator} from "./admin-guard.js";
-import {isPermissionKey} from "./permissions.js";
+import {isPermissionKey,rolePermissionsSql} from "./permissions.js";
 import {HttpError} from "../http/errors.js";
 import {appendOperationLog} from "../operation-logs/repository.js";
 import type {PermissionKey} from "../../features/permissions/model/permissions.js";
-export const ADMIN_ONLY_PERMISSIONS:readonly string[]=["user_permissions.view","user_permissions.manage"];
+export const ADMIN_ONLY_PERMISSIONS:readonly string[]=["user_permissions.view","user_permissions.manage","costing.calculate"];
 export type ManagedRole={id:string;name:string;description:string;permissions:PermissionKey[];version:string;userCount:number;protected:boolean};
 export type RoleCommand={action:"create";requestId:string;name:string;description:string;permissions:PermissionKey[]}
  |{action:"update";requestId:string;id:string;expectedVersion:string;name:string;description:string;permissions:PermissionKey[]}
@@ -20,12 +20,12 @@ export function parseRoleCommand(body:Record<string,unknown>):RoleCommand{
  if(body.action==="archive")return body as RoleCommand;
  if(typeof body.name!=="string"||!body.name.trim()||body.name.length>80||/[\u0000-\u001f\u007f]/u.test(body.name)||typeof body.description!=="string"||body.description.length>500)bad();
  if(!Array.isArray(body.permissions)||body.permissions.some(p=>typeof p!=="string"||!isPermissionKey(p))||new Set(body.permissions).size!==body.permissions.length)bad();
- if(body.permissions.some(p=>ADMIN_ONLY_PERMISSIONS.includes(p)))throw new HttpError(403,"reserved_admin_permission","账号与角色管理权限仅属于服务器管理员");
+ if(body.permissions.some(p=>ADMIN_ONLY_PERMISSIONS.includes(p)))throw new HttpError(403,"reserved_admin_permission","所选权限仅限系统管理员使用");
  return {...body,name:body.name.trim(),permissions:[...body.permissions].sort()} as RoleCommand;
 }
 export async function listManagedRoles(client:PoolClient):Promise<ManagedRole[]>{
  const result=await client.query<ManagedRole>(`SELECT r.id,r.name,r.description,r.version::text,
- ARRAY(SELECT permission_key FROM app_role_permissions WHERE role_id=r.id ORDER BY permission_key) AS permissions,
+ ${rolePermissionsSql} AS permissions,
  (SELECT count(*)::int FROM app_user_roles ur JOIN app_users u ON u.id=ur.user_id WHERE ur.role_id=r.id AND u.archived_at IS NULL) AS "userCount",
  (r.id='role-server-admin') AS protected FROM app_roles r WHERE r.archived_at IS NULL ORDER BY (r.id='role-server-admin') DESC,r.name`);
  return result.rows;

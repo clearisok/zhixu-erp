@@ -5335,6 +5335,35 @@ fieldset:disabled:not([data-cost-picker="interactive"]) .ws-picker aside > .qc-b
   white-space: nowrap;
 }
 
+.wg-merge-input,
+.wg-merge-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wg-merge-input input.qc-control {
+  min-width: 0;
+  flex: 1;
+}
+.wg-merge-scope {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.wg-merge-modal .wg-facts dd,
+.wg-merge-modal footer .wn-btn {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (max-width: 550px) {
+  .wg-merge-modal .wg-facts div:nth-child(2) dt { display: block; }
+  .wg-merge-modal .wg-facts div:nth-child(2) {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .wg-merge-modal .qc-modal-body { gap: 10px; }
+}
+
 .wn-quote-export .qc-quote-export-form details {
   border-bottom: 1px solid var(--line);
   padding-bottom: 12px;

@@ -109,18 +109,24 @@ export function materialFeed(
     interrupted: boolean;
     failed?: boolean;
   };
-  type Link = {
-    round: Round;
+  type Pair = {
     directory: string;
     checked: number;
     request: string;
     scope: string;
   };
-  type Meta = { binding: string; file: string; digest: string; link?: Link };
+  type Link = Pair & { round: Round };
+  type Meta = {
+    binding: string;
+    file: string;
+    digest: string;
+    link?: Link;
+    pair?: Pair;
+  };
   let round: Round | undefined;
   let completed = false;
   let checkedDirectory:
-    | { key: string; checked: number; request: string }
+    | { key: string; checked: number; request: string; bytes: Buffer }
     | undefined;
   const journal = join(root, "next-material-round.json");
   function history(key: string) {
@@ -180,7 +186,7 @@ export function materialFeed(
       const value = JSON.parse(
         (await decompress(bytes, { maxOutputLength: budget })).toString(),
       ) as T;
-      return { key: x.hash, value, link: x.meta.link };
+      return { key: x.hash, value, link: x.meta.link, pair: x.meta.pair };
     }
     return {
       manifest,
@@ -194,17 +200,27 @@ export function materialFeed(
         const body = await compress(data);
         const file = "next-" + name + "-" + randomUUID() + ".gz";
         const meta: Meta = { binding, file, digest: digest(body) };
-        if (round && name === "declared-freight") {
+        if (name === "declared-freight" && (round || "isolated" in value)) {
           if (!checkedDirectory || checkedDirectory.request !== value.requestId)
             throw Error("unpaired_directory");
           const f = value as unknown as import("./direct-sync.js").Freight;
-          meta.link = {
-            round,
+          const pair = {
             directory: checkedDirectory.key,
             checked: checkedDirectory.checked,
             request: f.requestId,
             scope: publicationScope(f),
           };
+          if (round) meta.link = { ...pair, round };
+          else {
+            // Even when history is disabled the isolated subset needs its
+            // original directory after another discovery or an app restart.
+            await durable(
+              history(pair.directory),
+              checkedDirectory.bytes,
+              0o640,
+            );
+            meta.pair = pair;
+          }
         }
         await durable(join(root, file), body, 0o640);
         await syncDir(root);
@@ -221,6 +237,7 @@ export function materialFeed(
         if (name === "directory")
           checkedDirectory = {
             key,
+            bytes,
             checked: Date.now(),
             request: value.requestId,
           };
@@ -395,6 +412,7 @@ export function materialFeed(
 export function publicationScope(f: import("./direct-sync.js").Freight) {
   return hash([
     f.contracts.map(([source, contract]) => [source, contract]).sort(),
+    ...(f.isolated ? [f.isolated] : []),
     f.materials.report,
     Object.keys(f.ledgers ?? {}).sort(),
   ]);

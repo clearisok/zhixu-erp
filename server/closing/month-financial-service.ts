@@ -1,3 +1,4 @@
+import {pendingSaleReviews} from './sale-review.js';
 import type {PoolClient} from 'pg';
 import type {TrustedIdentity} from '../auth/session.js';
 import {planHash} from '../production-scheduling/repository.js';
@@ -97,6 +98,7 @@ export async function buildMonthFinancialSync(client:PoolClient,actor:TrustedIde
  }
  for(const {row,link} of existing.values())add({kind:'void',old:row,link,snapshot:row.snapshot});
  if(allocations.length+changes.filter(change=>change.kind==='create').length>CLOSING_ALLOCATION_LIMIT)closingFail(422,'closing_period_allocation_limit');
+ if(intent.channels.sales&&await pendingSaleReviews(client,ids))warnings.add('closing_pending_sale_review');
  if(!changes.length)warnings.add('no_applicable_month_portions');
  return {changes,plans,warnings:[...warnings].sort()};
 }

@@ -16,14 +16,18 @@ export type ScheduleHint = {
   order: string;
   start: string;
   color: string | null;
+  id?: string;
+  planVersion?: number;
 };
 export async function trackingPlans(c: PoolClient, ids: string[]) {
   if (!ids.length) return [];
   return (
     await c.query<ScheduleHint>(
       `SELECT a.sales_order_id::text "order", a.planned_start_date::text "start",
+   a.id::text id, COALESCE(h.version,0) "planVersion",
    CASE WHEN a.color_id IS NULL THEN NULL ELSE a.color_name_snapshot END color
    FROM production_schedule_assignments a
+   LEFT JOIN production_order_plan_heads h ON h.sales_order_id=a.sales_order_id
    JOIN production_schedule_resource_snapshots resource ON resource.hash=a.resource_snapshot_hash
    WHERE a.sales_order_id=ANY($1::uuid[]) AND a.status='planned' AND a.planned_quantity>0
    ORDER BY a.planned_start_date,a.id`,
@@ -36,26 +40,26 @@ export const normalize = (v: string) =>
 function colorCode(s: string) {
   return /^([0-9]{3})(?!\d)/u.exec(colorKey(s))?.[1];
 }
-export function applicablePlan(r: Material, plans: ScheduleHint[]) {
+function earliestPlans(r: Material, plans: ScheduleHint[]) {
   const col = colorKey(r.applicable || r.color);
-  return (
-    plans
-      .filter((p) => {
-        if (p.color === null || !col || col === "通用") return true;
-        if (!p.color.trim()) return false;
-        const c = colorKey(p.color);
-        return (
-          c === col ||
-          c === col.replace(/^\d{3}/u, "") ||
-          col === c.replace(/^\d{3}/u, "") ||
-          (!!colorCode(col) &&
-            colorCode(c) === colorCode(col) &&
-            (!c.slice(3) || !col.slice(3)))
-        );
-      })
-      .map((p) => p.start)
-      .sort()[0] || ""
-  );
+  const matches = plans.filter((p) => {
+    if (p.color === null || !col || col === "通用") return true;
+    if (!p.color.trim()) return false;
+    const c = colorKey(p.color);
+    return (
+      c === col ||
+      c === col.replace(/^\d{3}/u, "") ||
+      col === c.replace(/^\d{3}/u, "") ||
+      (!!colorCode(col) &&
+        colorCode(c) === colorCode(col) &&
+        (!c.slice(3) || !col.slice(3)))
+    );
+  });
+  const first = matches.map((p) => p.start).sort()[0];
+  return matches.filter((p) => p.start === first);
+}
+export function applicablePlan(r: Material, plans: ScheduleHint[]) {
+  return earliestPlans(r, plans)[0]?.start ?? "";
 }
 const index = new WeakMap<Material, string>();
 export function matches(r: Material, words: string[], orderTerms: string, historical = "") {
@@ -113,6 +117,7 @@ export function trackingCandidates(
     r: Material;
     order: string;
     start: string;
+    assignments: ScheduleHint[];
     sortValue: number | string | null;
   }[] = [];
   const orderStats: Record<
@@ -153,10 +158,12 @@ export function trackingCandidates(
           !r.b.some((b) => b.status === "草拟")
         )
           continue;
+        const assignments = plans ? earliestPlans(r, byOrder.get(o.id) ?? []) : [];
         all.push({
           r,
           order: o.id,
-          start: plans ? applicablePlan(r, byOrder.get(o.id) ?? []) : "",
+          start: assignments[0]?.start ?? "",
+          assignments,
           sortValue: p.sort < 0 ? null : values(r, p, s.day)[p.sort],
         });
       }

@@ -10,7 +10,7 @@ import {roleRequest,RoleRequestError,type ManagedRole,type RoleCommand} from "..
 import "../admin-settings.css";
 import {useServerNavigationProtection} from '@/components/foundation/server-navigation-protection';
 type Draft={name:string;description:string;permissions:PermissionKey[]};
-const adminKeys=new Set(["user_permissions.view","user_permissions.manage"]);
+const adminKeys=new Set(["user_permissions.view","user_permissions.manage","costing.calculate"]);
 export function ServerRolePage(){const s=useServerSession();return <RolePage key={s.user?.id+":"+s.permissions.join("|")}/>;}
 function RolePage(){
  const {confirmAction,confirmationDialog}=useConfirmationDialog();

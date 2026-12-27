@@ -38,8 +38,8 @@ export function createServerQuoteMasterDependencies(permissions: readonly Permis
     persist(scope: BasicSettingsServerScope, current: BasicSettingsState, next: BasicSettingsState) {
       return adapters[scope].persist(current, next);
     },
-    async resolveDefaults(brandId?: string, salespersonId?: string): Promise<ResolvedQuoteDefaults> {
-      const defaults = await client.resolveDefaults(brandId, salespersonId);
+    async resolveDefaults(brandId?: string, salespersonId?: string, quoteDate?: string): Promise<ResolvedQuoteDefaults> {
+      const defaults = await client.resolveDefaults(brandId, salespersonId, quoteDate);
       if (!defaults || !Array.isArray(defaults.trims)) throw new Error("Invalid Server default response");
       return {
         usdCnyRate: number(defaults.usdCnyRate, "defaults.usdCnyRate"),

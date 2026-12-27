@@ -1,15 +1,9 @@
-# 织序 Next · 当前状态
+# 织序 · 当前状态
 
-2026-12-26 · main **fb20208310f30bbaad8f5cc87bfbbb313a5b869c** · [飞书想法逐项对照 #254](tasks/active/issue254-next-ideas.md) · [当前接力](AI_HANDOFF.md)
+2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#257](https://github.com/clearisok/zhixu-erp/pull/257) · [余项、编号与核对记录](tasks/active/issue257-main.md)
 
-## 本次评审
+#257 只保留报价五处增量和两个只读月度助手。报价对比沿用主线汇率选价，明细按方案独立显示成衣价和工价。月度核对沿用原单、冻结数据及车间登记，未变更计价、记账、计薪或正式入库差额。
 
-整合 [#249 第一批](tasks/active/issue249-next-workspace.md) 和 [#254](https://github.com/clearisok/zhixu-erp/issues/254)。报价保存、图片、成本及目标价、价格方案与对比，物料合计、按采购单入库差、含余实物及出运明细，标志、收起和退出均有隔离验收记录。关账月份可只读核对价格，车间可查登记历史与同月试算，跨月仅待核。没有变更账本、货币换算、业务授权或真实数据。成本核算沿用 [独立 #245](https://github.com/clearisok/zhixu-erp/pull/245) 的评审，不在本分支重复引入。
+[W18–W28](tasks/active/issue254-weaveops-ok.md) 已随 #261 发布，成本核算走 [#245](https://github.com/clearisok/zhixu-erp/issues/217#issuecomment-8096603067)。本次核实时 Next 运行 [d5d7e099](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8098480724)，main 随后的 [#264](features/CODEX_CONSOLE.md) 为开发控制台。#257 未合入，未发布。飞书仅核对，评语与表内状态不作为新增范围的验收。
 
-飞书视图的 34 条均有对应入口及实拍。第一批 5 条，本轮优化 12 条，新增只读 2 条，复核既有行为 14 条，另核验独立成本系统 1 条。C2 和 W25 共用实物入库。原表未回写，[整体验收与限制](tasks/active/issue254-next-ideas.md#g--整体验收)保留测试及分支依据。
-
-## 主线与后续
-
-主线已含 [#244](https://github.com/clearisok/zhixu-erp/pull/244) 和 [#248](https://github.com/clearisok/zhixu-erp/pull/248)，保留 [v5 同步保护](features/AINUOKE_SYNC_RELIABILITY.md)。应用与采集需分别核实，保留最近成功数据及原采集记录。新增物料列使用后需由可识别新键的版本读取，禁止降级覆盖个人组。本轮未访问生产系统，未合入主线或部署。用户验收与部署另行决定。
-
-[主线原状态及运行记录](tasks/completed/2026-12-26-before-254-review/main-CURRENT_STATE.md) · [第一批状态](tasks/completed/2026-12-26-before-254-review/ideas-CURRENT_STATE.md) · [接续前版本](tasks/completed/2026-12-26-before-254/CURRENT_STATE.md)
+[main 状态](tasks/completed/2026-12-27-before-257-sync/main-CURRENT_STATE.md) · [main 接力](tasks/completed/2026-12-27-before-257-sync/main-AI_HANDOFF.md) · [原 PR 状态](tasks/completed/2026-12-27-before-257-sync/pr257-CURRENT_STATE.md) · [原 PR 接力](tasks/completed/2026-12-27-before-257-sync/pr257-AI_HANDOFF.md)

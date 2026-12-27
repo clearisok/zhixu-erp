@@ -5,8 +5,8 @@ from time import monotonic
 from .ainuoke_client import AinuokeClient, AuthExpiredError, AinuokeClientError
 from .contracts import REPORT_CATALOG
 from .pagination import row_multiset
-from .selected_source_once import BudgetTransport, Refused, next_source_id, reject_secret_values
-from .server_source import ProtectedTransport, identity
+from .selected_source_once import BudgetTransport, Refused, next_contract_no, next_source_id, reject_secret_values
+from .server_source import ProtectedTransport
 from .next_logistics import FixedReport, MATERIAL, transport_problem
 
 # Exact conditions only. Only material events linked back to the same order, kind
@@ -73,7 +73,7 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None, 
     values = sorted(set(contracts) if column != "InsideOrderNo" else
                     {s for k in contracts for s in active[k]})
     sales = column != "InsideOrderNo" and numbers is not None
-    if sales and any(k not in numbers or identity(numbers[k]) != k for k in values):
+    if sales and any(k not in numbers or next_contract_no(numbers[k]) != k for k in values):
         raise ValueError("ledger_scope")
     # The SDK validates the first condition of each group before expansion.
     # Invalid business keys must not abort the process or drop just one group.
@@ -110,9 +110,9 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None, 
             reject_secret_values(block, [data["password"], token])
             for original, row in zip(part.rows, block):
                 raw_key = row[0]
-                if raw_key is None or not str(raw_key).strip():
+                if raw_key is None or not (next_contract_no(raw_key) if sales else str(raw_key).strip()):
                     continue
-                key = identity(str(raw_key)) if sales else raw_key
+                key = next_contract_no(str(raw_key)) if sales else raw_key
                 if key not in ids or aliases.setdefault(key, raw_key) != raw_key:
                     raise ValueError("ledger_identity")
                 if sales and lookup is not None and report == "6087051":
@@ -125,9 +125,12 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None, 
                     part.page_index != page or part.page_size != size or
                     len(part.rows) != min(size, expected - len(rows)) or traffic > 256 * 1024 * 1024):
                 raise ValueError("ledger_page")
-            if any(not isinstance(r[0], str) or not r[0].strip() for r in block):
+            if any(not isinstance(r[0], str) or not (next_contract_no(r[0]) if sales else r[0].strip()) for r in block):
                 raise ValueError("ledger_key")
-            if any(type(r[1]) not in (str, int) or not r[1] or not str(r[1]).strip() for r in block):
+            # Next sales rows have already proved an exact owner. Preserve
+            # missing IDs through both raw passes for contract isolation in
+            # the consumer. A style alone cannot prove that ownership.
+            if not sales and any(type(r[1]) not in (str, int) or not r[1] or not str(r[1]).strip() for r in block):
                 raise ValueError("ledger_missing_id")
             key = frozenset(row_multiset(block).items())
             if key in seen:
@@ -163,7 +166,7 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None, 
         # Compare complete raw passes before projecting a directory join key.
         if sales:
             for row in result:
-                row[0] = identity(row[0])
+                row[0] = next_contract_no(row[0])
         return dict(report=report, fields=fields, rows=result)
     except AuthExpiredError:
         owner.stop()

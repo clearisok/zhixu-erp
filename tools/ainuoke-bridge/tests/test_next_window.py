@@ -73,6 +73,40 @@ class TestNextWindow(unittest.TestCase):
         for condition, in conditions:
             self.assertEqual((condition['compareValue'], condition['compareType']), (RAW, 'is'))
 
+    def test_bom_is_a_logical_space_but_wire_and_raw_evidence_stay_exact(self):
+        with patch(__name__ + '.RAW', 'ＳＹＮ-\ufeffSALES-1'):
+            self.test_wire_spelling_and_canonical_keys_are_separate()
+        from ainuoke_bridge.selected_source_once import next_contract_no
+        self.assertEqual(next_contract_no('x\u0085y\u001cz'), 'X\u0085Y\u001cZ')
+        self.assertEqual(next_contract_no(' x \ufeff \u3000 y\r\n'), 'XY')
+
+    def test_oversized_wire_key_charges_no_request_and_next_peer_succeeds(self):
+        for size in [120, 121]:
+            raw = 'SYN-' + ' ' * (size - len(CANONICAL)) + 'SALES-1'
+            def change(report, page, payload):
+                if report == 6086103:
+                    mutate_rows(payload, lambda rows: rows[0].update(BillNo=raw))
+            peer = FakeSelectedTransport(change, total=2)
+            owner = CaptureSession()
+            window = session_worker.NextWindow(str(uuid.uuid4()))
+            def call(request):
+                return collect_reliable(request, peer, session_owner=owner, next_window=window)
+            call(DISCOVERY)
+            result = call(DETAIL)
+            self.assertIsNone(result['failure'])
+            if size == 120:
+                self.assertEqual(result['contractFailures'], {})
+                self.assertEqual(result['metrics']['httpAttempts'], 4)
+            else:
+                self.assertEqual(result['contractFailures'][CANONICAL]['code'], 'report_contract_key')
+                self.assertEqual(result['metrics']['httpAttempts'], 0)
+                self.assertFalse(result['reads'])
+                self.assertEqual(len(peer.calls), 3)
+            other = call(dict(DETAIL, contracts=['SYN-SALES-2']))
+            self.assertIsNone(other['failure'])
+            self.assertFalse(other['contractFailures'])
+            self.assertFalse(owner.stopped)
+
     def test_nonempty_foreign_ids_and_denied_supplement_stop_before_freight(self):
         for target, field in ((6087105, 'BillNo'), (6087051, 'ExpContractNo'), (6086259, 'ExpContractNo')):
             def foreign(report, payload):
@@ -104,7 +138,7 @@ class TestNextWindow(unittest.TestCase):
         self.assertTrue(ledger['logistics']['rows'])
 
     def test_blank_bill_only_holds_one_contract_but_does_not_mask_a_foreign_reference(self):
-        for missing in (None, '', '  '):
+        for missing in (None, '', '  ', '\ufeff'):
             count = 0
             def incomplete(report, payload):
                 nonlocal count
@@ -138,7 +172,7 @@ class TestNextWindow(unittest.TestCase):
         def pages(keys):
             return [dict(rows=[dict(values=dict(id=i, BillNo=k)) for i, k in keys])]
         before = pages([('1', RAW)])
-        for bad in (pages([('1', RAW), ('2', CANONICAL)]), pages([('１', RAW), ('1', 'OTHER')])):
+        for bad in (pages([('1', 'SYN-\ufeffSALES-1'), ('2', CANONICAL)]), pages([('1', RAW), ('2', CANONICAL)]), pages([('１', RAW), ('1', 'OTHER')])):
             window.remember(bad, bad, owner, 0)
             self.assertEqual(window.numbers, {})
         window.remember(before, before, owner, 0)

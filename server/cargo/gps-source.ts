@@ -79,6 +79,8 @@ type InvoiceEvidence = {
   issueMode?: string;
   unresolved?: "undeclared-express" | "pending" | "ambiguous";
   expressByDay?: boolean;
+  mergedFrom?: string;
+  mergeConflict?: boolean;
 };
 export function decodeGps(input: unknown) {
   const src = record(input);

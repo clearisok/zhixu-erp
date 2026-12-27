@@ -5,6 +5,7 @@ refuse renewal; a persistent owner can renew an explicitly expired reused sessio
 once within the same existing request budget.
 """
 import json
+import re
 import unicodedata
 from dataclasses import replace
 from hashlib import sha256
@@ -98,6 +99,16 @@ class BudgetTransport:
     def metrics(self):
         return {"logins": self.logins, "reportRequests": self.reports, "httpAttempts": self.logins+self.reports,
                 "networkRetries": 0, "authRenewals": self.renewals}
+
+
+# Match JavaScript's /\s/ after NFKC, including BOM but not Python's
+# extra control separators. Use only for Next keys, never wire values.
+_NEXT_SPACE = re.compile(r'[\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]')
+
+
+def next_contract_no(value):
+    text = unicodedata.normalize("NFKC", str(value) if value is not None else "")
+    return _NEXT_SPACE.sub("", text.upper())
 
 
 def next_source_id(value):
@@ -194,16 +205,16 @@ class BudgetClient:
                     raise Refused("source_scope_mismatch")
             field = "BillNo" if report == "6087105" else "ExpContractNo"
             keys = [row.get(field) for row in result.rows]
-            aliases = {str(v) for v in keys if v is not None and str(v).strip()}
-            if len(aliases) > 1 or any(identity(v) != contract for v in aliases):
+            aliases = {str(v) for v in keys if next_contract_no(v)}
+            if len(aliases) > 1 or any(next_contract_no(v) != contract for v in aliases):
                 raise Refused("selected_source_query_refused")
-            if any(not isinstance(v, str) or not v.strip() for v in keys):
+            if any(not isinstance(v, str) or not next_contract_no(v) for v in keys):
                 raise Refused("report_contract_missing")
         if result.total > (self.directory_row_limit if report == "6086103" else LIMITS["rowsPerReport"]):
             raise Refused("selected_source_row_limit")
         if report == "6087051":
             for row in result.rows:
-                if identity(row.get("ExpContractNo")) != query_context["salesContractNo"]:
+                if self.next_detail is None and identity(row.get("ExpContractNo")) != query_context["salesContractNo"]:
                     raise Refused("selected_source_query_refused")
                 prefix = {"面料": "fabric", "辅料": "trim"}.get(row.get("lx"))
                 inside = row.get("insideorderno")

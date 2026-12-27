@@ -18,7 +18,7 @@ const amount = (v: string | null) => (v == null ? "—" : "¥" + Number(v).toFix
 const delta = (v?: string) =>
   v == null ? "—" : (Number(v) > 0 ? "下调 " : Number(v) < 0 ? "上调 " : "") + amount(String(Math.abs(Number(v))));
 const joinNames = (list: (string | undefined)[]) => [...new Set(list.filter(Boolean))].join("、");
-function Results({ data }: { data: FxPreview | FxHistory }) {
+export function Results({ data }: { data: FxPreview | FxHistory }) {
   return (
     <div className="qc-fx-result">
       <div className="qc-fx-scroll">

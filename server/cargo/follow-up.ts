@@ -1,4 +1,5 @@
 import { validDateOnly } from "../ainuoke-source/sync-schedule.js";
+import type { StartLot } from "./start-contract.js";
 import type { FollowFacts } from "./follow-contract.js";
 import { coverage, effectiveNeed } from "./follow-coverage.js";
 import { materialProgress } from "./material-progress.js";
@@ -72,8 +73,9 @@ export function followFacts(
   day: string,
   start: string,
   stale: boolean,
+  lots?: StartLot[],
 ): FollowFacts {
-  const arrivals = coverage(r, day, start);
+  const arrivals = coverage(r, day, start, lots);
   const need = effectiveNeed(r);
   const inbound = sum(r.i);
   const supplier =

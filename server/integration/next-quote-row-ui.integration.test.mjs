@@ -7,6 +7,8 @@ import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 import { createSyntheticQuoteFixture } from "./quote-fixture.ts";
 
 test("Next quote row previews, arrow opens its own quote and Back restores board context", { timeout: 120000 }, async t => {
+  process.env.WEAVEOPS_FX_LEDGER = "1";
+  t.after(() => { delete process.env.WEAVEOPS_FX_LEDGER; });
   const f = await startFulfillment(t, { withUi: true });
   await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-buyer','quote.view')");
   await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, screen, errors }) => {
@@ -34,8 +36,13 @@ test("Next quote row previews, arrow opens its own quote and Back restores board
     await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" });
     await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
     await until("!!" + back + " && new URLSearchParams(location.search).get('id')==='DR-992'", "keyboard opens exact row");
+    const sheet = "[...document.querySelectorAll('button')].find(b=>b.innerText==='查看报价单')";
+    await until("!!" + sheet + " && location.search.includes('prices=1')", "opens the matching price overview");
+    await evaluate(sheet + ".click()");
     await until("!!document.querySelector('.qc-style-image img')?.naturalWidth", "detail style image");
     await screen("W19-detail");
+    await evaluate("document.querySelector('button[aria-label=返回报价版本与价格]').click()");
+    await until("!!" + sheet + " && !!" + back, "price overview retains the board return key");
     await evaluate(back + ".click()");
     await until(preview + "==='DR-992'", "editor return selects opened quote");
     await resize(390);

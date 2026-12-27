@@ -57,7 +57,20 @@ export function pagesValid(pages: Array<Pick<AinuokeReportSnapshot, "fetchedAt" 
             throw new SourceError("source_stale_or_invalid");
     }
 }
-export async function validateBundle(input: unknown, targets: VisibleMaterialOrder[], now: number, maxAgeMs: number) {
+// Only after the Next pair and its source IDs have passed the cross-order
+// checks. The legacy 7051 adapter compares literal contract numbers. Supply
+// verified join keys on a projection copy, never rewrite raw pages or hashes.
+export function nextMaterialViewPages(pages: AinuokeReportSnapshot[], contract: string) {
+    return pages.map(page => page.reportId !== "6087051" ? page : {
+        ...page, rows: page.rows.map(row => {
+            const raw = row.values.ExpContractNo;
+            if (typeof raw !== "string" || normalizeAinuokeSalesContractNo(raw) !== contract)
+                throw new SourceError("source_scope_mismatch");
+            return raw === contract ? row : { ...row, values: { ...row.values, ExpContractNo: contract } };
+        }),
+    });
+}
+export async function validateBundle(input: unknown, targets: VisibleMaterialOrder[], now: number, maxAgeMs: number, next = false) {
     try {
         if (!Number.isFinite(now) || !Number.isSafeInteger(maxAgeMs) || maxAgeMs < 1)
             throw new SourceError("invalid_source_policy");
@@ -93,7 +106,7 @@ export async function validateBundle(input: unknown, targets: VisibleMaterialOrd
             if (pages.some(p => p.reportId === '6087050' ? normalizeAinuokeInsideOrderNo(p.queryContext.insideOrderNo) !== normalizeAinuokeInsideOrderNo(discovered.insideOrderNo)
                 : p.reportId === '6087051' && normalizeAinuokeSalesContractNo((p.queryContext as Record<string, unknown>).salesContractNo) !== contract))
                 throw new SourceError("source_scope_mismatch");
-            const view = projectMaterialProgress({ salesContractNo: contract, styleNo: order.styleNo, insideOrderNo: order.insideOrderNo ?? "" }, pages);
+            const view = projectMaterialProgress({ salesContractNo: contract, styleNo: order.styleNo, insideOrderNo: order.insideOrderNo ?? "" }, next ? nextMaterialViewPages(pages, contract) : pages);
             if (view.sourceStatus !== "ready")
                 throw new SourceError("source_incomplete");
             rows.push({ order, contract, pages, contentHash: hash(pages) });

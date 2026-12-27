@@ -16,7 +16,8 @@ import { GlobalSearchPalette } from "@/features/global-search";
 import { useServerSession } from "@/features/server-auth";
 import { browserIdentityMode } from "@/features/server-auth/identity-mode";
 import { loadSidebarPreference, saveSidebarPreference } from "./sidebar-preference";
-import { LayoutDashboard, Workflow, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, Settings2, SlidersHorizontal, BookOpen } from "lucide-react";
+import { costingPermissions } from "@/features/cost-tool/access";
+import { LayoutDashboard, Workflow, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, ReceiptText, Settings2, SlidersHorizontal, BookOpen } from "lucide-react";
 import { nextDeskEnabled, isEnabledServerRoute, quoteAuthority } from "@/features/quote-center/authority/quote-authority";
 import { useProtectedRouter, useServerNavigationControls } from "./server-navigation-protection";
 import { preloadServerNavigationModule } from "./server-navigation-modules";
@@ -54,7 +55,7 @@ export type AppShellBackTarget = {
   label: string;
 };
 
-type AppShellProps = { title: string; children: ReactNode; headerActions?: ReactNode; onRequestNavigation?: (target: string) => void; onRequestLogout?: () => Promise<void>; backTarget?: AppShellBackTarget; identityMode?: "browser" | "server" };
+type AppShellProps = { title: string; directTransit?: boolean; children: ReactNode; headerActions?: ReactNode; onRequestNavigation?: (target: string) => void; onRequestLogout?: () => Promise<void>; backTarget?: AppShellBackTarget; identityMode?: "browser" | "server" };
 type ShellPage = Omit<AppShellProps, "children" | "identityMode"> & { token: symbol; route: string; scope: string };
 const ServerShellContext = createContext<{ scope: string; viewsTarget: HTMLDivElement | null; actionsTarget: HTMLDivElement | null; register(page: ShellPage): () => void } | null>(null);
 
@@ -80,10 +81,10 @@ export function PersistentServerAppShell({ children, scope, title = "业务工�
   const context = useMemo(() => ({ scope: scope ?? "unavailable", register, actionsTarget, viewsTarget }), [scope, register, actionsTarget, viewsTarget]);
   // A stale page may finish cleanup after its replacement. Never use its identity/title/callbacks.
   const current = scope !== null && page?.scope === scope && page.route === route ? page : null;
-  return <ServerShellContext.Provider value={context}><AppShellFrame title={current?.title ?? title} identityMode="server" actionsTargetRef={setActionsTarget} viewsTargetRef={setViewsTarget} backTarget={current?.backTarget} onRequestNavigation={current?.onRequestNavigation} onRequestLogout={current?.onRequestLogout}>{children}</AppShellFrame></ServerShellContext.Provider>;
+  return <ServerShellContext.Provider value={context}><AppShellFrame title={current?.title ?? title} identityMode="server" actionsTargetRef={setActionsTarget} viewsTargetRef={setViewsTarget} directTransit={current?.directTransit} backTarget={current?.backTarget} onRequestNavigation={current?.onRequestNavigation} onRequestLogout={current?.onRequestLogout}>{children}</AppShellFrame></ServerShellContext.Provider>;
 }
 
-function ServerShellPage({ children, title, backTarget, headerActions, onRequestNavigation, onRequestLogout }: AppShellProps) {
+function ServerShellPage({ children, title, directTransit, backTarget, headerActions, onRequestNavigation, onRequestLogout }: AppShellProps) {
   const context = useContext(ServerShellContext)!;
   const path = usePathname(), search = useSearchParams().toString();
   const token = useRef(Symbol("shell-page"));
@@ -95,7 +96,7 @@ function ServerShellPage({ children, title, backTarget, headerActions, onRequest
   const logout = useCallback(() => callbacks.current.onRequestLogout ? callbacks.current.onRequestLogout() : session.logout(), [session]);
   const backHref = backTarget?.href, backLabel = backTarget?.label;
   const hasNavigation = Boolean(onRequestNavigation), hasLogout = Boolean(onRequestLogout);
-  useLayoutEffect(() => context.register({ token: token.current, route: `${path}?${search}`, scope: context.scope, title, backTarget: backHref && backLabel ? { href: backHref, label: backLabel } : undefined, onRequestNavigation: hasNavigation ? navigation : undefined, onRequestLogout: hasLogout ? logout : undefined }), [context, path, search, title, backHref, backLabel, hasNavigation, hasLogout, navigation, logout]);
+  useLayoutEffect(() => context.register({ token: token.current, route: `${path}?${search}`, scope: context.scope, title, directTransit, backTarget: backHref && backLabel ? { href: backHref, label: backLabel } : undefined, onRequestNavigation: hasNavigation ? navigation : undefined, onRequestLogout: hasLogout ? logout : undefined }), [context, path, search, title, directTransit, backHref, backLabel, hasNavigation, hasLogout, navigation, logout]);
   return <>{context.actionsTarget && headerActions && createPortal(headerActions, context.actionsTarget)}{children}</>;
 }
 
@@ -104,7 +105,7 @@ export function AppShell(props: AppShellProps) {
   return context ? <ServerShellPage {...props} /> : <AppShellFrame {...props} />;
 }
 
-function AppShellFrame({ title, children, headerActions, actionsTargetRef, viewsTargetRef, onRequestNavigation, onRequestLogout, backTarget, identityMode = "browser" }: AppShellProps & { viewsTargetRef?: (node: HTMLDivElement | null) => void; actionsTargetRef?: (node: HTMLDivElement | null) => void }) {
+function AppShellFrame({ title, directTransit, children, headerActions, actionsTargetRef, viewsTargetRef, onRequestNavigation, onRequestLogout, backTarget, identityMode = "browser" }: AppShellProps & { viewsTargetRef?: (node: HTMLDivElement | null) => void; actionsTargetRef?: (node: HTMLDivElement | null) => void }) {
   const freshServer = quoteAuthority() === "server";
   if (freshServer) identityMode = "server";
   const router = useProtectedRouter();
@@ -216,7 +217,7 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, views
   const showOrders = !freshServer || (isEnabledServerRoute("/order-center") && (!next || canViewOrders));
   const showLedgers = next && canViewOrders && serverSession.hasPermission("style_progress.read");
   const canSchedule = canViewOrders && serverSession.hasPermission("schedule.view");
-  const desk = next ? deskLinks(pathname, nextParams, showOrders) : null;
+  const desk = next ? deskLinks(pathname, nextParams, showOrders, directTransit) : null;
   const nav = [
     { label: "经营工作台", symbol: "⌂", href: "/", active: pathname === "/", visible: !freshServer },
     { label: "跟单台", symbol: <LayoutDashboard/>, href: desk?.follow ?? "/workbench", active: pathname === "/workbench" && !desk?.activeSpace, visible: next },
@@ -227,6 +228,8 @@ function AppShellFrame({ title, children, headerActions, actionsTargetRef, views
     { label: "生产排单", symbol: next ? <CalendarRange/> : "▦", href: "/production-scheduling", active: pathname.startsWith("/production-scheduling"),
       visible: !freshServer || (isEnabledServerRoute("/production-scheduling") && canSchedule) },
     { label: "出运批次", symbol: <Truck/>, href: desk?.transit ?? "/transit", active: pathname === "/transit", visible: showLedgers },
+    { label: "成本核算", symbol: <ReceiptText/>, href: "/costing", active: pathname === "/costing",
+      visible: next && !localSingleUser && costingPermissions.every(key => serverSession.hasPermission(key)) },
     { label: "关账中心", symbol: next ? <Landmark/> : "结", href: "/closing-center", active: pathname.startsWith("/closing-center"),
       visible: !freshServer || (isEnabledServerRoute("/closing-center") && canSchedule && serverSession.hasPermission("closing.view")) },
     { label: "款式档案", symbol: <Shirt/>, href: "/styles", active: pathname === "/styles", visible: next && canViewQuotes },

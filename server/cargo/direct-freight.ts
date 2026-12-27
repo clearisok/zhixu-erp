@@ -34,7 +34,7 @@ function transportMode(value: unknown) {
   if (/^express$/i.test(mode)) return "Express";
   return /^air$/i.test(mode) ? "Air" : mode;
 }
-function estimate(day: string | null, mode: string) {
+export function estimate(day: string | null, mode: string) {
   const n = days.get(mode);
   return day && n
     ? new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
@@ -80,6 +80,10 @@ function declaredGroup(allocation: ReturnType<typeof allocate>, day: string | nu
     ? id("express-day", day)
     : allocation.invoice ? id("invoice", allocation.invoice) : null;
 }
+function pendingGroup(issue: string, dispatch: string, kind: string, mode: string) {
+  return id("unresolved", issue, dispatch, kind, [], mode, null);
+}
+export const shipmentId = (kind: unknown, line: string) => id("shipment", kind, line);
 function byId(entries: Row[], key: string) {
   const map = new Map<string, Row[]>();
   for (const r of entries) {
@@ -137,7 +141,7 @@ function item(
   for (const [line, parts] of byId(entries, "cymxid")) {
     const first = parts[0],
       qty = quantity(first.CYNum);
-    const lineId = id("shipment", r.lx, line);
+    const lineId = shipmentId(r.lx, line);
     if (
       qty === null ||
       qty < 0 ||
@@ -270,6 +274,7 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
     list.add(str(r.invoiceno));
     invoices.set(k, list);
   }
+  const isolated = new Set(f.isolated), unseen = new Set(isolated);
   const tracks = new Map<string, GpsTrack>(),
     sourceIds = new Set<string>();
   for (const [sourceId, contract, style] of f.contracts) {
@@ -286,8 +291,8 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
       sourceId,
       track: id("contract", sourceId, contract),
       style,
-      checkedAt: f.at,
-      failed: false,
+      checkedAt: isolated.has(contract) ? null : f.at,
+      failed: isolated.has(contract),
       active: true,
       items: [],
       plans: archive.orders
@@ -295,7 +300,10 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
         .flatMap((t) => t.plans),
     });
   }
+  if ([...isolated].some((bill) => !tracks.has(bill)))
+    throw Error("direct_contract_identity");
   const demands = new Map<string, Row[]>();
+  const covered = new Set<string>();
   const incompleteBatches = new Set<string>();
   for (const r of rows(
     f.materials,
@@ -303,16 +311,21 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
     "ExpContractNo id lx CnName QtyUnit TotalNum cgmxid cgnum rkmxid rknum ckmxid ckdh ckrq OutStoreNum cymxid cydh cyrq CYNum TransType",
   )) {
     const contract = str(r.ExpContractNo);
-    if (!tracks.has(contract)) {
+    unseen.delete(contract);
+    if (!tracks.has(contract) || isolated.has(contract)) {
       // Out-of-catalog rows stay private but cannot silently shrink a receipt.
       if (r.cymxid != null) {
         const bases = distinct([...(invoices.get(match(r)) ?? [])].map(invoiceNumber));
         const day = date(r.ckrq);
         const group = declaredGroup(allocate(bases, transportMode(r.TransType), day), day);
         if (group) incompleteBatches.add(group);
+        // Even without an invoice, a document can span catalog boundaries.
+        if (str(r.ckdh) && str(r.cydh))
+          incompleteBatches.add(pendingGroup(str(r.ckdh), str(r.cydh), str(r.lx), transportMode(r.TransType)));
       }
       continue;
     }
+    if (isolated.size && r.cymxid != null) covered.add(match(r));
     if (!r.id || !str(r.lx)) throw Error("direct_demand_key");
     const k = id(contract, r.lx, r.id);
     const lines = demands.get(k) ?? [];
@@ -320,6 +333,13 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
     demands.set(k, lines);
   }
   if (!demands.size) throw Error("direct_scope_missing");
+  // Unqueryable contracts have no 7051 rows. A declaration can still link
+  // them to an otherwise visible invoice. Never acknowledge a partial batch.
+  if (unseen.size)
+    for (const [key, numbers] of invoices) {
+      if (covered.has(key)) continue;
+      for (const n of numbers) incompleteBatches.add(id("invoice", invoiceNumber(n)));
+    }
   const groups = new Map<string, GpsBatch[]>(),
     owners = new Map<string, string>(),
     prior = previousRecords(archive),
@@ -357,6 +377,11 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
       b.mode = modes.length === 1 ? modes[0] : "多种运输方式";
       b.eta = eta;
       if (!b.invoice) continue;
+      if ((isolated.size && incompleteBatches.has(group)) || (unseen.size && b.expressByDay)) {
+        incompleteBatches.add(group);
+        b.review = true;
+        continue;
+      }
       if (auto) {
         b.arrived = eta;
         b.arrivalSource = "eta";
