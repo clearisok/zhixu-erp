@@ -1,9 +1,9 @@
-# 织序 · 开发控制台接力
+# 织序 · 模块独立开工
 
-2026-12-27 · main **d5d7e099923ad8361559b24b1b0210d6910dfdd2** · [#263 用户范围](https://github.com/clearisok/zhixu-erp/issues/263) · [06 · Codex 开发控制台](https://github.com/users/clearisok/projects/1/views/7)
+2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [用户批准的管理范围](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8113715791) · [开工说明](features/CODEX_CONSOLE.md#新模块开工) · [控制台](https://github.com/users/clearisok/projects/1/views/7)
 
-沿用 Project #1 的原 Issue、六个视图和业务状态。同步只写 16 个新列。Mac 用户服务 `com.weaveops.codex-console` 用工作树外的副本和私有事件目录，按约一分钟核对。核验时看 `status.json` 的时间、差异与回读数量。不同步凭据、命令、原对话或绝对路径。验收和部署须各自核对原始证据。
+沿用专用分支 `chore/codex-console-discovery` 与 [PR #265](https://github.com/clearisok/zhixu-erp/pull/265)。本阶段从干净的 `ac139f17ad1ebd620de4caabf6823ddb328ffac9` 开始。[工作树检查点](https://github.com/clearisok/zhixu-erp/commit/73599941f96a8ef5a712cc914178b010f24713e0) 包含开工入口、授权和主线复核、独立工作树及分支核对、重复和并发保护。本次收口补充批准回读期间目录和事件占用检查，控制台专项 42 项通过，建树测试在隔离仓库执行。
 
-首次核实 45 行。[D263](DECISION_LOG.md) 证据固定在 [2e608a57](https://github.com/clearisok/zhixu-erp/commit/2e608a579c166468b0cff8932da0733a74991088)。[用户授权修复并合并 #264](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099265673)，从干净的 `chore/codex-project-console` 提交 `9845bd2f11a0cc2a08bea82e2581787147dbbf3c` 接续。修复重复同步时丢失上次成功事件数的问题，缺失时按[恢复说明](features/CODEX_CONSOLE.md#同步提示事件缺失)处理。CI、合并及安装副本核对见 [#263](https://github.com/clearisok/zhixu-erp/issues/263)，不代替用户验收。
+运行前看根 AGENTS.md。仅接收明确批准的 Codex 执行开工命令，在新工作树内继续。已有模块与在途开发保留原处。检查本机程序、模块绑定、事件和远端原行。不从状态、对话活动或本规则代推批准，不触发合并或部署。
 
-此前的 [#259 接力](tasks/completed/2026-12-27-before-263/AI_HANDOFF.md) 与[状态](tasks/completed/2026-12-27-before-263/CURRENT_STATE.md)保留原时点。后续发布回执以 [#258](https://github.com/clearisok/zhixu-erp/issues/258#issuecomment-8098480724) 为准。
+[前一阶段接力](tasks/completed/2026-12-27-before-module-start/AI_HANDOFF.md) · [此前状态](tasks/completed/2026-12-27-before-module-start/CURRENT_STATE.md)
