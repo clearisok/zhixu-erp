@@ -1,3 +1,6 @@
+@import "./quote-center/next-price-plans.css";
+@import "./quote-center/next-plan-save.css";
+
 [data-next-desk="yes"].ops-shell,
 .wn-user-menu,
 .wn-user-popover,

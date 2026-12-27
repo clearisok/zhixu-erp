@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "08414bba6c56c48f2cafbea77df0ec7e03bc22fa",
+  "baselineSha": "f875ff39bc937a6c0189f214e782f3b3212f16e9",
   "verifiedAt": "2026-12-27",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7348,13 +7348,13 @@
       "changeReason": "D263-3 isolates approved new modules by Issue, worktree, and branch without migrating existing tasks or granting release authority."
     },
     {
-      "id": "next-planning-arrivals-20261227",
+      "id": "next-price-plan-266-20261227",
       "kind": "document",
       "path": "docs/DECISION_LOG.md",
-      "recordedAtSha": "804d1ba14a20aa089e6b217925767ec0bd073598",
-      "sha256": "e6d8fb429b5ab57b9789dd386222730cfbc78724fbb2bb76e9c9aa6e4c3c2bcf",
+      "recordedAtSha": "9bf763053021ab93d659975a4ccbe1ffba06b95c",
+      "sha256": "d798b2bea572b6223f2c87bf01c67207d8fafde07a8fb7f10bf22ea07cd494f4",
       "supersedes": "codex-module-start-263-20261227",
-      "changeReason": "Preserve V1 planning and arrival decisions and specify authenticated Next preview integration, including archival safeguards."
+      "changeReason": "D266 scopes the approved price plan selector, explicit field copies and save-before-switch flow to Next quote detail. All previous decisions remain available."
     }
   ],
   "pages": [

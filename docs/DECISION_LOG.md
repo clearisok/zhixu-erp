@@ -32,6 +32,10 @@
 - [引擎](../planning/engine.ts)按授权池分配，区分计划、可执行、各工序与发运缺口。已发未到不能抵当前生产，生成新增物流建议须排除已发和预约，分批接收仅接受独立实验数据。调整工序与排序只适用于当前试算。实际业务口径待另行确认。
 
 
+### D266 · Next 价格方案的单次复制与切换
+
+2026-12-27 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/266#issuecomment-8116162005) · [评审对比与回读](tasks/active/issue266-next.md)。仅在 Next Server 报价明细用成本前的方案条和按需对比。保存整单时默认不向其他方案传播字段，需逐项勾选。本次选择不改变长期独立标记。遇到不唯一关联、跨单位或目标手改不复制，保留原权限与服务端发布保护。带草稿的方案切换仅在保存成功后执行。其他运行模式沿用既有规则。[编辑器](../features/quote-center/components/quote-editor.tsx) · [候选与应用](../features/quote-center/model/next-price-plan-sync.ts) · [回归](../tests/next-price-plan-sync.test.mjs)
+
 ### D263-3 · 获批新模块的独立工作树
 
 2026-12-27 · Active · [用户要求与范围 v3](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8113715791)。由接收批准的 Codex 主动调用[开工入口](../scripts/codex-console.mjs)，先核对用户对具体方案和范围的明确授权，再由[工作树脚本](../scripts/codex-console/module.mjs)核验本仓库 Issue、决定回执、远端主线和现有任务。每个新模块使用独立 Issue、工作树和分支。创建前按 Issue 互斥，创建后核对工作树身份与基线，重复命令只核实原绑定。开工后必须在目标目录操作。[进度事件](../scripts/codex-console/sync.mjs)拒绝错目录和错分支。保留既有任务与用户文件，旧任务不迁移。不轮询对话判定批准，不自动启动其他会话、合并或部署。[隔离回归](../scripts/__tests__/codex-console-module.test.mjs)。
