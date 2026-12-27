@@ -7337,6 +7337,15 @@
       "sha256": "710b3251b55e758012de3b06000b0f6f2d0bdb30a6295ef2afaef15f04782149",
       "supersedes": "codex-project-console-263-20261227",
       "changeReason": "D263-2 adds read-only conversation discovery and a single pinned index in the private project. Existing product and release authorities are unchanged."
+    },
+    {
+      "id": "codex-module-start-263-20261227",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "73599941f96a8ef5a712cc914178b010f24713e0",
+      "sha256": "e1ac27d57d074cfeaaeebb6303910fa95112604cafd61fec18d3304258e81772",
+      "supersedes": "codex-discovery-263-20261227",
+      "changeReason": "D263-3 isolates approved new modules by Issue, worktree, and branch without migrating existing tasks or granting release authority."
     }
   ],
   "pages": [

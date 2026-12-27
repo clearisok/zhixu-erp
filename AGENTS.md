@@ -10,6 +10,14 @@
 4. 按 `PROJECT_INDEX` 读取任务相关的 feature 文档、`docs/BUSINESS_RULES.md` 和有关的 `docs/DECISION_LOG.md` 条目。
 5. 修改前检查实际代码、数据库脚本、API 和测试。不得只根据文档或 conversation history 推测实现。
 
+## 新模块开工必须隔离（2026-12-27）
+
+- 仅限新模块。先查重，创建或复用该需求的独立 Issue，纳入原 Project #1，核对方案版本、范围和用户原始决定。不得在原目录提前上报该模块的 start 或 develop。想法、调研、方案讨论、项目状态、对话活动或其他模块的批准均不得触发创建。本规则不授权开发任何未来模块。已有任务、已开工分支及其工作树原地保留，不补建、不迁移、不接管。
+- 一旦用户明确批准对应模块、版本及范围，接收决定的 Codex 必须主动执行以下流程，不等用户提醒或重复授权。按[开工说明](docs/features/CODEX_CONSOLE.md#新模块开工)转录真实批准并回读。一个模块一个 Issue、一棵独立工作树和一条独立分支。多个获批模块逐个执行。
+- 在本 Mac 使用已安装的 `node "$HOME/Library/Application Support/WeaveOps/CodexConsole/scripts/codex-console.mjs" module open --issue "$issue" --plan "$plan" --proof "$proof" --title "$title" --work "$work" --confirmed`。仅在核实用户决定后传入确认标志。该入口从真实远端 main 创建 `feat/module-<Issue编号>` 和 `~/Documents/Weaveops-Module-<Issue编号>`，自动上报 start 和 develop。禁止用普通开发事件、手动切换原分支或当前默认工作目录绕过开工检查。
+- 后续命令显式指定返回的工作树，编辑使用该树内的路径。在首次编辑、恢复任务及提交交付前，从目标树执行同一入口的 `module verify --issue "$issue"` 并核对实际目录、分支、HEAD、初始基线和未提交差异。不得在调用目录、主线或其他任务树实施。身份、批准、基线、路径、占用、并发或核验异常时保护现场，停止该模块的写入，绝不强制切换、清理或改名重建。单纯的控制台回写故障按下方待同步规则处理。
+- 仅对当前已获批任务重试，核实原绑定继续，不重复创建或复用其他对话的开发现场。批准开发不包含合并、部署或用户验收。
+
 ## 事实来源优先级
 
 发生冲突时，按以下顺序核实：

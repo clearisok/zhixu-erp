@@ -137,13 +137,18 @@ export async function openModule(opts,ctx) {
       return {...verifyModule({...ctx,cwd:path},issue),created:false};
     }
     const base=approvalFor(req,await ctx.authority(issue));
-    await ctx.checkNew(issue);
+    const checkIdle=await ctx.checkNew(issue);
     prepare(cwd,parent,issue,branch,path,base);
     // Revalidate after fetching. A changed decision or base cancels the start.
     check(approvalFor(req,await ctx.authority(issue))===base,'module-main-changed');
+    // An ordinary task or an empty directory may have appeared during the network reads.
+    checkIdle();
+    check(realpathSync(parent)===parent && !exists(path),'module-path-occupied');
     const entry={issue,proof,version,common,branch,path,base,owner:threadKey(),state:'reserved'};
     // Keep a reservation on uncertain failure. Never auto-delete, replace or reset.
     writeFileSync(file,JSON.stringify(entry)+'\n',{flag:'wx',mode:0o600});
+    // Git also accepts existing empty directories. Claim this path exclusively first.
+    try {mkdirSync(path,{mode:0o700});} catch {throw new Error('console:module-path-unavailable');}
     git(cwd,'worktree','add','--no-track','-b',branch,path,base);
     check(realpathSync(path)===path && realpathSync(git(path,'rev-parse','--show-toplevel'))===path
       && realpathSync(git(path,'rev-parse','--path-format=absolute','--git-common-dir'))===common

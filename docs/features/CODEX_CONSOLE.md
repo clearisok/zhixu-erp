@@ -2,6 +2,40 @@
 
 [直接打开表格](https://github.com/users/clearisok/projects/1/views/7) · [实施范围和验收](https://github.com/clearisok/zhixu-erp/issues/263) · [需求流程](../product-management/WORKFLOW.md) · [D263](../DECISION_LOG.md)
 
+## 新模块开工
+
+[用户要求](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8113715791) · [开工脚本](../../scripts/codex-console/module.mjs) · [隔离测试](../../scripts/__tests__/codex-console-module.test.mjs)
+
+本流程由接收批准的 Codex 执行。用户只需提出需求并明确决定是否批准方案。创建对话、提交想法、阅读方案或刷新控制台均不触发开工。对话启动时应用已有的工作目录不充当新模块的开发现场。继续既有开发使用原工作树。
+
+1. 对独立模块先核实 `clearisok/zhixu-erp` 的独立开放 Issue 和原 Project #1 中的对应行。查重后如有需要先创建独立 Issue 并纳入原 Project。不得在其他任务的工作树提前上报 start 或 develop，也不能把旧任务重新命名后作为新模块启动。已有明确批准时直接使用，不另索要提醒。准备一条对应 Issue 评论，由 Codex 标明准确时间、来源、版本、方案链接、范围和真实用户原话。公开内容要脱敏，不能上传密钥或业务数据。
+2. 仅有本轮有效的明确批准时，按下列格式记录。首行替换成实际编号和方案版本，版本使用 v1、v2.1 等。不要把示例或未获批文字当成回执。核对评论链接、归属和后续决定。在此仓库由 clearisok 账号转录，取最近 50 条评论中该账号最新、未编辑的决定。其他账号的建议、自动化和状态不授予权限。若决定已撤销或范围改变必须停下。格式只用于追溯，Codex 仍须核实实际批准。
+3. 开工前阅读现有规则。用当前对话环境从本仓库调用下方入口。新建成功后，后续命令和编辑均要使用输出的 `path`。记录 `branch`、`base`、`head` 和 `dirty`，重新读取目标树的 AGENTS、索引与状态。首次创建要求基线与 HEAD 一致且目录干净。执行验证再开始编码。若主线目录尚无新入口，本机使用下方已安装副本。
+4. 指令在开工时核实 Issue 和原项目行，读取远端主线的提交对象，不移动其他分支或改写 FETCH_HEAD。核对 GitHub、Git 远端及本机对象，创建前再次核实决定。打开后自动保存 start 和 develop。后续事件沿用原流程，不能用定时器伪造开发心跳。
+
+批准回执格式供 Codex 填写，方括号全部替换，首两行独占一行。
+
+```text
+批准新模块开发 #[编号] [版本]
+Codex 转录用户决定
+> [用户批准该版本和范围的原话]
+范围 [方案链接、模块、允许事项与限制]
+来源 [聊天来源、决定时间与时区]
+```
+
+```sh
+console_script="$HOME/Library/Application Support/WeaveOps/CodexConsole/scripts/codex-console.mjs"
+node "$console_script" module open --issue "$issue" --plan "$plan" --proof "$proof" --title "$title" --work "$work" --confirmed
+# 在返回的 path 内执行。CLI 不会改变调用方的工作目录。
+node "$console_script" module verify --issue "$issue"
+git status --short --branch
+```
+
+- `proof` 是对应 Issue 下的评论链接。标题和工作摘要只传脱敏短标签。每个模块只允许一条 `feat/module-编号` 分支和一个 `~/Documents/Weaveops-Module-编号` 目录。活动任务不自动迁移。新模块和已有 PR 的后续修复分开处理。
+- 已绑定的相同请求只报告现状，`created:false` 不重新上报开发或授权。必须核实仍在同一任务、同一对话、批准仍有效，确认改动来源后继续。检查实际分支、Git 工作树元数据与基线祖先关系。换对话或工作树需先核实明确交接，不自动接管。
+- `modules/` 在本机私有服务目录内保存绑定、回执链接和对话摘要标识，不提交仓库。在批准回读后再次检查本机事件，并独占创建目录，即使已有空目录也不接管。权限、主线变化、目录或分支占用时保留原数据，查明原因后核实重试。存在锁、预留记录或部分创建时先核实在途进程、Git 工作树列表、引用、路径、批准和事件。不得自动删除锁、重建分支或回滚。创建已成功但事件缺失时，先在目标树验证，再只补实际缺少的事件。
+- 这是 Codex 对话中的强制开工流程，定时程序不扫描批准或自行启动模块。不安装全局 Git 钩子。脚本不阻止仓库外部程序直接执行 Git 操作。
+
 ## 自动接入
 
 在这台 Mac 上，已有和新开的仓库对话共用同一个后台。约每 60 秒检查一次，不要求其他工作树拉取新代码，也不向其他会话发指令。已核实的执行事件仍立即触发核对。首次启用自动发现后加入原 Project 的本仓库 Issue 会进入控制台，缺证的列显示「未知」。此前没有开发关联的旧卡片继续保留原状。

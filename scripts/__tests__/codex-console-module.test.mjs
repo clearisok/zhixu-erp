@@ -41,7 +41,7 @@ function fixture(t) {
   writeFileSync(join(cwd,'user-file'),'private');
   const common=realpathSync(join(cwd,'.git'));
   const ctx={cwd,home,parent:root,common,originCheck:url=>url===remote,
-    authority:async n=>info(n,base),checkNew:async()=>{}};
+    authority:async n=>info(n,base),checkNew:async()=>()=>{}};
   const snapshot=()=>[local('branch','--show-current'),local('rev-parse','HEAD'),local('status','--porcelain'),
     local('diff'),local('diff','--cached'),readFileSync(join(cwd,'user-file'),'utf8')];
   return {root,cwd,home,remote,git,local,base,ctx,snapshot};
@@ -143,6 +143,22 @@ test('an occupied path, dangling symlink, local ref or remote ref is never adopt
   f.git(f.remote,'branch','feat/module-126','main');
   await assert.rejects(openModule(options(126),f.ctx),/remote-changed/);
   assert.equal(f.local('worktree','list','--porcelain').split('worktree ').length,2);
+});
+
+test('an empty directory or another task arriving during approval recheck cancels startup',async t=>{
+  const f=fixture(t), before=f.snapshot(), path=join(f.root,'Weaveops-Module-123');
+  let reads=0;
+  await assert.rejects(openModule(options(),{...f.ctx,authority:n=>{
+    if (++reads===2) mkdirSync(path);
+    return info(n,f.base);
+  }}),/path-occupied/);
+  assert.deepEqual(readdirSync(path),[]);
+  await assert.rejects(openModule(options(124),{...f.ctx,checkNew:async()=>()=>{
+    throw Error('console:module-existing-events');
+  }}),/existing-events/);
+  assert.deepEqual(readdirSync(join(f.home,'modules')),[]);
+  assert.equal(f.local('branch','--list','feat/module-*'),'');
+  assert.deepEqual(f.snapshot(),before);
 });
 
 test('never fill a missing workspace by silently creating another one after a partial failure',async t=>{

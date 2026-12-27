@@ -2,6 +2,10 @@
 
 仓库：`clearisok/zhixu-erp`；Project：[用户 clearisok 的 Project #1](https://github.com/users/clearisok/projects/1)。先读根 AGENTS.md、PROJECT_INDEX、CURRENT_STATE、本目录 [WORKFLOW](WORKFLOW.md)，再处理对应 Issue。不要创建替代 Project，不调整用户现有字段、视图或自动化。
 
+## 新模块
+
+用户批准对应方案及范围后，由 Codex 主动执行 [独立开工](../features/CODEX_CONSOLE.md#新模块开工)。先用实际回执运行 `module open`，再在返回的独立工作树内用 `module verify` 验证，才能编辑和提交。已登记的模块不能通过普通 `event develop` 在其他任务目录开工。既有任务不迁移。
+
 ## 开始工作
 
 本机控制台在后台发现本仓库已有和新开的独立对话。Codex 每轮主动按 [事件说明](../features/CODEX_CONSOLE.md#任务事件) 更新已经核实的任务。未知归属统一暂列在控制台的待关联索引。无需用户逐一催报，不从旧对话、相似名称或工单状态继承授权。

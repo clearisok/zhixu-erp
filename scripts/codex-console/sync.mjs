@@ -52,12 +52,14 @@ export async function bind() {
 export async function checkNewModule(issue) {
   const {schema}=read('binding.json');
   check(number(issue) && schema?.project,'missing-binding');
-  check(!events(status().count).some(e=>e.issue===issue),'module-existing-events');
+  const checkIdle=()=>check(!events(status().count).some(e=>e.issue===issue),'module-existing-events');
+  checkIdle();
   const {issues}=await readProject(schema);
   const item=issues.get(issue);
   check(item,'module-project-issue-required');
   check(!item.native.length && ['Worktree','Git 分支','关联 PR','开发状态'].every(k=>!item.values[k] || item.values[k]==='未知'),
     'module-existing-task');
+  return checkIdle;
 }
 
 export function eventData(opts, tree, now = Date.now()) {
