@@ -132,3 +132,134 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.pe-dialog.qc-modal > header h2 {
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 650;
+  margin: 0 0 4px;
+}
+.pe-dialog.qc-modal > header p,
+.pe-dialog .pe-picker {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.pe-dialog .pe-totals:first-child {
+  margin-top: 0;
+}
+.pe-view .pe-lines {
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  line-height: 1.5;
+}
+.pe-view .pe-lines :is(th, td) {
+  text-align: right;
+  font-size: 14px;
+  color: var(--ink);
+  background: transparent;
+  padding: 12px 9px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  border-bottom: 1px solid var(--line);
+}
+.pe-view .pe-lines th:first-child {
+  text-align: left;
+  width: 40%;
+}
+.pe-view .pe-lines thead th {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 550;
+  padding-top: 6px;
+  padding-bottom: 9px;
+}
+.pe-view .pe-lines th[scope="row"] {
+  font-weight: 600;
+}
+.pe-view .pe-lines :is(td, th):last-child {
+  font-weight: 600;
+}
+.pe-view .pe-lines th span {
+  font-size: 13px;
+  margin-inline-end: 10px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.pe-view .pe-lines small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.pe-view .pe-lines tfoot :is(td, th) {
+  border: none;
+  padding-bottom: 0;
+}
+.pe-view .pe-lines td[colspan] {
+  color: var(--muted);
+}
+@container pe (max-width:580px) {
+  .pe-view .pe-totals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
+    overflow-wrap: anywhere;
+  }
+  .pe-view .pe-lines :is(tbody, tfoot) {
+    display: block;
+  }
+  .pe-view .pe-lines thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .pe-view .pe-lines tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(68px, auto);
+    gap: 6px;
+    align-items: baseline;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .pe-view .pe-lines tr :is(th, td) {
+    border: none;
+    padding: 0;
+  }
+  .pe-view .pe-lines tr th:first-child {
+    width: auto;
+    grid-column: 1 / 4;
+  }
+  .pe-view .pe-lines tr td:last-child {
+    grid-area: 1 / 4;
+  }
+  .pe-view .pe-lines tr td:not(:last-child) {
+    font-size: 13px;
+    text-align: left;
+  }
+  .pe-view .pe-lines td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+    display: block;
+  }
+  .pe-view .pe-lines tr td[colspan] {
+    grid-column: 1 / -1;
+  }
+  .pe-view .pe-lines tr td[colspan]:empty {
+    display: none;
+  }
+  .pe-view .pe-lines tfoot tr {
+    border: none;
+  }
+}

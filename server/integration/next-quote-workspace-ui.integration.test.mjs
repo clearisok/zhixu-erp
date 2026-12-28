@@ -66,6 +66,8 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await click(".wn-file-buttons button", "版本与价格");
     await wait(".fx5-page [data-focus=true]");
     await until("document.querySelectorAll('.lv-revisions button').length===2 && document.querySelector('.lv-identity img')?.naturalWidth>0", "grouped revisions and image");
+    const revisionWidths = await evaluate("[...document.querySelectorAll('.lv-revisions button')].map(b=>b.offsetWidth)");
+    assert.equal(revisionWidths[0], revisionWidths[1], "the current badge does not widen one revision tab");
     await click(".lv-revisions button:first-child");
     await until("document.querySelector('.lv-revisions button:first-child').ariaPressed==='true' && document.querySelectorAll('.lv-plan').length===2", "current revision shows only its plans");
     await screen("grouped-revisions");
@@ -192,6 +194,35 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     assert.equal(await evaluate("document.querySelector('.wb-inspector').innerText.includes('估算总成本')"), false);
     assert.equal(await evaluate("!!document.querySelector('.wp-prices')"), false);
     await screen("restricted-390");
+    await f.pool.query("INSERT INTO app_role_permissions SELECT 'drill-planner',key FROM app_permissions ON CONFLICT DO NOTHING");
+    await login("planner");
+    await resize(1440);
+    await visit("/quote-center/detail?id=DR-992&prices=1");
+    await click("button", "议价与改配");
+    await click(".qo-orders input[type=checkbox]:enabled");
+    const within = "s => {const el=document.querySelector(s);return el && el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1}";
+    const fits = (name) => until(
+      JSON.stringify([".qo-prices",".qo-prices .qc-modal-body",".qo-prices footer",name])+".every("+within+")",
+      "order pricing controls fit within the dialog",
+    );
+    assert.ok(await evaluate("parseFloat(getComputedStyle(document.querySelector('.qo-orders td:nth-child(2)')).fontSize)>=14"));
+    assert.ok(await evaluate("document.querySelector('.qo-rule select').offsetTop===document.querySelector('.qo-rule input').offsetTop"));
+    await fits(".qo-orders");
+    await screen("order-pricing");
+    for (const width of [390,320]) {
+      await resize(width);
+      await fits(".qo-orders");
+      if (width === 390) await screen("order-pricing-390");
+    }
+    await click(".qo-prices footer button", "预览调整");
+    await wait(".qo-preview input");
+    await fits(".qo-preview");
+    await screen("order-pricing-preview-320");
+    await click(".qo-tabs button","调价历史");
+    await wait(".qo-prices [aria-label=订单调价历史]");
+    await click(".qo-tabs button","关联订单");
+    await wait(".qo-preview input");
+    await click(".qo-prices footer button", "关闭");
     assert.deepEqual(errors, []);
   });
 });

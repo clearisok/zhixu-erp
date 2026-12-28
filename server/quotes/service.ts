@@ -1,5 +1,6 @@
 import {recordSavedDefaults} from "./fx-ledger/policy.js";
 import {recordConfirmation} from "./price-records.js";
+import { ledgerEnabled } from "./fx-ledger/common.js";
 import { lifecycle } from "./lifecycle.js";
 import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
@@ -252,6 +253,8 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
       const before = await repository.getById(quoteId);
       if (!before) throw new HttpError(404, "quote_not_found", "Quote not found");
       if (before.version !== command.expectedVersion) throw new QuoteConflictError();
+      if (ledgerEnabled() && before.quote.revisions.find(r => r.revisionId === before.quote.defaultRevisionId)?.baseInfo.quoteType === "distribution")
+        throw new HttpError(409, "estimate_legacy_read_only", "旧版整单估算只读，请按方案配置成本");
       const next = applyEstimateCommand(before.quote, command, { id: nextUuid, actor: actor.userName, now: now().toISOString() });
       return projectQuoteResponse(actor, await repository.save(next, command.expectedVersion, audit(actor, { ...context, workflowAction: command.action })));
     },

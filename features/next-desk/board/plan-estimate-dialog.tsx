@@ -8,9 +8,16 @@ import {
   type PlanEstimateDetail,
   type PlanEstimateInputs,
 } from "@/features/quote-center/model/plan-estimate";
-import { costLineAmount, fabricConsumption, fabricCostAmount } from "@/features/quote-center/model/quote-calculations";
+import {
+  costLineAmount,
+  fabricConsumption,
+  fabricCostAmount,
+  USD_LABOR_RMB_CONVERSION_FACTOR,
+} from "@/features/quote-center/model/quote-calculations";
 import { projectForBrowser } from "@/features/quote-center/model/exact-decimal-view";
 import type { FabricCostLine, TrimCostLine } from "@/features/quote-center/model/quote-view-model";
+import { downloadPlanEstimate } from "@/features/quote-center/server/customer-export-client";
+import { unitGap } from "./price-selection";
 import "./plan-estimate-dialog.css";
 
 type Props = {
@@ -18,8 +25,9 @@ type Props = {
     QuotePriceGroup,
     "quoteId" | "revisionId" | "priceVersionId" | "shortName" | "revision" | "revisionShortName"
   > &
-    Partial<Pick<QuotePriceGroup, "rows" | "estimateVersion">>;
+    Partial<Pick<QuotePriceGroup, "rows" | "estimateVersion" | "conflict">>;
   version: number;
+  edit?: boolean;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -73,25 +81,271 @@ function sourceLine(v: PlanEstimateInputs, key: Key, item: Record<string, unknow
     | Record<string, unknown>
     | undefined;
 }
-function subtotal(v: PlanEstimateInputs, k: Section, i: number) {
+function costItem(v: PlanEstimateInputs, k: Section, i: number) {
+  const missing = { usage: "—", amount: "—" };
   try {
-    if (k === "otherCosts") return yuan(v.otherCosts[i].amount == null ? null : Number(v.otherCosts[i].amount));
+    if (k === "otherCosts")
+      return { usage: "", amount: yuan(v.otherCosts[i].amount == null ? null : Number(v.otherCosts[i].amount)) };
     if (k === "trims") {
       const item = projectForBrowser(v.trims[i]) as TrimCostLine;
-      return yuan(item.usage == null || item.unitPrice == null ? null : costLineAmount(item));
+      return {
+        usage: item.usage == null ? "—" : [item.usage, item.unit].filter((x) => x !== "").join(" "),
+        amount: yuan(item.usage == null || item.unitPrice == null ? null : costLineAmount(item)),
+      };
     }
     const item = projectForBrowser(v.fabrics[i]) as FabricCostLine;
     if (item.segmentLengthCm == null || (item.purchaseUnit === "kg" && (item.gsm == null || item.netWidthCm == null)))
-      return "—";
-    return (
-      fabricConsumption(item) +
-      (item.purchaseUnit === "kg" ? " kg" : " m") +
-      " / 件　" +
-      yuan(item.unitPrice == null ? null : fabricCostAmount(item))
-    );
+      return missing;
+    return {
+      usage: fabricConsumption(item) + (item.purchaseUnit === "kg" ? " kg" : " m"),
+      amount: yuan(item.unitPrice == null ? null : fabricCostAmount(item)),
+    };
   } catch {
-    return "—";
+    return missing;
   }
+}
+
+function subtotal(v: PlanEstimateInputs, k: Section, i: number) {
+  const item = costItem(v, k, i);
+  return k === "fabrics" && item.usage !== "—" ? item.usage + " / 件　" + item.amount : item.amount;
+}
+
+// An equal rounded total does not imply equal inputs. Compare the visible cost
+// fields in a stable order, using the rate of this price rather than a preset.
+function estimateKey(v: PlanEstimateInputs, rate = v.pricingParameters.usdCnyRate) {
+  function inputs(k: Key, i = 0) {
+    const row = line(v, k, i);
+    return Object.keys(fields[k]).map((name) => row[name]);
+  }
+  return JSON.stringify([
+    ...sections.map((k) => v[k].map((_, i) => inputs(k, i))),
+    inputs("labor"),
+    inputs("pricingParameters"),
+    v.pricingParameters.laborCurrency,
+    v.pricingParameters.laborCurrency === "USD" && rate != null ? Number(rate) : null,
+  ]);
+}
+
+function confirmationDiffers(data: PlanEstimateDetail) {
+  return !!data.atConfirmation && estimateKey(data.atConfirmation) !== estimateKey(data.values, data.rate);
+}
+
+function versions(data: PlanEstimateDetail) {
+  const confirmed = data.atConfirmation;
+  // Keep a previous review visible if its own exchange rate differed at confirmation.
+  const history = data.history.filter(
+    (h) => !confirmed || h.estimateVersion !== data.confirmationVersion || estimateKey(h.values) !== estimateKey(confirmed),
+  );
+  return [
+    { id: "", label: "当前估算", values: data.values },
+    ...(confirmed && confirmationDiffers(data) ? [{ id: "confirmed", label: "确认时估算", values: confirmed }] : []),
+    ...history.map((h) => ({
+      id: String(h.estimateVersion),
+      label: "第 " + h.estimateVersion + " 版 · " + new Date(h.createdAt).toLocaleString("zh-CN"),
+      values: h.values,
+    })),
+  ];
+}
+
+type DetailProps = Props & { data: PlanEstimateDetail; title: string };
+const measure = (x: string | null, suffix: string) => (x == null ? null : x + suffix);
+
+function CostTable({ values, rate }: { values: PlanEstimateInputs; rate: string | null }) {
+  const metrics = planEstimateMetrics(values, rate);
+  const usd = values.pricingParameters.laborCurrency === "USD";
+  const labor = values.labor.value == null ? "—" : (usd ? "$" : "¥") + values.labor.value;
+  const preMarkup =
+    metrics.total == null
+      ? null
+      : (metrics.fabric ?? 0) + (metrics.trim ?? 0) + (metrics.other ?? 0) + (metrics.laborCny ?? 0);
+  const markup = values.pricingParameters.markupRate;
+  return (
+    <table className="pe-lines" aria-label="每件成本构成">
+      <thead>
+        <tr>
+          <th scope="col">项目</th>
+          <th scope="col">单件用量</th>
+          <th scope="col">损耗</th>
+          <th scope="col">单价</th>
+          <th scope="col">单件成本</th>
+        </tr>
+      </thead>
+      <tbody>
+        {(["fabrics", "trims"] as const).map((k) =>
+          values[k].map((item, i) => {
+            const { usage, amount } = costItem(values, k, i);
+            const fabric = "purchaseUnit" in item;
+            const specs = fabric
+              ? [
+                  item.composition,
+                  measure(item.segmentLengthCm, " cm") && "段长 " + item.segmentLengthCm + " cm",
+                  measure(item.netWidthCm, " cm") && "净幅 " + item.netWidthCm + " cm",
+                  measure(item.gsm, " g/㎡"),
+                ]
+              : [item.specification];
+            return (
+              <tr key={k + item.id}>
+                <th scope="row">
+                  <span>{labels[k]}</span>
+                  {item.name || "—"}
+                  <small>{[...specs, item.supplier].filter(Boolean).join(" · ")}</small>
+                </th>
+                <td data-label={fabric ? "单耗" : "用量"}>
+                  {usage}
+                  {fabric && Number(item.lossRate) > 0 && <small>含损耗</small>}
+                </td>
+                <td data-label="损耗">{measure(item.lossRate, "%") ?? "—"}</td>
+                <td data-label="单价">{item.unitPrice == null ? "—" : "¥" + item.unitPrice}</td>
+                <td>{amount}</td>
+              </tr>
+            );
+          }),
+        )}
+        <tr>
+          <th scope="row">
+            <span>工价</span>
+            {values.labor.description || (usd ? "美元工价" : "人民币工价")}
+          </th>
+          <td colSpan={3}>
+            {usd ? labor + " × " + (rate ?? "—") + " × " + USD_LABOR_RMB_CONVERSION_FACTOR : "人民币 / 件"}
+          </td>
+          <td>{yuan(metrics.laborCny)}</td>
+        </tr>
+        {values.otherCosts.map((item, i) => (
+          <tr key={item.id}>
+            <th scope="row">
+              <span>其他</span>
+              {item.name || "费用 " + (i + 1)}
+            </th>
+            <td colSpan={3}>{item.specification}</td>
+            <td>{costItem(values, "otherCosts", i).amount}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">成本加成</th>
+          <td colSpan={3}>
+            {yuan(preMarkup)} × {measure(markup, "%") ?? "—"}
+          </td>
+          <td>{yuan(preMarkup == null || markup == null ? null : (preMarkup * Number(markup)) / 100)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
+}
+
+function CostView({ data, title, group, version, onClose }: DetailProps) {
+  const [choice, choose] = useState("");
+  const [busy, downloading] = useState(false);
+  const [error, report] = useState("");
+  const choices = versions(data);
+  const selected = choices.find((v) => v.id === choice) ?? choices[0];
+  const { values, id } = selected;
+  const rate = id ? values.pricingParameters.usdCnyRate : data.rate;
+  const metrics = planEstimateMetrics(values, rate);
+  const current = !id;
+  const stale =
+    version !== data.version || (group.estimateVersion != null && data.estimateVersion !== group.estimateVersion);
+  const row = group.rows?.[0];
+  const price = !stale && !group.conflict && (current || id === "confirmed") ? (row?.confirmed ?? row?.quoted) : null;
+  const gap = unitGap(price, metrics.total);
+  const source = current
+    ? data.manuallyReviewed
+      ? "人工复核"
+      : "报价自动带入"
+    : id === "confirmed"
+      ? "确认时自动留存"
+      : "历史估算";
+  const status = current && data.atConfirmation && !confirmationDiffers(data) ? "与确认时一致" : "";
+  async function download() {
+    if (busy || !data.canExport || stale) return;
+    downloading(true);
+    report("");
+    try {
+      await downloadPlanEstimate(data, !id ? "current" : id === "confirmed" ? "confirmed" : Number(id));
+    } catch (e) {
+      report(message(e));
+    } finally {
+      downloading(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      title="成本明细"
+      description={[title, source, status].filter(Boolean).join(" · ")}
+      className="pe-dialog pe-view"
+      onClose={onClose}
+      closeDisabled={busy}
+      footer={
+        <>
+          <Button variant="secondary" disabled={busy} onClick={onClose}>
+            关闭
+          </Button>
+          {data.canExport && (
+            <Button disabled={busy || stale} onClick={() => void download()}>
+              {busy ? "正在导出…" : "导出 Excel"}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {choices.length > 1 && (
+        <div className="pe-picker">
+          <select
+            className="qc-control"
+            aria-label="成本版本"
+            disabled={busy}
+            value={id}
+            onChange={(e) => {
+              choose(e.target.value);
+              report("");
+            }}
+          >
+            {choices.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <div className="pe-totals">
+        <span>
+          估算总成本（含加成）<b>{yuan(metrics.total)}</b>
+        </span>
+        {price != null && (
+          <span>
+            {row?.confirmed != null ? "客户确认价" : "拟报价"}
+            <b>{yuan(Number(price))}</b>
+          </span>
+        )}
+        {price != null && (
+          <span>
+            单件差额
+            <b data-loss={gap != null && gap < 0}>
+              {gap != null && gap > 0 ? "+" : ""}
+              {yuan(gap)}
+            </b>
+          </span>
+        )}
+        {values.pricingParameters.laborCurrency === "USD" && (
+          <span>
+            USD/CNY<b>{rate ?? "—"}</b>
+          </span>
+        )}
+      </div>
+      {stale ? (
+        <p role="alert">报价或估算已变化，请刷新后查看。</p>
+      ) : (
+        current && data.sourceChanged && <p role="status">报价来源已变更，保留上次复核的成本。</p>
+      )}
+      {current && row?.confirmed != null && data.atConfirmation === null && <p role="status">确认时估算未留存</p>}
+      <CostTable values={values} rate={rate} />
+      {error && <p role="alert">{error}</p>}
+    </Modal>
+  );
 }
 
 export function PlanEstimateDialog(props: Props) {
@@ -105,10 +359,12 @@ export function PlanEstimateDialog(props: Props) {
         <Loading {...request} />
       </Modal>
     );
-  return <Editor {...props} data={request.value} title={title} />;
+  const Panel = props.edit && request.value.canEdit ? Editor : CostView;
+  return <Panel {...props} data={request.value} title={title} />;
 }
 
-function Editor({ data, title, group: g, version, onClose, onSaved }: Props & { data: PlanEstimateDetail; title: string }) {
+function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProps) {
+  const choices = versions(data);
   const [edited, set] = useState(data.values);
   const [useSource, adopt] = useState(false);
   const [busy, saving] = useState(false);
@@ -249,7 +505,7 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: Props & { 
     <>
       <Modal
         open
-        title="成本明细"
+        title="配置成本"
         description={title}
         onClose={close}
         closeDisabled={busy}
@@ -274,21 +530,23 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: Props & { 
         }
       >
         <div className="pe-picker">
-          <select
-            className="qc-control"
-            aria-label="成本版本"
-            disabled={busy}
-            value={past}
-            onChange={(e) => show(e.target.value)}
-          >
-            <option value="">当前估算 · {data.estimateVersion ? "第 " + data.estimateVersion + " 版" : "按报价带入"}</option>
-            {data.atConfirmation && <option value="confirmed">确认时估算</option>}
-            {data.history.map((h) => (
-              <option key={h.estimateVersion} value={h.estimateVersion}>
-                第 {h.estimateVersion} 版 · {new Date(h.createdAt).toLocaleString("zh-CN")}
-              </option>
-            ))}
-          </select>
+          {choices.length > 1 ? (
+            <select
+              className="qc-control"
+              aria-label="成本版本"
+              disabled={busy}
+              value={past}
+              onChange={(e) => show(e.target.value)}
+            >
+              {choices.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span>{data.manuallyReviewed ? "人工复核" : "报价自动带入"}</span>
+          )}
           {writable && !snapshot && (
             <Button
               variant="text"
@@ -317,7 +575,7 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: Props & { 
               </b>
             </span>
           )}
-          {g.rows?.[0]?.confirmed != null && !snapshot && (
+          {g.rows?.[0]?.confirmed != null && !snapshot && (dirty || confirmationDiffers(data) || !data.atConfirmation) && (
             <span>
               确认时估算<b>{data.atConfirmation ? yuan(frozen) : "未留存"}</b>
             </span>

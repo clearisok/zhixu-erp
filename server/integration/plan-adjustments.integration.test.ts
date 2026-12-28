@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ledgerFixture, ledgerOperations } from "./fx-ledger-fixture.js";
+import { confirmFixturePlan, ledgerFixture, ledgerOperations } from "./fx-ledger-fixture.js";
 import { fxEvent } from "../quotes/fx.js";
 import { previewOrderBusinessSource, adoptOrderBusinessSource } from "../sales-orders/business-source-service.js";
 import { projectPricingLines } from "../sales-orders/color-commercial.js";
-import { planEstimateMetrics } from "../../features/quote-center/model/plan-estimate.js";
+import { planEstimateMetrics, type PlanEstimateDetail } from "../../features/quote-center/model/plan-estimate.js";
 import type { QuotePriceSummary } from "../../features/quote-center/model/quote-price-summary.js";
 import type {
   FxDraft,
@@ -171,15 +171,10 @@ test("single-plan price changes isolate drafts, estimates, immutable prior confi
 });
 
 test("domestic labor accepts price-only negotiation, preserves original CNY terms, hides the conversion identity", async (t) => {
-  const context = await ledgerFixture(t),
-    { repo, q, r, pv, pool, actor, order } = context;
+  const context = await ledgerFixture(t, { domestic: true }),
+    { q, r, pv, pool, actor, order } = context;
   const { run, line, review } = ledgerOperations(context);
   const ref = { quoteId: q.id, revisionId: r.revisionId, priceVersionId: pv.id };
-  const original = (await repo.getById(q.id))!;
-  const plan = original.quote.revisions.find((x) => x.revisionId === ref.revisionId)!.priceVersions[0];
-  plan.pricingParameters.laborCurrency = "CNY";
-  plan.pricingParameters.usdCnyRate = null;
-  await repo.save(original.quote, original.version);
   const b = await run<PlanAdjustmentBasis>("planAdjustment", ref);
   assert.equal(b.currency, "CNY");
   assert.equal(b.option.previous.rate, "");
@@ -222,15 +217,15 @@ test("domestic labor accepts price-only negotiation, preserves original CNY term
 });
 
 test("a domestic price cannot convert a retained USD estimate at the ledger identity rate", async (t) => {
-  const f = await ledgerFixture(t);
+  const f = await ledgerFixture(t, { unconfirmed: true });
   const { repo, q, r, pv, pool } = f;
   const { run } = ledgerOperations(f);
   const ref = { quoteId: q.id, revisionId: r.revisionId, priceVersionId: pv.id };
-  const old = await run<PlanAdjustmentBasis>("planAdjustment", ref);
+  const old = await run<PlanEstimateDetail>("planEstimate", ref);
   old.values!.labor.value = "3.2";
   await run("savePlanEstimate", {
     ...ref,
-    expectedVersion: old.option.version,
+    expectedVersion: old.version,
     estimateVersion: old.estimateVersion,
     values: old.values,
     requestId: randomUUID(),
@@ -240,6 +235,7 @@ test("a domestic price cannot convert a retained USD estimate at the ledger iden
   plan.pricingParameters.laborCurrency = "CNY";
   plan.pricingParameters.usdCnyRate = null;
   await repo.save(original.quote, original.version);
+  await confirmFixturePlan(f, original.version + 1);
   const b = await run<PlanAdjustmentBasis>("planAdjustment", ref);
   assert.equal(b.values!.pricingParameters.laborCurrency, "USD");
   const payload = { draft: singlePlan(b, "1", "25", "2026-11-20"), estimateVersion: b.estimateVersion };
@@ -277,14 +273,24 @@ test("a changed internal estimate invalidates a trial before publication and res
   );
   const values = b.values!;
   values.labor.value = "3.3";
-  const saved = await run<{ estimateVersion: number }>("savePlanEstimate", {
+  await assert.rejects(run("savePlanEstimate", {
     ...ref,
     expectedVersion: b.option.version,
     estimateVersion: b.estimateVersion,
     priceId: b.option.previous.id,
     values,
     requestId: randomUUID(),
-  });
+  }), { code: "quote_pricing_locked" });
+  // Simulate a concurrent review from a pre-lock writer. Existing stale-preview
+  // checks must still protect older clients during a rolling upgrade.
+  const [saved] = (await pool.query(
+    `INSERT INTO quote_plan_estimates (quote_id, revision_id, price_version_id, version, quote_version,
+      source_values, estimate_values, actor_id, review_rate)
+     SELECT quote_id,revision_id,price_version_id,version+1,quote_version,source_values,$4,$5,review_rate
+     FROM quote_plan_estimates WHERE quote_id=$1 AND revision_id=$2 AND price_version_id=$3 AND version=$6
+     RETURNING version AS "estimateVersion"`,
+    [q.id, r.revisionId, pv.id, values, actor.internalUserId, b.estimateVersion],
+  )).rows;
   await assert.rejects(run("planAdjustmentPublish", { ...initial, fingerprint, requestId: randomUUID() }), /方案估算已变化/);
   const fresh = { draft, estimateVersion: saved.estimateVersion };
   await assert.rejects(run("planAdjustmentPublish", { ...fresh, fingerprint, requestId: randomUUID() }), /重新预览/);

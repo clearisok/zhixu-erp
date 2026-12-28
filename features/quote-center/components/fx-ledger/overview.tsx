@@ -371,15 +371,17 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
             </p>
           )}
           <nav aria-label="切换报价修订" className="lv-revisions">
-            {[...revisions].map(([key, name]) => {
-              const used = orders.filter((o) => active.has(o.id) && o.revisionId === key).length;
-              return (
-                <Button key={key} variant="text" aria-pressed={rev === key} onClick={() => switchRev(key)}>
-                  {name}
-                  {key === current ? <small>当前</small> : used > 0 ? <small>{used} 单在用</small> : null}
-                </Button>
-              );
-            })}
+            <div>
+              {[...revisions].map(([key, name]) => {
+                const used = orders.filter((o) => active.has(o.id) && o.revisionId === key).length;
+                return (
+                  <Button key={key} variant="text" aria-pressed={rev === key} onClick={() => switchRev(key)}>
+                    {name}
+                    {key === current ? <small>当前</small> : used > 0 ? <small>{used} 单在用</small> : null}
+                  </Button>
+                );
+              })}
+            </div>
           </nav>
           {[...plans.values()].map(planItem)}
         </Card>

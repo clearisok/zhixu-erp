@@ -9,7 +9,7 @@ import { buildQuoteSummaryTable } from "../../features/quote-center/export/quote
 import { createInternalSummaryService, type InternalSummarySelection } from "../quotes/internal-summary.js";
 import { createCustomerExportService } from "../quotes/customer-export.js";
 import { listQuoteSummaries } from "../quotes/list-summary.js";
-import { ledgerFixture, ledgerOperations } from "./fx-ledger-fixture.js";
+import { confirmFixturePlan, ledgerFixture, ledgerOperations } from "./fx-ledger-fixture.js";
 
 async function sheet(file: { bytes: Buffer }) {
   const book = new ExcelJS.Workbook();
@@ -18,7 +18,7 @@ async function sheet(file: { bytes: Buffer }) {
 }
 
 test("Next lists and workbooks use plan-specific estimates and matching confirmed amounts", async (t) => {
-  const fixture = await ledgerFixture(t);
+  const fixture = await ledgerFixture(t, { unconfirmed: true });
   const { pool, actor, q, r, pv } = fixture;
   await pool.query(await readFile("scripts/next-local/cargo.sql", "utf8"));
   const { run, draft, publish } = ledgerOperations(fixture);
@@ -39,7 +39,24 @@ test("Next lists and workbooks use plan-specific estimates and matching confirme
   const list = async (who = actor) =>
     (await listQuoteSummaries(pool, { limit: 25, offset: 0, columns: ["quote"], board: true, archived: false }, who))
       .quotes[0];
+  const concurrent = createInternalSummaryService(pool, async (input) => {
+    await review("4");
+    return buildQuoteSummaryTable(input);
+  });
+  await assert.rejects(
+    concurrent.generate(actor, {
+      items: [{ quoteId: q.id, expectedVersion: 1 }],
+      columns: ["quote"],
+      rowMode: "price-version",
+      estimateColumns: ["estimateTotal", "estimateDifference"],
+    }),
+    { status: 409, code: "estimate_changed" },
+  );
+  assert.equal((await list()).estimateDisplay, "¥30.04–¥45.18");
   await review("3");
+  await confirmFixturePlan(fixture, 1);
+  await confirmFixturePlan(fixture, 2, 1);
+  await assert.rejects(review("4"), { code: "quote_pricing_locked" });
   assert.equal((await list()).estimateDisplay, "¥30.04–¥37.61");
   await publish(await draft("6.50", "2027-01-01", "33.55"), []);
   const latest = await list();
@@ -50,7 +67,7 @@ test("Next lists and workbooks use plan-specific estimates and matching confirme
     latest.planAmounts?.map((x) => x.confirmed),
     ["¥33.55", "¥29.00"],
   );
-  const item = { quoteId: q.id, expectedVersion: 1 };
+  const item = { quoteId: q.id, expectedVersion: 3 };
   const views = await run<FxOutputGroup[]>("outputs", { items: [item] });
   const rev = views[0].revisions.find((v) => v.id === r.revisionId)!;
   const prices = rev.plans.find((p) => p.id === pv.id)!.prices;
@@ -89,17 +106,11 @@ test("Next lists and workbooks use plan-specific estimates and matching confirme
   const customer = createCustomerExportService(pool, undefined);
   const outside = await sheet(
     await customer.generate({ ...actor, permissions: actor.permissions.filter((p) => p !== "estimate.view") }, q.id, {
-      expectedVersion: 1,
+      expectedVersion: 3,
       revisionId: r.revisionId,
       priceVersionIds: [pv.id],
       output: choose(1),
     }),
   );
   assert.doesNotMatch(JSON.stringify(outside.getSheetValues()), /internal-review-sentinel|36\.94|37\.61/);
-  const concurrent = createInternalSummaryService(pool, async (input) => {
-    await review("4");
-    return buildQuoteSummaryTable(input);
-  });
-  await assert.rejects(concurrent.generate(actor, perPlan), { status: 409, code: "estimate_changed" });
-  assert.equal((await list()).estimateDisplay, "¥30.04–¥44.28");
 });

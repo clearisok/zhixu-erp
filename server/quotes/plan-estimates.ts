@@ -15,6 +15,7 @@ import { appendOperationLog } from "../operation-logs/repository.js";
 import { canonicalDecimal, type ServerQuote } from "./model.js";
 import { editable, editValues } from "./estimate-workflows.js";
 import { readCostSnapshots } from "./repository.js";
+import { confirmedPlans, pricingLocked } from "./pricing-lock.js";
 import {
   command,
   conflict,
@@ -32,6 +33,7 @@ type StoredEstimate = FxSource & {
   estimateVersion: number;
   values: PlanEstimateInputs;
   source: PlanEstimateInputs;
+  manuallyReviewed: boolean;
   frozen: Map<string, number | null>;
 };
 type Body = Record<string, unknown>;
@@ -49,7 +51,7 @@ async function latest(c: PoolClient, ids: string[], ref?: FxSource, history = tr
   if (!ids.length) return estimates;
   const rows = await c.query<StoredEstimate>(
     `SELECT DISTINCT ON (quote_id,revision_id,price_version_id) ${identity},
-        version AS "estimateVersion",source_values AS source,estimate_values AS values
+        version AS "estimateVersion",source_values AS source,estimate_values AS values,actor_id IS NOT NULL AS "manuallyReviewed"
      FROM quote_plan_estimates e
      WHERE ${ref ? owner : "quote_id=ANY($1::text[])"}
        ${history ? "" : "AND revision_id=(SELECT default_revision_id FROM quote_center_quotes WHERE id=e.quote_id)"}
@@ -320,14 +322,18 @@ async function detail(c: PoolClient, a: TrustedIdentity, basis: Basis, priceId?:
     source,
     values: stored?.values ?? source,
     estimateVersion: stored?.estimateVersion ?? 0,
+    canExport: has(a, "quote.export"),
+    manuallyReviewed: stored?.manuallyReviewed ?? false,
     sourceChanged: !!stored && !isDeepStrictEqual(stored.source, source),
     history,
-    canEdit: canChange(a) && (!priceId || (await readPrice(c, basis, sale)).priceId === priceId),
+    canEdit: canChange(a) && basis.current && !basis.revision.readOnly &&
+      !(await confirmedPlans(c, quoteId, revisionId)).size &&
+      (!priceId || (await readPrice(c, basis, sale)).priceId === priceId),
   };
   if (sale) {
     const snapshot = (
-      await c.query<{ values: PlanEstimateInputs; rate: string | null }>(
-        `SELECT e.estimate_values AS values,f.rate::text
+      await c.query<{ values: PlanEstimateInputs; rate: string | null; version: number }>(
+        `SELECT e.estimate_values AS values,f.rate::text,e.version
        FROM quote_plan_estimate_confirmations f JOIN quote_plan_estimates e
          ON (f.quote_id,f.revision_id,f.price_version_id,f.estimate_version)=(e.quote_id,e.revision_id,e.price_version_id,e.version)
        WHERE f.quote_id=$1 AND f.revision_id=$2 AND f.price_version_id=$3
@@ -336,6 +342,7 @@ async function detail(c: PoolClient, a: TrustedIdentity, basis: Basis, priceId?:
       )
     ).rows[0];
     if (snapshot) snapshot.values.pricingParameters.usdCnyRate = snapshot.rate;
+    if (snapshot) result.confirmationVersion = snapshot.version;
     result.atConfirmation = snapshot?.values ?? null;
   }
   return result;
@@ -363,6 +370,8 @@ export async function planEstimateAction(c: PoolClient, a: TrustedIdentity, b: B
   revisionAccess(a, !basis.current);
   if (!save) return detail(c, a, basis, priceId);
   return command(c, a, b, async () => {
+    if (!basis.current || basis.revision.readOnly) conflict("历史报价版本不可修改");
+    if ((await confirmedPlans(c, ref.quoteId, ref.revisionId)).size) pricingLocked();
     if (
       !Number.isSafeInteger(b.expectedVersion) ||
       !Number.isSafeInteger(b.estimateVersion) ||

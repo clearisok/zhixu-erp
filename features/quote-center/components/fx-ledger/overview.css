@@ -116,9 +116,17 @@
 }
 .lv-revisions {
   padding: 0 24px;
-  gap: 24px;
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
+}
+/* Share the longest tab's natural width, including its current or in-use badge. */
+.lv-revisions > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: max-content;
+  flex: none;
+  gap: 8px;
 }
 .lv-page .lv-revisions .qc-button.qc-button-text {
   position: relative;
@@ -126,8 +134,9 @@
   border-radius: 0;
   color: var(--muted);
   min-height: 46px;
-  flex-shrink: 0;
-  padding-inline: 1px;
+  min-width: max-content;
+  padding-inline: 14px;
+  justify-content: center;
   gap: 7px;
   border-bottom: 3px solid transparent;
 }
@@ -380,9 +389,6 @@
   }
   .lv-identity small {
     font-size: 12px;
-  }
-  .lv-revisions {
-    gap: 18px;
   }
   .lv-summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));

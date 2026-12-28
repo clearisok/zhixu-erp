@@ -36,6 +36,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from "node:http
 import type { Pool } from "pg";
 import { listQuoteSummaries } from "./quotes/list-summary.js";
 import { parseBusinessColumns } from "./quotes/business-source.js";
+import { exportPlanEstimate } from "./quotes/plan-estimate-export.js";
 import { compareQuotes,createInternalSummaryService, parseInternalSummary } from "./quotes/internal-summary.js";
 import { login, loginSessionSecurity, revokeSession, sessionCookie, type SessionSecurityConfig, type TrustedIdentity } from "./auth/session.js";
 import { createIdentityAuthority, type IdentityAuthority } from "./auth/identity-authority.js";
@@ -660,11 +661,14 @@ async function route(
     } catch (error) { asQuoteHttpError(error); }
     return;
   }
-  if (request.method === "POST" && path === "/api/v1/quotes/internal-summary") {
+  if (request.method === "POST" && (path === "/api/v1/quotes/internal-summary" || path === "/api/v1/quotes/plan-estimate-export")) {
     assertMutationBoundary(request, dependencies.allowedOrigins);
     const identity = await dependencies.identityAuthority.resolve(request);
     if (!identity) throw new HttpError(401, "authentication_required", "Authentication is required");
-    const file = await createInternalSummaryService(dependencies.pool).generate(identity, parseInternalSummary(await readJsonBody(request)));
+    const body = await readJsonBody(request);
+    const file = path === "/api/v1/quotes/plan-estimate-export"
+      ? await exportPlanEstimate(dependencies.pool, identity, body)
+      : await createInternalSummaryService(dependencies.pool).generate(identity, parseInternalSummary(body));
     response.writeHead(200, { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Length": file.bytes.length, "Cache-Control": "no-store",
       "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`, "X-Zhixu-File-Name": encodeURIComponent(file.fileName), "X-Zhixu-File-Sha256": file.sha256,
       "X-Zhixu-Export-Warnings": "%5B%5D", "X-Zhixu-Summary-Rows": String(file.rowCount) });

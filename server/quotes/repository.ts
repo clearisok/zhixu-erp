@@ -1,4 +1,5 @@
 import { trackPlanEstimates } from "./plan-estimates.js";
+import { protectConfirmedPricing } from "./pricing-lock.js";
 import { ledgerEnabled } from "./fx-ledger/common.js";
 import { protectPublished } from "./fx-ledger/calendar.js";
 import { isDeepStrictEqual } from "node:util";
@@ -222,6 +223,7 @@ export async function saveQuoteAggregateInTransaction(client:PoolClient,input:Se
         const previous = await readQuoteAggregateInTransaction(client, quote.id);
         if (!previous) throw new QuoteConflictError();
         validateQuoteReplacement(previous.quote, quote);
+        await protectConfirmedPricing(client, previous.quote, quote);
         if (ledgerEnabled()) await protectPublished(client,quote);
         await writeChildren(client, quote, previous.quote);
         await inheritAttachmentRelations(client, quote, previous.quote);

@@ -42,6 +42,10 @@ export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<s
   if(ledgerEnabled()){
     if(typeof body.action==="string" && body.action.startsWith("v5."))return ledgerAction(pool,actor,body);
     if(body.action==="apply"||body.action==="preview")fail("汇率事件已升级，请刷新后使用新表单");
+  } else if (body.action === "v5.pricingLock") {
+    // Explicitly distinguish an installation without a ledger from a failed lock check.
+    requirePermission(actor.permissions, "quote.view");
+    return { enabled: false, locked: false };
   }
   for (const p of [
     "quote.view",

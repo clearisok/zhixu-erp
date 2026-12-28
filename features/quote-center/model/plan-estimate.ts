@@ -22,6 +22,9 @@ export type PlanEstimateDetail = FxSource & {
   sourceChanged: boolean;
   history: PlanEstimateRevision[];
   canEdit: boolean;
+  manuallyReviewed?: boolean;
+  canExport?: boolean;
+  confirmationVersion?: number;
   atConfirmation?: PlanEstimateInputs | null;
 };
 

@@ -1,3 +1,5 @@
+2026-12-28 · [#275 v3.1](tasks/active/issue275/confirmation-lock.md) · 继承 8e904e6b。整版锁定、只读内估、内部 Excel 和订单弹窗已实测，待仅同步主线到 PR 分支并复验。无合并到主线或部署授权。
+
 # 织序 Next · 报价中心 v3
 
 2026-12-28 · main **4871ecec678c479374ebb7461e16a636ed0c9265** · [#275 授权与实测](tasks/active/issue275/implementation-v3.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)

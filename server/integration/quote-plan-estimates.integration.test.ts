@@ -35,14 +35,14 @@ function editor(f: Awaited<ReturnType<typeof ledgerFixture>>) {
 }
 
 test("separate plan estimates survive whole quote writes, source changes and reused plan ids", async (t) => {
-  const f = await ledgerFixture(t);
+  const f = await ledgerFixture(t, { unconfirmed: true });
   const { ref, detail, save } = editor(f);
   const { q, r, actor, pool, repo } = f;
   const initial = await repo.getById(q.id);
   const draft = await detail();
   assert.equal(draft.estimateVersion, 1);
   assert.equal(draft.values.labor.value, "2");
-  assert.equal(draft.atConfirmation, null, "an old confirmation has no historical estimate");
+  assert.equal(draft.atConfirmation, null, "pending plans have no confirmation snapshot");
   draft.values.labor.value = "3.2";
   draft.values.otherCosts[0].amount = "14";
   draft.values.pricingParameters.markupRate = "5";
@@ -94,7 +94,7 @@ test("separate plan estimates survive whole quote writes, source changes and reu
 });
 
 test("confirmation and later FX changes freeze only the cost version used at that time", async (t) => {
-  const f = await ledgerFixture(t);
+  const f = await ledgerFixture(t, { unconfirmed: true });
   const { q, pool, actor } = f;
   const { ref, detail, save, group } = editor(f);
   const { draft, publish } = ledgerOperations(f);
@@ -126,21 +126,22 @@ test("confirmation and later FX changes freeze only the cost version used at tha
   assert.equal(reviewed.atConfirmation?.labor.value, "3");
   assert.equal((await group()).rows[0].frozenEstimate, 37.61);
   reviewed.values.labor.value = "4";
-  await save(reviewed);
+  await assert.rejects(save(reviewed), { code: "quote_pricing_locked" });
+  assert.equal(reviewed.canEdit, false);
   assert.equal((await detail()).atConfirmation?.labor.value, "3");
-  assert.equal((await group()).rows[0].estimateTotal, 45.18);
+  assert.equal((await group()).rows[0].estimateTotal, 37.61);
   await publish(await draft("6.6", "2027-01-01", "31"), []);
   const [newPrice, previous] = (await group()).rows;
-  assert.equal(newPrice.frozenEstimate, 44.73);
+  assert.equal(newPrice.frozenEstimate, 37.27);
   assert.equal(previous.frozenEstimate, 37.61);
-  assert.equal(newPrice.estimateTotal, 44.73);
+  assert.equal(newPrice.estimateTotal, 37.27);
   const old = await detail({ priceId: previous.id });
   assert.equal(old.atConfirmation?.labor.value, "3");
   assert.equal(old.canEdit, false);
   const after = await detail();
   assert.equal(after.rate, "6.6");
-  assert.equal(after.estimateVersion, 3);
-  assert.equal(after.atConfirmation?.labor.value, "4");
+  assert.equal(after.estimateVersion, 2);
+  assert.equal(after.atConfirmation?.labor.value, "3");
   const noSale = { ...actor, permissions: actor.permissions.filter((p) => p !== "commercial.sale.view") };
   const noSaleSummary = (await fxEvent(pool, noSale, { action: "v5.priceSummary", quoteId: q.id })) as QuotePriceSummary;
   const visibleId = noSaleSummary.groups.find(
@@ -156,16 +157,13 @@ test("confirmation and later FX changes freeze only the cost version used at tha
   assert.equal("atConfirmation" in hidden, false);
   await assert.rejects(fxEvent(pool, noSale, { ...ref, action: "v5.planEstimate", priceId: newPrice.id }), /重新读取/);
   after.values.labor.value = "5";
-  await save(after);
-  const latest = await detail();
-  latest.values.labor.value = "6";
-  await save(latest);
-  assert.equal((await detail()).history[0].values.pricingParameters.usdCnyRate, "6.6");
-  assert.equal((await detail()).atConfirmation?.labor.value, "4");
+  assert.equal(after.canEdit, false);
+  await assert.rejects(save(after), { code: "quote_pricing_locked" });
+  assert.equal((await detail()).atConfirmation?.labor.value, "3");
   await assert.rejects(pool.query("DELETE FROM quote_plan_estimate_confirmations"), /immutable/);
   const inputs = after.atConfirmation!;
   inputs.pricingParameters.laborCurrency = "CNY";
-  assert.equal(planEstimateMetrics(inputs, "7").total, 18.9);
+  assert.equal(planEstimateMetrics(inputs, "7").total, 17.9);
   inputs.labor.value = null;
   assert.equal(planEstimateMetrics(inputs, "7").total, null);
   inputs.labor.value = "0";
@@ -173,8 +171,8 @@ test("confirmation and later FX changes freeze only the cost version used at tha
   assert.equal(planEstimateMetrics(inputs, "7").total, 0);
 });
 
-test("re-confirming CNY plans binds only the new snapshot, and simultaneous reviews have one winner", async (t) => {
-  const f = await ledgerFixture(t);
+test("CNY plans bind a single confirmation snapshot and simultaneous reviews have one winner", async (t) => {
+  const f = await ledgerFixture(t, { unconfirmed: true });
   const { actor, pool, q, repo } = f;
   const { ref, detail, save, group } = editor(f);
   const first = (await repo.getById(q.id))!;
@@ -195,12 +193,7 @@ test("re-confirming CNY plans binds only the new snapshot, and simultaneous revi
       confirmedGarmentPrice: amount,
       note: "test",
     });
-  const before = await detail();
-  await confirm(2, before.estimateVersion, "24");
-  const initial = (await group()).rows[0];
-  assert.equal(initial.frozenEstimate, 16.9);
   const cost = await detail();
-  assert.equal(cost.priceId, initial.id);
   assert.equal(cost.rate, null);
   cost.values.labor.value = "3";
   const denied = { ...actor, permissions: actor.permissions.filter((k) => k !== "estimate.edit") };
@@ -217,12 +210,11 @@ test("re-confirming CNY plans binds only the new snapshot, and simultaneous revi
   );
   const results = await Promise.allSettled([save(cost), save(cost)]);
   assert.equal(results.filter((x) => x.status === "fulfilled").length, 1);
-  assert.equal((await group()).rows[0].frozenEstimate, 16.9);
-  await confirm(3, cost.estimateVersion + 1, "25");
-  const current = (await group()).rows[0];
-  assert.notEqual(current.id, initial.id);
-  assert.equal(current.frozenEstimate, 17.9);
+  await confirm(2, cost.estimateVersion + 1, "24");
+  const initial = (await group()).rows[0];
+  assert.equal(initial.frozenEstimate, 17.9);
+  await assert.rejects(confirm(3, cost.estimateVersion + 1, "25"), { code: "quote_pricing_locked" });
+  assert.equal((await group()).rows[0].id, initial.id);
   assert.equal((await detail()).atConfirmation?.labor.value, "3");
-  await assert.rejects(detail({ priceId: initial.id }), /价格依据已变化/);
-  assert.equal((await pool.query("SELECT count(*)::int AS n FROM quote_plan_estimate_confirmations")).rows[0].n, 2);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM quote_plan_estimate_confirmations")).rows[0].n, 1);
 });

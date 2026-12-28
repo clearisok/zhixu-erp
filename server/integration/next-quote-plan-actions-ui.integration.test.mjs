@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdir, readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import test from "node:test";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 
 test(
-  "Next board confirms one plan, saves internal costs and resumes a staged adjustment across reload",
+  "Next configures costs before confirmation, locks the revision, exports costs and resumes a staged adjustment across reload",
   { timeout: 150000 },
   async (t) => {
     const prior = process.env.WEAVEOPS_FX_LEDGER;
@@ -23,7 +25,7 @@ test(
     const initial = (await summary()).groups[0].rows[0];
     assert.equal(initial.confirmed, null);
     assert.ok(initial.estimateTotal > 0);
-    await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
+    await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, screen, errors, temp }) => {
       const button = (name, root = "body") =>
         `[...document.querySelectorAll('${root} button')].find(b=>b.offsetWidth&&!b.disabled&&b.innerText.trim()===${JSON.stringify(name)})`;
       async function click(name, scope) {
@@ -53,6 +55,26 @@ test(
       await login("planner");
       await select();
       try {
+        const readCost = async () => {
+          await click("成本明细");
+          await until("!!document.querySelector('.pe-view .pe-lines')", "cost breakdown");
+          assert.equal(await evaluate("document.querySelectorAll('.pe-view input, .pe-view textarea').length"), 0);
+          assert.equal(await evaluate("!!" + button("保存本方案")), false);
+          assert.ok(await evaluate("parseFloat(getComputedStyle(document.querySelector('.pe-lines tbody td')).fontSize) >= 13"));
+        };
+        await readCost();
+        assert.equal(await evaluate("!!document.querySelector('.pe-view select')"), false);
+        await click("关闭", ".pe-view");
+        await visit("/quote-center/detail?id=SK-222");
+        await click("配置成本");
+        await fill("工价（USD / 件）", "2.60");
+        await screen("cost-configure");
+        await click("保存本方案");
+        await modalGone();
+        const edited = (await summary()).groups[0].rows[0];
+        assert.ok(edited.estimateTotal > initial.estimateTotal);
+        assert.equal(edited.quoted, initial.quoted);
+        await select();
         await click("确认价格");
         await fill("客户确认价（¥ / 件）", "10.00");
         await fill("确认依据", "试单核价");
@@ -64,18 +86,26 @@ test(
         await has("调价试算");
         const verified = (await summary()).groups[0].rows[0];
         assert.equal(Number(verified.confirmed), 48.5);
-        assert.equal(verified.frozenEstimate, initial.estimateTotal);
+        assert.equal(verified.frozenEstimate, edited.estimateTotal);
         const overview = await f.request("planner", "quotes/fx-event", { action: "v5.overview", quoteId });
         assert.equal(overview.prices.find((p) => p.price.id === verified.id)?.evidence, "试单核价");
-        await click("成本明细");
-        await fill("工价（USD / 件）", "2.60");
-        await screen("v3-cost");
-        await click("保存本方案");
+        await readCost();
+        await has("与确认时一致");
+        assert.equal(await evaluate("!!document.querySelector('.pe-view option[value=confirmed]')"), false);
+        await screen("cost-locked");
+        const downloadPath = join(temp, "estimate-download");
+        await mkdir(downloadPath);
+        await command("Browser.setDownloadBehavior", { behavior: "allow", downloadPath });
+        await click("导出 Excel", ".pe-view");
+        await t.waitFor(async () => assert.ok((await readdir(downloadPath)).some(name => name.endsWith(".xlsx"))), { timeout: 10000 });
+        const filename = (await readdir(downloadPath)).find(name => name.endsWith(".xlsx"));
+        assert.equal((await readFile(join(downloadPath, filename))).subarray(0, 2).toString(), "PK");
+        await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        await until("document.querySelector('.pe-view').scrollWidth <= document.querySelector('.pe-view').clientWidth+1", "narrow estimate");
+        await screen("cost-390");
+        await click("关闭", ".pe-view");
         await modalGone();
-        const edited = (await summary()).groups[0].rows[0];
-        assert.equal(edited.frozenEstimate, verified.frozenEstimate);
-        assert.ok(edited.estimateTotal > verified.estimateTotal);
-        assert.equal(edited.quoted, initial.quoted);
+        await command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false });
         await has("调价试算");
         await click("调价试算");
         await click("客户议价");
@@ -104,7 +134,7 @@ test(
         assert.equal(updated.rows[0].quoted, edited.quoted);
         assert.equal(updated.rows[0].frozenEstimate, updated.rows[0].estimateTotal);
         assert.ok(updated.rows[0].estimateTotal < edited.estimateTotal);
-        assert.equal(updated.rows[1].frozenEstimate, initial.estimateTotal);
+        assert.equal(updated.rows[1].frozenEstimate, edited.estimateTotal);
         assert.ok(!updated.pendingAdjustment);
         await until(
           "document.querySelector('.wb-feature img')?.naturalWidth>0 && document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.naturalWidth>0)",
@@ -152,6 +182,35 @@ test(
           "narrow confirmation form",
         );
         await screen("v3-confirm-390");
+        await command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false });
+        await visit("/quote-center/detail?id=PT-042");
+        await has("本版明细已锁定");
+        await until("!!document.querySelector('fieldset.qc-editor-surface:disabled')", "partial confirmation locks the revision");
+        await until("!!" + button("更新报价版本"), "create a fresh revision");
+        assert.equal(await evaluate("!!" + button("配置成本")), false);
+        await screen("revision-locked");
+        await evaluate("document.querySelector('.plan-switch button[aria-pressed=false]').click()");
+        await until("!!document.querySelector('fieldset.qc-editor-surface:disabled')", "other plan remains locked");
+        await until("!!" + button("客户确认"), "pending plan may still confirm");
+        await click("更新报价版本");
+        await click("更新");
+        await click("复制后更新");
+        await until("!!document.querySelector('.qc-revision-update-form .qc-select-trigger')", "revision dialog");
+        await evaluate("document.querySelector('.qc-revision-update-form .qc-select-trigger').click()");
+        await click("面料价格变化");
+        await fill("报价简称", "换面料");
+        await click("确认创建新报价版本");
+        await until("!!document.querySelector('fieldset.qc-editor-surface:enabled') && !!" + button("配置成本"), "unlocked revision");
+        await screen("revision-editable");
+        await visit("/quote-center?view=board");
+        const dress = "[...document.querySelectorAll('.wb-quote')].find(b=>b.innerText.includes('DR-992'))";
+        await until("!!" + dress, "dress");
+        await evaluate(dress + ".click()");
+        await until("document.querySelector('.wb-inspector h2')?.innerText.includes('DR-992') && !!document.querySelector('.wp-actions')", "confirmed");
+        await readCost();
+        await has("与确认时一致");
+        assert.equal(await evaluate("!!document.querySelector('.pe-view select')"), false);
+        await screen("cost-confirmed");
         assert.deepEqual(errors, []);
       } catch (error) {
         await screen("v3-failure");
