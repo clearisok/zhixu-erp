@@ -1,7 +1,9 @@
-# 织序 Next · 直采出运核对候选
+# 织序 Next · 出运核对评审候选
 
-2026-12-28 · main **4871ecec678c479374ebb7461e16a636ed0c9265** · [#283 v2 授权、验证与回退](tasks/active/issue283-outbound.md) · [此前主线状态及限制](tasks/completed/2026-12-28-before-283/CURRENT_STATE.md)
+2026-12-28 · main **a2f720e6f11da8bb74132895834deb0e66b1317f** · [#283 v2 与验证](tasks/active/issue283-outbound.md) · [PR #285](https://github.com/clearisok/zhixu-erp/pull/285) · 历史状态见[主线](tasks/completed/2026-12-28-283-sync/main-CURRENT_STATE.md)和[同步前分支](tasks/completed/2026-12-28-283-sync/review-CURRENT_STATE.md)
 
-直采按实际出库逐行核验。整票待出库等待同步，混合票按整票核对。明确未出库的分配可移出和恢复。按有效行计算签收、日历、导出和跟进，保护历史签收依据。仅出运单审批状态变化不会拦截。单位不推算。
+直采逐行核实仓库出库。整票未出库时等待同步，混合票仅可移出明确未出库的分配，签收前可恢复。日历、导出、跟进和人工签收沿用有效范围。保留需求、库存和历史签收，不推算单位换算。
 
-功能提交 `063db281` 通过常规检查、隔离 PostgreSQL 联测、桌面与窄屏 Chrome 回归和独立 Next 构建。当前为评审候选，待代码评审和用户验收。未合并、未发布、未在业务库执行 0078。真实迁移与部署须另行批准。保留 #279 工具箱既有启用与连接边界。
+主线包含 [#279 v3 工具箱](tasks/active/issue279-toolbox-v3.md)及 [#284 内网采集与来源连续性](features/NEXT_EDGE.md)。保留[此前上线记录](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8145837362)。内网交接按原决定排空并暂停站内上传和草稿，保留历史，禁止回退旧公网。业务一致性、备份、隔离恢复和实际运行证据以 [#284](https://github.com/clearisok/zhixu-erp/issues/284) 为准。
+
+#283 仅更新评审分支，待代码评审与用户验收。未合并 PR、部署或在业务库执行 0078。

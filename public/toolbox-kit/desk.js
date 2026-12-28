@@ -4,15 +4,19 @@ window.deskClient = (() => {
   const data = document.documentElement.dataset;
   const actor = data.actor;
   const limited = data.limited === "true";
+  const intranet = data.intranet === "true";
   const settings = "/system-settings/ainuoke-account";
   const account = "/api/v1/me/ainuoke-account";
   const endpoints = "/api/v1/toolbox/tasks/";
   const byId = (name) => document.getElementById(name);
-  let current = data.task;
+  // The document engine reserves data-task for rows that open a job.
+  let current = data.toolboxPage;
   let identityLost = false;
   let dirty = false;
   let checking;
   let profile;
+  // A settings change must not silently rebind an open confirmation dialog.
+  let operationRevision;
   const notice = (message) => {
     if (identityLost) return;
     const node = byId("woNotice");
@@ -22,7 +26,7 @@ window.deskClient = (() => {
   const headers = { "X-Zhixu-Request": "1", "X-Zhixu-Current-User": actor };
   const options = { cache: "no-store", redirect: "error", credentials: "same-origin" };
 
-  function clearIdentity() {
+  function clearIdentity(reason = "账号或权限已变更，请返回工具箱重新打开。") {
     if (identityLost) return;
     identityLost = true;
     dirty = false;
@@ -30,7 +34,7 @@ window.deskClient = (() => {
     home.href = "/toolbox";
     home.textContent = "← 返回 WeaveOps";
     const text = document.createElement("p");
-    text.textContent = "账号或权限已变更，请返回工具箱重新打开。";
+    text.textContent = reason;
     document.body.replaceChildren(home, text);
     document.body.className = "wo-stale";
   }
@@ -52,6 +56,10 @@ window.deskClient = (() => {
   }
   function reflect(value) {
     if (identityLost) return value;
+    if (operationRevision && (!value?.connected || value.revision !== operationRevision)) {
+      clearIdentity("本人艾诺科连接已变化。请返回工具箱重新核对，已提交的单据请先回查。");
+      return value;
+    }
     const link = byId("woAccount");
     profile = value;
     const connected = !!value?.connected && value.state === "enabled";
@@ -96,6 +104,7 @@ window.deskClient = (() => {
     if (identityLost) throw Error("账号已切换");
     const before = profile?.revision;
     let value = await statusOnly();
+    if (identityLost) throw Error("本人连接已变化，请重新核对。");
     if (value.state !== "enabled")
       throw Error(
         value.state === "paused"
@@ -109,7 +118,8 @@ window.deskClient = (() => {
       notice("正在连接本人的艾诺科账号…");
       value = await readAccount(value.revision);
     }
-    if (!value.connected) throw Error("本人连接未就绪，请到系统设置中检查账号。");
+    if (!value.connected || identityLost) throw Error("本人连接未就绪，请到系统设置中检查账号。");
+    if (!limited) operationRevision = value.revision;
     notice("");
     return value.revision;
   }
@@ -166,7 +176,7 @@ window.deskClient = (() => {
     if (section === "billing") return;
     const hash = all ? "#history" : batch ? "#batch-" + batch : "";
     if (location.hash !== hash) history.replaceState(null, "", location.pathname + hash);
-    if (!section && !all) byId("subtitle").textContent = "导入后先核对单据信息，仅显示本人的批次。";
+    if (!section && !all) byId("subtitle").textContent = intranet ? "站内上传已暂停，可继续导入和核对。" : "导入后先核对单据信息，仅显示本人的批次。";
     if (limited && section === "review") byId("subtitle").textContent = "按实票核对跨月待应付。";
     if (all) byId("pageTitle").textContent = "我的单据";
     byId("pause").hidden = !all && !batch;
@@ -174,7 +184,7 @@ window.deskClient = (() => {
   function toUpload() {
     if (data.upload !== "true") return false;
     current = "upload";
-    data.task = "upload";
+    data.toolboxPage = "upload";
     history.replaceState(null, "", "/toolbox/upload");
     for (const a of document.querySelectorAll(".wo-bar nav a")) {
       if (a.pathname === location.pathname) a.setAttribute("aria-current", "page");
@@ -189,8 +199,8 @@ window.deskClient = (() => {
     if (limited) {
       byId("autoSwitch").disabled = true;
       const limit = () => {
-        byId("modeNote").textContent = "本机验收不向艾诺科写入。";
-        byId("reviewMode").textContent = "本机验收 · 仅核对";
+        byId("modeNote").textContent = intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。";
+        byId("reviewMode").textContent = intranet ? "仅核对 · 生成草稿已暂停" : "本机验收 · 仅核对";
       };
       limit();
       window.addEventListener("deskstatus", limit);

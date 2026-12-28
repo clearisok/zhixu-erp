@@ -22,6 +22,7 @@ const icons = ["mark.svg", "inbox.svg", "invoice.svg", "contract.svg"];
 type Resource = (req: IncomingMessage, res: ServerResponse) => void;
 export type ToolSite = {
   socket: string;
+  writes: boolean;
   assets: Map<string, Resource>;
   render: (
     req: IncomingMessage,
@@ -81,6 +82,8 @@ function adapt(get: (key: string) => string) {
       "function connection(next){deskClient.connect(next)}\n",
     )
     .replace("这会同时", "即将")
+    .replace("function toast(text){", "function toast(text){if(!deskClient.active())return;")
+    .replace("()=>$('#toast').hidden=true", "()=>{if(deskClient.active())$('#toast').hidden=true}")
     .replace(" 10443 与 11443 共用的上传队列", "本人的上传队列")
     .replace("if(!status.connected){connection(()=>openLookup(query));return}", "")
     .replaceAll("status.connected?'查询记录':'连接艾诺科后查询'", "'查询记录'")
@@ -102,6 +105,10 @@ function adapt(get: (key: string) => string) {
       " function route(){deskClient.route(showView,selectBatch,reset)}\n window.addEventListener('hashchange',route);\n",
     )
     .replaceAll("!currentPane()", "!deskClient.pane()")
+    .replace(
+      "function renderTransfer(tx){",
+      "function renderTransfer(tx){if(!deskClient.active())return;",
+    )
     .replace("if(!document.hidden)reload()", "if(!document.hidden&&deskClient.active())reload()")
     .replace(
       "!modal.open&&!el('desk').hidden",
@@ -119,7 +126,16 @@ function adapt(get: (key: string) => string) {
       "mode(false);filesIn(e.detail);",
       "if(deskClient.toUpload()) {mode(false);filesIn(e.detail)}",
     );
+  // Losing the account removes the private DOM. Late handlers must finish
+  // without restoring the old document, confirmation or receipt.
   const review = get("review.js")
+    .replace("function controls(){", "function controls(){if(!deskClient.active())return;")
+    .replace("showReceipt(r,result);", "if(deskClient.active())showReceipt(r,result);")
+    .replace(
+      "}catch(e){\n     el('Status')",
+      "}catch(e){\n     if(!deskClient.active())return;el('Status')",
+    )
+    .replace("}catch(err){el('State')", "}catch(err){if(!deskClient.active())return;el('State')")
     .replace("与 10443 共用的上传队列", "本人的上传队列")
     .replace("const {mode}=await api('billing/status');", "const mode='api';");
   const code = [
@@ -151,13 +167,27 @@ export function createToolSite(
   directory: string,
   client: string,
   socket: string,
-  readOnly = true,
+  mode: "readonly" | "write" | "simulation" | "intranet" = "readonly",
 ): ToolSite {
+  // Only the disconnected test harness can select the simulation label.
+  const readOnly = mode !== "write" && mode !== "simulation";
   if (!isAbsolute(directory) || !isAbsolute(socket)) throw Error("tool_paths");
   const get = reviewedAssets(directory);
   const files = new Map<string, [string, string]>();
   const local = (ext: string) => readFileSync(join(client, "toolbox-kit", "desk." + ext), "utf8");
-  const script = local("js") + "\n;\n" + adapt(get) + "\n;\ndeskClient.ready();";
+  const engine = adapt(get);
+  const script =
+    local("js") +
+    "\n;\n" +
+    (mode === "simulation"
+      ? engine
+          .replace("这会在艾诺科写入真实附件。", "本机模拟上传，不写入真实艾诺科。")
+          .replace(
+            "确认后将在艾诺科合并生成一张申请单，立即占用所选待应付。",
+            "本机模拟生成申请单，不占用真实待应付。",
+          )
+      : engine) +
+    "\n;\ndeskClient.ready();";
   const styles = css.map(get).join("\n") + "\n" + local("css");
   const version = createHash("sha256")
     .update(staticVersion)
@@ -186,12 +216,13 @@ export function createToolSite(
       .replace('id="pause"', 'id="pause" hidden')
       .replace(
         "打开自动上传，或核对后批量提交。",
-        readOnly ? "本机验收不向艾诺科写入。" : "打开自动上传，或核对后批量提交。",
+        mode === "intranet" ? "站内上传已暂停，原有记录保留。" : readOnly ? "本机验收不向艾诺科写入。" : "打开自动上传，或核对后批量提交。",
       )
       .replaceAll("Junto", "WeaveOps"),
   );
   return {
     socket,
+    writes: !readOnly,
     assets,
     render(req, res, actor, item, allowed) {
       const tabs = toolbox
@@ -204,7 +235,7 @@ export function createToolSite(
       const hidden = ["planNav", "deskNav", "reviewNav", "billingNav", "guide", "historyNav"]
         .map((id) => `<button id="${id}"></button>`)
         .join("");
-      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-task="${item.id}" data-limited="${readOnly}" data-upload="${allowed.includes("upload")}">
+      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${mode==="intranet"}" data-upload="${allowed.includes("upload")}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${item.title} · WeaveOps</title><link rel="icon" href="${base}mark.svg">
 <link rel="stylesheet" href="${base}desk.css"><script defer src="${base}desk.js"></script></head>
@@ -213,6 +244,7 @@ export function createToolSite(
 <nav aria-label="工具">${tabs}</nav>
 <a class="wo-account" id="woAccount" href="/system-settings/ainuoke-account" target="_blank" rel="noopener noreferrer" ${item.id === "plan" ? "hidden" : ""}>艾诺科账号配置</a>
 </div></header>
+${mode === "simulation" && item.id !== "plan" ? '<div class="wrap wo-simulation" role="status">本机验收 · 模拟艾诺科，仅使用测试文件</div>' : ""}
 <div hidden>${hidden}<span id="host"></span><button id="connect"><span></span></button></div>
 <main class="wrap"><div id="woNotice" role="alert" hidden></div>${main.replace('id="pageTitle">发票与合同<', 'id="pageTitle">' + item.title + "<").replace("将文件交给 WeaveOps 处理，随时查看核对和上传结果。", item.detail)}`;
       res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -237,6 +269,7 @@ export function configuredToolSite(env: NodeJS.ProcessEnv) {
       env.WEAVEOPS_TOOLBOX_SOURCE ?? "",
       "dist/client",
       "/personal-channel/accounts.sock",
+      env.WEAVEOPS_EDGE_ONLY === "1" ? "intranet" : env.WEAVEOPS_TOOLBOX_WRITES === "1" ? "write" : "readonly",
     );
   } catch {
     return null;

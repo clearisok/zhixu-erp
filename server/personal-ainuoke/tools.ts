@@ -77,6 +77,8 @@ export class PersonalTools implements Owner {
       )
         return sendJson(res, 409, { error: "本人连接已变化。请核对系统设置中的艾诺科账号。" });
       headers["X-Tool-Generation"] = generation;
+      if (!this.options.readOnly && req.headers["x-tool-writes"] === "1")
+        headers["X-Tool-Writes"] = "1";
     }
     const { owner, socket } = this.worker(actor);
     if (!(await owner.prepare(actor)))

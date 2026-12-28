@@ -150,6 +150,8 @@ export async function routeToolbox(
       "/tasks/" + path,
       {
         "X-Tool-Actor": actor.userId,
+        // Only server policy can grant a write to the private service.
+        ...(site.writes && operation.needsAccount ? { "X-Tool-Writes": "1" } : {}),
         ...(typeof revision === "string" && /^[a-f0-9]{64}$/.test(revision)
           ? { "X-Tool-Revision": revision }
           : {}),

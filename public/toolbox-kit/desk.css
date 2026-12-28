@@ -6,6 +6,12 @@ body {
   background: #f5f7fb;
   color: #14213e;
 }
+.wo-simulation {
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--blue);
+  text-align: center;
+}
 .wo-bar,
 .wo-bar a {
   display: flex;
@@ -97,8 +103,8 @@ body {
   outline: 3px solid #8594ef;
   outline-offset: 2px;
 }
-html[data-task="plan"] #desk,
-html[data-task="review"] #desk {
+html[data-toolbox-page="plan"] #desk,
+html[data-toolbox-page="review"] #desk {
   display: none;
 }
 @media (max-width: 850px) {
