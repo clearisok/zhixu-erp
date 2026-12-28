@@ -7409,6 +7409,24 @@
       "sha256": "54fe16482cc4a15c2d64e0d31a7b7742328078d8d4ad6efca89edb0acc1433a2",
       "supersedes": "next-toolbox-279-20261228",
       "changeReason": "Record D279-V2 for local same-site tools with individual accounts and independent queues. Preserve the original assistant and its shared history."
+    },
+    {
+      "id": "next-283-outbound-business-rules-20261228",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "063db28196d2db3e813762a5cc719b76c81a9f57",
+      "sha256": "94bf8ae332095ddb696f1c42f9ede78d8b245df9c66ff4d0ef972ed8b07d5e9c",
+      "supersedes": "next-204-fx-business-rules-20261226",
+      "changeReason": "Record the D283 direct shipment rule for actual outbound evidence and reversible exclusions. Preserve the prior rules and deployment history."
+    },
+    {
+      "id": "next-283-outbound-decisions-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "063db28196d2db3e813762a5cc719b76c81a9f57",
+      "sha256": "793031914c99077a8e70bee5502d60963058bd8f8b3a9b3dd638e4bbfe5843ba",
+      "supersedes": "next-toolbox-v2-279-20261228",
+      "changeReason": "Record D283 and identify the superseded approval and unit label gates. Keep historical receipt validation and all other decisions."
     }
   ],
   "pages": [

@@ -23,3 +23,26 @@
 - [核对与可见范围](../../../server/cargo/shipment-review.ts)按全票计算，筛选只改变列表。出库明细按类别与 ID 去重。签收依据 v3 绑定逐行出库、物料与单位，保留旧凭据，v1 仅在原归档完整核验后恢复。
 - [处理接口](../../../server/cargo/shipment-action-routes.ts)复用订单归属和批次事务锁，重新读取权限、快照、历史操作和签收范围。超一小时、冲突或并发变化须刷新。移出与恢复逐次追加，包含历史的签收请求绑定操作版本。存在未恢复的移出行时先恢复再归并，保留签收前恢复能力。
 - [0078](../../../database/migrations/0078_shipment_actions.sql) 单独追加处理记录，应用仅可读取回放所需列。原单、需求、库存、其他分配以及 0073、0076 历史记录保持不变。上线前须另行批准、备份并演练恢复。回退保留新增记录，暂停受影响票的签收和归并，防止旧客户端扩大处理范围。
+
+## 工程验证 · 2026-12-28
+
+[功能提交 063db281](https://github.com/clearisok/zhixu-erp/commit/063db28196d2db3e813762a5cc719b76c81a9f57) 与远端一致。[Issue 进展](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8145129870)。本机 macOS、Node 24、隔离 PostgreSQL 16 和真实 Chrome。各组可能重合，不累加计数。
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm run typecheck`、`npm run lint`、`npm run server:build`、`npm run build` | 均通过 |
+| 干净工作树运行 `sh ops/junto-next/build.sh` | 独立构建、服务端编译和提交标识核对通过 |
+| `npm test` 和 `npm run test:release-baseline` | 分别通过 1146 项和 192 项，均无跳过 |
+| 出运、签收和浏览器专项 | 42 项通过，包括跨合同复用、恢复后再移出、旧签名重放、角色撤权、签收后补出库与窄屏交互 |
+| 物料、跟进、排单与页面联测 | 72 项通过，无跳过。物料夹具补齐关联账本并显式区分预约与实际出库，保留原库存和差额断言 |
+| 迁移及权限 | 隔离库验证迁移前已存在的登记和归并保留、重复激活、不可修改及应用角色列限制。未迁移业务库 |
+| `npm run check:release-baseline -- --base-sha 4871ecec678c479374ebb7461e16a636ed0c9265` | 在功能提交绑定两份文档的新版本后通过，13 页、68 项能力、9 个 UI 文件。既有证据 ID 和哈希保持原样 |
+
+隔离复现需先构建 Next，指定临时 PostgreSQL 和 Chrome 的测试运行时。以下两组分别为出运专项和物料联测。设置 `WEAVEOPS_DRILL_EVIDENCE=1` 可保留浏览器截图，目录见各组测试输出的 `Isolated evidence`。结果摘要见本页与 Issue，原图经开发对话交付。
+
+```sh
+node --import tsx --test --test-concurrency=1 server/integration/{direct-freight.test.mjs,direct-freight-ui.integration.test.mjs,next-follow-up.integration.test.mjs}
+node --import tsx --test --test-concurrency=1 server/integration/{start-follow.test.mjs,next-start-follow.integration.test.mjs,follow-up.test.mjs,follow-page.test.mjs,next-direct.integration.test.ts,next-tracking-index.test.mjs,next-tracking.integration.test.mjs,next-ledger-loading-ui.integration.test.mjs,next-ledger-viewport-ui.integration.test.mjs,material-field-groups.integration.test.mjs,direct-freight.test.mjs}
+```
+
+[Next 出运批次入口](https://next.weaveops.top/transit)仍为原发布版本。候选尚未合并、部署或由用户验收。未在真实单据执行移出、恢复、归并或签收。真实部署前还需核实当前数据与业务角色。
