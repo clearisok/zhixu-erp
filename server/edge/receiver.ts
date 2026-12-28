@@ -85,8 +85,10 @@ async function main() {
       }
       ensure(live);
       await fence(role);
-      if (path === "/poll")
-        return hosts[role].poll((body as { wait: number }).wait);
+      if (path === "/poll") {
+        const job = await hosts[role].poll((body as { wait: number }).wait);
+        return role === "personal" ? { job, keep: hosts.personal.keep() } : job;
+      }
       if (path === "/reply")
         return hosts[role].reply(body as { id: string; result: unknown });
       ensure(role === "public");

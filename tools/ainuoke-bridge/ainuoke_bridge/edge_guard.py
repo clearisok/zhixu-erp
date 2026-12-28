@@ -93,6 +93,10 @@ def check(url, method, body, timeout):
                 or (account(body["userName"]) == lease["publicUser"]) == (role == "personal")):
             raise ValueError("edge_login")
         kind = "login"
+    elif role == "personal" and url.startswith(base + "/kaijin/"):
+        from .edge_reads import describe
+        describe(method, url[len(base):], body)
+        kind = "personal"
     elif method == "POST" and url == base + AinuokeClient.REPORT_PATH:
         report = str(body.get("reportId"))
         allowed = {"public": PUBLIC, "cost": COST, "verify-cost": COST, "verify": MATERIAL}

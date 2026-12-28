@@ -1,5 +1,6 @@
 """Junto Next personal connections. Only the local owner sees upstream sessions."""
 import json
+import os
 import re
 import sys
 import time
@@ -8,11 +9,27 @@ from .ainuoke_client import AinuokeClient, InvalidCredentialError, AuthExpiredEr
 from .server_source import APPROVED_HTTP_ORIGIN, ProtectedTransport
 
 
+def personal_origin():
+    if os.environ.get("WEAVEOPS_EDGE_ROLE") == "personal":
+        from .edge_guard import origin
+        return origin()
+    if os.environ.get("WEAVEOPS_EDGE_ONLY") == "1":
+        raise ValueError("relay_only")
+    return APPROVED_HTTP_ORIGIN
+
+
+def local_sessions():
+    if os.environ.get("WEAVEOPS_EDGE_ONLY") == "1":
+        from .edge_sessions import RemoteSessions
+        return RemoteSessions()
+    return PersonalSessions()
+
+
 class LoginTransport(ProtectedTransport):
     seats_full = False
 
     def request(self, **request):
-        if request['method'] != 'GET' or request['url'] != APPROVED_HTTP_ORIGIN + AinuokeClient.LOGIN_PATH:
+        if request['method'] != 'GET' or request['url'] != personal_origin() + AinuokeClient.LOGIN_PATH:
             raise ValueError("invalid_personal_operation")
         value = super().request(**request)
         data = value.get('data')
@@ -37,12 +54,12 @@ class PersonalSessions:
 
     def connect(self, actor, username, password):
         transport = self.transport()
-        client = AinuokeClient(base_url=APPROVED_HTTP_ORIGIN, transport=transport,
+        client = AinuokeClient(base_url=personal_origin(), transport=transport,
                                timeout_seconds=12, network_retries=0)
         self.drop(actor)
         try:
             owner = CaptureSession(self.clock)
-            owner.bind({'baseUrl': APPROVED_HTTP_ORIGIN, 'username': username, 'password': password})
+            owner.bind({'baseUrl': personal_origin(), 'username': username, 'password': password})
             result = client.login(username, password)
             if not re.fullmatch(r'[^;\s\x00-\x1f\x7f]{1,8192}', result.jwt_token):
                 return 'unavailable'
@@ -75,7 +92,7 @@ class PersonalSessions:
 
 
 def main():
-    sessions = PersonalSessions()
+    sessions = local_sessions()
     while True:
         line = sys.stdin.buffer.readline(16385)
         if not line:

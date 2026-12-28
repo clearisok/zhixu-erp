@@ -16,7 +16,8 @@ import stat
 import sys
 import threading
 
-from .personal_session import PersonalSessions
+from .personal_session import PersonalSessions, local_sessions
+from .edge_sessions import RemoteSessions
 from .server_source import APPROVED_HTTP_ORIGIN
 
 
@@ -48,7 +49,8 @@ class PersonalDesk:
         self.generation = None
         self.service = None
         self.server = None
-        self.read_only = os.environ["TOOL_READ_ONLY"] != "0"
+        self.remote = isinstance(sessions, RemoteSessions)
+        self.read_only = self.remote or os.environ["TOOL_READ_ONLY"] != "0"
         self.lock = threading.RLock()
         self.checked = {}  # local job -> (connection generation, checked revision)
 
@@ -67,6 +69,10 @@ class PersonalDesk:
         # Only the in-process, fixed business operations use this value. No
         # tokens in the protocol with the website or the OCR subprocesses.
         import erp
+        if self.remote:
+            if self.generation and self.sessions.active.get(self.actor) == self.generation:
+                return {"token": self.generation}
+            raise erp.Expired("本人连接已失效，请重新连接。")
         bound = self.sessions.owners.get(self.actor)
         if not bound or not bound.valid():
             raise erp.Expired("本人连接已失效，请检查系统设置中的艾诺科账号。")
@@ -74,6 +80,10 @@ class PersonalDesk:
 
     def expire_if_current(self, session, generation):
         with self.lock:
+            if self.remote:
+                if self.generation == session["token"] == generation:
+                    self.invalidate()
+                return
             owner = self.sessions.owners.get(self.actor)
             if (self.generation == generation and owner and owner.session and
                     owner.session.jwt_token == session["token"]):
@@ -161,6 +171,8 @@ class PersonalDesk:
             with self.lock:
                 if not generation or generation != self.generation or self.session() != active:
                     raise erp.Expired("本人连接已变化，操作已停止，请核对结果。")
+            if self.remote:
+                return self.sessions.exchange(self.actor, generation, *args, **kwargs)
             return original_exchange(*args, **kwargs)
 
         @contextmanager
@@ -370,7 +382,7 @@ def main(sessions=None):
     actor = os.environ["TOOL_ACTOR"]
     if not re.fullmatch(r"[a-f0-9-]{36}", actor):
         return
-    desk = PersonalDesk(actor, sessions or PersonalSessions())
+    desk = PersonalDesk(actor, sessions or local_sessions())
     while True:
         line = sys.stdin.buffer.readline(16385)
         if not line or len(line) > 16384 or not line.endswith(b"\n"):

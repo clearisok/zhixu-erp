@@ -1,0 +1,134 @@
+"""Private intranet session process. No vault, document engine, queue or writer."""
+import base64
+import json
+import os
+import re
+import sys
+import time
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, ProxyHandler, build_opener
+from uuid import UUID
+
+from .edge_guard import account, check, origin, ROLE
+from .edge_reads import build, require, SYSTEM
+from .personal_session import PersonalSessions
+from .server_source import NoRedirect
+
+LIMIT = 4 * 1024 * 1024
+
+
+class Expired(Exception):
+    pass
+
+
+def fetch(owner, op, args, timeout):
+    method, path, payload = build(op, args)
+    base = origin()
+    timeout = check(base + path, method, payload, min(20, timeout))
+    token = owner.session.jwt_token
+    headers = {"Referer": base + "/kaijin/main2.html?systemId=" + SYSTEM,
+               "Authorization": token, "Token": token,
+               "Cookie": "kaijin_my_token=" + token + "; rungingSysId=" + SYSTEM,
+               "Accept": "application/json, text/javascript, */*; q=0.01",
+               "X-Requested-With": "XMLHttpRequest"}
+    url, data = base + path, None
+    if method == "GET":
+        url += "?" + urlencode(payload)
+    else:
+        headers.update({"Content-Type": "application/json;charset=utf-8", "Origin": base})
+        data = json.dumps(payload, ensure_ascii=False).encode()
+    try:
+        opener = build_opener(NoRedirect(), ProxyHandler({}))
+        with opener.open(Request(url, data, headers, method=method), timeout=timeout) as response:
+            require(response.status == 200)
+            raw = response.read(LIMIT + 1)
+    except HTTPError as e:
+        e.close()
+        if e.code in (401, 403):
+            raise Expired() from None
+        raise ValueError("edge_read") from None
+    require(0 < len(raw) <= LIMIT)
+    # Preserve the original bytes for the engine's exact Decimal decoder.
+    text = raw.decode("utf-8-sig")
+    if op != "department":
+        require(isinstance(json.loads(text), dict))
+    for secret in (token, owner.session.session_id, owner.identity[2]):
+        if secret:
+            require(secret not in text and json.dumps(secret)[1:-1] not in text)
+    require(not re.search(r'"(?:jwtToken|password|sessionId|authorization)"\s*:', text, re.I))
+    return {"body": base64.b64encode(raw).decode("ascii")}
+
+
+class Intranet:
+    def __init__(self, sessions=None, reader=fetch):
+        self.sessions = sessions or PersonalSessions()
+        self.reader = reader
+        self.bindings = {}
+
+    def drop(self, actor):
+        self.sessions.drop(actor)
+        self.bindings.pop(actor, None)
+
+    def purge(self, allowed=None):
+        for actor, (key, _, touched) in list(self.bindings.items()):
+            owner = self.sessions.owners.get(actor)
+            if (not owner or not owner.valid() or time.monotonic() - touched >= 3600 or
+                    (allowed is not None and key not in allowed)):
+                self.drop(actor)
+
+    def handle(self, msg, seconds):
+        actor, key, action = msg["actor"], msg["generation"], msg["action"]
+        require(str(UUID(actor)) == actor and str(UUID(key, version=4)) == key and seconds > 0)
+        self.purge()
+        if action == "login":
+            require(set(msg) == {"actor", "generation", "action", "username", "password"})
+            require(0 < len(msg["username"]) <= 128 and 0 < len(msg["password"]) <= 512)
+            self.drop(actor)
+            name = account(msg["username"])
+            if len(self.bindings) >= 64 or any(i[1] == name or i[0] == key for i in self.bindings.values()):
+                return {"status": "rejected"}
+            result = self.sessions.dispatch(msg)
+            if result == "connected":
+                self.bindings[actor] = key, name, time.monotonic()
+            return {"status": result}
+        if actor not in self.bindings or self.bindings[actor][0] != key:
+            return {"status": "idle", "error": "expired"}
+        if action == "drop":
+            self.drop(actor)
+            return {"status": "idle"}
+        self.bindings[actor] = key, self.bindings[actor][1], time.monotonic()
+        if action == "view":
+            return {"status": "connected"}
+        require(action == "read" and set(msg) == {"actor", "generation", "action", "op", "args"})
+        try:
+            return self.reader(self.sessions.owners[actor], msg["op"], msg["args"], seconds)
+        except Expired:
+            self.drop(actor)
+            return {"error": "expired"}
+
+
+def main():
+    require(os.environ.get(ROLE) == "personal" and os.getuid() == 10002)
+    agent = Intranet()
+    while True:
+        raw = sys.stdin.buffer.readline(65537)
+        if not raw or len(raw) > 65536 or not raw.endswith(b"\n"):
+            return
+        command = None
+        try:
+            command = json.loads(raw)
+            if set(command) == {"keep"}:
+                agent.purge(command["keep"])
+                result = {"ok": True}
+            else:
+                remaining = (command["until"] - time.time_ns() // 1000000) / 1000
+                result = agent.handle(command["input"], remaining)
+        except Exception:
+            result = {"error": "unavailable"}
+        print(json.dumps(result, separators=(",", ":")), flush=True)
+        del command, raw, result
+
+
+if __name__ == "__main__":
+    main()

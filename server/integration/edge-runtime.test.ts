@@ -140,3 +140,48 @@ test("health uses actual successes, independent of heartbeat and revision", asyn
   assert(!(await healthy(x.receipts, "b")));
   assert(!(await healthy(x.receipts, "a", Date.now() + 46000)));
 });
+
+test("a local revocation invalidates the outstanding remote result and the next lease loses the handle", async () => {
+  const actor = randomUUID(),
+    generation = randomUUID(),
+    r = relay("personal", async () => {});
+  const signal = new AbortController().signal;
+  const login = r.offer(
+    {
+      action: "login",
+      actor,
+      generation,
+      username: "SYN",
+      password: "example",
+    },
+    signal,
+  );
+  const first = await r.poll(50);
+  assert(first);
+  assert.deepEqual(
+    await r.reply({ id: first.id, result: { status: "connected" } }),
+    { accepted: true },
+  );
+  assert.deepEqual(await login, { status: "connected" });
+  assert.deepEqual(r.keep(), [generation]);
+  const query = { action: "read", op: "profile", args: {}, actor, generation };
+  const read = r.offer(query, signal);
+  const request = await r.poll(50);
+  assert(request);
+  assert.deepEqual(
+    await r.offer({ action: "drop", actor, generation }, signal),
+    { status: "idle" },
+  );
+  assert.deepEqual(await read, { error: "expired" });
+  assert.equal(
+    (await r.reply({ id: request.id, result: { body: "do-not-use" } }))
+      .accepted,
+    false,
+  );
+  assert.deepEqual(r.keep(), []);
+  assert.deepEqual(await r.offer(query, signal), {
+    error: "expired",
+    status: "idle",
+  });
+  assert.equal(await r.poll(0), null);
+});

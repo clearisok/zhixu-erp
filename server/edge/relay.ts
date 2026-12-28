@@ -40,7 +40,7 @@ export function validate(role: Role, input: Record<string, unknown>) {
     case "read":
       ensure(
         fields(input, "action actor args generation op") &&
-          ["profile", "department", "report", "attachments"].includes(
+          ["profile", "department", "report", "attachments", "form"].includes(
             String(input.op),
           ) &&
           !!input.args &&
@@ -56,14 +56,43 @@ export function validate(role: Role, input: Record<string, unknown>) {
 // One volatile offer, handed out once. Lost replies fail the original caller.
 // No login, private request or response is ever journaled or replayed.
 export function relay(role: Role, check: () => Promise<void>) {
+  const live = new Map<string, string>();
   let pending:
     { job: Job; finish: (value: unknown) => void; taken: boolean } | undefined;
   let wake: (() => void) | undefined;
   async function offer(input: Record<string, unknown>, signal: AbortSignal) {
     const ttl = validate(role, input);
+    const actor = String(input.actor),
+      generation = String(input.generation);
+    if (role === "personal") {
+      if (input.action === "drop") {
+        if (live.get(actor) === generation) live.delete(actor);
+        if (
+          pending?.job.input.actor === actor &&
+          pending.job.input.generation === generation
+        )
+          pending.finish({ error: "expired" });
+        wake?.();
+        return { status: "idle" };
+      }
+      if (input.action !== "login" && live.get(actor) !== generation)
+        return { status: "idle", error: "expired" };
+    }
     await check();
     signal.throwIfAborted();
-    if (pending) throw new Temporary("edge_busy");
+    if (pending) {
+      if (
+        role === "personal" &&
+        input.action === "view" &&
+        live.get(actor) === generation
+      )
+        return { status: "connected" };
+      throw new Temporary("edge_busy");
+    }
+    if (role === "personal") {
+      if (input.action === "login") live.delete(actor);
+      else ensure(live.get(actor) === generation);
+    }
     const job = { id: randomUUID(), until: Date.now() + ttl, input };
     return new Promise<unknown>((resolve) => {
       const cancel = () => finish({ error: "unavailable" });
@@ -114,6 +143,14 @@ export function relay(role: Role, check: () => Promise<void>) {
         typeof msg.result === "object" &&
         Buffer.byteLength(JSON.stringify(msg.result)) <= 16 * MiB,
     );
+    if (role === "personal") {
+      const { actor, generation, action } = pending.job.input;
+      const v = msg.result as { status?: string; error?: string };
+      if (action === "login" && v.status === "connected")
+        live.set(String(actor), String(generation));
+      if (v.status === "idle" || v.error === "expired")
+        live.delete(String(actor));
+    }
     pending.finish(msg.result);
     return { accepted: true };
   }
@@ -121,7 +158,9 @@ export function relay(role: Role, check: () => Promise<void>) {
     offer,
     poll,
     reply,
+    keep: () => [...live.values()],
     cancel: () => {
+      live.clear();
       pending?.finish({ error: "unavailable" });
       wake?.();
     },
@@ -188,9 +227,22 @@ export async function receive(
   wait: number,
   check: () => Promise<void>,
   run: (job: Job) => Promise<unknown>,
+  prune?: (keys: string[]) => Promise<void>,
 ) {
   await check();
-  const job = (await post("/poll", { wait }, wait + 4500)) as Job | null;
+  const response = await post("/poll", { wait }, wait + 4500);
+  let job = response as Job | null;
+  if (role === "personal") {
+    const scoped = response as { keep: string[]; job: Job | null };
+    ensure(
+      prune &&
+        Array.isArray(scoped.keep) &&
+        scoped.keep.length <= 64 &&
+        scoped.keep.every(sourceUuidValid),
+    );
+    await prune(scoped.keep);
+    job = scoped.job;
+  }
   if (!job) return;
   const ttl = validate(role, job.input);
   ensure(
