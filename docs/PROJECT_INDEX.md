@@ -1,4 +1,4 @@
-2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#273 艾诺科来源容量](tasks/active/issue273-source.md) · [同步规则](features/AINUOKE_SYNC_RELIABILITY.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#273 订单同步](https://github.com/clearisok/zhixu-erp/issues/273) · [#274 货款观察](https://github.com/clearisok/zhixu-erp/issues/274) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-27 · main **1eb0870f98e155ef7dcf3185442591c6dcc3a49d** · [#272 出运日历与动态齐套整合](tasks/active/issue269-transit-calendar.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

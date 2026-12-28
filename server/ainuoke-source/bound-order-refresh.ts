@@ -47,7 +47,7 @@ async function available(client:PoolClient){
  const row=(await client.query("SELECT to_regclass('public.ainuoke_order_source_refresh_receipts') IS NOT NULL AS ready")).rows[0];
  if(!row.ready)fail(503,'bound_refresh_unavailable');
 }
-async function prepare(client:PoolClient,scope:BoundOrderRefreshScope,evidence:unknown,now:number,lock:boolean,databaseFingerprint:string){
+async function prepare(client:PoolClient,scope:BoundOrderRefreshScope,evidence:unknown,now:number,lock:boolean,databaseFingerprint:string,original?:object){
  const profile=(await client.query('SELECT account_fingerprint,enabled FROM ainuoke_source_profiles WHERE source_key=$1'+(lock?' FOR SHARE':''),[scope.sourceKey])).rows[0];
  if(!profile?.enabled||profile.account_fingerprint!==scope.accountFingerprint)fail(409,'bound_refresh_profile_changed');
  if(!(await client.query("SELECT 1 FROM operation_logs WHERE entity_type='AinuokeSourceBinding' AND entity_id=$1 LIMIT 1",[scope.sourceKey])).rowCount)
@@ -67,7 +67,10 @@ async function prepare(client:PoolClient,scope:BoundOrderRefreshScope,evidence:u
  const selected=[mirror.sales_contract_no];
  // A contract created without a quantity can remain incomplete. A later blank
  // header must not erase an already accepted quantity during normal refresh.
- const mapped=await previewAdditions(evidence,selected,[{id:owner.id,sourceId:mirror.source_id,salesContractNo:mirror.sales_contract_no}],now,600000,{allowIncompleteHeader:mirror.evidence.quantity===null});
+ const mapped=await previewAdditions(evidence,selected,[{id:owner.id,sourceId:mirror.source_id,salesContractNo:mirror.sales_contract_no}],now,600000,{
+  allowIncompleteHeader:mirror.evidence.quantity===null,
+  collected:original?{original,sourceKey:scope.sourceKey,accountFingerprint:scope.accountFingerprint}:undefined,
+ });
  const candidate=mapped.candidates[0];
  if(mapped.candidates.length!==1||candidate.source.sourceId!==mirror.source_id)fail(409,'bound_refresh_binding_changed');
  // Initial binding may accept incomplete enrichment. Refresh must never turn
@@ -142,7 +145,8 @@ export async function refreshCollectedBoundOrderInTransaction(pool:Pool,client:P
  rawScope:BoundOrderRefreshScope,rawEvidence:unknown,jobId:string,now:number,automatic=false) {
  const scope=scopeOf(rawScope),evidence=evidenceOf(rawEvidence);
  await actorFor(client,actor,true);await available(client);await lockEffectiveAttribution(client);
- const p=await prepare(client,scope,evidence,now,true,await paymentDatabaseFingerprint(pool,client));
+ if(!rawEvidence||typeof rawEvidence!=='object')return fail(400,'invalid_bound_refresh_evidence');
+ const p=await prepare(client,scope,evidence,now,true,await paymentDatabaseFingerprint(pool,client),rawEvidence);
  await refreshAinuokeSalesOrderSourceInTransaction(client,actor,p.owner.id,
   {...p.candidate,expectedSourceHash:p.mirror.source_hash,expectedPlanVersion:p.plans.version},
   {operationId:'catalog-sync:'+jobId,operationSequence:0,automatic});

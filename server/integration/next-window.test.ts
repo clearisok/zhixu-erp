@@ -725,3 +725,38 @@ test("Next wire limits hold only the affected order and preserve the paired scop
     standalone.pair.checked,
   );
 });
+
+test("shared Next directory validates individual contracts through the last wide page", async () => {
+  for (const total of [999, 1000, 1001, 1400, 1401]) {
+    const owner = start(total), key = randomUUID();
+    try {
+      const raw = await owner.collect(cfg, discovery, options(key));
+      const verify = () => validateMaterialCapture(raw, cfg, discovery, Date.now(), true, { key });
+      if (total === 1401) {
+        await assert.rejects(verify(), /selected_source_row_limit/);
+        continue;
+      }
+      const { capture } = await verify();
+      assert(capture.mode === "catalog-discovery" && "integrity" in capture);
+      assert.equal(capture.preview.rows.length, total);
+      for (const id of new Set([1, Math.min(total, 1000), Math.min(total, 1001), total])) {
+        const contract = "SYN-SALES-" + id;
+        const request = { ...detail, contracts: [contract] };
+        const frame = await owner.collect(cfg, request, { ...options(key), nextDemands: true }) as {
+          capture: ReliableEnvelope; nextDemands?: unknown;
+        };
+        delete frame.nextDemands;
+        const { capture: batch } = await validateMaterialCapture(frame, cfg, request, Date.now(), true, {
+          key, directory: capture.preview,
+        });
+        assert(batch.mode === "catalog-contracts");
+        const item = batch.contracts[contract];
+        assert(!("code" in item), "code" in item ? item.code : undefined);
+        assert.equal(item.candidates.candidates[0].source.sourceId, String(id));
+        assert.equal(item.materials.rows[0].order.salesContractNo, contract);
+        assert.equal(batch.metrics.reportRequests, 4);
+        assert.equal(batch.metrics.logins, 0);
+      }
+    } finally { await owner.close(); }
+  }
+});

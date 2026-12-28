@@ -1,3 +1,4 @@
+import {AINUOKE_PAGINATION} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
 import {captureFailure} from './capture-failure.js';
 import {withSyncAudit,auditPublished,commitWithSyncAudit,pinSyncCall,currentSyncAudit} from './sync-audit.js';
 import {effectiveSyncDeliverySql} from './sync-dates.js';
@@ -59,7 +60,7 @@ export async function previewCatalog(input:unknown,now=Date.now(),policy?:{relia
  if(b.schemaVersion!=='ainuoke-order-addition-discovery.v1'||Object.keys(b).sort().join(',')!=='discoveryAfter,discoveryBefore,schemaVersion')throw new SourceError('catalog_invalid');
  pagesValid(b.discoveryBefore,now,600000);pagesValid(b.discoveryAfter,now,600000);
  const before=await adaptAinuokeOrderDiscoverySnapshots(b.discoveryBefore),after=await adaptAinuokeOrderDiscoverySnapshots(b.discoveryAfter);
- if(before.total>1400||after.total>1400)throw new SourceError('catalog_row_limit_exceeded');
+ if(before.total>AINUOKE_PAGINATION.directoryMaxRows||after.total>AINUOKE_PAGINATION.directoryMaxRows)throw new SourceError('catalog_row_limit_exceeded');
  if(before.snapshotHash!==after.snapshotHash||discoveryContentHash(b.discoveryBefore)!==discoveryContentHash(b.discoveryAfter)){
   const change=catalogChangeEvidence(b);
   const identityFields=new Set(['id','BillNo','InsideOrderNo','PermissionScope','TenantID','tenantId']);

@@ -61,7 +61,11 @@ async function publishContract(pool:Pool,identity:Identity,config:CollectorConfi
       target=await syncOrder(c,job,accountFingerprint(config));
       if(!target)throw new SourceError('material_recovery_binding_missing');
     }
-    const singleAddition={...captured.addition,colors:{[job.sales_contract_no]:captured.addition.colors[job.sales_contract_no]}};
+    // The collector already validated a single color scope. Preserve the
+    // original object for the private receipt checked by the second preview.
+    const singleAddition=captured.addition;
+    const keys=Object.keys(singleAddition.colors);
+    if(keys.length!==1||keys[0]!==job.sales_contract_no)throw new SourceError('addition_color_scope_mismatch');
     let orderId:string|null=null;
     let publicationRunId:string|null=null;
     let publicationCaptureId:string|null=null;

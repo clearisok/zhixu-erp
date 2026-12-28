@@ -1,5 +1,7 @@
 ## 2026-12-28 · [#273](https://github.com/clearisok/zhixu-erp/issues/273) 单合同同步
 
+可靠 6086103 双读与 Next 已核共享窗口复用现有 `directoryMaxRows`，上限 1,400 行。超过 1,000 行时，[采集器](../../server/ainuoke-source/reliable-capture.ts)对本次原对象登记来源、账户、合同及完整证据摘要。单合同[预览](../../server/ainuoke-source/additions.ts)与[事务内复验](../../server/ainuoke-source/bound-order-refresh.ts)保留前后页、时效、业务变化及双键检查。请求参数和复制出来的对象不能取得该资格。人工入口仍限制 1,000 行，原分页、报表明细、批量、时长与总预算均不变。[分阶段证据](../tasks/active/issue273-source.md)
+
 [Worker](../../server/ainuoke-source/sync-worker.ts) 先锁定有效归属和来源。按受信任务的目录、账号、来源 ID、合同号分别检查[原单链接与镜像](../../server/ainuoke-source/sync-target.ts)，对生效目标复查全部可信绑定。只有两边均无记录且满足原接纳规则，才可走既有建单路径。单边命中、重复归属和加工冲突不能接纳。累计绑定超过 1,000 不应中断单笔发布。全量门槛不变。
 
 失败先核实任务终态。已有提交不重发。确有失败时同事务保存首次故障、合同状态及原有暂停、隔离或重试策略。目标不清不写订单头，合同标记绑定冲突且读侧不使用相关历史头伪报正常。普通暂时失败保留原有快照和时间。故障证据本身写入失败仍回滚，待原有租约和未知结果流程核实。不自动处理历史任务。

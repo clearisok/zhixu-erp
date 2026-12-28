@@ -1,3 +1,4 @@
+import { AINUOKE_PAGINATION } from '../../features/ainuoke-api/model/ainuoke-pagination.js';
 import {withSyncAudit,auditPublished,commitWithSyncAudit,pinSyncCall,auditMappedOrderCounts} from './sync-audit.js';
 import {orderCommandControlError} from '../sales-orders/command-control.js';
 import {lockEffectiveAttribution,resolveEffectiveOrder,supportsEffectiveAttribution} from '../sales-orders/effective-attribution.js';
@@ -83,7 +84,21 @@ export async function requireAdditionProfile(client: Pool | PoolClient, sourceKe
   if (!receipt) throw new SourceError('addition_requires_first_binding');
 }
 
-async function stableDiscovery(input: unknown, expectedSchema: string, now: number, maxAgeMs: number) {
+const manualDirectoryLimit = 1000;
+type CaptureScope = {sourceKey:string; accountFingerprint:string};
+export type CollectedAddition = CaptureScope & {original:object};
+
+// Only the reliable server collector registers a specific in-process addition.
+// The receipt is never part of a JSON request, a stored observation or a manual preview.
+const collected = new WeakMap<object, CaptureScope & {contract:string; digest:string}>();
+export function bindCollectedAddition(addition: AdditionBundle, scope: CaptureScope, contract: string) {
+  if (addition.discoveryBefore[0].total > manualDirectoryLimit)
+    collected.set(addition, {...scope,contract,digest:hash(addition)});
+  return {...scope,original:addition};
+}
+
+async function stableDiscovery(input: unknown, expectedSchema: string, now: number, maxAgeMs: number,
+    capture?: CollectedAddition, selected?: readonly string[]) {
   try {
     if (!Number.isFinite(now) || !Number.isSafeInteger(maxAgeMs) || maxAgeMs < 1 || !input || typeof input !== 'object'
       || Buffer.byteLength(JSON.stringify(input)) > 32 * 1024 * 1024) throw new SourceError('addition_invalid');
@@ -96,7 +111,17 @@ async function stableDiscovery(input: unknown, expectedSchema: string, now: numb
     pagesValid(bundle.discoveryBefore, now, maxAgeMs); pagesValid(bundle.discoveryAfter, now, maxAgeMs);
     const before = await adaptAinuokeOrderDiscoverySnapshots(bundle.discoveryBefore);
     const after = await adaptAinuokeOrderDiscoverySnapshots(bundle.discoveryAfter);
-    if (!before.rows.length || before.rows.length > 1000 || before.snapshotHash !== after.snapshotHash
+    if (!before.rows.length || !after.rows.length) throw new SourceError('addition_invalid');
+    const count = Math.max(before.rows.length, after.rows.length);
+    if (count > AINUOKE_PAGINATION.directoryMaxRows) throw new SourceError('selected_source_row_limit');
+    const proof = capture && collected.get(capture.original);
+    if (proof || count > manualDirectoryLimit) {
+      if (!capture) throw new SourceError('selected_source_row_limit');
+      if (!proof || proof.sourceKey !== capture.sourceKey || proof.accountFingerprint !== capture.accountFingerprint
+          || selected?.length !== 1 || selected[0] !== proof.contract || proof.digest !== hash(bundle))
+        throw new SourceError('selected_source_scope_mismatch');
+    }
+    if (before.snapshotHash !== after.snapshotHash
       || discoveryContentHash(bundle.discoveryBefore) !== discoveryContentHash(bundle.discoveryAfter))
       throw new SourceError('discovery_changed');
     return {bundle, discovery: before};
@@ -129,10 +154,10 @@ export async function discoverAdditions(input: unknown, bound: BoundIdentity[], 
     unboundContracts: additions.length, additions};
 }
 
-export async function previewAdditions(input: unknown, selected: readonly string[], bound: BoundIdentity[], now = Date.now(), maxAgeMs = 600000,options:{allowIncompleteHeader?:boolean}={}) {
+export async function previewAdditions(input: unknown, selected: readonly string[], bound: BoundIdentity[], now = Date.now(), maxAgeMs = 600000,options:{allowIncompleteHeader?:boolean;collected?:CollectedAddition}={}) {
   if (!selected.length || selected.length > 25 || new Set(selected.map(normalized)).size !== selected.length)
     throw new SourceError('addition_selection_invalid');
-  const {bundle, discovery} = await stableDiscovery(input, 'ainuoke-order-addition.v1', now, maxAgeMs);
+  const {bundle, discovery} = await stableDiscovery(input, 'ainuoke-order-addition.v1', now, maxAgeMs, options.collected, selected);
   if (!('colors' in bundle) || !bundle.colors || typeof bundle.colors !== 'object' || Array.isArray(bundle.colors))
     throw new SourceError('addition_invalid');
   const boundKeys = reconcileBound(discovery, bound);
