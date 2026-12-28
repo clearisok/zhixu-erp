@@ -155,6 +155,7 @@
   width: 56px;
   text-align: center;
 }
+.qo-prices .qo-orders td > strong { color: inherit; font-size: inherit; font-weight: 600; }
 .qo-prices .qo-orders th:nth-child(2) { width: 24%; }
 .qo-prices .qo-orders th:nth-child(4) { width: 110px; }
 .qo-prices .qo-orders :is(th,td):last-child {
@@ -220,6 +221,7 @@
   .qo-prices .oc-source-table tr + tr { border-top: 1px solid var(--line); }
   .qo-prices .oc-source-table tbody tr td {
     min-width: 0;
+    min-height: 0;
     width: auto;
     padding: 0;
     border: 0;
@@ -227,6 +229,8 @@
   .qo-prices .qo-orders tbody tr {
     grid-template-columns: 22px minmax(0,1fr) max-content;
   }
+  .qo-prices .qo-orders tbody td:first-child { width: 22px; }
+  .qo-prices .qo-orders tbody td:last-child { width: auto; }
   .qo-prices .qo-orders tr[data-selected="true"] { background: var(--mint); }
   .qo-prices .qo-orders td:nth-child(3),
   .qo-prices .qo-orders td:last-child { grid-column: 1/-1; }

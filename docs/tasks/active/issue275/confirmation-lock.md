@@ -23,3 +23,16 @@
 ## 工程核验
 
 本机 Next、模拟账号、临时 PostgreSQL 和浏览器独立用户目录。未读写真实报价或订单。检查及截图供人工验收，未获上线或合并授权。
+
+### 浏览器验收路径
+
+- SK-222 在首次确认前[配置成本](verification-v31/cost-configure.png)。调整本方案工价并保存，核对拟报价不变。完成确认后打开[手机端只读成本](verification-v31/cost-390.png)。用[调价试算](verification-v31/v3-adjust.png)暂存，重新进入后确认并回看[两次价格](verification-v31/v3-history.png)。
+- DR-992 打开[成本明细](verification-v31/cost-confirmed.png)，与确认时一致时没有重复选择项。实际从本机接口导出，再用 ExcelJS 读回，模拟数据每件含加成总成本为 117.62 元。
+- PT-042 在[版本与价格](verification-v31/grouped-revisions.png)中切换同宽标签。只确认第一项，[报价明细整版只读](verification-v31/revision-locked.png)，第二项保留确认入口。复制并创建[新修订](verification-v31/revision-editable.png)后可配置成本。
+- DR-992 查看[关联订单](verification-v31/order-pricing.png)，选择单据并切换调价历史。检查 [390px 选单](verification-v31/order-pricing-390.png)和 [320px 逐色预览](verification-v31/order-pricing-preview-320.png)，订单号与复选框分开，主操作可见。
+
+### 本地结果
+
+- 起点 8e904e6b，报价变更 32511bf2。5294554b 仅同步主线 199b7a2333965ce19cd95be8d1e367ffd08efb2e 到报价分支。合并双方决策证据，保留 0078 内估和 0080 开票规则。临时库分别验证两者先行的升级路径。
+- 类型检查、ESLint、服务端构建、本机 Next 和独立 Server 模式前端构建通过。项目测试 1,152 项，报价客户端与汇率单测 142 项，报价/估算/调价/迁移集成 240 项，订单/共享条款/权限集成 81 项。发布基线核对 31 个 UI 文件，基线测试 192 项，与项目测试有重叠。
+- Chrome 本机 Next 8 组通过。未启用价格台账的实例显式返回能力关闭，读取确认状态失败时仍只读。订单成交价的原有 8 项浏览器回归按其 Server 构建与无台账夹具配套运行，另由启用台账的 Next 夹具覆盖报价、调价及关联订单页面。

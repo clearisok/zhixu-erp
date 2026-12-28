@@ -212,6 +212,12 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     for (const width of [390,320]) {
       await resize(width);
       await fits(".qo-orders");
+      assert.ok(await evaluate(`(() => {
+        const box = document.querySelector('.qo-orders input[type=checkbox]');
+        const number = document.querySelector('.qo-orders td strong');
+        return box.getBoundingClientRect().right + 4 <= number.getBoundingClientRect().left
+          && parseFloat(getComputedStyle(number).fontSize) >= 14;
+      })()`), "mobile order number is legible and clear of the checkbox");
       if (width === 390) await screen("order-pricing-390");
     }
     await click(".qo-prices footer button", "预览调整");

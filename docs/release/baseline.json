@@ -7472,6 +7472,27 @@
       "sha256": "ce8df00597f6cc74980fb34d337db44d882ee091b98e2cbd6ffaed4602a7f030",
       "supersedes": "next-204-fx-business-rules-20261226",
       "changeReason": "Record per-plan estimates, frozen confirmation costs and single-plan adjustments, keeping D204 order adoption and delivery pricing in place."
+    },
+    {
+      "id": "next-quote-lock-275-v31",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5294554b388cbb2843a9a4a2977f320b29545231",
+      "sha256": "9d4fb971a742f1cf8a718f1f7edb6bcbcb25f894c705e724124843dbbb18c00d",
+      "mergeOf": [
+        "next-quote-plan-estimates-275-v3",
+        "next-edge-and-invoice-plan-287-20261228"
+      ],
+      "changeReason": "Keep the intranet and supplier invoice decisions alongside D275-V3.1. Lock the confirmed quote revision and retain separate pricing events."
+    },
+    {
+      "id": "next-quote-rules-275-v31",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "5294554b388cbb2843a9a4a2977f320b29545231",
+      "sha256": "b8cd9527369e29594457353a2ad902826af5c7a1db76e86aa87cf5fd0d4a3f6e",
+      "supersedes": "next-quote-plan-rules-275-v3",
+      "changeReason": "Clarify the shared confirmation lock, separate estimate configuration and read-only Excel export for the selected plan."
     }
   ],
   "pages": [

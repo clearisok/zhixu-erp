@@ -233,6 +233,9 @@
     border-bottom: 1px solid var(--line);
   }
   .pe-view .pe-lines tr :is(th, td) {
+    height: auto;
+    min-height: 0;
+    background: transparent;
     border: none;
     padding: 0;
   }
