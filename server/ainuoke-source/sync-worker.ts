@@ -9,7 +9,7 @@ import type { Pool } from 'pg';
 import type { TrustedIdentity } from '../auth/session.js';
 import { appendOperationLog } from '../operation-logs/repository.js';
 import { accountFingerprint, parseCollectorConfig, type CollectorConfig } from './collector.js';
-import { hash, SourceError, validateBundle,sourceIdText } from './contract.js';
+import { hash, SourceError, validateBundle,sourceIdText,sourceUuidValid } from './contract.js';
 import {locateSyncTarget, syncOrder} from './sync-target.js';
 import { boundOrders, sourceActor, publishMaterialSnapshotsInTransaction } from './service.js';
 import { requireAdditionProfile } from './additions.js';
@@ -141,6 +141,7 @@ async function publishContract(pool:Pool,identity:Identity,config:CollectorConfi
   }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
 }
 async function failJob(pool:Pool,fingerprint:string,job:SyncJob,code:string,unknown=false,options:{diagnostics?:RequestDiagnostic[]|null;catalogChange?:CatalogChangeDiagnostic;recapturePages?:number[];diagnosticsPersisted?:boolean;retry?:boolean;pauseCapture?:boolean;fault?:CaptureFailure;now?:number}={}) {
+  const fault=options.fault??captureFailure(new SourceError(code),{scope:unknown?'SOURCE':'CONTRACT',ruleId:unknown?'PUBLICATION.COMMIT_UNKNOWN':'CONTRACT.FAILURE',contract:job.sales_contract_no});
   const c=await pool.connect();try {
     await c.query('BEGIN');
     await c.query("SET LOCAL lock_timeout='5s'");
@@ -153,11 +154,30 @@ async function failJob(pool:Pool,fingerprint:string,job:SyncJob,code:string,unkn
       WHERE id=$1 AND source_key=$2 AND source_id=$3 AND sales_contract_no=$4 FOR UPDATE`,
       [job.id,job.source_key,job.source_id,job.sales_contract_no])).rows[0];
     if(!state||state.status==='queued')throw new SourceError('sync_job_changed');
+    if(state.status==='complete'){
+      // Acknowledgement loss is rare. Check the original immutable records,
+      // never a head that a later refresh may already have advanced.
+      const receipt=state.result;
+      const published=receipt?.publicationStatus==='published'
+        &&sourceUuidValid(receipt.orderId)&&sourceUuidValid(receipt.publicationRunId);
+      const observedOnly=receipt?.publicationStatus==='catalog_only'
+        &&receipt.orderId===null&&receipt.publicationRunId===null;
+      if(receipt?.contract!==job.sales_contract_no||(!published&&!observedOnly))
+        throw new SourceError('sync_result_unknown');
+      const observed=await c.query(`SELECT 1 FROM ainuoke_contract_observations
+        WHERE job_id=$1 AND source_key=$2 AND source_id=$3`,[job.id,job.source_key,job.source_id]);
+      if(observed.rowCount!==1)throw new SourceError('sync_result_unknown');
+      if(published){
+        const snapshot=await c.query(`SELECT 1 FROM ainuoke_material_source_snapshots
+          WHERE run_id=$1 AND sales_order_id=$2 AND sales_contract_no=$3`,
+          [receipt.publicationRunId,receipt.orderId,job.sales_contract_no]);
+        if(snapshot.rowCount!==1)throw new SourceError('sync_result_unknown');
+      }
+    }
     if(state.status!=='running'){await c.query('COMMIT');return state;}
     const target=await locateSyncTarget(c,job,fingerprint);
     const targetConflict=target.kind==='conflict'?target.code:null;
     const pause=unknown||!!options.pauseCapture||sourceWideFailure(code)||!!(targetConflict&&sourceWideFailure(targetConflict));
-    const fault=options.fault??captureFailure(new SourceError(code),{scope:unknown?'SOURCE':'CONTRACT',ruleId:unknown?'PUBLICATION.COMMIT_UNKNOWN':'CONTRACT.FAILURE',contract:job.sales_contract_no});
     const failure={code,failure:fault,...(targetConflict?{targetConflict}:{}),...(options.catalogChange?{catalogChange:options.catalogChange}:{}),
      ...(options.recapturePages?.length?{recapturePages:options.recapturePages,diagnosticPageSize:fault.ruleId==='DIRECTORY.CONCURRENT_BUSINESS_CHANGE'?AINUOKE_PAGE_SIZE:undefined}:{}),
      ...(options.diagnosticsPersisted!==undefined?{diagnosticsPersisted:options.diagnosticsPersisted}:{})};
@@ -183,7 +203,12 @@ async function failJob(pool:Pool,fingerprint:string,job:SyncJob,code:string,unkn
     }
     if(!retry&&!unknown&&fault.scope!=='SOURCE')await c.query('UPDATE ainuoke_contract_sync_state SET quarantined_job_id=$3 WHERE source_key=$1 AND source_id=$2',[job.source_key,job.source_id,job.id]);
     await c.query('COMMIT');return {status:unknown?'unknown':'failed',result:failure,retry};
-  }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
+  }catch(cause){
+    await c.query('ROLLBACK').catch(()=>undefined);
+    // The original incident and the error writing its receipt are distinct.
+    // Never announce an unverified failure as a persisted result.
+    throw new SourceError('sync_result_unknown',fault,{cause});
+  }finally{c.release();}
 }
 /** One wake handles a bounded group. Caller decides when to wake, backs up or
  * stops. No implicit activation, retries, credential changes or infinite loops. */
@@ -201,8 +226,14 @@ export async function runSyncTick(pool:Pool,identity:Identity,raw:CollectorConfi
     // A previous worker died while an upstream call was in flight. Never repeat
     // that call automatically or pretend no response means no side effect.
     const orphaned=(await pool.query("SELECT * FROM ainuoke_sync_jobs WHERE source_key=$1 AND status='running'",[config.sourceKey])).rows as SyncJob[];
-    for(const job of orphaned)await failJob(pool,accountFingerprint(config),job,'sync_result_unknown',true);
-    if(orphaned.length)return {status:'paused' as const,jobs:orphaned.map(j=>({id:j.id,status:'unknown'}))};
+    if(orphaned.length){
+      const resolved=[];
+      for(const job of orphaned){
+        const outcome=await failJob(pool,accountFingerprint(config),job,'sync_result_unknown',true);
+        resolved.push({id:job.id,status:outcome.status});
+      }
+      return {status:resolved.some(r=>r.status==='unknown')?'paused' as const:'processed' as const,jobs:resolved};
+    }
     await pool.query('UPDATE ainuoke_sync_controls SET heartbeat_at=$2 WHERE source_key=$1',[config.sourceKey,new Date(now())]);
     const currentControl=(await pool.query('SELECT enabled,paused_reason,catalog_retry_at FROM ainuoke_sync_controls WHERE source_key=$1',[config.sourceKey])).rows[0];
     if(currentControl&&(!currentControl.enabled||currentControl.paused_reason))return {status:'paused' as const,jobs:[]};

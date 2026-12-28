@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import type {Pool} from 'pg';
 import {finishInitialBatch, startCatalogFixture} from './ainuoke-catalog-fixture.js';
+import {locateSyncTarget} from '../ainuoke-source/sync-target.js';
+import {accountFingerprint} from '../ainuoke-source/collector.js';
+import {SourceError} from '../ainuoke-source/contract.js';
+import {writeAttributionHeadInTransaction} from '../sales-orders/effective-attribution.js';
+import {createSalesOrder} from '../sales-orders/repository.js';
 import {boundOrders} from '../ainuoke-source/service.js';
 import {runSyncTick} from '../ainuoke-source/sync-worker.js';
 import {reliableWorkerFixture,selectedConfig} from './selected-source-fixture.js';
@@ -119,7 +124,7 @@ test('lost acknowledgement rechecks the committed receipt; a real evidence failu
     const sourceId=(await pool.query('SELECT source_id FROM ainuoke_sales_order_contract_mirrors LIMIT 1')).rows[0].source_id;
     const request=()=>requestContractSync(pool,actor,{sourceKey,sourceId,requestId:randomUUID()});
     const {jobId}=await request();
-    let lost=false;
+    let lost=false, omitReceipt=false, checked=0;
     const uncertain=new Proxy(pool,{get(db,key){
       if(key!=='connect'){
         const prop=Reflect.get(db,key);
@@ -135,6 +140,10 @@ test('lost acknowledgement rechecks the committed receipt; a real evidence failu
           }
           return async(sql:string,params?:unknown[])=>{
             const result=await client.query(sql,params);
+            if(lost&&sql.includes('SELECT 1 FROM ainuoke_material_source_snapshots')){
+              checked++;
+              if(omitReceipt)return {...result,rows:[],rowCount:0};
+            }
             if(sql.includes("UPDATE ainuoke_sync_jobs SET status='complete'"))published=true;
             if(sql==='COMMIT'&&published&&!lost){lost=true;throw Error('synthetic lost response');}
             return result;
@@ -142,20 +151,34 @@ test('lost acknowledgement rechecks the committed receipt; a real evidence failu
         }});
       };
     }});
-    const result=await runSyncTick(uncertain,actor,selectedConfig,{automatic:false,collect:async(_config,r)=>{
+    const exercise=()=>runSyncTick(uncertain,actor,selectedConfig,{automatic:false,collect:async(_config,r)=>{
       assert.equal(r.mode,'catalog-contracts');
       return reliableWorkerFixture('catalog-contracts','',r.contracts);
     }});
+    const result=await exercise();
     assert.equal(lost,true);
+    assert.equal(checked,1);
     assert.equal(result.jobs[0].status,'complete');
     assert.equal((await pool.query('SELECT 1 FROM ainuoke_contract_observations WHERE job_id=$1',[jobId])).rowCount,1);
     assert.equal((await pool.query('SELECT 1 FROM ainuoke_sync_failure_evidence WHERE job_id=$1',[jobId])).rowCount,0);
     assert.equal((await pool.query('SELECT 1 FROM ainuoke_sync_jobs WHERE retry_of=$1',[jobId])).rowCount,0);
 
+    // A completed status without a verifiable snapshot cannot be presented as success.
+    lost=false;omitReceipt=true;
+    const missing=await request();
+    await assert.rejects(exercise(),/sync_result_unknown/);
+    assert.equal(checked,2);
+    assert.equal((await pool.query('SELECT status FROM ainuoke_sync_jobs WHERE id=$1',[missing.jobId])).rows[0].status,'complete');
+    assert.equal((await pool.query('SELECT 1 FROM ainuoke_sync_jobs WHERE retry_of=$1',[missing.jobId])).rowCount,0);
+
     const next=await request();
     await pool.query('ALTER TABLE ainuoke_sync_failure_evidence ADD CONSTRAINT synthetic_fault CHECK(false) NOT VALID');
     f.failNextCapture();
-    await assert.rejects(f.tick(),/synthetic_fault/);
+    await assert.rejects(f.tick(),e=>{
+      assert(e instanceof SourceError&&e.code==='sync_result_unknown'&&e.failure);
+      assert.match(String(e.cause),/synthetic_fault/);
+      return true;
+    });
     assert.equal((await pool.query('SELECT status FROM ainuoke_sync_jobs WHERE id=$1',[next.jobId])).rows[0].status,'running');
     await pool.query('ALTER TABLE ainuoke_sync_failure_evidence DROP CONSTRAINT synthetic_fault');
     assert.equal((await f.tick()).status,'paused');
@@ -224,6 +247,10 @@ test('joint A01/A02a: directory and accumulated bindings vary independently, inc
         assert.equal((await refresh(f,'3',1001,'',true)).result.orderId,adopted.result.orderId);
       }
     }
+    const invalid=await refresh(f,'2',999,
+      "if report == 6087105: mutate_rows(payload, lambda rows: rows[0].update(CnColor=''))");
+    assert.equal(invalid.status,'failed');
+    assert.equal(invalid.result.code,'source_color_incomplete');
     const before=await head(),bad=await refresh(f,'1',1401);
     assert.equal(bad.status,'failed');
     assert.equal(bad.result.code,'selected_source_row_limit');
@@ -277,4 +304,83 @@ test('joint A01/A02a: catalogue intake crosses 1000 once and 1400 mixed group re
     assert.equal((await refresh(f,'2',1400)).status,'complete');
     assert.equal(await bindingCount(pool),1400);
   } finally {await f.close();}
+});
+
+for(const duplicate of [false,true]){
+  test('effective target rechecks '+(duplicate?'both original bindings before the deferred database check':'the current physical owner and snapshot'),{timeout:120000},async()=>{
+    const f=await startCatalogFixture();
+    try {
+      await finishInitialBatch(f);
+      const {pool,actor}=f;
+      const orders=await boundOrders(pool);
+      const first=orders.find(o=>o.salesContractNo==='SYN-SALES-1'),peer=orders.find(o=>o.salesContractNo==='SYN-SALES-2');
+      assert(first&&peer);
+      const primary=duplicate?peer.id:(await createSalesOrder(pool,{creationSource:'manual'})).id;
+      const pair=[first.id,primary].sort();
+      const c=await pool.connect();
+      try{
+        await c.query('BEGIN');
+        await c.query("SELECT pg_advisory_xact_lock(hashtextextended('order-effective-attribution',0))");
+        const caseId=(await c.query(`INSERT INTO sales_order_normalization_cases
+          (first_order_id,second_order_id,created_by,request_id,payload_hash) VALUES($1,$2,$3,$4,$5) RETURNING id`,
+          [...pair,actor.internalUserId,randomUUID(),'a'.repeat(64)])).rows[0].id;
+        await c.query(`INSERT INTO sales_order_normalization_case_events
+          (case_id,version,actor_id,request_id,payload_hash,event_type,reason,evidence) VALUES($1,1,$2,$3,$4,'opened','synthetic','{}')`,
+          [caseId,actor.internalUserId,randomUUID(),'b'.repeat(64)]);
+        const change=(await c.query(`INSERT INTO sales_order_attribution_changes
+          (case_id,case_version,change_type,actor_id,request_id,payload_hash,evidence_hash,evidence_basis,reason)
+          VALUES($1,1,'normalize',$2,$3,$4,$4,'{}','synthetic') RETURNING id`,
+          [caseId,actor.internalUserId,randomUUID(),'c'.repeat(64)])).rows[0].id;
+        for(const id of pair)await c.query(`INSERT INTO sales_order_attribution_members
+          (change_id,sales_order_id,effective_order_id,previous_version) VALUES($1,$2,$3,0)`,[change,id,primary]);
+        for(const id of pair)await writeAttributionHeadInTransaction(c,change,id);
+        if(duplicate){
+          // Inspect the inconsistent mapping in this transaction only. PostgreSQL
+          // independently refuses to persist it at the deferred constraint.
+          await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['ainuoke-source:'+f.sourceKey]);
+          const sourceJob=(await c.query("SELECT * FROM ainuoke_sync_jobs WHERE source_id='1' FOR UPDATE")).rows[0];
+          assert.deepEqual(await locateSyncTarget(c,sourceJob,accountFingerprint(selectedConfig)),
+            {kind:'conflict',code:'source_binding_conflict'});
+          await assert.rejects(c.query('COMMIT'),/distinct trusted contracts cannot share one effective SO/);
+        }else await c.query('COMMIT');
+      }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
+      if(duplicate){
+        assert.equal((await boundOrders(pool)).length,2);
+        return;
+      }
+      const job=await refresh(f,'1',3,'',true);
+      assert.equal(await bindingCount(pool),2);
+      assert.equal(job.status,'complete',JSON.stringify(job.result));
+      assert.equal(job.result.orderId,primary);
+      const snapshot=await pool.query(`SELECT 1 FROM ainuoke_material_source_snapshots
+        WHERE run_id=$1 AND sales_order_id=$2 AND source_link_id=$3 AND attribution_change_id IS NOT NULL`,
+        [job.result.publicationRunId,primary,first.sourceLinkId]);
+      assert.equal(snapshot.rowCount,1);
+    }finally{await f.close();}
+  });
+}
+
+test('competing workers cannot take a live lease and a failed material write rolls back order intake',{timeout:120000},async()=>{
+  const f=await startCatalogFixture();
+  try{
+    await finishInitialBatch(f);
+    const {pool,actor,sourceKey}=f;
+    const request=()=>requestContractSync(pool,actor,{sourceKey,sourceId:'3',requestId:randomUUID()});
+    const {jobId}=await request();
+    const before=(await pool.query('SELECT id FROM sales_orders ORDER BY id')).rows;
+    await pool.query('ALTER TABLE ainuoke_material_source_snapshots ADD CONSTRAINT simulated_snapshot_failure CHECK(false) NOT VALID');
+    let busy=false;
+    const result=await runSyncTick(pool,actor,selectedConfig,{automatic:false,adoptNewOrders:true,collect:async(_cfg,req)=>{
+      assert.equal(req.mode,'catalog-contracts');
+      busy=(await f.tick()).status==='busy';
+      return reliableWorkerFixture(req.mode,'',req.contracts,1001);
+    }});
+    assert.equal(busy,true);
+    assert.equal(result.jobs[0].status,'failed');
+    assert.equal((await pool.query('SELECT result FROM ainuoke_sync_jobs WHERE id=$1',[jobId])).rows[0].result.code,'sync_publish_failed');
+    assert.deepEqual((await pool.query('SELECT id FROM sales_orders ORDER BY id')).rows,before);
+    assert.equal(await bindingCount(pool),2);
+    assert.equal((await pool.query('SELECT 1 FROM ainuoke_contract_observations WHERE job_id=$1',[jobId])).rowCount,0);
+    assert.equal((await pool.query('SELECT 1 FROM ainuoke_sync_failure_evidence WHERE job_id=$1',[jobId])).rowCount,1);
+  }finally{await f.close();}
 });
