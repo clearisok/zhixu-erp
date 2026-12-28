@@ -2,6 +2,12 @@
 
 2026-12-28 · [#286](https://github.com/clearisok/zhixu-erp/issues/286) · [方案 v1](https://github.com/clearisok/zhixu-erp/issues/286#issuecomment-8145615062) · [用户指定的开发范围](https://github.com/clearisok/zhixu-erp/issues/286#issuecomment-8145619296) · [工具箱 v3 发布](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8145837362)
 
+## 合并复核
+
+2026-12-28 用户授权合并 [PR #287](https://github.com/clearisok/zhixu-erp/pull/287)。在原任务树以干净的 `bdea2ec7ca0ffcf95c6446751afc63f7c22dd2b2` 整合 [#288](https://github.com/clearisok/zhixu-erp/pull/288) 后的 main `a2f720e6f11da8bb74132895834deb0e66b1317f`。双亲提交 `41071e01ec68c67298bedab6e8e0dcf7073b6cf0` 保留 D284 和 D286，两条原证据均未改写。内网模式同时传递只读状态和开票规则，沿用远端个人会话的强制只读，开票核算仍由本机处理。验证时在内网模式跑开票试算、确认、打印和权限用例，另测上传和草稿暂停。
+
+合并不包含部署、交接、业务验收或数据库操作。[原配对备份](../../../ops/edge/paired.py)校验交接时的库版本和对象数，应用 0080 后不再符合该旧结构。上线前须另行核实适用版本和恢复证据，不放宽旧校验。
+
 ## v2 供应商版与核对区
 
 [本次范围及原话](https://github.com/clearisok/zhixu-erp/issues/286#issuecomment-8146567066) · [PR #287](https://github.com/clearisok/zhixu-erp/pull/287)。沿用原分支，起点为干净的 v1 提交 `ccf5aff92f7f4d7f0427b282ae51c10dfc7ee62d`。Codex 转录用户决定，2026-12-28 上海时间。
