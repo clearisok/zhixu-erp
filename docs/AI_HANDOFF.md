@@ -1,4 +1,10 @@
-# 织序 Next · C2 出运日历与动态齐套
+# 织序 Next · 报价速览方案评审
+
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275](https://github.com/clearisok/zhixu-erp/issues/275) · [设计和验收 v1](tasks/active/issue275/README.md)
+
+从干净主线建立 `chore/quote-preview-design-275`，仅交付设计 PR。[交互稿](tasks/active/issue275/preview.html) 可离线打开。D218 仍有效。后续先核对用户对速览取值、分档成本和交互的决定，获批前不实施。未授权合并或部署。
+
+## 独立任务 · C2 出运日历与动态齐套
 
 2026-12-27 · main **1eb0870f98e155ef7dcf3185442591c6dcc3a49d** · [#269](https://github.com/clearisok/zhixu-erp/issues/269) · [合并及部署授权](https://github.com/clearisok/zhixu-erp/issues/269#issuecomment-8121683891) · [范围与验证](tasks/active/issue269-transit-calendar.md)
 

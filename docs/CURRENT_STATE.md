@@ -1,4 +1,10 @@
-# 织序 Next · 到厂日历与运输时效
+# 织序 Next · 当前状态
+
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览方案 v1](tasks/active/issue275/README.md) · [需求](https://github.com/clearisok/zhixu-erp/issues/275)
+
+报价速览处于 Design。现行单件成本仍取加成前金额。拟改用已保存的估算总成本，并按报价版本、价格方案和调价档展示成衣报价与含加成方案成本。当前估算可独立调整，不能当作各档历史估算。仅提交合成样例与方案，等待用户决定，应用、数据及部署未变。
+
+## 到厂日历与运输时效 · 已纳入本次主线的 #272
 
 2026-12-27 · main **1eb0870f98e155ef7dcf3185442591c6dcc3a49d** · [#269](https://github.com/clearisok/zhixu-erp/issues/269) · [合并及部署授权](https://github.com/clearisok/zhixu-erp/issues/269#issuecomment-8121683891) · [范围与验证](tasks/active/issue269-transit-calendar.md)
 

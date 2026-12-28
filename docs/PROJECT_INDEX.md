@@ -1,3 +1,5 @@
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览与多版本调价对照 v1 · 待评审](tasks/active/issue275/README.md) · [交互稿](tasks/active/issue275/preview.html) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2026-12-27 · main **1eb0870f98e155ef7dcf3185442591c6dcc3a49d** · [#272 出运日历与动态齐套整合](tasks/active/issue269-transit-calendar.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-27 · main **08414bba6c56c48f2cafbea77df0ec7e03bc22fa** · [#269 C2 出运日历与运输时效](tasks/active/issue269-transit-calendar.md) · [Next 页面](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md)
