@@ -1,3 +1,4 @@
+import { ledgerEnabled } from "./fx-ledger/common.js";
 import { HttpError } from "../http/errors.js";
 import { canonicalDecimal, isWritableDefaultRevision, type ServerQuote } from "./model.js";
 import { projectForBrowser } from "../../features/quote-center/model/exact-decimal-view.js";
@@ -7,14 +8,15 @@ import { summarizeRevisionConfirmations, confirmationAggregateStatus } from "../
 import type { QuoteRevision } from "../../features/quote-center/model/quote-view-model.js";
 
 export type QuoteConfirmationCommand = {
-  action: "confirmation.save"; businessDate?:string; proof?:string; expectedVersion: number; revisionId: string; priceVersionId: string;
+  action: "confirmation.save"; businessDate?:string; proof?:string; estimateVersion?:number; confirmationEvidence?:string; expectedVersion: number; revisionId: string; priceVersionId: string;
   confirmedLaborPrice: string; confirmedGarmentPrice: string | null; note: string;
 };
 const invalid = () => new HttpError(400, "invalid_quote_confirmation_command", "Invalid confirmation command");
 export function parseQuoteConfirmationCommand(body: Record<string, unknown>): QuoteConfirmationCommand {
   const keys = ["action", "expectedVersion", "revisionId", "priceVersionId", "confirmedLaborPrice", "confirmedGarmentPrice", "note"];
   const decimal = (value: unknown) => typeof value === "string" && value.length <= 200 && /^\d+(?:\.\d+)?$/.test(value);
-  if (Object.keys(body).some(key => !keys.includes(key)&&key!=="businessDate"&&key!=="proof") || keys.some(key => !(key in body)) || body.action !== "confirmation.save"
+  const optional = ["businessDate", "proof", ...(ledgerEnabled() ? ["estimateVersion", "confirmationEvidence"] : [])];
+  if (Object.keys(body).some(key => !keys.includes(key) && !optional.includes(key)) || keys.some(key => !(key in body)) || body.action !== "confirmation.save"
     || !Number.isSafeInteger(body.expectedVersion) || Number(body.expectedVersion) < 1
     || [body.revisionId, body.priceVersionId].some(value => typeof value !== "string" || !value || value.length > 200)
     || !decimal(body.confirmedLaborPrice) || (body.confirmedGarmentPrice !== null && !decimal(body.confirmedGarmentPrice))

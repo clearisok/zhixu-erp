@@ -1,3 +1,6 @@
+import {sourceKey} from "../../features/quote-center/model/fx-ledger.js";
+import {canViewPlanEstimate, readPlanEstimates} from "./plan-estimates.js";
+import {estimateRange, planAmountsForSummary} from "./plan-amounts.js";
 import {ledgerEnabled} from "./fx-ledger/common.js";
 import {readEstimates} from "./internal-summary.js";
 import type { Pool } from "pg";
@@ -78,9 +81,12 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
           AND a.mime_type IN ('image/png','image/jpeg','image/webp')) AS style_image,` : ""}
       (SELECT count(*)::int FROM quote_center_price_versions p WHERE p.quote_id=q.id AND p.revision_id=r.id) AS price_versions
       ${from} ${where} ORDER BY q.quote_code DESC,q.id ASC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`, [...params, query.limit, query.offset]);
-    const sources = query.columns ? (await readBusinessSources(client, rows.rows.map(row => ({ id: row.id, quoteCode: row.quote_code, revisionId: row.default_revision_id, version: row.version, status: row.status, revisionLabel: row.revision_label, baseInfo: row.base_info } as Omit<BusinessSource, "versions">)), query.columns)).sources : [];
+    const planMode = ledgerEnabled() && !!actor && !!query.columns && canViewPlanEstimate(actor);
+    // The selected list columns need not include any price fields. Fetch source
+    // costs in the same bounded page read for authorized per-plan estimates.
+    const sources = query.columns ? (await readBusinessSources(client, rows.rows.map(row => ({ id: row.id, quoteCode: row.quote_code, revisionId: row.default_revision_id, version: row.version, status: row.status, revisionLabel: row.revision_label, baseInfo: row.base_info } as Omit<BusinessSource, "versions">)), planMode ? [...query.columns, "fabricCost"] : query.columns)).sources : [];
     const canEstimate=actor?.permissions.includes("estimate.view")&&actor.permissions.includes("quote.cost.view");
-    const estimates=canEstimate&&query.columns?await readEstimates(client,sources.filter(s=>s.baseInfo.quoteType!=="processing"),["estimateTotal","estimateRevision"]):new Map();
+    const estimates=!ledgerEnabled()&&canEstimate&&query.columns?await readEstimates(client,sources.filter(s=>s.baseInfo.quoteType!=="processing"),["estimateTotal","estimateRevision"]):new Map();
     const targets=actor?.permissions.includes("commercial.sale.view")&&query.columns?(await client.query(`SELECT DISTINCT ON (t.quote_id,t.price_version_id) t.quote_id,t.price_version_id,t.target::text
       FROM quote_price_records t JOIN quote_center_quotes q ON q.id=t.quote_id AND q.default_revision_id=t.revision_id
       WHERE t.kind='target' AND t.quote_id=ANY($1::text[]) ORDER BY t.quote_id,t.price_version_id,t.id DESC`,[sources.map(s=>s.id)])).rows:null;
@@ -92,6 +98,34 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
         [rows.rows.map(r=>r.id),actor.permissions.includes("quote.revision.view")]);
       for(const r of counts.rows)priceCounts.set(r.quote_id,r.n);
     }
+    const distribution = sources.filter(s => s.baseInfo.quoteType === "distribution");
+    const current = planMode ? await readPlanEstimates(client, actor!, distribution.map(s => s.id)) : new Map();
+    const latest = new Map<string, { rate:string; confirmed:string; quoted:string }>();
+    if (ledgerEnabled() && distribution.length && (planMode || (query.board && actor?.permissions.includes("commercial.sale.view")))) {
+      const prices = await client.query(`SELECT DISTINCT ON (p.quote_id,p.revision_id,p.price_version_id)
+        p.quote_id AS "quoteId",p.revision_id AS "revisionId",p.price_version_id AS "priceVersionId",
+        p.rate::text,p.quoted::text,p.confirmed::text
+        FROM quote_fx_prices p JOIN quote_center_quotes q ON q.id=p.quote_id AND q.default_revision_id=p.revision_id
+        WHERE p.quote_id=ANY($1::text[]) AND p.starts_on IS NOT NULL
+        ORDER BY p.quote_id,p.revision_id,p.price_version_id,p.starts_on DESC,p.seq DESC`, [distribution.map(s => s.id)]);
+      for (const p of prices.rows) latest.set(sourceKey(p), p);
+    }
+    const planTotals = new Map<string, {estimate:number|null; estimateDisplay:string; estimateSource:string}>();
+    for (const s of distribution) {
+      if (planMode) {
+        const amounts = planAmountsForSummary(s, current, latest);
+        const range = estimateRange(amounts.map(x => x.total));
+        planTotals.set(s.id, {estimate: typeof range.value === "number" ? range.value : null,
+          estimateDisplay:range.display, estimateSource:s.revisionLabel+" · 各方案内估"});
+      }
+      if (query.board && actor?.permissions.includes("commercial.sale.view")) {
+        for (const v of s.versions) {
+          const price = latest.get(sourceKey({quoteId:s.id,revisionId:s.revisionId,priceVersionId:v.id}));
+          if (price && v.confirmation?.confirmed && v.confirmation.linkage !== "unknown")
+            v.confirmation.garment = price.confirmed;
+        }
+      }
+    }
     const quotes = rows.rows.map((row) => ({ id: row.id as string, quoteCode: row.quote_code as string, defaultRevisionId: row.default_revision_id as string, version: row.version as number,
       ...(priceCounts.has(row.id)?{fxCount:priceCounts.get(row.id)}:{}),
       ...(personal ? { filingRevision: row.filing_revision as number } : {}),
@@ -100,6 +134,7 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
             unitCosts: unitCosts(sources.find(s => s.id === row.id)!),
             ...boardAmounts(sources.find(s => s.id === row.id)!, query.columns!),
           } : {}),
+      ...planTotals.get(row.id),
       ...(estimates.has(row.id)?{estimate:estimates.get(row.id)?.estimateTotal?.value??null,estimateSource:estimates.get(row.id)?.estimateRevision?.display}:{}),
       ...(targets?{plans:sources.find(s=>s.id===row.id)!.versions.map(p=>({id:p.id,name:p.name,target:targets.find(t=>t.quote_id===row.id&&t.price_version_id===p.id)?.target??null}))}:{}),
       ...(query.columns?.includes("quantity") ? { schemeQuantities: sources.find(s=>s.id===row.id)?.versions.map(p=>p.quantity) } : {}),

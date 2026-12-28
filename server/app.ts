@@ -783,11 +783,11 @@ async function route(
     const terms = request.method === "GET"
       ? await readConfirmedCommercialTermsByQuote(dependencies.pool, provenance)
       : await (async()=>{
-        const {businessDate,proof,...input}=await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES);
+        const {businessDate,proof,estimateVersion,confirmationEvidence,...input}=await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES);
         const values=confirmedCommercialTermsInput(input,true) as UpdateQuoteConfirmedCommercialTermsInput;
         return quoteTransaction(dependencies.pool,false,async client=>{
           const result=await updateQuoteTermsInTransaction(client,identity,provenance,values);
-          await recordConfirmation(client,identity,provenance,{businessDate,proof} as {businessDate?:string;proof?:string});
+          await recordConfirmation(client,identity,provenance,{businessDate,proof,estimateVersion,confirmationEvidence} as {businessDate?:string;proof?:string;estimateVersion?:number;confirmationEvidence?:string});
           return result;
         });
       })();

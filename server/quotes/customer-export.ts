@@ -130,7 +130,7 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
       }
       const template=await templateBytes(pool);
       const result=await buildQuoteExcel({template:Uint8Array.from(template).buffer,quote:{quoteCode:record.quote.quoteCode},revision,priceVersions:revision.priceVersions,styleImage,
-        customerTerms:new Map([...rows].map(([id,{price,period}])=>[id,"成衣交期 "+period+"　汇率 "+price.rate])),
+        customerTerms:new Map([...rows].map(([id,{price,period}])=>[id,"成衣交期 "+period+(price.snapshot.plan.pricingParameters.laborCurrency==="USD"?"　汇率 "+price.rate:"")])),
         mapPriceVersion:(pv,rev)=>{
           const mapped=mapPriceVersionForExport(pv,rev),binding=bindings.get(pv.id);
           const price=rows.get(pv.id)?.price;

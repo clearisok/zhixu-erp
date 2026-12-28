@@ -74,7 +74,9 @@ test('storage v2 retains A-B-A events, shares bodies, confirms unchanged generat
   }finally{await collision.query('ROLLBACK');collision.release();}
   const allTables=(await pool.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n;
   const fx = ["adoptions","batches","brand_rates","decisions","defaults","drafts","observations","prices","receipts"].map(n=>"quote_fx_"+n);
-  assert.equal(allTables,164+fx.length); // Pre-0077 foundation plus only the nine ledger relations.
+  const estimates = ["quote_plan_estimate_confirmations", "quote_plan_estimates"];
+  assert.equal(allTables,164+fx.length+estimates.length); // Pre-0077 foundation, price ledger, and independent estimates.
+  assert.deepEqual((await pool.query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename=ANY($1::text[]) ORDER BY tablename",[estimates])).rows.map(row=>row.tablename), estimates);
   assert.deepEqual((await pool.query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename=ANY($1::text[]) ORDER BY tablename",[fx])).rows.map(row=>row.tablename),fx);
   await configureSync(pool,actor,{sourceKey,enabled:false,expectedVersion:0,policy:{...DEFAULT_SYNC_POLICY}});
   const directory={schemaVersion:'ainuoke-order-addition-discovery.v1' as const,discoveryBefore:selected.bundle.discoveryBefore,discoveryAfter:selected.bundle.discoveryAfter};

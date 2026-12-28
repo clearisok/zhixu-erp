@@ -1,4 +1,4 @@
-import type { FxSource } from "./fx-ledger.ts";
+import type { FxSource, OrderProposal } from "./fx-ledger.ts";
 
 /** Omitted fields are not authorized. A null amount was unavailable, not zero. */
 export type QuotePriceRow = {
@@ -12,6 +12,9 @@ export type QuotePriceRow = {
   currency: "USD" | "CNY";
   rate?: string | null;
   previousRate?: string | null;
+  /** Current internal estimate at this price's exchange rate, and immutable evidence. */
+  estimateTotal?: number | null;
+  frozenEstimate?: number | null;
   cost?: number | null;
   costDelta?: number | null;
   /** Frozen historical cost data missing. Other unavailable costs require verification. */
@@ -30,6 +33,8 @@ export type QuotePriceRow = {
 
 export type QuotePriceGroup = FxSource & {
   current: boolean;
+  estimateVersion?: number;
+  pendingAdjustment?: boolean;
   revision: string;
   /** Empty for old revisions without a short name. */
   revisionShortName: string;
@@ -46,6 +51,7 @@ export type QuotePriceSummary = {
   quoteId: string;
   version: number;
   limited: boolean;
+  orders?: OrderProposal[];
   /** Null means no active estimate. The estimate belongs to the quote, not to a price row. */
   estimate?: { total: number | null; source: string | null } | null;
   groups: QuotePriceGroup[];

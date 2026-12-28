@@ -86,7 +86,8 @@ function ScopedServerList() {
     if (row) setResume(undefined);
   }, []);
   const reloaded = useRef<Pick<QuoteServerListItem, "id" | "version"> | undefined>(undefined);
-  function refreshBoard(position: QuoteBoardPosition, automatic: boolean) {
+  function refreshBoard(position: QuoteBoardPosition, automatic: boolean, notice?: string) {
+    if (notice) setBatchMessage(notice);
     const row = rows.find(item => item.id === position.selectedId);
     if (!row || (automatic && reloaded.current?.id === row.id && reloaded.current.version === row.version)) return;
     reloaded.current = { id: row.id, version: row.version };
@@ -122,14 +123,14 @@ function ScopedServerList() {
       setRetry(r => r + 1);
     }
   }
-  function openQuote(row: QuoteServerListItem, position?: QuoteBoardPosition) {
+  function openQuote(row: QuoteServerListItem, position?: QuoteBoardPosition, sheet = false) {
     const path = "/quote-center/detail?id=" + encodeURIComponent(row.id);
     if (!next) return router.push(path);
     const scope = "view=" + (board ? "board" : "detail") + (archived ? "&filing=archived" : "")
       + (position ? "&back=" + rememberQuoteBoard(session, { query, archived, position }) : "");
     // Both the editor's back link and browser Back return to the transient view, without saving a preference.
     window.history.replaceState(window.history.state, "", "/quote-center?" + scope);
-    const prices = row.summary?.quoteType !== "processing" && (session.hasPermission("commercial.sale.view") || session.hasPermission("quote.cost.view"));
+    const prices = !sheet && row.summary?.quoteType !== "processing" && (session.hasPermission("commercial.sale.view") || session.hasPermission("quote.cost.view"));
     const rowId = position?.price?.rowId;
     const focus = rowId && session.hasPermission("commercial.sale.view") ? "&row=" + encodeURIComponent(rowId) : "";
     router.push(path + "&" + scope + (prices ? "&prices=1" + focus : ""));
@@ -200,7 +201,7 @@ function ScopedServerList() {
     if (batchPending.current) return;
     batchPending.current = true; setBatchBusy(true); setSummaryError("");
     try {
-      const outputs=columns.some(c=>c==="garmentPrice"||c==="confirmedGarment")||estimateColumns.includes("estimateDifference")
+      const outputs=columns.some(c=>c==="garmentPrice"||c==="confirmedGarment")||estimateColumns.includes("estimateDifference")||estimateColumns.includes("estimateTotal")
         ?await pricePicker.choose(outputItems()):new Map();
       if(!outputs)return;
       const file = await internalSummaryExport({ items:outputItems().map(i=>({...i,output:outputs.get(i.quoteId)})), columns, rowMode, estimateColumns });
@@ -224,7 +225,7 @@ function ScopedServerList() {
     return () => { active = false; };
   }, [query, retry, session, columnSignature, next, archived, workbench]);
   const extra:DataColumn<QuoteServerListItem>[]=[];
-  if(session.hasPermission("estimate.view")&&session.hasPermission("quote.cost.view"))extra.push({key:"estimate",header:"估算成本",width:96,align:"right",render:row=><span className="qc-list-estimate" title={row.estimateSource}>{row.estimate==null?"—":"¥"+row.estimate.toFixed(2)}</span>});
+  if(session.hasPermission("estimate.view")&&session.hasPermission("quote.cost.view"))extra.push({key:"estimate",header:"估算成本",width:96,align:"right",render:row=><span className="qc-list-estimate" title={row.estimateSource}>{row.estimateDisplay ?? (row.estimate==null?"—":"¥"+row.estimate.toFixed(2))}</span>});
   if(session.hasPermission("commercial.sale.view"))extra.push({key:"target",header:"目标价",width:126,align:"right",render:row=><Button disabled={!row.plans?.length} variant="text" onClick={()=>setTarget(row)}>{row.plans?.map(p=>p.target==null?"—":"¥"+Number(p.target).toFixed(2)).join(" / ")||"填写"}</Button>});
   const compactExtras = containerWidth > 0 && containerWidth < 1314 && preferences.presentation === "original";
   const fixedWidths={...Object.fromEntries(extra.map(c=>[c.key,compactExtras ? 76 : c.width??100])),...(selectionMode?{select:56}:{}),action:92};

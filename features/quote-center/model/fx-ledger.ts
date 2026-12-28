@@ -101,6 +101,15 @@ export type FxDraft = {
   reason: string;
   lines: FxInput[];
 };
+/** A single plan shares the immutable price ledger, not the brand defaults. */
+export type PlanAdjustmentBasis = {
+  option: PriceOption;
+  currency: "CNY" | "USD";
+  estimateVersion?: number;
+  values?: import("./plan-estimate.ts").PlanEstimateInputs;
+  draft?: FxDraft;
+  readOnly: boolean;
+};
 export type FxChange = FxSource & {
   brand: string;
   style: string;
@@ -206,6 +215,12 @@ export type FxAssignment = {
   cost: string | null;
 };
 export type PriceSummary = FxSource & {
+  revisionShortName?: string;
+  shortName?: string;
+  quantity?: string | null;
+  shortReason?: string | null;
+  estimateTotal?: number | null;
+  frozenEstimate?: number | null;
   revision: string;
   name: string;
   price: CalendarRow;
@@ -223,6 +238,8 @@ export type PriceSummary = FxSource & {
   conflict?: string;
 };
 export type FxOverview = {
+  styleName?: string;
+  styleImage?: { attachmentId: string; mimeType: string; byteSize: number; sha256: string } | null;
   prices: PriceSummary[];
   quoteCode: string;
   version: number;
@@ -230,6 +247,7 @@ export type FxOverview = {
   brand: string;
   canSeeOrders: boolean;
   orders: OrderProposal[];
+  activeOrderIds: string[];
   canAdjust: boolean;
   canEdit: boolean;
   canVerify: boolean;

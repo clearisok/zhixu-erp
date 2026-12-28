@@ -1,5 +1,7 @@
 import type {FxOutputItem} from "../../features/quote-center/model/fx-ledger.js";
 import {parseOutput,resolveOutput,outputBook,applyOutput} from "./fx-ledger/outputs.js";
+import {canViewPlanEstimate, readPlanEstimates} from "./plan-estimates.js";
+import {estimateRange, planAmountsForSummary} from "./plan-amounts.js";
 import {revisionAccess,ledgerEnabled} from "./fx-ledger/common.js";
 import { comparisonMaterials, type Comparison } from "../../features/quote-center/model/quote-comparison.js";
 import { createHash } from "node:crypto";
@@ -90,7 +92,13 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
     const needsDifference = selection.estimateColumns.includes("estimateDifference");
     const needed: BusinessColumn[] = [...selection.columns];
     if (needsDifference && !needed.some(k => calculatedColumns.includes(k))) needed.push("garmentPrice");
-    const priced=ledgerEnabled()&&(needsDifference||needed.some(k=>k==="garmentPrice"||k==="confirmedGarment"));
+    const perPlan = ledgerEnabled() && selection.estimateColumns.length > 0;
+    const planNumbers = perPlan && selection.estimateColumns.some(k => k !== "estimateRevision");
+    if (planNumbers && !canViewPlanEstimate(actor)) throw new HttpError(403, "estimate_restricted", "没有方案估算权限");
+    if (planNumbers && !needed.some(k => calculatedColumns.includes(k))) needed.push("fabricCost");
+    if (perPlan && needsDifference && !needed.includes("confirmedGarment")) needed.push("confirmedGarment");
+    const totals = new Map<string, ReturnType<typeof planAmountsForSummary>>();
+    const priced=ledgerEnabled()&&(planNumbers||needsDifference||needed.some(k=>k==="garmentPrice"||k==="confirmedGarment"));
     if(selection.items.some(i=>i.output))requirePermission(actor.permissions,"commercial.sale.view");
     const defaults=new Map<string,string>();
     const reader = await pool.connect();
@@ -109,7 +117,12 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
       if ([...loaded.bindings.values()].some(b => b.partial)) throw new HttpError(409, "incomplete_quote_provenance", "Selected current source cannot be resolved exactly");
       const count = selection.rowMode === "quote" ? loaded.sources.length : loaded.sources.reduce((n, s) => n + s.versions.length, 0);
       if (count > SUMMARY_MAX_ROWS) throw new HttpError(413, "internal_summary_row_limit", "Summary exceeds 500 rows; selection was not truncated");
-      estimates = await readEstimates(reader, loaded.sources.filter(s=>s.baseInfo.quoteType!=='processing'), selection.estimateColumns);
+      const distribution = loaded.sources.filter(s=>s.baseInfo.quoteType!=='processing');
+      estimates = perPlan ? new Map() : await readEstimates(reader, distribution, selection.estimateColumns);
+      if (planNumbers) {
+        const saved = await readPlanEstimates(reader, actor, distribution.map(s => s.id));
+        for (const source of distribution) totals.set(source.id, planAmountsForSummary(source, saved, undefined, needsDifference));
+      }
       await reader.query("COMMIT");
     } catch (error) {
       await reader.query("ROLLBACK");
@@ -132,6 +145,14 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
         if (selection.rowMode === "price-version") row.splice(1, 0, { value: pv!.name, display: pv!.name });
         for (const key of selectedEstimates) {
           if(source.baseInfo.quoteType==='processing'){row.push({value:null,display:'—'});continue;}
+          if (perPlan) {
+            const amounts = (totals.get(source.id) ?? []).filter(x => !pv || x.id === pv.id);
+            if (key === "estimateRevision") {
+              const label = [source.revisionLabel, pv?.name].filter(Boolean).join(" · ");
+              row.push({ value:label, display:label });
+            } else row.push(estimateRange(amounts.map(x => key === "estimateTotal" ? x.total : x.gap)));
+            continue;
+          }
           const estimate = estimates.get(source.id)!;
           if (key !== "estimateDifference") { row.push(estimate[key]!); continue; }
           // When only difference was requested, readEstimates still calculates active total without exposing another column.
@@ -163,6 +184,14 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
         if (locked.rows[0]?.version !== source.version) throw new HttpError(409, "quote_version_conflict", `Source changed while generating: ${source.id}`);
       }
       if(priced||selection.items.some(i=>i.output))await projectOutputs(writer,actor,selection.items,loaded.sources,defaults,true);
+      if (planNumbers) {
+        const current = await readPlanEstimates(writer, actor, [...totals.keys()]);
+        for (const source of loaded.sources) {
+          const previous = totals.get(source.id);
+          if (previous && !isDeepStrictEqual(previous, planAmountsForSummary(source, current, undefined, needsDifference)))
+            throw new HttpError(409, "estimate_changed", "导出期间方案成本发生变化，请重新核对");
+        }
+      }
       if (loaded.bindings.size) {
         const current = await readCurrentBindings(writer, loaded.sources, contexts.map(c => ({ quote_id: c.quoteId, revision_id: c.revisionId, id: c.priceVersionId })));
         if (!isDeepStrictEqual(current, loaded.bindings)) throw new HttpError(409, "commercial_terms_version_conflict", "Current confirmation changed during generation");
@@ -192,18 +221,21 @@ export async function compareQuotes(pool:Pool,actor:TrustedIdentity,body:Record<
     for(const root of roots)revisionAccess(actor,root.revisionId!==root.defaultId);
     const {sources}=await readBusinessSources(c,roots,columns,roots.some(r=>r.defaultId!==r.revisionId));
     if(ledgerEnabled())await projectOutputs(c,actor,picks,sources,new Map(roots.map(r=>[r.id,r.defaultId])));
-    const estimates=await readEstimates(c,sources.filter(s=>s.baseInfo.quoteType!=="processing"),["estimateTotal","estimateRevision"]);
+    const distribution=sources.filter(s=>s.baseInfo.quoteType!=="processing");
+    const saved=ledgerEnabled()?await readPlanEstimates(c,actor,distribution.map(s=>s.id)):undefined;
+    const estimates=saved?null:await readEstimates(c,distribution,["estimateTotal","estimateRevision"]);
     const result=items.flatMap(item=>{
       const s=sources.find(r=>r.id===item.id&&r.version===item.version);
       if(!s)throw new HttpError(409,"quote_changed","报价已变更，请刷新后重选");
-      return s.versions.map((v):Comparison=>{
+      const current=saved&&s.baseInfo.quoteType!=="processing"?planAmountsForSummary(s,saved):undefined;
+      return s.versions.map((v,i):Comparison=>{
         const facts=businessValues(s,s.baseInfo.quoteType==="processing"?["labor","confirmedLabor"]:columns,v);
-        const estimate=estimates.get(s.id);
-        const total=estimate?.estimateTotal?.value;
+        const estimate=estimates?.get(s.id);
+        const total=current?current[i].total:estimate?.estimateTotal?.value;
         return {title:s.baseInfo.quoteStyleNo||s.quoteCode,subtitle:s.revisionLabel+" · "+v.name,
           styleName:s.baseInfo.styleName,brand:s.baseInfo.brandName,quantity:v.quantity,
           ...comparisonMaterials(s.baseInfo.quoteType==="processing"?null:projectForBrowser(v.cost) as CostSlice),
-          cells:[facts.fabricCost?.display,facts.trimCost?.display,facts.labor?.display,typeof total==="number"?"¥"+total.toFixed(2)+" · "+estimate?.estimateRevision?.display:null,
+          cells:[facts.fabricCost?.display,facts.trimCost?.display,facts.labor?.display,typeof total==="number"?"¥"+total.toFixed(2)+" · "+(current?s.revisionLabel:estimate?.estimateRevision?.display):null,
             facts.garmentPrice?.display??facts.labor?.display,facts.confirmedGarment?.display??facts.confirmedLabor?.display]};
       });
     });

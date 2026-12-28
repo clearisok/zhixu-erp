@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { priceLabel, priceSelection, toggleHistory } from "../features/next-desk/board/price-selection.ts";
+import { boardRange, planState, priceLabel, priceSelection, toggleHistory, unitGap } from "../features/next-desk/board/price-selection.ts";
 import { sourceKey } from "../features/quote-center/model/fx-ledger.ts";
 
 function group(revisionId, priceVersionId, count) {
@@ -69,4 +69,33 @@ test("a new fourth adjustment while away does not hide the selection on return",
   assert.equal(updated.row.id, "now/a/1");
   assert.equal(updated.selected.expanded, true);
   assert.equal(updated.selected.rows.length, 5);
+});
+
+test("board range prioritizes the current confirmed plans without mixing proposals, missing or unverifiable amounts", () => {
+  assert.equal(boardRange([{price:"¥31.2",confirmed:"—"},{price:"¥32.0"}]), "¥31.20–¥32.00");
+  assert.equal(boardRange([{confirmed:"¥0.00"},{price:"¥80.30"}]), "¥0.00");
+  assert.equal(boardRange([{confirmed:"¥33.2"},{confirmed:"¥28.34"},{confirmed:"—"}]), "¥28.34–¥33.20");
+  assert.equal(boardRange([{confirmed:"关联未核实"},{confirmed:"¥1.00"}]), "关联未核实");
+  assert.equal(boardRange([{price:"—"}]), "—");
+  assert.equal(boardRange(), "—");
+});
+
+test("plan state follows the latest confirmation and protects hidden values", () => {
+  const g = group("now", "a", 0);
+  assert.equal(planState(g), "confirmed");
+  assert.equal(planState(g,true), "check");
+  assert.equal(planState({...g, conflict:true}), "check");
+  g.rows[0].confirmed = null;
+  assert.equal(planState(g), "pending");
+  delete g.rows[0].confirmed;
+  assert.equal(planState(g), "hidden");
+});
+
+test("the gap is per piece, signed and never inferred from an incomplete cost", () => {
+  assert.equal(unitGap("82.50",82.58), -0.08);
+  assert.equal(unitGap("83.20",82.58), 0.62);
+  assert.equal(unitGap("0",0), 0);
+  assert.equal(unitGap("76.50",null), null);
+  assert.equal(unitGap("",0), null);
+  assert.equal(unitGap(undefined,0), null);
 });

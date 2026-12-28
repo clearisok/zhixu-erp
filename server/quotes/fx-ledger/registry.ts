@@ -97,25 +97,29 @@ export function parseDraft(raw: unknown, strict: boolean): FxDraft {
   if (strict && !d.lines.some((l) => l.ack)) invalid("请至少确认一个方案");
   return d;
 }
-export async function checkDraft(c: PoolClient, a: TrustedIdentity, d: FxDraft) {
+export async function checkDraft(c: PoolClient, a: TrustedIdentity, d: FxDraft, planOnly = false) {
   const current = (
-    await c.query<{ version: number; shortReason: string | null }>(
-      `SELECT version, body->>'shortReason' AS "shortReason" FROM quote_fx_drafts
-       WHERE id=$1 AND actor_id=$2 ORDER BY version DESC LIMIT 1`,
+    await c.query<{ version: number; shortReason: string | null; scope: string | null; owned: boolean }>(
+      `SELECT version, body->>'shortReason' AS "shortReason", body->>'scope' AS scope, actor_id=$2 AS owned
+       FROM quote_fx_drafts WHERE id=$1 ORDER BY owned,version DESC LIMIT 1`,
       [d.id, a.internalUserId],
     )
   ).rows[0];
+  // Published batch ids are global. Never consume a different user's draft,
+  // even when reusing an id through a different command.
+  if (current && !current.owned) conflict("草稿已变化，请重新打开");
+  if (current && (current.scope === "plan") !== planOnly) conflict("调价草稿范围不符");
   if ((current?.version ?? 0) !== d.version) conflict("草稿已变化，请重新打开");
   const rows = (
     await c.query(
-      "SELECT id::text,event_id::text,rate::text,starts_on::text FROM quote_fx_batches WHERE id=$1 OR id=$2",
+      "SELECT id::text,event_id::text,rate::text,starts_on::text,result->>'scope' AS scope FROM quote_fx_batches WHERE id=$1 OR id=$2",
       [d.id, d.appendTo ?? null],
     )
   ).rows;
   if (rows.some((x) => x.id === d.id)) conflict("该批次已生效");
   if (d.appendTo) {
     const root = rows.find((x) => x.id === d.appendTo && x.id === x.event_id);
-    if (!root || canonicalDecimal(root.rate) !== d.rate || root.starts_on !== d.startsOn)
+    if (!root || root.scope === "plan" || canonicalDecimal(root.rate) !== d.rate || root.starts_on !== d.startsOn)
       conflict("追加批次须沿用原汇率及起始日");
   }
   return current;
@@ -283,7 +287,8 @@ export async function desk(c: PoolClient, a: TrustedIdentity): Promise<FxDesk> {
   const drafts = (
     await c.query<{ body: FxDraft }>(
       `SELECT DISTINCT ON(d.id) d.body FROM quote_fx_drafts d
-  WHERE d.actor_id=$1 AND NOT EXISTS(SELECT 1 FROM quote_fx_batches b WHERE b.id=d.id) ORDER BY d.id,d.version DESC`,
+  WHERE d.actor_id=$1 AND d.body->>'scope' IS DISTINCT FROM 'plan'
+    AND NOT EXISTS(SELECT 1 FROM quote_fx_batches b WHERE b.id=d.id) ORDER BY d.id,d.version DESC`,
       [a.internalUserId],
     )
   ).rows.map((x) => x.body);
@@ -294,14 +299,15 @@ export async function desk(c: PoolClient, a: TrustedIdentity): Promise<FxDesk> {
  array_agg(DISTINCT ch->>'style') AS styles,array_agg(DISTINCT ch->>'brand') AS brands
  FROM quote_fx_batches b JOIN app_users u ON u.id=b.actor_id JOIN quote_fx_batches l ON l.event_id=b.id
  CROSS JOIN LATERAL jsonb_array_elements(l.result->'changes') ch
- WHERE b.id=b.event_id GROUP BY b.id,u.display_name ORDER BY b.seq DESC`)
+ WHERE b.id=b.event_id AND b.result->>'scope' IS DISTINCT FROM 'plan' GROUP BY b.id,u.display_name ORDER BY b.seq DESC`)
   ).rows;
   return { events: rows, brands, drafts, readOnly: ledgerReadOnly() };
 }
 export async function batches(c: PoolClient, a: TrustedIdentity, id: string) {
   const data = (
     await c.query(
-      `SELECT b.id::text,b.event_id::text AS "eventId",b.seq::float8,b.rate::text,b.starts_on::text AS "startsOn",
+      `SELECT b.id::text,b.event_id::text AS "eventId",b.seq::float8,
+   CASE WHEN b.result#>>'{changes,0,after,rate}'='' THEN '' ELSE b.rate::text END AS rate,b.starts_on::text AS "startsOn",
    b.reason,b.created_at AS at,u.display_name AS actor,b.result FROM quote_fx_batches b JOIN app_users u ON u.id=b.actor_id
    WHERE b.event_id=$1 ORDER BY b.seq`,
       [id],

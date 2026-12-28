@@ -1,5 +1,13 @@
 # Next · 多次汇率调价与整单计价交期
 
+## 2026-12-28 · D275-V3 单方案确认与调价
+
+[范围与验收](../tasks/active/issue275/implementation-v3.md)。工作台按最新档展示，订单仍按真实计价交期适用既有日历。仅已采用、仍有当前采用记录且未完成、未取消的订单计入在用。版本页保留已完成和已取消的关联历史。
+
+同一 fx-event 服务的 v5.planAdjustment、v5.planAdjustmentPreview、v5.planAdjustmentSave、v5.planAdjustmentDiscard 和 v5.planAdjustmentPublish 分别读取、试算、暂存、撤销和发布单方案调价。沿用发布权限。客户议价可保持汇率和报出价不变，汇率变化可同时改确认价。人民币工价仅议价。按本人隔离草稿，暂存不产生正式价格，发布校验凭据、成本版本、来源和预览指纹。沿用不可变价格、同日起始替代与订单采用校验。此入口不调整品牌汇率或订单。原批量调价入口保留。
+
+下文工作台表格取值为 v2 历史。
+
 2026-12-26 · [#204 技术方案 v1.0](https://github.com/clearisok/zhixu-erp/issues/204#issuecomment-8088558734) · [授权与工程验收](../tasks/active/issue204-fx-ledger.md) · [D204-V5](../DECISION_LOG.md#d204-v5--同一报价修订保留独立价格)
 
 ## 2026-12-28 · 工作台速览与分批原因

@@ -1,3 +1,5 @@
+2026-12-28 · [#275 本机 Next v3 开发与验证](tasks/active/issue275/implementation-v3.md) · [报价中心](features/QUOTE_CENTER.md) · [方案估算](features/ESTIMATE_COST.md) · [报价与调价](features/QUOTE_FX_LEDGER.md)
+
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览 v2 实施与验收](tasks/active/issue275/implementation.md) · [报价中心](features/QUOTE_CENTER.md) · [调价台账](features/QUOTE_FX_LEDGER.md) · [PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 五字简称与调价原因 v2 · 已批准设计](tasks/active/issue275/README.md) · [交互稿](tasks/active/issue275/preview.html) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)

@@ -1,6 +1,14 @@
 # 决策日志
 
+### D275-V3 · Next 经销报价按方案独立估算与确认留档
+
+2026-12-28 · Active · [用户批准本机 Next v3](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8143778389) · [开发与核验](tasks/active/issue275/implementation-v3.md)。限启用价格台账的 Next 经销报价。D-018 整单内估、D275 速览与 D204-V5 仅按汇率变化调价的对应部分由本决定替代。其他渠道、加工报价、订单采用、品牌政策及客户文件隔离保留。
+
+[方案内估](../server/quotes/plan-estimates.ts)按报价、修订、方案追加版本，[确认留档](../database/migrations/0078_quote_plan_estimates.sql)与人工复核独立。[工作台](../features/next-desk/board/quote-price-inspector.tsx)突出默认修订、最新确认价、当前含加成估算和同方案差额。订单沿用实际采用和计价交期。[单方案调价](../server/quotes/fx-ledger/plan-adjustments.ts)支持同汇率议价与汇率变更。复核不改历史，议价不影响成本，美元工价随适用档重算。
+
 ### D275 · Next 经销报价速览与业务简称
+
+2026-12-28 · Partially Superseded · Next 经销报价的方案内估、工作台和单方案议价以 D275-V3 为准。
 
 2026-12-28 · Active · [用户批准 v2 开发](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8137713814) · [范围和工程检查](tasks/active/issue275/implementation.md)。仅替代 D218 的经销速览首格，个人归档、左侧列表、加工报价及明细试算沿用原规则。
 
@@ -87,6 +95,8 @@
 [按开工与反查](../server/cargo/start-page.ts) 以有权合同和核实的出运分配标识关联 V5 需求，整票登记仍独立执行。[只读详情](../features/next-desk/start-links.tsx) 验证版本及正式排单段，不使用存档或试排。原采购责任判断、团队备注和权限不变。
 
 ### D204-V5 · 同一报价修订保留独立价格
+
+2026-12-28 · Partially Superseded · Next 经销报价的方案内估、工作台和单方案议价以 D275-V3 为准。
 
 2026-12-26 · Active · [用户授权及方案](tasks/active/issue204-fx-ledger.md)。仅限 Next。[价格日历](../server/quotes/fx-ledger/calendar.ts)替代旧汇率事件每次新建默认修订的方式，保留 D206 同源隔离和 D-145 正式来源权限。一个产品修订下的同一价格方案可有多条已确认价格，适用档以已核实整单成衣交期和生效序号确定。客户确认、逐色实际成交、财务月份采用分别留据。品牌政策只作用于随后显式取值的报价。历史不能证明时不得推价。
 
@@ -1684,6 +1694,8 @@
 - 证据：template validation、quote placeholder exporter、模板/估算测试。
 
 ### D-018 EstimateCost 是 Quote 级独立快照
+
+2026-12-28 · Partially Superseded · Next 经销报价的方案内估、工作台和单方案议价以 D275-V3 为准。
 
 - 日期：2026-08-22
 - 决定：Quote 同时最多一个 active EstimateCost，并可保留多个历史；它由用户从指定 QuoteRevision 主动生成，不属于 Revision 或 PriceVersion。重新生成归档，恢复通过 Clone。

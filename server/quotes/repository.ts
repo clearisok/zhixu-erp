@@ -1,3 +1,4 @@
+import { trackPlanEstimates } from "./plan-estimates.js";
 import { ledgerEnabled } from "./fx-ledger/common.js";
 import { protectPublished } from "./fx-ledger/calendar.js";
 import { isDeepStrictEqual } from "node:util";
@@ -177,6 +178,7 @@ async function createInTransaction(client: PoolClient, input: ServerQuote, after
   validateQuote(quote);
   await insert(client, "quote_center_quotes", { id: quote.id, quote_code: quote.quoteCode, default_revision_id: quote.defaultRevisionId, metadata: omit(quote, ["id", "quoteCode", "defaultRevisionId", "revisions", "activeEstimateCost", "estimateCostHistory"]) });
   await writeChildren(client, quote);
+  await trackPlanEstimates(client, quote, 1);
   const result = { quote, version: 1 };
   await afterWrite?.(client, { kind: "create", before: null, after: result });
   return result;
@@ -224,6 +226,7 @@ export async function saveQuoteAggregateInTransaction(client:PoolClient,input:Se
         await writeChildren(client, quote, previous.quote);
         await inheritAttachmentRelations(client, quote, previous.quote);
         await client.query("UPDATE quote_center_quotes SET quote_code=$2,default_revision_id=$3,metadata=$4,version=version+1 WHERE id=$1", [quote.id, quote.quoteCode, quote.defaultRevisionId, omit(quote, ["id", "quoteCode", "defaultRevisionId", "revisions", "activeEstimateCost", "estimateCostHistory"])]);
+        await trackPlanEstimates(client, quote, expectedVersion + 1, previous.quote);
         const result = { quote, version: expectedVersion + 1 };
         await afterWrite?.(client, { kind: "save", before: previous, after: result });
         return result;

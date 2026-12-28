@@ -10,9 +10,28 @@ import type { PriceVersion } from "../../../features/quote-center/model/quote-vi
 import { requirePermission } from "../../auth/permissions.js";
 import type { TrustedIdentity } from "../../auth/session.js";
 import { readEstimates } from "../internal-summary.js";
+import { canViewPlanEstimate, readPlanEstimates } from "../plan-estimates.js";
+import { planEstimateMetrics, planInputs } from "../../../features/quote-center/model/plan-estimate.js";
+import { pendingPlanKeys } from "./plan-adjustments.js";
+import { orderHeads, readCandidates } from "./orders.js";
+import { currentPlan } from "./reviews.js";
 import { loadBooks, type Entry } from "./books.js";
 import { ordinaryPriceId, planQuote, type Price } from "./calendar.js";
 import { canPublish, conflict, has, sourceOf } from "./common.js";
+
+export function planEstimateAmounts(
+  saved: Awaited<ReturnType<typeof readPlanEstimates>>,
+  entry: Entry,
+  priceId: string,
+  rate: string | null,
+) {
+  const current = saved.get(sourceKey(entry));
+  const inputs = current?.values ?? planInputs(entry.plan);
+  return {
+    estimateTotal: planEstimateMetrics(inputs, rate).total,
+    frozenEstimate: current?.frozen.get(priceId) ?? null,
+  };
+}
 
 export const SUMMARY_ROW_LIMIT = 500;
 type Batch = { id: string; shortReason: string | null; seq: number };
@@ -36,7 +55,7 @@ function projectRow(
   access: ReturnType<typeof visibility>, batch?: Batch,
 ): QuotePriceRow {
   const plan = price ? price.snapshot?.plan : entry.plan;
-  const currency = plan?.pricingParameters?.laborCurrency ?? "USD"; // Published FX rows are USD-only.
+  const currency = plan?.pricingParameters?.laborCurrency ?? "USD";
   const startsOn = price?.startsOn ?? null;
   const row: QuotePriceRow = {
     id: price?.id ?? ordinaryPriceId(sourceKey(entry)),
@@ -150,7 +169,7 @@ export function labelPriceGroups(groups: QuotePriceGroup[]) {
 
 /** Run in the ledger's repeatable read-only transaction. Bound the visible result
  * before reading cost lines. An oversized quote is never partially displayed. */
-export async function priceSummary(c: PoolClient, actor: TrustedIdentity, quoteId: string): Promise<QuotePriceSummary> {
+export async function priceSummary(c: PoolClient, actor: TrustedIdentity, quoteId: string, includeOrders = false): Promise<QuotePriceSummary> {
   requirePermission(actor.permissions, "quote.view");
   const access = visibility(actor);
   const root = (await c.query<{ version: number; revisionId: string }>(
@@ -172,7 +191,7 @@ export async function priceSummary(c: PoolClient, actor: TrustedIdentity, quoteI
   result.limited = visible.length > SUMMARY_ROW_LIMIT;
   if (!result.limited) {
     const revisionIds = [...new Set(visible.map(p => p.revision_id))];
-    const { book, entries } = await loadBooks(c, [quoteId], { revisionIds, published: access.sale });
+    const { book, entries } = await loadBooks(c, [quoteId], { revisionIds, published: access.sale, allowDomestic: true, fullSnapshot: includeOrders && access.sale && has(actor, "order.view") });
     if (!entries.size || visible.some(p => !entries.has(sourceKey({ quoteId, revisionId: p.revision_id, priceVersionId: p.id })))) {
       conflict("方案成本资料不完整，请打开报价核对");
     }
@@ -195,8 +214,32 @@ export async function priceSummary(c: PoolClient, actor: TrustedIdentity, quoteI
       )).rows;
       for (const row of rows) batches.set(row.id, row);
     }
+    const estimates = canViewPlanEstimate(actor) ? await readPlanEstimates(c, actor, [quoteId]) : undefined;
+    const rates = new Map<string,string>();
+    if (estimates && !access.sale) {
+      const result = await c.query(`SELECT DISTINCT ON (revision_id,price_version_id)
+        quote_id AS "quoteId", revision_id AS "revisionId", price_version_id AS "priceVersionId", rate::text
+        FROM quote_fx_prices WHERE quote_id=$1 AND revision_id=ANY($2::text[])
+        ORDER BY revision_id,price_version_id,starts_on DESC NULLS LAST,seq DESC`, [quoteId,revisionIds]);
+      for (const r of result.rows) rates.set(sourceKey(r), r.rate);
+    }
+    const pending = includeOrders && canPublish(actor) ? await pendingPlanKeys(c, actor, quoteId) : undefined;
     for (const [key, entry] of entries) {
-      result.groups.push(projectPriceGroup(actor, entry, book.get(key) ?? [], targets, batches));
+      const group = projectPriceGroup(actor, entry, book.get(key) ?? [], targets, batches);
+      if (estimates) {
+        group.estimateVersion = estimates.get(key)?.estimateVersion ?? 0;
+        for (const row of group.rows) {
+          if (row.currency === "USD" && rates.has(key)) row.rate = rates.get(key);
+          Object.assign(row, planEstimateAmounts(estimates, entry, row.id, row.rate ?? null));
+        }
+      }
+      if (group.current && pending?.has(key)) group.pendingAdjustment = true;
+      result.groups.push(group);
+    }
+    if (includeOrders && access.sale && has(actor, "order.view")) {
+      const heads = (await orderHeads(c, { quotes: [quoteId] })).filter(h =>
+        revisionIds.includes(h.revisionId) && h.adoptionId && h.head && h.lifecycle !== "cancelled" && h.lifecycle !== "completed");
+      result.orders = (await readCandidates(c, heads)).map(x => currentPlan(x, { book, entries }).proposal);
     }
     result.groups.sort((a, b) => Number(b.current) - Number(a.current));
   }

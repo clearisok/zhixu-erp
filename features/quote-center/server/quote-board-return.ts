@@ -1,6 +1,7 @@
 import type { ServerSessionState } from "../../server-auth/server-session-model";
 
 export type PricePosition = {
+  tab?: "main" | "all" | "history" | "orders";
   revisionId: string;
   planKey: string;
   selectedKey: string;

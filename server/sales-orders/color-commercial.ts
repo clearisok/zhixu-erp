@@ -28,7 +28,7 @@ export async function readCommercialLines(c:Queryable,orderId:string,versionId:s
 }
 export function projectPricingLines(actor:TrustedIdentity,lines:CommercialLine[]){
  return lines.map(l=>({colorId:l.colorId,colorName:l.colorName,quantity:l.quantity,priceVersionId:l.priceVersionId,priceVersionName:l.priceVersionName,
-  ...(l.source.fx&&actor.permissions.includes('quote.view')&&actor.permissions.includes('commercial.sale.view')?{fx:{priceId:l.source.fx.priceId,confirmed:l.source.fx.confirmed,rate:l.source.fx.rate,deliveryDate:l.source.fx.deliveryDate,
+  ...(l.source.fx&&actor.permissions.includes('quote.view')&&actor.permissions.includes('commercial.sale.view')?{fx:{priceId:l.source.fx.priceId,confirmed:l.source.fx.confirmed,rate:l.source.laborCurrency==='CNY'?'':l.source.fx.rate,deliveryDate:l.source.fx.deliveryDate,
     ...(actor.permissions.includes("quote.cost.view")&&actor.permissions.includes("commercial.labor.view")?{cost:l.source.fx.cost}:{})}}:{}),
   sale:actor.permissions.includes('commercial.sale.view')?{visibility:'allowed' as const,value:{price:l.salePrice,basePrice:l.baseSalePrice,currency:'CNY' as const}}:{visibility:'restricted' as const},
   labor:actor.permissions.includes('commercial.labor.view')?{visibility:'allowed' as const,value:{price:l.laborPrice,currency:l.laborCurrency}}:{visibility:'restricted' as const}}));

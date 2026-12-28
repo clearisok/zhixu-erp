@@ -1,6 +1,7 @@
 "use client";
 import { NextHeader } from "@/components/foundation/app-shell";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { boardRange } from "./board/price-selection";
 import { QuotePriceInspector, QuoteActions } from "./board/quote-price-inspector";
 import type { PricePosition, QuoteBoardPosition } from "@/features/quote-center/server/quote-board-return";
 import {
@@ -103,7 +104,7 @@ function planAmount(row: Quote, field: "price" | "confirmed") {
   return amounts.join(" / ");
 }
 function quoteRowPrice(row: Quote) {
-  if(row.fxCount)return row.fxCount+" 条调价";
+  if (row.summary?.quoteType !== "processing") return boardRange(row.planAmounts);
   return planAmount(row, ["confirmed", "partially_confirmed"].includes(row.summary?.status ?? "")
     ? "confirmed" : "price");
 }
@@ -120,12 +121,12 @@ export function Quotes({
   target,
 }: {
   initialPosition?: QuoteBoardPosition;
-  refresh: (position: QuoteBoardPosition, automatic: boolean) => void;
+  refresh: (position: QuoteBoardPosition, automatic: boolean, notice?: string) => void;
   onCurrent: (row?: Quote) => void;
   onFile: (row: Quote) => void;
   archived: boolean;
   rows: Quote[];
-  open: (q: Quote, position: QuoteBoardPosition) => void;
+  open: (q: Quote, position: QuoteBoardPosition, sheet?: boolean) => void;
   picture: (q: Quote) => ReactNode;
   target?: (q: Quote) => void;
 }) {
@@ -151,20 +152,17 @@ export function Quotes({
     return () => onCurrent(undefined);
   }, [onCurrent, q]);
   const processing = q?.summary?.quoteType === "processing";
-  const actions = { archived, file: () => onFile(q), open: (price?: PricePosition) => openDetails(q, price) };
+  const actions = { archived, file: () => onFile(q), open: (price?: PricePosition, sheet?: boolean) => open(q, position(q, price), sheet) };
   return (
-    <div className="wb-split">
+    <div className="wb-split wp-workspace">
       <section className="wb-pane" ref={pane}>
-        <Filters
-          choices={["本页全部", ...new Set(rows.map(quotePhase))].map((k) => [
-            k,
-            k === "本页全部"
-              ? rows.length
-              : rows.filter((q) => quotePhase(q) === k).length,
-          ])}
-          selected={filter}
-          set={(value) => { setRestored(undefined); choose(value); }}
-        />
+        <div className="wb-row wp-rail-title">
+          <select value={filter} aria-label="本页筛选" onChange={e => { setRestored(undefined); choose(e.target.value); }}>
+            <option value="本页全部">{archived ? "已归档" : "跟进中"}</option>
+            {[...new Set(rows.map(quotePhase))].map(k => <option key={k} value={k}>{k}</option>)}
+          </select>
+          <span>{list.length} 款</span>
+        </div>
         {list.map((r) => (
           <div className="wb-quote-row" key={r.id}>
             <button
@@ -181,24 +179,14 @@ export function Quotes({
                   {r.summary?.brandName || "—"}
                 </small>
               </span>
-              <span>
-                <b>{quoteRowPrice(r)}</b>
-                <small>
-                  {r.summary?.revisionLabel} ·{" "}
-                  {r.summary?.priceVersionCount ?? "—"} 个方案
-                </small>
+              <span className="wp-rail-price">
+                <b title={r.summary?.quoteType === "processing" ? "工价" :
+                   ["已确认","部分确认"].includes(quotePhase(r)) ? "客户确认价" : "拟报价"}>{quoteRowPrice(r)}</b>
+                <Badge tone={quotePhase(r) === "已确认" ? "green" :
+                  ["草稿", "报价中"].includes(quotePhase(r)) ? "yellow" : "indigo"}>
+                  {r.summary?.quoteType !== "processing" && ["草稿", "报价中"].includes(quotePhase(r)) ? "未确认" : quotePhase(r)}
+                </Badge>
               </span>
-              <Badge
-                tone={
-                  quotePhase(r) === "已确认"
-                    ? "green"
-                    : quotePhase(r) === "草稿"
-                      ? "yellow"
-                      : "indigo"
-                }
-              >
-                {quotePhase(r)}
-              </Badge>
             </button>
             <button type="button" className="wb-quote-open" onClick={() => openDetails(r)}
               aria-label={`打开报价 ${r.summary?.quoteStyleNo || r.quoteCode}`} title="打开报价">
@@ -210,23 +198,23 @@ export function Quotes({
       </section>
       {q && (
         <aside className="wb-pane wb-inspector">
-          <div className="wb-row">
-            <b>方案速览</b>
-            <span>{q.quoteCode}</span>
-          </div>
-          <div className="wb-feature">
-            {picture(q)}
-            <div>
-              <h2>{q.summary?.quoteStyleNo || "待填写"}</h2>
-              {q.summary?.styleName}
-              <small>
-                {q.summary?.brandName} · {q.summary?.salespersonName} ·{" "}
-                {q.summary?.quoteDate}
-              </small>
-            </div>
-          </div>
           {processing ? (
             <>
+              <div className="wb-row">
+                <b>方案速览</b>
+                <span>{q.quoteCode}</span>
+              </div>
+              <div className="wb-feature">
+                {picture(q)}
+                <div>
+                  <h2>{q.summary?.quoteStyleNo || "待填写"}</h2>
+                  {q.summary?.styleName}
+                  <small>
+                    {q.summary?.brandName} · {q.summary?.salespersonName} ·{" "}
+                    {q.summary?.quoteDate}
+                  </small>
+                </div>
+              </div>
               <div className="wb-pair wn-unit-prices">
                 <span>
                   报价工价
@@ -268,7 +256,8 @@ export function Quotes({
           ) : (
             <QuotePriceInspector key={JSON.stringify([q.id, q.version])}
               quote={q} initial={restored?.selectedId === q.id ? restored.price : undefined}
-              onStale={(automatic) => refresh(position(q), automatic)}
+              picture={picture(q)}
+              onStale={(automatic, notice, price) => refresh(position(q, price), automatic, notice)}
               target={target && q.plans?.length ? () => target(q) : undefined}
               actions={actions} />
           )}

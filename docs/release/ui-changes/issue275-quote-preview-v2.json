@@ -3,13 +3,17 @@
   "level": "V3",
   "approval": {
     "status": "user-approved",
-    "reference": "docs/tasks/active/issue275/implementation.md"
+    "reference": "docs/tasks/active/issue275/implementation-v3.md"
   },
   "pages": [
     "quote-list",
     "quote-detail"
   ],
   "paths": [
+    "features/next-desk/board/plan-estimate-dialog.css",
+    "features/next-desk/board/plan-estimate-dialog.tsx",
+    "features/next-desk/board/price-actions.css",
+    "features/next-desk/board/price-actions.tsx",
     "features/next-desk/board/price-selection.ts",
     "features/next-desk/board/quote-price-inspector.css",
     "features/next-desk/board/quote-price-inspector.tsx",
@@ -17,19 +21,25 @@
     "features/quote-center/components/fx-ledger/events.tsx",
     "features/quote-center/components/fx-ledger/form.tsx",
     "features/quote-center/components/fx-ledger/ledger.css",
+    "features/quote-center/components/fx-ledger/overview.css",
     "features/quote-center/components/fx-ledger/overview.tsx",
     "features/quote-center/components/production-quote-list-page.tsx",
     "features/quote-center/components/quote-editor.tsx",
     "features/quote-center/components/quote-short-label-input.tsx",
     "features/quote-center/components/revision-manager-modal.tsx",
+    "features/quote-center/components/server-summary-modal.tsx",
     "features/quote-center/model/fx-ledger.ts",
+    "features/quote-center/model/plan-estimate.ts",
     "features/quote-center/model/quote-price-summary.ts",
     "features/quote-center/model/quote-short-label.ts",
     "features/quote-center/model/quote-view-model.ts",
-    "features/quote-center/server/quote-board-return.ts"
+    "features/quote-center/server/__tests__/quote-short-label.test.ts",
+    "features/quote-center/server/quote-board-return.ts",
+    "features/quote-center/server/quote-server-client.ts"
   ],
-  "visibleDifference": "经销速览展示已保存估算和按修订、方案及调价批次对照的四列表格。修订、价格方案和汇率调价表单增加五字简称或短原因，打开报价可定位选中价格。",
+  "visibleDifference": "Next 经销报价 v3 按方案展示款式图、确认状态、最新价格、独立估算和单件差额。新增确认留档、复核成本、试算、暂存及确认调价。版本页分组展开调价历史和关联订单。保留 v2 的五字业务简称与调价原因。",
   "evidence": [
+    "docs/tasks/active/issue275/implementation-v3.md",
     "docs/tasks/active/issue275/implementation.md",
     "docs/tasks/active/issue275/README.md"
   ]

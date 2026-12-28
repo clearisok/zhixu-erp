@@ -1,3 +1,7 @@
+# 织序 Next · 报价中心 v3
+
+2026-12-28 · 从原 PR 干净提交 670c1669 开发，原基线 8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e。按[已批准范围](tasks/active/issue275/implementation-v3.md)完成方案内估、客户确认留档、单方案调价、工作台和历史页。下一步仅将 main 同步至原 PR 分支并复核，不合入主线，不部署。
+
 # 织序 Next · 报价速览 v2
 
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 批准开发](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8137713814) · [核验与回退](tasks/active/issue275/implementation.md)

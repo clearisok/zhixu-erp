@@ -86,10 +86,15 @@ test("Next plan and revision dialogs reject long labels and persist short names 
     const card = `[...document.querySelectorAll(".wb-quote")].find(b=>b.innerText.includes("${id}"))`;
     await until("!!" + card, "card");
     await evaluate(card + ".click()");
-    await until(`document.querySelector('.wp-tools select[aria-label=筛选修订]')?.selectedOptions[0]?.textContent.includes('换面料')
-      && document.querySelector('.wp-grid')?.innerText.includes('加绣花')`, "saved names");
-    await evaluate(`document.querySelector('.wp-prices button[aria-label*="加绣花"]').click()`);
-    await until(`document.querySelector('.wp-selected')?.innerText.includes('换面料 · 加绣花')`, "selected price");
+    await until(`document.querySelector('.wp-tools h3')?.textContent==='换面料'
+      && document.querySelector('.wp-prices')?.innerText.includes('加绣花')`, "saved names");
+    assert.equal(await evaluate("document.querySelectorAll('.wp-tools h3').length"), 1);
+    await evaluate(`[...document.querySelectorAll('.wp-grid tbody tr')].find(r=>r.textContent.includes('加绣花'))
+      .querySelectorAll('.wp-actions button').forEach(b=>{if(b.innerText==='报价依据') b.click()})`);
+    await until(`document.querySelector('.wp-basis')?.innerText.includes('换面料 · 加绣花')`, "selected price");
+    await evaluate("document.querySelector('.wp-basis button[aria-label^=关闭]').click()");
+    await until("!document.querySelector('.wp-basis')", "basis closed");
+    await until("document.querySelector('.wb-feature img')?.naturalWidth>0 && document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.complete && i.naturalWidth>0)", "images carried over to new revision");
     await screen("label-board");
     assert.deepEqual(errors, []);
   });

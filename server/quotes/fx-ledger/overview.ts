@@ -1,10 +1,15 @@
 import type { PoolClient } from "pg";
 import type { TrustedIdentity } from "../../auth/session.js";
 import { requirePermission } from "../../auth/permissions.js";
-import { calculatePriceVersionMetrics } from "../../../features/quote-center/model/quote-calculations.js";
+import { nullablePriceVersionMetrics } from "../../../features/quote-center/model/quote-presentation.js";
 import { projectForBrowser } from "../../../features/quote-center/model/exact-decimal-view.js";
 import type { PriceVersion } from "../../../features/quote-center/model/quote-view-model.js";
 import type { CalendarRow, FxOverview, PriceSummary } from "../../../features/quote-center/model/fx-ledger.js";
+import { canViewPlanEstimate, readPlanEstimates } from "../plan-estimates.js";
+import { labelPriceGroups, planEstimateAmounts } from "./price-summary.js";
+import { canPublish } from "./common.js";
+import { normalizeShortLabel } from "../../../features/quote-center/model/quote-short-label.js";
+import type { QuotePriceGroup } from "../../../features/quote-center/model/quote-price-summary.js";
 import { projectQuoteResponse } from "../quote-response.js";
 import { readQuoteAggregateInTransaction } from "../repository.js";
 import { canAdjust, canPrice, has, revisionAccess, ledgerReadOnly, sourceOf, conflict } from "./common.js";
@@ -15,7 +20,7 @@ import { calendars, ordinaryPriceId, planQuote, priceRow } from "./calendar.js";
 
 export async function overview(c: PoolClient, a: TrustedIdentity, id: string): Promise<FxOverview> {
   requirePermission(a.permissions, "quote.view");
-  const books = await loadBooks(c, [id]),
+  const books = await loadBooks(c, [id], {published:true, allowDomestic:true, fullSnapshot:true}),
     prices: PriceSummary[] = [];
   const first = [...books.entries.values()].find((e) => e.current);
   if (!first) conflict("找不到报价版本");
@@ -23,12 +28,33 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
     sale = has(a, "commercial.sale.view"),
     labor = has(a, "commercial.labor.view");
   const canSeeOrders = sale && has(a, "order.view");
+  const estimates = canViewPlanEstimate(a) ? await readPlanEstimates(c, a, [id]) : undefined;
+  const labels = new Map<string, QuotePriceGroup>();
+  for (const [key, e] of books.entries) {
+    if (e.current || has(a, "quote.revision.view")) labels.set(key, {
+      ...sourceOf(e), current: e.current, revision: e.revision.revisionLabel, name: e.plan.name,
+      shortName: normalizeShortLabel(e.plan.shortName) || normalizeShortLabel(e.plan.name) || "历史方案",
+      revisionShortName: normalizeShortLabel(e.revision.shortName), quantity: e.plan.quantity, conflict: e.conflict, rows: [],
+    });
+  }
+  labelPriceGroups([...labels.values()]);
   const batches = (
     await c.query(
-      `SELECT DISTINCT b.id::text,b.seq::float8 FROM quote_fx_batches b JOIN quote_fx_prices p ON p.event_id=b.id WHERE p.quote_id=$1`,
+      `SELECT p.id,b.seq::float8,b.result->>'shortReason' AS reason FROM quote_fx_batches b
+       JOIN quote_fx_prices p ON p.batch_id=b.id AND p.event_id=b.event_id WHERE p.quote_id=$1`,
       [id],
     )
   ).rows;
+  const canReadBasis = canPrice(a) && has(a, "quote.confirm");
+  const confirmations = new Map<string, {evidence:string|null; confirmedOn:string}>();
+  if (canReadBasis) {
+    const confirmed = await c.query(`SELECT DISTINCT ON (f.price_id)
+          f.price_id,f.evidence,r.business_date::text AS "confirmedOn"
+        FROM quote_plan_estimate_confirmations f JOIN quote_price_records r ON r.id=f.record_id
+        WHERE f.quote_id=$1 AND r.quote_id=f.quote_id AND r.revision_id=f.revision_id AND r.price_version_id=f.price_version_id
+        ORDER BY f.price_id,f.seq DESC`,[id]);
+    for (const record of confirmed.rows) confirmations.set(record.price_id,record);
+  }
   const allowed = new Set<string>();
   for (const [key, e] of books.entries) {
     if (!e.current && !has(a, "quote.revision.view")) continue;
@@ -36,7 +62,7 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
     const all = books.book.get(key) ?? [];
     for (const p of all.length ? all : [null]) {
       const plan = p?.snapshot.plan ?? e.plan;
-      const m = calculatePriceVersionMetrics(projectForBrowser(plan) as PriceVersion);
+      const m = nullablePriceVersionMetrics(projectForBrowser(plan) as PriceVersion);
       const row: CalendarRow = p
         ? priceRow(p)
         : {
@@ -46,18 +72,25 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
             startsOn: null,
             rate: plan.pricingParameters.usdCnyRate ?? "",
             confirmed: e.confirmed ?? "",
-            quoted: planQuote(plan, m.garmentSellingPrice),
+            quoted: m.garmentSellingPrice === null ? "" : planQuote(plan, m.garmentSellingPrice),
             confirmedOn: plan.confirmation?.confirmedAt?.slice(0, 10) ?? "",
           };
+      const confirmation = confirmations.get(row.id);
+      if (confirmation) row.confirmedOn = confirmation.confirmedOn;
       const until = all.find((x) => x.seq > row.seq && x.startsOn)?.startsOn ?? null;
       if (!sale) {
         row.confirmed = "";
         row.quoted = "";
         row.confirmedOn = "";
       }
-      if (!cost && !sale) row.rate = "";
+      if ((!cost && !sale) || plan.pricingParameters.laborCurrency === "CNY") row.rate = "";
+      const batch = batches.find(b => b.id === row.id);
+      const label = labels.get(key)!;
       prices.push({
         ...sourceOf(e),
+        shortName: label.shortName, revisionShortName: label.revisionShortName, quantity: label.quantity,
+        ...(estimates ? planEstimateAmounts(estimates, e, row.id, row.rate || null) : {}),
+        ...(batch && canPublish(a) && has(a, "quote.revision.view") ? { shortReason: normalizeShortLabel(batch.reason) || null } : {}),
         revision: e.revision.revisionLabel,
         name: e.plan.name,
         current: e.current,
@@ -70,17 +103,29 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
         other: cost ? m.otherCost : null,
         archived: e.deleted,
         eligible: !!p && !e.conflict,
-        ...(canPrice(a) && has(a, "quote.confirm") ? { evidence: p?.evidence } : {}),
-        batchSeq: batches.find((b) => b.id === row.eventId)?.seq,
+        ...(canReadBasis ? { evidence: confirmation?.evidence ?? p?.evidence } : {}),
+        batchSeq: batch?.seq,
         conflict: e.conflict ? "原确认或成本已变化，请重新核实" : undefined,
       });
     }
   }
   const heads = canSeeOrders ? (await orderHeads(c, { quotes: [id] })).filter((h) => allowed.has(h.revisionId)) : [];
   const orders = (await readCandidates(c, heads)).map((x) => currentPlan(x, books).proposal);
+  const image = (await c.query(
+    `SELECT a.id::text AS "attachmentId",a.mime_type AS "mimeType",a.byte_size::float8 AS "byteSize",a.sha256
+       FROM quote_revision_attachments ra JOIN quote_attachments a ON a.quote_id=ra.quote_id AND a.id=ra.attachment_id
+       JOIN quote_center_revisions r ON r.quote_id=ra.quote_id AND r.id=ra.revision_id
+      WHERE r.quote_id=$1 AND r.id=$2 AND ra.is_style_image AND ra.kind='image'
+        AND a.id::text=r.metadata->>'styleImageAttachmentId' AND a.kind='image' AND a.lifecycle='available'
+        AND a.mime_type IN ('image/png','image/jpeg','image/webp')`, [id, first.revisionId])).rows[0];
   return {
     prices,
+    styleName: first.revision.baseInfo.styleName,
+    styleImage: image ?? null,
     orders,
+    activeOrderIds: heads.filter(h =>
+      h.adoptionId && h.head && h.lifecycle !== "cancelled" && h.lifecycle !== "completed"
+    ).map(h => h.id),
     canAdjust: canAdjust(a),
     canVerify: canVerify(a),
     canEdit: has(a, "quote.edit") && !first.deleted,

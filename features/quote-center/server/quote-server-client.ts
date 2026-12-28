@@ -18,6 +18,7 @@ export type QuoteServerListItem = {
   styleImage?: { attachmentId: string; mimeType: string; byteSize: number; sha256: string } | null;
   schemeQuantities?: Array<string|null>;
   estimate?:number|null;
+  estimateDisplay?: string;
   estimateSource?:string;
   plans?:Array<{id:string;name:string;target:string|null}>;
   business?: BusinessValues;

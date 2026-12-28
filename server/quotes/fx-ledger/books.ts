@@ -23,9 +23,11 @@ export type Entry = FxSource & {
 };
 /** Fixed number of round trips for a page, including all revisions and CCT rows.
  * A historical display may include deleted quotes. New commands never do. */
-export async function loadBooks(c: PoolClient, ids: string[], summary?: { revisionIds: string[]; published: boolean }) {
+export async function loadBooks(c: PoolClient, ids: string[], summary?: {
+  revisionIds?: string[]; published: boolean; allowDomestic?: boolean; fullSnapshot?: boolean;
+}) {
   const includeSales = summary?.published ?? true;
-  const book = includeSales ? await calendars(c, ids, summary?.revisionIds) : new Map<string, Price[]>(),
+  const book = includeSales ? await calendars(c, ids, summary?.revisionIds, summary?.fullSnapshot) : new Map<string, Price[]>(),
     entries = new Map<string, Entry>();
   if (!ids.length) return { book, entries };
   const rows = (
@@ -68,8 +70,8 @@ export async function loadBooks(c: PoolClient, ids: string[], summary?: { revisi
     };
     const revision: Revision = { ...row.revision, revisionId: row.rid, priceVersions: [plan] };
     const terms = bySource.get(key);
-    const origin = includeSales ? await original(c, row.id, revision, plan, terms ?? null) : null;
     const frozen = book.get(key);
+    const origin = includeSales ? await original(c, row.id, revision, plan, terms ?? null, !!frozen || summary?.allowDomestic) : null;
     const conflict = !!frozen && origin?.originHash !== frozen[0].originHash;
     if (!frozen && origin) book.set(key, [origin]);
     const confirmed = terms ? terms.customer_confirmed_price : (plan.confirmation?.confirmedGarmentPrice ?? null);

@@ -20,6 +20,7 @@ import type { PriceVersion } from "../../../features/quote-center/model/quote-vi
 import { findTermsByQuoteProvenance } from "../../confirmed-commercial-terms/repository.js";
 import { resolveConfirmationSource } from "../../confirmed-commercial-terms/confirmation-source.js";
 import { conflict, invalid, sourceOf } from "./common.js";
+import { freezePriceEstimate } from "../plan-estimates.js";
 
 export type Revision = ServerQuote["revisions"][number];
 export type Plan = Revision["priceVersions"][number];
@@ -39,8 +40,13 @@ export function planQuote(plan: Plan, sellingPrice: number) {
   return (plan.pricingParameters.fxOffset === undefined ? truncateFinalQuoteValue(sellingPrice) : sellingPrice).toFixed(2);
 }
 export function priceRow(p: Price): CalendarRow {
-  const { id, startsOn, rate, confirmed, quoted, confirmedOn, eventId, seq } = p;
-  return { id, startsOn, rate, confirmed, quoted, confirmedOn, eventId, seq };
+  const { id, startsOn, confirmed, quoted, confirmedOn, eventId, seq } = p;
+  return { id, startsOn, rate: displayRate(p), confirmed, quoted, confirmedOn, eventId, seq };
+}
+// A CNY-priced plan uses the domestic identity conversion internally. It is
+// not a USD/CNY exchange rate, and must never appear as one on any document.
+export function displayRate(p: Price) {
+  return p.snapshot.plan?.pricingParameters?.laborCurrency === "CNY" ? "" : p.rate;
 }
 export function choice(book: Price[], day: string | null): PriceChoice | null {
   const p = eligiblePrice(book, day);
@@ -50,16 +56,16 @@ export function choice(book: Price[], day: string | null): PriceChoice | null {
       .map((x) => x.startsOn)
       .filter((d): d is string => !!d && d > (p.startsOn ?? ""))
       .sort()[0] ?? null;
-  return { id: p.id, confirmed: p.confirmed, startsOn: p.startsOn, until, rate: p.rate, seq: p.seq };
+  return { id: p.id, confirmed: p.confirmed, startsOn: p.startsOn, until, rate: displayRate(p), seq: p.seq };
 }
-export async function calendars(c: PoolClient, quoteIds: string[], summaryRevisions?: string[]): Promise<Book> {
+export async function calendars(c: PoolClient, quoteIds: string[], summaryRevisions?: string[], fullSnapshot = false): Promise<Book> {
   const result = new Map<string, Price[]>();
   if (!quoteIds.length) return result;
   const prices = await c.query<Price>(
     `SELECT id,quote_id AS "quoteId",revision_id AS "revisionId",price_version_id AS "priceVersionId",
    seq::float8,starts_on::text AS "startsOn",rate::text,confirmed::text,quoted::text,confirmed_on::text AS "confirmedOn",
    event_id::text AS "eventId",origin_hash AS "originHash",predecessor,
-   ${summaryRevisions ? "'' AS evidence,jsonb_build_object('plan',snapshot->'plan') AS snapshot" : "evidence,snapshot"}
+   ${summaryRevisions && !fullSnapshot ? "'' AS evidence,jsonb_build_object('plan',snapshot->'plan') AS snapshot" : "evidence,snapshot"}
    FROM quote_fx_prices WHERE quote_id=ANY($1::text[]) AND ($2::text[] IS NULL OR revision_id=ANY($2)) ORDER BY seq`,
     [quoteIds, summaryRevisions ?? null],
   );
@@ -91,16 +97,18 @@ export async function original(
   revision: Revision,
   p: Plan,
   known?: Awaited<ReturnType<typeof findTermsByQuoteProvenance>>,
+  allowDomestic = false,
 ): Promise<Price | null> {
   const { priceVersions, ...header } = revision;
   void priceVersions;
   const source = { quoteId, revisionId: revision.revisionId, priceVersionId: p.id };
+  const domestic = allowDomestic && p.pricingParameters.laborCurrency === "CNY";
+  const rate = domestic ? "1" : p.pricingParameters.usdCnyRate;
   if (
     revision.baseInfo.quoteType !== "distribution" ||
-    p.pricingParameters.laborCurrency !== "USD" ||
+    (!domestic && p.pricingParameters.laborCurrency !== "USD") ||
     p.labor.value === null ||
-    !p.pricingParameters.usdCnyRate ||
-    Number(p.pricingParameters.usdCnyRate) <= 0
+    !rate || Number(rate) <= 0
   )
     return null;
   const terms = known === undefined ? await findTermsByQuoteProvenance(c, source) : known;
@@ -125,7 +133,7 @@ export async function original(
       : null,
   });
   if (
-    confirmation.currency !== "USD" ||
+    confirmation.currency !== p.pricingParameters.laborCurrency ||
     confirmation.sale === null ||
     confirmation.labor === null ||
     !confirmation.confirmedAt ||
@@ -144,7 +152,7 @@ export async function original(
     startsOn: null,
     seq: 0,
     eventId: null,
-    rate: p.pricingParameters.usdCnyRate,
+    rate,
     confirmed: confirmation.sale,
     quoted,
     confirmedOn,
@@ -160,11 +168,15 @@ export async function original(
 export function assertOrigin(book: Price[], base: Price | null) {
   if (book.length && book[0].originHash !== base?.originHash) conflict("原确认或成本依据已变化，须核实并重新选择修订");
 }
-export function adjusted(previous: Price, input: FxInput, rate: string, startsOn: string, eventId: string): Price {
+export function adjusted(previous: Price, input: FxInput, rate: string, startsOn: string, eventId: string,
+  scope: "plan" | "brand" = "brand"): Price {
   if (previous.startsOn && previous.startsOn > startsOn) conflict("已有更晚的价格档，不能插入旧调整");
   if (input.previousId !== previous.id || input.originHash !== previous.originHash)
     conflict("价格依据已变化，请重新选择");
-  if (canonicalDecimal(rate) === canonicalDecimal(previous.rate)) conflict("汇率未变化");
+  const sameRate = canonicalDecimal(rate) === canonicalDecimal(previous.rate);
+  if (scope === "brand" && sameRate) conflict("汇率未变化");
+  if (previous.snapshot.plan.pricingParameters.laborCurrency !== "USD" && (scope === "brand" || !sameRate))
+    invalid("人民币工价只支持客户议价");
   if (
     !input.ack ||
     !validDay(input.confirmedOn) ||
@@ -180,15 +192,20 @@ export function adjusted(previous: Price, input: FxInput, rate: string, startsOn
     !/^\d{1,12}(?:\.\d{1,2})?$/.test(input.confirmed)
   )
     invalid("请填写有效的调整差额及客人确认金额，最多两位小数");
-  const quoted = difference(previous.quoted, input.delta);
+  if (scope === "plan" && canonicalDecimal(input.delta) !== "0") invalid("方案调价不改原报出价");
+  const quoted = scope === "plan" ? previous.quoted : difference(previous.quoted, input.delta);
   if (quoted.startsWith("-")) invalid("调整后的报价不能为负数");
   const plan = structuredClone(previous.snapshot.plan);
   const suggested = suggestedReduction(plan.labor.value!, previous.rate, rate);
-  plan.pricingParameters.usdCnyRate = rate;
-  delete plan.pricingParameters.fxOffset;
+  if (!sameRate) {
+    plan.pricingParameters.usdCnyRate = rate;
+    delete plan.pricingParameters.fxOffset;
+  }
   const metrics = calculatePriceVersionMetrics(projectForBrowser(plan) as PriceVersion);
-  plan.pricingParameters.fxOffset = difference(quoted, canonicalDecimal(String(metrics.garmentSellingPrice)));
+  if (!sameRate) plan.pricingParameters.fxOffset = difference(quoted, canonicalDecimal(String(metrics.garmentSellingPrice)));
   const confirmed = canonicalDecimal(input.confirmed);
+  if (scope === "plan" && sameRate && confirmed === canonicalDecimal(previous.confirmed))
+    invalid("请先修改汇率或确认价");
   if (plan.confirmation) {
     plan.confirmation.confirmedGarmentPrice = confirmed;
     plan.confirmation.quotedGarmentPrice = quoted;
@@ -240,6 +257,7 @@ export async function storePrice(c: PoolClient, actorId: string, batchId: string
     ],
   );
   p.seq = result.rows[0].seq;
+  if (p.eventId) await freezePriceEstimate(c, actorId, p);
 }
 export async function protectPublished(c: PoolClient, q: ServerQuote) {
   const rows = (
