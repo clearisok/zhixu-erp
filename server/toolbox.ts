@@ -1,13 +1,15 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { Pool } from "pg";
 import { toolbox, type Tool, type ToolEntry } from "../features/toolbox/catalog.js";
 import { loginHref } from "../features/server-auth/login-route.js";
 import type { IdentityAuthority } from "./auth/identity-authority.js";
 import { HttpError } from "./http/errors.js";
 import { sendJson } from "./http/responses.js";
-import { assertMutationBoundary } from "./http/request.js";
+import { assertMutationBoundary, readJsonBody } from "./http/request.js";
 import { actorPattern } from "./personal-ainuoke/contract.js";
 import { sendTool, taskPrefix, toolOperation } from "./personal-ainuoke/tool-port.js";
 import { configuredToolSite, type ToolSite, siteUnavailable } from "./toolbox-site.js";
+import { readPlanRule, requirePlanAdmin, savePlanRule } from "./toolbox-plan-rules.js";
 
 export type ToolboxPolicy = {
   audience: Record<Tool["group"], ReadonlySet<string>>;
@@ -55,6 +57,7 @@ export async function routeToolbox(
   request: IncomingMessage,
   response: ServerResponse,
   deps: {
+    pool: Pool;
     localCargo: boolean;
     identityAuthority: IdentityAuthority;
     allowedOrigins: readonly string[];
@@ -67,7 +70,9 @@ export async function routeToolbox(
   const raw = request.url ?? "";
   const catalog = raw === "/api/v1/toolbox";
   const local = policy?.site !== undefined;
-  const page = local && toolbox.find((t) => raw === t.path);
+  const settings = local && raw === "/toolbox/plan/settings";
+  const ruleApi = local && raw === "/api/v1/toolbox/plan-rule";
+  const page = local && toolbox.find((t) => (settings ? t.id === "plan" : raw === t.path));
   const asset = local && policy.site?.assets.get(raw);
   const path = local && raw.startsWith(taskPrefix) ? raw.slice(taskPrefix.length) : "";
   const operation = path ? toolOperation(request.method, path) : undefined;
@@ -76,10 +81,10 @@ export async function routeToolbox(
   if (
     !deps.localCargo ||
     deps.identityAuthority.mode !== "session" ||
-    (!catalog && !tool && !page && !asset && !operation)
+    (!catalog && !tool && !page && !asset && !operation && !ruleApi)
   )
     throw new HttpError(404, "not_found", "未找到工具入口");
-  if (!operation && request.method !== "GET")
+  if (!operation && request.method !== "GET" && !(ruleApi && request.method === "POST"))
     throw new HttpError(405, "method_not_allowed", "仅支持读取");
   // A disabled directory has no per-user state. Do not renew inactive sessions.
   if (catalog && !policy) {
@@ -98,7 +103,7 @@ export async function routeToolbox(
   const actor = await deps.identityAuthority.resolve(request);
   if (!actor) {
     if (page || (tool && request.headers["sec-fetch-mode"] === "navigate")) {
-      response.writeHead(303, { Location: loginHref(page ? page.path : "/toolbox") });
+      response.writeHead(303, { Location: loginHref(page ? raw : "/toolbox") });
       response.end();
       return;
     }
@@ -121,7 +126,7 @@ export async function routeToolbox(
     const allowed = entries.filter((e) => e.state === "available").map((e) => e.id);
     const site = policy.site;
     if (asset && site && allowed.length) return asset(request, response);
-    const selected = page || tool || toolbox.find((t) => t.id === operation?.id);
+    const selected = page || tool || toolbox.find((t) => t.id === (ruleApi ? "plan" : operation?.id));
     if (!selected || !actorPattern.test(actor.userId))
       throw new HttpError(403, "toolbox_denied", "无权使用此工具");
     if (!site || !allowed.includes(selected.id)) {
@@ -134,14 +139,43 @@ export async function routeToolbox(
       response.end();
       return;
     }
-    if (page) return site.render(request, response, actor.userId, page, allowed);
-    if (!operation) throw new HttpError(404, "not_found", "未找到工具");
+    if (page) {
+      if (page.id !== "plan") return site.render(request, response, actor.userId, page, allowed);
+      let administrator = false;
+      try {
+        await requirePlanAdmin(deps.pool, actor);
+        administrator = true;
+      } catch (error) {
+        if (!(error instanceof HttpError) || error.status !== 403) throw error;
+        if (settings) return siteUnavailable(response, 403);
+      }
+      return site.render(request, response, actor.userId, page, allowed, {
+        rule: await readPlanRule(deps.pool),
+        administrator,
+        settings,
+      });
+    }
     if (request.method === "POST") assertMutationBoundary(request, deps.allowedOrigins);
     if (
       request.headers["sec-fetch-site"] === "cross-site" ||
-      (!operation.file && request.headers["x-zhixu-current-user"] !== actor.userId)
+      (!operation?.file && request.headers["x-zhixu-current-user"] !== actor.userId)
     )
       throw new HttpError(409, "toolbox_changed", "织序账号已切换，请刷新后重试。");
+    if (ruleApi) {
+      const rule = request.method === "GET"
+        ? await readPlanRule(deps.pool)
+        : await savePlanRule(deps.pool, actor, await readJsonBody(request, 1024));
+      return sendJson(response, 200, rule);
+    }
+    if (!operation) throw new HttpError(404, "not_found", "未找到工具");
+    const headers: Record<string, string> = { "X-Tool-Actor": actor.userId };
+    if (operation.id === "plan") {
+      const rule = await readPlanRule(deps.pool);
+      if (request.headers["x-plan-version"] !== String(rule.version))
+        throw new HttpError(409, "plan_rule_conflict", "上限规则已变化，请重新生成开票需求。");
+      // The browser can pin a version, never supply the actual factors.
+      headers["X-Plan-Rule"] = JSON.stringify(rule);
+    }
     const revision = request.headers["x-tool-revision"];
     return sendTool(
       request,
@@ -149,7 +183,7 @@ export async function routeToolbox(
       site.socket,
       "/tasks/" + path,
       {
-        "X-Tool-Actor": actor.userId,
+        ...headers,
         // Only server policy can grant a write to the private service.
         ...(site.writes && operation.needsAccount ? { "X-Tool-Writes": "1" } : {}),
         ...(typeof revision === "string" && /^[a-f0-9]{64}$/.test(revision)

@@ -1,5 +1,11 @@
 # 决策日志
 
+### D286 · 站内开票需求按项限额试算
+
+2026-12-28 · Active · [用户指定范围与验证](tasks/active/issue286-invoice-plan.md)。延续 D279-V3 的本人隔离与整组确认。[站内适配](../tools/ainuoke-bridge/ainuoke_bridge/plan_limits.py)按所选原额权重、各项上限及分位余数核平，费用和其他内销冲突组保持原额。试算须确认，候选仍需实际依据。独立助手和收票对账不变。
+
+[路由](../server/toolbox.ts)按已有工具资格和可信身份控制。[规则服务](../server/toolbox-plan-rules.ts)仅允许系统管理员按版本保存三项乘数，采用[只追加历史](../database/migrations/0080_toolbox_plan_rules.sql)。核算由服务端取值，拒绝过期版本。无原表持久化、正式库变更、上游写入或部署授权。
+
 ### D279-V3 · 本人上传与货款申请草稿
 
 2026-12-28 · Active · [用户指定的本机开发和模拟验收范围](tasks/active/issue279-toolbox-v3.md)。沿用 D279-V2、D221-P 和分人隔离规则，扩展到原助手的明确确认上传与普通保存草稿。保留 [v2 部署](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8142439851)。本轮不对真实艾诺科写入，未批准发布 v3。

@@ -17,6 +17,7 @@ import sys
 import threading
 
 from .personal_session import PersonalSessions
+from .plan_limits import mount_plan
 from .server_source import APPROVED_HTTP_ORIGIN
 
 
@@ -320,7 +321,7 @@ class PersonalDesk:
                 api.url_map.add(rule.empty())
                 api.view_functions[rule.endpoint] = source.app.view_functions[rule.endpoint]
         review.mount(api)
-        invoice_plan.mount(api)
+        mount_plan(api, invoice_plan)
         api.register_error_handler(queue.Problem, source.known)
         api.register_error_handler(HTTPException, source.invalid)
         api.register_error_handler(Exception, source.unexpected)

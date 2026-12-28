@@ -1,0 +1,20 @@
+{
+  "baselineSha": "1ef60e2b6fca468e78c80ac172d0c89aac73b4b4",
+  "level": "V3",
+  "pages": ["navigation"],
+  "paths": [
+    "public/toolbox-kit/desk.css",
+    "public/toolbox-kit/desk.js",
+    "public/toolbox-kit/plan-settings.js"
+  ],
+  "visibleDifference": "开票需求按逐项上限试算并确认，展示调增、调减和规则版本。只有系统管理员可进入上限设置，保存后旧试算需重新核算。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue286-invoice-plan.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue286-invoice-plan.md",
+    "server/integration/toolbox-plan.integration.test.mjs",
+    "server/integration/toolbox-plan-rules.integration.test.ts"
+  ]
+}
