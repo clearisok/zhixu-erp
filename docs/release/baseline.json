@@ -7418,6 +7418,24 @@
       "sha256": "c8767939cc4b3ffcdb4e2a68b2f3825fb241b7484d30c4103a6c66ecc97e0cae",
       "supersedes": "next-arrival-calendar-pr272",
       "changeReason": "D275 applies the approved Next quote preview v2 to the dealer workbench. Preserve prior decision versions and D218 outside the estimate display."
+    },
+    {
+      "id": "next-quote-plan-estimates-275-v3",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ba732d51c67383934b34b17471944cc927b98e8a",
+      "sha256": "bab039232d67a924ba7059d8eb5a5ad0237371f2551bfbceb76fb0b12ab59b65",
+      "mergeOf": ["next-quote-price-inspector-275-v2", "next-toolbox-v2-279-20261228"],
+      "changeReason": "Integrate D275-V3 with D279-V2. Keep independent per-plan cost reviews, confirmation history and commercial adjustments within the Next dealer workbench."
+    },
+    {
+      "id": "next-quote-plan-rules-275-v3",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "ba732d51c67383934b34b17471944cc927b98e8a",
+      "sha256": "ce8df00597f6cc74980fb34d337db44d882ee091b98e2cbd6ffaed4602a7f030",
+      "supersedes": "next-204-fx-business-rules-20261226",
+      "changeReason": "Record per-plan estimates, frozen confirmation costs and single-plan adjustments, keeping D204 order adoption and delivery pricing in place."
     }
   ],
   "pages": [

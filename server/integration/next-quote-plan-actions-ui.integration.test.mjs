@@ -107,13 +107,51 @@ test(
         assert.equal(updated.rows[1].frozenEstimate, initial.estimateTotal);
         assert.ok(!updated.pendingAdjustment);
         await until(
-          "document.querySelector('.wb-quote img')?.naturalWidth>0 && document.querySelector('.wb-feature img')?.naturalWidth>0",
+          "document.querySelector('.wb-feature img')?.naturalWidth>0 && document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.naturalWidth>0)",
           "loaded style images",
         );
         await screen("v3-confirmed");
         await click("调价 1 次");
         await has("汇率回落");
+        await until(
+          "document.querySelector('.wp-tools b')?.innerText.includes('V1 · 基础价格')",
+          "legacy revision without a short name",
+        );
         await screen("v3-history");
+
+        // A new revision starts unconfirmed even if the older one was confirmed.
+        // Confirm only the first option and check both the rail and the two groups.
+        const pants = "[...document.querySelectorAll('.wb-quote')].find(b=>b.innerText.includes('PT-042'))";
+        await evaluate(pants + ".click()");
+        await until(
+          "document.querySelector('.wb-inspector h2')?.innerText.includes('PT-042') && document.querySelectorAll('.wp-actions').length===2",
+          "two revised plans",
+        );
+        await click("确认价格");
+        await fill("客户确认价（¥ / 件）", "45.20");
+        await fill("确认依据", "改版核价");
+        await click("确认并留档");
+        await modalGone();
+        await until(pants + "?.innerText.includes('部分确认')", "partial confirmation");
+        await has("客户已确认");
+        await has("待客户确认");
+        const result = await f.request("planner", "quotes/fx-event", { action: "v5.priceSummary", quoteId: "PT-042" });
+        const plans = result.groups.filter((g) => g.current);
+        assert.equal(plans.filter((g) => g.rows[0].confirmed != null).length, 1);
+        assert.equal(plans.filter((g) => g.rows[0].confirmed == null).length, 1);
+        await until(
+          "document.querySelector('.wb-feature img')?.naturalWidth>0 && document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.naturalWidth>0)",
+          "loaded style images",
+        );
+        await screen("v3-partial");
+        await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        await click("确认价格");
+        await fill("客户确认价（¥ / 件）", "50.75");
+        await until(
+          "document.querySelector('.qc-modal').scrollWidth<=document.querySelector('.qc-modal').clientWidth+1",
+          "narrow confirmation form",
+        );
+        await screen("v3-confirm-390");
         assert.deepEqual(errors, []);
       } catch (error) {
         await screen("v3-failure");

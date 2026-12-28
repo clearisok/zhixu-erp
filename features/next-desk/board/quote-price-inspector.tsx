@@ -319,7 +319,7 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
                   <option value="">全部方案</option>
                   {view.plans.map((g) => (
                     <option key={sourceKey(g)} value={sourceKey(g)}>
-                      {g.revisionShortName} · {g.shortName}
+                      {g.revisionShortName || g.revision} · {g.shortName}
                     </option>
                   ))}
                 </select>
@@ -328,7 +328,9 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
           ) : (
             <>
               <b>
-                {selected?.group.revisionShortName} · {selected?.group.shortName}
+                {[selected?.group.revisionShortName || selected?.group.revision, selected?.group.shortName]
+                  .filter(Boolean)
+                  .join(" · ")}
               </b>
               <Button variant="text" onClick={() => go("main")}>
                 返回价格与成本
@@ -385,7 +387,7 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
                       <>
                         <td>
                           {yuan(r.quoted)}
-                          {r.quoteDelta != null && (
+                          {r.quoteDelta != null && Number(r.quoteDelta) !== 0 && (
                             <small>
                               <Gap value={Number(r.quoteDelta)} />
                             </small>
