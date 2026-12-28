@@ -1,6 +1,14 @@
 # 决策日志
 
+### D279-V2 · 站内工具与本人连接
+
+2026-12-28 · Active · [用户批准的本机范围](tasks/active/issue279-toolbox-v2.md)。在站内模式替代 D279 独立跳转，保留 D221-P 的主体、授权、节流、暂停与凭据边界。仅为本人连接增加固定业务操作。独立站、旧队列与旧历史保留，两个模式互斥，站内故障不得切到共享账号。本机使用合成上游，禁止真实写入。
+
+[站内路由](../server/toolbox.ts)复核员工会话和单项资格。[界面资源](../server/toolbox-site.ts)校验固定依赖并按内容版本缓存，个人页面和数据禁止缓存。首屏不等待外部站、批次历史或艾诺科登录。[受限服务](../server/personal-ainuoke/tools.ts)按用户运行独立的[单据引擎](../tools/ainuoke-bridge/ainuoke_bridge/personal_tools.py)。账号变化使旧请求失效。开票需求只在本人空间计算。
+
 ### D279 · Next 工具箱与独立助手的权限边界
+
+Superseded（仅限站内模式）。独立模式继续适用下列 v1 约定。
 
 2026-12-28 · Active · [v1 本机隔离授权与线框](tasks/active/issue279-toolbox.md)。沿用 D212 导航和 D221-P 个人连接边界。[工具目录](../features/toolbox/catalog.ts)只为有资格的员工提供任务入口，搜索结果只定位站内。单据上传和对账分别按当前会话的公开用户 ID 明确授权，默认关闭，原角色和管理员身份不附带资格。
 

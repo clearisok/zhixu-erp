@@ -28,11 +28,25 @@ class IsolatedDesk(personal_tools.PersonalDesk):
     def prepare(self):
         super().prepare()
         import erp
+        import review
+        import review_remote
         # The lookup result lets the caller verify account isolation without
         # exposing the upstream session or any user-supplied data.
         def lookup(bound, _task):
             return {"fixture": {"test-sample-one": 1, "test-sample-two": 2}[bound["token"]]}
         erp.lookup = lookup
+
+        # The installed engine's synthetic PDF declares Buyer / Vendor. Exercise
+        # its full PDF reader and matcher, with an offline, empty vendor ledger.
+        review.COMPANY = "Buyer"
+
+        def collect(bound, query):
+            assert bound["token"] in ("test-sample-one", "test-sample-two")
+            assert query["supplier"] == "Vendor"
+            assert query["total"] == "30.00"
+            return {"open": [], "history": None, "used": {}, "matching": []}
+
+        review_remote.collect_review = collect
 
 
 if __name__ == "__main__":

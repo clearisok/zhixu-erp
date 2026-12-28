@@ -1,16 +1,20 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import type { Owner } from "./accounts.js";
 
 type Request =
   | { actor: string; action: "view" | "drop" | "prepare" }
-  | { actor: string; action: "login"; username: string; password: string };
+  | { actor: string; action: "login"; username: string; password: string; generation?: string };
 // One private pipe per installation. Only closed status codes cross back to Node.
 export function createOwner(
   start: typeof spawn = spawn,
   tools?: { root: string; directory: string; socket: string; python: string; actor: string; readOnly: boolean },
-): Owner & { close(): void; prepare(actor: string): Promise<boolean> } {
+): Owner & { close(): void; prepare(actor: string): Promise<boolean>; readonly generation?: string } {
+  // Local correlation only. An in-flight file may reach the handler after a
+  // replacement login. It must never be looked up with the replacement account.
+  let generation: string | undefined;
   let worker: ChildProcessWithoutNullStreams | null = null;
   let pending: ((line: string) => void) | null = null;
   let previous = Promise.resolve();
@@ -87,16 +91,23 @@ export function createOwner(
     return call;
   }
   return {
+    get generation() {
+      return worker ? generation : undefined;
+    },
     async prepare(actor) {
       return !!tools && (await exchange({ actor, action: "prepare" })) === "ready";
     },
     async login(actor, username, password) {
+      generation = undefined;
+      const next = tools ? randomUUID() : undefined;
       const status = await exchange({
         actor,
         action: "login",
         username,
         password,
+        generation: next,
       });
+      if (status === "connected") generation = next;
       return status === "connected" ||
         status === "seats" ||
         status === "rejected"
@@ -109,6 +120,7 @@ export function createOwner(
         : "idle";
     },
     async drop(actor) {
+      generation = undefined;
       await exchange({ actor, action: "drop" });
     },
     close() {

@@ -43,12 +43,14 @@ class PersonalDesk:
     def __init__(self, actor, sessions):
         self.actor = actor
         self.sessions = sessions
+        self.generation = None
         self.service = None
         self.server = None
         self.read_only = os.environ["TOOL_READ_ONLY"] != "0"
         self.lock = threading.RLock()
 
     def invalidate(self):
+        self.generation = None
         if self.service:
             with self.service.lock:
                 self.service.disconnect()
@@ -83,6 +85,8 @@ class PersonalDesk:
             if msg["action"] in ("login", "drop"):
                 self.invalidate()
             result = self.sessions.dispatch(msg)
+            if msg["action"] == "login" and result == "connected":
+                self.generation = msg["generation"]
             if result == "idle" and self.service and self.service.session:
                 self.invalidate()
             return result
@@ -122,6 +126,10 @@ class PersonalDesk:
         source.owner = self.actor
         original_run = worker.run
 
+        def check_login():
+            if not self.generation or request.headers.get("X-Tool-Generation") != self.generation:
+                raise queue.Problem("本人连接已改变，请重新核对。", 409)
+
         def run_task(message, timeout):
             if message["op"] in ("intake", "read", "compare_contracts"):
                 if "session" in message:
@@ -134,6 +142,8 @@ class PersonalDesk:
                 queue.interrupt(task["id"], "当前环境未开放写入")
                 return {"error": "当前环境未开放写入"}
             with self.lock:
+                if message["op"] == "lookup":
+                    check_login()
                 if message.get("session") is not service.session or not service.session:
                     raise ValueError("stale_tool_operation")
                 try:
@@ -151,11 +161,13 @@ class PersonalDesk:
 
         def review_query(query):
             with self.lock:
+                check_login()
                 active = self.session()
             with erp.task_connection():
                 try:
                     result = review_remote.collect_review(active, query)
                     with self.lock:
+                        check_login()
                         if self.session() != active:
                             raise queue.Problem("本人连接已改变，请重新核对。", 409)
                     return result
@@ -172,6 +184,7 @@ class PersonalDesk:
         def save_draft(plan, progress):
             if self.read_only:
                 raise ValueError("未开放写入")
+            check_login()
             with erp.task_connection():
                 return draft_remote.process_payment_draft(self.session(), plan, progress)
 
@@ -213,6 +226,7 @@ class PersonalDesk:
             if path == "/api/pause" or path.endswith(("/abandon", "/stop")) or "/files/" in path:
                 return
             with self.lock:
+                check_login()
                 try:
                     self.session()
                 except erp.Expired:

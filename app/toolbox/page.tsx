@@ -29,7 +29,7 @@ function Action({ tool, focused }: { tool: VisibleTool; focused: boolean }) {
       id={id}
       className="toolbox-row"
       data-selected={focused}
-      href={available ? "/api/v1/toolbox/open/" + tool.id : undefined}
+      href={available ? (tool.site ? tool.path : "/api/v1/toolbox/open/" + tool.id) : undefined}
       aria-disabled={!available || undefined}
       tabIndex={available ? undefined : -1}
       target="_blank"
@@ -46,7 +46,9 @@ function Action({ tool, focused }: { tool: VisibleTool; focused: boolean }) {
             ? tool.detail
             : tool.state === "disabled"
               ? "入口已停用"
-              : "入口地址未配置或无效"}
+              : tool.site
+                ? "站内工具暂不可用"
+                : "入口地址未配置或无效"}
         </small>
       </span>
       {available && (

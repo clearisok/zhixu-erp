@@ -2,6 +2,7 @@
 export const toolbox = [
   {
     id: "upload",
+    path: "/toolbox/upload",
     group: "upload",
     icon: "file",
     title: "发票与合同上传",
@@ -10,6 +11,7 @@ export const toolbox = [
   },
   {
     id: "plan",
+    path: "/toolbox/plan",
     group: "reconcile",
     icon: "list",
     title: "开票需求",
@@ -18,6 +20,7 @@ export const toolbox = [
   },
   {
     id: "review",
+    path: "/toolbox/reconcile",
     group: "reconcile",
     icon: "check",
     title: "发票对账",
@@ -27,8 +30,8 @@ export const toolbox = [
 ] as const;
 
 export type Tool = (typeof toolbox)[number];
-export type ToolEntry = { id: Tool["id"]; state: "available" | "disabled" | "unconfigured" };
-export type VisibleTool = Tool & Pick<ToolEntry, "state">;
+export type ToolEntry = { id: Tool["id"]; state: "available" | "disabled" | "unconfigured"; site?: true };
+export type VisibleTool = Tool & Pick<ToolEntry, "state" | "site">;
 
 export function toolMatches(entries: readonly VisibleTool[], text: string) {
   if (!text.trim()) return [];

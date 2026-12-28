@@ -61,21 +61,26 @@ export class PersonalTools implements Owner {
     const operation = toolOperation(req.method, path);
     if (typeof actor !== "string" || !actorPattern.test(actor) || !operation)
       return sendJson(res, 403, { error: "无权使用该工具" });
-    const { owner, socket } = this.worker(actor);
-    if (!(await owner.prepare(actor)))
-      return sendJson(res, 503, { error: "本人工具未就绪，请稍后重试" });
     // A new login, pause or unbind invalidates an already open form. Session
     // creation is always via the existing consent, revision and rate checks.
+    const headers: Record<string, string> = {};
     if (operation.needsAccount) {
+      const generation = this.users.get(actor)?.owner.generation;
       const status = await run(actor, { action: "view" });
       if (
+        !generation ||
+        generation !== this.users.get(actor)?.owner.generation ||
         "error" in status ||
         status.state !== "enabled" ||
         !status.connected ||
         status.revision !== req.headers["x-tool-revision"]
       )
         return sendJson(res, 409, { error: "本人连接已变化。请核对系统设置中的艾诺科账号。" });
+      headers["X-Tool-Generation"] = generation;
     }
-    await sendTool(req, res, socket, "/api/" + path, {}, !!operation.file);
+    const { owner, socket } = this.worker(actor);
+    if (!(await owner.prepare(actor)))
+      return sendJson(res, 503, { error: "本人工具未就绪，请稍后重试" });
+    await sendTool(req, res, socket, "/api/" + path, headers, !!operation.file);
   }
 }

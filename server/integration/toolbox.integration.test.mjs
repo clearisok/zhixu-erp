@@ -79,6 +79,25 @@ test("toolbox · default off, per-group grants and fixed destinations on each na
   policy.audience.upload.delete(buyer);
   assert.equal((await open("upload", upload)).status, 403);
   assert.deepEqual((await directory("buyer")).entries, []);
+  const missingSite = nextToolbox({
+    WEAVEOPS_NEXT_TOOLBOX: "1",
+    WEAVEOPS_TOOLBOX_SITE: "1",
+    WEAVEOPS_TOOLBOX_ORIGIN: target,
+    WEAVEOPS_TOOLBOX_UPLOAD_USERS: buyer,
+    WEAVEOPS_TOOLBOX_ACTIONS: "upload",
+  });
+  assert.equal(missingSite.origin, undefined);
+  assert.equal(missingSite.site, null);
+  const unready = await f.serve("enabled", undefined, missingSite);
+  assert.deepEqual((await f.request("buyer", "toolbox", undefined, 200, unready)).entries, [
+    { id: "upload", site: true, state: "unconfigured" },
+  ]);
+  for (const path of ["/api/v1/toolbox/open/upload", "/toolbox/upload"]) {
+    const res = await fetch(unready + path, { headers: { cookie: upload }, redirect: "manual" });
+    assert.equal(res.status, 503);
+    assert.equal(res.headers.get("location"), null);
+    assert.match(await res.text(), /返回 WeaveOps/);
+  }
   await f.pool.query(
     "UPDATE app_sessions SET revoked_at=now() WHERE user_id=(SELECT id FROM app_users WHERE public_id=$1)",
     [finance],

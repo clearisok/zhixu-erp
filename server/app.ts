@@ -382,7 +382,8 @@ async function route(
     return;
   }
 
-  if (path === "/api/v1/toolbox" || path.startsWith("/api/v1/toolbox/"))
+  if (path === "/api/v1/toolbox" || path.startsWith("/api/v1/toolbox/") ||
+      (dependencies.toolbox?.site !== undefined && path.startsWith("/toolbox/")))
     return routeToolbox(request, response, dependencies);
   if (path === "/api/v1/me/ainuoke-account" && await routePersonalAccount(request,response,dependencies)) return;
   if (await routeSyncAudit(request,response,dependencies)) return;

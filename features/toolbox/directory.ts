@@ -35,7 +35,7 @@ async function readDirectory(userId: string, signal: AbortSignal): Promise<Direc
     if (!entry) continue;
     if (!["available", "disabled", "unconfigured"].includes(entry.state))
       throw Error("invalid_toolbox_entry");
-    entries.push({ ...tool, state: entry.state });
+    entries.push({ ...tool, state: entry.state, site: entry.site === true ? true : undefined });
   }
   return { status: "ready", entries };
 }

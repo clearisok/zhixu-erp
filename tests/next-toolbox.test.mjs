@@ -5,6 +5,15 @@ import { toolbox, toolMatches } from "../features/toolbox/catalog.ts";
 const all = toolbox.map(tool => ({...tool, state: "available"}));
 const paths = (text, entries = all) => toolMatches(entries, text).map(hit => hit.path);
 
+test("站内工具使用三个固定短路径，搜索仍先定位目录", () => {
+  assert.deepEqual(toolbox.map(({ id, path }) => [id, path]), [
+    ["upload", "/toolbox/upload"],
+    ["plan", "/toolbox/plan"],
+    ["review", "/toolbox/reconcile"],
+  ]);
+  assert.deepEqual(paths("发票对账", all.map((entry) => ({ ...entry, site: true }))), ["/toolbox?tool=review"]);
+});
+
 test("工具箱只按可见目录匹配，别名仅定位站内操作", () => {
   for (const query of ["发票上传", "合同上传", "上传合同", "发票  合同"])
     assert.deepEqual(paths(query), ["/toolbox?tool=upload"]);
