@@ -1,5 +1,13 @@
 # 决策日志
 
+### D275 · Next 经销报价速览与业务简称
+
+2026-12-28 · Active · [用户批准 v2 开发](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8137713814) · [范围和工程检查](tasks/active/issue275/implementation.md)。仅替代 D218 的经销速览首格，个人归档、左侧列表、加工报价及明细试算沿用原规则。
+
+[速览](../features/next-desk/board/quote-price-inspector.tsx)的估算总成本取同一报价已保存的当前估算。它可以独立修改，切换修订、方案和调价档不切换估算。下方[只读对照](../server/quotes/fx-ledger/price-summary.ts)按对应修订和方案取当档成本，先判完整再应用当时加成率，不计销售调价差额。保留实际报出价、客户确认及订单成交各自的来源。无快照或前档证据不完整时不得用当前值补历史。
+
+[修订和方案创建](../server/quotes/version-workflows.ts)与[调价发布](../server/quotes/fx-ledger/events.ts)各自记录 1–5 字业务简称或短原因。按实际发布批次取原因，历史无值不推断。保留原系统编号、对客名称和完整原因。既有权限约束继续生效，不改变客户文件、订单、财务及汇率定价规则。
+
 ### D269 · C2 直采出运日历与历史时效
 
 2026-12-27 · Active · [批准的 C2 v1 范围](tasks/active/issue269-transit-calendar.md)。沿用 D224-B、D238、D252 和 D230-C1.1。仅在直采出运总表以[完整最终批次](../server/cargo/transit-times.ts)看待到厂记录，沿用整票预计日及上海快照日期，未来七天为次日起七个自然日。单独缺预计依据的批次可查看，不能由此开放登记。
@@ -213,6 +221,8 @@
 2026-12-23 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/221#issuecomment-7987441403)。仅 Junto Next 使用真实登录主体管理个人账号，保留 D070 个人隔离，独立于 Windows 原型和 D215 物料来源。以[账号管理](../server/personal-ainuoke/accounts.ts)和[本人接口](../server/personal-ainuoke/route.ts)为准。验证通过后加密持久化个人凭据，令牌只留内存。无固定八小时硬上限，保留上游有效性、拒绝暂停及 D109 风险提示。未授权向工具共享令牌或增加真实业务读取。
 
 ### D218 Next 个人报价归档与页头
+
+2026-12-28 · 部分 Superseded。仅 Next 经销工作台速览首格的加成前单件成本由上方 D275 的当前估算总成本替代。
 
 2026-12-23 · Active，限 [#219 v1 个人版、物料来源在标题后](tasks/active/issue219-next-quote-workspace-20261223.md)，不授权上线。归档是登录账号对报价的个人跟进分类。[单独事件](../server/quotes/personal-archive.ts)只追加，按当前账号独立版本核对。仅报价中心显式请求的列表按此分类，报价本身的确认、可见权限、关联订单、附件及历史不变。新建与旧链接照常可用。页面默认视图按现有用户和浏览器偏好保存。单件成本沿用试算的加成前口径，已确认金额按该报价的有效确认展示。页级视图紧随标题，操作靠右。D217 的跟进参考保持不变，U1 未获可用补充单位。
 

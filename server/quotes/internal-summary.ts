@@ -47,7 +47,10 @@ async function projectOutputs(c:PoolClient,a:TrustedIdentity,items:FxOutputItem[
    if(!checkOnly)applyOutput(s,rows);
  }
 }
-export async function readEstimates(client: PoolClient, sources: BusinessSource[], keys: EstimateColumn[]) {
+export async function readEstimates(
+  client: PoolClient, sources: Pick<BusinessSource, "id" | "revisionId">[], keys: EstimateColumn[],
+  sourceName?: (revisionId: string, priceVersionId: string) => string,
+) {
   const output = new Map<string, BusinessValues>();
   if (!keys.length) return output; // No Estimate query, conversion, cache or builder input.
   const rows = (await client.query(`SELECT e.quote_id,e.id,e.metadata->>'basedOnRevisionId' AS revision_id,e.metadata->>'sourcePriceVersionId' AS source_pv,e.metadata->>'ignoredForRevisionId' AS ignored,r.metadata->>'revisionLabel' AS label
@@ -66,7 +69,8 @@ export async function readEstimates(client: PoolClient, sources: BusinessSource[
       let value: string | number | null = null;
       if (e && key === "estimateRevision") {
         const stale = estimateCostIsStale({ defaultRevisionId: source.revisionId }, { basedOnRevisionId: e.revision_id, ignoredForRevisionId: e.ignored });
-        value = `${e.label ?? e.revision_id}${stale ? "（旧来源）" : e.revision_id !== source.revisionId ? "（已忽略旧来源）" : ""}`;
+        const label = sourceName ? sourceName(e.revision_id, e.source_pv) : (e.label ?? e.revision_id);
+        value = `${label}${stale ? "（旧来源）" : e.revision_id !== source.revisionId ? "（已忽略旧来源）" : ""}`;
       }
       if (key === "estimateTotal") value = total;
       // Difference is resolved against each actual PV below, not a made-up Estimate per PV.

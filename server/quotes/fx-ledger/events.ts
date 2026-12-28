@@ -20,6 +20,7 @@ import { orderHeads, propose, readCandidates } from "./orders.js";
 import { writePrice, decide } from "./write.js";
 
 export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxDraft, lock = false) {
+  if (!draft.shortReason) invalid("请填写调价原因");
   await checkDraft(c, a, draft);
   const eventId = draft.appendTo ?? draft.id;
   const included = draft.lines.filter((l) => l.ack);
@@ -89,6 +90,8 @@ export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxD
     );
   const orders = (await readCandidates(c, heads)).map((candidate) => propose(candidate, books.book, additions));
   const publicPreview: FxPreviewV5 = {
+    shortReason: draft.shortReason,
+    reason: draft.reason.trim() ? draft.reason : draft.shortReason,
     changes,
     orders: orders.map((o) => o.proposal),
     excluded,
@@ -132,14 +135,14 @@ export async function publish(c: PoolClient, a: TrustedIdentity, d: FxDraft, b: 
       eventId,
       d.rate,
       d.startsOn,
-      d.reason,
+      preview.reason,
       a.internalUserId,
-      { changes, orders: preview.orders, brands, selected, excluded },
+      { shortReason: preview.shortReason, changes, orders: preview.orders, brands, selected, excluded },
     ],
   );
   await publishBrands(c, a.internalUserId, policies, d);
   for (const p of orders) {
-    if (selected.includes(p.proposal.id)) await writePrice(c, a, p, d.reason, d.id);
+    if (selected.includes(p.proposal.id)) await writePrice(c, a, p, preview.reason, d.id);
     else if (!p.proposal.reason) await decide(c, a, p, "skip", p.proposal.target, "本次未选", { batchId: d.id });
   }
   const remaining = d.lines.filter((l) => !l.ack);

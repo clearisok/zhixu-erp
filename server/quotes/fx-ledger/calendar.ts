@@ -34,6 +34,10 @@ export type Snapshot = {
 export type Price = CalendarRow &
   FxSource & { originHash: string; snapshot: Snapshot; predecessor: string | null; evidence: string };
 export type Book = Map<string, Price[]>;
+export const ordinaryPriceId = (key: string) => "plan-" + productHash(key);
+export function planQuote(plan: Plan, sellingPrice: number) {
+  return (plan.pricingParameters.fxOffset === undefined ? truncateFinalQuoteValue(sellingPrice) : sellingPrice).toFixed(2);
+}
 export function priceRow(p: Price): CalendarRow {
   const { id, startsOn, rate, confirmed, quoted, confirmedOn, eventId, seq } = p;
   return { id, startsOn, rate, confirmed, quoted, confirmedOn, eventId, seq };
@@ -48,15 +52,16 @@ export function choice(book: Price[], day: string | null): PriceChoice | null {
       .sort()[0] ?? null;
   return { id: p.id, confirmed: p.confirmed, startsOn: p.startsOn, until, rate: p.rate, seq: p.seq };
 }
-export async function calendars(c: PoolClient, quoteIds: string[]): Promise<Book> {
+export async function calendars(c: PoolClient, quoteIds: string[], summaryRevisions?: string[]): Promise<Book> {
   const result = new Map<string, Price[]>();
   if (!quoteIds.length) return result;
   const prices = await c.query<Price>(
     `SELECT id,quote_id AS "quoteId",revision_id AS "revisionId",price_version_id AS "priceVersionId",
    seq::float8,starts_on::text AS "startsOn",rate::text,confirmed::text,quoted::text,confirmed_on::text AS "confirmedOn",
-   event_id::text AS "eventId",origin_hash AS "originHash",predecessor,evidence,snapshot
-   FROM quote_fx_prices WHERE quote_id=ANY($1::text[]) ORDER BY seq`,
-    [quoteIds],
+   event_id::text AS "eventId",origin_hash AS "originHash",predecessor,
+   ${summaryRevisions ? "'' AS evidence,jsonb_build_object('plan',snapshot->'plan') AS snapshot" : "evidence,snapshot"}
+   FROM quote_fx_prices WHERE quote_id=ANY($1::text[]) AND ($2::text[] IS NULL OR revision_id=ANY($2)) ORDER BY seq`,
+    [quoteIds, summaryRevisions ?? null],
   );
   for (const p of prices.rows) {
     const key = sourceKey(p);
@@ -130,11 +135,7 @@ export async function original(
   const originHash = productHash([costIdentity(revision, p), confirmation]);
   const metrics = calculatePriceVersionMetrics(projectForBrowser(p) as PriceVersion);
   const confirmedOn = new Date(Date.parse(confirmation.confirmedAt) + 8 * 3600000).toISOString().slice(0, 10);
-  const quoted = (
-    p.pricingParameters.fxOffset === undefined
-      ? truncateFinalQuoteValue(metrics.garmentSellingPrice)
-      : metrics.garmentSellingPrice
-  ).toFixed(2);
+  const quoted = planQuote(p, metrics.garmentSellingPrice);
   return {
     ...source,
     originHash,

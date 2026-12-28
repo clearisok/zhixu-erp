@@ -1,0 +1,175 @@
+/* The inspector is narrow even in a wide workspace. Size the price sheet to
+   its pane, independently of the order boards and processing quote view. */
+.wb-inspector:has(.wp-prices) {
+  gap: 14px;
+  container-type: inline-size;
+}
+[data-next-desk="yes"] .wb-inspector:has(.wp-prices) .wb-feature :is(.qc-quote-list-thumbnail, .qc-quote-list-thumbnail img) {
+  width: 64px;
+  height: 68px;
+}
+.wp-prices, .wp-totals {
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.wp-totals {
+  display: flex;
+  color: #64728b;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.wp-estimate, .wp-selected {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+}
+.wp-estimate {
+  background: #eff8f4;
+  border: 1px solid #cbe2d9;
+  border-radius: 9px 0 0 9px;
+}
+.wp-estimate:only-child { border-radius: 9px; }
+.wp-selected {
+  flex: 2;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  column-gap: 12px;
+  background: #f3f5ff;
+}
+.wp-selected small { grid-column: 1 / -1; }
+.wp-totals strong {
+  display: block;
+  font-size: 18px;
+  margin-top: 5px;
+  color: var(--forest);
+}
+.wp-estimate strong, .wp-grid .decrease { color: #07674e; }
+.wp-grid .increase, .wp-tools strong { color: #94450c; }
+.wp-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  color: #64728b;
+  text-align: left;
+  font-weight: 400;
+}
+.wp-tools b { color: var(--ink); font-size: 14px; }
+.wp-prices > .wp-tools:not(:empty) { margin: 12px 0 8px; }
+.wp-prices > .wp-tools:empty { height: 12px; }
+.wp-tools .qc-button {
+  margin-left: auto;
+  padding: 4px 0 4px 4px;
+  min-height: 32px;
+  height: auto;
+  font-size: 13px;
+}
+.wp-tools select.qc-control {
+  width: auto;
+  font-size: 13px;
+  border-radius: 7px;
+  height: 36px;
+}
+.wp-grid.qc-fx-scroll {
+  max-height: min(424px, 46vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 55px 8px;
+  margin: 0;
+}
+.wp-grid table {
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: 14px;
+  color: var(--ink);
+}
+.wp-grid :is(th,td) {
+  padding: 9px 8px;
+  white-space: normal;
+  border-bottom: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.wp-grid th {
+  font-size: 12px;
+  font-weight: 500;
+  background: #f6f8fc;
+  color: #536584;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.wp-grid :is(td,th):first-child { text-align: left; }
+.wp-grid th:first-child { width: 32%; }
+.wp-grid .wp-markup { display: inline-block; }
+.wp-grid td {
+  vertical-align: top;
+  font-size: inherit;
+  font-weight: 550;
+  border-top: 1px solid var(--line);
+}
+.wp-grid td[colspan] { vertical-align: middle; padding-block: 7px; }
+.wp-grid td small { margin-top: 3px; font-weight: 400; }
+.wp-grid tr[data-selected] { cursor: pointer; }
+.wp-grid tr[data-selected]:hover { background: #f6f8fd; }
+.wp-grid tr[data-selected="true"] { background: #f1f4ff; }
+.wp-grid tr[data-selected="true"] td:first-child { box-shadow: inset 3px 0 #4158d5; }
+.wp-grid button[aria-pressed] {
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  background: none;
+  width: 100%;
+  min-height: 30px;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.wp-grid button[aria-pressed="true"] { color: #334cc7; }
+.wp-prices :is(button,select,summary,.wp-grid):focus-visible {
+  outline: 2px solid #4158d5;
+  outline-offset: -2px;
+}
+.wp-breakdown {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  color: #334c79;
+}
+.wp-breakdown summary { cursor: pointer; }
+.wp-breakdown dl {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,55%);
+  gap: 7px;
+  margin: 10px 0 0;
+}
+.wp-breakdown dd { text-align: right; margin: 0; font-weight: 600; }
+@container (max-width: 460px) {
+  .wp-totals { flex-direction: column; }
+  .wp-totals .wp-estimate {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    border-radius: 9px 9px 0 0;
+  }
+  .wp-estimate small { margin: 0 0 0 auto; }
+  .wp-estimate strong { margin: 0; }
+  .wp-selected, .wp-estimate { padding: 10px 12px; }
+  .wp-grid table { font-size: 13px; }
+  .wp-grid th:first-child { width: 30%; }
+  .wp-grid :is(td,th) { padding-inline: 5px; }
+}
+@container (max-width: 355px) {
+  .wp-grid :is(td,th) { padding-inline: 3px; font-size: 12px; }
+  .wp-grid .wp-markup { letter-spacing: -0.5px; }
+  .wp-grid th:first-child { width: 30%; }
+  .wp-grid td:first-child { padding-left: 6px; }
+  .wp-tools { gap: 4px 7px; }
+  .wp-totals strong { font-size: 16px; }
+}

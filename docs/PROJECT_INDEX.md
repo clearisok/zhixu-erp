@@ -1,4 +1,6 @@
-2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 五字简称与调价原因 v2 · 待评审](tasks/active/issue275/README.md) · [交互稿](tasks/active/issue275/preview.html) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览 v2 实施与验收](tasks/active/issue275/implementation.md) · [报价中心](features/QUOTE_CENTER.md) · [调价台账](features/QUOTE_FX_LEDGER.md) · [PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 五字简称与调价原因 v2 · 已批准设计](tasks/active/issue275/README.md) · [交互稿](tasks/active/issue275/preview.html) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览与多版本调价对照 v1 · 历史设计](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/README.md) · [交互稿](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/preview.html) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

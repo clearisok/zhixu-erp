@@ -1,10 +1,8 @@
 import type { PoolClient } from "pg";
 import type { TrustedIdentity } from "../../auth/session.js";
 import { requirePermission } from "../../auth/permissions.js";
-import { productHash } from "../../sales-orders/product-snapshot.js";
 import { calculatePriceVersionMetrics } from "../../../features/quote-center/model/quote-calculations.js";
 import { projectForBrowser } from "../../../features/quote-center/model/exact-decimal-view.js";
-import { truncateFinalQuoteValue } from "../../../features/quote-center/model/final-quote-format.js";
 import type { PriceVersion } from "../../../features/quote-center/model/quote-view-model.js";
 import type { CalendarRow, FxOverview, PriceSummary } from "../../../features/quote-center/model/fx-ledger.js";
 import { projectQuoteResponse } from "../quote-response.js";
@@ -13,7 +11,7 @@ import { canAdjust, canPrice, has, revisionAccess, ledgerReadOnly, sourceOf, con
 import { orderHeads, readCandidates } from "./orders.js";
 import { canVerify, currentPlan } from "./reviews.js";
 import { loadBooks } from "./books.js";
-import { calendars, priceRow } from "./calendar.js";
+import { calendars, ordinaryPriceId, planQuote, priceRow } from "./calendar.js";
 
 export async function overview(c: PoolClient, a: TrustedIdentity, id: string): Promise<FxOverview> {
   requirePermission(a.permissions, "quote.view");
@@ -42,16 +40,13 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
       const row: CalendarRow = p
         ? priceRow(p)
         : {
-            id: "plan-" + productHash(key),
+            id: ordinaryPriceId(key),
             seq: 0,
             eventId: null,
             startsOn: null,
             rate: plan.pricingParameters.usdCnyRate ?? "",
             confirmed: e.confirmed ?? "",
-            quoted: (plan.pricingParameters.fxOffset === undefined
-              ? truncateFinalQuoteValue(m.garmentSellingPrice)
-              : m.garmentSellingPrice
-            ).toFixed(2),
+            quoted: planQuote(plan, m.garmentSellingPrice),
             confirmedOn: plan.confirmation?.confirmedAt?.slice(0, 10) ?? "",
           };
       const until = all.find((x) => x.seq > row.seq && x.startsOn)?.startsOn ?? null;

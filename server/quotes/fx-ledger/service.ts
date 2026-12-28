@@ -19,6 +19,7 @@ import {
 import { parseDraft, desk, search, saveDraft, batches } from "./registry.js";
 import { previewBatch, publish } from "./events.js";
 import { overview, frozenSheet } from "./overview.js";
+import { priceSummary } from "./price-summary.js";
 import { review, ranges, decision, queue } from "./reviews.js";
 
 type Body = Record<string, unknown>;
@@ -31,6 +32,10 @@ async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
     return action === "v5.intent" ? readIntent(c, a, uuid(b.orderId)) : command(c, a, b, () => rememberIntent(c, a, b));
   }
   if (action === "v5.outputs") return outputGroups(c, a, b.items);
+  if (action === "v5.priceSummary") {
+    exactKeys(b, ["action", "quoteId"]);
+    return priceSummary(c, a, textField(b.quoteId));
+  }
   if (action === "v5.overview") return overview(c, a, textField(b.quoteId));
   if (action === "v5.sheet") return frozenSheet(c, a, textField(b.quoteId), textField(b.priceId));
   if (action === "v5.ranges") return ranges(c, a, uuid(b.orderId), textField(b.quoteId));

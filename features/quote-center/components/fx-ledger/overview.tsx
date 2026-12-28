@@ -1,11 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useProtectedRouter } from "@/components/foundation/server-navigation-protection";
 import { AppShell, Button, Card, PageContainer, Modal } from "@/components/foundation";
 import { useServerSession } from "@/features/server-auth";
-import { quoteListReturn } from "../../server/quote-board-return";
+import { quoteListReturn, readQuoteBoard } from "../../server/quote-board-return";
 import { QuoteOrderPricingDialog } from "../quote-order-pricing";
+import { sourceKey } from "../../model/fx-ledger";
 import type { FxOverview, OrderProposal, PriceSummary } from "../../model/fx-ledger";
 import { ReviewDialog } from "./review";
 import { eventName, Facts, Grid, Loading, money, period, rate, status, useLedger } from "./shared";
@@ -21,9 +22,20 @@ export function PriceOverview({ id }: { id: string }) {
     router = useProtectedRouter(),
     session = useServerSession();
   const { value: data, ...load } = useLedger<FxOverview>("overview", { quoteId: id });
-  const [selected, pick] = useState(query.get("row") || ""),
+  const [picked, pick] = useState(query.get("row")),
     [basis, show] = useState<PriceSummary>(),
     [order, inspect] = useState(query.get("order") || "");
+  // Without sales access the inspector only sees the live plan. Locate
+  // the base of that exact group without encoding an FX row in the link.
+  const back = readQuoteBoard(session, query)?.position;
+  const price = !session.hasPermission("commercial.sale.view") && back?.selectedId === id ? back.price : undefined;
+  const baseKey = price?.rowId && price.selectedKey;
+  const selected = picked ?? (baseKey && data?.prices.find(p =>
+    !p.price.startsOn && sourceKey(p) === baseKey)?.price.id) ?? "";
+  const focusRow = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (data && (query.get("row") || baseKey)) focusRow.current?.scrollIntoView({ block: "nearest" });
+  }, [data, query, baseKey]);
   const [exporting, setExporting] = useState(""),
     [result, tell] = useState("");
   const canExport = (
@@ -127,6 +139,7 @@ export function PriceOverview({ id }: { id: string }) {
                 </span>
               </div>
               {result && <p role="status">{result}</p>}
+              {(selected || (baseKey && picked === null)) && !current && <p role="alert">该价格已变化或不可见，请重新选择。</p>}
               <Grid
                 label="报价版本与价格"
                 heads={[
@@ -153,6 +166,7 @@ export function PriceOverview({ id }: { id: string }) {
                   return (
                     <tr
                       key={p.price.id}
+                      ref={selectedNow ? focusRow : undefined}
                       className="fx5-selectable"
                       data-selected={selectedNow}
                       onClick={(e) => {

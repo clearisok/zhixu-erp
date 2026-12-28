@@ -1,0 +1,36 @@
+{
+  "baselineSha": "8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e",
+  "level": "V3",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue275/implementation.md"
+  },
+  "pages": [
+    "quote-list",
+    "quote-detail"
+  ],
+  "paths": [
+    "features/next-desk/board/price-selection.ts",
+    "features/next-desk/board/quote-price-inspector.css",
+    "features/next-desk/board/quote-price-inspector.tsx",
+    "features/next-desk/boards.tsx",
+    "features/quote-center/components/fx-ledger/events.tsx",
+    "features/quote-center/components/fx-ledger/form.tsx",
+    "features/quote-center/components/fx-ledger/ledger.css",
+    "features/quote-center/components/fx-ledger/overview.tsx",
+    "features/quote-center/components/production-quote-list-page.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/quote-short-label-input.tsx",
+    "features/quote-center/components/revision-manager-modal.tsx",
+    "features/quote-center/model/fx-ledger.ts",
+    "features/quote-center/model/quote-price-summary.ts",
+    "features/quote-center/model/quote-short-label.ts",
+    "features/quote-center/model/quote-view-model.ts",
+    "features/quote-center/server/quote-board-return.ts"
+  ],
+  "visibleDifference": "经销速览展示已保存估算和按修订、方案及调价批次对照的四列表格。修订、价格方案和汇率调价表单增加五字简称或短原因，打开报价可定位选中价格。",
+  "evidence": [
+    "docs/tasks/active/issue275/implementation.md",
+    "docs/tasks/active/issue275/README.md"
+  ]
+}

@@ -18,7 +18,7 @@ import { restoreRestrictedQuoteCosts } from "./restricted-save.js";
 import { createQuoteRepository, type QuoteMutationHook } from "./repository.js";
 import { createServerQuoteDraft } from "./draft.js";
 import { allocateQuoteCode } from "./numbering.js";
-import { applyQuoteVersionCommand, type QuoteVersionCommand } from "./version-workflows.js";
+import { applyQuoteVersionCommand, preserveVersionLabels, type QuoteVersionCommand } from "./version-workflows.js";
 import { applyEstimateCommand, type EstimateCommand } from "./estimate-workflows.js";
 import { applyQuoteConfirmation, type QuoteConfirmationCommand } from "./confirmation-workflows.js";
 import { findTermsByQuoteProvenance } from "../confirmed-commercial-terms/repository.js";
@@ -207,7 +207,7 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
     async createPreparedDraftInTransaction(client: PoolClient, actor: TrustedIdentity, input: CreationInput, parameters: ServerQuote["revisions"][number]["priceVersions"][number]["pricingParameters"], names: { brand: string; salesperson: string }, context: QuoteMutationContext = {}, defaults?: {laborDescription:string;otherCost:{name:string;amount:string|null}|null}) {
       requirePermission(actor.permissions, "quote.create");
       const createdAt = now();
-      const draft = createServerQuoteDraft({ quoteId: nextUuid(), revisionId: nextUuid(), priceVersionId: nextUuid(), quoteCode: await allocateQuoteCode(client, createdAt) }, actor, createdAt);
+      const draft = createServerQuoteDraft({ quoteId: nextUuid(), revisionId: nextUuid(), priceVersionId: nextUuid(), quoteCode: await allocateQuoteCode(client, createdAt) }, actor, createdAt, input.quoteType);
       const revision = draft.revisions[0];
       revision.baseInfo = { ...revision.baseInfo, quoteType: input.quoteType, brandId: input.fields.brandId ?? "", brandName: names.brand, salespersonId: input.fields.salespersonId ?? "", salespersonName: names.salesperson, quoteStyleNo: input.fields.styleNo, styleName: input.fields.styleName, garmentLeadDate: input.fields.garmentLeadDate, note: input.fields.note };
       revision.priceVersions[0].quantity = input.fields.quantity;
@@ -297,6 +297,9 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
       try {
         const restored = actor.permissions.includes("quote.cost.view") ? restoreRestrictedConfirmation(actor, content, before.quote) : restoreRestrictedQuoteCosts(content, before.quote);
         input = normalizeServerQuote({ ...restored, activeEstimateCost: before.quote.activeEstimateCost, estimateCostHistory: before.quote.estimateCostHistory } as ServerQuote);
+        // The restricted allowlist already restores unprojected fields from the CAS baseline.
+        if (actor.permissions.includes("quote.cost.view"))
+          preserveVersionLabels(input, before.quote, actor.permissions.includes("quote.revision.view"));
         restoreProcessingHiddenFacts(input,before.quote);
         validateQuote(input);
       } catch (error) {

@@ -149,6 +149,7 @@ export function ledgerOperations({ pool, actor, q, r, pv }: Awaited<ReturnType<t
     const value: FxDraft = {
       id: randomUUID(),
       version: 0,
+      shortReason: "客户议价",
       reason: "Customer amendment",
       rate,
       startsOn,

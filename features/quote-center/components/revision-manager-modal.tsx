@@ -10,6 +10,9 @@ import { BASE_PRICE_VERSION_NAME, type QuoteRevision, type QuoteRevisionReason, 
 import type { EstimateCost } from "../model/quote-view-model";
 import { readableEstimateQuote, type QuoteEditorData as Quote } from "../model/quote-editor-data";
 import { EstimateCostPanel } from "./estimate-cost-panel";
+import { nextDeskEnabled } from "../authority/quote-authority";
+import { normalizeShortLabel } from "../model/quote-short-label";
+import { QuoteShortLabelInput } from "./quote-short-label-input";
 import { PermissionButton } from "@/features/permissions";
 
 const reasonOptions: SelectOption[] = ["客户调价", "面料价格变化", "辅料价格变化", "工价调整", "交期变化", "基础信息调整", "其他"].map((label) => ({ value: label, label }));
@@ -43,7 +46,7 @@ type RevisionManagerModalProps = {
   onSetDefault?: (revision: QuoteRevision) => void;
   onView: (revision: QuoteRevision) => void;
   onCanUpdate: (revision: QuoteRevision) => boolean;
-  onCreate: (source: QuoteRevision, reason: QuoteRevisionReason, note: string) => Promise<void>;
+  onCreate: (source: QuoteRevision, reason: QuoteRevisionReason, note: string, shortName?: string) => Promise<void>;
   onEstimateChange: (estimate: EstimateCost) => void;
   onEstimateGenerate: (source: QuoteRevision, regenerate: boolean, sourcePriceVersionId?: string) => void;
   onEstimateSave?: () => Promise<void>;
@@ -62,6 +65,9 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
   const [reason, setReason] = useState<QuoteRevisionReason | "">("");
   const [note, setNote] = useState("");
   const [reasonError, setReasonError] = useState("");
+  const [labelDraft, setLabelDraft] = useState<string | null>(null);
+  const [labelRequired, setLabelRequired] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [copyDecisionOpen, setCopyDecisionOpen] = useState(false);
   const [copyBeforeUpdate, setCopyBeforeUpdate] = useState(true);
   const [sourcePriceId, setSourcePriceId] = useState("");
@@ -70,6 +76,8 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
   const estimateSelected = selectedId === "estimate-cost";
   const selected = revisions.find((revision) => revision.revisionId === selectedId) ?? revisions.find((revision) => revision.revisionId === quote.defaultRevisionId) ?? revisions[0];
   if (!selected) return null;
+  const needsShortName = serverMode && nextDeskEnabled() && selected.baseInfo.quoteType === "distribution";
+  const shortName = labelDraft ?? (needsShortName && reason !== "其他" ? normalizeShortLabel(reason) : "");
   const selectedSource = selected.priceVersions.find(p => p.id === sourcePriceId) ?? selected.priceVersions.find(p => p.name === BASE_PRICE_VERSION_NAME) ?? selected.priceVersions[0];
   const nextIdentity = getNextRevisionLabel({ selectedRevision: selected, allRevisions: revisions });
   const sourceRevision = selected.parentRevisionId ? revisions.find((revision) => revision.revisionId === selected.parentRevisionId) : null;
@@ -88,11 +96,16 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
     setReason("");
     setNote("");
     setReasonError("");
+    setLabelDraft(null);
+    setLabelRequired(false);
+    setComposing(false);
   };
 
   const submitUpdate = () => {
+    if (composing) return;
     if (!reason) { setReasonError("请选择更新原因"); return; }
-    return onCreate(selected, reason, note);
+    if (needsShortName && !normalizeShortLabel(shortName)) { setLabelRequired(true); return; }
+    return onCreate(selected, reason, note, needsShortName ? normalizeShortLabel(shortName) : undefined);
   };
 
   const footer = estimateSelected ? <Button variant="secondary" onClick={onClose}>关闭</Button> : mode === "overview" ? <>
@@ -141,7 +154,13 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
         <div className="qc-revision-route"><RevisionLabel revision={selected} /><span>→</span><span className="qc-revision-label">V{nextIdentity.mainlineVersion}{nextIdentity.branchSequence !== null && <sup>{nextIdentity.branchSequence}</sup>}</span></div>
         <p>{copyBeforeUpdate ? "将基于当前所选报价版本生成完整独立快照；来源报价版本永久保留只读。" : "将按现有更新流程创建最终报价快照，不预先生成中间副本；历史报价版本仍保持只读。"}</p>
         {selected.confirmationSummary.confirmedCount > 0 && <div className="qc-revision-confirmation-note">该来源含客户确认。新报价版本会保留来源关系，但有效客户确认将重置为未确认。</div>}
-        <div className="qc-modal-form"><FormItem label="更新原因" required><SearchableSelect value={reason} options={reasonOptions} placeholder="请选择更新原因" onChange={(value) => { setReason(value as QuoteRevisionReason); setReasonError(""); }} /></FormItem>{reasonError && <p className="qc-form-alert">{reasonError}</p>}<FormItem label="补充说明"><textarea className="qc-control" value={note} onChange={(event) => setNote(event.target.value)} placeholder="可选，例如：客户要求调整面料供应商" /></FormItem></div>
+        <div className="qc-modal-form">
+          <FormItem label="更新原因" required><SearchableSelect value={reason} options={reasonOptions} placeholder="请选择更新原因" onChange={(value) => { setReason(value as QuoteRevisionReason); setReasonError(""); }} /></FormItem>
+          {reasonError && <p className="qc-form-alert">{reasonError}</p>}
+          {needsShortName && <QuoteShortLabelInput label="报价简称" value={shortName} onChange={setLabelDraft}
+            placeholder="例如换面料" showError={labelRequired} onComposingChange={setComposing} />}
+          <FormItem label="补充说明"><textarea className="qc-control" value={note} onChange={(event) => setNote(event.target.value)} placeholder="可选，例如：客户要求调整面料供应商" /></FormItem>
+        </div>
       </div>}
     </div>
   </Modal>

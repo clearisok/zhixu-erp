@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { normalizeShortLabel } from "../../../features/quote-center/model/quote-short-label.js";
 import {
   sourceKey,
   validDay,
@@ -28,8 +29,9 @@ import {
 } from "./common.js";
 
 export function parseDraft(raw: unknown, strict: boolean): FxDraft {
-  exactKeys(raw, ["id", "appendTo", "version", "reason", "rate", "startsOn", "lines"]);
-  const d = raw as FxDraft;
+  exactKeys(raw, ["id", "appendTo", "version", "shortReason", "reason", "rate", "startsOn", "lines"]);
+  // Don't mutate the request used for the idempotency receipt.
+  const d = { reason: "", ...raw } as FxDraft;
   d.id = uuid(d.id);
   if (d.appendTo !== undefined) d.appendTo = uuid(d.appendTo);
   if (
@@ -39,6 +41,9 @@ export function parseDraft(raw: unknown, strict: boolean): FxDraft {
     d.lines.length > 300 ||
     typeof d.reason !== "string" ||
     d.reason.length > 1000 ||
+    d.reason.includes("\0") ||
+    (d.shortReason !== undefined &&
+      (typeof d.shortReason !== "string" || d.shortReason.length > 1000 || d.shortReason.includes("\0"))) ||
     typeof d.rate !== "string" ||
     d.rate.length > 10 ||
     typeof d.startsOn !== "string" ||
@@ -50,7 +55,10 @@ export function parseDraft(raw: unknown, strict: boolean): FxDraft {
     d.rate = canonicalDecimal(d.rate);
   }
   if ((strict || d.startsOn) && !validDay(d.startsOn)) invalid("成衣交期起始日无效");
-  if (strict) textField(d.reason, 1000);
+  // Keep unfinished input editable. Never infer a short reason from a legacy note.
+  const shortReason = normalizeShortLabel(d.shortReason);
+  if (strict && !shortReason) invalid("调价原因须为 1 至 5 个可见字符");
+  if (shortReason) d.shortReason = shortReason;
   for (const l of d.lines) {
     exactKeys(l, [
       "quoteId",
@@ -91,12 +99,13 @@ export function parseDraft(raw: unknown, strict: boolean): FxDraft {
 }
 export async function checkDraft(c: PoolClient, a: TrustedIdentity, d: FxDraft) {
   const current = (
-    await c.query("SELECT max(version) AS version FROM quote_fx_drafts WHERE id=$1 AND actor_id=$2", [
-      d.id,
-      a.internalUserId,
-    ])
+    await c.query<{ version: number; shortReason: string | null }>(
+      `SELECT version, body->>'shortReason' AS "shortReason" FROM quote_fx_drafts
+       WHERE id=$1 AND actor_id=$2 ORDER BY version DESC LIMIT 1`,
+      [d.id, a.internalUserId],
+    )
   ).rows[0];
-  if ((current.version ?? 0) !== d.version) conflict("草稿已变化，请重新打开");
+  if ((current?.version ?? 0) !== d.version) conflict("草稿已变化，请重新打开");
   const rows = (
     await c.query(
       "SELECT id::text,event_id::text,rate::text,starts_on::text FROM quote_fx_batches WHERE id=$1 OR id=$2",
@@ -109,10 +118,13 @@ export async function checkDraft(c: PoolClient, a: TrustedIdentity, d: FxDraft) 
     if (!root || canonicalDecimal(root.rate) !== d.rate || root.starts_on !== d.startsOn)
       conflict("追加批次须沿用原汇率及起始日");
   }
+  return current;
 }
 export async function saveDraft(c: PoolClient, a: TrustedIdentity, d: FxDraft) {
-  await checkDraft(c, a, d);
+  const current = await checkDraft(c, a, d);
   const body = { ...d, version: d.version + 1 };
+  // Older editors omit the field. Only an explicit empty input clears it.
+  if (body.shortReason === undefined && current?.shortReason != null) body.shortReason = current.shortReason;
   await c.query("INSERT INTO quote_fx_drafts(id,actor_id,version,body) VALUES($1,$2,$3,$4)", [
     d.id,
     a.internalUserId,

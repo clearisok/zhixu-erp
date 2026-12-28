@@ -9,6 +9,8 @@ import {changeQuote} from "../server/quote-server-client";
 import { quoteListReturn } from "../server/quote-board-return";
 import {confirmationAggregateStatus} from "../model/quote-workflows";
 import {EstimateCostPanel} from "./estimate-cost-panel";
+import { normalizeShortLabel } from "../model/quote-short-label";
+import { QuoteShortLabelInput } from "./quote-short-label-input";
 import {QuoteOrderPriceEntry} from "./quote-order-pricing";
 import {QuoteCreationOrigin} from "./quote-creation-origin";
 
@@ -201,6 +203,9 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const [versionModal, setVersionModal] = useState<VersionModalState>(null);
   const [priceVersionDeleteTargetId, setPriceVersionDeleteTargetId] = useState<string | null>(null);
   const [versionDraft, setVersionDraft] = useState({ name: "", quantity: "", description: "" });
+  const [planLabelDraft, setPlanLabelDraft] = useState<string | null>(null);
+  const [planLabelRequired, setPlanLabelRequired] = useState(false);
+  const [planLabelComposing, setPlanLabelComposing] = useState(false);
   const [versionError, setVersionError] = useState("");
   const [toast, setToast] = useState("");
   const [isDirty, setIsDirty] = useState(false);
@@ -507,6 +512,9 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const openVersionModal = (mode: "copy" | "edit", source: PriceVersion) => {
     if (quoteFrozen) return;
     setVersionError("");
+    setPlanLabelDraft(null);
+    setPlanLabelRequired(false);
+    setPlanLabelComposing(false);
     setVersionDraft({
       name: mode === "copy" ? "" : source.name,
       quantity: mode === "copy" || source.quantity === null ? "" : String(source.quantity),
@@ -515,9 +523,12 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     setVersionModal({ mode, sourceId: source.id });
   };
 
+  const needsPlanLabel = nextPlans && versionModal?.mode === "copy" && revision.baseInfo.quoteType === "distribution";
+  const planLabel = planLabelDraft ?? (needsPlanLabel ? normalizeShortLabel(versionDraft.name) : "");
   const submitVersionModal = async () => {
-    if (!versionModal) return;
+    if (!versionModal || planLabelComposing) return;
     if (!versionDraft.name.trim()) { setVersionError("请填写价格版本名称"); return; }
+    if (needsPlanLabel && !normalizeShortLabel(planLabel)) { setPlanLabelRequired(true); return; }
     const quantity = parseNumberDraft(versionDraft.quantity);
     if (quantity === null) { setVersionError("请填写价格版本数量"); return; }
     if (serverMode) {
@@ -528,7 +539,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     const source = sourceVersions.find((version) => version.id === versionModal.sourceId);
     if (!source) return;
     if (serverMode) {
-      const completed = await serverVersionAction({ action: versionModal.mode === "copy" ? "price.create" : "price.update", revisionId: revision.revisionId, priceVersionId: source.id, name: versionDraft.name.trim(), quantity: versionDraft.quantity, description: versionDraft.description });
+      const completed = await serverVersionAction({ action: versionModal.mode === "copy" ? "price.create" : "price.update", revisionId: revision.revisionId, priceVersionId: source.id, name: versionDraft.name.trim(), quantity: versionDraft.quantity, description: versionDraft.description,
+        ...(needsPlanLabel && { shortName: normalizeShortLabel(planLabel) }) });
       if (completed) setVersionModal(null);
       return;
     }
@@ -1140,9 +1152,9 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     return true;
   };
 
-  const createRevision = async (source: QuoteRevision, reason: QuoteRevisionReason, note: string) => {
+  const createRevision = async (source: QuoteRevision, reason: QuoteRevisionReason, note: string, shortName?: string) => {
     if (serverMode) {
-      if (await serverVersionAction({ action: "revision.create", sourceRevisionId: source.revisionId, reason, note })) setRevisionManagerOpen(false);
+      if (await serverVersionAction({ action: "revision.create", sourceRevisionId: source.revisionId, reason, note, ...(shortName && { shortName }) })) setRevisionManagerOpen(false);
       return;
     }
     assertBrowserQuoteWrite();
@@ -1491,7 +1503,16 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     <Modal open={exportDifferenceWarningOpen} title="发现未确认的价格版本差异" description="建议确认后再导出；该提醒不会阻止你继续导出。" onClose={() => setExportDifferenceWarningOpen(false)} className="qc-export-difference-modal" footer={<><Button variant="secondary" onClick={() => { setExportDifferenceWarningOpen(false); setPriceDifferencesOpen(true); }}>查看差异</Button><Button onClick={() => { setExportDifferenceWarningOpen(false); setExportOpen(true); }}>仍然导出</Button></>}><div className="qc-export-difference-warning"><strong>{unconfirmedCostDifferences.length} 项未确认差异</strong><p>已明确标记为独立调整的版本差异不会出现在这里。</p></div></Modal>
     {pricePicker.modal}
     <QuoteExportModal plans={exportPlans} fields={exportFields} onPlans={setExportPlans} onFields={setExportFields} revisions={quote.revisions.filter(r=>!r.readOnly||can("quote.revision.view"))} editTemplate={can("settings.template.edit")} serverMode={serverMode} open={exportOpen&&!pricePicker.modal} revisionLabel={revision.revisionLabel} scope={exportScope} guardMode={exportGuardMode} loading={exporting} onScopeChange={setExportScope} onClose={() => setExportOpen(false)} onExport={async () => { await exportCurrentRevision(); }} onExportSaved={async () => { await exportSavedRevision(); }} onSaveAndExport={saveAndExportRevision} />
-    <Modal open={Boolean(versionModal)} title={creatingSecondPriceVersion ? "创建价格版本" : versionModal?.mode === "copy" ? "复制价格版本" : "编辑价格版本"} description={versionModal?.mode === "copy" ? `基于当前${creatingSecondPriceVersion ? "基础价格" : "查看的价格版本"}复制面料、辅料、工价和其他费用；不会复制数量与客户确认结果。` : "修改名称、数量和说明，不改变该版本成本。"} onClose={() => setVersionModal(null)} onSubmit={submitVersionModal} footer={versionModal?.mode === "edit" ? <div className="qc-modal-footer-split"><Button permission="quote.price_version.delete" variant="danger" onClick={() => requestDeletePriceVersion(versionModal.sourceId)}>删除价格版本</Button><div><Button variant="secondary" onClick={() => setVersionModal(null)}>取消</Button><Button type="submit">保存修改</Button></div></div> : <><Button variant="secondary" onClick={() => setVersionModal(null)}>取消</Button><Button type="submit">{creatingSecondPriceVersion ? "确认创建" : "确认复制"}</Button></>}><div className="qc-modal-form"><FormItem label="价格版本名称" required><input className={`qc-control ${versionError ? "qc-control-error" : ""}`} autoFocus value={versionDraft.name} placeholder="请填写价格版本名称" onChange={(event) => { setVersionDraft({ ...versionDraft, name: event.target.value }); if (versionError) setVersionError(""); }} /></FormItem>{versionError && <p className="qc-form-alert">{versionError}</p>}<FormItem label="数量" required><input className="qc-control" inputMode="decimal" placeholder="请输入数量" value={versionDraft.quantity} onChange={(event) => { if (/^\d*(?:\.\d*)?$/.test(event.target.value)) setVersionDraft({ ...versionDraft, quantity: event.target.value }); }} /></FormItem><FormItem label="说明"><textarea className="qc-control" value={versionDraft.description} onChange={(event) => setVersionDraft({ ...versionDraft, description: event.target.value })} /></FormItem></div></Modal>
+    <Modal open={Boolean(versionModal)} title={creatingSecondPriceVersion ? "创建价格版本" : versionModal?.mode === "copy" ? "复制价格版本" : "编辑价格版本"} description={versionModal?.mode === "copy" ? `基于当前${creatingSecondPriceVersion ? "基础价格" : "查看的价格版本"}复制面料、辅料、工价和其他费用；不会复制数量与客户确认结果。` : "修改名称、数量和说明，不改变该版本成本。"} onClose={() => setVersionModal(null)} onSubmit={submitVersionModal} footer={versionModal?.mode === "edit" ? <div className="qc-modal-footer-split"><Button permission="quote.price_version.delete" variant="danger" onClick={() => requestDeletePriceVersion(versionModal.sourceId)}>删除价格版本</Button><div><Button variant="secondary" onClick={() => setVersionModal(null)}>取消</Button><Button type="submit">保存修改</Button></div></div> : <><Button variant="secondary" onClick={() => setVersionModal(null)}>取消</Button><Button type="submit">{creatingSecondPriceVersion ? "确认创建" : "确认复制"}</Button></>}>
+      <div className="qc-modal-form">
+        <FormItem label="价格版本名称" required><input className={`qc-control ${versionError ? "qc-control-error" : ""}`} autoFocus value={versionDraft.name} placeholder="请填写价格版本名称" onChange={(event) => { setVersionDraft({ ...versionDraft, name: event.target.value }); if (versionError) setVersionError(""); }} /></FormItem>
+        {versionError && <p className="qc-form-alert">{versionError}</p>}
+        {needsPlanLabel && <QuoteShortLabelInput label="方案简称" value={planLabel} onChange={setPlanLabelDraft}
+          placeholder="例如加绣花" showError={planLabelRequired} onComposingChange={setPlanLabelComposing} />}
+        <FormItem label="数量" required><input className="qc-control" inputMode="decimal" placeholder="请输入数量" value={versionDraft.quantity} onChange={(event) => { if (/^\d*(?:\.\d*)?$/.test(event.target.value)) setVersionDraft({ ...versionDraft, quantity: event.target.value }); }} /></FormItem>
+        <FormItem label="说明"><textarea className="qc-control" value={versionDraft.description} onChange={(event) => setVersionDraft({ ...versionDraft, description: event.target.value })} /></FormItem>
+      </div>
+    </Modal>
     <Modal open={Boolean(priceVersionDeleteTargetId)} title="删除价格版本？" description="删除后，此价格版本将从当前报价中移除，操作不可撤销。" onClose={() => setPriceVersionDeleteTargetId(null)} onSubmit={confirmDeletePriceVersion} footer={<><Button variant="secondary" onClick={() => setPriceVersionDeleteTargetId(null)}>取消</Button><Button type="submit" variant="danger">确认删除</Button></>}>
       <div className="qc-delete-price-version-message"><p>确认删除“{revision.priceVersions.find((version) => version.id === priceVersionDeleteTargetId)?.name ?? "当前价格版本"}”吗？</p>{revision.priceVersions.find((version) => version.id === priceVersionDeleteTargetId)?.confirmation && <strong>该价格版本已有客户确认信息，请确认是否删除。</strong>}</div>
     </Modal>

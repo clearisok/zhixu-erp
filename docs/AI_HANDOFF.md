@@ -1,8 +1,8 @@
-# 织序 Next · 报价速览方案评审
+# 织序 Next · 报价速览 v2
 
-2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275](https://github.com/clearisok/zhixu-erp/issues/275) · [设计和验收 v2](tasks/active/issue275/README.md)
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 批准开发](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8137713814) · [核验与回退](tasks/active/issue275/implementation.md)
 
-从干净主线建立 `chore/quote-preview-design-275`，沿用[设计 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)。[交互稿](tasks/active/issue275/preview.html) 可离线打开。D218 仍有效。后续先核对用户对五字简称、短原因可见范围、速览取值与分档成本的决定，获批前不实施。未授权合并或部署。
+沿用 `chore/quote-preview-design-275` 和[原草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)，从干净设计提交 `bee81b7542d81ffb4353542ccbb633fcb6bd3359` 实施。D275 仅替代 D218 的经销速览首格。已通过 Next 前端与服务端构建、隔离 PostgreSQL 和 Chrome 页面验证。交付前将本次决策文档用实际 Git 提交前向绑定，保留原截图和历史记录。待用户评审，未授权合并、部署或关闭需求。
 
 ## 独立任务 · C2 出运日历与动态齐套
 

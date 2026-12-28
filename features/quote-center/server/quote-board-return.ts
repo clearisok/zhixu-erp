@@ -1,6 +1,16 @@
 import type { ServerSessionState } from "../../server-auth/server-session-model";
 
+export type PricePosition = {
+  revisionId: string;
+  planKey: string;
+  selectedKey: string;
+  expanded: string[];
+  rowId: string;
+  scrollTop: number;
+};
+
 export type QuoteBoardPosition = {
+  price?: PricePosition;
   selectedId: string;
   filter: string;
   scrollTop: number;

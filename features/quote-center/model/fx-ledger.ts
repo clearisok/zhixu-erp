@@ -97,6 +97,7 @@ export type FxDraft = {
   version: number;
   rate: string;
   startsOn: string;
+  shortReason?: string;
   reason: string;
   lines: FxInput[];
 };
@@ -163,6 +164,8 @@ export type OrderProposal = {
 export type FxExclusion = FxSource & { label: string };
 export type FxPreviewV5 = {
   fingerprint: string;
+  shortReason: string;
+  reason: string;
   changes: FxChange[];
   excluded: FxExclusion[];
   orders: OrderProposal[];
@@ -175,6 +178,7 @@ export type FxBatch = {
   seq: number;
   rate: string;
   startsOn: string;
+  shortReason?: string;
   reason: string;
   at: string;
   actor: string;

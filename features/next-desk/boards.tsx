@@ -1,7 +1,8 @@
 "use client";
 import { NextHeader } from "@/components/foundation/app-shell";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { QuoteBoardPosition } from "@/features/quote-center/server/quote-board-return";
+import { QuotePriceInspector, QuoteActions } from "./board/quote-price-inspector";
+import type { PricePosition, QuoteBoardPosition } from "@/features/quote-center/server/quote-board-return";
 import {
   ArrowUpRight,
   ChevronRight,
@@ -107,12 +108,9 @@ function quoteRowPrice(row: Quote) {
     ? "confirmed" : "price");
 }
 
-function unitCostText(row: Quote) {
-  return row.unitCosts?.map(v => v === null ? "—" : "¥" + v.toFixed(2)).join(" / ") || "—";
-}
-
 export function Quotes({
   initialPosition,
+  refresh,
   onCurrent,
   onFile,
   archived,
@@ -122,6 +120,7 @@ export function Quotes({
   target,
 }: {
   initialPosition?: QuoteBoardPosition;
+  refresh: (position: QuoteBoardPosition, automatic: boolean) => void;
   onCurrent: (row?: Quote) => void;
   onFile: (row: Quote) => void;
   archived: boolean;
@@ -138,9 +137,11 @@ export function Quotes({
   useLayoutEffect(() => {
     if (pane.current) pane.current.scrollTop = initialTop;
   }, [initialTop]);
-  const openDetails = (row: Quote) => open(row, {
-    selectedId: row.id, filter, scrollTop: pane.current?.scrollTop ?? 0,
+  const [restored, setRestored] = useState(initialPosition);
+  const position = (row: Quote, price?: PricePosition) => ({
+    selectedId: row.id, filter, scrollTop: pane.current?.scrollTop ?? 0, price,
   });
+  const openDetails = (row: Quote, price?: PricePosition) => open(row, position(row, price));
   const list = rows.filter(
     (q) => filter === "本页全部" || quotePhase(q) === filter,
   );
@@ -150,8 +151,7 @@ export function Quotes({
     return () => onCurrent(undefined);
   }, [onCurrent, q]);
   const processing = q?.summary?.quoteType === "processing";
-  const field = (k: keyof NonNullable<Quote["business"]>) =>
-    q.business?.[k]?.display ?? "—";
+  const actions = { archived, file: () => onFile(q), open: (price?: PricePosition) => openDetails(q, price) };
   return (
     <div className="wb-split">
       <section className="wb-pane" ref={pane}>
@@ -163,7 +163,7 @@ export function Quotes({
               : rows.filter((q) => quotePhase(q) === k).length,
           ])}
           selected={filter}
-          set={choose}
+          set={(value) => { setRestored(undefined); choose(value); }}
         />
         {list.map((r) => (
           <div className="wb-quote-row" key={r.id}>
@@ -171,7 +171,7 @@ export function Quotes({
               type="button"
               className="wb-quote"
               aria-pressed={q?.id === r.id}
-              onClick={() => set(r.id)}
+              onClick={() => { setRestored(undefined); set(r.id); }}
             >
               {picture(r)}
               <span>
@@ -211,7 +211,7 @@ export function Quotes({
       {q && (
         <aside className="wb-pane wb-inspector">
           <div className="wb-row">
-            <b>{q.fxCount?"原方案速览":"方案速览"}</b>
+            <b>方案速览</b>
             <span>{q.quoteCode}</span>
           </div>
           <div className="wb-feature">
@@ -225,63 +225,53 @@ export function Quotes({
               </small>
             </div>
           </div>
-          <div className="wb-pair wn-unit-prices">
-            {!processing && q.unitCosts && <span>单件成本<strong>{unitCostText(q)}</strong></span>}
-            <span>
-              {processing ? "报价工价" : "成衣报价"}
-              <strong>{planAmount(q, "price")}</strong>
-            </span>
-            <span>
-              客户确认
-              <strong>
-                {planAmount(q, "confirmed")}
-              </strong>
-            </span>
-          </div>
-          {!processing && (
-            <div className="wb-cost">
-              {(
-                [
-                  ["面料", "fabricCost"],
-                  ["辅料", "trimCost"],
-                  ["工价", "labor"],
-                ] as const
-              ).map(([name, k]) => (
-                <div key={k}>
-                  {name}
-                  <b>{field(k)}</b>
+          {processing ? (
+            <>
+              <div className="wb-pair wn-unit-prices">
+                <span>
+                  报价工价
+                  <strong>{planAmount(q, "price")}</strong>
+                </span>
+                <span>
+                  客户确认
+                  <strong>
+                    {planAmount(q, "confirmed")}
+                  </strong>
+                </span>
+              </div>
+              <div className="wb-row">
+                <b>价格方案</b>
+                {!!q.plans?.length && target && (
+                  <Button variant="text" onClick={() => target(q)}>
+                    维护目标价
+                  </Button>
+                )}
+              </div>
+              {Array.from({ length: q.summary?.priceVersionCount || 0 }, (_, i) => (
+                <div key={i} className="wb-plan">
+                  <b>{q.plans?.[i]?.name || "方案 " + (i + 1)}
+                    {q.summary?.status === "partially_confirmed" && q.planAmounts?.[i]?.confirmed &&
+                      <small>{q.planAmounts[i].confirmed === "—" ? "未确认" : q.planAmounts[i].confirmed === "关联未核实"
+                        ? "关联未核实" : "已确认 " + q.planAmounts[i].confirmed}</small>}
+                  </b>
+                  <span>{units(q.schemeQuantities?.[i] ?? null)} 件</span>
+                  {target && (
+                    <span>
+                      目标{" "}
+                      {q.plans?.[i]?.target != null ? "¥" + q.plans[i].target : "—"}
+                    </span>
+                  )}
                 </div>
               ))}
-            </div>
+              <QuoteActions {...actions} />
+            </>
+          ) : (
+            <QuotePriceInspector key={JSON.stringify([q.id, q.version])}
+              quote={q} initial={restored?.selectedId === q.id ? restored.price : undefined}
+              onStale={(automatic) => refresh(position(q), automatic)}
+              target={target && q.plans?.length ? () => target(q) : undefined}
+              actions={actions} />
           )}
-          <div className="wb-row">
-            <b>价格方案</b>
-            {!!q.plans?.length && target && (
-              <Button variant="text" onClick={() => target(q)}>
-                维护目标价
-              </Button>
-            )}
-          </div>
-          {Array.from({ length: q.summary?.priceVersionCount || 0 }, (_, i) => (
-            <div key={i} className="wb-plan">
-              <b>{q.plans?.[i]?.name || "方案 " + (i + 1)}
-                {q.summary?.status === "partially_confirmed" && q.planAmounts?.[i]?.confirmed &&
-                  <small>{q.planAmounts[i].confirmed === "—" ? "未确认" : q.planAmounts[i].confirmed === "关联未核实"
-                    ? "关联未核实" : "已确认 " + q.planAmounts[i].confirmed}</small>}
-              </b>
-              <span>{units(q.schemeQuantities?.[i] ?? null)} 件</span>
-              {target && (
-                <span>
-                  目标{" "}
-                  {q.plans?.[i]?.target != null ? "¥" + q.plans[i].target : "—"}
-                </span>
-              )}
-            </div>
-          ))}
-          <div className="wn-file-buttons">
-            <Button variant="secondary" onClick={() => onFile(q)}>{archived ? "恢复跟进" : "归档报价"}</Button>
-            <Button onClick={() => openDetails(q)}>打开报价 <ArrowUpRight size={15} /></Button>
-          </div>
         </aside>
       )}
     </div>

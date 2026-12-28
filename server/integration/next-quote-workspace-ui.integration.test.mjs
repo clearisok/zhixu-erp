@@ -4,8 +4,14 @@ import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 
 test("Next page controls, personal quote preferences, confirmed amounts, archive and restore", { timeout: 120000 }, async t => {
+  const prior = process.env.WEAVEOPS_FX_LEDGER;
+  process.env.WEAVEOPS_FX_LEDGER = "1";
+  t.after(() => {
+    if (prior === undefined) delete process.env.WEAVEOPS_FX_LEDGER;
+    else process.env.WEAVEOPS_FX_LEDGER = prior;
+  });
   const f = await startFulfillment(t, { withUi: true });
-  await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-finance','quote.create'),('drill-finance','style_progress.read'),('drill-buyer','quote.view')");
+  await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-finance','quote.create'),('drill-finance','estimate.view'),('drill-finance','quote.revision.view'),('drill-finance','style_progress.read'),('drill-buyer','quote.view'),('drill-follow','quote.view'),('drill-follow','quote.cost.view')");
   await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
     const resize = async width => {
       await command("Emulation.setDeviceMetricsOverride", { width, height: width < 700 ? 844 : 900, deviceScaleFactor: 1, mobile: width < 700 });
@@ -30,11 +36,33 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await visit("/quote-center");
     await wait(".wb-quote");
     await click(".wb-quote", "FX-670");
-    await has("单件成本");
+    await has("估算总成本");
     await until("document.querySelector('.wb-inspector h2').textContent==='FX-670'", "selection");
     await until("document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.naturalWidth>0)", "quote thumbnails");
     await screen("quote-1440");
-    const amounts = await evaluate("[...document.querySelectorAll('.wn-unit-prices strong')].map(x=>x.innerText)");
+    const amounts = await evaluate("[...document.querySelectorAll('.wp-totals strong')].map(x=>x.innerText)");
+    const summary = await f.request("finance", "quotes/fx-event", { action: "v5.priceSummary", quoteId: "FX-670" });
+    assert.equal(amounts[0], "¥" + summary.estimate.total.toFixed(2));
+    assert.notEqual(amounts[0], "¥" + summary.groups[0].rows[0].cost.toFixed(2));
+    assert.equal(await evaluate("document.querySelector('.wb-inspector').innerText.includes('单件成本')"), false);
+    await click(".wb-quote", "PT-042");
+    await wait("select[aria-label=筛选修订]");
+    await evaluate("(() => {const s=document.querySelector('select[aria-label=筛选修订]');s.value='';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+    await until("document.querySelectorAll('.wp-grid tr[data-selected]').length===4", "two revisions and two plans");
+    assert.equal(await evaluate("document.querySelector('.wp-tools').innerText.includes('维护目标价')"), false);
+    const history = ".wp-grid tr[data-selected]:last-child button";
+    await evaluate("document.querySelector('" + history + "').focus()");
+    await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    await until("document.querySelector('" + history + "').ariaPressed==='true'", "keyboard selection");
+    const chosen = await evaluate("document.querySelector('.wp-selected small').innerText");
+    await screen("multi-revision");
+    await click(".wn-file-buttons button", "打开报价");
+    await wait(".fx5-page tr[data-selected=true]");
+    await click("button[aria-label=返回报价中心]");
+    await until("document.querySelector('.wp-selected small')?.innerText===" + JSON.stringify(chosen), "price selection restored");
+    await click(".wb-quote", "FX-670");
+    await until("document.querySelector('.wp-selected strong:last-child') && document.querySelector('.wp-selected').innerText.includes('29.00')", "return to original quote");
     assert.match(amounts[0], /^¥\d+\.\d{2}$/);
     assert.notEqual(amounts[1], amounts[2]);
     assert.equal(amounts[2], "¥29.00");
@@ -113,7 +141,9 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await wait(".wb-quote");
     for (const width of [1024, 768, 390, 320]) {
       await resize(width);
+      await wait(".wp-grid");
       await screen("quote-" + width);
+      assert.ok(await evaluate("document.querySelector('.wp-grid').scrollWidth<=document.querySelector('.wp-grid').clientWidth+1"));
       if (width === 390) {
         assert.ok(await evaluate(`(() => {
           const rect = s => document.querySelector(s).getBoundingClientRect();
@@ -135,10 +165,21 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await click(gear);
     await wait(".wn-pref-grid");
     await screen("settings-390");
+    await login("follow");
+    await visit("/quote-center?view=board");
+    await click(".wb-quote", "DR-992");
+    await wait(".wp-grid button[aria-label*=加厚款]");
+    await click(".wp-grid button[aria-label*=加厚款]");
+    await until("document.querySelector('.wp-grid button[aria-label*=加厚款]').ariaPressed==='true'", "cost only");
+    assert.doesNotMatch(await evaluate("document.querySelector('.wb-inspector').innerText"), /估算总成本|客户确认|成衣报价|维护目标价/);
+    await click(".wn-file-buttons button", "打开报价");
+    await wait(".fx5-page tr[data-selected=true]");
+    assert.ok(await evaluate("document.querySelector('.fx5-page tr[data-selected=true]').innerText.includes('加厚款')"));
     await login("buyer");
     await visit("/quote-center");
     await wait(".wb-quote");
-    assert.equal(await evaluate("document.querySelector('.wn-unit-prices').innerText.includes('单件成本')"), false);
+    assert.equal(await evaluate("document.querySelector('.wb-inspector').innerText.includes('估算总成本')"), false);
+    assert.equal(await evaluate("!!document.querySelector('.wp-prices')"), false);
     await screen("restricted-390");
     assert.deepEqual(errors, []);
   });
