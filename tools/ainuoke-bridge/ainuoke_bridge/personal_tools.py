@@ -1,0 +1,272 @@
+"""Opt-in private tool host. One account owner, one interpreter and one data root.
+
+Only the account daemon can reach this Unix socket. The existing standalone
+assistant and its credential store, network server and shared queue never run
+here. Only import the reviewed, read-only installation of the document engine.
+"""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+import threading
+
+from .personal_session import PersonalSessions
+from .server_source import APPROVED_HTTP_ORIGIN
+
+
+ENGINE_VERSION = "45c7a056d45c22dce458314df6d4d7daf428a209b8c8c523c4849913c16cbd12"
+
+
+def check_engine(root):
+    digest = hashlib.sha256()
+    for path in sorted(root.glob("*.py")):
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("invalid_module")
+        data = path.read_bytes()
+        digest.update(f"{path.name}\0{len(data)}\0".encode())
+        digest.update(data)
+    if digest.hexdigest() != ENGINE_VERSION:
+        raise ValueError("incompatible_tool_engine")
+
+
+def private_root(directory):
+    attrs = directory.lstat()
+    if not stat.S_ISDIR(attrs.st_mode) or attrs.st_uid != os.getuid() or attrs.st_mode & 0o077:
+        raise ValueError("unsafe_private_directory")
+
+
+class PersonalDesk:
+    def __init__(self, actor, sessions):
+        self.actor = actor
+        self.sessions = sessions
+        self.generation = None
+        self.service = None
+        self.server = None
+        self.read_only = os.environ["TOOL_READ_ONLY"] != "0"
+        self.lock = threading.RLock()
+
+    def invalidate(self):
+        self.generation = None
+        if self.service:
+            with self.service.lock:
+                self.service.disconnect()
+            import review
+            with review._lock:
+                review._snapshots.clear()
+        self.sessions.drop(self.actor)
+
+    def session(self):
+        # Only the in-process, fixed business operations use this value. No
+        # tokens in the protocol with the website or the OCR subprocesses.
+        import erp
+        bound = self.sessions.owners.get(self.actor)
+        if not bound or not bound.valid():
+            raise erp.Expired("本人连接已失效，请检查系统设置中的艾诺科账号。")
+        return {"token": bound.session.jwt_token}
+
+    def expire_if_current(self, session):
+        with self.lock:
+            owner = self.sessions.owners.get(self.actor)
+            if owner and owner.session and owner.session.jwt_token == session["token"]:
+                self.invalidate()
+
+    def command(self, msg):
+        if msg["actor"] != self.actor:
+            raise ValueError("wrong_actor")
+        if msg["action"] == "prepare":
+            if not self.server:
+                self.prepare()
+            return "ready"
+        with self.lock:
+            if msg["action"] in ("login", "drop"):
+                self.invalidate()
+            result = self.sessions.dispatch(msg)
+            if msg["action"] == "login" and result == "connected":
+                self.generation = msg["generation"]
+            if result == "idle" and self.service and self.service.session:
+                self.invalidate()
+            return result
+
+    def prepare(self):
+        from flask import Flask, request
+        from werkzeug.exceptions import HTTPException
+        from waitress import create_server
+        root, directory = Path(os.environ["TOOL_SOURCE"]), Path(os.environ["DATA_DIR"])
+        socket = Path(os.environ["TOOL_SOCKET"])
+        private_root(directory)
+        private_root(socket.parent)
+        if directory.name != self.actor or directory.parent != socket.parent or root == directory:
+            raise ValueError("invalid_binding")
+        self.file_lock = (directory / "service.lock").open("a")
+        fcntl.flock(self.file_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        check_engine(root)
+        sys.path.insert(0, str(root))
+        # The engine has a standalone mode and a hosted relay mode. Import
+        # local handlers only. Never start its listener or load its accounts.
+        import app as source
+        import erp
+        import queue_db as queue
+        import worker
+        import review
+        import review_remote
+        import invoice_plan
+        import draft_service
+        import billing_remote
+        import draft_remote
+
+        if (source.hosted or source.owner or source.service.account or
+                erp.ORIGIN != APPROVED_HTTP_ORIGIN or queue.ROOT != directory.resolve()):
+            raise ValueError("invalid_tool_environment")
+        queue.init()
+        service = self.service = source.service
+        source.owner = self.actor
+        original_run = worker.run
+
+        def check_login():
+            if not self.generation or request.headers.get("X-Tool-Generation") != self.generation:
+                raise queue.Problem("本人连接已改变，请重新核对。", 409)
+
+        def run_task(message, timeout):
+            if message["op"] in ("intake", "read", "compare_contracts"):
+                if "session" in message:
+                    raise ValueError("invalid_child")
+                return original_run(message, timeout)
+            if message["op"] not in ("lookup", "erp"):
+                raise ValueError("unsupported_tool_operation")
+            task = message.get("task")
+            if self.read_only and task and task["action"] not in ("check", "verify", "batch_check"):
+                queue.interrupt(task["id"], "当前环境未开放写入")
+                return {"error": "当前环境未开放写入"}
+            with self.lock:
+                if message["op"] == "lookup":
+                    check_login()
+                if message.get("session") is not service.session or not service.session:
+                    raise ValueError("stale_tool_operation")
+                try:
+                    active = self.session()
+                except erp.Expired:
+                    self.invalidate()
+                    raise
+            # Never hold the login pipe during a potentially slow ERP query.
+            # A late response cannot invalidate the next user's connection.
+            with erp.task_connection():
+                result = worker._child({**message, "session": active})
+            if result.get("expired"):
+                self.expire_if_current(active)
+            return result
+
+        def review_query(query):
+            with self.lock:
+                check_login()
+                active = self.session()
+            with erp.task_connection():
+                try:
+                    result = review_remote.collect_review(active, query)
+                    with self.lock:
+                        check_login()
+                        if self.session() != active:
+                            raise queue.Problem("本人连接已改变，请重新核对。", 409)
+                    return result
+                except erp.Expired:
+                    self.expire_if_current(active)
+                    raise queue.Problem("本人连接已失效，请重新核对。", 409) from None
+                except (erp.Stop, billing_remote.Issue):
+                    raise queue.Problem("未能完成个人对账查询，请核对单据和权限。", 422) from None
+
+        class PersonalSource:
+            def ensure_session(inner, _progress):
+                self.session()
+
+        def save_draft(plan, progress):
+            if self.read_only:
+                raise ValueError("未开放写入")
+            check_login()
+            with erp.task_connection():
+                return draft_remote.process_payment_draft(self.session(), plan, progress)
+
+        # Adapt only the installed library's transport hooks in this private
+        # interpreter. Keep its receipt, duplicate and confirmation logic.
+        worker.run = run_task
+        review.fetch = review_query
+        draft_service.ApiSource = PersonalSource
+        draft_service.draft_query = save_draft
+        billing_remote.saved_session = self.session
+        api = Flask("personal_documents", static_folder=None)
+        api.json.ensure_ascii = False
+        api.config.update(MAX_CONTENT_LENGTH=queue.MAX_FILE + 512*1024, MAX_FORM_PARTS=6)
+        for rule in source.app.url_map.iter_rules():
+            if (rule.rule in ("/api/lookup", "/api/pause") or
+                    rule.rule.startswith(("/api/batches", "/api/jobs"))):
+                api.url_map.add(rule.empty())
+                api.view_functions[rule.endpoint] = source.app.view_functions[rule.endpoint]
+        review.mount(api)
+        invoice_plan.mount(api)
+        api.register_error_handler(queue.Problem, source.known)
+        api.register_error_handler(HTTPException, source.invalid)
+        api.register_error_handler(Exception, source.unexpected)
+
+        @api.before_request
+        def guard():
+            if request.method not in ("GET", "POST"):
+                raise queue.Problem("不支持的请求", 405)
+            if request.method == "GET" or request.path == "/api/instructions":
+                return
+            path = request.path
+            if self.read_only:
+                if (path.endswith(("/draft", "/submit")) or
+                        (path == "/api/batches" and request.get_json().get("mode") != "check") or
+                        (path.startswith("/api/jobs/") and request.get_json().get("op") not in
+                         {"use_copy", "reclassify", "invoice_match", "check", "save",
+                          "verify", "cancel", "ignore", "restore", "split", "merge"})):
+                    raise queue.Problem("当前环境未开放写入", 403)
+            if path == "/api/pause" or path.endswith(("/abandon", "/stop")) or "/files/" in path:
+                return
+            with self.lock:
+                check_login()
+                try:
+                    self.session()
+                except erp.Expired:
+                    self.invalidate()
+                    raise queue.Problem("请在系统设置中连接本人的艾诺科账号。", 409) from None
+                if path.startswith(("/api/batches", "/api/jobs", "/api/lookup")):
+                    with service.lock:
+                        if not service.session:
+                            # Only an in-memory capability marker for the queue.
+                            service.epoch = queue.uid()
+                            service.session = {"epoch": service.epoch}
+                            service.expires = float("inf")
+
+        self.server = create_server(
+            api, unix_socket=str(socket), unix_socket_perms="600", threads=4,
+            max_request_body_size=62*1024*1024, channel_timeout=800,
+            clear_untrusted_proxy_headers=True, log_socket_errors=False,
+        )
+        threading.Thread(target=self.server.run, daemon=True).start()
+        service.start()
+
+
+def main(sessions=None):
+    os.umask(0o077)
+    actor = os.environ["TOOL_ACTOR"]
+    if not re.fullmatch(r"[a-f0-9-]{36}", actor):
+        return
+    desk = PersonalDesk(actor, sessions or PersonalSessions())
+    while True:
+        line = sys.stdin.buffer.readline(16385)
+        if not line or len(line) > 16384 or not line.endswith(b"\n"):
+            return
+        try:
+            status = desk.command(json.loads(line))
+        except Exception:
+            # Fail closed; in particular an unsuccessful replacement must
+            # not leave the previous connection available to a running tool.
+            return
+        print(status, flush=True)
+
+
+if __name__ == "__main__":
+    main()

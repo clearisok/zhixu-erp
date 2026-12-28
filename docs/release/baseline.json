@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e",
+  "baselineSha": "4871ecec678c479374ebb7461e16a636ed0c9265",
   "verifiedAt": "2026-12-28",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7393,6 +7393,24 @@
       "changeReason": "Preserve D269 alongside D270 and D266. Apply the same whole-shipment evidence checks to the arrival calendar and transit history."
     },
     {
+      "id": "next-toolbox-279-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "02edfec9e862922cf1db5a2a82603060dd3526df",
+      "sha256": "95dee0fb435e9b35c9be888d618f6ac08c0f35e209ca9cd3aeb5527604f3d905",
+      "supersedes": "next-arrival-calendar-pr272",
+      "changeReason": "Record the D279 boundaries for the opt-in Next toolbox. Keep assistant authorization separate and preserve existing acceptance and deployment evidence."
+    },
+    {
+      "id": "next-toolbox-v2-279-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "60a933c1a7e93f79fd3d0cbd813a71eaa92c3b45",
+      "sha256": "54fe16482cc4a15c2d64e0d31a7b7742328078d8d4ad6efca89edb0acc1433a2",
+      "supersedes": "next-toolbox-279-20261228",
+      "changeReason": "Record D279-V2 for local same-site tools with individual accounts and independent queues. Preserve the original assistant and its shared history."
+    },
+    {
       "id": "next-quote-price-inspector-275-v2",
       "kind": "document",
       "path": "docs/DECISION_LOG.md",
@@ -7809,7 +7827,8 @@
     "/styles",
     "/materials",
     "/transit",
-    "/costing"
+    "/costing",
+    "/toolbox"
   ],
   "capabilities": [
     {

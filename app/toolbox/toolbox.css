@@ -1,0 +1,115 @@
+.toolbox {
+  display: grid;
+  gap: 26px;
+}
+.toolbox h2 {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.toolbox-hint,
+.toolbox-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.toolbox-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+.toolbox-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 98px;
+  padding: 18px 20px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.toolbox-row + .toolbox-row {
+  border-top: 1px solid var(--line);
+}
+.toolbox-row[href]:hover,
+.toolbox-row[data-selected="true"] {
+  background: var(--cream);
+}
+.toolbox-row:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+.toolbox-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  background: var(--mint);
+  color: var(--forest);
+  border-radius: 12px;
+}
+.toolbox-icon[data-icon="list"] {
+  background: #e3f7f0;
+  color: #087b69;
+}
+.toolbox-icon[data-icon="check"] {
+  background: #f3edff;
+  color: #8351d1;
+}
+.toolbox-label {
+  display: grid;
+  min-width: 0;
+}
+.toolbox-label strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.wn .toolbox-label small {
+  color: #58657c;
+  font-size: 13px;
+}
+.toolbox-open {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--forest);
+  font-weight: 500;
+}
+.toolbox-row[aria-disabled] .toolbox-icon {
+  background: var(--cream);
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .wn.toolbox {
+    padding: 18px 14px;
+    gap: 20px;
+  }
+  .toolbox-hint,
+  .toolbox-open span[aria-hidden] {
+    display: none;
+  }
+  .toolbox-row {
+    min-height: 88px;
+    padding: 16px 13px;
+    gap: 11px;
+    align-items: flex-start;
+  }
+  .toolbox-icon {
+    width: 35px;
+    height: 35px;
+    border-radius: 10px;
+  }
+  .toolbox-icon svg {
+    width: 20px;
+  }
+  .toolbox-open {
+    padding-top: 3px;
+  }
+  .toolbox-label strong {
+    font-size: 15px;
+  }
+  .wn .toolbox-label small {
+    font-size: 12px;
+  }
+}

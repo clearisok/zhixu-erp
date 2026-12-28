@@ -1,5 +1,5 @@
 {
-  "baselineSha": "8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e",
+  "baselineSha": "4871ecec678c479374ebb7461e16a636ed0c9265",
   "level": "V3",
   "approval": {
     "status": "user-approved",
@@ -33,7 +33,6 @@
     "features/quote-center/model/quote-price-summary.ts",
     "features/quote-center/model/quote-short-label.ts",
     "features/quote-center/model/quote-view-model.ts",
-    "features/quote-center/server/__tests__/quote-short-label.test.ts",
     "features/quote-center/server/quote-board-return.ts",
     "features/quote-center/server/quote-server-client.ts"
   ],

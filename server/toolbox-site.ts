@@ -1,0 +1,244 @@
+import { createHash } from "node:crypto";
+import { readFileSync, lstatSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
+import { gzipSync } from "node:zlib";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { toolbox, type Tool } from "../features/toolbox/catalog.js";
+import { taskPrefix } from "./personal-ainuoke/tool-port.js";
+
+// Read the local companion as a versioned UI dependency. Never fetch its live
+// site, serve an arbitrary filesystem path, or run changed scripts on our origin.
+const staticVersion = "3b89347bfacf8fb993a71ded4393e9166c4c65b88a2a14829b0a25847f2b0526";
+const css = ["style.css", "batches.css", "plan.css", "billing.css", "review.css"];
+const js = [
+  "main.js",
+  "invoice-groups.js",
+  "invoice-review.js",
+  "batches.js",
+  "review.js",
+  "plan.js",
+];
+const icons = ["mark.svg", "inbox.svg", "invoice.svg", "contract.svg"];
+type Resource = (req: IncomingMessage, res: ServerResponse) => void;
+export type ToolSite = {
+  socket: string;
+  assets: Map<string, Resource>;
+  render: (
+    req: IncomingMessage,
+    res: ServerResponse,
+    actor: string,
+    item: Tool,
+    allowed: Tool["id"][],
+  ) => void;
+};
+
+function reviewedAssets(directory: string) {
+  const files = new Map<string, string>();
+  const hash = createHash("sha256");
+  for (const name of ["index.html", ...css, ...js, ...icons]) {
+    const file = join(directory, "static", name);
+    if (!lstatSync(file).isFile()) throw Error("tool_asset_missing");
+    const data = readFileSync(file);
+    hash.update(name + "\0" + data.length + "\0").update(data);
+    files.set(name, data.toString("utf8"));
+  }
+  if (hash.digest("hex") !== staticVersion) throw Error("tool_asset_version");
+  return (key: string) => files.get(key)!;
+}
+
+function resource(body: string, type: string): Resource {
+  const bytes = Buffer.from(body);
+  const compressed = gzipSync(bytes);
+  return (req, res) => {
+    const zip = /(^|[,\s])gzip([,\s]|$)/.test(req.headers["accept-encoding"] ?? "");
+    res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+    res.setHeader("Vary", "Accept-Encoding");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Type", type);
+    if (zip) res.setHeader("Content-Encoding", "gzip");
+    res.end(zip ? compressed : bytes);
+  };
+}
+
+export function siteUnavailable(res: ServerResponse, status: number) {
+  const reason = status === 403 ? "当前账号没有此工具的使用权限" : "此入口暂不可用";
+  res.writeHead(status, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "private, no-store",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  });
+  res.end(
+    `<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${reason} · WeaveOps</title><p>${reason}</p><a href="/toolbox">← 返回 WeaveOps</a></html>`,
+  );
+}
+
+// Adapt the fixed version's standalone navigation and transport hooks at startup.
+// The independent release, upload logic, selection and confirmation rules remain intact.
+function adapt(get: (key: string) => string) {
+  const main = get("main.js")
+    .replace(
+      /\$\('#guide'\)\.onclick=[\s\S]*?(?=async function detail\()/,
+      "function connection(next){deskClient.connect(next)}\n",
+    )
+    .replace("这会同时", "即将")
+    .replace(" 10443 与 11443 共用的上传队列", "本人的上传队列")
+    .replace("if(!status.connected){connection(()=>openLookup(query));return}", "")
+    .replaceAll("status.connected?'查询记录':'连接艾诺科后查询'", "'查询记录'")
+    .replace(
+      "async function refresh(){",
+      "async function refresh(){if(!deskClient.queueVisible())return;",
+    )
+    .replace(
+      "setInterval(()=>{if(!document.hidden&&!modal.open)refresh()},4000);",
+      "setInterval(()=>{if(!document.hidden&&!modal.open&&status.counts?.busy)refresh()},4000);",
+    );
+  const batches = get("batches.js")
+    .replace(
+      /if\(juntoCompanion\)history\.replaceState.*[\s\S]*?(?=window\.dispatchEvent\(new CustomEvent\('billingview')/,
+      "deskClient.show(all,pane,bid);\n    ",
+    )
+    .replace(
+      / const currentPane=[\s\S]*?(?= function mode\()/,
+      " function route(){deskClient.route(showView,selectBatch,reset)}\n window.addEventListener('hashchange',route);\n",
+    )
+    .replaceAll("!currentPane()", "!deskClient.pane()")
+    .replace("if(!document.hidden)reload()", "if(!document.hidden&&deskClient.active())reload()")
+    .replace(
+      "!modal.open&&!el('desk').hidden",
+      "deskClient.active()&&!modal.open&&!el('desk').hidden",
+    )
+    .replace(
+      "bid='';if(!deskClient.pane())history.replaceState(null,'',location.pathname);return reload()",
+      "bid='';showView(false);render(null);el('pickBatch').disabled=false;return toast(err.message)",
+    )
+    .replace("if(juntoCompanion&&el('desk').hidden)return;", "if(!bid||el('desk').hidden)return;")
+    .replace("if(!status.batch_enabled)return toast('上传仅限 Junto 工作台');", "")
+    .replace("if(!status.connected)return connection(next);", "return connection(next);")
+    .replace("return connection(next);\n   return next();", "return connection(next);")
+    .replace(
+      "mode(false);filesIn(e.detail);",
+      "if(deskClient.toUpload()) {mode(false);filesIn(e.detail)}",
+    );
+  const review = get("review.js")
+    .replace("与 10443 共用的上传队列", "本人的上传队列")
+    .replace("const {mode}=await api('billing/status');", "const mode='api';");
+  const code = [
+    main,
+    get("invoice-review.js"),
+    get("invoice-groups.js"),
+    review,
+    get("plan.js"),
+    batches,
+  ].join("\n;\n");
+  const adapted = code
+    .replaceAll("fetch('/api/", "deskClient.request('")
+    .replaceAll("/api/", taskPrefix)
+    .replaceAll("Junto", "WeaveOps")
+    .replaceAll("W0007", "原助手")
+    .replaceAll("X-WeaveOps", "X-Junto");
+  if (
+    adapted.includes("forgetAccount") ||
+    adapted.includes("10443") ||
+    adapted.includes("11443") ||
+    adapted.includes("fetch(") ||
+    !adapted.includes("deskClient.route(")
+  )
+    throw Error("tool_adapter_version");
+  return adapted;
+}
+
+export function createToolSite(
+  directory: string,
+  client: string,
+  socket: string,
+  readOnly = true,
+): ToolSite {
+  if (!isAbsolute(directory) || !isAbsolute(socket)) throw Error("tool_paths");
+  const get = reviewedAssets(directory);
+  const files = new Map<string, [string, string]>();
+  const local = (ext: string) => readFileSync(join(client, "toolbox-kit", "desk." + ext), "utf8");
+  const script = local("js") + "\n;\n" + adapt(get) + "\n;\ndeskClient.ready();";
+  const styles = css.map(get).join("\n") + "\n" + local("css");
+  const version = createHash("sha256")
+    .update(staticVersion)
+    .update(styles)
+    .update(script)
+    .digest("hex")
+    .slice(0, 22);
+  const base = "/api/v1/toolbox/ui/" + version + "/";
+  const paths = (v: string) => v.replaceAll("/static/", base);
+  files.set("desk.js", [paths(script), "text/javascript; charset=utf-8"]);
+  files.set("desk.css", [paths(styles), "text/css; charset=utf-8"]);
+  for (const name of icons) files.set(name, [get(name), "image/svg+xml"]);
+  const assets = new Map(
+    [...files].map(([name, [body, type]]) => [base + name, resource(body, type)]),
+  );
+  const main = paths(
+    get("index.html")
+      .split('<main class="wrap">')[1]
+      .replace(
+        /<div id="billing" hidden>[\s\S]*?(?=<div id="desk">)/,
+        '<div id="billing" hidden></div>',
+      )
+      .replace('id="reportBlank" class="batchBlank" hidden', 'id="reportBlank" class="batchBlank"')
+      .replace("还没有导入批次", "请导入文件或选择批次")
+      .replace("查看以前的单据", "查看本人记录")
+      .replace('id="pause"', 'id="pause" hidden')
+      .replace(
+        "打开自动上传，或核对后批量提交。",
+        readOnly ? "本机验收不向艾诺科写入。" : "打开自动上传，或核对后批量提交。",
+      )
+      .replaceAll("Junto", "WeaveOps"),
+  );
+  return {
+    socket,
+    assets,
+    render(req, res, actor, item, allowed) {
+      const tabs = toolbox
+        .filter((t) => allowed.includes(t.id))
+        .map(
+          (t) =>
+            `<a href="${t.path}"${item.id === t.id ? ' aria-current="page"' : ""}>${t.title}</a>`,
+        )
+        .join("");
+      const hidden = ["planNav", "deskNav", "reviewNav", "billingNav", "guide", "historyNav"]
+        .map((id) => `<button id="${id}"></button>`)
+        .join("");
+      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-task="${item.id}" data-limited="${readOnly}" data-upload="${allowed.includes("upload")}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${item.title} · WeaveOps</title><link rel="icon" href="${base}mark.svg">
+<link rel="stylesheet" href="${base}desk.css"><script defer src="${base}desk.js"></script></head>
+<body><header><div class="wrap wo-bar">
+<a class="wo-home" href="/toolbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回 WeaveOps</a>
+<nav aria-label="工具">${tabs}</nav>
+<a class="wo-account" id="woAccount" href="/system-settings/ainuoke-account" target="_blank" rel="noopener noreferrer" ${item.id === "plan" ? "hidden" : ""}>艾诺科账号配置</a>
+</div></header>
+<div hidden>${hidden}<span id="host"></span><button id="connect"><span></span></button></div>
+<main class="wrap"><div id="woNotice" role="alert" hidden></div>${main.replace('id="pageTitle">发票与合同<', 'id="pageTitle">' + item.title + "<").replace("将文件交给 WeaveOps 处理，随时查看核对和上传结果。", item.detail)}`;
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+      );
+      if (req.headers["accept-encoding"]?.includes("gzip")) {
+        res.setHeader("Content-Encoding", "gzip");
+        res.end(gzipSync(doc));
+      } else res.end(doc);
+    },
+  };
+}
+
+export function configuredToolSite(env: NodeJS.ProcessEnv) {
+  if (env.WEAVEOPS_NEXT_TOOLBOX !== "1" || env.WEAVEOPS_TOOLBOX_SITE !== "1") return undefined;
+  if (env.WEAVEOPS_PERSONAL_ACCOUNTS !== "1") return null;
+  try {
+    return createToolSite(
+      env.WEAVEOPS_TOOLBOX_SOURCE ?? "",
+      "dist/client",
+      "/personal-channel/accounts.sock",
+    );
+  } catch {
+    return null;
+  }
+}
