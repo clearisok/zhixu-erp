@@ -5,9 +5,11 @@
   "paths": [
     "public/toolbox-kit/desk.css",
     "public/toolbox-kit/desk.js",
-    "public/toolbox-kit/plan-settings.js"
+    "public/toolbox-kit/plan-settings.js",
+    "public/toolbox-kit/plan-view.css",
+    "public/toolbox-kit/plan-view.js"
   ],
-  "visibleDifference": "开票需求按逐项上限试算并确认，展示调增、调减和规则版本。只有系统管理员可进入上限设置，保存后旧试算需重新核算。",
+  "visibleDifference": "开票需求按逐项上限试算。核平后先看供应商分票清单，试算确认后可复制或打印。核对区改为每组一行，展开查看调整和规则。仅系统管理员可设置上限，保存后旧结果失效。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue286-invoice-plan.md"

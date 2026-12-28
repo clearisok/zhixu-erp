@@ -77,7 +77,7 @@ export function siteUnavailable(res: ServerResponse, status: number) {
 
 // Adapt the fixed version's standalone navigation and transport hooks at startup.
 // The independent release, upload logic, selection and confirmation rules remain intact.
-function adapt(get: (key: string) => string) {
+function adapt(get: (key: string) => string, planView: string) {
   const main = get("main.js")
     .replace(
       /\$\('#guide'\)\.onclick=[\s\S]*?(?=async function detail\()/,
@@ -140,15 +140,22 @@ function adapt(get: (key: string) => string) {
     .replace("}catch(err){el('State')", "}catch(err){if(!deskClient.active())return;el('State')")
     .replace("与 10443 共用的上传队列", "本人的上传队列")
     .replace("const {mode}=await api('billing/status');", "const mode='api';");
+  // Keep the pinned file handling, exact-cent choices, line editor and request
+  // lifecycle. Delegate the result and the two export actions to our view.
   const plan = get("plan.js")
     .replace("!count||!ok||sum===target", "!count||!ok")
-    .replace("display(data,auto);", "if(deskClient.acceptPlan(data))display(data,auto);")
+    .replace("el('Result').hidden=true;", "el('Result').hidden=true;deskPlan.resetFile();")
+    .replace(/ function stale\(\)\{[\s\S]*?(?= function choose\()/, " function stale(){deskPlan.clear()}\n")
     .replace(
-      "if(!el('Text').value||el('Output').hidden)return;",
-      "const text=el('Text').value; if(!text||el('Output').hidden||!await deskClient.checkPlan()||el('Output').hidden||el('Text').value!==text)return;",
+      / function edit\(\)\{[\s\S]*?(?= el\('Target'\).oninput)/,
+      " function edit(){stale();if(!el('Result').hidden)current()}\n",
     )
+    .replace(/    <div class="planBar">[\s\S]*?(?=    <div class="planScroll">)/,
+      '    ${deskPlan.groupHeading(g,title,status,open)}\n')
+    .replace(/ function display\(data,auto\)\{[\s\S]*?(?= async function run\()/,
+      " function display(data,auto){if(deskClient.acceptPlan(data)){deskPlan.render(data,rowHTML,auto);current()}}\n")
+    .replace(/ el\('Jump'\).onclick=[\s\S]*$/, "})();")
     .replace(/将按所选商品原额比例分摊[^']+/, "按上限和原额比例重新分摊所选商品，将覆盖已填金额。费用和其他内销组保留原额。继续试算吗？")
-    .replace("data.trial?g.selected:auto?", "data.trial?g.selected&&g.lines.some(l=>l.cap&&l.value===l.cap):auto?")
     .replace("<td>${esc(l.cap", "<td data-cap>${esc(l.cap")
     .replace("<td>${esc(l.original)}</td>", "<td>${esc(l.original)}${deskClient.planDelta(l)}</td>");
   const code = [
@@ -156,6 +163,7 @@ function adapt(get: (key: string) => string) {
     get("invoice-review.js"),
     get("invoice-groups.js"),
     review,
+    planView,
     plan,
     batches,
   ].join("\n;\n");
@@ -176,6 +184,43 @@ function adapt(get: (key: string) => string) {
   )
     throw Error("tool_adapter_version");
   return adapted;
+}
+
+function planResult() {
+  return `<section class="billPanel" id="planResult" aria-label="核算结果" hidden>
+    <div class="billFlex planActions">
+      <div class="group planViews" role="group" aria-label="开票视图">
+        <button id="planSupplierTab" aria-controls="planPreview">供应商版</button>
+        <button id="planReviewTab" aria-controls="planAdjust">核对与调整</button>
+      </div>
+      <div class="group planActions">
+        <span id="planState" role="status"></span>
+        <button id="planUpdate" class="primary">重新核算</button>
+        <div id="planOutput" class="group" hidden>
+          <button id="planPrint">打印 / 存为 PDF</button>
+          <button id="planCopy" class="primary">复制开票需求</button>
+        </div>
+      </div>
+    </div>
+    <p id="planNote" role="status"></p>
+    <textarea id="planText" aria-label="开票需求文字" readonly rows="8" hidden></textarea>
+    <section id="planPreview" aria-label="供应商开票需求" hidden></section>
+    <section id="planAdjust" aria-label="核对与调整" hidden>
+      <div class="billFlex"><h2 id="planSupplier"></h2>
+        <details id="planRules"><summary>原表与计算规则</summary>
+          <p id="planSource"></p><p id="planFormula"></p>
+        </details>
+      </div>
+      <div class="billFlex" id="planCheck">
+        <label id="planToggle"><input type="checkbox" id="planAll">全选</label>
+        <strong id="planBalance" aria-live="polite"></strong>
+        <button id="planTrial">按上限分摊试算</button>
+      </div>
+      <p id="planDetails"></p>
+      <div id="planGroups"></div>
+    </section>
+  </section>
+</div>\n`;
 }
 
 function planSettings(rule: PlanRule) {
@@ -213,10 +258,10 @@ export function createToolSite(
   if (!isAbsolute(directory) || !isAbsolute(socket)) throw Error("tool_paths");
   const get = reviewedAssets(directory);
   const files = new Map<string, [string, string]>();
-  const local = (ext: string) => readFileSync(join(client, "toolbox-kit", "desk." + ext), "utf8");
-  const engine = adapt(get);
+  const local = (name: string) => readFileSync(join(client, "toolbox-kit", name), "utf8");
+  const engine = adapt(get, local("plan-view.js"));
   const script =
-    local("js") +
+    local("desk.js") +
     "\n;\n" +
     (mode === "simulation"
       ? engine
@@ -227,8 +272,8 @@ export function createToolSite(
           )
       : engine) +
     "\n;\ndeskClient.ready();";
-  const styles = css.map(get).join("\n") + "\n" + local("css");
-  const settingsScript = readFileSync(join(client, "toolbox-kit", "plan-settings.js"), "utf8");
+  const styles = [...css.map(get), local("desk.css"), local("plan-view.css")].join("\n");
+  const settingsScript = local("plan-settings.js");
   const version = createHash("sha256")
     .update(staticVersion)
     .update(styles)
@@ -256,9 +301,7 @@ export function createToolSite(
       .replace("还没有导入批次", "请导入文件或选择批次")
       .replace("查看以前的单据", "查看本人记录")
       .replace('id="pause"', 'id="pause" hidden')
-      .replace("按原额比例试算", "按上限分摊试算")
-      .replace(/按报关项计算上限，[^。]+。/, "")
-      .replace('<div id="planError"', '<p id="planFormula"></p><div id="planError"')
+      .replace(/<section class="billPanel" id="planResult"[\s\S]*?(?=<div id="review" hidden>)/, planResult())
       .replace(
         "打开自动上传，或核对后批量提交。",
         readOnly ? "本机验收不向艾诺科写入。" : "打开自动上传，或核对后批量提交。",

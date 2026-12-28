@@ -14,6 +14,7 @@ test("invoice plan · administrator rules, constrained trial, confirmation and s
     const f = await startFulfillment(t);
     const tools = await isolatedTools(t);
     const book = join(tools.base, "trial.xlsx");
+    const fees = join(tools.base, "fees.xlsx");
     execFileSync(runtime, ["-B", "-c", `
 import sys, pathlib
 sys.path.insert(0, "tests")
@@ -21,7 +22,12 @@ from test_invoice_plan import sheet, row
 pathlib.Path(sys.argv[1]).write_bytes(sheet(
     row(base="8", amount="8"), row(2, declared="2", base="6", amount="6")
 ))
-`, book], { cwd: source, env: { PATH: process.env.PATH, DATA_DIR: tools.base } });
+pathlib.Path(sys.argv[2]).write_bytes(sheet(
+    row(supplier_invoice="A", invoice_quantity="8"),
+    row(2, declaration="", description="SHIPPING AND HANDLING",
+        quantity="", invoice_quantity="", supplier_invoice="A")
+))
+`, book, fees], { cwd: source, env: { PATH: process.env.PATH, DATA_DIR: tools.base } });
     const who = async (job) => (await f.request(job, "auth/me")).user.id;
     const admin = await who("planner");
     const staff = await who("finance");
@@ -111,42 +117,136 @@ pathlib.Path(sys.argv[1]).write_bytes(sheet(
       await login("finance");
       await visit("/toolbox/plan");
       assert.equal(await evaluate("!!document.querySelector('#planSettingsLink')"), false);
-      await has("× 6.5 ×");
+      const formula = (factor) => until(
+        "document.querySelector('#planAdjust #planFormula')?.textContent.includes(" + JSON.stringify("× " + factor + " ×") + ")",
+        "current rule " + factor,
+      );
+      const previewVisible = "!document.querySelector('#planPreview').hidden && document.querySelector('#planPreview').getClientRects().length";
+      const review = async () => {
+        await evaluate("document.querySelector('#planReviewTab').click()");
+        await until("document.querySelector('#planAdjust #planGroups').getClientRects().length", "invoice review");
+      };
+      const supplier = async () => {
+        await evaluate("document.querySelector('#planSupplierTab').click()");
+        await until(previewVisible, "supplier preview");
+      };
+      const internal = /退税候选|上限|原额|净调整|试算|规则版本/;
+      const printable = async () => {
+        await command("Emulation.setEmulatedMedia", { media: "print" });
+        const page = await evaluate("document.body.innerText.trim()");
+        await command("Emulation.setEmulatedMedia", { media: "screen" });
+        return page;
+      };
       const { root } = await command("DOM.getDocument");
       const { nodeId } = await command("DOM.querySelector", { nodeId: root.nodeId, selector: "#planFile" });
       await command("DOM.setFileInputFiles", { nodeId, files: [book] });
       await evaluate("document.querySelector('#planTarget').value='14';document.querySelector('#planRun').click()");
-      await has("确认金额并重新核算");
+      await until(previewVisible, "balanced draft visible without an extra click");
+      await has("确认开票需求");
+      await formula("6.5");
+      const draft = await evaluate("document.querySelector('#planPreview').innerText");
+      for (const value of ["开票需求", adjusted.buyer, adjusted.supplier, "棉布", "14.00"])
+        assert.ok(draft.includes(value), "supplier document is missing a required field");
+      assert.doesNotMatch(draft, internal);
+      const invoices = await evaluate("Array.from(document.querySelectorAll('#planPreview tbody'), body=>body.innerText)");
+      assert.equal(invoices.length, 2);
+      assert.equal(await evaluate("Array.from(document.querySelectorAll('#planPreview tbody tr')).filter(row => row.innerText.includes('棉布')).length"), 2);
+      assert.match(invoices[0], /7\.49/);
+      assert.match(invoices[1], /6\.51/);
       assert.equal(await evaluate("document.querySelector('#planOutput').hidden"), true);
+      assert.equal(await evaluate("document.querySelector('#planText').value"), "");
+      assert.equal(await printable(), "");
+      await screen("plan-trial");
+      for (const width of [390, 320]) {
+        await size(width);
+        await screen("plan-trial-" + width);
+        assert.ok(await evaluate("document.querySelector('#planPreview .planItem').clientWidth > 75"));
+      }
+      await review();
       assert.equal(await evaluate("document.querySelector('#planTrial').disabled"), false);
       assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#planGroups [data-line]'), e=>e.value)"), ["7.49", "6.51"]);
-      await screen("plan-trial");
-      await size(320);
-      await screen("plan-trial-320");
+      await screen("plan-review-320");
+      await size(1440);
+      await screen("plan-review");
+      await supplier();
       await evaluate("document.querySelector('#planUpdate').click()");
       await until("!document.querySelector('#planOutput').hidden", "confirmed instructions");
-      assert.ok(await evaluate("document.querySelector('#planText').value.includes('14.00 元')"));
-      assert.equal((await save(adminCookie, admin, { ...defaultPlanRule, version: 1 })).status, 200);
+      await until(previewVisible, "confirmed supplier document");
+      const text = await evaluate("document.querySelector('#planText').value");
+      for (const value of ["棉布", "D1", "D2", "7.49", "6.51", "14.00 元"])
+        assert.ok(text.includes(value), "confirmed text is missing a required field");
+      assert.doesNotMatch(text, internal);
+      const printed = await printable();
+      assert.doesNotMatch(printed, internal);
+      assert.doesNotMatch(printed, /trial\.xlsx|重新匹配|核对与调整|复制开票需求|WeaveOps/);
+      for (const field of [adjusted.buyer, adjusted.supplier, "D1", "D2", "7.49", "6.51", "14.00"])
+        assert.ok(printed.includes(field), "missing field in print layout");
+      await screen("plan-confirmed");
+      // Keep the test browser isolated from the system printer and clipboard.
+      await evaluate(`(() => {
+        window.printCount = 0;
+        window.print = () => { window.printCount++; };
+        Object.defineProperty(navigator, 'clipboard', { value: {
+          writeText: async value => { window.copiedPlan = value; }
+        }});
+        document.querySelector('#planPrint').click();
+      })()`);
+      await until("window.printCount===1", "print confirmed document");
       await evaluate("document.querySelector('#planCopy').click()");
+      await until("!!window.copiedPlan", "copy confirmed document");
+      assert.equal(await evaluate("window.copiedPlan"), text);
+      assert.equal((await save(adminCookie, admin, { ...defaultPlanRule, version: 1 })).status, 200);
+      await evaluate("window.copiedPlan='';document.querySelector('#planCopy').click()");
       await has("上限规则已更新");
+      assert.equal(await evaluate("window.copiedPlan"), "");
+      assert.equal(await evaluate("document.querySelector('#planOutput').hidden"), true);
+      assert.equal(await evaluate("document.querySelector('#planPreview').hidden"), true);
       assert.equal(await evaluate("document.querySelector('#planText').value"), "");
       assert.equal(await evaluate("document.querySelector('#planGroups [data-cap]').textContent"), "待重算");
       assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#planGroups [data-line]'), e=>e.value)"), ["7.49", "6.51"]);
-      await has("× 6.7 ×");
+      await formula("6.7");
       await evaluate("document.querySelector('#planUpdate').click()");
       await until("!document.querySelector('#planOutput').hidden", "recalculated after changed limits");
       assert.equal(await evaluate("document.querySelector('#planGroups [data-cap]').textContent"), "7.72");
+      await review();
       await evaluate(`(() => {
         const field = document.querySelector('#planGroups [data-line]');
         field.value = "7.23";
         field.dispatchEvent(new Event("input", { bubbles: true }));
       })()`);
+      assert.equal(await evaluate("document.querySelector('#planOutput').hidden"), true);
+      assert.equal(await evaluate("document.querySelector('#planText').value"), "");
       assert.equal((await save(adminCookie, admin, { ...defaultPlanRule, version: 2, taxFactor: "1.12" })).status, 200);
       await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
-      await has("× 1.12 ×");
+      await formula("1.12");
       assert.equal(await evaluate("document.querySelector('#planGroups [data-line]').value"), "7.23");
       assert.equal(await evaluate("document.querySelector('#planGroups input[type=checkbox]').checked"), true);
       assert.equal(await evaluate("document.querySelector('#planOutput').hidden"), true);
+      await evaluate("document.querySelector('#planGroups input[type=checkbox]').click();document.querySelector('#planUpdate').click()");
+      await until("!document.querySelector('#planResult').inert", "recalculated with outstanding balance");
+      assert.ok(await evaluate("document.querySelector('#planBalance').hasAttribute('data-warn')"));
+      assert.equal(await evaluate("document.querySelector('#planSupplierTab').disabled"), true);
+      assert.equal(await evaluate("document.querySelector('#planPreview').childElementCount"), 0);
+      await evaluate(`(() => {
+        const target = document.querySelector('#planTarget');
+        target.value = "6.51";
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('#planUpdate').click();
+      })()`);
+      await until(previewVisible, "rebalanced with one selected group");
+      assert.match(await evaluate("document.querySelector('#planPreview').innerText"), /D2/);
+      assert.doesNotMatch(await evaluate("document.querySelector('#planText').value"), /D1/);
+      await command("DOM.setFileInputFiles", { nodeId, files: [fees] });
+      assert.equal(await evaluate("document.querySelector('#planResult').hidden"), true);
+      assert.equal(await evaluate("document.querySelector('#planText').value"), "");
+      assert.equal(await evaluate("document.querySelector('#planPreview').childElementCount"), 0);
+      await evaluate("document.querySelector('#planTarget').value='14';document.querySelector('#planRun').click()");
+      await until(previewVisible, "domestic invoice with fee");
+      const domestic = await printable();
+      for (const label of ["内销", "Invoice Number A", "SHIPPING AND HANDLING", "不列数量", "14.00"])
+        assert.ok(domestic.includes(label), "domestic invoice or fee omitted");
+      assert.doesNotMatch(domestic, /出口|不一致|原表/);
+      assert.equal(await evaluate("document.querySelectorAll('#planPreview tbody').length"), 1);
       assert.deepEqual(errors, []);
     });
   });

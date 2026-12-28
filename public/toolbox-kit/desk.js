@@ -31,13 +31,9 @@ window.deskClient = (() => {
       `每项上限 = 同一报关项金额合计 × ${exchangeRate} × ${taxFactor} × ${upliftFactor}（向下取到分） · 规则版本 ${version}`;
   }
   function invalidatePlan() {
-    byId("planJump").hidden = byId("planOutput").hidden = true;
-    byId("planText").value = "";
-    const groups = byId("planGroups");
+    window.deskPlan.clear();
     // Preserve edits and the settlement scope. Old caps and verdicts are no longer valid.
-    for (const verdict of groups.querySelectorAll("[data-verdict]")) verdict.hidden = true;
-    for (const cap of groups.querySelectorAll("[data-cap]")) cap.textContent = "待重算";
-    byId("planUpdate").textContent = "重新核算";
+    for (const cap of byId("planGroups").querySelectorAll("[data-cap]")) cap.textContent = "待重算";
     if (!byId("planResult").hidden)
       byId("planNote").textContent = "上限规则已更新。已保留所选组和金额，请重新试算或核算。";
   }
