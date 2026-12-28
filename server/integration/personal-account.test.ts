@@ -99,6 +99,58 @@ test("only verified records are stored and bound to the actor, site and key", as
   });
   assert.equal(f.calls.length, 2);
 });
+test(
+  "a toolbox opened while auto login is pending sees only its own final status",
+  { timeout: 12000 },
+  async (t) => {
+    const f = await setup(t);
+    const saved = ok(await f.save());
+    f.active.clear();
+    f.advance();
+    let ready!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const login = f.owner.login;
+    f.owner.login = async (...args) => {
+      ready();
+      await pending;
+      return login(...args);
+    };
+    const auto = f.service.run(f.a, { action: "auto" });
+    await started;
+    const status = () => f.service.run(f.a, { action: "view" });
+    const views = [status(), status()];
+    try {
+      assert.equal((await f.view(f.b)).state, "empty");
+      const edit = await f.service.run(f.a, {
+        action: "pause",
+        revision: saved.revision,
+      });
+      assert.deepEqual(edit, { error: "busy" });
+    } finally {
+      release();
+    }
+    const connected = ok(await auto);
+    assert.ok(connected.connected);
+    assert.notEqual(connected.revision, saved.revision);
+    for (const result of await Promise.all(views))
+      assert.deepEqual(result, connected);
+    assert.equal(f.calls.length, 2);
+    assert.ok(!JSON.stringify(await status()).includes("sample-only"));
+    const pause = f.service.run(f.a, {
+      action: "pause",
+      revision: connected.revision,
+    });
+    assert.deepEqual(await status(), { error: "busy" });
+    await pause;
+    assert.equal((await f.view()).state, "paused");
+  },
+);
 test("valid after eight hours, one login on expiry, rejection blocks across restart", async (t) => {
   const f = await setup(t);
   await f.save();

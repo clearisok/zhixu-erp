@@ -1,7 +1,7 @@
-# 织序 Next · 工具箱候选
+# 织序 Next · 工具箱
 
-2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#279 v2 范围与验证](tasks/active/issue279-toolbox-v2.md) · [v1](tasks/active/issue279-toolbox.md) · [原主线状态及限制](tasks/completed/2026-12-28-before-279/CURRENT_STATE.md)
+2026-12-28 · main **4871ecec678c479374ebb7461e16a636ed0c9265** · [#279 v3](tasks/active/issue279-toolbox-v3.md) · [v2 本机记录](tasks/active/issue279-toolbox-v2.md) · [前次状态](tasks/completed/2026-12-28-before-279-v3/CURRENT_STATE.md)
 
-工具箱 v2 在本机候选 `60a933c1` 验证三项站内直达、登录往返、返回、本人连接和队列隔离。上传、开票与发票对账复用本机单据引擎，验收使用合成文件和模拟上游。常规、专项及基线检查通过。仅 Junto Next 员工会话候选可启用，默认关闭。独立助手与旧历史保持原状。
+正式站点运行 [v2 已核实版本](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8142439851)。三项工具已开放给当次明确指定的员工，保留本人连接、分人队列和原助手历史。正式站点仍仅核对和预览。
 
-待用户体验确认。此次未接正式账号或执行正式业务，未合并、部署。真实环境需另行确认人员范围、只读依赖、独立存储和启用方式，保留 D109 风险提示。
+v3 本机候选接入原助手确认上传、自动上传及货款申请草稿。已通过断网模拟上游的回执、身份与浏览器检查。待本机人工验收。未连接真实艾诺科或提交真实单据，未部署 v3。原助手与各人队列的防重范围独立，跨入口办理须避免重复，保留 D109 风险提示。
