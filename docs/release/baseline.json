@@ -7400,6 +7400,15 @@
       "sha256": "95dee0fb435e9b35c9be888d618f6ac08c0f35e209ca9cd3aeb5527604f3d905",
       "supersedes": "next-arrival-calendar-pr272",
       "changeReason": "Record the D279 boundaries for the opt-in Next toolbox. Keep assistant authorization separate and preserve existing acceptance and deployment evidence."
+    },
+    {
+      "id": "next-toolbox-v2-279-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "60a933c1a7e93f79fd3d0cbd813a71eaa92c3b45",
+      "sha256": "54fe16482cc4a15c2d64e0d31a7b7742328078d8d4ad6efca89edb0acc1433a2",
+      "supersedes": "next-toolbox-279-20261228",
+      "changeReason": "Record D279-V2 for local same-site tools with individual accounts and independent queues. Preserve the original assistant and its shared history."
     }
   ],
   "pages": [
