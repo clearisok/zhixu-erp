@@ -8,7 +8,8 @@ window.deskClient = (() => {
   const account = "/api/v1/me/ainuoke-account";
   const endpoints = "/api/v1/toolbox/tasks/";
   const byId = (name) => document.getElementById(name);
-  let current = data.task;
+  // The document engine reserves data-task for rows that open a job.
+  let current = data.toolboxPage;
   let identityLost = false;
   let dirty = false;
   let checking;
@@ -182,7 +183,7 @@ window.deskClient = (() => {
   function toUpload() {
     if (data.upload !== "true") return false;
     current = "upload";
-    data.task = "upload";
+    data.toolboxPage = "upload";
     history.replaceState(null, "", "/toolbox/upload");
     for (const a of document.querySelectorAll(".wo-bar nav a")) {
       if (a.pathname === location.pathname) a.setAttribute("aria-current", "page");

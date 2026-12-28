@@ -235,7 +235,7 @@ export function createToolSite(
       const hidden = ["planNav", "deskNav", "reviewNav", "billingNav", "guide", "historyNav"]
         .map((id) => `<button id="${id}"></button>`)
         .join("");
-      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-task="${item.id}" data-limited="${readOnly}" data-upload="${allowed.includes("upload")}">
+      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-upload="${allowed.includes("upload")}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${item.title} · WeaveOps</title><link rel="icon" href="${base}mark.svg">
 <link rel="stylesheet" href="${base}desk.css"><script defer src="${base}desk.js"></script></head>

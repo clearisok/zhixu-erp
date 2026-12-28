@@ -48,6 +48,12 @@ test(
       t,
       { ...f, origin },
       async ({ command, evaluate, visit, login, errors, until, screen, has }) => {
+        const verifyRequests = async () => {
+          const failures = await evaluate(`performance.getEntriesByType("resource")
+            .filter(e=>e.responseStatus>=400 && e.name.startsWith(location.origin+"/api/v1/toolbox/"))
+            .map(e=>[e.responseStatus,new URL(e.name).pathname.replace(/[a-f0-9]{32}/g,":id"),Array.from(new URL(e.name).searchParams.keys())])`);
+          assert.deepEqual(failures, []);
+        };
         const size = (width) =>
           command("Emulation.setDeviceMetricsOverride", {
             width,
@@ -106,10 +112,19 @@ test(
           "!document.querySelector('#uploadSelection').disabled && location.hash.startsWith('#batch-')",
           "checked invoice",
         );
+        // Buttons inside the batch panel are not individual document rows.
+        for (const view of ["ready", "all"]) {
+          await click('[data-result="' + view + '"]');
+          await until(
+            `!!document.querySelector('[data-result="${view}"][aria-pressed="true"]')`,
+            "filter " + view,
+          );
+        }
         await click("#uploadSelection");
         await has("确认批量上传");
         await has("本机模拟上传");
         assert.ok(await evaluate("document.querySelector('#approve').disabled"));
+        await verifyRequests();
         await screen("v3-invoice-confirm");
         await click("#backApproval");
         assert.deepEqual(await ledger(), []);
@@ -120,6 +135,7 @@ test(
           "document.querySelector('#resultRows')?.innerText.includes('本次已上传')",
           "verified invoice upload",
         );
+        await verifyRequests();
         await screen("v3-invoice-receipt");
         assert.deepEqual(await ledger(), [
           "1 invoice-file",
@@ -133,16 +149,26 @@ test(
           "contract review",
         );
         await click("#resultRows [data-task] button");
+        await until(
+          "document.querySelector('#sheet')?.naturalWidth > 0",
+          "render the contract before approving it",
+        );
+        await verifyRequests();
+        await screen("v3-contract-preview");
         await click("[data-op=deliver]");
         await has("核实并上传本份");
         await screen("v3-contract-confirm");
+        await size(390);
         await click("#exclusiveBatch");
+        await screen("v3-contract-confirm-390");
         await click("#approve");
         await until(
           "document.querySelector('#resultRows')?.innerText.includes('本次已上传')",
           "verified contract",
         );
         assert.deepEqual((await ledger()).slice(-2), ["1 contract-file", "1 contract-confirm"]);
+        await verifyRequests();
+        await size(1440);
         await visit("/toolbox/reconcile");
         await has("艾诺科已连接");
         const preview = async () => {
@@ -178,6 +204,7 @@ test(
         await click("#reviewAccept");
         await has("草稿已保存，表头金额一致");
         await has("PP9900001");
+        await verifyRequests();
         await screen("v3-draft-receipt");
         assert.deepEqual((await ledger()).slice(5), [
           "2 draft-create",

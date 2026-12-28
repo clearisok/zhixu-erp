@@ -109,6 +109,12 @@ class PersonalDesk:
         self.file_lock = (directory / "service.lock").open("a")
         fcntl.flock(self.file_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         check_engine(root)
+        # The original reader renders thumbnails and split PDFs with python -c.
+        # Such children do not inherit sys.path. Give this private process's
+        # children only the verified engine path, never the working directory.
+        if not root.is_absolute() or os.pathsep in str(root):
+            raise ValueError("invalid_engine_path")
+        os.environ.update(PYTHONPATH=str(root), PYTHONSAFEPATH="1", PYTHONDONTWRITEBYTECODE="1")
         sys.path.insert(0, str(root))
         # The engine has a standalone mode and a hosted relay mode. Import
         # local handlers only. Never start its listener or load its accounts.
@@ -158,12 +164,19 @@ class PersonalDesk:
             return original_exchange(*args, **kwargs)
 
         @contextmanager
-        def write_slot():
-            # Serialize the engine's final recheck + mutation across employees
-            # without sharing their files, claims, account or operation history.
+        def write_slot(*, wait=True):
+            # Serialize final checks and mutations without sharing any records.
+            # Uploads already have a queue. Interactive drafts must never wait
+            # behind that queue and start after the user has left the preview.
             with (directory.parent / "writing.lock").open("a") as stream:
-                fcntl.flock(stream, fcntl.LOCK_EX)
-                yield
+                try:
+                    fcntl.flock(stream, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+                except BlockingIOError:
+                    if wait:
+                        raise
+                    yield False
+                    return
+                yield True
 
         def can_write():
             return not self.read_only and request.headers.get("X-Tool-Writes") == "1"
@@ -259,18 +272,30 @@ class PersonalDesk:
                 except (erp.Stop, billing_remote.Issue):
                     raise queue.Problem("未能完成个人对账查询，请核对单据和权限。", 422) from None
 
+        def draft_login():
+            with self.lock:
+                try:
+                    check_login()
+                    return self.session(), self.generation
+                except (queue.Problem, erp.Expired):
+                    raise ValueError("本人连接已变化，未生成草稿。请重新对账。") from None
+
         class PersonalSource:
             def ensure_session(inner, _progress):
-                self.session()
+                draft_login()
 
         def save_draft(plan, progress):
             if not can_write():
                 raise ValueError("未开放写入")
-            with write_slot():
-                with self.lock:
-                    check_login()
-                    active = self.session()
-                    generation = self.generation
+            with write_slot(wait=False) as acquired:
+                # Only preflight rejections can release the engine's claim.
+                # After dispatch, keep the original unknown-result safeguards.
+                if not acquired:
+                    return {"state": "blocked", "message": "有单据正在提交，未生成草稿。请稍后重新对账。"}
+                try:
+                    active, generation = draft_login()
+                except ValueError as exc:
+                    return {"state": "blocked", "message": str(exc)}
                 with connected(active, generation):
                     return draft_remote.process_payment_draft(active, plan, progress)
 

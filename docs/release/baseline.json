@@ -7409,6 +7409,15 @@
       "sha256": "54fe16482cc4a15c2d64e0d31a7b7742328078d8d4ad6efca89edb0acc1433a2",
       "supersedes": "next-toolbox-279-20261228",
       "changeReason": "Record D279-V2 for local same-site tools with individual accounts and independent queues. Preserve the original assistant and its shared history."
+    },
+    {
+      "id": "next-toolbox-v3-279-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "4309b071aa315267847894ae7b8c6861a9cc03a4",
+      "sha256": "30805aedc6fcea0612aa54e34263ae000600a06b4e01c0662f9c61b023ccc7c9",
+      "supersedes": "next-toolbox-v2-279-20261228",
+      "changeReason": "Record D279-V3 for locally tested personal uploads and payment drafts. Keep both write permissions disabled by default and retain the v2 release scope."
     }
   ],
   "pages": [

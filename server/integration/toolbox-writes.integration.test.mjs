@@ -116,6 +116,11 @@ async function setup(t) {
       review,
       upload,
       events,
+      file: (path) =>
+        fetch(origin + "/api/v1/toolbox/tasks/" + path, {
+          headers: { Cookie: cookie },
+          signal: AbortSignal.timeout(15000),
+        }),
       writes: async () => (await events()).filter((event) => !event.endsWith("profile")),
       scenario: async (name) =>
         name
@@ -277,6 +282,73 @@ test(
       "2 invoice-save",
       "2 invoice-after-save",
     ]);
+  },
+);
+
+test(
+  "a multi-document PDF renders and downloads per contract only for its owner",
+  options,
+  async (t) => {
+    const { employee } = await setup(t);
+    const a = await employee("finance", "sample-one");
+    const b = await employee("buyer", "sample-two");
+    const batch = await a.upload("split.pdf");
+    let rows = [];
+    for (let i = 0; i < 100; i++) {
+      rows = (await a.task(batch)).documents;
+      if (rows?.length === 2 && rows.every((row) => row.number)) break;
+      await pause(120);
+    }
+    assert.deepEqual(rows.map((row) => row.number).sort(), ["F26000012", "M2600011"]);
+    const parts = [];
+    for (const row of rows) {
+      const path = "jobs/" + row.id + "/part";
+      const part = await a.file(path);
+      assert.equal(part.status, 200);
+      assert.match(part.headers.get("content-type"), /^application\/pdf/);
+      assert.match(part.headers.get("cache-control"), /no-store/);
+      const bytes = Buffer.from(await part.arrayBuffer());
+      assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+      parts.push(bytes);
+      const other = await b.file(path);
+      assert.notEqual(other.status, 200);
+      await other.body?.cancel();
+    }
+    assert.ok(!parts[0].equals(parts[1]));
+    assert.deepEqual(await a.writes(), []);
+  },
+);
+
+test(
+  "another employee's upload never queues a delayed draft and the next preview can retry",
+  options,
+  async (t) => {
+    const { employee } = await setup(t);
+    const a = await employee("finance", "sample-one");
+    const b = await employee("buyer", "sample-two");
+    const batch = await a.upload("contract.pdf");
+    const doc = await a.wait(batch, ["checked"]);
+    const body = await b.review();
+    const count = (await a.events()).length;
+    const before = await b.events();
+    await a.scenario("hold-preflight");
+    try {
+      await a.task(batch + "/submit", confirmed(doc));
+      for (let i = 0; i < 150 && (await a.events()).length === count; i++) await pause(25);
+      assert.ok((await a.events()).length > count, "contract is undergoing final recheck");
+      const denied = await b.task("review/draft", body);
+      assert.equal(denied.state, "blocked");
+      assert.match(denied.message, /未生成草稿/);
+      assert.deepEqual(await b.events(), before);
+    } finally {
+      await a.scenario("");
+    }
+    await a.wait(batch, ["done"]);
+    await b.task("review/draft", body, 409);
+    assert.deepEqual(await b.writes(), []);
+    const next = await b.review();
+    assert.equal((await b.task("review/draft", next)).state, "verified");
+    assert.deepEqual(await b.writes(), ["2 draft-create", "2 draft-save", "2 draft-after-save"]);
   },
 );
 

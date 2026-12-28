@@ -8,7 +8,7 @@
     "public/toolbox-kit/desk.css",
     "public/toolbox-kit/desk.js"
   ],
-  "visibleDifference": "本人上传与对账改用原助手的自动开关、单份与批量确认和货款申请草稿。换账号后旧确认失效。隔离验收标出模拟上游。",
+  "visibleDifference": "本人上传与对账改用原助手的自动开关、单份与批量确认和货款申请草稿。换账号后旧确认失效。批次筛选与单据复核分离，恢复原件预览。隔离验收标出模拟上游。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue279-toolbox-v3.md"

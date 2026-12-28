@@ -103,8 +103,8 @@ body {
   outline: 3px solid #8594ef;
   outline-offset: 2px;
 }
-html[data-task="plan"] #desk,
-html[data-task="review"] #desk {
+html[data-toolbox-page="plan"] #desk,
+html[data-toolbox-page="review"] #desk {
   display: none;
 }
 @media (max-width: 850px) {
