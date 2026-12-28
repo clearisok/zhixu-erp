@@ -1,9 +1,7 @@
 # 织序 Next · 出运核对 v2 · 评审接力
 
-2026-12-28 · main **a2f720e6f11da8bb74132895834deb0e66b1317f** · [#283 方案与验证](tasks/active/issue283-outbound.md) · [PR #285](https://github.com/clearisok/zhixu-erp/pull/285) · [本次同步授权](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8152612374)
+2026-12-28 · main **199b7a2333965ce19cd95be8d1e367ffd08efb2e** · [#283 方案与验证](tasks/active/issue283-outbound.md) · [PR #285](https://github.com/clearisok/zhixu-erp/pull/285) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8155238956) · 同步前记录见[主线](tasks/completed/2026-12-28-283-sync-287/main-AI_HANDOFF.md)及[评审分支](tasks/completed/2026-12-28-283-sync-287/review-AI_HANDOFF.md)。
 
-在已绑定的 `feat/module-283` 工作树执行控制台 `module verify --issue 283` 后核对现场。保留 #283 原送审提交 `a5c51dd6` 与主线 #282、#288 的历史。当前任务为同步基线、复核与更新原 PR。未获准合并 PR、部署、迁移真实库或处理真实单据。
+在已绑定的 `feat/module-283` 工作树先执行控制台 `module verify --issue 283`，再核对分支与工作区。由 `33295a58` 再次同步含 [PR #287](https://github.com/clearisok/zhixu-erp/pull/287) 的主线，沿用 #283 v2 范围。本轮只更新原 PR 并跟进 CI。未授权合并 PR、部署、操作正式库或真实单据。
 
-沿用 [#284 来源与交接限制](features/NEXT_EDGE.md)，保留个人工具的记录和暂停写入边界。历史接力见[主线](tasks/completed/2026-12-28-283-sync/main-AI_HANDOFF.md)及[同步前分支](tasks/completed/2026-12-28-283-sync/review-AI_HANDOFF.md)。
-
-双方历史已在 `17b00e24` 汇合，发布清单按该提交绑定两份文档，原证据不变。复验记录见 [#283 同步记录](tasks/active/issue283-outbound.md)。后续以 PR #285 的最新检查和用户决定为准。
+保留 0078 出运处理与 0080 开票规则，按已执行版本逐项核对。两种单表历史均需保留旧数据、权限边界与迁移账本。升级前另核列授权、双端版本和 [#284 交接](features/NEXT_EDGE.md) 的配对备份适用范围。旧脚本限定原库结构，不可直接复用或放宽校验。
