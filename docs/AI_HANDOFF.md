@@ -1,7 +1,7 @@
-# 织序 Next · #286 开票需求
+# 织序 Next · 开票需求与内网只读
 
-2026-12-28 · main **1ef60e2b6fca468e78c80ac172d0c89aac73b4b4** · [v2 范围与验收](tasks/active/issue286-invoice-plan.md) · [前次接力](tasks/completed/2026-12-28-before-286/AI_HANDOFF.md)
+2026-12-28 · main **a2f720e6f11da8bb74132895834deb0e66b1317f** · [#286 范围与验收](tasks/active/issue286-invoice-plan.md) · [#284 来源与交接](features/NEXT_EDGE.md) · [原开票接力](tasks/completed/2026-12-28-287-integration/AI_HANDOFF-286.md) · [原内网接力](tasks/completed/2026-12-28-287-integration/AI_HANDOFF-284.md)
 
-[PR #287](https://github.com/clearisok/zhixu-erp/pull/287) 在 v1 基础上增加「供应商版」与「核对与调整」。先核对试算预览、确认后复制及打印，再验证修改金额或规则后旧稿失效。隔离 Chrome 已核对确认前后、移动端、未选组、内销与费用。对外文件仅留在本机供用户核实，未发送。
+[PR #287](https://github.com/clearisok/zhixu-erp/pull/287) 整合 [#288](https://github.com/clearisok/zhixu-erp/pull/288) 后的主线。工具箱保留内网模式的上传与草稿暂停限制、个人只读通道，以及本地开票的供应商版、核对和管理员规则。复核两条权限路径及旧稿失效。用户授权合并，业务验收与部署分别记录。
 
-`feat/286-invoice-plan-limits` 从上述干净主线起步。[实现提交](https://github.com/clearisok/zhixu-erp/commit/c86bcefa5fb96f90bd77e0259549973a6225cefc) 已核对远端，候选构建、工具箱浏览器与接口、数据库和基线检查通过。D286 的决策证据取自该提交。原表只在本机验证。后续查看 [#286](https://github.com/clearisok/zhixu-erp/issues/286)，等待人工复核。未批准合并或部署。发布前须核实其他分支的迁移顺序、0080 及列授权，确保网页和私有服务同版。
+上线前另核 0080 迁移、列权限和双端版本。内网交接按 [#284](https://github.com/clearisok/zhixu-erp/issues/284) 单独核对，原备份脚本固定交接前的库结构，不可直接用于升级后的库或放宽校验。

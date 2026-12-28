@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "1ef60e2b6fca468e78c80ac172d0c89aac73b4b4",
+  "baselineSha": "a2f720e6f11da8bb74132895834deb0e66b1317f",
   "verifiedAt": "2026-12-28",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7418,6 +7418,15 @@
       "sha256": "30805aedc6fcea0612aa54e34263ae000600a06b4e01c0662f9c61b023ccc7c9",
       "supersedes": "next-toolbox-v2-279-20261228",
       "changeReason": "Record D279-V3 for locally tested personal uploads and payment drafts. Keep both write permissions disabled by default and retain the v2 release scope."
+    },
+    {
+      "id": "next-edge-284-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "fa21c60a6c8b39329435594d76ceb081a495eae5",
+      "sha256": "a2d495d2a311e7b9e773a1527f6964e4430db04ac7d54c39347ff801e87e12fc",
+      "supersedes": "next-toolbox-v3-279-20261228",
+      "changeReason": "Record D284 for the restricted read-only transition. Preserve prior write history and both prior toolbox decisions."
     },
     {
       "id": "next-invoice-plan-286-20261228",

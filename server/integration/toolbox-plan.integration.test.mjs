@@ -33,10 +33,11 @@ pathlib.Path(sys.argv[2]).write_bytes(sheet(
     const staff = await who("finance");
     await f.pool.query("INSERT INTO app_user_roles SELECT id,'role-server-admin' FROM app_users WHERE public_id=$1", [admin]);
     const policy = {
-      site: createToolSite(source, "public", tools.socket),
+      site: createToolSite(source, "public", tools.socket, "intranet"),
       audience: { upload: new Set(), reconcile: new Set([staff]) },
       enabled: new Set(["plan"]),
     };
+    assert.equal(policy.site.writes, false);
     const origin = await f.serve("enabled", undefined, policy);
     const settings = "/toolbox/plan/settings";
     const rules = "/api/v1/toolbox/plan-rule";
@@ -116,6 +117,7 @@ pathlib.Path(sys.argv[2]).write_bytes(sheet(
       await size(1440);
       await login("finance");
       await visit("/toolbox/plan");
+      assert.equal(await evaluate("document.documentElement.dataset.intranet"), "true");
       assert.equal(await evaluate("!!document.querySelector('#planSettingsLink')"), false);
       const formula = (factor) => until(
         "document.querySelector('#planAdjust #planFormula')?.textContent.includes(" + JSON.stringify("× " + factor + " ×") + ")",

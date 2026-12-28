@@ -1,7 +1,7 @@
-# 织序 Next · 开票需求
+# 织序 Next · 开票需求与内网只读
 
-2026-12-28 · main **1ef60e2b6fca468e78c80ac172d0c89aac73b4b4** · [#286 v2 与验证](tasks/active/issue286-invoice-plan.md) · [前次状态](tasks/completed/2026-12-28-before-286/CURRENT_STATE.md)
+2026-12-28 · main **a2f720e6f11da8bb74132895834deb0e66b1317f** · [#286 v2 与验证](tasks/active/issue286-invoice-plan.md) · [#284 v1](tasks/active/issue284-next-intranet.md) · [原开票状态](tasks/completed/2026-12-28-287-integration/CURRENT_STATE-286.md) · [原内网状态](tasks/completed/2026-12-28-287-integration/CURRENT_STATE-284.md)
 
-[工具箱 v3 已部署记录](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8145837362)对应上述主线。开票需求本机候选增加按报关项上限分摊、确认与仅系统管理员可写的规则设置。原表已在隔离环境核平，候选仍须人工复核结算依据、历史额度和实票。
+开票需求按报关项上限分摊，核平先看供应商分票清单，试算确认后可复制或打印。仅获授权的系统管理员可改规则。内网模式保留个人读取与本地核算，暂停上游上传和草稿，保留队列、历史及回执。收票对账和独立助手的口径不变。
 
-v2 核平后优先显示供应商分票清单，试算确认后可复制或打印。内部差额和逐组编辑在「核对与调整」。本轮未代发、操作正式数据库、合并或部署。上线前须另核 0080 迁移顺序、列权限和网页与私有服务的版本。收票对账、独立助手和历史队列不变。规则调整后开票前后口径可能不同。
+本次只整合代码。正式运行、交接及观察以 [#284](https://github.com/clearisok/zhixu-erp/issues/284) 的证据为准。禁止回退旧公网。开票上线前须另核 0080、列权限、版本和配对备份适用范围。业务侧仍须核实结算依据、历史额度及实票。

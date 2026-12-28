@@ -6,6 +6,12 @@
 
 [路由](../server/toolbox.ts)按已有工具资格和可信身份控制。[规则服务](../server/toolbox-plan-rules.ts)仅允许系统管理员按版本保存三项乘数，采用[只追加历史](../database/migrations/0080_toolbox_plan_rules.sql)。核算由服务端取值，拒绝过期版本。无原表持久化、正式库变更、上游写入或部署授权。
 
+### D284 · 内网读取与唯一采集权
+
+2026-12-28 · Active · [方案、权限和后续决定](tasks/active/issue284-next-intranet.md)。仅适用于已核验的 Next 安装。在核实公司许可、目标和既有来源、验证恢复并排空原执行权后，公共读取由受限采集节点完成。Next 继续保存原权限、订单绑定、历史和发布逻辑。[签名清单](../server/ainuoke-source/edge-policy.ts)分别绑定逻辑和物理身份。D109 仅记录旧入口授权，禁止据此回退。内网 HTTP 仍有明文风险，只接受单一固定目标。
+
+[采集进程](../server/edge/worker.ts)与成本读共享同一会话所有者。[接收端](../server/edge/receiver.ts)核对代次、序号、目录与业务结果。未确认先保留，失联保留原有可信状态。个人工具继续遵守 D221-P，使用独立身份及[固定操作](../tools/ainuoke-bridge/ainuoke_bridge/edge_reads.py)。对本次部署，D279-V3 的上游上传和草稿在交接后暂停，保留代码、本人队列和回执，写入迁移另案。原独立应用不在本次变更内。工程决定不代表已部署或已完成人工验收。
+
 ### D279-V3 · 本人上传与货款申请草稿
 
 2026-12-28 · Active · [用户指定的本机开发和模拟验收范围](tasks/active/issue279-toolbox-v3.md)。沿用 D279-V2、D221-P 和分人隔离规则，扩展到原助手的明确确认上传与普通保存草稿。保留 [v2 部署](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8142439851)。本轮不对真实艾诺科写入，未批准发布 v3。

@@ -41,7 +41,7 @@ export function accountServer(run: PersonalPort, tools?: PersonalTools) {
         console.info(
           JSON.stringify({
             event: "personal_account",
-            actor,
+            ...(process.env.WEAVEOPS_EDGE_ONLY === "1" ? {} : {actor}),
             action: cmd.action,
             state: result.state,
             problem: result.problem,
@@ -87,6 +87,12 @@ async function serve() {
     )
       throw Error();
   }
+  const edge=process.env.WEAVEOPS_EDGE_ONLY==="1";
+  const hasLink=await lstat("/edge-link").then(s=>s.isDirectory(),e=>{
+    if(e.code==="ENOENT")return false;
+    throw e;
+  });
+  if(edge!==hasLink||edge&&process.env.WEAVEOPS_TOOLBOX_WRITES!=="0")throw Error("edge_read_only");
   const vault = new Vault(state, await readFile(key));
   await vault.checkKey();
   const tools = process.env.WEAVEOPS_PERSONAL_TOOLS === "1" ? new PersonalTools({
