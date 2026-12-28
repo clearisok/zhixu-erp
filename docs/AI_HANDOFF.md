@@ -2,4 +2,4 @@
 
 2026-12-28 · [方案](https://github.com/clearisok/zhixu-erp/issues/284#issuecomment-8144870473) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/284#issuecomment-8145205985) · [技术记录](features/NEXT_EDGE.md) · [上阶段](tasks/completed/2026-12-28-284-g2/AI_HANDOFF.md) · [主线接力](tasks/completed/2026-12-28-before-284-v3/AI_HANDOFF.md)
 
-在绑定树 feat/module-284 执行控制台 module verify 后恢复。开工基线 4871ecec678c479374ebb7461e16a636ed0c9265，已合入主线 1ef60e2b6fca468e78c80ac172d0c89aac73b4b4。公共采集和成本只读的租约、加密交接与受限传输已过分项离线检查，未实测 ERP、部署或验收。已验证个人只读映射、换人、撤权与模拟上游。下一步完成异常提示、隔离演练与交付门禁。切换时按[用户补充决定](https://github.com/clearisok/zhixu-erp/issues/284#issuecomment-8145696359)先排空、再暂停站内上传和草稿，保留全部历史，禁止回退旧公网。
+在绑定树 feat/module-284 执行控制台 module verify 后恢复。开工基线 4871ecec678c479374ebb7461e16a636ed0c9265，已合入主线 1ef60e2b6fca468e78c80ac172d0c89aac73b4b4。公共采集和成本只读的租约、加密交接与受限传输已过分项离线检查，未实测 ERP、部署或验收。已验证个人只读映射、换人、撤权与模拟上游。已验证异常与暂停提示。下一步将 D284 决定的已提交文档按证据链追加到发布清单，完成隔离演练与交付门禁。切换时按[用户补充决定](https://github.com/clearisok/zhixu-erp/issues/284#issuecomment-8145696359)先排空、再暂停站内上传和草稿，保留全部历史，禁止回退旧公网。

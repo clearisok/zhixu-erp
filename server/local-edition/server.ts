@@ -1,3 +1,4 @@
+import { withStatus } from "../edge/continuity.js";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { lstat, readFile, realpath } from "node:fs/promises";
@@ -183,7 +184,8 @@ async function start(folder: string, port: number, hosted: boolean) {
           ? {personalAccount: accountPort("/personal-channel/accounts.sock")}
           : {}),
         ...(feed
-          ? { materialSync: feed.index }
+          ? { materialSync: process.env.WEAVEOPS_EDGE_OBSERVE==="1"
+              ? async()=>withStatus(await feed.index(),feed.binding) : feed.index }
           : hosted && process.env.WEAVEOPS_NEXT_MATERIAL_TRIAL === "1"
             ? {
                 materialTrial: await loadMaterialTrial(

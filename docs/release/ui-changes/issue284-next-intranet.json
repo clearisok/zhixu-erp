@@ -1,0 +1,26 @@
+{
+  "baselineSha": "1ef60e2b6fca468e78c80ac172d0c89aac73b4b4",
+  "level": "V1",
+  "pages": [
+    "navigation",
+    "order-list",
+    "material"
+  ],
+  "paths": [
+    "features/next-desk/desk.tsx",
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/live-materials.tsx",
+    "features/next-desk/model.ts",
+    "public/toolbox-kit/desk.js"
+  ],
+  "visibleDifference": "在原有时间、延迟与只读提示位置说明上游异常和最早成功时间，恢复工具箱核对模式并明确暂停上传及草稿。布局和导航不变。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue284-next-intranet.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue284-next-intranet.md",
+    "server/integration/next-material-trial-ui.integration.test.mjs",
+    "server/integration/toolbox-site.integration.test.mjs"
+  ]
+}

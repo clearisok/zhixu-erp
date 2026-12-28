@@ -304,3 +304,29 @@ dest = pathlib.Path(sys.argv[1])
     );
   },
 );
+
+test("intranet cutover · retains local tools, clearly pauses both types of real writes", { skip:missing,timeout:90000 }, async t=>{
+  const f=await startFulfillment(t,{withUi:true});
+  const tools=await isolatedTools(t);
+  const actor=(await f.request("finance","auth/me")).user.id;
+  const site=createToolSite(source,"public",tools.socket,"intranet");
+  assert.equal(site.writes,false);
+  const origin=await f.serve("enabled",{...(await syntheticEdition(f.pool)),personalAccount:tools.port},{
+    site,audience:{upload:new Set([actor]),reconcile:new Set([actor])},enabled:new Set(["upload","plan","review"]),
+  });
+  await withDeskBrowser(t,{...f,origin},async ({login,command,visit,has,screen,evaluate,errors})=>{
+    await login("finance");
+    for (const width of [1440,390]){
+      await command("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:width===390});
+      for (const [tool,message] of [["upload","站内上传已暂停"],["reconcile","草稿已暂停"]]){
+        await visit("/toolbox/"+tool);
+        await has(message);
+        assert.equal(await evaluate("document.body.innerText.includes('本机验收')"),false);
+        assert(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"));
+        assert(await evaluate("document.getElementById('autoSwitch').disabled"));
+        await screen("edge-"+tool+"-"+width);
+      }
+    }
+    assert.deepEqual(errors,[]);
+  });
+});

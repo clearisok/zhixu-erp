@@ -1,7 +1,7 @@
-# 织序 Next · 工具箱
+# Next 艾诺科内网采集迁移
 
-2026-12-28 · main **4871ecec678c479374ebb7461e16a636ed0c9265** · [#279 v3](tasks/active/issue279-toolbox-v3.md) · [v2 本机记录](tasks/active/issue279-toolbox-v2.md) · [前次状态](tasks/completed/2026-12-28-before-279-v3/CURRENT_STATE.md)
+2026-12-28 · main **1ef60e2b6fca468e78c80ac172d0c89aac73b4b4** · [#284 v1](tasks/active/issue284-next-intranet.md) · [上次状态](tasks/completed/2026-12-28-before-284-v3/CURRENT_STATE.md) · [技术说明](features/NEXT_EDGE.md)
 
-正式站点运行 [v2 已核实版本](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8142439851)。三项工具已开放给当次明确指定的员工，保留本人连接、分人队列和原助手历史。正式站点仍仅核对和预览。
+主线 [#279 v3 已部署](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8145837362)。本任务已完成内网来源绑定、受限传输、公共采集、同账号成本查询和个人只读候选。用户要求本次交接时暂停站内上传及草稿，保留记录，写入另案处理。
 
-v3 本机候选接入原助手确认上传、自动上传及货款申请草稿。已通过断网模拟上游的回执、身份与浏览器检查。待本机人工验收。未连接真实艾诺科或提交真实单据，未部署 v3。原助手与各人队列的防重范围独立，跨入口办理须避免重复，保留 D109 风险提示。
+工程候选和正式运行须分别核实。以 [#284](https://github.com/clearisok/zhixu-erp/issues/284) 的对应版本、检查、上线及观察记录为准。没有来源与正式业务一致性、备份和隔离恢复证据，禁止交接。旧公网不得作为回退入口。

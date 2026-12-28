@@ -185,3 +185,25 @@ test("a local revocation invalidates the outstanding remote result and the next 
   });
   assert.equal(await r.poll(0), null);
 });
+
+test("web freshness is independently recomputed, with stale service heartbeat and wrong installation rejected", async () => {
+  const { readStatus } = await import("../edge/continuity.js");
+  const now = Date.now();
+  const x = {
+    binding: "one",
+    status: "ok",
+    now,
+    times: [now, now, now - 47 * 60000],
+  };
+  assert.equal(readStatus(x, "one", now).status, "delayed");
+  assert.equal(readStatus(x, "one", now + 46000).status, "offline");
+  assert.equal(
+    readStatus({ ...x, times: [now, now - 3600000, now] }, "one", now).status,
+    "protected",
+  );
+  assert.equal(
+    readStatus({ ...x, times: [now, null, now] }, "one", now).at,
+    null,
+  );
+  assert.throws(() => readStatus(x, "two", now));
+});
