@@ -36,3 +36,9 @@ Codex 转录用户决定，来源为 2026-12-28 17:20 上海时间的本次对�
 1. 在断开外部网络的合成工具会话用两项原价 8 和 6、报关金额 1 和 2 测试。目标 13.90 时分到 7.72 和 6.18，差额为零，未确认无开票文字。目标 24 时显示还差 0.84 元，保留内销原因。
 2. 管理员将汇率改为 6.5，员工按 14 试算，得到 7.49 和 6.51，合计不变。确认后可查看文字。另一次保存后旧结果不可直接复制。切回时手工输入仍保留。普通员工访问设置页或尝试保存均返回 403。
 3. [Chrome 和接口](../../../server/integration/toolbox-plan.integration.test.mjs)、[数据库和角色](../../../server/integration/toolbox-plan-rules.integration.test.ts)、[分摊边界](../../../tools/ainuoke-bridge/tests/test_plan_limits.py)均使用隔离环境。另用用户提供的单据在本机 Chrome 核平，试算与确认一致，前后文件内容相同。原件、业务结果和含业务预设的截图仅在本机核对。
+
+## 工程复核
+
+2026-12-28 · [实现提交](https://github.com/clearisok/zhixu-erp/commit/c86bcefa5fb96f90bd77e0259549973a6225cefc) · [远端核对](https://github.com/clearisok/zhixu-erp/issues/286#issuecomment-8145918466)。从此干净提交运行 `sh ops/junto-next/build.sh`，前端、服务端和候选身份检查通过。以匹配的本机只读依赖运行 `server/integration/toolbox*.integration.test.{mjs,ts}`，16 项通过，无跳过。临时站点以隔离管理员登录后可直达设置页，普通员工被拒绝。未接触正式用户或数据库。
+
+类型检查、ESLint、5 项 Python 分摊测试和 11 项 PostgreSQL 规则与迁移测试通过。常规回归 1,145 项、发布基线回归 192 项通过。规则服务测试和发布基线回归分别与上述套件重叠，不累计。以本次 main 执行 `check:release-baseline`，三项界面文件均有影响记录。后续仅补充文档与本次决策证据。
