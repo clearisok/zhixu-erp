@@ -1,4 +1,6 @@
-2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览与多版本调价对照 v1 · 待评审](tasks/active/issue275/README.md) · [交互稿](tasks/active/issue275/preview.html) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 五字简称与调价原因 v2 · 待评审](tasks/active/issue275/README.md) · [交互稿](tasks/active/issue275/preview.html) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览与多版本调价对照 v1 · 历史设计](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/README.md) · [交互稿](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/preview.html) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-27 · main **1eb0870f98e155ef7dcf3185442591c6dcc3a49d** · [#272 出运日历与动态齐套整合](tasks/active/issue269-transit-calendar.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

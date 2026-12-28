@@ -1,8 +1,8 @@
 # 织序 Next · 报价速览方案评审
 
-2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275](https://github.com/clearisok/zhixu-erp/issues/275) · [设计和验收 v1](tasks/active/issue275/README.md)
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275](https://github.com/clearisok/zhixu-erp/issues/275) · [设计和验收 v2](tasks/active/issue275/README.md)
 
-从干净主线建立 `chore/quote-preview-design-275`，仅交付设计 PR。[交互稿](tasks/active/issue275/preview.html) 可离线打开。D218 仍有效。后续先核对用户对速览取值、分档成本和交互的决定，获批前不实施。未授权合并或部署。
+从干净主线建立 `chore/quote-preview-design-275`，沿用[设计 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)。[交互稿](tasks/active/issue275/preview.html) 可离线打开。D218 仍有效。后续先核对用户对五字简称、短原因可见范围、速览取值与分档成本的决定，获批前不实施。未授权合并或部署。
 
 ## 独立任务 · C2 出运日历与动态齐套
 
