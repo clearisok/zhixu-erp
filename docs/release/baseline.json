@@ -7391,6 +7391,15 @@
       "sha256": "fcf965c9e2ec5084d773669837c4ab7abedc3b49ebb23cb00f646ffc57f7a142",
       "mergeOf": ["next-arrival-calendar-269-20261227", "next-planning-arrivals-pr271"],
       "changeReason": "Preserve D269 alongside D270 and D266. Apply the same whole-shipment evidence checks to the arrival calendar and transit history."
+    },
+    {
+      "id": "next-quote-price-inspector-275-v2",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ea7271363b819e83f3271e87412a693509b14319",
+      "sha256": "c8767939cc4b3ffcdb4e2a68b2f3825fb241b7484d30c4103a6c66ecc97e0cae",
+      "supersedes": "next-arrival-calendar-pr272",
+      "changeReason": "D275 applies the approved Next quote preview v2 to the dealer workbench. Preserve prior decision versions and D218 outside the estimate display."
     }
   ],
   "pages": [

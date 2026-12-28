@@ -10,6 +10,16 @@
 
 本次开发沿用 `chore/quote-preview-design-275`。核实 origin/main 为 `8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e`。开发起点为干净的 v2 设计提交 `bee81b7542d81ffb4353542ccbb633fcb6bd3359`。用户授权既有 Next 经销报价的速览、五字简称和调价短原因及相关接口，不含人工业务验收、合并或发布。
 
+## 从实际页面核对
+
+使用 [实现提交 ea727136](https://github.com/clearisok/zhixu-erp/commit/ea7271363b819e83f3271e87412a693509b14319) 重新构建，以下为隔离 Chrome 的合成样例，日期、款号和金额仅用于验算。上方的 ¥30.28 来自该样例当前估算。选中「客户议价」后，表内该档含加成成本为 ¥29.59，报出价为 ¥29.60，客户确认为 ¥28.00。
+
+![同一方案六次调价，展开历史后查看客户议价](verification/history.png)
+
+[单版单方案](verification/quote-1440.png) · [一次调价与窄屏](verification/board-price-390.png) · [多修订多方案](verification/multi-revision.png) · [新简称保存及旧估算来源](verification/label-board.png)
+
+[创建修订](verification/label-revision.png) · [创建价格方案](verification/label-plan.png) · [调价确认](verification/preview.png)
+
 ## 验收路径
 
 | 操作 | 预期及已核实结果 |
@@ -32,3 +42,5 @@
 2026-12-28 在 Node 24、隔离 PostgreSQL 16 和独立 Chrome 配置上运行。生产模式 Next 构建使用仓库现有 Next 开关，未连接线上数据。前端类型检查、ESLint、前后端构建通过。项目测试 1,146 项、报价客户端与调价单测 142 项、报价及调价数据库集成 203 项、实际 Chrome 页面 5 项均通过。使用真实临时目录运行证据路径检查，未关闭符号链接保护。测试发现的全局表格最小宽度冲突已在速览表局部修正。
 
 [价格读取](../../../../server/integration/quote-price-summary.integration.test.ts) · [录入](../../../../server/integration/next-quote-short-label-ui.integration.test.mjs) · [调价](../../../../server/integration/next-fx-ledger-ui.integration.test.mjs) · [多次调价与重试](../../../../server/integration/next-quote-price-history-ui.integration.test.mjs) · [响应式与权限](../../../../server/integration/next-quote-workspace-ui.integration.test.mjs) · [返回](../../../../server/integration/next-quote-row-ui.integration.test.mjs)
+
+发布基线按核实的 main 执行，17 个界面路径纳入本 PR 的 V3 影响记录，192 项基线测试通过。历史决策证据按实现提交前向绑定，原有截图未覆盖。
