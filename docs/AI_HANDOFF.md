@@ -1,7 +1,5 @@
-# 织序 Next · C2 出运日历与动态齐套
+# 织序 Next · 工具箱 v2
 
-2026-12-27 · main **1eb0870f98e155ef7dcf3185442591c6dcc3a49d** · [#269](https://github.com/clearisok/zhixu-erp/issues/269) · [合并及部署授权](https://github.com/clearisok/zhixu-erp/issues/269#issuecomment-8121683891) · [范围与验证](tasks/active/issue269-transit-calendar.md)
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#279 本机授权与恢复](tasks/active/issue279-toolbox-v2.md) · [v1](tasks/active/issue279-toolbox.md) · [原接力](tasks/completed/2026-12-28-before-279/AI_HANDOFF.md)
 
-在绑定工作树 `feat/module-269` 运行 `module verify --issue 269`。已核实原交付 `19fa692a` 三项 CI，通过主线原有到厂核验后才按整票计算日历与运输时效。保留原报价方案和动态齐套的权限与行为。本次整合提交是 D269 和 D270 的决策记录合并依据。新版本检查全部通过后才能合并并部署，实际运行版本和备份复核见需求单。未授权更改登记、扩权或关闭需求。
-
-[主线原文](tasks/completed/2026-12-27-before-calendar-272/main-AI_HANDOFF.md) · [C2 原文](tasks/completed/2026-12-27-before-calendar-272/c2-AI_HANDOFF.md)
+仅在已绑定的 `feat/module-279` 工作树内运行控制台 `module verify --issue 279` 后继续。v1 为 `81ab7a7b`，v2 个人服务为 `9d04e7e7`，站内页面及已验证的构建为 `60a933c1`。本机隔离验证及基线复核通过。交付跟踪 [PR #280](https://github.com/clearisok/zhixu-erp/pull/280) 和 [#279](https://github.com/clearisok/zhixu-erp/issues/279)。等待人工复核，保留原助手历史，不用真实资料，不合并或部署。

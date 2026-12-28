@@ -93,12 +93,13 @@ export async function startFulfillment(t, { withUi = false } = {}) {
     )
   ).rows;
   const id = (contract) => orders.find((row) => row.contract === contract).id;
-  async function serve(mode, localEdition) {
+  async function serve(mode, localEdition, toolbox) {
     const allowedOrigins = [];
     const server = createServer(
       createApp({
         pool,
         localCargo: true,
+        toolbox,
         localEdition,
         attachmentStorage: storage,
         orderCommandMode: mode,

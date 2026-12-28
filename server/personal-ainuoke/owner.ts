@@ -1,24 +1,29 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import type { Owner } from "./accounts.js";
 
 type Request =
-  | { actor: string; action: "view" | "drop" }
-  | { actor: string; action: "login"; username: string; password: string };
+  | { actor: string; action: "view" | "drop" | "prepare" }
+  | { actor: string; action: "login"; username: string; password: string; generation?: string };
 // One private pipe per installation. Only closed status codes cross back to Node.
 export function createOwner(
   start: typeof spawn = spawn,
-): Owner & { close(): void } {
+  tools?: { root: string; directory: string; socket: string; python: string; actor: string; readOnly: boolean },
+): Owner & { close(): void; prepare(actor: string): Promise<boolean>; readonly generation?: string } {
+  // Local correlation only. An in-flight file may reach the handler after a
+  // replacement login. It must never be looked up with the replacement account.
+  let generation: string | undefined;
   let worker: ChildProcessWithoutNullStreams | null = null;
   let pending: ((line: string) => void) | null = null;
   let previous = Promise.resolve();
   function send(message: Request): Promise<string> {
-    if (!worker && message.action !== "login") return Promise.resolve("idle");
+    if (!worker && message.action !== "login" && message.action !== "prepare") return Promise.resolve("idle");
     if (!worker) {
       const child = start(
-        "python3",
-        ["-B", "-m", "ainuoke_bridge.personal_session"],
+        tools?.python ?? "python3",
+        ["-B", "-m", tools ? "ainuoke_bridge.personal_tools" : "ainuoke_bridge.personal_session"],
         {
           cwd: resolve("tools/ainuoke-bridge"),
           env: {
@@ -26,6 +31,13 @@ export function createOwner(
             PATH: process.env.PATH,
             LANG: "C.UTF-8",
             PYTHONUTF8: "1",
+            ...(tools ? {
+              TOOL_SOURCE: tools.root,
+              TOOL_ACTOR: tools.actor,
+              TOOL_SOCKET: tools.socket,
+              TOOL_READ_ONLY: tools.readOnly ? "1" : "0",
+              DATA_DIR: tools.directory,
+            } : {}),
           },
           stdio: "pipe",
         },
@@ -45,7 +57,7 @@ export function createOwner(
         if (worker !== child) return;
         if (
           !pending ||
-          !["idle", "connected", "unavailable", "rejected", "seats"].includes(
+          !["idle", "connected", "unavailable", "rejected", "seats", "ready"].includes(
             line,
           )
         )
@@ -79,13 +91,23 @@ export function createOwner(
     return call;
   }
   return {
+    get generation() {
+      return worker ? generation : undefined;
+    },
+    async prepare(actor) {
+      return !!tools && (await exchange({ actor, action: "prepare" })) === "ready";
+    },
     async login(actor, username, password) {
+      generation = undefined;
+      const next = tools ? randomUUID() : undefined;
       const status = await exchange({
         actor,
         action: "login",
         username,
         password,
+        generation: next,
       });
+      if (status === "connected") generation = next;
       return status === "connected" ||
         status === "seats" ||
         status === "rejected"
@@ -98,6 +120,7 @@ export function createOwner(
         : "idle";
     },
     async drop(actor) {
+      generation = undefined;
       await exchange({ actor, action: "drop" });
     },
     close() {

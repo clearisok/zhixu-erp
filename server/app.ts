@@ -1,4 +1,5 @@
 import type { CostingRoute } from "./cost/routes.js";
+import { routeToolbox, type ToolboxPolicy } from "./toolbox.js";
 import { readReconciliationLedger } from "./cargo/reconciliation.js";
 import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
@@ -91,6 +92,7 @@ export type ServerLogger = {
 };
 
 export type AppDependencies = {
+  toolbox?: ToolboxPolicy;
   costing?: CostingRoute;
   localCargo?: boolean;
   localEdition?: LocalEdition;
@@ -109,7 +111,8 @@ export type AppDependencies = {
   normalizationExecution?: NormalizationExecutionOptions;
   orderCommandMode?: OrderCommandMode;
 };
-type ResolvedAppDependencies = Required<Omit<AppDependencies, "costing" | "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">> & Pick<AppDependencies, "costing" | "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">;
+type OptionalDependencies = "toolbox" | "costing" | "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution";
+type ResolvedAppDependencies = Required<Omit<AppDependencies, OptionalDependencies>> & Pick<AppDependencies, OptionalDependencies>;
 
 const defaultLogger: ServerLogger = {
   error(event) {
@@ -379,6 +382,9 @@ async function route(
     return;
   }
 
+  if (path === "/api/v1/toolbox" || path.startsWith("/api/v1/toolbox/") ||
+      (dependencies.toolbox?.site !== undefined && path.startsWith("/toolbox/")))
+    return routeToolbox(request, response, dependencies);
   if (path === "/api/v1/me/ainuoke-account" && await routePersonalAccount(request,response,dependencies)) return;
   if (await routeSyncAudit(request,response,dependencies)) return;
 

@@ -1,0 +1,176 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { toolbox, type Tool, type ToolEntry } from "../features/toolbox/catalog.js";
+import { loginHref } from "../features/server-auth/login-route.js";
+import type { IdentityAuthority } from "./auth/identity-authority.js";
+import { HttpError } from "./http/errors.js";
+import { sendJson } from "./http/responses.js";
+import { assertMutationBoundary } from "./http/request.js";
+import { actorPattern } from "./personal-ainuoke/contract.js";
+import { sendTool, taskPrefix, toolOperation } from "./personal-ainuoke/tool-port.js";
+import { configuredToolSite, type ToolSite, siteUnavailable } from "./toolbox-site.js";
+
+export type ToolboxPolicy = {
+  audience: Record<Tool["group"], ReadonlySet<string>>;
+  enabled: ReadonlySet<string>;
+  origin?: string;
+  // undefined is legacy-only. null means the site was requested but is not ready.
+  site?: ToolSite | null;
+};
+
+// Explicit opt-in per group and task. Never infer a tool grant from an ERP role.
+export function nextToolbox(
+  env: NodeJS.ProcessEnv,
+  site: ToolSite | null | undefined = configuredToolSite(env),
+): ToolboxPolicy | undefined {
+  if (env.WEAVEOPS_NEXT_TOOLBOX !== "1") return;
+  const list = (value?: string) =>
+    new Set(
+      value
+        ?.split(",")
+        .map((v) => v.trim())
+        .filter(Boolean),
+    );
+  return {
+    audience: {
+      upload: list(env.WEAVEOPS_TOOLBOX_UPLOAD_USERS),
+      reconcile: list(env.WEAVEOPS_TOOLBOX_RECONCILE_USERS),
+    },
+    enabled: list(env.WEAVEOPS_TOOLBOX_ACTIONS),
+    origin: site === undefined ? env.WEAVEOPS_TOOLBOX_ORIGIN : undefined,
+    site,
+  };
+}
+
+function trustedOrigin(raw: string | undefined, siteOrigins: readonly string[]) {
+  if (!raw || !siteOrigins.length) return;
+  const target = URL.parse(raw);
+  if (!target || target.protocol !== "https:" || target.origin !== raw) return;
+  // Host-only session cookies are shared across ports on the same host.
+  const host = (url: URL) => url.hostname.replace(/\.$/, "");
+  if (siteOrigins.some((site) => host(new URL(site)) === host(target))) return;
+  return target.origin;
+}
+
+export async function routeToolbox(
+  request: IncomingMessage,
+  response: ServerResponse,
+  deps: {
+    localCargo: boolean;
+    identityAuthority: IdentityAuthority;
+    allowedOrigins: readonly string[];
+    toolbox?: ToolboxPolicy;
+  },
+) {
+  response.setHeader("Cache-Control", "private, no-store");
+  response.setHeader("Referrer-Policy", "no-referrer");
+  const policy = deps.toolbox;
+  const raw = request.url ?? "";
+  const catalog = raw === "/api/v1/toolbox";
+  const local = policy?.site !== undefined;
+  const page = local && toolbox.find((t) => raw === t.path);
+  const asset = local && policy.site?.assets.get(raw);
+  const path = local && raw.startsWith(taskPrefix) ? raw.slice(taskPrefix.length) : "";
+  const operation = path ? toolOperation(request.method, path) : undefined;
+  // Exact raw matches exclude query selectors, arbitrary URLs and encoded paths.
+  const tool = toolbox.find((t) => request.url === "/api/v1/toolbox/open/" + t.id);
+  if (
+    !deps.localCargo ||
+    deps.identityAuthority.mode !== "session" ||
+    (!catalog && !tool && !page && !asset && !operation)
+  )
+    throw new HttpError(404, "not_found", "未找到工具入口");
+  if (!operation && request.method !== "GET")
+    throw new HttpError(405, "method_not_allowed", "仅支持读取");
+  // A disabled directory has no per-user state. Do not renew inactive sessions.
+  if (catalog && !policy) {
+    response.writeHead(204);
+    response.end();
+    return;
+  }
+  if (
+    tool &&
+    (request.headers["sec-purpose"] ||
+      request.headers.purpose ||
+      request.headers["sec-fetch-site"] === "cross-site")
+  )
+    throw new HttpError(403, "toolbox_navigation_required", "请从工具箱打开");
+
+  const actor = await deps.identityAuthority.resolve(request);
+  if (!actor) {
+    if (page || (tool && request.headers["sec-fetch-mode"] === "navigate")) {
+      response.writeHead(303, { Location: loginHref(page ? page.path : "/toolbox") });
+      response.end();
+      return;
+    }
+    throw new HttpError(401, "authentication_required", "请重新登录");
+  }
+  const origin = trustedOrigin(policy?.origin, deps.allowedOrigins);
+  const entries: ToolEntry[] = toolbox
+    .filter((t) => policy?.audience[t.group].has(actor.userId))
+    .map((t) => ({
+      id: t.id,
+      state: !policy?.enabled.has(t.id)
+        ? "disabled"
+        : (local ? policy.site : origin)
+          ? "available"
+          : "unconfigured",
+      ...(local ? { site: true as const } : {}),
+    }));
+  if (catalog) return sendJson(response, 200, { userId: actor.userId, entries });
+  if (local) {
+    const allowed = entries.filter((e) => e.state === "available").map((e) => e.id);
+    const site = policy.site;
+    if (asset && site && allowed.length) return asset(request, response);
+    const selected = page || tool || toolbox.find((t) => t.id === operation?.id);
+    if (!selected || !actorPattern.test(actor.userId))
+      throw new HttpError(403, "toolbox_denied", "无权使用此工具");
+    if (!site || !allowed.includes(selected.id)) {
+      const status = entries.some((e) => e.id === selected.id) ? 503 : 403;
+      if (page || tool) return siteUnavailable(response, status);
+      throw new HttpError(status, "toolbox_denied", "无权使用此工具或该工具已停用");
+    }
+    if (tool) {
+      response.writeHead(303, { Location: selected.path });
+      response.end();
+      return;
+    }
+    if (page) return site.render(request, response, actor.userId, page, allowed);
+    if (!operation) throw new HttpError(404, "not_found", "未找到工具");
+    if (request.method === "POST") assertMutationBoundary(request, deps.allowedOrigins);
+    if (
+      request.headers["sec-fetch-site"] === "cross-site" ||
+      (!operation.file && request.headers["x-zhixu-current-user"] !== actor.userId)
+    )
+      throw new HttpError(409, "toolbox_changed", "织序账号已切换，请刷新后重试。");
+    const revision = request.headers["x-tool-revision"];
+    return sendTool(
+      request,
+      response,
+      site.socket,
+      "/tasks/" + path,
+      {
+        "X-Tool-Actor": actor.userId,
+        ...(typeof revision === "string" && /^[a-f0-9]{64}$/.test(revision)
+          ? { "X-Tool-Revision": revision }
+          : {}),
+      },
+      !!operation.file,
+    );
+  }
+  if (!tool) throw new HttpError(404, "not_found", "未找到工具入口");
+
+  const entry = entries.find((item) => item.id === tool.id);
+  if (entry?.state !== "available" || !origin) {
+    const status = entry ? 503 : 403;
+    const message = entry ? "此入口暂不可用" : "当前账号没有此工具的使用权限";
+    if (request.headers["sec-fetch-mode"] === "navigate") {
+      response.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end(message + "，请返回工具箱。");
+      return;
+    }
+    throw new HttpError(status, entry ? "toolbox_unavailable" : "toolbox_denied", message);
+  }
+  // Only a server-defined action can select the destination fragment.
+  response.writeHead(302, { Location: origin + "/#" + tool.id });
+  response.end();
+}

@@ -1,0 +1,32 @@
+{
+  "baselineSha": "8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e",
+  "level": "V3",
+  "pages": ["navigation", "login"],
+  "paths": [
+    "app/toolbox/page.tsx",
+    "app/toolbox/toolbox.css",
+    "components/foundation/app-shell.tsx",
+    "features/next-desk/finder.tsx",
+    "features/quote-center/authority/quote-authority.ts",
+    "features/server-auth/components/animated-login-page.tsx",
+    "features/toolbox/catalog.ts",
+    "features/toolbox/directory.ts",
+    "public/toolbox-kit/desk.css",
+    "public/toolbox-kit/desk.js"
+  ],
+  "visibleDifference": "Next 已授权员工可以从桌面侧栏、手机抽屉和搜索定位工具箱。v2 在新标签打开三个站内短路径，提供返回 WeaveOps、获准使用的工具和本人连接入口。未登录时登录织序后返回原工具。保留未保存保护，默认关闭。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue279-toolbox-v2.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue279-toolbox.md",
+    "docs/tasks/active/issue279-toolbox-v2.md",
+    "server/integration/toolbox-site.integration.test.mjs",
+    "server/integration/toolbox-personal.integration.test.mjs",
+    "tests/next-toolbox.test.mjs",
+    "server/integration/toolbox.integration.test.mjs",
+    "server/integration/toolbox-ui.integration.test.mjs",
+    "server/integration/next-module-navigation-ui.integration.test.mjs"
+  ]
+}
