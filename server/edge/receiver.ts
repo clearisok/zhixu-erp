@@ -1,3 +1,4 @@
+import { diagnostics } from "./diagnostics.js";
 import { createPublicKey } from "node:crypto";
 import { join } from "node:path";
 import { hash } from "../ainuoke-source/contract.js";
@@ -21,6 +22,7 @@ import { code, freshness, pulse, register } from "./status.js";
 
 async function main() {
   process.umask(0o077);
+  await diagnostics(state);
   const { grant, cfg, tls, enabled, revision } = await installation("receiver");
   const { install, scope, feed } = await siteFeed(grant);
   const live = grant.phase === "live";
@@ -98,8 +100,11 @@ async function main() {
           console.log(
             JSON.stringify({
               event: "edge_commit",
-              at: Date.now(),
+              at: result.consumedAt,
               seq: result.seq,
+              channel: result.channel,
+              publishedAt: result.publishedAt,
+              created: result.created,
             }),
           );
         return result;

@@ -60,12 +60,22 @@ export type Receipt = {
   id: string;
   hash: string;
   state: "published" | "consumed" | "quarantined";
+  channel?: Channel;
+  created?: number;
+  publishedAt?: number;
+  consumedAt?: number;
+  rows?: number;
+  pages?: number;
 };
 const json = (v: unknown) => Buffer.from(JSON.stringify(v));
 const ceiling = maxPacket + maxHeader + 32;
 const latest = (h: Header, state: Receipt["state"]): Receipt => ({
   id: h.id,
   seq: h.seq,
+  channel: h.channel,
+  created: h.created,
+  rows: h.rows,
+  pages: h.pages,
   hash: hash(h),
   state,
 });
@@ -149,6 +159,10 @@ export function receiver(options: {
         return tip;
       }
       ensure(existing === h.pointer, "edge_conflict");
+      if (tip.state === "consumed") {
+        await atomic(ackPath, json(tip), 0o600, true);
+        return tip;
+      }
     } else {
       ensure(
         h.seq === (tip?.seq ?? 0) + 1 &&
@@ -195,8 +209,14 @@ export function receiver(options: {
       await unlink(intentPath);
       await sync(root);
     }
-    if (!(await consumed(h, p))) return latest(h, "published");
-    const ack = latest(h, "consumed");
+    const publishedAt = Math.floor((await lstat(path)).mtimeMs);
+    if (!(await consumed(h, p)))
+      return { ...latest(h, "published"), publishedAt };
+    const ack = {
+      ...latest(h, "consumed"),
+      publishedAt,
+      consumedAt: Date.now(),
+    };
     await atomic(headPath, json(ack));
     await atomic(ackPath, json(ack), 0o600, true);
     return ack;

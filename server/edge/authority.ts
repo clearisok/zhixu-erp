@@ -11,6 +11,7 @@ export async function authority(
   role: Role,
   abort: AbortController,
   stop: () => void,
+  interrupt?: () => void,
 ) {
   const site = await installation(role);
   const { cfg, grant, tls, enabled } = site;
@@ -64,7 +65,10 @@ export async function authority(
           until: number;
         };
       } catch (e) {
-        if (e instanceof Temporary) interruptions++;
+        if (e instanceof Temporary) {
+          interruptions++;
+          interrupt?.();
+        }
         await invalidate();
         throw e;
       }

@@ -73,7 +73,16 @@ test("publish and consume are distinct, duplicate delivery is idempotent and a f
   await assert.rejects(f.send(different), /edge_conflict/);
   f.consume(true);
   await f.box(f.buildReceiver()).restore();
-  assert.equal((await f.send(first)).state, "consumed");
+  const match = await f.send(first);
+  assert.equal(match.state, "consumed");
+  assert.equal(match.channel, "schedule");
+  assert.equal(match.created, first.head.created);
+  assert(
+    match.publishedAt &&
+      match.consumedAt &&
+      match.consumedAt >= match.publishedAt,
+  );
+  assert.deepEqual(await f.buildReceiver()(first), match);
   assert.equal(f.count(), 1);
   assert.deepEqual(await f.remote.loadSchedule(), plan);
   await assert.rejects(

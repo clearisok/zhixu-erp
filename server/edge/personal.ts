@@ -1,3 +1,4 @@
+import { diagnostics } from "./diagnostics.js";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { resolve } from "node:path";
 import { hash } from "../ainuoke-source/contract.js";
@@ -26,6 +27,7 @@ process.once("SIGINT", () => abort.abort());
 process.once("SIGTERM", () => abort.abort());
 async function main() {
   process.umask(0o077);
+  await diagnostics(state, abort.signal);
   await directory(scratch);
   const site = await authority("personal", abort, stop);
   await register(state, site.grant, site.cfg);

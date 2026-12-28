@@ -6,7 +6,7 @@ import {
   randomUUID,
   sign,
 } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { discovery, edgeFixture } from "./edge-fixture.js";
@@ -16,6 +16,7 @@ import {
   packageSeed,
   restoreSeed,
 } from "../edge/handover.js";
+import { redacted, pruneDiagnostics } from "../edge/diagnostics.js";
 import { relay, validate, receive } from "../edge/relay.js";
 import { freshness, pulse, healthy } from "../edge/status.js";
 import { materialFeed } from "../local-edition/material-feed.js";
@@ -278,4 +279,37 @@ test("live enrollment needs the bound, timely, signed verification result and a 
       ),
     /edge_unconfirmed_origin/,
   );
+});
+
+test("edge diagnostics persist only counters and codes, rotation never touches pending files", async (t) => {
+  const f = await edgeFixture(t);
+  assert.deepEqual(
+    redacted(
+      JSON.stringify({
+        event: "edge_commit",
+        style: "PRIVATE",
+        password: "SECRET",
+        actor: "id",
+        seq: 2,
+        problems: ["raw"],
+      }),
+    ),
+    { event: "edge_commit", seq: 2, problems: 1 },
+  );
+  assert.deepEqual(redacted("full sensitive error body"), {
+    code: "edge_diagnostic",
+  });
+  for (const name of [
+    "20000.ndjson",
+    "20001.ndjson",
+    "pending.bin",
+    "20000.held",
+  ])
+    await writeFile(join(f.receipts, name), "s", { mode: 0o600 });
+  pruneDiagnostics(f.receipts, 20014);
+  assert.deepEqual((await readdir(f.receipts)).sort(), [
+    "20000.held",
+    "20001.ndjson",
+    "pending.bin",
+  ]);
 });

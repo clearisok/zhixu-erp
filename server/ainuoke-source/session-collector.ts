@@ -12,7 +12,7 @@ import {validateRequestDiagnostics,type RequestDiagnostic} from './sync-diagnost
  * Transport uncertainty destroys the owner. A caller may replace it only inside
  * an explicitly bounded read-retry policy; creating an owner performs no login.
  */
-export function createSessionCollector(start:typeof spawn=spawn){
+export function createSessionCollector(start:typeof spawn=spawn, leased=false){
  let child:ChildProcessWithoutNullStreams|null=null,closed=false,identity:string|null=null;
  let pending:{resolve:(v:unknown)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>;
   progress:Promise<void>;onPage?:CatalogCollectionOptions['onPage'];onRequest?:CatalogCollectionOptions['onRequest'];onRecapturePage?:CatalogCollectionOptions['onRecapturePage'];targets:number[];recaptured:unknown[];requests:RequestDiagnostic[];requestOpen:RequestDiagnostic|null;requestEvents:number;progressCount:number;progressBytes:number;finalReceived:boolean}|null=null;
@@ -115,5 +115,6 @@ export function createSessionCollector(start:typeof spawn=spawn){
     ...(cfg.transportPolicy?{transportPolicy:cfg.transportPolicy}:{})})+'\n');
   });
  };
- return {collect,close:()=>stop(),available:()=>!closed};
+ return {collect,close:()=>stop(),available:()=>!closed,
+  ...(leased?{interrupt:()=>{if(pending) stop("edge_lease_lost");}}:{})};
 }

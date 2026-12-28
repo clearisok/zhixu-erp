@@ -1,3 +1,4 @@
+import { diagnostics } from "./diagnostics.js";
 import { createPrivateKey } from "node:crypto";
 import { join } from "node:path";
 import { readdir, unlink } from "node:fs/promises";
@@ -52,7 +53,7 @@ const folder = join(state, "outbox"),
   flag = join(state, "paused");
 const proofPath = join(state, "comparison.bin"),
   applied = join(state, "applied");
-let owner = createSessionCollector();
+let owner = createSessionCollector(undefined, true);
 const close = () => owner.close();
 process.once("SIGTERM", () => abort.abort());
 process.once("SIGINT", () => abort.abort());
@@ -91,10 +92,13 @@ async function trim() {
 
 async function main() {
   process.umask(0o077);
+  if (process.argv[2] === "--run") await diagnostics(state, signal);
   await directory(scratch);
   await directory(feedPath);
   ensure(!(await isPresent(flag)), "edge_paused");
-  const auth = await authority("public", abort, close);
+  const auth = await authority("public", abort, close, () =>
+    owner.interrupt?.(),
+  );
   const { grant, revision, post } = auth;
   ensure(process.argv[2] === (grant.phase === "live" ? "--run" : "--verify"));
   await register(state, grant, auth.cfg);
@@ -257,7 +261,7 @@ async function main() {
     await pulse(scratch, revision, health);
     const delay =
       Math.max(wakeAt(plan), await feed.deferredUntil()) - Date.now();
-    if (!owner.available()) owner = createSessionCollector();
+    if (!owner.available()) owner = createSessionCollector(undefined, true);
     if (delay <= 0) {
       if (Date.now() - pruned >= 3600000) {
         await audit(state);
@@ -284,6 +288,7 @@ async function main() {
           !(
             generation !== auth.interruptions() &&
             [
+              "edge_lease_lost",
               "capture_session_stopped",
               "capture_session_closed",
               "capture_session_unavailable",
