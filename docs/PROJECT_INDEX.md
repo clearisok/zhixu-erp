@@ -1,3 +1,5 @@
+2026-12-28 · main **199b7a2333965ce19cd95be8d1e367ffd08efb2e** · [#275 v3.2 分步录入与改版跟进](tasks/active/issue275/entry-flow.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+
 2026-12-28 · main **199b7a2333965ce19cd95be8d1e367ffd08efb2e** · [#275 v3.1 用户决定与实测](tasks/active/issue275/confirmation-lock.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 2026-12-28 · main **4871ecec678c479374ebb7461e16a636ed0c9265** · [#275 本机 Next v3 开发与验证](tasks/active/issue275/implementation-v3.md) · [报价中心](features/QUOTE_CENTER.md) · [方案估算](features/ESTIMATE_COST.md) · [报价与调价](features/QUOTE_FX_LEDGER.md)

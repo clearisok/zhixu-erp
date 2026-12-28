@@ -1,5 +1,11 @@
 # 决策日志
 
+### D275-V3.2 · 按方案先填成本，改版跟进与成交分开
+
+2026-12-28 · Active · [用户要求](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8155279089) · [范围和本机核验](tasks/active/issue275/entry-flow.md)。启用台账的 Next 经销报价按[基础资料、成本、报价](../features/quote-center/components/quote-entry-flow.tsx)录入。首次明确保存成本后，即使数值相同，[已复核内估](../server/quotes/plan-estimates.ts)也与后续报价编辑分离。保留 D275-V3.1 的确认保护和只读明细。
+
+[跟进新版](../server/quotes/fx-ledger/quote-lineage.ts)仅对连续继承并能逐色匹配的未锁定在途订单提示。价格未确认时可跟进，原暂存、实际采用价与既有订单改价流程保留。此项补充不授予自动换价权限。
+
 ### D275-V3.1 · 首笔确认锁定修订，成本明细只读
 
 2026-12-28 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8153094826) · [范围和核验](tasks/active/issue275/confirmation-lock.md)。启用台账的 Next 经销报价内，[确认保护](../server/quotes/pricing-lock.ts) 对同一修订的全部方案生效，包含共享条款确认。未确认方案可以继续确认。改汇或议价以独立调价追加，原确认和明细不改。修改明细需另建修订。

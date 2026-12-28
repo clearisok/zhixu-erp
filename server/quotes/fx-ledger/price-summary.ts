@@ -14,7 +14,7 @@ import { canViewPlanEstimate, readPlanEstimates } from "../plan-estimates.js";
 import { planEstimateMetrics, planInputs } from "../../../features/quote-center/model/plan-estimate.js";
 import { pendingPlanKeys } from "./plan-adjustments.js";
 import { orderHeads, readCandidates } from "./orders.js";
-import { currentPlan } from "./reviews.js";
+import { quoteOrders } from "./quote-orders.js";
 import { loadBooks, type Entry } from "./books.js";
 import { ordinaryPriceId, planQuote, type Price } from "./calendar.js";
 import { canPublish, conflict, has, sourceOf } from "./common.js";
@@ -239,7 +239,7 @@ export async function priceSummary(c: PoolClient, actor: TrustedIdentity, quoteI
     if (includeOrders && access.sale && has(actor, "order.view")) {
       const heads = (await orderHeads(c, { quotes: [quoteId] })).filter(h =>
         revisionIds.includes(h.revisionId) && h.adoptionId && h.head && h.lifecycle !== "cancelled" && h.lifecycle !== "completed");
-      result.orders = (await readCandidates(c, heads)).map(x => currentPlan(x, { book, entries }).proposal);
+      result.orders = quoteOrders(await readCandidates(c, heads), { book, entries });
     }
     result.groups.sort((a, b) => Number(b.current) - Number(a.current));
   }

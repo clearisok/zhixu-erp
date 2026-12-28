@@ -55,9 +55,15 @@ test(
       await login("planner");
       await select();
       try {
-        const readCost = async () => {
+        const readCost = async (revision = "V1") => {
           await click("成本明细");
-          await until("!!document.querySelector('.pe-view .pe-lines')", "cost breakdown");
+          await until("!!document.querySelector('.pe-view .pe-fees')", "cost breakdown");
+          assert.equal(await evaluate("document.querySelector('.pe-view header p').innerText"), revision + " · 基础价格");
+          assert.ok(await evaluate(`(() => {
+            const material = document.querySelector('.pe-materials tbody td:last-child');
+            const labor = document.querySelector('.pe-fees tbody td:last-child');
+            return Math.abs(material.getBoundingClientRect().right - labor.getBoundingClientRect().right) < 1;
+          })()`), "material amounts and labor costs align");
           assert.equal(await evaluate("document.querySelectorAll('.pe-view input, .pe-view textarea').length"), 0);
           assert.equal(await evaluate("!!" + button("保存本方案")), false);
           assert.ok(await evaluate("parseFloat(getComputedStyle(document.querySelector('.pe-lines tbody td')).fontSize) >= 13"));
@@ -66,6 +72,7 @@ test(
         assert.equal(await evaluate("!!document.querySelector('.pe-view select')"), false);
         await click("关闭", ".pe-view");
         await visit("/quote-center/detail?id=SK-222");
+        await click("保存成本，填写报价");
         await click("配置成本");
         await fill("工价（USD / 件）", "2.60");
         await screen("cost-configure");
@@ -90,7 +97,6 @@ test(
         const overview = await f.request("planner", "quotes/fx-event", { action: "v5.overview", quoteId });
         assert.equal(overview.prices.find((p) => p.price.id === verified.id)?.evidence, "试单核价");
         await readCost();
-        await has("与确认时一致");
         assert.equal(await evaluate("!!document.querySelector('.pe-view option[value=confirmed]')"), false);
         await screen("cost-locked");
         const downloadPath = join(temp, "estimate-download");
@@ -200,17 +206,49 @@ test(
         await click("面料价格变化");
         await fill("报价简称", "换面料");
         await click("确认创建新报价版本");
-        await until("!!document.querySelector('fieldset.qc-editor-surface:enabled') && !!" + button("配置成本"), "unlocked revision");
+        await until("document.querySelector('.qe-flow [aria-current=step]')?.innerText.includes('基础资料')", "fresh revision starts at basics");
+        assert.equal(await evaluate("!!document.querySelector('#quote-section-labor, .qe-amounts')"), false);
         await screen("revision-editable");
+        await click("下一步，填写成本");
+        await until("!!document.querySelector('fieldset.qc-editor-surface:enabled') && !!" + button("保存成本，填写报价"), "unlocked costs");
+        await screen("revision-cost");
+        await click("保存成本，填写报价");
+        await until("!!document.querySelector('.qe-amounts') && !!" + button("配置成本"), "reviewed starting price");
+        await screen("revision-price");
         await visit("/quote-center?view=board");
         const dress = "[...document.querySelectorAll('.wb-quote')].find(b=>b.innerText.includes('DR-992'))";
         await until("!!" + dress, "dress");
         await evaluate(dress + ".click()");
         await until("document.querySelector('.wb-inspector h2')?.innerText.includes('DR-992') && !!document.querySelector('.wp-actions')", "confirmed");
-        await readCost();
-        await has("与确认时一致");
+        await readCost("V2");
         assert.equal(await evaluate("!!document.querySelector('.pe-view select')"), false);
         await screen("cost-confirmed");
+        await click("关闭", ".pe-view");
+        await visit("/quote-center/detail?id=DR-992");
+        await has("本版明细已锁定");
+        await click("更新报价版本");
+        await click("更新");
+        await click("复制后更新");
+        await until("!!document.querySelector('.qc-revision-update-form .qc-select-trigger')", "revision dialog");
+        await evaluate("document.querySelector('.qc-revision-update-form .qc-select-trigger').click()");
+        await click("面料价格变化");
+        await fill("报价简称", "样板改小");
+        await click("确认创建新报价版本");
+        await until("document.querySelector('.qe-flow [aria-current=step]')?.innerText.includes('基础资料')", "fresh revision starts at basics");
+        await visit("/quote-center?view=board");
+        await until("!!" + dress, "updated dress");
+        await evaluate(dress + ".click()");
+        await has("跟进 样板改小");
+        await has("成交仍用 V2");
+        await until("document.querySelector('.wb-feature img')?.naturalWidth>0", "style image");
+        await screen("follow-board");
+        await click("版本与价格", ".wn-file-buttons");
+        await until("document.querySelector('.lv-follow')?.innerText.includes('样板改小')", "follow-up on new revision");
+        await has("成交仍用 V2");
+        await has("109.30");
+        assert.equal(await evaluate("document.querySelectorAll('.lv-order').length"), 1);
+        await until("document.querySelector('.qc-card img')?.naturalWidth>0", "version image");
+        await screen("follow-prices");
         assert.deepEqual(errors, []);
       } catch (error) {
         await screen("v3-failure");

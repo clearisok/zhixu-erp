@@ -131,7 +131,9 @@ export async function trackPlanEstimates(c: PoolClient, quote: ServerQuote, vers
     const ref = { quoteId: quote.id, revisionId: revision.revisionId, priceVersionId: plan.id };
     const active = existing.get(sourceKey(ref));
     if (active && !byId.has(plan.id)) conflict("已归档的方案标识不能复用，请重新创建方案");
-    if (active && !isDeepStrictEqual(active.values, active.source)) continue;
+    // A reviewed internal cost stays independent even if the first review
+    // matched the draft exactly. Explicit re-import remains available.
+    if (active && (active.manuallyReviewed || !isDeepStrictEqual(active.values, active.source))) continue;
     const source = planInputs(plan);
     if (!active && plan.labor.value === null && !plan.fabrics.length && !plan.trims.length && !plan.otherCosts.length)
       continue;

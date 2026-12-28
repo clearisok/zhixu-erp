@@ -35,6 +35,13 @@ export function planInputs(plan: PlanEstimateInputs): PlanEstimateInputs {
   return { fabrics, trims, labor, otherCosts, pricingParameters };
 }
 
+/** Keep the live cost step and stored estimates on the same half-cent rule. */
+export function estimatedTotal(preMarkup: number | null, markup: number | null) {
+  if (preMarkup == null) return null;
+  const cents = applyMarkup(preMarkup, markup) * 100;
+  return Number.isFinite(cents) ? Math.round(cents + Math.abs(cents) * Number.EPSILON) / 100 : null;
+}
+
 /** Use the quote calculator, preserving exact stored values. Null indicates an
  * unverified or incomplete amount and must not be displayed as zero. */
 export function planEstimateMetrics(values: PlanEstimateInputs, rate: string | null) {
@@ -47,11 +54,9 @@ export function planEstimateMetrics(values: PlanEstimateInputs, rate: string | n
     const m = nullablePriceVersionMetrics(v);
     // Scale the floating-point tolerance with the amount so a half cent
     // (for example 14.90 + 3 × 6.50 × 1.13) rounds to 36.94, not 36.93.
-    const cents =
-      (!usd || Number(rate) > 0) && quoteCostReady(v) && m.preMarkupTotal !== null
-        ? applyMarkup(m.preMarkupTotal, v.pricingParameters.markupRate) * 100
-        : null;
-    const total = cents === null ? null : Math.round(cents + Math.abs(cents) * Number.EPSILON) / 100;
+    const total = (!usd || Number(rate) > 0) && quoteCostReady(v)
+      ? estimatedTotal(m.preMarkupTotal, v.pricingParameters.markupRate)
+      : null;
     const result = {
       total,
       laborCny: usd && !(Number(rate) > 0) ? null : m.laborRmb,

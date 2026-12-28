@@ -10,8 +10,10 @@ const money = (v: number | null) => (v === null ? "—" : "¥" + v.toFixed(2));
 export function Mix({
   name,
   metrics,
+  pricing,
 }: {
   name: string;
+  pricing?: boolean;
   metrics: ReturnType<typeof nullablePriceVersionMetrics>;
 }) {
   const items = [
@@ -24,7 +26,7 @@ export function Mix({
   return (
     <section id="quote-section-costs" className="ws-mix qc-page-section-anchor">
       <div>
-        <span>{name} · 单件成本构成</span>
+        <span>{name} · {pricing ? "报价构成" : "单件成本构成"}</span>
         <strong>{money(metrics.preMarkupTotal)}</strong>
         <small>加成前 · 人民币 / 件</small>
       </div>

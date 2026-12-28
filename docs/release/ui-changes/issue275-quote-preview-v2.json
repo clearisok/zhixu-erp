@@ -3,11 +3,12 @@
   "level": "V3",
   "approval": {
     "status": "user-approved",
-    "reference": "docs/tasks/active/issue275/confirmation-lock.md"
+    "reference": "docs/tasks/active/issue275/entry-flow.md"
   },
   "pages": [
     "quote-list",
-    "quote-detail"
+    "quote-detail",
+    "order-detail"
   ],
   "paths": [
     "app/quote-center/responsive.css",
@@ -19,15 +20,20 @@
     "features/next-desk/board/quote-price-inspector.css",
     "features/next-desk/board/quote-price-inspector.tsx",
     "features/next-desk/boards.tsx",
+    "features/next-desk/quote-studio.tsx",
     "features/operation-logs/model/operation-log-presentation.ts",
     "features/operation-logs/model/operation-log.ts",
+    "features/order-center/components/order-business-source-button.tsx",
     "features/quote-center/components/fx-ledger/events.tsx",
     "features/quote-center/components/fx-ledger/form.tsx",
     "features/quote-center/components/fx-ledger/ledger.css",
     "features/quote-center/components/fx-ledger/overview.css",
     "features/quote-center/components/fx-ledger/overview.tsx",
+    "features/quote-center/components/fx-ledger/shared.tsx",
     "features/quote-center/components/production-quote-list-page.tsx",
     "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/quote-entry-flow.css",
+    "features/quote-center/components/quote-entry-flow.tsx",
     "features/quote-center/components/quote-order-pricing.css",
     "features/quote-center/components/quote-order-pricing.tsx",
     "features/quote-center/components/quote-short-label-input.tsx",
@@ -42,8 +48,9 @@
     "features/quote-center/server/quote-board-return.ts",
     "features/quote-center/server/quote-server-client.ts"
   ],
-  "visibleDifference": "Next 经销报价 v3.1 按修订和方案显示确认状态、价格与含加成估算。工作台提供只读成本和 Excel，确认前从报价明细配置成本，确认后整版锁定。改汇与议价追加记录。版本等宽切换，订单弹窗分区并支持窄屏。沿用五字简称和调价原因。",
+  "visibleDifference": "Next 经销报价 v3.2 沿用五字简称、整版确认保护与调价留档。按基础资料、成本、报价分步录入，工作台只读成本分区展示并可导出 Excel，等宽版本标签带创建日期。工作台及版本页分开显示新版跟进和已采用价格，订单详情可继续匹配新版的暂存方案。",
   "evidence": [
+    "docs/tasks/active/issue275/entry-flow.md",
     "docs/tasks/active/issue275/confirmation-lock.md",
     "docs/tasks/active/issue275/implementation-v3.md",
     "docs/tasks/active/issue275/implementation.md",

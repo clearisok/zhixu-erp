@@ -11,10 +11,12 @@ import { canPublish } from "./common.js";
 import { normalizeShortLabel } from "../../../features/quote-center/model/quote-short-label.js";
 import type { QuotePriceGroup } from "../../../features/quote-center/model/quote-price-summary.js";
 import { projectQuoteResponse } from "../quote-response.js";
+import { shanghaiDate } from "../numbering.js";
 import { readQuoteAggregateInTransaction } from "../repository.js";
 import { canAdjust, canPrice, has, revisionAccess, ledgerReadOnly, sourceOf, conflict } from "./common.js";
 import { orderHeads, readCandidates } from "./orders.js";
-import { canVerify, currentPlan } from "./reviews.js";
+import { canVerify } from "./reviews.js";
+import { quoteOrders } from "./quote-orders.js";
 import { loadBooks } from "./books.js";
 import { calendars, ordinaryPriceId, planQuote, priceRow } from "./calendar.js";
 
@@ -55,10 +57,13 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
         ORDER BY f.price_id,f.seq DESC`,[id]);
     for (const record of confirmed.rows) confirmations.set(record.price_id,record);
   }
-  const allowed = new Set<string>();
+  const revisionDates = new Map<string, string | null>();
   for (const [key, e] of books.entries) {
     if (!e.current && !has(a, "quote.revision.view")) continue;
-    allowed.add(e.revisionId);
+    if (!revisionDates.has(e.revisionId)) {
+      const created = new Date(e.revision.createdAt || "");
+      revisionDates.set(e.revisionId, Number.isFinite(created.getTime()) ? shanghaiDate(created).isoDate : null);
+    }
     const all = books.book.get(key) ?? [];
     for (const p of all.length ? all : [null]) {
       const plan = p?.snapshot.plan ?? e.plan;
@@ -109,8 +114,8 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
       });
     }
   }
-  const heads = canSeeOrders ? (await orderHeads(c, { quotes: [id] })).filter((h) => allowed.has(h.revisionId)) : [];
-  const orders = (await readCandidates(c, heads)).map((x) => currentPlan(x, books).proposal);
+  const heads = canSeeOrders ? (await orderHeads(c, { quotes: [id] })).filter((h) => revisionDates.has(h.revisionId)) : [];
+  const orders = quoteOrders(await readCandidates(c, heads), books);
   const image = (await c.query(
     `SELECT a.id::text AS "attachmentId",a.mime_type AS "mimeType",a.byte_size::float8 AS "byteSize",a.sha256
        FROM quote_revision_attachments ra JOIN quote_attachments a ON a.quote_id=ra.quote_id AND a.id=ra.attachment_id
@@ -120,6 +125,7 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
         AND a.mime_type IN ('image/png','image/jpeg','image/webp')`, [id, first.revisionId])).rows[0];
   return {
     prices,
+    revisionDates: Object.fromEntries(revisionDates),
     styleName: first.revision.baseInfo.styleName,
     styleImage: image ?? null,
     orders,

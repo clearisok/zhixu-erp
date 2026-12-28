@@ -11,7 +11,13 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     else process.env.WEAVEOPS_FX_LEDGER = prior;
   });
   const f = await startFulfillment(t, { withUi: true });
+  // The two revisions share a quote date, but V2 was created just after midnight in Shanghai.
+  await f.pool.query(`UPDATE quote_center_revisions
+    SET metadata=jsonb_set(metadata, '{createdAt}', to_jsonb('2026-12-18T16:05:00Z'::text))
+    WHERE quote_id='PT-042' AND id='PT-042-v2'`);
   await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-finance','quote.create'),('drill-finance','estimate.view'),('drill-finance','quote.revision.view'),('drill-finance','style_progress.read'),('drill-buyer','quote.view'),('drill-follow','quote.view'),('drill-follow','quote.cost.view')");
+  const limited = await f.request("buyer", "quotes/fx-event", { action: "v5.overview", quoteId: "PT-042" });
+  assert.deepEqual(limited.revisionDates, { "PT-042-v2": "2026-12-19" }, "no historical dates without revision access");
   await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
     const resize = async width => {
       await command("Emulation.setDeviceMetricsOverride", { width, height: width < 700 ? 844 : 900, deviceScaleFactor: 1, mobile: width < 700 });
@@ -68,9 +74,20 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await until("document.querySelectorAll('.lv-revisions button').length===2 && document.querySelector('.lv-identity img')?.naturalWidth>0", "grouped revisions and image");
     const revisionWidths = await evaluate("[...document.querySelectorAll('.lv-revisions button')].map(b=>b.offsetWidth)");
     assert.equal(revisionWidths[0], revisionWidths[1], "the current badge does not widen one revision tab");
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('.lv-revisions button time')].map(d=>d.innerText)"),
+      ["2026-12-19", "2026-12-18"], "revision creation dates use Shanghai days, independent of the quote date");
     await click(".lv-revisions button:first-child");
     await until("document.querySelector('.lv-revisions button:first-child').ariaPressed==='true' && document.querySelectorAll('.lv-plan').length===2", "current revision shows only its plans");
     await screen("grouped-revisions");
+    await resize(320);
+    await until(`[...document.querySelectorAll('.lv-revisions button')].every(b=>{
+      const day = b.querySelector('time').getBoundingClientRect();
+      const name = b.querySelector('.lv-revision-name').getBoundingClientRect();
+      const tab = b.getBoundingClientRect();
+      return day.top >= name.bottom && day.bottom <= tab.bottom && day.left >= tab.left && day.right <= tab.right;
+    })`, "revision dates fit below labels on a narrow screen");
+    await screen("grouped-revisions-320");
+    await resize(1440);
     await click("button[aria-label=返回报价中心]");
     await until("document.querySelector('.wp-records button[aria-pressed=true]')?.ariaLabel===" + JSON.stringify(chosen), "price selection restored");
     await click(".wb-quote", "FX-670");

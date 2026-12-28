@@ -1,4 +1,4 @@
-import type { FxSource, OrderProposal } from "./fx-ledger.ts";
+import type { FxSource, QuoteOrder } from "./fx-ledger.ts";
 
 /** Omitted fields are not authorized. A null amount was unavailable, not zero. */
 export type QuotePriceRow = {
@@ -51,7 +51,7 @@ export type QuotePriceSummary = {
   quoteId: string;
   version: number;
   limited: boolean;
-  orders?: OrderProposal[];
+  orders?: QuoteOrder[];
   /** Null means no active estimate. The estimate belongs to the quote, not to a price row. */
   estimate?: { total: number | null; source: string | null } | null;
   groups: QuotePriceGroup[];

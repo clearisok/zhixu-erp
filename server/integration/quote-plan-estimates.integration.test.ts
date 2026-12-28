@@ -34,6 +34,22 @@ function editor(f: Awaited<ReturnType<typeof ledgerFixture>>) {
   return { ref, detail, save, group };
 }
 
+test("a first explicit cost review is independent even when its initial values equal the quote", async (t) => {
+  const f = await ledgerFixture(t, { unconfirmed: true });
+  const { detail, save } = editor(f);
+  const start = await detail();
+  assert.deepEqual(start.source, start.values);
+  await save(start);
+  const record = (await f.repo.getById(f.q.id))!;
+  record.quote.revisions[1].priceVersions[0].pricingParameters.markupRate = "17";
+  await f.repo.save(record.quote, record.version);
+  const reviewed = await detail();
+  assert.equal(reviewed.manuallyReviewed, true);
+  assert.equal(reviewed.source.pricingParameters.markupRate, "17");
+  assert.equal(reviewed.estimateVersion, start.estimateVersion + 1);
+  assert.deepEqual(reviewed.values, start.values);
+});
+
 test("separate plan estimates survive whole quote writes, source changes and reused plan ids", async (t) => {
   const f = await ledgerFixture(t, { unconfirmed: true });
   const { ref, detail, save } = editor(f);

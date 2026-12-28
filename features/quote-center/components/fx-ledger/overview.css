@@ -86,6 +86,10 @@
 .lv-order .lv-ord-label small {
   font-size: 12px;
 }
+.lv-page .lv-ord-label > .lv-follow {
+  color: var(--forest);
+  font-weight: 600;
+}
 .lv-page .lv-history .lv-event > div {
   flex-wrap: wrap;
 }
@@ -133,12 +137,27 @@
   font-size: 15px;
   border-radius: 0;
   color: var(--muted);
-  min-height: 46px;
+  flex-direction: column;
+  min-height: 62px;
   min-width: max-content;
-  padding-inline: 14px;
+  padding: 6px 14px 8px;
   justify-content: center;
-  gap: 7px;
+  gap: 3px;
   border-bottom: 3px solid transparent;
+}
+.lv-revision-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 22px;
+}
+.lv-revisions time,
+.lv-revisions .lv-date-missing {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 .lv-page .lv-revisions .qc-button.qc-button-text[aria-pressed="true"] {
   color: var(--forest);

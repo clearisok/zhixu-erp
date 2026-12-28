@@ -297,6 +297,11 @@
 .wp-reminder b {
   color: var(--ink);
 }
+.wp-prices .wp-reminder .wp-follow,
+.wp-prices .wp-records .wp-follow {
+  color: var(--forest);
+  font-weight: 600;
+}
 .wp-reminder .qc-button {
   margin-left: auto;
 }

@@ -237,7 +237,12 @@ export type PriceSummary = FxSource & {
   eligible: boolean;
   conflict?: string;
 };
+export type QuoteOrder = OrderProposal & {
+  /** Related successor only. revisionId and lines still describe the actual deal. */
+  followUp?: { revisionId: string; awaitingConfirmation: boolean };
+};
 export type FxOverview = {
+  revisionDates: Record<string, string | null>;
   styleName?: string;
   styleImage?: { attachmentId: string; mimeType: string; byteSize: number; sha256: string } | null;
   prices: PriceSummary[];
@@ -246,7 +251,7 @@ export type FxOverview = {
   style: string;
   brand: string;
   canSeeOrders: boolean;
-  orders: OrderProposal[];
+  orders: QuoteOrder[];
   activeOrderIds: string[];
   canAdjust: boolean;
   canEdit: boolean;
@@ -308,6 +313,10 @@ export type FxIntent = {
   quoteId: string;
   revisionId: string;
   assignments: { colorId: string | null; priceVersionId: string }[];
+};
+export type FxIntentState = {
+  selection: FxIntent | null;
+  followUp?: { originalLabel: string; revisionId: string; revisionLabel: string };
 };
 export type FxRange = {
   quantity: string | null;

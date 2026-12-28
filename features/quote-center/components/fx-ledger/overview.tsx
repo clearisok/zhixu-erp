@@ -67,6 +67,7 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
   const revisions = new Map(
     [...data.prices].sort((a, b) => Number(b.current) - Number(a.current)).map((p) => [p.revisionId, revisionName(p)]),
   );
+  const revisionLabels = new Map(data.prices.map((p) => [p.revisionId, p.revision]));
   const back = readQuoteBoard(session, query)?.position;
   const base = !sale && back?.selectedId === id ? back.price?.selectedKey : undefined;
   const requested = query.get("row");
@@ -104,7 +105,7 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
   const filtered = orders.filter(
     (o) =>
       (!filter || matches(filter, o)) &&
-      (!orderRev || o.revisionId === orderRev) &&
+      (!orderRev || o.revisionId === orderRev || o.followUp?.revisionId === orderRev) &&
       o.number.toLowerCase().includes(term.trim().toLowerCase()),
   );
   const find = order ? orders.find((o) => o.id === order) : null;
@@ -374,10 +375,18 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
             <div>
               {[...revisions].map(([key, name]) => {
                 const used = orders.filter((o) => active.has(o.id) && o.revisionId === key).length;
+                const createdOn = data.revisionDates?.[key];
                 return (
                   <Button key={key} variant="text" aria-pressed={rev === key} onClick={() => switchRev(key)}>
-                    {name}
-                    {key === current ? <small>当前</small> : used > 0 ? <small>{used} 单在用</small> : null}
+                    <span className="lv-revision-name">
+                      {name}
+                      {key === current ? <small>当前</small> : used > 0 ? <small>{used} 单在用</small> : null}
+                    </span>
+                    {createdOn ? (
+                      <time dateTime={createdOn} aria-label={"版本创建日期 " + createdOn}>{createdOn}</time>
+                    ) : (
+                      <span className="lv-date-missing">—</span>
+                    )}
                   </Button>
                 );
               })}
@@ -438,12 +447,21 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
                     <Button variant="text" onClick={() => inspect(o.id)}>
                       {o.number}
                     </Button>
-                    <span>
-                      {revisions.get(o.revisionId)}
-                      {o.revisionId !== current && active.has(o.id) && " · 旧版在用"}
-                    </span>
+                    {o.followUp ? (
+                      <>
+                        <span className="lv-follow">
+                          跟进 {revisions.get(o.followUp.revisionId)} · {o.followUp.awaitingConfirmation ? "待确认" : "新价已确认"}
+                        </span>
+                        <span>成交仍用 {revisionLabels.get(o.revisionId)}</span>
+                      </>
+                    ) : (
+                      <span>
+                        {revisions.get(o.revisionId)}
+                        {o.revisionId !== current && active.has(o.id) && " · 旧版在用"}
+                      </span>
+                    )}
                     <small>
-                      {status(o)} · {o.date.day || "交期待核"}
+                      {(!o.followUp || status(o) !== "已采用") && status(o) + " · "}{o.date.day || "交期待核"}
                     </small>
                   </div>
                   <div className="lv-lines">

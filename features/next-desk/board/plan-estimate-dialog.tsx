@@ -150,88 +150,115 @@ function versions(data: PlanEstimateDetail) {
 type DetailProps = Props & { data: PlanEstimateDetail; title: string };
 const measure = (x: string | null, suffix: string) => (x == null ? null : x + suffix);
 
-function CostTable({ values, rate }: { values: PlanEstimateInputs; rate: string | null }) {
-  const metrics = planEstimateMetrics(values, rate);
+// Display at least two decimal places without rounding off purchased unit prices.
+function unitPrice(value: string | null, currency = "¥") {
+  if (value == null) return "—";
+  const [whole, fraction = ""] = value.split(".");
+  return currency + whole + "." + fraction.padEnd(2, "0");
+}
+
+export function CostTable({
+  values,
+  rate,
+  metrics,
+}: {
+  values: PlanEstimateInputs;
+  rate: string | null;
+  metrics: ReturnType<typeof planEstimateMetrics>;
+}) {
   const usd = values.pricingParameters.laborCurrency === "USD";
-  const labor = values.labor.value == null ? "—" : (usd ? "$" : "¥") + values.labor.value;
+  const labor = unitPrice(values.labor.value, usd ? "$" : "¥");
   const preMarkup =
     metrics.total == null
       ? null
       : (metrics.fabric ?? 0) + (metrics.trim ?? 0) + (metrics.other ?? 0) + (metrics.laborCny ?? 0);
   const markup = values.pricingParameters.markupRate;
   return (
-    <table className="pe-lines" aria-label="每件成本构成">
-      <thead>
-        <tr>
-          <th scope="col">项目</th>
-          <th scope="col">单件用量</th>
-          <th scope="col">损耗</th>
-          <th scope="col">单价</th>
-          <th scope="col">单件成本</th>
-        </tr>
-      </thead>
-      <tbody>
-        {(["fabrics", "trims"] as const).map((k) =>
-          values[k].map((item, i) => {
-            const { usage, amount } = costItem(values, k, i);
-            const fabric = "purchaseUnit" in item;
-            const specs = fabric
-              ? [
-                  item.composition,
-                  measure(item.segmentLengthCm, " cm") && "段长 " + item.segmentLengthCm + " cm",
-                  measure(item.netWidthCm, " cm") && "净幅 " + item.netWidthCm + " cm",
-                  measure(item.gsm, " g/㎡"),
-                ]
-              : [item.specification];
-            return (
-              <tr key={k + item.id}>
-                <th scope="row">
-                  <span>{labels[k]}</span>
-                  {item.name || "—"}
-                  <small>{[...specs, item.supplier].filter(Boolean).join(" · ")}</small>
-                </th>
-                <td data-label={fabric ? "单耗" : "用量"}>
-                  {usage}
-                  {fabric && Number(item.lossRate) > 0 && <small>含损耗</small>}
-                </td>
-                <td data-label="损耗">{measure(item.lossRate, "%") ?? "—"}</td>
-                <td data-label="单价">{item.unitPrice == null ? "—" : "¥" + item.unitPrice}</td>
-                <td>{amount}</td>
-              </tr>
-            );
-          }),
-        )}
-        <tr>
-          <th scope="row">
-            <span>工价</span>
-            {values.labor.description || (usd ? "美元工价" : "人民币工价")}
-          </th>
-          <td colSpan={3}>
-            {usd ? labor + " × " + (rate ?? "—") + " × " + USD_LABOR_RMB_CONVERSION_FACTOR : "人民币 / 件"}
-          </td>
-          <td>{yuan(metrics.laborCny)}</td>
-        </tr>
-        {values.otherCosts.map((item, i) => (
-          <tr key={item.id}>
-            <th scope="row">
-              <span>其他</span>
-              {item.name || "费用 " + (i + 1)}
-            </th>
-            <td colSpan={3}>{item.specification}</td>
-            <td>{costItem(values, "otherCosts", i).amount}</td>
+    <>
+      {(values.fabrics.length > 0 || values.trims.length > 0) && (
+        <table className="pe-lines pe-materials" aria-label="面辅料成本">
+          <thead>
+            <tr>
+              <th scope="col">面辅料</th>
+              <th scope="col">单件用量</th>
+              <th scope="col">损耗率</th>
+              <th scope="col">单价</th>
+              <th scope="col">单件成本</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(["fabrics", "trims"] as const).map((k) =>
+              values[k].map((item, i) => {
+                const { usage, amount } = costItem(values, k, i);
+                const fabric = "purchaseUnit" in item;
+                const details = [fabric ? item.composition : item.specification, item.supplier].filter(Boolean);
+                return (
+                  <tr key={k + item.id}>
+                    <th scope="row">
+                      <span className="pe-category">{labels[k]}</span>
+                      {item.name || "—"}
+                      {details.length > 0 && <small>{details.join(" · ")}</small>}
+                      {fabric && (
+                        <small className="pe-specifications">
+                          {item.segmentLengthCm != null && <span>段长 {item.segmentLengthCm} cm</span>}
+                          {item.netWidthCm != null && <span>净幅 {item.netWidthCm} cm</span>}
+                          {item.gsm != null && <span>{item.gsm} g/㎡</span>}
+                        </small>
+                      )}
+                    </th>
+                    <td data-label={fabric ? "单耗" : "用量"}>
+                      {usage}
+                      {fabric && Number(item.lossRate) > 0 && <small>含损耗</small>}
+                    </td>
+                    <td data-label="损耗率">{measure(item.lossRate, "%") ?? "—"}</td>
+                    <td data-label="单价">{unitPrice(item.unitPrice)}</td>
+                    <td>{amount}</td>
+                  </tr>
+                );
+              }),
+            )}
+          </tbody>
+        </table>
+      )}
+      <table className="pe-lines pe-fees" aria-label="加工与费用">
+        <thead>
+          <tr>
+            <th scope="col">加工与费用</th>
+            <th scope="col">计算依据</th>
+            <th scope="col">单件成本</th>
           </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row">成本加成</th>
-          <td colSpan={3}>
-            {yuan(preMarkup)} × {measure(markup, "%") ?? "—"}
-          </td>
-          <td>{yuan(preMarkup == null || markup == null ? null : (preMarkup * Number(markup)) / 100)}</td>
-        </tr>
-      </tfoot>
-    </table>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">
+              <span className="pe-category">工价</span>
+              {values.labor.description || (usd ? "美元工价" : "人民币工价")}
+            </th>
+            <td>{usd ? labor + " × " + (rate ?? "—") + " × " + USD_LABOR_RMB_CONVERSION_FACTOR : "人民币 / 件"}</td>
+            <td>{yuan(metrics.laborCny)}</td>
+          </tr>
+          {values.otherCosts.map((item, i) => (
+            <tr key={item.id}>
+              <th scope="row">
+                <span className="pe-category">其他</span>
+                {item.name || "费用 " + (i + 1)}
+              </th>
+              <td>{item.specification}</td>
+              <td>{costItem(values, "otherCosts", i).amount}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">成本加成</th>
+            <td>
+              {yuan(preMarkup)} × {measure(markup, "%") ?? "—"}
+            </td>
+            <td>{yuan(preMarkup == null || markup == null ? null : (preMarkup * Number(markup)) / 100)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </>
   );
 }
 
@@ -250,14 +277,6 @@ function CostView({ data, title, group, version, onClose }: DetailProps) {
   const row = group.rows?.[0];
   const price = !stale && !group.conflict && (current || id === "confirmed") ? (row?.confirmed ?? row?.quoted) : null;
   const gap = unitGap(price, metrics.total);
-  const source = current
-    ? data.manuallyReviewed
-      ? "人工复核"
-      : "报价自动带入"
-    : id === "confirmed"
-      ? "确认时自动留存"
-      : "历史估算";
-  const status = current && data.atConfirmation && !confirmationDiffers(data) ? "与确认时一致" : "";
   async function download() {
     if (busy || !data.canExport || stale) return;
     downloading(true);
@@ -274,7 +293,7 @@ function CostView({ data, title, group, version, onClose }: DetailProps) {
     <Modal
       open
       title="成本明细"
-      description={[title, source, status].filter(Boolean).join(" · ")}
+      description={title}
       className="pe-dialog pe-view"
       onClose={onClose}
       closeDisabled={busy}
@@ -324,9 +343,9 @@ function CostView({ data, title, group, version, onClose }: DetailProps) {
         {price != null && (
           <span>
             单件差额
-            <b data-loss={gap != null && gap < 0}>
-              {gap != null && gap > 0 ? "+" : ""}
-              {yuan(gap)}
+            <b data-tone={gap == null || gap === 0 ? undefined : gap > 0 ? "gain" : "loss"}>
+              {gap == null || gap === 0 ? "" : gap > 0 ? "+" : "−"}
+              {yuan(gap == null ? null : Math.abs(gap))}
             </b>
           </span>
         )}
@@ -342,7 +361,7 @@ function CostView({ data, title, group, version, onClose }: DetailProps) {
         current && data.sourceChanged && <p role="status">报价来源已变更，保留上次复核的成本。</p>
       )}
       {current && row?.confirmed != null && data.atConfirmation === null && <p role="status">确认时估算未留存</p>}
-      <CostTable values={values} rate={rate} />
+      <CostTable values={values} rate={rate} metrics={metrics} />
       {error && <p role="alert">{error}</p>}
     </Modal>
   );

@@ -3,11 +3,40 @@ import type { TrustedIdentity } from "../../auth/session.js";
 import { readPreparationQuoteIntent } from "../../sales-orders/preparation-source.js";
 import { readPricingColors, pricingTarget } from "../../sales-orders/color-commercial.js";
 import { productHash } from "../../sales-orders/product-snapshot.js";
-import type { FxIntent } from "../../../features/quote-center/model/fx-ledger.js";
+import { sourceKey, type FxIntent, type FxIntentState, type FxSource } from "../../../features/quote-center/model/fx-ledger.js";
 import { conflict, exactKeys, invalid, revisionAccess, textField, uuid } from "./common.js";
 import { deliveryBases } from "./delivery.js";
+import { canFollowRevision, inheritedPlans } from "./quote-lineage.js";
 
-export async function readIntent(c: PoolClient, a: TrustedIdentity, id: string) {
+type IntentPlan = FxSource & { current: boolean; parentId: string | null; label: string };
+
+/** A saved choice carries no commercial terms. Only read the IDs and revision labels. */
+async function followIntent(c: PoolClient, id: string, selection: FxIntent) {
+  const { quoteId, revisionId, assignments } = selection;
+  const colors = await readPricingColors(c, id);
+  const targets = new Set(assignments.map((line) => line.colorId));
+  if (targets.size !== assignments.length || targets.size !== (colors.length || 1) ||
+      (colors.length ? colors.some((color) => color.ambiguous || !targets.has(color.id)) : !targets.has(null))) return;
+  const plans = [...new Set(assignments.map((line) => line.priceVersionId))];
+  const { rows } = await c.query<IntentPlan>(
+    `SELECT q.id AS "quoteId",r.id AS "revisionId",p.id AS "priceVersionId",
+      r.id=q.default_revision_id AS current,r.metadata->>'parentRevisionId' AS "parentId",
+      r.metadata->>'revisionLabel' AS label
+    FROM quote_center_quotes q JOIN quote_center_revisions r ON r.quote_id=q.id
+    JOIN quote_center_price_versions p ON p.quote_id=q.id AND p.revision_id=r.id
+    WHERE q.id=$1 AND p.id=ANY($2::text[]) AND r.metadata#>>'{baseInfo,quoteType}'='distribution'`,
+    [quoteId, plans],
+  );
+  const entries = new Map(rows.map((row) => [sourceKey(row), row]));
+  const next = inheritedPlans(entries, (row) => row.parentId);
+  const originalLabel = rows.find((row) => row.revisionId === revisionId)?.label;
+  const tip = rows.find((row) => row.current);
+  if (!originalLabel || !tip?.label || !plans.every((priceVersionId) =>
+    next.get(sourceKey({ quoteId, revisionId, priceVersionId }))?.revisionId === tip.revisionId)) return;
+  return { originalLabel, revisionId: tip.revisionId, revisionLabel: tip.label };
+}
+
+export async function readIntent(c: PoolClient, a: TrustedIdentity, id: string): Promise<FxIntentState> {
   const d = (
     await c.query(
       `SELECT d.evidence AS item,q.default_revision_id
@@ -21,7 +50,10 @@ export async function readIntent(c: PoolClient, a: TrustedIdentity, id: string) 
   const selected = d.item.selection as FxIntent;
   revisionAccess(a, d.default_revision_id !== selected.revisionId);
   const basis = (await deliveryBases(c, [id])).get(id);
-  return { selection: basis?.binding === d.item.binding ? selected : null };
+  if (!basis || basis.binding !== d.item.binding) return { selection: null };
+  if (selected.revisionId === d.default_revision_id || !canFollowRevision(basis)) return { selection: selected };
+  const followUp = await followIntent(c, id, selected);
+  return followUp ? { selection: selected, followUp } : { selection: selected };
 }
 export async function rememberIntent(c: PoolClient, a: TrustedIdentity, b: Record<string, unknown>) {
   exactKeys(b, ["action", "orderId", "requestId", "selection"]);

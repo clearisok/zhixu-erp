@@ -113,15 +113,17 @@ function OrderRows({ data, inspect }: { data: QuotePriceSummary; inspect: (order
       heads={["订单 / 方案", "计价交期", "颜色 / 件数", "采用确认价", "实际成交", "状态"]}
     >
       {data.orders?.flatMap((o) =>
-        o.lines.map((l) => {
+        o.lines.map((l, i) => {
           const g = data.groups.find((p) => p.revisionId === o.revisionId && p.priceVersionId === l.priceVersionId);
+          const next = o.followUp && data.groups.find((p) => p.revisionId === o.followUp?.revisionId);
           return (
             <tr key={JSON.stringify([o.id, l.colorId, l.priceVersionId])}>
               <td>
                 <Button variant="text" onClick={() => inspect(o)}>
                   {o.number}
                 </Button>
-                <small>{[g?.revisionShortName || g?.revision, g?.shortName || l.name].filter(Boolean).join(" · ")}</small>
+                {i === 0 && next && <small className="wp-follow">跟进 {next.revisionShortName || next.revision}</small>}
+                <small>{[next ? "成交仍用 " + g?.revision : g?.revisionShortName || g?.revision, g?.shortName || l.name].filter(Boolean).join(" · ")}</small>
               </td>
               <td>{o.date.day || "待核"}</td>
               <td>
@@ -130,7 +132,10 @@ function OrderRows({ data, inspect }: { data: QuotePriceSummary; inspect: (order
               </td>
               <td>{yuan(l.basis)}</td>
               <td>{yuan(l.before)}</td>
-              <td>{status(o)}</td>
+              <td>
+                {status(o)}
+                {i === 0 && next && <small>{o.followUp?.awaitingConfirmation ? "新价待确认" : "新价已确认"}</small>}
+              </td>
             </tr>
           );
         }),
@@ -156,6 +161,8 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
   const cur = data.groups.filter((g) => g.current && g.rows.length);
   const orders = data.orders ?? [];
   const old = orders.filter((o) => o.revisionId !== current);
+  const following = old.filter((o) => o.followUp?.revisionId === current);
+  const awaiting = following.filter((o) => o.followUp?.awaitingConfirmation).length;
   const unverified = new Set(quote.confirmationSources?.filter((p) => p.linkage === "unknown").map((p) => p.priceVersionId));
   const stateOf = (g: QuotePriceGroup) => planState(g, g.current && unverified.has(g.priceVersionId));
   const canTrial = (g: QuotePriceGroup) => stateOf(g) === "confirmed" && canAdjustPlan(g, permissions);
@@ -468,11 +475,23 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
               ) && <p>未找到匹配方案</p>}
             {old.length > 0 && (
               <div className="wp-reminder">
-                <b>{[revisions.get(old[0].revisionId), old[0].lines[0]?.name].filter(Boolean).join(" · ")}</b>
-                <span>
-                  {old.length > 1 ? "等 " : ""}
-                  {old.length} 单在用
-                </span>
+                {following.length ? (
+                  <>
+                    <b className="wp-follow">跟进 {cur[0]?.revisionShortName || cur[0]?.revision}</b>
+                    <span>{awaiting ? (following.length > 1 ? awaiting + " 单待确认" : "待确认") : "新价已确认"}</span>
+                    <span>
+                      {following.length === 1
+                        ? "成交仍用 " + data.groups.find((g) => g.revisionId === following[0].revisionId)?.revision
+                        : following.length + " 单成交仍用原版"}
+                    </span>
+                    {old.length > following.length && <span>另有 {old.length - following.length} 单沿用旧版</span>}
+                  </>
+                ) : (
+                  <>
+                    <b>{[revisions.get(old[0].revisionId), old[0].lines[0]?.name].filter(Boolean).join(" · ")}</b>
+                    <span>{old.length > 1 ? "等 " : ""}{old.length} 单在用</span>
+                  </>
+                )}
                 {old.length === 1 && old[0].lines.length === 1 && <span>成交 {yuan(old[0].lines[0].before)}</span>}
                 <Button variant="text" onClick={() => go("orders")}>
                   查看订单
