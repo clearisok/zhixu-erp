@@ -1,5 +1,11 @@
 # 决策日志
 
+### D286 · 站内开票需求按项限额试算
+
+2026-12-28 · Active · [用户指定范围与验证](tasks/active/issue286-invoice-plan.md)。延续 D279-V3 的本人隔离与整组确认。[站内适配](../tools/ainuoke-bridge/ainuoke_bridge/plan_limits.py)按所选原额权重、各项上限及分位余数核平，费用和其他内销冲突组保持原额。试算须确认，候选仍需实际依据。独立助手和收票对账不变。
+
+[路由](../server/toolbox.ts)按已有工具资格和可信身份控制。[规则服务](../server/toolbox-plan-rules.ts)仅允许系统管理员按版本保存三项乘数，采用[只追加历史](../database/migrations/0080_toolbox_plan_rules.sql)。核算由服务端取值，拒绝过期版本。无原表持久化、正式库变更、上游写入或部署授权。
+
 ### D284 · 内网读取与唯一采集权
 
 2026-12-28 · Active · [方案、权限和后续决定](tasks/active/issue284-next-intranet.md)。仅适用于已核验的 Next 安装。在核实公司许可、目标和既有来源、验证恢复并排空原执行权后，公共读取由受限采集节点完成。Next 继续保存原权限、订单绑定、历史和发布逻辑。[签名清单](../server/ainuoke-source/edge-policy.ts)分别绑定逻辑和物理身份。D109 仅记录旧入口授权，禁止据此回退。内网 HTTP 仍有明文风险，只接受单一固定目标。

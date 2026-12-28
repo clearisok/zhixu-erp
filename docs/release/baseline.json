@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "1ef60e2b6fca468e78c80ac172d0c89aac73b4b4",
+  "baselineSha": "a2f720e6f11da8bb74132895834deb0e66b1317f",
   "verifiedAt": "2026-12-28",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7427,6 +7427,24 @@
       "sha256": "a2d495d2a311e7b9e773a1527f6964e4430db04ac7d54c39347ff801e87e12fc",
       "supersedes": "next-toolbox-v3-279-20261228",
       "changeReason": "Record D284 for the restricted read-only transition. Preserve prior write history and both prior toolbox decisions."
+    },
+    {
+      "id": "next-invoice-plan-286-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c86bcefa5fb96f90bd77e0259549973a6225cefc",
+      "sha256": "1774ca3b75519a7c22b6a139b75300c1b629245e53b01dcd6c3029200a11d328",
+      "supersedes": "next-toolbox-v3-279-20261228",
+      "changeReason": "Record D286 for bounded invoice planning and versioned administrator rules. Preserve D279-V3, independent review and deployment history."
+    },
+    {
+      "id": "next-edge-and-invoice-plan-287-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "41071e01ec68c67298bedab6e8e0dcf7073b6cf0",
+      "sha256": "4264269259c7053037c456cc098236cc04866d4b0e8d6207cb6393ef84c2a728",
+      "mergeOf": ["next-edge-284-20261228", "next-invoice-plan-286-20261228"],
+      "changeReason": "Keep D284 read-only intranet controls and D286 invoice planning together. Retain both original decision histories."
     }
   ],
   "pages": [

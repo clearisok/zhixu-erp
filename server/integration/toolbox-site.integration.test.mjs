@@ -268,7 +268,23 @@ dest = pathlib.Path(sys.argv[1])
           "document.querySelector('#planTarget').value='7';document.querySelector('#planRun').click()",
         );
         await until("!document.querySelector('#planOutput').hidden", "offline spreadsheet");
-        assert.ok(await evaluate("document.querySelector('#planText').value.includes('棉布')"));
+        // An exact original match goes directly to the supplier document.
+        await until(
+          "!document.querySelector('#planPreview').hidden && document.querySelector('#planPreview').getClientRects().length",
+          "matched supplier document",
+        );
+        const preview = await evaluate("document.querySelector('#planPreview').innerText");
+        assert.match(preview, /开票需求/);
+        assert.match(preview, /测试纺织/);
+        assert.equal(await evaluate("document.querySelectorAll('#planPreview tbody').length"), 1);
+        const instructions = await evaluate("document.querySelector('#planText').value");
+        for (const content of [preview, instructions]) {
+          assert.match(content, /棉布/);
+          assert.match(content, /7\.00/);
+          assert.doesNotMatch(content, /退税候选|开票上限|原额|规则版本/);
+        }
+        for (const id of ["planCopy", "planPrint"])
+          assert.ok(await evaluate(`document.getElementById('${id}').getClientRects().length`));
         assert.equal(
           await evaluate(
             "performance.getEntriesByType('resource').some(r=>r.name.includes('ainuoke-account'))",

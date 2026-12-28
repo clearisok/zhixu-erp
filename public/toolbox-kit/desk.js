@@ -25,6 +25,60 @@ window.deskClient = (() => {
   };
   const headers = { "X-Zhixu-Request": "1", "X-Zhixu-Current-User": actor };
   const options = { cache: "no-store", redirect: "error", credentials: "same-origin" };
+  let planRule = data.planRule && JSON.parse(data.planRule);
+  function showRule() {
+    const { version, exchangeRate, taxFactor, upliftFactor } = planRule;
+    byId("planFormula").textContent =
+      `每项上限 = 同一报关项金额合计 × ${exchangeRate} × ${taxFactor} × ${upliftFactor}（向下取到分） · 规则版本 ${version}`;
+  }
+  function invalidatePlan() {
+    window.deskPlan.clear();
+    // Preserve edits and the settlement scope. Old caps and verdicts are no longer valid.
+    for (const cap of byId("planGroups").querySelectorAll("[data-cap]")) cap.textContent = "待重算";
+    if (!byId("planResult").hidden)
+      byId("planNote").textContent = "上限规则已更新。已保留所选组和金额，请重新试算或核算。";
+  }
+  async function checkPlan() {
+    if (!planRule || identityLost) return false;
+    try {
+      const r = await fetch("/api/v1/toolbox/plan-rule", { ...options, headers });
+      if (identityLost) return false;
+      if ([401, 403, 409].includes(r.status)) {
+        clearIdentity();
+        return false;
+      }
+      if (!r.ok) throw Error();
+      const currentRule = await r.json();
+      if (identityLost) return false;
+      if (currentRule.version === planRule.version) {
+        notice("");
+        return true;
+      }
+      if (currentRule.version > planRule.version) {
+        planRule = currentRule;
+        showRule();
+        invalidatePlan();
+      }
+    } catch {
+      notice("无法核实开票上限，请重试。");
+    }
+    return false;
+  }
+  function acceptPlan(result) {
+    if (identityLost) return false;
+    if (result.ruleVersion !== planRule.version) {
+      invalidatePlan();
+      throw Error("核算结果的规则版本不一致，请刷新页面。");
+    }
+    return true;
+  }
+  function planDelta(line) {
+    const cents = (s) => BigInt(s.replace(".", ""));
+    const delta = cents(line.value) - cents(line.original);
+    if (!delta) return "";
+    const n = delta < 0n ? -delta : delta;
+    return `<small data-verdict>调整 ${delta < 0n ? "−" : "+"}${n / 100n}.${String(n % 100n).padStart(2, "0")}</small>`;
+  }
 
   function clearIdentity(reason = "账号或权限已变更，请返回工具箱重新打开。") {
     if (identityLost) return;
@@ -49,7 +103,8 @@ window.deskClient = (() => {
         !directory.entries.some((t) => t.id === current && t.site && t.state === "available")
       )
         return clearIdentity();
-      if (current !== "plan") await statusOnly();
+      if (current === "plan") await checkPlan();
+      else await statusOnly();
     } catch {
       notice("暂时无法检查权限，请刷新页面。");
     }
@@ -138,6 +193,7 @@ window.deskClient = (() => {
     const h = new Headers(init.headers);
     for (const [key, value] of Object.entries(headers)) h.set(key, value);
     h.delete("X-Junto");
+    if (path === "instructions") h.set("X-Plan-Version", String(planRule.version));
     const post = init.method === "POST";
     const personal =
       post && !/^(instructions|pause|batches\/[a-f0-9]{32}\/(abandon|stop|files\/))/.test(path);
@@ -153,6 +209,7 @@ window.deskClient = (() => {
     if (res.status === 401) clearIdentity();
     if (!res.ok) {
       const info = await res.json().catch(() => ({}));
+      if (info.error?.code === "plan_rule_conflict") await checkPlan();
       if (info.error?.code === "toolbox_changed" || info.error?.code === "toolbox_denied")
         clearIdentity();
       const error = info.error?.message || info.error;
@@ -196,6 +253,7 @@ window.deskClient = (() => {
   }
   function ready() {
     status.batch_enabled = true;
+    if (planRule) showRule();
     if (limited) {
       byId("autoSwitch").disabled = true;
       const limit = () => {
@@ -234,6 +292,9 @@ window.deskClient = (() => {
   }
   return {
     active: () => !identityLost,
+    checkPlan,
+    acceptPlan,
+    planDelta,
     request,
     pane,
     route,
