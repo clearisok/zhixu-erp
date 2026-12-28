@@ -23,3 +23,5 @@
 ## 检查入口
 
 临时 PostgreSQL 用例见 [改版跟进](../../../../server/integration/quote-order-follow-up.integration.test.ts) 和 [方案内估](../../../../server/integration/quote-plan-estimates.integration.test.ts)。Chrome 用例见 [空白报价](../../../../server/integration/next-quote-entry-blank-ui.integration.test.mjs)、[多方案](../../../../server/integration/next-quote-entry-flow-ui.integration.test.mjs)、[改版、确认和调价](../../../../server/integration/next-quote-plan-actions-ui.integration.test.mjs) 和 [窄屏日期](../../../../server/integration/next-quote-workspace-ui.integration.test.mjs)。截图来自隔离的模拟账号，供人工复核。
+
+本轮源提交 `91073a64`。本机 TypeScript、ESLint、Server 构建、Next 生产构建和 10 项 Next Chrome 测试通过。独立 Server 构建下另验订单议价 8 项。临时 PostgreSQL 的报价相关测试 244 项，订单及权限相关测试 81 项，报价与台账单测 142 项通过。没有在共享环境运行迁移。

@@ -7493,6 +7493,15 @@
       "sha256": "b8cd9527369e29594457353a2ad902826af5c7a1db76e86aa87cf5fd0d4a3f6e",
       "supersedes": "next-quote-plan-rules-275-v3",
       "changeReason": "Clarify the shared confirmation lock, separate estimate configuration and read-only Excel export for the selected plan."
+    },
+    {
+      "id": "next-quote-steps-275-v32",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "91073a648db0c6f14d9785df2b484e7dc203f1fd",
+      "sha256": "598ad71e6a0355b90d654b980b2b36bc3b2a0bd045cac236e50fc52dcf6e0368",
+      "supersedes": "next-quote-lock-275-v31",
+      "changeReason": "Record the staged entry workflow, separate cost review and order follow-up without changing adopted prices or confirmation protection."
     }
   ],
   "pages": [
