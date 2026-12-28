@@ -1,7 +1,7 @@
-# 织序 Next · C2 出运日历与动态齐套
+# 艾诺科单合同同步 · #273
 
-2026-12-27 · main **1eb0870f98e155ef7dcf3185442591c6dcc3a49d** · [#269](https://github.com/clearisok/zhixu-erp/issues/269) · [合并及部署授权](https://github.com/clearisok/zhixu-erp/issues/269#issuecomment-8121683891) · [范围与验证](tasks/active/issue269-transit-calendar.md)
+2026-12-28 · `fix/ainuoke-p1-sync-273`，起点 main `8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e`，初始工作树干净。[v1 范围](https://github.com/clearisok/zhixu-erp/issues/273#issuecomment-8136485917) · [检查记录](tasks/active/issue273-source.md)
 
-在绑定工作树 `feat/module-269` 运行 `module verify --issue 269`。已核实原交付 `19fa692a` 三项 CI，通过主线原有到厂核验后才按整票计算日历与运输时效。保留原报价方案和动态齐套的权限与行为。本次整合提交是 D269 和 D270 的决策记录合并依据。新版本检查全部通过后才能合并并部署，实际运行版本和备份复核见需求单。未授权更改登记、扩权或关闭需求。
+A02a 已通过独立库验证。下一步 A01 统一可靠目录与正式刷新复验并交叉回归。A02b 另见 #274。无业务验收、合并或部署授权。
 
-[主线原文](tasks/completed/2026-12-27-before-calendar-272/main-AI_HANDOFF.md) · [C2 原文](tasks/completed/2026-12-27-before-calendar-272/c2-AI_HANDOFF.md)
+[此前恢复点](tasks/completed/2026-12-28-before-p1-273/AI_HANDOFF.md)
