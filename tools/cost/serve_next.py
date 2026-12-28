@@ -43,6 +43,15 @@ def private(path):
     return path.read_text().strip()
 
 
+def relay_binding(root):
+    install = json.loads(private(root / "install.json"))
+    pins = json.loads(private(root / "pins.json"))
+    if (install["target"] != "next.weaveops.top" or not install["id"]
+            or not re.fullmatch("[a-f0-9]{64}", pins["accountFingerprint"])):
+        raise ValueError()
+    return digest(["next-material.v1", install["id"], pins])
+
+
 def installation(root):
     install = json.loads(private(root / "install.json"))
     pins = json.loads(private(root / "pins.json"))
@@ -148,6 +157,30 @@ def collect(style, send, check):
                 child.kill()
 
 
+def remote(style, send, check):
+    from ainuoke_bridge.edge_channel import call
+    plan = check()
+    response = call({"action": "cost", "style": style}, LIMIT)
+    check(plan)
+    lines = response.get("lines")
+    if not isinstance(lines, list) or not 1 <= len(lines) <= 100:
+        raise Unavailable("busy" if response.get("error") == "busy" else "network")
+    encoded = []
+    for i, item in enumerate(lines):
+        line = json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+        if i == len(lines) - 1:
+            if not line.startswith((b'{"result":', b'{"error":')):
+                raise ValueError()
+        elif not re.fullmatch(rb'{"done":[0-9]{1,2},"total":[0-9]{1,2}}\n', line):
+            raise ValueError()
+        encoded.append(line)
+    if sum(map(len, encoded)) > MAX_BYTES:
+        raise Unavailable("limit")
+    check(plan)
+    for line in encoded:
+        send(line)
+
+
 class Handler(socketserver.StreamRequestHandler):
     timeout = 3
 
@@ -163,7 +196,7 @@ class Handler(socketserver.StreamRequestHandler):
             if not self.server.idle.acquire(blocking=False):
                 raise Unavailable("busy")
             try:
-                collect(style, self.wfile.write, self.server.check)
+                self.server.collector(style, self.wfile.write, self.server.check)
             finally:
                 self.server.idle.release()
             return
@@ -193,7 +226,11 @@ def serve():
             or build["gitCommit"] != revision[:8] or build["buildId"] != "weaveops-next-junto-v5"
             or build["environment"] != "production" or build["identityMode"] != "session"):
         raise ValueError()
-    binding = installation(PRIVATE)
+    edge = os.environ.get("WEAVEOPS_EDGE_ONLY") == "1"
+    if (edge and (os.path.lexists(PRIVATE / "username") or os.path.lexists(PRIVATE / "password"))) or (
+            not edge and os.path.lexists("/edge-link")):
+        raise ValueError()
+    binding = relay_binding(PRIVATE) if edge else installation(PRIVATE)
     path = CHANNEL / "reader.sock"
     # The container entrypoint holds channel/owner.lock for the full lifetime.
     if path.is_socket() and not path.is_symlink():
@@ -201,6 +238,7 @@ def serve():
     os.umask(0o117)
     with Server(str(path), Handler) as server:
         server.idle = threading.Lock()
+        server.collector = remote if edge else collect
         server.check = lambda previous=None: window(FEED, binding, previous)
         server.serve_forever()
 

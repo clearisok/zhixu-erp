@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { discovery, edgeFixture } from "./edge-fixture.js";
+import {
+  compare,
+  snapshot,
+  packageSeed,
+  restoreSeed,
+} from "../edge/handover.js";
+import { relay, validate, receive } from "../edge/relay.js";
+import { freshness, pulse, healthy } from "../edge/status.js";
+import { materialFeed } from "../local-edition/material-feed.js";
+import { initialSchedule } from "../local-edition/next-schedule.js";
+
+test("sealed, bound, expiring handover contains only the current validated snapshots", async (t) => {
+  const x = await edgeFixture(t),
+    root = join(x.target, "isolated");
+  const copies = await snapshot(x.target, x.remote);
+  assert.deepEqual(
+    copies.map((p) => p.channel),
+    ["directory", "material", "freight", "schedule"],
+  );
+  const data = packageSeed(x.secret, x.remote.binding, copies);
+  assert.equal(data.includes(x.remote.binding), false);
+  await mkdir(root, { mode: 0o700 });
+  const feed = materialFeed(root, "synthetic", x.scope);
+  await assert.rejects(restoreSeed(data, randomBytes(32), root, feed));
+  await assert.rejects(
+    restoreSeed(data, x.secret, root, feed, Date.now() + 1800001),
+  );
+  assert.deepEqual(await restoreSeed(data, x.secret, root, feed), copies);
+  await assert.rejects(restoreSeed(data, x.secret, root, feed));
+  assert.deepEqual(await feed.previous(), await x.remote.previous());
+});
+test("comparison forbids incomplete or stale directories, unexpected changes and unresolved identity", async (t) => {
+  const x = await edgeFixture(t);
+  const old = (await x.remote.directory.load())!.value;
+  await assert.rejects(compare(x.grant, old, old));
+  await sleep(5);
+  const next = await discovery();
+  const check = await compare(x.grant, old, next);
+  assert.equal(check.count, 14);
+  await assert.rejects(compare(x.grant, old, await discovery(13)));
+  await assert.rejects(
+    compare(x.grant, old, { ...next, pending: [["missing", "unknown"]] }),
+  );
+  next.bundle.discoveryAfter[0].rows.pop();
+  await assert.rejects(compare(x.grant, old, next));
+});
+test("volatile offers are bound to roles, handed out once, revoked on disconnect and never retried", async () => {
+  const actor = randomUUID(),
+    generation = randomUUID();
+  const msg = {
+    action: "login",
+    actor,
+    generation,
+    username: "synthetic",
+    password: "example",
+  };
+  const c = new AbortController();
+  const r = relay("personal", async () => {});
+  assert.throws(() => validate("public", msg));
+  assert.throws(() => validate("personal", { ...msg, url: "invalid" }));
+  assert.throws(() =>
+    validate("personal", {
+      action: "read",
+      actor,
+      generation,
+      op: "save",
+      args: {},
+    }),
+  );
+  assert.throws(() => validate("public", { action: "cost", style: "\n" }));
+  assert.throws(() =>
+    validate("public", { action: "cost", style: "ok", password: "no" }),
+  );
+  const waiting = r.poll(500);
+  const answer = r.offer(msg, c.signal);
+  const request = await waiting;
+  assert(request);
+  await assert.rejects(r.offer(msg, c.signal));
+  assert.equal(await r.poll(0), null);
+  assert.equal(
+    (await r.reply({ id: randomUUID(), result: { status: "connected" } }))
+      .accepted,
+    false,
+  );
+  c.abort();
+  assert.deepEqual(await answer, { error: "unavailable" });
+  assert.equal(
+    (await r.reply({ id: request.id, result: { status: "connected" } }))
+      .accepted,
+    false,
+  );
+  assert.equal(await r.poll(0), null);
+});
+test("only an explicitly requested cost style can run in the idle window", async () => {
+  const r = relay("public", async () => {});
+  const request = r.offer(
+    { action: "cost", style: "SYN-XY" },
+    new AbortController().signal,
+  );
+  await receive(
+    async (path, data) =>
+      path === "/poll" ? r.poll(1) : r.reply(data as never),
+    "public",
+    0,
+    async () => {},
+    async (job) => {
+      assert.equal(job.input.style, "SYN-XY");
+      return { lines: [{ result: "synthetic" }] };
+    },
+  );
+  assert.deepEqual(await request, { lines: [{ result: "synthetic" }] });
+  assert.equal(await r.poll(0), null);
+});
+test("health uses actual successes, independent of heartbeat and revision", async (t) => {
+  const x = await edgeFixture(t);
+  const now = Date.now(),
+    plan = initialSchedule();
+  assert.equal(freshness(plan, now).status, "protected");
+  for (const slot of Object.values(plan)) {
+    slot.observation = {
+      lastSuccessAt: new Date(now).toISOString(),
+      lastAttemptAt: new Date(now).toISOString(),
+      attempted: 1,
+      succeeded: 1,
+      review: 0,
+    };
+  }
+  assert.equal(freshness(plan, now).status, "ok");
+  assert.equal(freshness(plan, now + 2700000).status, "delayed");
+  assert.equal(freshness(plan, now + 3600000).status, "protected");
+  await pulse(x.receipts, "a", "ok");
+  assert(await healthy(x.receipts, "a"));
+  assert(!(await healthy(x.receipts, "b")));
+  assert(!(await healthy(x.receipts, "a", Date.now() + 46000)));
+});

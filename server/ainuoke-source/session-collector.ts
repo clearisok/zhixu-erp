@@ -22,10 +22,14 @@ export function createSessionCollector(start:typeof spawn=spawn){
   if(active){clearTimeout(active.timer);active.reject(new SourceError(code));}
   child?.kill();
  };
- const collect=async(config:CollectorConfig,request:SelectedSourceRequest,options?:CatalogCollectionOptions & {nextWindow?:string;nextDemands?:boolean;nextLogistics?:'materials'|'invoices'|'declarations';nextLedger?:{report:string;contracts:string[]}}):Promise<unknown>=>{
+ const collect=async(config:CollectorConfig,request:SelectedSourceRequest,options?:CatalogCollectionOptions & {nextCost?:string;nextWindow?:string;nextDemands?:boolean;nextLogistics?:'materials'|'invoices'|'declarations';nextLedger?:{report:string;contracts:string[]}}):Promise<unknown>=>{
   const cfg=parseCollectorConfig(config);
   const grant=grantFor(cfg);
-  if(grant && (options?.capturePolicy!=="integrity-v2" || (!options.nextWindow && !options.nextLogistics)
+  const cost=options?.nextCost;
+  if(cost!==undefined&&(grant?.phase!=="live"||request.mode!=="catalog-discovery"||!cost||cost.length>100||
+     options?.nextWindow||options?.nextLedger||options?.nextLogistics||options?.nextDemands||options?.onPage||options?.onRequest))
+    throw new SourceError("selected_source_scope_invalid");
+  if(grant && (options?.capturePolicy!=="integrity-v2" || (!options.nextWindow && !options.nextLogistics && !cost)
     || (grant.phase==="verify" && options.nextLogistics))) throw new SourceError("selected_source_scope_invalid");
   if(closed||pending)throw new SourceError('capture_session_unavailable');
   if(request.mode!=='catalog-contracts'&&request.mode!=='catalog-discovery')throw new SourceError('selected_source_scope_invalid');
@@ -96,7 +100,7 @@ export function createSessionCollector(start:typeof spawn=spawn){
    });
   }
   return new Promise((resolveResult,reject)=>{
-   pending={resolve:resolveResult,reject,timer:setTimeout(()=>stop('source_timeout'),options?.nextLogistics?320000:180000),progress:Promise.resolve(),
+   pending={resolve:resolveResult,reject,timer:setTimeout(()=>stop('source_timeout'),options?.nextLogistics?320000:cost?218000:180000),progress:Promise.resolve(),
     // The persistent child's stdout listener belongs to its first capture.
     // Bind durable callbacks to this capture's audit context before IPC arrives.
     onPage:options?.onPage?AsyncResource.bind(options.onPage):undefined,
@@ -104,7 +108,7 @@ export function createSessionCollector(start:typeof spawn=spawn){
     onRecapturePage:options?.onRecapturePage?AsyncResource.bind(options.onRecapturePage):undefined,
     targets:[...targets],recaptured:[],requests:[],requestOpen:null,requestEvents:0,progressCount:0,progressBytes:0,finalReceived:false};
    child!.stdin.write(JSON.stringify({baseUrl:cfg.baseUrl,username:cfg.username,password:cfg.password,contracts:request.contracts,
-    mode:request.mode,...(options?.nextWindow?{nextWindow:options.nextWindow}:{}),...(options?.nextLogistics?{nextLogistics:options.nextLogistics}:{}),...(options?.nextLedger?{nextLedger:options.nextLedger}:{}),...(options?.nextDemands?{nextDemands:true}:{}),...(options?.capturePolicy?{capturePolicy:options.capturePolicy}:{}),...(cfg.materialReport&&request.mode==='catalog-contracts'?{materialReport:cfg.materialReport}:{}),
+    mode:request.mode,...(cost?{nextCost:cost}:{}),...(options?.nextWindow?{nextWindow:options.nextWindow}:{}),...(options?.nextLogistics?{nextLogistics:options.nextLogistics}:{}),...(options?.nextLedger?{nextLedger:options.nextLedger}:{}),...(options?.nextDemands?{nextDemands:true}:{}),...(options?.capturePolicy?{capturePolicy:options.capturePolicy}:{}),...(cfg.materialReport&&request.mode==='catalog-contracts'?{materialReport:cfg.materialReport}:{}),
     ...(options?.onPage?{catalogProgress:true,catalogResume:options.resumePages??[]}:{}),
     ...(options?.onRequest?{auditProgress:true}:{}),
     ...(targets.length?{recapturePages:targets}:{}),

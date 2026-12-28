@@ -1,0 +1,212 @@
+import { randomUUID } from "node:crypto";
+import { createServer, type Socket } from "node:net";
+import { lstat, chmod, unlink } from "node:fs/promises";
+import { join } from "node:path";
+import { sourceUuidValid } from "../ainuoke-source/contract.js";
+import { ensure, MiB } from "./files.js";
+import { type Role, Temporary, type Request } from "./network.js";
+
+export type Job = { id: string; until: number; input: Record<string, unknown> };
+const text = (x: unknown, max: number) =>
+  typeof x === "string" &&
+  x.length > 0 &&
+  x.length <= max &&
+  !/[\x00-\x1f\x7f]/.test(x);
+const fields = (input: object, expected: string) =>
+  Object.keys(input).sort().join(" ") === expected;
+export function validate(role: Role, input: Record<string, unknown>) {
+  if (role === "public") {
+    ensure(
+      fields(input, "action style") &&
+        input.action === "cost" &&
+        text(input.style, 100) &&
+        /^[\p{L}\p{N} ./\\()+_&-]+$/u.test(String(input.style)),
+    );
+    return 220000;
+  }
+  ensure(sourceUuidValid(input.actor) && sourceUuidValid(input.generation));
+  switch (input.action) {
+    case "view":
+    case "drop":
+      ensure(fields(input, "action actor generation"));
+      return 4000;
+    case "login":
+      ensure(
+        fields(input, "action actor generation password username") &&
+          text(input.username, 128) &&
+          text(input.password, 512),
+      );
+      return 13800;
+    case "read":
+      ensure(
+        fields(input, "action actor args generation op") &&
+          ["profile", "department", "report", "attachments"].includes(
+            String(input.op),
+          ) &&
+          !!input.args &&
+          typeof input.args === "object" &&
+          JSON.stringify(input.args).length <= 16384,
+      );
+      return 29000;
+    default:
+      throw Error("edge_action");
+  }
+}
+
+// One volatile offer, handed out once. Lost replies fail the original caller.
+// No login, private request or response is ever journaled or replayed.
+export function relay(role: Role, check: () => Promise<void>) {
+  let pending:
+    { job: Job; finish: (value: unknown) => void; taken: boolean } | undefined;
+  let wake: (() => void) | undefined;
+  async function offer(input: Record<string, unknown>, signal: AbortSignal) {
+    const ttl = validate(role, input);
+    await check();
+    signal.throwIfAborted();
+    if (pending) throw new Temporary("edge_busy");
+    const job = { id: randomUUID(), until: Date.now() + ttl, input };
+    return new Promise<unknown>((resolve) => {
+      const cancel = () => finish({ error: "unavailable" });
+      function finish(value: unknown) {
+        if (pending?.job !== job) return;
+        pending = undefined;
+        clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
+        resolve(value);
+      }
+      const timer = setTimeout(cancel, ttl);
+      signal.addEventListener("abort", cancel, { once: true });
+      pending = { job, finish, taken: false };
+      wake?.();
+    });
+  }
+  async function poll(wait: number) {
+    ensure(Number.isSafeInteger(wait) && wait >= 0 && wait <= 12000);
+    await check();
+    if (!pending && wait) {
+      if (wake) throw new Temporary("edge_poll_busy");
+      await new Promise<void>((done) => {
+        const timer = setTimeout(() => wake?.(), wait);
+        wake = () => {
+          clearTimeout(timer);
+          wake = undefined;
+          done();
+        };
+      });
+    }
+    await check();
+    if (!pending || pending.taken || pending.job.until < Date.now() + 500)
+      return null;
+    pending.taken = true;
+    return pending.job;
+  }
+  async function reply(msg: { id: string; result: unknown }) {
+    await check();
+    if (
+      !pending ||
+      !pending.taken ||
+      msg.id !== pending.job.id ||
+      pending.job.until <= Date.now()
+    )
+      return { accepted: false };
+    ensure(
+      msg.result &&
+        typeof msg.result === "object" &&
+        Buffer.byteLength(JSON.stringify(msg.result)) <= 16 * MiB,
+    );
+    pending.finish(msg.result);
+    return { accepted: true };
+  }
+  return {
+    offer,
+    poll,
+    reply,
+    cancel: () => {
+      pending?.finish({ error: "unavailable" });
+      wake?.();
+    },
+  };
+}
+export type Relay = ReturnType<typeof relay>;
+async function incoming(socket: Socket, host: Relay) {
+  const abort = new AbortController();
+  socket.on("error", () => abort.abort());
+  socket.once("close", () => abort.abort());
+  socket.setTimeout(3000, () => socket.destroy());
+  try {
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    for await (const part of socket) {
+      bytes += part.length;
+      ensure(bytes <= 65536);
+      chunks.push(part);
+    }
+    socket.setTimeout(0);
+    const result = await host.offer(
+      JSON.parse(Buffer.concat(chunks).toString()),
+      abort.signal,
+    );
+    socket.end(JSON.stringify(result) + "\n");
+  } catch {
+    socket.end('{"error":"unavailable"}\n');
+  }
+}
+// Each socket is in its own mount, shared read-only with one local service.
+export async function listen(path: string, host: Relay) {
+  const root = await lstat(path);
+  ensure(
+    root.isDirectory() &&
+      root.uid === process.getuid?.() &&
+      root.gid === process.getgid?.() &&
+      (root.mode & 0o777) === 0o750,
+  );
+  const name = join(path, "read.sock");
+  try {
+    ensure((await lstat(name)).isSocket());
+    await unlink(name);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  }
+  const srv = createServer(
+    { allowHalfOpen: true },
+    (s) => void incoming(s, host),
+  );
+  srv.maxConnections = 16;
+  await new Promise<void>((ok, fail) => {
+    srv.once("error", fail);
+    srv.listen(name, ok);
+  });
+  await chmod(name, 0o660);
+  return () => {
+    host.cancel();
+    srv.close();
+  };
+}
+export async function receive(
+  post: Request,
+  role: Role,
+  wait: number,
+  check: () => Promise<void>,
+  run: (job: Job) => Promise<unknown>,
+) {
+  await check();
+  const job = (await post("/poll", { wait }, wait + 4500)) as Job | null;
+  if (!job) return;
+  const ttl = validate(role, job.input);
+  ensure(
+    sourceUuidValid(job.id) &&
+      Number.isSafeInteger(job.until) &&
+      job.until <= Date.now() + ttl + 10000,
+  );
+  if (job.until <= Date.now() + 200) return;
+  await check();
+  let result: unknown;
+  try {
+    result = await run(job);
+  } catch {
+    result = { error: "unavailable" };
+  }
+  if (Date.now() >= job.until) return;
+  await check();
+  await post("/reply", { id: job.id, result });
+}
