@@ -1,0 +1,116 @@
+"""Offline upstream for the opt-in document engine integration tests.
+
+Use the installation's synthetic, in-memory wire replies. No login, receipt,
+permission, matching or queue logic is replaced in the application under test.
+"""
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+
+class OfflineERP:
+    def __init__(self):
+        self.root = Path(os.environ["DATA_DIR"])
+
+    def start(self):
+        sys.path.insert(0, str(Path(os.environ["TOOL_SOURCE"]) / "tests"))
+        from test_batch import ERP
+        from test_draft_remote import WorkflowTest
+        # Only synthetic identities and amounts. Reuse the engine's test form
+        # schemas and report builders, undo its unit-test patches immediately.
+        (self.root / "offline-events").touch(mode=0o600)
+        self.upload = ERP()
+        self.draft = WorkflowTest()
+        try:
+            self.draft.setUp()
+        finally:
+            self.draft.doCleanups()
+        for row in (self.draft.main, self.draft.head):
+            row.update(SupplierShortName="Vendor")
+        for row in self.draft.details + self.draft.payable:
+            key = row["DocumentID"]
+            qty = 4 if key == 43 else 1
+            amount = str(qty * 5) + ".00"
+            row.update(
+                SupplierName="Vendor", itemno=2 if key == 43 else 1,
+                bgname="Fabric", bgQtyUnit="kg", OutStoreNum=qty, bgNum=qty,
+                BGAmount=25, Price="5.00", kpNum=qty, kpamount=amount,
+                PayAmount=amount, GoodsAmount=amount, cgGoodsAmount=amount,
+            )
+
+    def record(self, account, action):
+        with (self.root / "offline-events").open("a") as out:
+            print(account, action, file=out, flush=True)
+
+    def exchange(self, method, path, headers, **kwargs):
+        import confirmation
+        import erp
+        import fabric
+        import invoice
+        from flask import has_request_context, request
+        from test_draft_action import ACTOR
+
+        # Reject unknown identities even if a test accidentally tries a real one.
+        token = headers.get("Token") or kwargs.get("params", {}).get("token")
+        account = {"test-sample-one": 1, "test-sample-two": 2}[token]
+        is_review = has_request_context() and request.path.startswith("/api/review")
+        scenario = self.root / "offline-scenario"
+        fault = scenario.read_text().strip() if scenario.exists() else ""
+        if path == confirmation.PROFILE:
+            self.record(account, "review-profile" if is_review else "document-profile")
+            if fault == "hold-preflight":
+                for _ in range(100):
+                    if not scenario.exists():
+                        break
+                    time.sleep(0.05)
+            return ACTOR if is_review else self.upload.actor
+        if path == confirmation.DEPT and is_review:
+            return ACTOR["deptName"]
+        if path in (invoice.UPLOAD, fabric.UPLOAD_PATH):
+            self.record(account, "invoice-file" if path == invoice.UPLOAD else "contract-file")
+        if path == invoice.SAVE:
+            packet = json.loads(kwargs["data"])
+            assert packet["isOnlySave"] is True and packet["isFlow"] is False
+            self.record(account, "draft-save" if is_review else "invoice-save")
+        if path == confirmation.PATH:
+            action = json.loads(kwargs["data"])["sqlCdtnList"][0]["targetId"]
+            if is_review:
+                self.record(account, {6086198: "draft-create", 6086414: "draft-after-save"}[action])
+            else:
+                self.record(account, "contract-confirm" if action == confirmation.ACTION else "invoice-after-save")
+        if is_review:
+            self.draft.fault = fault
+            return self.draft.exchange(method, path, headers, **kwargs)
+        self.upload.fault = fault
+        return self.upload.exchange(method, path, headers, **kwargs)
+
+
+def examples(dest):
+    # Original synthetic generators only. The fixture never reads or copies a
+    # real invoice, contract, credential, workbook or customer data.
+    import pymupdf
+    from test_service import sample_invoice, source
+    from test_review_invoices import vat
+    from test_invoice_plan import sheet, row
+
+    with pymupdf.open(stream=sample_invoice(), filetype="pdf") as doc:
+        doc[0].insert_text((448, 68), "2026年11月18日", fontname="china-s", fontsize=8)
+        doc.save(dest / "invoice.pdf")
+    (dest / "contract.pdf").write_bytes(source(["M2600102"]))
+    # The payment form permits exactly the engine's configured buyer. Use its
+    # public template value in the synthetic PDF, keeping all validation intact.
+    from billing_remote import COMPANY
+    with pymupdf.open(stream=vat("00123456789012345678"), filetype="pdf") as doc:
+        page = doc[0]
+        page.add_redact_annot(page.search_for("Buyer")[0])
+        page.apply_redactions()
+        page.insert_text((57, 96), COMPANY, fontname="china-s", fontsize=8)
+        doc.save(dest / "review.pdf")
+    (dest / "plan.xlsx").write_bytes(sheet(row()))
+
+
+if __name__ == "__main__":
+    sys.path[:0] = [str(Path.cwd()), str(Path.cwd() / "tests")]
+    examples(Path(sys.argv[1]))

@@ -4,6 +4,8 @@ Only the account daemon can reach this Unix socket. The existing standalone
 assistant and its credential store, network server and shared queue never run
 here. Only import the reviewed, read-only installation of the document engine.
 """
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 import fcntl
 import hashlib
 import json
@@ -48,9 +50,11 @@ class PersonalDesk:
         self.server = None
         self.read_only = os.environ["TOOL_READ_ONLY"] != "0"
         self.lock = threading.RLock()
+        self.checked = {}  # local job -> (connection generation, checked revision)
 
     def invalidate(self):
         self.generation = None
+        self.checked.clear()
         if self.service:
             with self.service.lock:
                 self.service.disconnect()
@@ -68,10 +72,11 @@ class PersonalDesk:
             raise erp.Expired("本人连接已失效，请检查系统设置中的艾诺科账号。")
         return {"token": bound.session.jwt_token}
 
-    def expire_if_current(self, session):
+    def expire_if_current(self, session, generation):
         with self.lock:
             owner = self.sessions.owners.get(self.actor)
-            if owner and owner.session and owner.session.jwt_token == session["token"]:
+            if (self.generation == generation and owner and owner.session and
+                    owner.session.jwt_token == session["token"]):
                 self.invalidate()
 
     def command(self, msg):
@@ -91,7 +96,7 @@ class PersonalDesk:
                 self.invalidate()
             return result
 
-    def prepare(self):
+    def prepare(self, *, exchange=None):
         from flask import Flask, request
         from werkzeug.exceptions import HTTPException
         from waitress import create_server
@@ -117,6 +122,8 @@ class PersonalDesk:
         import draft_service
         import billing_remote
         import draft_remote
+        import batch
+        import contract_repair
 
         if (source.hosted or source.owner or source.service.account or
                 erp.ORIGIN != APPROVED_HTTP_ORIGIN or queue.ROOT != directory.resolve()):
@@ -125,10 +132,74 @@ class PersonalDesk:
         service = self.service = source.service
         source.owner = self.actor
         original_run = worker.run
+        original_scope = source.scope
+        original_snapshot = review._snapshot
+        original_grant = batch.grant
+        original_repair = contract_repair.authorize
+        original_exchange = exchange or erp._exchange
+        connection = ContextVar("personal_operation")
+
+        @contextmanager
+        def connected(active, generation):
+            mark = connection.set((active, generation))
+            try:
+                with erp.task_connection():
+                    yield
+            finally:
+                connection.reset(mark)
+
+        def guarded_exchange(*args, **kwargs):
+            # Recheck at each upstream boundary, including after a slow preflight
+            # and between an upload and a save. Never adopt a replacement login.
+            active, generation = connection.get()
+            with self.lock:
+                if not generation or generation != self.generation or self.session() != active:
+                    raise erp.Expired("本人连接已变化，操作已停止，请核对结果。")
+            return original_exchange(*args, **kwargs)
+
+        @contextmanager
+        def write_slot():
+            # Serialize the engine's final recheck + mutation across employees
+            # without sharing their files, claims, account or operation history.
+            with (directory.parent / "writing.lock").open("a") as stream:
+                fcntl.flock(stream, fcntl.LOCK_EX)
+                yield
+
+        def can_write():
+            return not self.read_only and request.headers.get("X-Tool-Writes") == "1"
 
         def check_login():
             if not self.generation or request.headers.get("X-Tool-Generation") != self.generation:
                 raise queue.Problem("本人连接已改变，请重新核对。", 409)
+
+        def scope():
+            # The original route already holds service.lock here. The generation
+            # may have changed between Flask before_request and this transaction.
+            check_login()
+            if (service.session or {}).get("generation") != self.generation:
+                raise queue.Problem("本人连接已变化，请重新核对。", 409)
+            return original_scope()
+
+        def snapshot(key, value=None):
+            # A result finishing after a settings change must not repopulate the
+            # next account's preview cache.
+            with self.lock:
+                check_login()
+                return original_snapshot(key, value)
+
+        def require_check(job):
+            check_login()
+            if not can_write() or self.checked.get(job["id"]) != (self.generation, job["revision"]):
+                raise queue.Problem("请用当前艾诺科账号重新核对单据后再确认。", 409)
+
+        def grant(c, b, job, info, epoch, mode):
+            if mode != "auto":
+                require_check(job)
+            return original_grant(c, b, job, info, epoch, mode)
+
+        def repair(c, job, data, epoch):
+            require_check(job)
+            return original_repair(c, job, data, epoch)
 
         def run_task(message, timeout):
             if message["op"] in ("intake", "read", "compare_contracts"):
@@ -138,14 +209,18 @@ class PersonalDesk:
             if message["op"] not in ("lookup", "erp"):
                 raise ValueError("unsupported_tool_operation")
             task = message.get("task")
-            if self.read_only and task and task["action"] not in ("check", "verify", "batch_check"):
-                queue.interrupt(task["id"], "当前环境未开放写入")
-                return {"error": "当前环境未开放写入"}
+            action = task["action"] if task else None
+            writing = action in ("deliver", "repair")
+            if task and not (action in ("check", "verify", "batch_check") or
+                             (not self.read_only and (writing or action == "inspect_replacement"))):
+                queue.interrupt(task["id"], "当前环境未开放该操作")
+                return {"error": "当前环境未开放该操作"}
             with self.lock:
                 if message["op"] == "lookup":
                     check_login()
                 if message.get("session") is not service.session or not service.session:
                     raise ValueError("stale_tool_operation")
+                generation = self.generation
                 try:
                     active = self.session()
                 except erp.Expired:
@@ -153,17 +228,24 @@ class PersonalDesk:
                     raise
             # Never hold the login pipe during a potentially slow ERP query.
             # A late response cannot invalidate the next user's connection.
-            with erp.task_connection():
+            with write_slot() if writing else nullcontext(), connected(active, generation):
                 result = worker._child({**message, "session": active})
             if result.get("expired"):
-                self.expire_if_current(active)
+                self.expire_if_current(active, generation)
+            elif task and not writing and not result.get("error") and not self.read_only:
+                with queue.db() as c:
+                    current = queue.get(c, task["id"])
+                with self.lock:
+                    if self.generation == generation and current["state"] in ("checked", "uncertain"):
+                        self.checked[task["id"]] = (generation, current["revision"])
             return result
 
         def review_query(query):
             with self.lock:
                 check_login()
                 active = self.session()
-            with erp.task_connection():
+                generation = self.generation
+            with connected(active, generation):
                 try:
                     result = review_remote.collect_review(active, query)
                     with self.lock:
@@ -172,7 +254,7 @@ class PersonalDesk:
                             raise queue.Problem("本人连接已改变，请重新核对。", 409)
                     return result
                 except erp.Expired:
-                    self.expire_if_current(active)
+                    self.expire_if_current(active, generation)
                     raise queue.Problem("本人连接已失效，请重新核对。", 409) from None
                 except (erp.Stop, billing_remote.Issue):
                     raise queue.Problem("未能完成个人对账查询，请核对单据和权限。", 422) from None
@@ -182,14 +264,23 @@ class PersonalDesk:
                 self.session()
 
         def save_draft(plan, progress):
-            if self.read_only:
+            if not can_write():
                 raise ValueError("未开放写入")
-            check_login()
-            with erp.task_connection():
-                return draft_remote.process_payment_draft(self.session(), plan, progress)
+            with write_slot():
+                with self.lock:
+                    check_login()
+                    active = self.session()
+                    generation = self.generation
+                with connected(active, generation):
+                    return draft_remote.process_payment_draft(active, plan, progress)
 
         # Adapt only the installed library's transport hooks in this private
         # interpreter. Keep its receipt, duplicate and confirmation logic.
+        erp._exchange = guarded_exchange
+        source.scope = scope
+        batch.grant = grant
+        contract_repair.authorize = repair
+        review._snapshot = snapshot
         worker.run = run_task
         review.fetch = review_query
         draft_service.ApiSource = PersonalSource
@@ -216,12 +307,12 @@ class PersonalDesk:
             if request.method == "GET" or request.path == "/api/instructions":
                 return
             path = request.path
-            if self.read_only:
+            if not can_write():
                 if (path.endswith(("/draft", "/submit")) or
                         (path == "/api/batches" and request.get_json().get("mode") != "check") or
                         (path.startswith("/api/jobs/") and request.get_json().get("op") not in
                          {"use_copy", "reclassify", "invoice_match", "check", "save",
-                          "verify", "cancel", "ignore", "restore", "split", "merge"})):
+                          "verify", "retry", "cancel", "ignore", "restore", "split", "merge"})):
                     raise queue.Problem("当前环境未开放写入", 403)
             if path == "/api/pause" or path.endswith(("/abandon", "/stop")) or "/files/" in path:
                 return
@@ -237,7 +328,7 @@ class PersonalDesk:
                         if not service.session:
                             # Only an in-memory capability marker for the queue.
                             service.epoch = queue.uid()
-                            service.session = {"epoch": service.epoch}
+                            service.session = {"epoch": service.epoch, "generation": self.generation}
                             service.expires = float("inf")
 
         self.server = create_server(

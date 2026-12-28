@@ -1,5 +1,11 @@
 # 决策日志
 
+### D279-V3 · 本人上传与货款申请草稿
+
+2026-12-28 · Active · [用户指定的本机开发和模拟验收范围](tasks/active/issue279-toolbox-v3.md)。沿用 D279-V2、D221-P 和分人隔离规则，扩展到原助手的明确确认上传与普通保存草稿。保留 [v2 部署](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8142439851)。本轮不对真实艾诺科写入，未批准发布 v3。
+
+[网页](../server/toolbox.ts)与[个人服务](../server/personal-ainuoke/daemon.ts)各自默认关闭写入。两端都启用 `WEAVEOPS_TOOLBOX_WRITES=1`、具备对应入口资格且本人连接有效时，[受限通道](../server/personal-ainuoke/tools.ts)才允许写入。[适配层](../tools/ainuoke-bridge/ainuoke_bridge/personal_tools.py)沿用原引擎的核对、确认、防重和回执。在同一安装中串行执行最后检查和提交。换账号后必须重新核对。结果不明先查原单，不自动重发。草稿止于普通保存和回读，不提供送审或付款。
+
 ### D279-V2 · 站内工具与本人连接
 
 2026-12-28 · Active · [用户批准的本机范围](tasks/active/issue279-toolbox-v2.md)。在站内模式替代 D279 独立跳转，保留 D221-P 的主体、授权、节流、暂停与凭据边界。仅为本人连接增加固定业务操作。独立站、旧队列与旧历史保留，两个模式互斥，站内故障不得切到共享账号。本机使用合成上游，禁止真实写入。

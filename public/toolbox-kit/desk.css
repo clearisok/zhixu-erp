@@ -6,6 +6,12 @@ body {
   background: #f5f7fb;
   color: #14213e;
 }
+.wo-simulation {
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--blue);
+  text-align: center;
+}
 .wo-bar,
 .wo-bar a {
   display: flex;

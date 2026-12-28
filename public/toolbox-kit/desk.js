@@ -13,6 +13,8 @@ window.deskClient = (() => {
   let dirty = false;
   let checking;
   let profile;
+  // A settings change must not silently rebind an open confirmation dialog.
+  let operationRevision;
   const notice = (message) => {
     if (identityLost) return;
     const node = byId("woNotice");
@@ -22,7 +24,7 @@ window.deskClient = (() => {
   const headers = { "X-Zhixu-Request": "1", "X-Zhixu-Current-User": actor };
   const options = { cache: "no-store", redirect: "error", credentials: "same-origin" };
 
-  function clearIdentity() {
+  function clearIdentity(reason = "账号或权限已变更，请返回工具箱重新打开。") {
     if (identityLost) return;
     identityLost = true;
     dirty = false;
@@ -30,7 +32,7 @@ window.deskClient = (() => {
     home.href = "/toolbox";
     home.textContent = "← 返回 WeaveOps";
     const text = document.createElement("p");
-    text.textContent = "账号或权限已变更，请返回工具箱重新打开。";
+    text.textContent = reason;
     document.body.replaceChildren(home, text);
     document.body.className = "wo-stale";
   }
@@ -52,6 +54,10 @@ window.deskClient = (() => {
   }
   function reflect(value) {
     if (identityLost) return value;
+    if (operationRevision && (!value?.connected || value.revision !== operationRevision)) {
+      clearIdentity("本人艾诺科连接已变化。请返回工具箱重新核对，已提交的单据请先回查。");
+      return value;
+    }
     const link = byId("woAccount");
     profile = value;
     const connected = !!value?.connected && value.state === "enabled";
@@ -96,6 +102,7 @@ window.deskClient = (() => {
     if (identityLost) throw Error("账号已切换");
     const before = profile?.revision;
     let value = await statusOnly();
+    if (identityLost) throw Error("本人连接已变化，请重新核对。");
     if (value.state !== "enabled")
       throw Error(
         value.state === "paused"
@@ -109,7 +116,8 @@ window.deskClient = (() => {
       notice("正在连接本人的艾诺科账号…");
       value = await readAccount(value.revision);
     }
-    if (!value.connected) throw Error("本人连接未就绪，请到系统设置中检查账号。");
+    if (!value.connected || identityLost) throw Error("本人连接未就绪，请到系统设置中检查账号。");
+    if (!limited) operationRevision = value.revision;
     notice("");
     return value.revision;
   }
