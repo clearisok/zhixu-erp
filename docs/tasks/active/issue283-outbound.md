@@ -46,3 +46,18 @@ node --import tsx --test --test-concurrency=1 server/integration/{start-follow.t
 ```
 
 [Next 出运批次入口](https://next.weaveops.top/transit)仍为原发布版本。候选尚未合并、部署或由用户验收。未在真实单据执行移出、恢复、归并或签收。真实部署前还需核实当前数据与业务角色。
+
+## 2026-12-28 · PR #285 同步 main
+
+[同步授权](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8152612374)仅覆盖本分支冲突处理、复验和更新 [PR #285](https://github.com/clearisok/zhixu-erp/pull/285)。原评审提交 `a5c51dd65c1e55220401903216f54091bd612c74` 与核实的 main `a2f720e6f11da8bb74132895834deb0e66b1317f` 是[同步提交 `17b00e24`](https://github.com/clearisok/zhixu-erp/commit/17b00e24c8328b11a4ffba57b074f096aa1fe797) 的两个父提交。主线已包含 #282、#288。未向 main 合入 PR，未部署或执行真实迁移。
+
+合并 6 份共享文档和清单。两版状态与接力见[原主线](../completed/2026-12-28-283-sync/main-CURRENT_STATE.md)与[原评审分支](../completed/2026-12-28-283-sync/review-CURRENT_STATE.md)。逐路径核对文档以外的文件，均与提供该变更的父提交完全一致。原 814 份证据保持完整。决策日志按两份历史合并，业务规则延续 D283 原文，追加两条指向此次同步提交的凭据。更新本次 UI 的基线引用，保留其余申报与历史截图。
+
+本机在合并后的代码上复核类型、静态检查、常规构建、独立 Next 构建和服务端编译，均通过。隔离出运签收与 Chrome 42 项、跟进及台账 72 项、原入口兼容 12 项、来源连续性与迁移 39 项均通过。各组有交集，不相加。合成数据复验保留 17 张桌面与窄屏截图，构建标识为 `17b00e24`。相对上方原验证另加以下两组。
+
+```sh
+node --import tsx --test --test-concurrency=1 server/integration/{gps-model.test.mjs,gps.integration.test.mjs,gps-ui.integration.test.mjs,next-source-boundaries-ui.integration.test.mjs}
+node --import tsx --test --test-concurrency=1 server/integration/{edge-policy.test.ts,edge-journal.test.ts,edge-network.test.ts,edge-runtime.test.ts,migration-activation.integration.test.ts,ainuoke-storage-v2.integration.test.ts,fresh-start.integration.test.ts}
+```
+
+第一次在绑定两条同步凭据前启动的测试读取了中间清单，决策日志存在两个末端版本，导致发布基线用例失败。保留双方原记录并绑定同步提交后，重新运行 `npm test` 全部 1146 项、`npm run test:release-baseline` 全部 192 项通过，均无跳过。未修改测试断言或门禁。对 main 执行 `npm run check:release-baseline -- --base-sha a2f720e6f11da8bb74132895834deb0e66b1317f` 通过，核对 13 页、68 项能力、9 个 UI 路径。

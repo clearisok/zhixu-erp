@@ -7445,6 +7445,27 @@
       "sha256": "793031914c99077a8e70bee5502d60963058bd8f8b3a9b3dd638e4bbfe5843ba",
       "supersedes": "next-toolbox-v2-279-20261228",
       "changeReason": "Record D283 and identify the superseded approval and unit label gates. Keep historical receipt validation and all other decisions."
+    },
+    {
+      "id": "next-283-sync-rules-20261228",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "17b00e24c8328b11a4ffba57b074f096aa1fe797",
+      "sha256": "94bf8ae332095ddb696f1c42f9ede78d8b245df9c66ff4d0ef972ed8b07d5e9c",
+      "supersedes": "next-283-outbound-business-rules-20261228",
+      "changeReason": "Carry the D283 shipment scope forward at the exact main integration. Preserve the verified rule text and its original source commit."
+    },
+    {
+      "id": "next-283-sync-decisions-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "17b00e24c8328b11a4ffba57b074f096aa1fe797",
+      "sha256": "46e45780b0a62b847b70657f166b7e5ef28b76947660af5854434bffbd64d091",
+      "mergeOf": [
+        "next-edge-284-20261228",
+        "next-283-outbound-decisions-20261228"
+      ],
+      "changeReason": "Retain D284 and D279-V3 from main together with the D283 warehouse release and receipt rules at the two-parent integration."
     }
   ],
   "pages": [
