@@ -1,0 +1,106 @@
+"""Last hop guard for the isolated Next deployment, before every HTTP attempt."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import time
+import unicodedata
+
+from .ainuoke_client import AinuokeClient
+
+POLICY = "next-intranet-284-v1"
+PIN = "691d89ae50b811e85ea315abfae0f4e4b8c5b3cecfaaced7296fd4391adfa92d"
+ROLE = "WEAVEOPS_EDGE_ROLE"
+LEASE = Path("/run/edge/lease.json")
+BUDGET = Path("/edge-state/probe")
+DIRECTORY = "6086103"
+MATERIAL = frozenset("6086103 6087105 6087051 6086405 6086408 6086875 6086354 6086257 6086259".split())
+PUBLIC = MATERIAL | frozenset("6087047 6086930 6087119 6086020".split())
+COST = frozenset("6086103 6087105 6087051 6086979 6086405 6086408 6086913 6086356 6086987 6087062 6086257 6087047".split())
+
+
+def exact(value):
+    return isinstance(value, str) and hashlib.sha256(value.encode()).hexdigest() == PIN
+
+
+def origin():
+    value = Path("/private/edge-origin").read_text().strip()
+    if not exact(value):
+        raise ValueError("edge_origin")
+    return value
+
+
+def account(user):
+    return hashlib.sha256(unicodedata.normalize("NFKC", user).strip().casefold().encode()).hexdigest()
+
+
+def allow_input(data):
+    role = os.environ.get(ROLE)
+    if not role:
+        return False
+    if (role not in ("public", "verify") or data.get("mode") not in ("catalog-discovery", "catalog-contracts")
+            or data.get("transportPolicy") != POLICY or not exact(data.get("baseUrl"))):
+        raise ValueError("edge_input")
+    return True
+
+
+def charge(folder, category, now):
+    """A durable slot is spent before opening the connection, including failed attempts."""
+    limits = {"login": 2, "directory": 56, "detail": 8, "cost": 8}
+    start = int((folder / "start").read_text())
+    if not start <= now < start + 900_000:
+        raise ValueError("edge_validation_expired")
+    for i in range(limits[category]):
+        try:
+            with (folder / (category + "-" + str(i))).open("xb") as f:
+                f.write(str(now).encode("ascii"))
+                f.flush()
+                os.fsync(f.fileno())
+        except FileExistsError:
+            continue
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        return (start + 900_000 - now) / 1000
+    raise ValueError("edge_validation_budget")
+
+
+def check(url, method, body, timeout):
+    role = os.environ.get(ROLE)
+    if not role:
+        if exact(url.split("/kaijin/")[0]):
+            raise ValueError("edge_role")
+        return timeout
+    if role not in ("verify", "verify-cost", "public", "cost", "personal"):
+        raise ValueError("edge_role")
+    base = origin()
+    now = time.time_ns() // 1_000_000
+    lease = json.loads(LEASE.read_bytes())
+    pin = os.environ.get("WEAVEOPS_EDGE_GRANT", "")
+    if (not re.fullmatch("[0-9a-f]{64}", pin) or lease["grant"] != pin
+            or lease["role"] != role or not now < lease["until"] <= now + 90_000
+            or not lease["issued"] <= now < lease["issued"] + 30_000
+            or Path("/private/revoked").exists()):
+        raise ValueError("edge_lease")
+    remaining = (lease["until"] - now) / 1000 - 2
+    if remaining < 1:
+        raise ValueError("edge_lease")
+    if method == "GET" and url == base + AinuokeClient.LOGIN_PATH:
+        if (body.get("isCoverLogin") != "false" or not body.get("userName")
+                or (account(body["userName"]) == lease["publicUser"]) == (role == "personal")):
+            raise ValueError("edge_login")
+        kind = "login"
+    elif method == "POST" and url == base + AinuokeClient.REPORT_PATH:
+        report = str(body.get("reportId"))
+        allowed = {"public": PUBLIC, "cost": COST, "verify-cost": COST, "verify": MATERIAL}
+        if report not in allowed.get(role, ()):
+            raise ValueError("edge_operation")
+        kind = "cost" if role.endswith("cost") else "directory" if report == DIRECTORY else "detail"
+    else:
+        raise ValueError("edge_operation")
+    if role.startswith("verify"):
+        remaining = min(remaining, charge(BUDGET, kind, now))
+    return min(timeout, remaining)

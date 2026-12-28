@@ -2,6 +2,7 @@ import {spawn,type ChildProcessWithoutNullStreams} from 'node:child_process';
 import {AsyncResource} from 'node:async_hooks';
 import {resolve} from 'node:path';
 import {parseCollectorConfig,type CollectorConfig} from './collector.js';
+import {grantFor} from "./edge-policy.js";
 import {SourceError,hash} from './contract.js';
 import type {SelectedSourceRequest} from './selected-source-once.js';
 import {validateCatalogCheckpointPage,type CatalogCollectionOptions} from './catalog-checkpoints.js';
@@ -23,6 +24,9 @@ export function createSessionCollector(start:typeof spawn=spawn){
  };
  const collect=async(config:CollectorConfig,request:SelectedSourceRequest,options?:CatalogCollectionOptions & {nextWindow?:string;nextDemands?:boolean;nextLogistics?:'materials'|'invoices'|'declarations';nextLedger?:{report:string;contracts:string[]}}):Promise<unknown>=>{
   const cfg=parseCollectorConfig(config);
+  const grant=grantFor(cfg);
+  if(grant && (options?.capturePolicy!=="integrity-v2" || (!options.nextWindow && !options.nextLogistics)
+    || (grant.phase==="verify" && options.nextLogistics))) throw new SourceError("selected_source_scope_invalid");
   if(closed||pending)throw new SourceError('capture_session_unavailable');
   if(request.mode!=='catalog-contracts'&&request.mode!=='catalog-discovery')throw new SourceError('selected_source_scope_invalid');
   if(!Array.isArray(request.contracts)||request.mode==='catalog-discovery'&&request.contracts.length!==0
@@ -35,7 +39,7 @@ export function createSessionCollector(start:typeof spawn=spawn){
   if(options?.nextLogistics && (!['materials','invoices','declarations'].includes(options.nextLogistics)||options.capturePolicy!=='integrity-v2'||cfg.materialReport!=='6087051'||cfg.operatorUsername!=='next-material'||request.mode!=='catalog-discovery'||!child||options.onPage||options.onRequest))throw new SourceError('selected_source_scope_invalid');
   if(options?.nextLedger&&(options.nextLogistics!=='materials'||!['6087051','6086257','6086259','6087047','6086875','6086354','6086930'].includes(options.nextLedger.report)
     ||!options.nextLedger.contracts.length||options.nextLedger.contracts.length>1400||options.nextLedger.contracts.some(k=>typeof k!=='string'||!k||k.length>120)))throw new SourceError('selected_source_scope_invalid');
-  const binding=JSON.stringify([cfg.sourceKey,cfg.baseUrl,cfg.username,cfg.password,cfg.operatorUsername,cfg.materialReport,cfg.transportPolicy,options?.capturePolicy]);
+  const binding=JSON.stringify([cfg.sourceKey,cfg.baseUrl,cfg.username,cfg.password,cfg.operatorUsername,cfg.materialReport,cfg.transportPolicy,grant&&hash(grant),options?.capturePolicy]);
   if(identity!==null&&identity!==binding){stop();throw new SourceError('source_account_mismatch');}identity=binding;
   if((options?.onPage||options?.resumePages)&&request.mode!=='catalog-discovery')throw new SourceError('selected_source_scope_invalid');
   const targets=options?.recapturePages??[];
@@ -45,7 +49,8 @@ export function createSessionCollector(start:typeof spawn=spawn){
   if(!child){
    child=start(process.platform==='win32'?'python':'python3',['-m','ainuoke_bridge.session_worker'],{
     cwd:resolve('tools/ainuoke-bridge'),windowsHide:true,stdio:['pipe','pipe','pipe'],
-    env:{...process.env,PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1'}});
+    env:{...process.env,PYTHONUTF8:'1',PYTHONDONTWRITEBYTECODE:'1',
+      ...(grant?{WEAVEOPS_EDGE_ROLE:grant.phase==="verify"?"verify":"public",WEAVEOPS_EDGE_GRANT:hash(grant)}:{})}});
    child.stderr.resume();child.on('error',()=>stop('source_collector_unavailable'));
    child.on('close',()=>{closed=true;if(pending&&!pending.finalReceived)stop('capture_session_closed');});child.stdin.on('error',()=>stop('capture_session_closed'));
    child.stdout.on('data',(chunk:Buffer)=>{

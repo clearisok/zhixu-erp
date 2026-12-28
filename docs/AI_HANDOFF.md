@@ -1,5 +1,5 @@
-# 织序 Next · 工具箱 v2
+# Next 内网采集迁移 · #284 v1
 
-2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#279 本机授权与恢复](tasks/active/issue279-toolbox-v2.md) · [v1](tasks/active/issue279-toolbox.md) · [原接力](tasks/completed/2026-12-28-before-279/AI_HANDOFF.md)
+2026-12-28 · [方案](https://github.com/clearisok/zhixu-erp/issues/284#issuecomment-8144870473) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/284#issuecomment-8145205985) · [技术记录](features/NEXT_EDGE.md) · [上一接力](tasks/completed/2026-12-28-before-284/AI_HANDOFF.md)
 
-仅在已绑定的 `feat/module-279` 工作树内运行控制台 `module verify --issue 279` 后继续。v1 为 `81ab7a7b`，v2 个人服务为 `9d04e7e7`，站内页面及已验证的构建为 `60a933c1`。本机隔离验证及基线复核通过。交付跟踪 [PR #280](https://github.com/clearisok/zhixu-erp/pull/280) 和 [#279](https://github.com/clearisok/zhixu-erp/issues/279)。等待人工复核，保留原助手历史，不用真实资料，不合并或部署。
+控制台独立分支 `feat/module-284`，开工基线 4871ecec678c479374ebb7461e16a636ed0c9265，干净。恢复及交付前在绑定树运行 module verify 并核实最新决定。第一阶段已完成来源签名、请求隔离与验证预算的离线检查。下步接入持久批次与独占采集权。公司端点归属证据待核，禁止真实登录、发布、代签验收或回退旧公网。项目状态和实际交付以对应 Issue 中的证据为准。

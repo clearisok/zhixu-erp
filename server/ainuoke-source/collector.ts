@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { constants, openSync, closeSync, fstatSync, lstatSync, readSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { SourceError, hash, sourceKeyValid } from "./contract.js";
+import { EDGE_POLICY, grantFor } from "./edge-policy.js";
 export const APPROVED_HTTP_ORIGIN = "http://61.164.81.194:9043";
 export const APPROVED_HTTP_POLICY = "user-approved-http-d109";
 export type CollectorConfig = {
@@ -10,7 +11,7 @@ export type CollectorConfig = {
     username: string;
     password: string;
     operatorUsername: string;
-    transportPolicy?: typeof APPROVED_HTTP_POLICY;
+    transportPolicy?: typeof APPROVED_HTTP_POLICY | typeof EDGE_POLICY;
     materialReport?: "6087051";
 };
 export function parseCollectorConfig(input: unknown): CollectorConfig {
@@ -28,6 +29,11 @@ export function parseCollectorConfig(input: unknown): CollectorConfig {
     }
     catch {
         throw new SourceError("invalid_source_origin");
+    }
+    if (o.transportPolicy === EDGE_POLICY) {
+        const cfg = input as CollectorConfig;
+        if (!grantFor(cfg)) throw new SourceError("http_approval_target_mismatch");
+        return cfg;
     }
     const approvedHttp = o.transportPolicy === APPROVED_HTTP_POLICY
         && [APPROVED_HTTP_ORIGIN, APPROVED_HTTP_ORIGIN + "/"].includes(o.baseUrl as string);
@@ -74,6 +80,7 @@ export function collectWithPython(config: CollectorConfig, contracts: string[], 
     recapturePages?: readonly number[];
     mode?: "bindings" | "probe" | "discovery" | "additions" | "selected-bindings" | "selected-materials" | "bound-materials" | "catalog-discovery" | "catalog-contracts";
 } = {}): Promise<unknown> {
+    if (config.transportPolicy === EDGE_POLICY) throw new SourceError("selected_source_scope_invalid");
     return new Promise((resolveResult, reject) => {
         if(options.diagnostics && !['catalog-discovery','catalog-contracts'].includes(options.mode??'')) { reject(new SourceError('sync_diagnostics_invalid')); return; }
         const child = spawn(options.python ?? (process.platform === "win32" ? "python" : "python3"), ["-m", options.diagnostics ? "ainuoke_bridge.request_diagnostics" : "ainuoke_bridge.server_source"], {
