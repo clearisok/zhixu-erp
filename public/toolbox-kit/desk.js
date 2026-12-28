@@ -4,6 +4,7 @@ window.deskClient = (() => {
   const data = document.documentElement.dataset;
   const actor = data.actor;
   const limited = data.limited === "true";
+  const intranet = data.intranet === "true";
   const settings = "/system-settings/ainuoke-account";
   const account = "/api/v1/me/ainuoke-account";
   const endpoints = "/api/v1/toolbox/tasks/";
@@ -175,7 +176,7 @@ window.deskClient = (() => {
     if (section === "billing") return;
     const hash = all ? "#history" : batch ? "#batch-" + batch : "";
     if (location.hash !== hash) history.replaceState(null, "", location.pathname + hash);
-    if (!section && !all) byId("subtitle").textContent = "导入后先核对单据信息，仅显示本人的批次。";
+    if (!section && !all) byId("subtitle").textContent = intranet ? "站内上传已暂停，可继续导入和核对。" : "导入后先核对单据信息，仅显示本人的批次。";
     if (limited && section === "review") byId("subtitle").textContent = "按实票核对跨月待应付。";
     if (all) byId("pageTitle").textContent = "我的单据";
     byId("pause").hidden = !all && !batch;
@@ -198,8 +199,8 @@ window.deskClient = (() => {
     if (limited) {
       byId("autoSwitch").disabled = true;
       const limit = () => {
-        byId("modeNote").textContent = "本机验收不向艾诺科写入。";
-        byId("reviewMode").textContent = "本机验收 · 仅核对";
+        byId("modeNote").textContent = intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。";
+        byId("reviewMode").textContent = intranet ? "仅核对 · 生成草稿已暂停" : "本机验收 · 仅核对";
       };
       limit();
       window.addEventListener("deskstatus", limit);

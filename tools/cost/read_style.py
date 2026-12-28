@@ -155,13 +155,23 @@ class Scope:
 
 
 class Source:
-    def __init__(self, folder):
+    def __init__(self, folder, owner=None):
         self.stage = 'login'
         self.transport = ExactTransport()
-        self.client = AinuokeClient(base_url=APPROVED_HTTP_ORIGIN, transport=self.transport,
+        from ainuoke_bridge.edge_guard import origin
+        base = origin() if owner is not None else APPROVED_HTTP_ORIGIN
+        self.client = AinuokeClient(base_url=base, transport=self.transport,
                                     network_retries=0, timeout_seconds=20)
         password = (folder / "password").read_text().strip()
-        login = self.client.login((folder / "username").read_text().strip(), password)
+        username = (folder / "username").read_text().strip()
+        if owner is not None:
+            owner.bind(dict(baseUrl=base, username=username, password=password))
+        if owner is not None and owner.valid():
+            login = owner.session
+        else:
+            login = self.client.login(username, password)
+            if owner is not None:
+                owner.accept(login)
         self.session = login
         self.protected = (password, login.jwt_token, login.session_id)
         # Separate, bounded directory, material and garment checks. No scheduler calls.
@@ -348,14 +358,15 @@ def emit(data):
     print(json.dumps(data, ensure_ascii=False, separators=(",", ":")), flush=True)
 
 
-def run(request, folder):
+def run(request, folder, *, owner=None, output=None):
+    send = output or emit
     try:
         query = norm(request.get("style"))
         require(query and len(query) <= 100 and query.isprintable(), "missing")
-        source = Source(folder)
-        result = collect(source, query, lambda done, total: emit(dict(done=done, total=total)))
+        source = Source(folder) if owner is None else Source(folder, owner)
+        result = collect(source, query, lambda done, total: send(dict(done=done, total=total)))
         reject_secret_values(result, source.protected)
-        emit({"result": result})
+        send({"result": result})
     except Exception as error:
         code = "source"
         if isinstance(error, Refusal):
@@ -368,7 +379,7 @@ def run(request, folder):
             code = "network"
         elif isinstance(error, UpstreamSchemaError):
             code = "schema"
-        emit({"error": code, "stage": source.stage if "source" in locals() else "login"})
+        send({"error": code, "stage": source.stage if "source" in locals() else "login"})
 
 
 if __name__ == "__main__":

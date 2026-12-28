@@ -511,6 +511,24 @@ test(
           );
           await has("棉布滚边条");
           await has("1 份合同");
+          current.continuity = {status:"delayed",at};
+          assert.equal((await read("",200,"finance")).edition.continuity,undefined);
+          await visit("/materials");
+          await has("同步延迟");
+          await screen("edge-delay-"+width);
+          current.continuity = {status:"offline",at};
+          current.paused = true;
+          await visit("/materials?source=ainuoke");
+          await has("同步异常");
+          await has("暂停催料判断");
+          await has("棉布滚边条");
+          assert(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"));
+          await screen("edge-offline-"+width);
+          await visit("/workbench?space=orders");
+          await has("同步异常");
+          await screen("edge-orders-"+width);
+          delete current.continuity;
+          delete current.paused;
         }
         assert.deepEqual(errors, []);
       },

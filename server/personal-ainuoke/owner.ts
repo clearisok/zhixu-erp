@@ -28,6 +28,7 @@ export function createOwner(
           cwd: resolve("tools/ainuoke-bridge"),
           env: {
             NODE_ENV: "production",
+            ...(process.env.WEAVEOPS_EDGE_ONLY === "1" ? {WEAVEOPS_EDGE_ONLY:"1"} : {}),
             PATH: process.env.PATH,
             LANG: "C.UTF-8",
             PYTHONUTF8: "1",
@@ -99,7 +100,7 @@ export function createOwner(
     },
     async login(actor, username, password) {
       generation = undefined;
-      const next = tools ? randomUUID() : undefined;
+      const next = tools || process.env.WEAVEOPS_EDGE_ONLY==="1" ? randomUUID() : undefined;
       const status = await exchange({
         actor,
         action: "login",

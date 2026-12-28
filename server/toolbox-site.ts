@@ -167,7 +167,7 @@ export function createToolSite(
   directory: string,
   client: string,
   socket: string,
-  mode: "readonly" | "write" | "simulation" = "readonly",
+  mode: "readonly" | "write" | "simulation" | "intranet" = "readonly",
 ): ToolSite {
   // Only the disconnected test harness can select the simulation label.
   const readOnly = mode !== "write" && mode !== "simulation";
@@ -216,7 +216,7 @@ export function createToolSite(
       .replace('id="pause"', 'id="pause" hidden')
       .replace(
         "打开自动上传，或核对后批量提交。",
-        readOnly ? "本机验收不向艾诺科写入。" : "打开自动上传，或核对后批量提交。",
+        mode === "intranet" ? "站内上传已暂停，原有记录保留。" : readOnly ? "本机验收不向艾诺科写入。" : "打开自动上传，或核对后批量提交。",
       )
       .replaceAll("Junto", "WeaveOps"),
   );
@@ -235,7 +235,7 @@ export function createToolSite(
       const hidden = ["planNav", "deskNav", "reviewNav", "billingNav", "guide", "historyNav"]
         .map((id) => `<button id="${id}"></button>`)
         .join("");
-      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-upload="${allowed.includes("upload")}">
+      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${mode==="intranet"}" data-upload="${allowed.includes("upload")}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${item.title} · WeaveOps</title><link rel="icon" href="${base}mark.svg">
 <link rel="stylesheet" href="${base}desk.css"><script defer src="${base}desk.js"></script></head>
@@ -269,7 +269,7 @@ export function configuredToolSite(env: NodeJS.ProcessEnv) {
       env.WEAVEOPS_TOOLBOX_SOURCE ?? "",
       "dist/client",
       "/personal-channel/accounts.sock",
-      env.WEAVEOPS_TOOLBOX_WRITES === "1" ? "write" : "readonly",
+      env.WEAVEOPS_EDGE_ONLY === "1" ? "intranet" : env.WEAVEOPS_TOOLBOX_WRITES === "1" ? "write" : "readonly",
     );
   } catch {
     return null;

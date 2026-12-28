@@ -71,6 +71,10 @@ def main():
             data = json.loads(line)
             started = monotonic()
             policy = data.pop('capturePolicy', None)
+            if "nextCost" in data:
+                from .edge_cost import handle
+                handle(owner, data, policy)
+                continue
             key = data.pop('nextWindow', None)
             logistics = data.pop('nextLogistics', None)
             if key is not None and (policy != 'integrity-v2' or logistics is not None):
