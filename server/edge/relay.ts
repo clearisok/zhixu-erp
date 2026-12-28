@@ -175,7 +175,9 @@ async function incoming(socket: Socket, host: Relay) {
   try {
     const chunks: Buffer[] = [];
     let bytes = 0;
-    for await (const part of socket) {
+    // The Python caller sends EOF with SHUT_WR before awaiting the result.
+    // A default stream iterator destroys the writable half on that EOF.
+    for await (const part of socket.iterator({ destroyOnReturn: false })) {
       bytes += part.length;
       ensure(bytes <= 65536);
       chunks.push(part);
@@ -189,6 +191,14 @@ async function incoming(socket: Socket, host: Relay) {
   } catch {
     socket.end('{"error":"unavailable"}\n');
   }
+}
+export function roleServer(host: Relay) {
+  const srv = createServer(
+    { allowHalfOpen: true },
+    (s) => void incoming(s, host),
+  );
+  srv.maxConnections = 16;
+  return srv;
 }
 // Each socket is in its own mount, shared read-only with one local service.
 export async function listen(path: string, host: Relay) {
@@ -206,11 +216,7 @@ export async function listen(path: string, host: Relay) {
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
-  const srv = createServer(
-    { allowHalfOpen: true },
-    (s) => void incoming(s, host),
-  );
-  srv.maxConnections = 16;
+  const srv = roleServer(host);
   await new Promise<void>((ok, fail) => {
     srv.once("error", fail);
     srv.listen(name, ok);

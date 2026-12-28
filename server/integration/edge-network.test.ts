@@ -6,6 +6,8 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { once } from "node:events";
+import { connect } from "node:net";
+import { roleServer, relay } from "../edge/relay.js";
 import { edgeFixture } from "./edge-fixture.js";
 import {
   connection,
@@ -214,3 +216,52 @@ test("TLS pinning, exclusive renewal, resumable chunks, role checks, lease revoc
     assert.throws(() => tailAddress(host));
   assert.equal(tailAddress("100.80.1.1"), "100.80.1.1");
 });
+
+test(
+  "a local caller may finish sending before the delayed reply, including refusals",
+  { timeout: 10000 },
+  async (t) => {
+    const folder = mkdtempSync(join(tmpdir(), "r-"));
+    const name =
+      process.platform === "win32"
+        ? "\\\\.\\pipe\\next-" + randomUUID()
+        : join(folder, "r");
+    const host = relay("public", async () => {});
+    const server = roleServer(host);
+    t.after(() => {
+      host.cancel();
+      server.close();
+      rmSync(folder, { recursive: true, force: true });
+    });
+    server.listen(name);
+    await once(server, "listening");
+    async function call(body: string) {
+      const client = connect(name);
+      const chunks: Buffer[] = [];
+      client.on("data", (chunk) => chunks.push(chunk));
+      const closed = once(client, "close");
+      client.end(body);
+      await closed;
+      return Buffer.concat(chunks).toString();
+    }
+    // Python sends the complete JSON body, shuts down only SHUT_WR, then
+    // waits for one line and EOF. Even a denial must return valid JSON.
+    assert.equal(
+      await call('{"action":"upload"}'),
+      '{"error":"unavailable"}\n',
+    );
+    const reply = call('{"action":"cost","style":"SYN-1"}');
+    const job = await host.poll(3000);
+    assert(job);
+    assert.deepEqual(job.input, { action: "cost", style: "SYN-1" });
+    assert.equal(await host.poll(0), null);
+    const result = { lines: [{ value: "合成" }] };
+    assert.deepEqual(await host.reply({ id: job.id, result }), {
+      accepted: true,
+    });
+    assert.equal(await reply, JSON.stringify(result) + "\n");
+    assert.deepEqual(await host.reply({ id: job.id, result }), {
+      accepted: false,
+    });
+  },
+);
