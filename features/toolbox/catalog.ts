@@ -1,0 +1,33 @@
+// Order here is also the display order. Destinations and grants stay on the server.
+export const toolbox = [
+  {
+    id: "upload", group: "upload", title: "发票与合同上传",
+    detail: "识别文件，查重并核对单据信息",
+    aliases: "单据上传 发票上传 合同上传 上传发票 上传合同",
+  },
+  {
+    id: "plan", group: "reconcile", title: "开票需求",
+    detail: "开票前，整理给供应商的开票明细",
+    aliases: "对账助手 开票前 待应付",
+  },
+  {
+    id: "review", group: "reconcile", title: "发票对账",
+    detail: "收票后，核对实票、返利和补差",
+    aliases: "对账助手 收票后 核对发票",
+  },
+] as const;
+
+export type Tool = typeof toolbox[number];
+export type ToolEntry = { id: Tool["id"]; state: "available" | "disabled" | "unconfigured" };
+export type VisibleTool = Tool & Pick<ToolEntry, "state">;
+
+export function toolMatches(entries: readonly VisibleTool[], text: string) {
+  if (!text.trim()) return [];
+  const terms = text.trim().split(/\s+/);
+  return entries.filter(tool => terms.every(word =>
+    [tool.title, tool.aliases, tool.detail].some(value => value.includes(word))
+  )).map(tool => ({
+    kind: "工具箱", title: tool.title, detail: tool.detail,
+    path: "/toolbox?tool=" + tool.id,
+  }));
+}

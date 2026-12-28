@@ -4,6 +4,7 @@ import { lstat, readFile, realpath } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import pg from "pg";
 import { createApp } from "../app.js";
+import { nextToolbox } from "../toolbox.js";
 import { publishedCostDirectory } from "../cost/search.js";
 import { createIdentityAuthority } from "../auth/identity-authority.js";
 import { verifyMigrationsCurrent } from "../db/migration-runner.js";
@@ -158,6 +159,7 @@ async function start(folder: string, port: number, hosted: boolean) {
     const costDirectory = publishedCostDirectory(pool, sourceKey, profiles[0].account_fingerprint);
     const app = createApp({
       pool,
+      toolbox: hosted ? nextToolbox(process.env) : undefined,
       costing: hosted
         ? process.env.WEAVEOPS_NEXT_COSTING === "1"
           ? (await import("../cost/routes.js")).createCosting(
