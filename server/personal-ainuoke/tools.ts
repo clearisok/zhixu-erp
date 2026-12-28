@@ -1,0 +1,81 @@
+import { randomUUID } from "node:crypto";
+import { lstatSync, mkdirSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { sendJson } from "../http/responses.js";
+import type { Owner } from "./accounts.js";
+import { actorPattern, type PersonalPort } from "./contract.js";
+import { createOwner } from "./owner.js";
+import { sendTool, toolOperation } from "./tool-port.js";
+
+type Options = { root: string; python: string; storage: string; readOnly: boolean };
+type Instance = { owner: ReturnType<typeof createOwner>; socket: string };
+
+function requirePrivateDirectory(path: string) {
+  const stat = lstatSync(path);
+  if (!stat.isDirectory() || (stat.mode & 0o077) !== 0 || stat.uid !== process.getuid?.())
+    throw Error("unsafe_tool_storage");
+}
+
+// Used only inside the private account service. Each owner has its own Python
+// interpreter, SQLite queue, review snapshots, files and session. Never map a
+// browser parameter to an account and never hand the website a session token.
+export class PersonalTools implements Owner {
+  private users = new Map<string, Instance>();
+  constructor(private options: Options) {
+    const { root, storage, python } = options;
+    if (![root, storage, python].every(isAbsolute) || root === storage)
+      throw Error("invalid_tool_config");
+    requirePrivateDirectory(storage);
+  }
+  private worker(actor: string) {
+    if (!actorPattern.test(actor)) throw Error("invalid_actor");
+    const existing = this.users.get(actor);
+    if (existing) return existing;
+    const directory = join(this.options.storage, actor);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    requirePrivateDirectory(directory);
+    // macOS has a short sockaddr_un limit. The socket is under a private root.
+    const socket = join(this.options.storage, "d-" + randomUUID().slice(0, 13));
+    if (Buffer.byteLength(socket) > 101) throw Error("tool_socket_path");
+    const owner = createOwner(undefined, { ...this.options, directory, socket, actor });
+    this.users.set(actor, { socket, owner });
+    return { socket, owner };
+  }
+  login(actor: string, username: string, password: string) {
+    return this.worker(actor).owner.login(actor, username, password);
+  }
+  async status(actor: string) {
+    return this.users.get(actor)?.owner.status(actor) ?? ("idle" as const);
+  }
+  async drop(actor: string) {
+    await this.users.get(actor)?.owner.drop(actor);
+  }
+  close() {
+    for (const { owner } of this.users.values()) owner.close();
+    this.users.clear();
+  }
+  async serve(req: IncomingMessage, res: ServerResponse, run: PersonalPort) {
+    const actor = req.headers["x-tool-actor"];
+    const path = req.url!.slice("/tasks/".length);
+    const operation = toolOperation(req.method, path);
+    if (typeof actor !== "string" || !actorPattern.test(actor) || !operation)
+      return sendJson(res, 403, { error: "无权使用该工具" });
+    const { owner, socket } = this.worker(actor);
+    if (!(await owner.prepare(actor)))
+      return sendJson(res, 503, { error: "本人工具未就绪，请稍后重试" });
+    // A new login, pause or unbind invalidates an already open form. Session
+    // creation is always via the existing consent, revision and rate checks.
+    if (operation.needsAccount) {
+      const status = await run(actor, { action: "view" });
+      if (
+        "error" in status ||
+        status.state !== "enabled" ||
+        !status.connected ||
+        status.revision !== req.headers["x-tool-revision"]
+      )
+        return sendJson(res, 409, { error: "本人连接已变化。请核对系统设置中的艾诺科账号。" });
+    }
+    await sendTool(req, res, socket, "/api/" + path, {}, !!operation.file);
+  }
+}

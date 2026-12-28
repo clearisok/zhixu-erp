@@ -3,14 +3,18 @@ import { chmod, lstat, readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { Accounts, Vault } from "./accounts.js";
 import { createOwner } from "./owner.js";
+import { PersonalTools } from "./tools.js";
 import { actorPattern, parseChange, type PersonalPort } from "./contract.js";
 import { readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
 import { assertJuntoBuild } from "../local-edition/junto.js";
 
-export function accountServer(run: PersonalPort) {
+export function accountServer(run: PersonalPort, tools?: PersonalTools) {
   const server = createServer(async (req, res) => {
     try {
+      if (tools && req.url?.startsWith("/tasks/")) {
+        return await tools.serve(req, res, run);
+      }
       if (req.url !== "/command" || req.method !== "POST") throw Error();
       const { actor, command } = await readJsonBody(req, 4096);
       if (
@@ -46,10 +50,11 @@ export function accountServer(run: PersonalPort) {
       }
       sendJson(res, 200, result);
     } catch {
-      sendJson(res, 503, { error: "unavailable" });
+      if (!res.headersSent) sendJson(res, 503, { error: "unavailable" });
+      else res.destroy();
     }
   });
-  server.requestTimeout = 20000;
+  server.requestTimeout = tools ? 120000 : 20000;
   server.headersTimeout = 5000;
   server.on("clientError", (_e, client) => client.destroy());
   return server;
@@ -84,9 +89,13 @@ async function serve() {
   }
   const vault = new Vault(state, await readFile(key));
   await vault.checkKey();
-  const owner = createOwner();
+  const tools = process.env.WEAVEOPS_PERSONAL_TOOLS === "1" ? new PersonalTools({
+    root: "/tool-source", storage: "/tool-state", python: "/tool-runtime/bin/python3",
+    readOnly: true,
+  }) : undefined;
+  const owner = tools ?? createOwner();
   const accounts = new Accounts(vault, owner);
-  const server = accountServer((actor, cmd) => accounts.run(actor, cmd));
+  const server = accountServer((actor, cmd) => accounts.run(actor, cmd), tools);
   const socket = join(channel, "accounts.sock");
   const stale = await lstat(socket).catch((e) => {
     if (e.code !== "ENOENT") throw e;
