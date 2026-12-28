@@ -39,6 +39,8 @@ export async function withDeskBrowser(t, x, exercise) {
       "--disable-background-networking",
       "--disable-sync",
       "--disable-extensions",
+      // Keep navigation to the synthetic toolbox destination entirely offline.
+      ...(x.offlineToolbox ? ["--host-resolver-rules=MAP assistant.example.invalid ~NOTFOUND"] : []),
       "--remote-debugging-port=0",
       "--user-data-dir=" + temp,
       ...(process.platform === "darwin" ? ["--use-mock-keychain"] : []),

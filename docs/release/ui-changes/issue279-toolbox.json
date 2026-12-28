@@ -1,0 +1,26 @@
+{
+  "baselineSha": "8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e",
+  "level": "V3",
+  "pages": ["navigation"],
+  "paths": [
+    "app/toolbox/page.tsx",
+    "app/toolbox/toolbox.css",
+    "components/foundation/app-shell.tsx",
+    "features/next-desk/finder.tsx",
+    "features/quote-center/authority/quote-authority.ts",
+    "features/toolbox/catalog.ts",
+    "features/toolbox/directory.ts"
+  ],
+  "visibleDifference": "在 Next 已授权员工的款式档案与设置之间增加工具箱。桌面侧栏、手机抽屉与全局搜索共用目录，站内定位后由用户选择发票与合同上传、开票需求或发票对账，在新标签页打开。默认关闭，保留原业务导航和未保存保护。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue279-toolbox.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue279-toolbox.md",
+    "tests/next-toolbox.test.mjs",
+    "server/integration/toolbox.integration.test.mjs",
+    "server/integration/toolbox-ui.integration.test.mjs",
+    "server/integration/next-module-navigation-ui.integration.test.mjs"
+  ]
+}
