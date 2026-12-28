@@ -1,3 +1,5 @@
+2026-12-28 · main **199b7a2333965ce19cd95be8d1e367ffd08efb2e** · [#275 v3.1 用户决定与实测](tasks/active/issue275/confirmation-lock.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+
 2026-12-28 · main **4871ecec678c479374ebb7461e16a636ed0c9265** · [#275 本机 Next v3 开发与验证](tasks/active/issue275/implementation-v3.md) · [报价中心](features/QUOTE_CENTER.md) · [方案估算](features/ESTIMATE_COST.md) · [报价与调价](features/QUOTE_FX_LEDGER.md)
 
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览 v2 实施与验收](tasks/active/issue275/implementation.md) · [报价中心](features/QUOTE_CENTER.md) · [调价台账](features/QUOTE_FX_LEDGER.md) · [PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
@@ -5,6 +7,12 @@
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 五字简称与调价原因 v2 · 已批准设计](tasks/active/issue275/README.md) · [交互稿](tasks/active/issue275/preview.html) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览与多版本调价对照 v1 · 历史设计](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/README.md) · [交互稿](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/preview.html) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2026-12-28 · main **a2f720e6f11da8bb74132895834deb0e66b1317f** · [#286 开票需求分摊与上限设置](tasks/active/issue286-invoice-plan.md) · [工具箱](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2026-12-28 · main **1ef60e2b6fca468e78c80ac172d0c89aac73b4b4** · [#284 内网采集与来源连续性](features/NEXT_EDGE.md) · [业务范围与异常提示](tasks/active/issue284-next-intranet.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2026-12-28 · main **4871ecec678c479374ebb7461e16a636ed0c9265** · [#279 工具箱 v3](tasks/active/issue279-toolbox-v3.md) · [v2 已部署](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8142439851) · [Next](features/NEXT_DESK.md) · [个人账号](features/AINUOKE_API_SYNC.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#279 工具箱 v2](tasks/active/issue279-toolbox-v2.md) · [v1](tasks/active/issue279-toolbox.md) · [Next](features/NEXT_DESK.md) · [个人连接](features/AINUOKE_API_SYNC.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

@@ -1,15 +1,16 @@
 {
-  "baselineSha": "4871ecec678c479374ebb7461e16a636ed0c9265",
+  "baselineSha": "199b7a2333965ce19cd95be8d1e367ffd08efb2e",
   "level": "V3",
   "approval": {
     "status": "user-approved",
-    "reference": "docs/tasks/active/issue275/implementation-v3.md"
+    "reference": "docs/tasks/active/issue275/confirmation-lock.md"
   },
   "pages": [
     "quote-list",
     "quote-detail"
   ],
   "paths": [
+    "app/quote-center/responsive.css",
     "features/next-desk/board/plan-estimate-dialog.css",
     "features/next-desk/board/plan-estimate-dialog.tsx",
     "features/next-desk/board/price-actions.css",
@@ -18,6 +19,8 @@
     "features/next-desk/board/quote-price-inspector.css",
     "features/next-desk/board/quote-price-inspector.tsx",
     "features/next-desk/boards.tsx",
+    "features/operation-logs/model/operation-log-presentation.ts",
+    "features/operation-logs/model/operation-log.ts",
     "features/quote-center/components/fx-ledger/events.tsx",
     "features/quote-center/components/fx-ledger/form.tsx",
     "features/quote-center/components/fx-ledger/ledger.css",
@@ -25,6 +28,8 @@
     "features/quote-center/components/fx-ledger/overview.tsx",
     "features/quote-center/components/production-quote-list-page.tsx",
     "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/quote-order-pricing.css",
+    "features/quote-center/components/quote-order-pricing.tsx",
     "features/quote-center/components/quote-short-label-input.tsx",
     "features/quote-center/components/revision-manager-modal.tsx",
     "features/quote-center/components/server-summary-modal.tsx",
@@ -33,11 +38,13 @@
     "features/quote-center/model/quote-price-summary.ts",
     "features/quote-center/model/quote-short-label.ts",
     "features/quote-center/model/quote-view-model.ts",
+    "features/quote-center/server/customer-export-client.ts",
     "features/quote-center/server/quote-board-return.ts",
     "features/quote-center/server/quote-server-client.ts"
   ],
-  "visibleDifference": "Next 经销报价 v3 按方案展示款式图、确认状态、最新价格、独立估算和单件差额。新增确认留档、复核成本、试算、暂存及确认调价。版本页分组展开调价历史和关联订单。保留 v2 的五字业务简称与调价原因。",
+  "visibleDifference": "Next 经销报价 v3.1 按修订和方案显示确认状态、价格与含加成估算。工作台提供只读成本和 Excel，确认前从报价明细配置成本，确认后整版锁定。改汇与议价追加记录。版本等宽切换，订单弹窗分区并支持窄屏。沿用五字简称和调价原因。",
   "evidence": [
+    "docs/tasks/active/issue275/confirmation-lock.md",
     "docs/tasks/active/issue275/implementation-v3.md",
     "docs/tasks/active/issue275/implementation.md",
     "docs/tasks/active/issue275/README.md"

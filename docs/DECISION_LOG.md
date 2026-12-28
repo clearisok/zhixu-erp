@@ -1,8 +1,16 @@
 # 决策日志
 
+### D275-V3.1 · 首笔确认锁定修订，成本明细只读
+
+2026-12-28 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8153094826) · [范围和核验](tasks/active/issue275/confirmation-lock.md)。启用台账的 Next 经销报价内，[确认保护](../server/quotes/pricing-lock.ts) 对同一修订的全部方案生效，包含共享条款确认。未确认方案可以继续确认。改汇或议价以独立调价追加，原确认和明细不改。修改明细需另建修订。
+
+[成本明细](../features/next-desk/board/plan-estimate-dialog.tsx) 始终只读，相同的确认留档与当前估算合并展示。编辑入口放在首次确认前的报价明细。[内部 Excel](../server/quotes/plan-estimate-export.ts) 由服务端读取和复核已保存的方案估算，不改变客户报价导出。
+
 ### D275-V3 · Next 经销报价按方案独立估算与确认留档
 
-2026-12-28 · Active · [用户批准本机 Next v3](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8143778389) · [开发与核验](tasks/active/issue275/implementation-v3.md)。限启用价格台账的 Next 经销报价。D-018 整单内估、D275 速览与 D204-V5 仅按汇率变化调价的对应部分由本决定替代。其他渠道、加工报价、订单采用、品牌政策及客户文件隔离保留。
+2026-12-28 · Partially Superseded · 确认后编辑和成本入口由 D275-V3.1 替代。
+
+2026-12-28 · [用户批准本机 Next v3](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8143778389) · [开发与核验](tasks/active/issue275/implementation-v3.md)。限启用价格台账的 Next 经销报价。D-018 整单内估、D275 速览与 D204-V5 仅按汇率变化调价的对应部分由本决定替代。其他渠道、加工报价、订单采用、品牌政策及客户文件隔离保留。
 
 [方案内估](../server/quotes/plan-estimates.ts)按报价、修订、方案追加版本，[确认留档](../database/migrations/0078_quote_plan_estimates.sql)与人工复核独立。[工作台](../features/next-desk/board/quote-price-inspector.tsx)突出默认修订、最新确认价、当前含加成估算和同方案差额。订单沿用实际采用和计价交期。[单方案调价](../server/quotes/fx-ledger/plan-adjustments.ts)支持同汇率议价与汇率变更。复核不改历史，议价不影响成本，美元工价随适用档重算。
 
@@ -15,6 +23,24 @@
 [速览](../features/next-desk/board/quote-price-inspector.tsx)的估算总成本取同一报价已保存的当前估算。它可以独立修改，切换修订、方案和调价档不切换估算。下方[只读对照](../server/quotes/fx-ledger/price-summary.ts)按对应修订和方案取当档成本，先判完整再应用当时加成率，不计销售调价差额。保留实际报出价、客户确认及订单成交各自的来源。无快照或前档证据不完整时不得用当前值补历史。
 
 [修订和方案创建](../server/quotes/version-workflows.ts)与[调价发布](../server/quotes/fx-ledger/events.ts)各自记录 1–5 字业务简称或短原因。按实际发布批次取原因，历史无值不推断。保留原系统编号、对客名称和完整原因。既有权限约束继续生效，不改变客户文件、订单、财务及汇率定价规则。
+
+### D286 · 站内开票需求按项限额试算
+
+2026-12-28 · Active · [用户指定范围与验证](tasks/active/issue286-invoice-plan.md)。延续 D279-V3 的本人隔离与整组确认。[站内适配](../tools/ainuoke-bridge/ainuoke_bridge/plan_limits.py)按所选原额权重、各项上限及分位余数核平，费用和其他内销冲突组保持原额。试算须确认，候选仍需实际依据。独立助手和收票对账不变。
+
+[路由](../server/toolbox.ts)按已有工具资格和可信身份控制。[规则服务](../server/toolbox-plan-rules.ts)仅允许系统管理员按版本保存三项乘数，采用[只追加历史](../database/migrations/0080_toolbox_plan_rules.sql)。核算由服务端取值，拒绝过期版本。无原表持久化、正式库变更、上游写入或部署授权。
+
+### D284 · 内网读取与唯一采集权
+
+2026-12-28 · Active · [方案、权限和后续决定](tasks/active/issue284-next-intranet.md)。仅适用于已核验的 Next 安装。在核实公司许可、目标和既有来源、验证恢复并排空原执行权后，公共读取由受限采集节点完成。Next 继续保存原权限、订单绑定、历史和发布逻辑。[签名清单](../server/ainuoke-source/edge-policy.ts)分别绑定逻辑和物理身份。D109 仅记录旧入口授权，禁止据此回退。内网 HTTP 仍有明文风险，只接受单一固定目标。
+
+[采集进程](../server/edge/worker.ts)与成本读共享同一会话所有者。[接收端](../server/edge/receiver.ts)核对代次、序号、目录与业务结果。未确认先保留，失联保留原有可信状态。个人工具继续遵守 D221-P，使用独立身份及[固定操作](../tools/ainuoke-bridge/ainuoke_bridge/edge_reads.py)。对本次部署，D279-V3 的上游上传和草稿在交接后暂停，保留代码、本人队列和回执，写入迁移另案。原独立应用不在本次变更内。工程决定不代表已部署或已完成人工验收。
+
+### D279-V3 · 本人上传与货款申请草稿
+
+2026-12-28 · Active · [用户指定的本机开发和模拟验收范围](tasks/active/issue279-toolbox-v3.md)。沿用 D279-V2、D221-P 和分人隔离规则，扩展到原助手的明确确认上传与普通保存草稿。保留 [v2 部署](https://github.com/clearisok/zhixu-erp/issues/279#issuecomment-8142439851)。本轮不对真实艾诺科写入，未批准发布 v3。
+
+[网页](../server/toolbox.ts)与[个人服务](../server/personal-ainuoke/daemon.ts)各自默认关闭写入。两端都启用 `WEAVEOPS_TOOLBOX_WRITES=1`、具备对应入口资格且本人连接有效时，[受限通道](../server/personal-ainuoke/tools.ts)才允许写入。[适配层](../tools/ainuoke-bridge/ainuoke_bridge/personal_tools.py)沿用原引擎的核对、确认、防重和回执。在同一安装中串行执行最后检查和提交。换账号后必须重新核对。结果不明先查原单，不自动重发。草稿止于普通保存和回读，不提供送审或付款。
 
 ### D279-V2 · 站内工具与本人连接
 

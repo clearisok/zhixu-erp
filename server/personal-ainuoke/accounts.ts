@@ -151,7 +151,9 @@ export class Vault {
 }
 
 export class Accounts {
-  private busy = new Set<string>();
+  // Only an automatic login can share its masked result with the same
+  // employee's concurrent read. No credentials or results survive completion.
+  private busy = new Map<string, Promise<AccountResponse> | null>();
   private globalAttempts: number[] = [];
   private trying = false;
   constructor(
@@ -178,8 +180,20 @@ export class Accounts {
     };
   }
   async run(actor: string, cmd: Command): Promise<AccountResponse> {
-    if (this.busy.has(actor)) return { error: "busy" };
-    this.busy.add(actor);
+    const current = this.busy.get(actor);
+    if (current !== undefined) {
+      if (current && cmd.action === "view") return current;
+      return { error: "busy" };
+    }
+    const result = this.execute(actor, cmd);
+    this.busy.set(actor, cmd.action === "auto" ? result : null);
+    try {
+      return await result;
+    } finally {
+      this.busy.delete(actor);
+    }
+  }
+  private async execute(actor: string, cmd: Command): Promise<AccountResponse> {
     try {
       const rec = await this.vault.load(actor);
       const p = rec.profile;
@@ -258,8 +272,6 @@ export class Accounts {
       }
     } catch {
       return { error: "unavailable" };
-    } finally {
-      this.busy.delete(actor);
     }
   }
 }

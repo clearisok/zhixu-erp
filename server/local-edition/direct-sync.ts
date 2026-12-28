@@ -93,7 +93,7 @@ export function declaredNumbers(input: unknown) {
 
 // Missing is not a deletion. Keep the old binding across any number of absent
 // snapshots, without copying business rows into a new capture or its query scope.
-function pendingIdentities(
+export function pendingIdentities(
   checked: Awaited<ReturnType<typeof previewCatalog>>,
   binding: string,
   previous?: Directory,

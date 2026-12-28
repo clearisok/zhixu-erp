@@ -473,7 +473,8 @@ async function route(
       const local = dependencies.localEdition;
       const live = actor.permissions.includes("style_progress.read") && actor.permissions.includes("order.view")
         ? local?.materialSync : undefined;
-      const range = live ? await live().then(contractKeys).catch(() => []) : local?.materialTrial;
+      const index = live ? await live().catch(() => undefined) : undefined;
+      const range = live ? (index ? contractKeys(index) : []) : local?.materialTrial;
       const { trialOrders, ...journal } = await cargoRead(dependencies.pool, actor, range);
       sendJson(response, 200, local ? {
         ...journal,
@@ -481,6 +482,7 @@ async function route(
           weaveopsAt: local.weaveopsAt,
           ...(trialOrders ? { trialOrders } : {}),
           ...(live ? { materialSync: true } : {}),
+          ...(index?.continuity ? { continuity:index.continuity } : {}),
           ...(actor.permissions.includes("style_progress.read") ? { gpsAt: local.gps.capturedAt, ...(local.gps.direct?{direct:true}:{}), ...(local.gps.tracking?{tracking:true}:{}) } : {}),
         },
       } : journal);

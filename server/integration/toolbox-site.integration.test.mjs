@@ -268,7 +268,23 @@ dest = pathlib.Path(sys.argv[1])
           "document.querySelector('#planTarget').value='7';document.querySelector('#planRun').click()",
         );
         await until("!document.querySelector('#planOutput').hidden", "offline spreadsheet");
-        assert.ok(await evaluate("document.querySelector('#planText').value.includes('棉布')"));
+        // An exact original match goes directly to the supplier document.
+        await until(
+          "!document.querySelector('#planPreview').hidden && document.querySelector('#planPreview').getClientRects().length",
+          "matched supplier document",
+        );
+        const preview = await evaluate("document.querySelector('#planPreview').innerText");
+        assert.match(preview, /开票需求/);
+        assert.match(preview, /测试纺织/);
+        assert.equal(await evaluate("document.querySelectorAll('#planPreview tbody').length"), 1);
+        const instructions = await evaluate("document.querySelector('#planText').value");
+        for (const content of [preview, instructions]) {
+          assert.match(content, /棉布/);
+          assert.match(content, /7\.00/);
+          assert.doesNotMatch(content, /退税候选|开票上限|原额|规则版本/);
+        }
+        for (const id of ["planCopy", "planPrint"])
+          assert.ok(await evaluate(`document.getElementById('${id}').getClientRects().length`));
         assert.equal(
           await evaluate(
             "performance.getEntriesByType('resource').some(r=>r.name.includes('ainuoke-account'))",
@@ -304,3 +320,29 @@ dest = pathlib.Path(sys.argv[1])
     );
   },
 );
+
+test("intranet cutover · retains local tools, clearly pauses both types of real writes", { skip:missing,timeout:90000 }, async t=>{
+  const f=await startFulfillment(t,{withUi:true});
+  const tools=await isolatedTools(t);
+  const actor=(await f.request("finance","auth/me")).user.id;
+  const site=createToolSite(source,"public",tools.socket,"intranet");
+  assert.equal(site.writes,false);
+  const origin=await f.serve("enabled",{...(await syntheticEdition(f.pool)),personalAccount:tools.port},{
+    site,audience:{upload:new Set([actor]),reconcile:new Set([actor])},enabled:new Set(["upload","plan","review"]),
+  });
+  await withDeskBrowser(t,{...f,origin},async ({login,command,visit,has,screen,evaluate,errors})=>{
+    await login("finance");
+    for (const width of [1440,390]){
+      await command("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:width===390});
+      for (const [tool,message] of [["upload","站内上传已暂停"],["reconcile","草稿已暂停"]]){
+        await visit("/toolbox/"+tool);
+        await has(message);
+        assert.equal(await evaluate("document.body.innerText.includes('本机验收')"),false);
+        assert(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"));
+        assert(await evaluate("document.getElementById('autoSwitch').disabled"));
+        await screen("edge-"+tool+"-"+width);
+      }
+    }
+    assert.deepEqual(errors,[]);
+  });
+});

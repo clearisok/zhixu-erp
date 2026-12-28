@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,7 +16,14 @@ export const runtime = process.env.WO_ASSIST_PYTHON;
 export const missing =
   !source || !runtime ? "local read-only assistant installation required" : false;
 
-export async function isolatedTools(t) {
+export function writeExamples(directory) {
+  execFileSync(runtime, ["-B", resolve("server/integration/toolbox_offline_erp.py"), directory], {
+    cwd: source,
+    env: { PATH: process.env.PATH, DATA_DIR: directory },
+  });
+}
+
+export async function isolatedTools(t, { writes = false } = {}) {
   const base = await mkdtemp(join(tmpdir(), "pt-"));
   const state = join(base, "state");
   const storage = join(base, "data");
@@ -34,7 +42,7 @@ export async function isolatedTools(t) {
   );
   const vault = new Vault(state, randomBytes(32));
   await vault.checkKey();
-  const owner = new PersonalTools({ root: source, python: exe, storage, readOnly: true });
+  const owner = new PersonalTools({ root: source, python: exe, storage, readOnly: !writes });
   let now = Date.now();
   const accounts = new Accounts(vault, owner, () => now);
   const socket = join(base, "account.sock");
@@ -48,6 +56,7 @@ export async function isolatedTools(t) {
   });
   return {
     socket,
+    storage,
     base,
     owner,
     port: accountPort(socket),

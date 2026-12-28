@@ -79,6 +79,7 @@ export function materialFeed(
   root: string,
   install: string,
   scope: MaterialTrial,
+  transfer?: (name: string, pointer: Buffer, body?: Buffer) => Promise<void>,
 ) {
   const binding = hash(["next-material.v1", install, scope]);
   const pointer = join(root, "current.json");
@@ -133,9 +134,15 @@ export function materialFeed(
     if (!/^[0-9a-f]{64}$/.test(key)) throw Error("invalid_publication_key");
     return join(root, "next-publication-" + key + ".json");
   }
-  async function atomic(path: string, bytes: Buffer) {
+  async function atomic(
+    path: string,
+    bytes: Buffer,
+    body?: Buffer,
+    mode = 0o640,
+  ) {
+    if (transfer) await transfer(path.slice(root.length + 1), bytes, body);
     const pending = join(root, randomUUID() + ".pending");
-    await durable(pending, bytes, 0o640);
+    await durable(pending, bytes, mode);
     await rename(pending, path);
     await syncDir(root);
   }
@@ -248,7 +255,7 @@ export function materialFeed(
           if ((await load(undefined, key))?.value.requestId !== value.requestId)
             throw Error("unverified_publish");
         }
-        await atomic(path, bytes);
+        await atomic(path, bytes, body);
         if (round && name === "declared-freight") completed = true;
         if (name === "directory")
           checkedDirectory = {
@@ -336,26 +343,22 @@ export function materialFeed(
     },
     async saveSchedule(plan: Schedule) {
       validateSchedule(plan);
-      const pending = join(root, randomUUID() + ".pending");
-      await durable(
-        pending,
+      await atomic(
+        schedule,
         Buffer.from(
           JSON.stringify({ binding, plan, digest: hash([binding, plan]) }),
         ),
+        undefined,
         0o600,
       );
-      await rename(pending, schedule);
-      await syncDir(root);
     },
     async defer(until: number, code: string) {
-      const pending = join(root, randomUUID() + ".pending");
-      await durable(
-        pending,
+      await atomic(
+        cooldown,
         Buffer.from(JSON.stringify({ binding, until, code })),
+        undefined,
         0o600,
       );
-      await rename(pending, cooldown);
-      await syncDir(root);
     },
     async deferredUntil(): Promise<number> {
       try {
@@ -377,6 +380,9 @@ export function materialFeed(
     directory: channel<import("./direct-sync.js").Directory>("directory"),
     // Keep the v2 pointer intact for rollback. A v2 payload has no customs master.
     freight,
+    async observedMaterial() {
+      return hash(await current());
+    },
     async index() {
       const { index, tracking } = await current();
       const paused = await lstat(join(root, "paused")).then(
@@ -437,14 +443,11 @@ export function materialFeed(
         index: JSON.parse(JSON.stringify(materialIndex(state))),
         tracking: trackingIndex(state),
       };
-      const next = join(root, randomUUID() + ".pending");
-      await durable(
-        next,
+      await atomic(
+        pointer,
         Buffer.from(JSON.stringify({ manifest, hash: hash(manifest) })),
-        0o640,
+        bytes,
       );
-      await rename(next, pointer);
-      await syncDir(root);
     },
   };
 }

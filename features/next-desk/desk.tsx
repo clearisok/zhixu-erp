@@ -356,6 +356,8 @@ function SessionDesk({ page }: { page: Page }) {
     tracking && book?.edition?.tracking && !live && !source &&
     !gpsItem && !gpsAllocation && !query.has("gpsRisk")
   );
+  const continuity = book?.edition?.continuity;
+  const warning = continuity && continuity.status !== "ok" ? continuity : undefined;
   const top = (
     <div className={tracking ? "wn-tools wg-track-actions" : "wn-tools"}>
       {book?.edition && !tracking && (
@@ -897,6 +899,12 @@ function SessionDesk({ page }: { page: Page }) {
               <Check />
               {notice}
               <button onClick={() => setNotice("")}>关闭</button>
+            </div>
+          )}
+          {warning && !tracking && (
+            <div role="alert">
+              {warning.status === "delayed" ? "同步延迟" : "同步异常"}，显示上次记录。
+              {warning.at && <span style={{ whiteSpace: "nowrap" }}>最近完整更新 {stamp(warning.at)}</span>}
             </div>
           )}
           {error && <p role="alert">{error}</p>}

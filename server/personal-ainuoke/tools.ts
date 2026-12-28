@@ -64,6 +64,12 @@ export class PersonalTools implements Owner {
     // A new login, pause or unbind invalidates an already open form. Session
     // creation is always via the existing consent, revision and rate checks.
     const headers: Record<string, string> = {};
+    if (operation.id === "plan") {
+      const rule = req.headers["x-plan-rule"];
+      if (typeof rule !== "string" || rule.length > 256)
+        return sendJson(res, 409, { error: "开票上限规则不可用，请刷新后重试。" });
+      headers["X-Plan-Rule"] = rule;
+    }
     if (operation.needsAccount) {
       const generation = this.users.get(actor)?.owner.generation;
       const status = await run(actor, { action: "view" });
@@ -77,6 +83,8 @@ export class PersonalTools implements Owner {
       )
         return sendJson(res, 409, { error: "本人连接已变化。请核对系统设置中的艾诺科账号。" });
       headers["X-Tool-Generation"] = generation;
+      if (!this.options.readOnly && req.headers["x-tool-writes"] === "1")
+        headers["X-Tool-Writes"] = "1";
     }
     const { owner, socket } = this.worker(actor);
     if (!(await owner.prepare(actor)))

@@ -1,9 +1,9 @@
-2026-12-28 · [#275 v3.1](tasks/active/issue275/confirmation-lock.md) · 继承 8e904e6b。整版锁定、只读内估、内部 Excel 和订单弹窗已实测，待仅同步主线到 PR 分支并复验。无合并到主线或部署授权。
+# 织序 Next · 报价中心确认保护
 
-# 织序 Next · 报价中心 v3
+2026-12-28 · main **199b7a2333965ce19cd95be8d1e367ffd08efb2e** · [#275 v3.1 用户决定与实测](tasks/active/issue275/confirmation-lock.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
-2026-12-28 · main **4871ecec678c479374ebb7461e16a636ed0c9265** · [#275 授权与实测](tasks/active/issue275/implementation-v3.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+从 [报价中心](features/QUOTE_CENTER.md)、[估算](features/ESTIMATE_COST.md) 与 [D275-V3.1](DECISION_LOG.md) 恢复。32511bf2 在原 v3 基础上分开成本查看和编辑。先验证首笔确认锁定兄弟方案、切换确认、更新修订和追加调价，再检查内部 Excel 与订单弹窗。原始确认凭据与历史成本不回填。
 
-从原分支 chore/quote-preview-design-275 干净提交 670c1669 开始，v3 实现为 5ef42a07f1507f2c627e48a2122f8111ebf65d87。已按用户授权从主线单向同步到原 PR 分支，保留 D279-V2 与 D275-V3 的决策与证据。报价、修订、价格方案联合定位，复核、确认与调价分别追加历史。仅隔离库演练迁移 0078。按 main 4871ecec 复核，类型、构建、项目测试、Chrome、数据库和基线检查通过。继续工作先查看[验收路径](tasks/active/issue275/implementation-v3.md)与分支状态。未合入主线，未部署，未做业务验收。
+仅同步主线到报价分支。保留 [#286 开票](tasks/active/issue286-invoice-plan.md) 和 [#284 内网读取](features/NEXT_EDGE.md)。0078 与 0080 独立验证，禁止在未授权环境应用。仍待本机人工验收，无合入主线或部署授权。
 
-[主线同步前原文](tasks/completed/2026-12-28-before-quote-275-v3/main-AI_HANDOFF.md) · [报价 v2 原文](tasks/completed/2026-12-28-before-quote-275-v3/quote-v2-AI_HANDOFF.md)
+[原主线接力](tasks/completed/2026-12-28-quote-275-lock/main-AI_HANDOFF.md) · [原报价接力](tasks/completed/2026-12-28-quote-275-lock/quote-v3-AI_HANDOFF.md)

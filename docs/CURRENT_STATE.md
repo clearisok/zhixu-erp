@@ -1,9 +1,9 @@
 # 织序 Next · 当前状态
 
-2026-12-28 · main **4871ecec678c479374ebb7461e16a636ed0c9265** · [#275 授权与实测](tasks/active/issue275/implementation-v3.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+2026-12-28 · main **199b7a2333965ce19cd95be8d1e367ffd08efb2e** · [#275 v3.1 用户决定与实测](tasks/active/issue275/confirmation-lock.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
-经销报价工作台展示主推修订、价格确认状态和每个方案的独立含加成估算。确认与调价留档。后续成本复核不改历史，议价不自动改成本，改汇只重算美元工价。旧版只在有订单使用时提醒。版本页按方案展开时间线，订单仍按真实采用与计价交期核对。
+启用台账的 Next 经销报价按修订和方案维护内部估算。工作台成本明细只读，可按权限导出 Excel。确认前从报价明细配置方案成本。任一方案确认即保护本版全部明细，其他方案仍可确认。改汇和议价另留价格记录，改款另建修订。沿用 [v3](tasks/active/issue275/implementation-v3.md) 工作台与五字简称。
 
-本分支包含已同步的[工具箱 v2](tasks/active/issue279-toolbox-v2.md)，不改变其启用范围。新增迁移 0078 仅在隔离库验证，未接触真实数据。本地工程检查通过，报价 v3 等待人工评审，未合入主线、未部署。
+保留主线 [开票需求和上限规则](tasks/active/issue286-invoice-plan.md)、[内网读取边界](features/NEXT_EDGE.md) 及 [工具箱](features/NEXT_DESK.md)。本轮使用合成数据和临时 PostgreSQL，不动共享库、部署与发布权限。下一步为本机人工核对，尚未合入主线或部署。
 
-[主线同步前原文](tasks/completed/2026-12-28-before-quote-275-v3/main-CURRENT_STATE.md) · [报价 v2 原文](tasks/completed/2026-12-28-before-quote-275-v3/quote-v2-CURRENT_STATE.md)
+[原主线状态](tasks/completed/2026-12-28-quote-275-lock/main-CURRENT_STATE.md) · [原报价状态](tasks/completed/2026-12-28-quote-275-lock/quote-v3-CURRENT_STATE.md)
