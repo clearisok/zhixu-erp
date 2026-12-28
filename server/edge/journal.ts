@@ -1,6 +1,6 @@
 import { createPublicKey, type KeyObject } from "node:crypto";
 import { join } from "node:path";
-import { readdir, unlink, lstat } from "node:fs/promises";
+import { readdir, unlink, lstat, link } from "node:fs/promises";
 import { hash } from "../ainuoke-source/contract.js";
 import {
   requireCurrent,
@@ -36,11 +36,30 @@ import {
 } from "./batch.js";
 import { publish } from "./accept.js";
 
+export class ExpiredDirectory extends Error {
+  constructor(readonly created: number) {
+    super("edge_transit_expired");
+  }
+}
+export async function pruneConfirmed(root: string, now = Date.now()) {
+  for (const name of await readdir(root)) {
+    if (!/^[a-f0-9-]{36}\.confirmed$/.test(name)) continue;
+    const path = join(root, name),
+      s = await lstat(path);
+    if (
+      s.isFile() &&
+      s.nlink === 1 &&
+      s.uid === process.getuid?.() &&
+      now - s.mtimeMs > 7 * 86400000
+    )
+      await unlink(path);
+  }
+}
 export type Receipt = {
   seq: number;
   id: string;
   hash: string;
-  state: "published" | "consumed";
+  state: "published" | "consumed" | "quarantined";
 };
 const json = (v: unknown) => Buffer.from(JSON.stringify(v));
 const ceiling = maxPacket + maxHeader + 32;
@@ -102,7 +121,8 @@ export function receiver(options: {
     if (record) {
       const ack: Receipt = JSON.parse(record.toString());
       ensure(
-        ack.hash === hash(h) && ack.state === "consumed",
+        ack.hash === hash(h) &&
+          (ack.state === "consumed" || ack.state === "quarantined"),
         "edge_id_conflict",
       );
       return ack;
@@ -114,10 +134,25 @@ export function receiver(options: {
     const path = join(feed, pointers[h.channel]);
     const existing = await current(path);
     if (tip?.seq === h.seq) {
-      ensure(tip.hash === hash(h) && existing === h.pointer, "edge_conflict");
+      ensure(tip.hash === hash(h), "edge_conflict");
+      if (tip.state === "quarantined") {
+        ensure(
+          existing === h.parent && h.channel === "directory",
+          "edge_conflict",
+        );
+        if (intent) {
+          ensure(JSON.parse(intent.toString()).hash === tip.hash);
+          await unlink(intentPath);
+          await sync(root);
+        }
+        await atomic(ackPath, json(tip), 0o600, true);
+        return tip;
+      }
+      ensure(existing === h.pointer, "edge_conflict");
     } else {
       ensure(
-        h.seq === (tip?.seq ?? 0) + 1 && (!tip || tip.state === "consumed"),
+        h.seq === (tip?.seq ?? 0) + 1 &&
+          (!tip || tip.state === "consumed" || tip.state === "quarantined"),
         "edge_sequence",
       );
       if (intent)
@@ -128,7 +163,26 @@ export function receiver(options: {
       if (!intent || existing !== h.pointer) {
         ensure(existing === h.parent, "edge_stale_parent");
         await checkSpace(root, limits, h.bytes + p.pointer.length);
-        await accept(h, p);
+        try {
+          await accept(h, p);
+        } catch (e) {
+          if (
+            h.channel !== "directory" ||
+            !(e instanceof Error) ||
+            e.message !== "edge_transit_expired"
+          )
+            throw e;
+          await fence();
+          ensure((await current(path)) === h.parent, "edge_stale_parent");
+          const quarantined = latest(h, "quarantined");
+          await atomic(headPath, json(quarantined));
+          if (intent) {
+            await unlink(intentPath);
+            await sync(root);
+          }
+          await atomic(ackPath, json(quarantined), 0o600, true);
+          return quarantined;
+        }
         await atomic(intentPath, json(latest(h, "published")));
         await publish(feed, p, async () => {
           await fence();
@@ -197,18 +251,34 @@ export function outbox(options: {
     ensure(h.seq === n + 1 || h.seq === n, "edge_cursor");
     const ack = await send(packet);
     ensure(
-      ack.state === "consumed" &&
+      (ack.state === "consumed" ||
+        (h.channel === "directory" && ack.state === "quarantined")) &&
         ack.seq === h.seq &&
         ack.id === h.id &&
         ack.hash === hash(h),
       "edge_unconfirmed",
     );
-    await save(cache(h.channel), h.channel, encode(packet));
-    if (restore)
+    const held = ack.state === "quarantined";
+    // Hard link the exact encrypted packet before advancing the cursor. Only
+    // fully consumed, positive copies have a retention deadline.
+    const archived = join(root, h.id + (held ? ".held" : ".confirmed"));
+    try {
+      await link(pending, archived);
+    } catch (e) {
+      if (
+        (e as NodeJS.ErrnoException).code !== "EEXIST" ||
+        (await lstat(archived)).ino !== (await lstat(pending)).ino
+      )
+        throw e;
+    }
+    await sync(root);
+    if (!held) await save(cache(h.channel), h.channel, encode(packet));
+    if (restore && !held)
       await publish(feed, p, async () => requireCurrent(grant), false);
     await save(cursor, "cursor", Buffer.from(String(h.seq)));
     await unlink(pending);
     await sync(root);
+    if (held) throw new ExpiredDirectory(h.created);
   }
   async function restore() {
     await directory(root);
@@ -232,7 +302,14 @@ export function outbox(options: {
   }
   async function seed(copies: Publication[]) {
     await directory(root);
-    ensure(!(await readdir(root)).length, "edge_already_seeded");
+    ensure(
+      (await readdir(root)).every(
+        (n) =>
+          /^(directory|material|freight|round|defer|schedule)\.bin$/.test(n) ||
+          /^[a-f0-9-]{36}\.tmp$/.test(n),
+      ),
+      "edge_already_seeded",
+    );
     ensure(
       ["material", "directory", "freight", "schedule"].every((c) =>
         copies.some((p) => p.channel === c),
@@ -242,6 +319,18 @@ export function outbox(options: {
       "edge_missing_seed",
     );
     for (const p of copies) {
+      const loaded = await load(cache(p.channel), p.channel);
+      if (loaded) {
+        const recovered = await publication(decode(loaded), grant, key);
+        ensure(
+          recovered.channel === p.channel &&
+            recovered.pointer.equals(p.pointer) &&
+            ((!p.body && !recovered.body) ||
+              !!(p.body && recovered.body?.equals(p.body))),
+          "edge_already_seeded",
+        );
+        continue;
+      }
       const packet = await makePacket(p, grant, signing, 1, null, null);
       await save(cache(p.channel), p.channel, encode(packet));
     }

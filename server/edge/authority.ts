@@ -22,6 +22,7 @@ export async function authority(
   const { post, close } = connection(tls, cfg.peer, 18443, cfg.serverPin);
   const path = join(scratch, "lease.json");
   const lock = sequence();
+  let interruptions = 0;
   let until = 0,
     issued = 0,
     connected = false,
@@ -63,6 +64,7 @@ export async function authority(
           until: number;
         };
       } catch (e) {
+        if (e instanceof Temporary) interruptions++;
         await invalidate();
         throw e;
       }
@@ -132,5 +134,5 @@ export async function authority(
       await write();
     });
   }
-  return { ...site, post, check, costMode };
+  return { ...site, post, check, costMode, interruptions: () => interruptions };
 }

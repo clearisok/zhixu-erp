@@ -191,7 +191,9 @@ export async function accept(
     }
     case "directory": {
       const next = value as Directory;
-      const checked = await previewCatalog(next.bundle);
+      // Validate expiry in transit against the authenticated creation time.
+      // Never adopt an expired packet or relax the application freshness gate.
+      const checked = await previewCatalog(next.bundle, h.created);
       const prev = await feed.directory.load();
       ensure(
         checked.rows.length &&
@@ -205,7 +207,7 @@ export async function accept(
       );
       ensure(
         instant(checked.capturedAt) > priorTime &&
-          Date.now() - instant(checked.bundle.discoveryBefore[0].fetchedAt) <
+          h.created - instant(checked.bundle.discoveryBefore[0].fetchedAt) <
             540000,
         "edge_stale_directory",
       );
@@ -213,6 +215,11 @@ export async function accept(
         hash(next.pending) ===
           hash(pendingIdentities(checked, feed.binding, prev.value)),
         "edge_pending",
+      );
+      ensure(
+        Date.now() - instant(checked.bundle.discoveryBefore[0].fetchedAt) <
+          540000,
+        "edge_transit_expired",
       );
       return;
     }

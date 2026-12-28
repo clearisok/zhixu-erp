@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { edgeFixture, syntheticGrant, discovery } from "./edge-fixture.js";
 import { initialSchedule } from "../local-edition/next-schedule.js";
 import { digest } from "../ainuoke-source/edge-policy.js";
 import { makePacket, publication, type Packet } from "../edge/batch.js";
 import { seal, unseal, storage } from "../edge/files.js";
+import { flight } from "../edge/recovery.js";
+import { ExpiredDirectory, pruneConfirmed } from "../edge/journal.js";
 import { acknowledgement, consumed } from "../edge/consumption.js";
 
 test("an offline directory survives a restart and an ACK lost after the pointer swap", async (t) => {
@@ -231,4 +233,83 @@ test("a whole synthetic directory, material, nine-ledger publication and round c
   await a.beginRound();
   await a.endRound();
   assert.equal(await f.remote.interrupted(), true);
+});
+
+test("an expired valid packet is held across an ACK loss without advancing the old pointer", async (t) => {
+  const f = await edgeFixture(t);
+  const old = (await f.remote.directory.load())!.key;
+  const next = await discovery();
+  await assert.rejects(
+    f
+      .writer(
+        f.box(async () => {
+          throw Error("dropped");
+        }),
+      )
+      .directory.write(next),
+    /dropped/,
+  );
+  const real = Date.now();
+  const fake = t.mock.method(Date, "now", () => real + 600001);
+  await assert.rejects(
+    f
+      .box(async (packet) => {
+        const ack = await f.send(packet);
+        assert.equal(ack.state, "quarantined");
+        throw Error("ack_lost");
+      })
+      .restore(),
+    /ack_lost/,
+  );
+  await assert.rejects(f.box(f.buildReceiver()).restore(), ExpiredDirectory);
+  assert.equal((await f.remote.directory.load())!.key, old);
+  await f.box().restore();
+  assert.equal((await f.writer().directory.load())!.key, old);
+  fake.mock.restore();
+  const fresh = await discovery();
+  await f.writer().directory.write(fresh);
+  assert.equal(
+    (await f.remote.directory.load())!.value.requestId,
+    fresh.requestId,
+  );
+  const names = () => readdir(f.sender);
+  const held = (await names()).find((x) => x.endsWith(".held"));
+  assert(
+    held && !(await readFile(join(f.sender, held))).includes(next.requestId),
+  );
+  assert((await names()).some((x) => x.endsWith(".confirmed")));
+  await pruneConfirmed(f.sender, Date.now() + 8 * 86400000);
+  assert((await names()).includes(held));
+  assert(!(await names()).some((x) => x.endsWith(".confirmed")));
+  await f.box().restore();
+});
+
+test("unknown ERP completion waits for the natural slot without forging success or repeating a saved lane", async (t) => {
+  const f = await edgeFixture(t);
+  const start = Date.now();
+  const tracker = flight(f.sender, f.secret, f.grant.binding);
+  const before = initialSchedule();
+  before.freight.due = start + 2400000;
+  await tracker.begin(before, start);
+  await assert.rejects(
+    tracker.begin(before, start + 1),
+    /edge_immutable_conflict/,
+  );
+  const mid = structuredClone(before);
+  mid.directory.due = start + 1900000;
+  const saved = structuredClone(mid.directory);
+  const commit = async (s: typeof mid) => {
+    await f.writer().saveSchedule(s);
+  };
+  await assert.rejects(
+    flight(f.sender, randomBytes(32), f.grant.binding).resume(mid, commit),
+  );
+  assert(await tracker.resume(mid, commit));
+  assert.deepEqual(mid.directory, saved);
+  assert.equal(mid.material.due, start + 1800000);
+  assert.equal(mid.material.observation, undefined);
+  assert.equal(mid.material.failures, 1);
+  assert.deepEqual(mid.freight, before.freight);
+  assert.deepEqual(await f.remote.loadSchedule(), mid);
+  assert(!(await tracker.resume(mid, commit)));
 });

@@ -24,11 +24,21 @@ export async function directService(
   let directory: string | undefined,
     freight: string | undefined,
     current: GpsSnapshot | undefined;
+  // An unavailable receipt mount must withhold the ACK, never the web site.
+  // The next refresh retries the exact observed hashes without republishing.
+  async function observe() {
+    if (!acknowledge) return;
+    try {
+      await acknowledge(directory, freight, await feed.observedMaterial());
+    } catch {
+      console.warn("edge_observation_pending");
+    }
+  }
   async function refresh() {
     directory = await consumeDirectory(pool, feed, key, fingerprint, directory);
     const next = await feed.freight.load(freight);
     if (!next) {
-      if (acknowledge) await acknowledge(directory,freight,await feed.observedMaterial());
+      await observe();
       return;
     }
     const f = next.value;
@@ -69,7 +79,7 @@ export async function directService(
     snapshot.arrivalProofs = arrivalProofs;
     current = snapshot;
     freight = next.key;
-    if (acknowledge) await acknowledge(directory,freight,await feed.observedMaterial());
+    await observe();
     console.log(
       JSON.stringify({
         freight: snapshot.capturedAt,

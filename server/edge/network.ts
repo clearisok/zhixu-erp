@@ -257,7 +257,8 @@ export function upload(grant: OriginGrant, key: KeyObject, deliver: Delivery) {
       }
       ensure(path === "/finish" && current.next === current.head.chunks.length);
       const ack = await deliver(current);
-      if (ack.state === "consumed") current = undefined;
+      if (ack.state === "consumed" || ack.state === "quarantined")
+        current = undefined;
       return ack;
     });
 }
@@ -286,7 +287,7 @@ export async function transfer(
     ensure(
       ack.id === head.id && ack.seq === head.seq && ack.hash === hash(head),
     );
-    if (ack.state === "consumed") return ack;
+    if (ack.state === "consumed" || ack.state === "quarantined") return ack;
     ensure(ack.state === "published");
     await sleep(2000, undefined, { signal });
   }

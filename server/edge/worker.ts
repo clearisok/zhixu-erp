@@ -34,7 +34,13 @@ import {
   siteFeed,
   state,
 } from "./installation.js";
-import { outbox, senderDisk } from "./journal.js";
+import { flight } from "./recovery.js";
+import {
+  ExpiredDirectory,
+  pruneConfirmed,
+  outbox,
+  senderDisk,
+} from "./journal.js";
 import { retry, Temporary, transfer } from "./network.js";
 import { receive } from "./relay.js";
 import { code, freshness, pulse, register } from "./status.js";
@@ -189,15 +195,22 @@ async function main() {
     ensure(hash(proof) === grant.comparisonEvidence);
   }
   if (!(await isPresent(join(folder, "cursor.bin")))) {
-    ensure(proof && !(await isPresent(folder)), "edge_missing_seed");
+    ensure(proof, "edge_missing_seed");
     const copies = await seed();
     await validateEvidence(grant, proof, feed);
     await sender.seed(copies);
   }
-  await sender.restore();
+  const task = flight(state, secretKey, grant.binding);
+  await sender.restore().catch((e) => {
+    if (initial || !(e instanceof ExpiredDirectory)) throw e;
+    console.warn("edge_transit_expired");
+  });
   const plan = await feed.loadSchedule();
   let last = await feed.previous();
   ensure(plan && last);
+  if (await task.resume(plan, feed.saveSchedule))
+    console.warn("edge_slot_recovered");
+  let pruned = 0;
   if (proof) {
     await check();
     const current = await feed.directory.load();
@@ -233,13 +246,54 @@ async function main() {
       Math.max(wakeAt(plan), await feed.deferredUntil()) - Date.now();
     if (!owner.available()) owner = createSessionCollector();
     if (delay <= 0) {
+      if (Date.now() - pruned >= 3600000) {
+        await pruneConfirmed(folder);
+        pruned = Date.now();
+      }
       const { warning } = await storage(
         folder,
         senderDisk.quota,
         senderDisk.reserve,
       );
       if (warning) console.warn("edge_capacity_warning");
-      last = await runNextTick(plan, last, feed, scope, cfg, owner, check);
+      const generation = auth.interruptions();
+      await task.begin(plan);
+      try {
+        last = await runNextTick(plan, last, feed, scope, cfg, owner, check);
+        await task.finish();
+      } catch (e) {
+        signal.throwIfAborted();
+        // A confirmed lost lease invalidates the child. Never retry identity,
+        // authorization, scope or integrity failures as connectivity problems.
+        if (
+          !(e instanceof ExpiredDirectory) &&
+          !(
+            generation !== auth.interruptions() &&
+            [
+              "capture_session_stopped",
+              "capture_session_closed",
+              "capture_session_unavailable",
+              "source_timeout",
+            ].includes(code(e))
+          )
+        )
+          throw e;
+        close();
+        await check();
+        const saved = await feed.loadSchedule();
+        ensure(saved);
+        Object.assign(plan, saved);
+        await task.resume(plan, feed.saveSchedule);
+        last = await feed.previous();
+        ensure(last);
+        console.warn(
+          JSON.stringify({
+            event: "edge_slot_recovered",
+            code: code(e),
+            at: Date.now(),
+          }),
+        );
+      }
       await trim();
       continue;
     }
