@@ -33,7 +33,7 @@ test(
   { skip: missing },
   async (t) => {
     const { socket, port, owner, advance } = await isolatedTools(t);
-    function task(actor, revision, path, data) {
+    function task(actor, revision, path, data, writes = false) {
       const body = data ? Buffer.from(JSON.stringify(data)) : undefined;
       return new Promise((resolve, reject) => {
         const q = request(
@@ -44,6 +44,7 @@ test(
             headers: {
               "X-Tool-Actor": actor,
               "X-Tool-Revision": revision,
+              ...(writes ? { "X-Tool-Writes": "1" } : {}),
               ...(body
                 ? { "Content-Length": body.length, "Content-Type": "application/json" }
                 : {}),
@@ -102,6 +103,13 @@ test(
     assert.notEqual((await task(b, rb, "batches/" + created.id))[0], 200);
     assert.equal((await task(a, ra, "batches/" + created.id + "/submit", {}))[0], 403);
     assert.equal((await task(a, ra, "review/draft", {}))[0], 403);
+    // The account service remains authoritative if the site was enabled first.
+    assert.equal((await task(a, ra, "review/draft", {}, true))[0], 403);
+    assert.equal((await task(a, ra, "batches/" + created.id + "/submit", {}, true))[0], 403);
+    assert.equal(
+      (await task(a, ra, "batches", { ...batch, mode: "auto", exclusive: true }, true))[0],
+      403,
+    );
     assert.equal((await task(a, ra, "account", {}))[0], 403);
     const paused = await port(a, { action: "pause", revision: ra });
     assert.equal(paused.state, "paused");

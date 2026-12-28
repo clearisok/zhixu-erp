@@ -49,7 +49,16 @@ class IsolatedDesk(personal_tools.PersonalDesk):
         review_remote.collect_review = collect
 
 
+class WritableDesk(personal_tools.PersonalDesk):
+    def prepare(self):
+        from toolbox_offline_erp import OfflineERP
+        upstream = OfflineERP()
+        super().prepare(exchange=upstream.exchange)
+        upstream.start()
+
+
 if __name__ == "__main__":
-    assert os.environ["TOOL_READ_ONLY"] == "1"
-    personal_tools.PersonalDesk = IsolatedDesk
+    personal_tools.PersonalDesk = (
+        WritableDesk if os.environ["TOOL_READ_ONLY"] == "0" else IsolatedDesk
+    )
     personal_tools.main(personal_tools.PersonalSessions(transport=TestTransport))
