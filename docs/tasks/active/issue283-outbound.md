@@ -61,3 +61,22 @@ node --import tsx --test --test-concurrency=1 server/integration/{edge-policy.te
 ```
 
 第一次在绑定两条同步凭据前启动的测试读取了中间清单，决策日志存在两个末端版本，导致发布基线用例失败。保留双方原记录并绑定同步提交后，重新运行 `npm test` 全部 1146 项、`npm run test:release-baseline` 全部 192 项通过，均无跳过。未修改测试断言或门禁。对 main 执行 `npm run check:release-baseline -- --base-sha a2f720e6f11da8bb74132895834deb0e66b1317f` 通过，核对 13 页、68 项能力、9 个 UI 路径。
+
+## 2026-12-28 · #287 合入后的第二次同步
+
+[本次授权](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8155238956)限于同步主线、处理冲突、复验、更新 [PR #285](https://github.com/clearisok/zhixu-erp/pull/285) 并跟进三项 CI。[同步提交 `8af55c62`](https://github.com/clearisok/zhixu-erp/commit/8af55c62941bc1f9bd7e40ecc11973f58341b857) 的两个父提交分别为原评审分支 `33295a58efa5718fa6936f54e89bb210ba51b239` 和包含 [#287](https://github.com/clearisok/zhixu-erp/pull/287) 的 main `199b7a2333965ce19cd95be8d1e367ffd08efb2e`。旧状态与接力见[主线](../completed/2026-12-28-283-sync-287/main-CURRENT_STATE.md)及[原评审分支](../completed/2026-12-28-283-sync-287/review-CURRENT_STATE.md)。
+
+共解决 10 处文件冲突，涉及 6 份文档和清单、Next 初始化清单、3 份迁移测试与夹具。另核对自动合并的列级授权，保留两表各自的受限读写。两侧的原始迁移和业务代码均未改写。两份发布清单中的 818 条历史记录原样保留，新增 2 条绑定双亲提交的文档证据。D283 与 D286 均保留，业务规则文本不变。
+
+[隔离升级测试](../../../server/integration/migration-activation.integration.test.ts)覆盖已执行 0078 后仅补 0080、已执行 0080 后仅补 0078。按文件集合核对待执行项和原账本整行，并比较升级前后的旧数据。两种顺序的原处理记录或开票规则保持不变，再次运行均无新增迁移。原校验和、缺文件拒绝、到厂和归并记录断言保留。
+
+| 本地复验 | 结果 |
+| --- | --- |
+| 类型、静态检查、服务端编译、常规构建和干净工作树 Next 构建 | 全部通过 |
+| `npm test`、`npm run test:release-baseline` | 分别通过 1146、192 项，均无跳过 |
+| `npm run check:release-baseline -- --base-sha 199b7a2333965ce19cd95be8d1e367ffd08efb2e` | 通过，13 页、68 项能力、9 个 UI 路径 |
+| 隔离数据库迁移、存储、空库启动与开票规则权限 | 18 项通过 |
+| 出运签收、跟进台账、原入口兼容、内网边界 | 分组通过 42、72、12、22 项。套件有交集，不相加 |
+| 开票与工具箱页面、分摊边界 | 3 项隔离接口与浏览器测试、5 项 Python 测试通过 |
+
+出运截图取自 `8af55c62` 的本机构建，使用合成单据，1440 和 390 像素宽共 17 张。正式库未执行迁移，未变更运行环境或真实业务数据。上线前须另核 0078、0080 的执行情况、两组列权限、版本和配对备份适用范围。PR 合并、部署和业务验收仍须另行决定。

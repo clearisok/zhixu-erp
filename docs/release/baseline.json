@@ -7484,6 +7484,27 @@
         "next-283-outbound-decisions-20261228"
       ],
       "changeReason": "Retain D284 and D279-V3 from main together with the D283 warehouse release and receipt rules at the two-parent integration."
+    },
+    {
+      "id": "next-283-287-integration-rules-20261228",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "8af55c62941bc1f9bd7e40ecc11973f58341b857",
+      "sha256": "94bf8ae332095ddb696f1c42f9ede78d8b245df9c66ff4d0ef972ed8b07d5e9c",
+      "supersedes": "next-283-sync-rules-20261228",
+      "changeReason": "Preserve the D283 shipment rules unchanged at the integration with the invoice plan mainline."
+    },
+    {
+      "id": "next-283-287-integration-decisions-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8af55c62941bc1f9bd7e40ecc11973f58341b857",
+      "sha256": "a9bb769dfcf94b6281cb82686fff3ee463d0bd315d240f2a3e520cc700cbe51f",
+      "mergeOf": [
+        "next-edge-and-invoice-plan-287-20261228",
+        "next-283-sync-decisions-20261228"
+      ],
+      "changeReason": "Retain D283 warehouse verification together with D286 invoice planning and the shared D284 source boundaries from both parents."
     }
   ],
   "pages": [
