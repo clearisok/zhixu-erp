@@ -66,7 +66,7 @@ export function complete(s: GpsSnapshot, key: string, lines: Line[]) {
 }
 
 // Merge replay keeps its own historical evidence and does not grant a receipt.
-export function mergeHash(lines: Line[], source = false) {
+export function mergeHash(lines: Line[], source = false, legacy = false) {
   return digest(
     lines
       .map(({ owner, track, item, batch: b }) => [
@@ -87,6 +87,7 @@ export function mergeHash(lines: Line[], source = false) {
         b.qty,
         source ? null : b.invoice,
         source || b.mergedFrom ? [] : b.originals,
+        ...(legacy ? [] : [item.spec, b.issueProof, b.shipmentUnit]),
       ])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
   );
@@ -147,7 +148,7 @@ function copyTrack(track: GpsTrack, changes: Map<string, GpsBatch>) {
                 ...b,
                 group: p.group,
                 inv: p.invoice,
-                day: p.day || "",
+                day: (p.outbound ? p.issueDay : p.day) || "",
                 eta: p.eta || "",
                 arr: p.arrived || "",
                 src: p.arrivalSource || "",
@@ -237,9 +238,15 @@ export function projectMerges(
         : base;
     const first = target[0]?.batch;
     const receipt = saved.get(m.target_key);
-    const before = evidence(target).fingerprint;
-    const approvedReceipt = receipt && receipt.fingerprint === before;
+    const before = evidence(target);
+    const approvedReceipt = receipt && (receipt.fingerprint === before.fingerprint ||
+      receipt.fingerprint === before.previous());
+    // All three hashes belong to one immutable record. Older entries had
+    // no warehouse IDs and could only be created under strict unit equality.
+    const legacy = mergeHash(source, true) !== m.source_hash;
     const matches =
+      (!legacy || (source.every(l => l.compatibleUnit) && target.every(l => l.compatibleUnit) &&
+        mergeHash(source, true, true) === m.source_hash)) &&
       !failed.has(m.target_key) &&
       complete(snapshot, m.source_key, source) &&
       complete(snapshot, m.target_key, target) &&
@@ -255,8 +262,7 @@ export function projectMerges(
             b.invoice === m.invoice &&
             !b.expressByDay),
       ) &&
-      mergeHash(source, true) === m.source_hash &&
-      mergeHash(target) === m.before_hash &&
+      mergeHash(target, false, legacy) === m.before_hash &&
       (m.basis === "manual"
         ? approvedReceipt && receipt.arrived === m.arrived && !first.arrived
         : !m.basis ||
@@ -266,7 +272,7 @@ export function projectMerges(
       : [];
     if (
       !matches ||
-      mergeHash(joined) !== m.after_hash ||
+      mergeHash(joined, false, legacy) !== m.after_hash ||
       (first.arrived && first.arrived < joined[0].batch.day!)
     ) {
       failed.add(m.target_key);

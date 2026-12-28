@@ -15,6 +15,9 @@ GRANT SELECT (source_ids, source_key, target_key, invoice, source_hash, before_h
 GRANT SELECT (group_key, fingerprint, arrived),
   INSERT (group_key, fingerprint, members, captured_at, departed, arrived, actor_id)
   ON cargo_batch_arrivals TO quote_trial;
+GRANT SELECT (id, group_key, line_id, basis, action, created_at),
+  INSERT (group_key, line_id, basis, action, signature, member, captured_at, actor_id)
+  ON cargo_shipment_actions TO quote_trial;
 GRANT SELECT, INSERT ON material_demand_decisions, material_demand_unit_rules TO quote_trial;
 GRANT SELECT, INSERT, UPDATE (name, ordinal), DELETE ON personal_order_groups TO quote_trial;
 GRANT SELECT, INSERT, DELETE ON personal_order_group_members TO quote_trial;

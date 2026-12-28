@@ -19,6 +19,8 @@ import {
   receipt,
 } from "../../features/next-desk/gps-model.ts";
 import { batches, evidence } from "../cargo/shipment-scope.ts";
+import { digest } from "../cargo/demand-exceptions.ts";
+import { materialsByTrack } from "../cargo/tracking-index.ts";
 import { gpsSample, withShipmentLedger } from "./gps-fixture.mjs";
 
 const data = (report, rows) => ({
@@ -109,7 +111,7 @@ test("Transit calendar counts the latest date once and admits only isolated miss
   function calendar({s,linked}=data.project(undefined, true)) {
     return transitScope(s,linked,"viewer",true,new Set(),Date.parse(s.capturedAt),true);
   }
-  assert.deepEqual(calendar(data.project()).calendar.dates, {}); // no effective shipment ledger
+  assert.deepEqual(calendar(data.project()).calendar.dates, {}); // no shipment ledger
   const {s,linked,groups:[g]} = data.project(undefined, true);
   assert.deepEqual(calendar().calendar.dates, {[g.id]:"2026-12-18"});
   assert.deepEqual(calendar({s,linked:linked.slice(0,1)}).calendar.dates,{});
@@ -452,6 +454,41 @@ test("direct list and export prioritize follow-up across pages, with stable nume
   assert.equal(exported.at(-1)[0], "old");
 });
 
+test("a v2 receipt still matches its original identity, v3 also binds the warehouse detail IDs", () => {
+  const { project, materials, archive } = sample(["10", "10"], ["TEST-CX-A", "OTHER"]);
+  archive.orders[0].items[0].batches[0].arrived = null;
+  materials.pop();
+  const fresh = () => project(["DEMO-222"], true);
+  const { s, linked, groups: [group] } = fresh();
+  const lines = batches(s, linked, k => k === group.id).get(group.id);
+  const [{ track, item, batch: b }] = lines;
+  // Preserve the exact pre-upgrade JSON key order independently of the new serializer.
+  const old = digest([{
+    owner: "670", contract: "DEMO-670", sourceId: "670", item: item.id,
+    line: b.id, issue: "OUT0", dispatch: "SHIP0", day: "2026-12-10",
+    mode: b.issueMode, invoice: b.invoice, originals: b.originals, quantity: 12,
+    identity: {
+      version: 2, name: "A", kind: "面料", color: "", spec: "", unit: "千克",
+      status: "生效", shipped: "2026-12-08",
+    },
+  }]);
+  const current = evidence(lines);
+  assert.equal(current.previous(), old);
+  assert.equal(current.members[0].identity.version, 3);
+  assert.equal(Object.hasOwn(current.members[0].identity, "status"), false);
+  const signed = { group_key: group.id, fingerprint: old, arrived: "2026-12-21" };
+  applyArrivals(s, linked, [signed]);
+  assert.equal(linked[0].tracks[0].items[0].batches[0].arrived, signed.arrived);
+  assert.equal(track.items[0].batches[0].arrived, null);
+  const changed = fresh();
+  changed.s.orders[0].items[0].color = "变更";
+  assert.match(applyArrivals(changed.s, changed.linked, [signed], "buyer")[group.id].reason, /有变/);
+  materials[0].ckmxid = 999;
+  const reissued = fresh();
+  const v3 = { ...signed, fingerprint: current.fingerprint };
+  assert.match(applyArrivals(reissued.s, reissued.linked, [v3], "buyer")[group.id].reason, /有变/);
+});
+
 test("only an exact archived issuance can establish the missing v1 identity", async () => {
   const { validateArchivedReceipts } = await import("../local-edition/historical-arrivals.ts");
   const { projectMerges } = await import("../cargo/shipment-merges.ts");
@@ -464,6 +501,13 @@ test("only an exact archived issuance can establish the missing v1 identity", as
   const saved = {group_key:group.id, fingerprint:proof.legacy(), capture:new Date(s.capturedAt),arrived:"2026-12-21"};
   assert.equal(validateArchivedReceipts(s,owners,[{...saved,capture:new Date(0)}]).size,0);
   assert.equal(validateArchivedReceipts(s,[],[saved]).size,0);
+  // Applying a live rule to archived evidence would invent validation that
+  // was not available to a v1 operator at the original signing time.
+  for (const change of [{ status: "草拟" }, { unit: "米" }]) {
+    const archive = project(["DEMO-222"], true).s;
+    Object.assign(materialsByTrack.get(archive.orders[0])[0].b[0], change);
+    assert.equal(validateArchivedReceipts(archive, owners, [saved]).size, 0);
+  }
   s.arrivalProofs=validateArchivedReceipts(s,owners,[saved]);
   const {receipts} = projectMerges(s,owners,[{...saved,capture:undefined}],[]);
   assert.equal(projectMerges(s,owners,[{...saved,arrived:"2026-12-22"}],[]).receipts[0].fingerprint,proof.legacy());

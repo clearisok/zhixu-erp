@@ -437,9 +437,26 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
         evidence.lx === m.kind &&
         evidence.BillNo === b.dispatch &&
         evidence.Num === b.qty;
+      if (!verified) {
+        b.ledgerIssue = !evidence ? "缺少唯一出运依据" :
+          evidence.lx !== m.kind || evidence.BillNo !== b.dispatch ?
+          "出运依据与分配关联不一致" : "出运单数量与分配不一致";
+      }
       const shipmentUnit = verified ? str(evidence.qtyunit) : "";
       const status = verified ? str(evidence.status) : "";
+      b.shipmentUnit = shipmentUnit;
+      if (shipmentUnit && r.unit && m.unit &&
+          (shipmentUnit !== r.unit || m.unit !== r.unit || r.unitStatus === "conflict")) {
+        const labels = [
+          requestUnit && "申购 " + requestUnit,
+          "采购 " + m.unit,
+          r.d[0].receiptUnit && "入库 " + r.d[0].receiptUnit,
+          "出运 " + shipmentUnit,
+        ];
+        b.unitWarning = labels.filter(Boolean).join(" · ");
+      }
       if (
+        b.outbound !== "waiting" &&
         !matched &&
         out.length &&
         shipmentUnit &&
@@ -449,21 +466,21 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
         r.unitStatus ??= "shipment";
         r.unverified = true;
         r.review.push("出库与出运单位不统一");
-      } else if (!matched || !b.day) {
+      } else if (b.outbound !== 'waiting' && (!matched || !b.day)) {
         r.review.push("出运数量或日期待核");
         r.incomplete = true;
       } else if (shipmentUnit && r.unit && shipmentUnit !== r.unit) {
         r.review.push("出运单位待核");
       }
-      if (status && status !== "生效") r.review.push("出运单状态为" + status);
-      if (!status) r.review.push("出运单状态待核");
+      if (!verified) r.review.push("出运依据待核");
       r.b.push({
         [allocationId]: b.id,
+        outbound: verified && !b.ledgerIssue ? b.outbound : "conflict",
         id,
         no: b.dispatch,
         out: b.issue,
         date: b.shipDay || "",
-        day: b.day || "",
+        day: (b.outbound ? b.issueDay : b.day) || "",
         mode: modes[b.issueMode || b.mode] ?? b.mode,
         n: b.qty,
         unit: shipmentUnit,

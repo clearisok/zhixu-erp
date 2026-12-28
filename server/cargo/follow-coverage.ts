@@ -1,7 +1,7 @@
 import { validDateOnly } from "../ainuoke-source/sync-schedule.ts";
 import type { FollowFacts } from "./follow-contract.js";
 import type { StartLot } from "./start-contract.js";
-import { lead, offset, round, type Material, type Shipment } from "./tracking-values.ts";
+import { lead, offset, shipped, round, type Material, type Shipment } from "./tracking-values.ts";
 
 type Coverage = Pick<
   FollowFacts,
@@ -49,9 +49,10 @@ export function coverage(
   let transit = false;
   // Both the read model and its optional evidence use exactly the same gate.
   function exclude(b: Shipment) {
+    if (b.outbound === "waiting") return "待出库";
     if (!validDateOnly(b.day)) return "出库日待核";
     if (b.day > day) return "预约出运";
-    if (b.status !== "生效") return b.status || "单据状态待核";
+    if (!shipped(b)) return b.outbound ? "出库待核" : b.status || "单据状态待核";
     if (b.n <= 0) return "数量待核";
     if (!b.arr) transit = true;
     if (b.review) return "批次待复核";

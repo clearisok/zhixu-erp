@@ -120,6 +120,8 @@ function item(
   invoices: Map<string, Set<string>>,
   groups: Map<string, GpsBatch[]>,
   owners: Map<string, string>,
+  snapshotDay: string,
+  issueOwners: Map<string, GpsBatch>,
 ) {
   const r = entries[0],
     key = id("demand", track.sourceId, r.lx, r.id);
@@ -157,8 +159,19 @@ function item(
       throw Error("direct_shipment_identity");
     owners.set(lineId, key);
     const allocated = sum(parts, "ckmxid", "OutStoreNum");
-    if (allocated === null || Math.abs(allocated - qty) > 0.000001)
-      review = true;
+    const issues = [...byId(parts, "ckmxid")].map(([key, rows]) =>
+      [key, rows[0].OutStoreNum] as const).sort(([a], [b]) => a.localeCompare(b));
+    const clean = parts.every(p => p.ckmxid == null
+      ? p.OutStoreNum == null || p.OutStoreNum === 0
+      : (quantity(p.OutStoreNum) ?? -1) >= 0);
+    const exact = allocated !== null && qty > 0 && allocated === qty;
+    const issued = date(first.ckrq);
+    const waiting = clean && qty > 0 && (
+      (allocated === 0 && !issued && parts.every(p => !str(p.ckrq))) ||
+      (exact && issued && issued > snapshotDay)
+    );
+    const shipped = clean && exact && issued && issued <= snapshotDay && str(first.ckdh);
+    if (!waiting && !shipped) review = true;
     const originals = distinct([...(invoices.get(match(first)) ?? [])]);
     const bases = distinct(originals.map(invoiceNumber));
     const issue = str(first.ckdh),
@@ -170,6 +183,9 @@ function item(
       id("unresolved", issue, dispatch, r.lx, bases, mode, !issue || !dispatch ? lineId : null);
     const b: GpsBatch = {
       id: lineId,
+      outbound: waiting ? "waiting" : shipped ? "shipped" : "conflict",
+      outQuantity: waiting ? 0 : clean ? allocated : null,
+      issueProof: id("issues", issues),
       group,
       day,
       mode,
@@ -187,6 +203,14 @@ function item(
       undated: false,
       review: !allocation.invoice,
     };
+    for (const [detail] of issues) {
+      const ref = id("warehouse", r.lx, detail);
+      const original = issueOwners.get(ref);
+      if (original && original.id !== b.id) {
+        original.outbound = b.outbound = "conflict";
+        original.ledgerIssue = b.ledgerIssue = "出库明细重复关联多个出运分配";
+      } else issueOwners.set(ref, b);
+    }
     const all = groups.get(group) ?? [];
     all.push(b);
     groups.set(group, all);
@@ -342,12 +366,13 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
     }
   const groups = new Map<string, GpsBatch[]>(),
     owners = new Map<string, string>(),
+    issueOwners = new Map<string, GpsBatch>(),
     prior = previousRecords(archive),
     recorded = new Map<string, string[]>();
   const origins:Parameters<typeof bindTracking>[1]=[];
   for (const entries of demands.values()) {
     const track = tracks.get(str(entries[0].ExpContractNo))!;
-    const d = item(entries, track, invoices, groups, owners);
+    const d = item(entries, track, invoices, groups, owners, day, issueOwners);
     track.items.push(d);
     origins.push({track,item:d,entries});
     for (const b of d.batches) {
@@ -366,10 +391,11 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
     const eta = lines.every((b) => b.eta)
       ? last(lines.map((b) => b.eta!))
       : null;
-    const auto = !!eta && eta < cutoff && eta <= day;
+    const departed = lines.every(b => b.outbound === "shipped");
+    const auto = departed && !!eta && eta < cutoff && eta <= day;
     const manual = distinct(recorded.get(group) ?? []);
     const actual =
-      manual.length === 1 && manual[0] <= day && (!issue || manual[0] >= issue)
+      departed && manual.length === 1 && manual[0] <= day && (!issue || manual[0] >= issue)
         ? manual[0]
         : null;
     for (const b of lines) {
