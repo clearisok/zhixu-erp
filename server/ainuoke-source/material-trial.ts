@@ -224,7 +224,7 @@ export function trialUpdate(
   return { attemptedAt, lastGood: { view, at } };
 }
 
-function verifyOwnership(results: Map<string, TrialResult>) {
+export function verifyOwnership(results: Map<string, TrialResult>) {
   const owners = new Map<string, string>();
   for (const [id, r] of results) {
     for (const row of r.lastGood?.view.rows ?? []) {

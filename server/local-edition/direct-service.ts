@@ -1,3 +1,4 @@
+import { acknowledgement } from "../edge/consumption.js";
 import { historicalArrivals } from "./historical-arrivals.js";
 import { verifyFreightDirectory } from "./freight-isolation.js";
 import { replayChanges } from "./change-replay.js";
@@ -17,6 +18,8 @@ export async function directService(
   fingerprint: string,
   archive: GpsSnapshot,
 ) {
+  const acknowledge = process.env.WEAVEOPS_EDGE_OBSERVE === "1"
+    ? acknowledgement("/edge-observed",feed.binding) : undefined;
   const arrivalProofs = await historicalArrivals(pool, feed, archive);
   let directory: string | undefined,
     freight: string | undefined,
@@ -24,7 +27,10 @@ export async function directService(
   async function refresh() {
     directory = await consumeDirectory(pool, feed, key, fingerprint, directory);
     const next = await feed.freight.load(freight);
-    if (!next) return;
+    if (!next) {
+      if (acknowledge) await acknowledge(directory,freight,await feed.observedMaterial());
+      return;
+    }
     const f = next.value;
     const { rows } = await pool.query(
       `SELECT r.captured_at,e.source_id,e.sales_contract_no FROM ainuoke_catalog_runs r
@@ -63,6 +69,7 @@ export async function directService(
     snapshot.arrivalProofs = arrivalProofs;
     current = snapshot;
     freight = next.key;
+    if (acknowledge) await acknowledge(directory,freight,await feed.observedMaterial());
     console.log(
       JSON.stringify({
         freight: snapshot.capturedAt,
