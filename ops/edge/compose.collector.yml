@@ -71,9 +71,15 @@ services:
 networks:
   collector:
     driver: bridge
+    ipam:
+      config:
+        - subnet: ${EDGE_PUBLIC_SUBNET:?required}
     driver_opts:
       com.docker.network.bridge.enable_icc: "false"
   reader:
     driver: bridge
+    ipam:
+      config:
+        - subnet: ${EDGE_READER_SUBNET:?required}
     driver_opts:
       com.docker.network.bridge.enable_icc: "false"

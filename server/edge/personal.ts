@@ -4,7 +4,7 @@ import { hash } from "../ainuoke-source/contract.js";
 import { authority } from "./authority.js";
 import { ensure, directory, MiB } from "./files.js";
 import { scratch, state } from "./installation.js";
-import { code, pulse, register } from "./status.js";
+import { audit, code, pulse, register } from "./status.js";
 import { receive, type Job } from "./relay.js";
 import { retry } from "./network.js";
 
@@ -93,6 +93,7 @@ async function main() {
     await retry(
       async () => {
         await site.check();
+        await audit(state);
         await pulse(scratch, site.revision, "ok");
         await receive(
           site.post,

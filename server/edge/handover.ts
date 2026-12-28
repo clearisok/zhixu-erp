@@ -176,6 +176,7 @@ export async function probe(
     previous = await feed.previous();
   ensure(prior && previous);
   const example = sample(previous);
+  ensure(example, "edge_sample_required");
   const window: NextWindow = { key: randomUUID() };
   const request = { mode: "catalog-discovery" as const, contracts: [] as [] };
   const options = {

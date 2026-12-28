@@ -8,6 +8,7 @@ import { edgeConfig } from "../ainuoke-source/edge-policy.js";
 import { createSessionCollector } from "../ainuoke-source/session-collector.js";
 import { materialFeed } from "../local-edition/material-feed.js";
 import { runNextTick, wakeAt } from "../local-edition/next-schedule.js";
+import { attest } from "./attestation.js";
 import { authority } from "./authority.js";
 import { pointers } from "./batch.js";
 import {
@@ -43,7 +44,7 @@ import {
 } from "./journal.js";
 import { retry, Temporary, transfer } from "./network.js";
 import { receive } from "./relay.js";
-import { code, freshness, pulse, register } from "./status.js";
+import { audit, code, freshness, pulse, register } from "./status.js";
 
 const abort = new AbortController();
 const { signal } = abort;
@@ -97,6 +98,7 @@ async function main() {
   const { grant, revision, post } = auth;
   ensure(process.argv[2] === (grant.phase === "live" ? "--run" : "--verify"));
   await register(state, grant, auth.cfg);
+  await audit(state);
   const { install, scope, feed: base } = await siteFeed(grant);
   const cfg = edgeConfig(
     grant,
@@ -138,6 +140,17 @@ async function main() {
     await atomic(
       proofPath,
       seal(secretKey, grant.binding, Buffer.from(JSON.stringify(proof))),
+      0o600,
+      true,
+    );
+    const receipt = attest(
+      grant,
+      proof,
+      createPrivateKey(await secret("sender.key")),
+    );
+    await atomic(
+      join(state, "comparison.json"),
+      Buffer.from(JSON.stringify(receipt)),
       0o600,
       true,
     );
@@ -247,6 +260,7 @@ async function main() {
     if (!owner.available()) owner = createSessionCollector();
     if (delay <= 0) {
       if (Date.now() - pruned >= 3600000) {
+        await audit(state);
         await pruneConfirmed(folder);
         pruned = Date.now();
       }

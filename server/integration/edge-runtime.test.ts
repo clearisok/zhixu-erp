@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import {
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+  sign,
+} from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -14,6 +19,10 @@ import {
 import { relay, validate, receive } from "../edge/relay.js";
 import { freshness, pulse, healthy } from "../edge/status.js";
 import { materialFeed } from "../local-edition/material-feed.js";
+import { attest, confirmed } from "../edge/attestation.js";
+import { verifyGrant } from "../ainuoke-source/edge-policy.js";
+import { canonical, hash } from "../ainuoke-source/contract.js";
+import type { Evidence } from "../edge/handover.js";
 import { initialSchedule } from "../local-edition/next-schedule.js";
 
 test("sealed, bound, expiring handover contains only the current validated snapshots", async (t) => {
@@ -206,4 +215,67 @@ test("web freshness is independently recomputed, with stale service heartbeat an
     null,
   );
   assert.throws(() => readStatus(x, "two", now));
+});
+
+test("live enrollment needs the bound, timely, signed verification result and a real detail match", async (t) => {
+  const f = await edgeFixture(t);
+  const keys = generateKeyPairSync("ed25519");
+  const draft = {
+    ...f.grant,
+    phase: "verify" as const,
+    comparisonEvidence: null,
+  };
+  const g = verifyGrant(
+    {
+      grant: draft,
+      signature: sign(
+        null,
+        Buffer.from(canonical(draft)),
+        keys.privateKey,
+      ).toString("base64"),
+    },
+    keys.publicKey,
+    { ...draft, pin: hash(draft) },
+  );
+  const now = Date.now();
+  const next = await discovery();
+  const result: Evidence = {
+    physical: g.physical,
+    logical: g.logical,
+    authority: g.authorityEvidence,
+    source: g.sourceKey,
+    epoch: g.epoch,
+    binding: g.binding,
+    prior: hash("anchor"),
+    next,
+    detail: hash("detail"),
+    match: {
+      at: new Date(now).toISOString(),
+      count: 14,
+      content: hash("catalog"),
+    },
+  };
+  const receipt = attest(g, result, f.privateKey);
+  assert.equal(confirmed(g, receipt, f.publicKey), hash(result));
+  assert.throws(
+    () => attest(g, { ...result, detail: null }, f.privateKey),
+    /edge_sample_required/,
+  );
+  assert.throws(
+    () => confirmed(g, receipt, f.publicKey, now + 540000),
+    /edge_unconfirmed_origin/,
+  );
+  assert.throws(
+    () => confirmed(g, receipt, keys.publicKey),
+    /edge_unconfirmed_origin/,
+  );
+  assert.throws(
+    () =>
+      confirmed(
+        g,
+        { ...receipt, match: { ...receipt.match, proof: hash("other") } },
+        f.publicKey,
+      ),
+    /edge_unconfirmed_origin/,
+  );
 });

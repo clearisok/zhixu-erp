@@ -41,7 +41,7 @@ export function accountServer(run: PersonalPort, tools?: PersonalTools) {
         console.info(
           JSON.stringify({
             event: "personal_account",
-            actor,
+            ...(process.env.WEAVEOPS_EDGE_ONLY === "1" ? {} : {actor}),
             action: cmd.action,
             state: result.state,
             problem: result.problem,

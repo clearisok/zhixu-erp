@@ -18,6 +18,7 @@ class EdgeGuardTests(TestCase):
         self.base = "http://example.invalid"
         self.lease = self.folder / "lease"
         for context in [mock.patch.dict(os.environ, {guard.ROLE: "public", "WEAVEOPS_EDGE_GRANT": "e"*64}),
+                        mock.patch.object(guard, "AUDIT", self.folder),
                         mock.patch.object(guard, "LEASE", self.lease), mock.patch.object(guard, "BUDGET", self.folder),
                         mock.patch.object(guard, "PIN", hashlib.sha256(self.base.encode()).hexdigest()),
                         mock.patch.object(guard, "origin", return_value=self.base),
@@ -58,6 +59,8 @@ class EdgeGuardTests(TestCase):
         with self.assertRaises(ValueError):
             guard.check(login,"GET",args,12)
         self.assertEqual(guard.check(login,"GET",{**args,"userName":"other"},12),12)
+        self.assertEqual((self.folder / "0.attempts").read_text().splitlines(), [
+            "100000 public login", "100000 public directory", "100000 personal login"])
         for params in [dict(until=99000),dict(issued=69999),dict(until=200000)]:
             self.issue(**params)
             with self.assertRaises(ValueError):

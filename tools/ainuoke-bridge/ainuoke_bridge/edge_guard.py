@@ -14,6 +14,7 @@ PIN = "691d89ae50b811e85ea315abfae0f4e4b8c5b3cecfaaced7296fd4391adfa92d"
 ROLE = "WEAVEOPS_EDGE_ROLE"
 LEASE = Path("/run/edge/lease.json")
 BUDGET = Path("/edge-state/probe")
+AUDIT = BUDGET.parent / "audit"
 DIRECTORY = "6086103"
 MATERIAL = frozenset("6086103 6087105 6087051 6086405 6086408 6086875 6086354 6086257 6086259".split())
 PUBLIC = MATERIAL | frozenset("6087047 6086930 6087119 6086020".split())
@@ -107,4 +108,16 @@ def check(url, method, body, timeout):
         raise ValueError("edge_operation")
     if role.startswith("verify"):
         remaining = min(remaining, charge(BUDGET, kind, now))
+    # Attempts only. Never persist URL, arguments, identifiers, or a session.
+    # One read owner per service. Fail closed if the audit cannot be appended.
+    path = AUDIT / (str(now // 86_400_000) + ".attempts")
+    record = f"{now} {role} {kind}\n".encode("ascii")
+    fd = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    try:
+        if os.fstat(fd).st_size >= 8 * 1024 * 1024 or os.write(fd, record) != len(record):
+            raise ValueError("edge_audit")
+        if kind == "login":
+            os.fsync(fd)
+    finally:
+        os.close(fd)
     return min(timeout, remaining)

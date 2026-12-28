@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { readdir, unlink, lstat } from "node:fs/promises";
 import { hash, SourceError } from "../ainuoke-source/contract.js";
 import { type Schedule } from "../local-edition/next-schedule.js";
 import { type OriginGrant } from "../ainuoke-source/edge-policy.js";
@@ -12,6 +13,24 @@ export const code = (e: unknown) =>
       ? e.message
       : "edge_stopped";
 
+let lastPrune = -1;
+export async function audit(path: string, now = Date.now()) {
+  const day = Math.floor(now / 86400000);
+  if (lastPrune === day) return;
+  const folder = join(path, "audit");
+  await directory(folder);
+  for (const file of await readdir(folder)) {
+    if (!/^\d{5,6}\.attempts$/.test(file) || parseInt(file, 10) >= day - 90)
+      continue;
+    const target = join(folder, file),
+      stat = await lstat(target);
+    ensure(
+      stat.isFile() && stat.uid === process.getuid?.() && !(stat.mode & 0o077),
+    );
+    await unlink(target);
+  }
+  lastPrune = day;
+}
 export async function register(path: string, g: OriginGrant, cfg: Settings) {
   await directory(path);
   const lock = join(path, "epoch.json");
