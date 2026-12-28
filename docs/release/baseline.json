@@ -7391,6 +7391,15 @@
       "sha256": "fcf965c9e2ec5084d773669837c4ab7abedc3b49ebb23cb00f646ffc57f7a142",
       "mergeOf": ["next-arrival-calendar-269-20261227", "next-planning-arrivals-pr271"],
       "changeReason": "Preserve D269 alongside D270 and D266. Apply the same whole-shipment evidence checks to the arrival calendar and transit history."
+    },
+    {
+      "id": "next-toolbox-279-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "02edfec9e862922cf1db5a2a82603060dd3526df",
+      "sha256": "95dee0fb435e9b35c9be888d618f6ac08c0f35e209ca9cd3aeb5527604f3d905",
+      "supersedes": "next-arrival-calendar-pr272",
+      "changeReason": "Record the D279 boundaries for the opt-in Next toolbox. Keep assistant authorization separate and preserve existing acceptance and deployment evidence."
     }
   ],
   "pages": [
