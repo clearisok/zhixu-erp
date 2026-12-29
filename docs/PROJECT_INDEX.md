@@ -1,3 +1,5 @@
+2026-12-29 · main **ffc3399497d23825999254ba9b8921f5cc84a736** · [#275 同合同逐色匹配价格与整单跟进](tasks/active/issue275/color-plans.md)
+
 2026-12-29 · main **2ca43a5840f8636c68792fd8113002c811a6c4bc** · [#275 v3.4 选择跟进订单和成本布局](tasks/active/issue275/revision-orders.md)
 
 2026-12-29 · main **94ca53624d3292407037a9c67f379b9cc71d796a** · [#275 v3.3 报价三页常驻导航与统一操作](tasks/active/issue275/entry-header.md)
@@ -13,6 +15,10 @@
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 五字简称与调价原因 v2 · 已批准设计](tasks/active/issue275/README.md) · [交互稿](tasks/active/issue275/preview.html) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览与多版本调价对照 v1 · 历史设计](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/README.md) · [交互稿](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/preview.html) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2026-12-29 · main **2ca43a5840f8636c68792fd8113002c811a6c4bc** · [#283 历史签收](tasks/active/issue283-outbound.md) · [#289 开票记录](tasks/active/issue289-plan-records.md) · [联合发布授权](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8171857179)
+
+2026-12-29 · main **94ca53624d3292407037a9c67f379b9cc71d796a** · [#283 v3 历史签收](tasks/active/issue283-outbound.md) · [Next](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-29 · main **94ca53624d3292407037a9c67f379b9cc71d796a** · [#289 开票记录首页与内网 PP 草稿](tasks/active/issue289-plan-records.md) · [工具箱](features/NEXT_DESK.md) · [专用内网动作](features/NEXT_EDGE.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

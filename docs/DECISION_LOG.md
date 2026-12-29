@@ -34,6 +34,12 @@
 
 [修订和方案创建](../server/quotes/version-workflows.ts)与[调价发布](../server/quotes/fx-ledger/events.ts)各自记录 1–5 字业务简称或短原因。按实际发布批次取原因，历史无值不推断。保留原系统编号、对客名称和完整原因。既有权限约束继续生效，不改变客户文件、订单、财务及汇率定价规则。
 
+### D283-V3 · 按归档实际出库核验早期签收
+
+2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8170869596)。仅替代 D283、D-ARRIVAL-2 及 D270 旧签收核验中对审批生效与单位文字完全一致的要求，保留归档和当前整票双重核验、归并限制以及独立的数量规则。
+
+[读取原始归档](../server/local-edition/historical-arrivals.ts)先核安装绑定、发布指针、采集时间、签收范围与原指纹。按归档时的实际出库判断，原登记日期只用于对应的唯一批次。用[含物料身份、出库明细和原单位的完整指纹](../server/cargo/shipment-scope.ts)与当前全票核对。缺失、内在矛盾或变更时不得继承。跨单据单位文字不同仍保留提示，跟进按原规则核对数量，不以签收日期代替单位换算。[隔离回归](../server/integration/next-follow-up.integration.test.mjs)覆盖原始记录不变、日期恢复和换出库明细后重新待复核。
+
 ### D289 · 开票记录与专用内网付款申请
 
 2026-12-29 · Active · [批准的 v1 本机开发和隔离验收](tasks/active/issue289-plan-records.md)。扩展 D286 的站内核算，保留原表不落库和上限管理边界。[本人确认快照与办理事件](../database/migrations/0081_toolbox_plan_records.sql) 只追加。先留档，再依据本人连接和当前规则核对来源，防止并发重复占用。未发起可重新核实，结果不明只回查。
@@ -98,7 +104,7 @@ Partially Superseded（2026-12-28）。D283 替代下述审批状态与单位文
 
 ### D-ARRIVAL-2 · 整票签收依据
 
-Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛由 D283 替代，历史存档的原始校验条件保留。
+Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛由 D283 替代，历史存档的原始校验条件当时保留。2026-12-29 起签收归档的审批与单位文字条件由 D283-V3 局部替代。
 
 2026-12-27 · Active · 本地到厂专项。整票手工确认和归并承接签收都要求每行对应唯一生效的出运分配，出库出运数量、单位、来源一致。新登记关联当时物料身份与发运日期。后续依据不符或旧登记缺少身份依据时保留原登记，暂停计入到厂并复核，禁止用新快照猜填历史。来源明确的实际签收沿用原优先级。证据见 [批次范围](../server/cargo/shipment-scope.ts)、[签收](../server/cargo/batch-arrivals.ts)、[归并](../server/cargo/shipment-merges.ts) 和 [隔离测试](../server/integration/next-follow-up.integration.test.mjs)。
 
