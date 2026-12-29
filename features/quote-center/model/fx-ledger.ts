@@ -319,8 +319,10 @@ export type FxIntentState = {
   followUp?: { originalLabel: string; revisionId: string; revisionLabel: string };
 };
 export type FxRange = {
+  contractNo: string | null;
   quantity: string | null;
   date: FxDate;
+  inherited?: { version: number; revisionId: string; assignments: FxIntent["assignments"] };
   options: (FxSource & { price: PriceChoice | null; all: CalendarRow[]; reason: string | null })[];
   canDate: boolean;
   directoryAdoption: boolean;
@@ -367,9 +369,16 @@ export type RevisionOrderOptions = {
   orders: {
     id: string;
     number: string;
+    contractNo: string | null;
     kind: "adoption" | "intent";
-    plans: string[];
     quantity: string | null;
+    lines: {
+      colorId: string | null;
+      colorName: string | null;
+      quantity: string | null;
+      priceVersionId: string;
+      planName: string;
+    }[];
   }[];
 };
 export type RevisionOrderSelection = { token: string; ids: string[] };

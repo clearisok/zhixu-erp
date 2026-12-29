@@ -310,8 +310,12 @@ function SaleOrderPricingDialog({open,onClose,quoteId,historyOnly=false,laborAva
                         <td data-label="当前成交价">
                           {row.pricing.length
                             ? row.pricing.map((line, index) => (
-                                <div className="qo-color" key={index}>
-                                  <span>{line.colorName ?? "全单"}</span> <b>{priceText(line.sale)}</b>
+                                <div className="qo-color" key={line.colorId ?? index}>
+                                  <span>
+                                    {line.colorName ?? "全单"}
+                                    {desk && <small>{line.priceVersionName}{line.quantity != null && " · " + Number(line.quantity).toLocaleString("zh-CN") + " 件"}</small>}
+                                  </span>
+                                  <b>{priceText(line.sale)}</b>
                                 </div>
                               ))
                             : (row.sale ?? "无权查看")}

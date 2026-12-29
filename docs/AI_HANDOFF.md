@@ -1,5 +1,7 @@
 # 织序 Next · 报价中心 v3.4
 
+2026-12-29 · [#275 同合同逐色匹配](tasks/active/issue275/color-plans.md)。从 order-business-source-button、revision-orders 与 quote-orders 恢复。验证两个颜色采用不同方案、暂存、取消整单跟进和保留原成交。演示通过独立测试样例添加，通用种子和库结构不变。
+
 2026-12-29 · main **2ca43a5840f8636c68792fd8113002c811a6c4bc** · [#275 选择跟进订单与成本构成](tasks/active/issue275/revision-orders.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 启用台账的经销报价按[基础资料、成本和报价](tasks/active/issue275/entry-header.md)录入。成本页合并含加成估算和加成前构成。更新报价版本时默认勾选所有符合条件的关联订单，未选订单停在原版。保留实际采用价格与暂存快照。整版确认保护、调价留档和只读成本导出延续。

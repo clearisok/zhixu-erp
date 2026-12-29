@@ -3,13 +3,12 @@ import type { TrustedIdentity } from "../../auth/session.js";
 import { requirePermission } from "../../auth/permissions.js";
 import type { FxIntent, RevisionOrderOptions, RevisionOrderSelection } from "../../../features/quote-center/model/fx-ledger.js";
 import { productHash } from "../../sales-orders/product-snapshot.js";
-import { loadBooks } from "./books.js";
+import { loadBooks, type Entry } from "./books.js";
 import { conflict, has, revisionAccess } from "./common.js";
 import { matchingColors } from "./intent.js";
-import { orderHeads, readCandidates } from "./orders.js";
-import { adoptedTarget, inheritableEntries } from "./quote-orders.js";
+import { orderHeads, readCandidates, type Candidate } from "./orders.js";
+import { adoptedTarget, currentPlan, inheritableEntries } from "./quote-orders.js";
 import { canFollowRevision, followedPlans, readRevisionChoices } from "./quote-lineage.js";
-import { currentPlan } from "./reviews.js";
 
 type SavedIntent = { id: string; seq: string; selection: FxIntent; binding: string };
 
@@ -24,6 +23,24 @@ async function currentIntents(c: PoolClient, quoteId: string) {
         AND NOT EXISTS (SELECT 1 FROM quote_fx_decisions later WHERE later.kind='intent'
           AND later.sales_order_id=d.sales_order_id AND later.seq>d.seq)`, [quoteId],
   )).rows;
+}
+
+/** Join by stable IDs only. Neither the order of a saved selection nor a plan's
+ * displayed name identifies the plan for a color. Never expose commercial snapshots. */
+function colorLines({ colors, basis }: Candidate, assignments: FxIntent["assignments"], matches: Entry[]) {
+  if (!matchingColors(colors, assignments)) return;
+  const plans = new Map(matches.map(entry => [entry.priceVersionId, entry.plan]));
+  const selected = new Map(assignments.map(line => [line.colorId, line.priceVersionId]));
+  const lines: RevisionOrderOptions["orders"][number]["lines"] = [];
+  const shades = colors.length ? colors : [{ id: null, colorName: null, quantity: basis.quantity }];
+  for (const { id: colorId, colorName, quantity } of shades) {
+    const priceVersionId = selected.get(colorId);
+    const plan = priceVersionId && plans.get(priceVersionId);
+    if (!priceVersionId || !plan) return;
+    lines.push({ colorId, colorName, quantity: basis.quantity === null ? null : quantity,
+      priceVersionId, planName: plan.shortName || plan.name });
+  }
+  return lines;
 }
 
 async function selectable(c: PoolClient, actor: TrustedIdentity, quoteId: string, revisionId: string) {
@@ -47,11 +64,11 @@ async function selectable(c: PoolClient, actor: TrustedIdentity, quoteId: string
   const bindings = new Map<string, string>();
   const evidence: unknown[] = [];
   for (const candidate of await readCandidates(c, [...adopted, ...pending])) {
-    const { head, basis, colors } = candidate;
+    const { head, basis } = candidate;
     if (!canFollowRevision(basis) || head.business !== "ainuoke_contract") continue;
     const intent = byOrder.get(head.id);
     const binding = intent ? "intent:" + intent.seq : "adoption:" + head.adoptionId;
-    if (intent && (head.head || intent.binding !== basis.binding || !matchingColors(colors, intent.selection.assignments))) continue;
+    if (intent && (head.head || intent.binding !== basis.binding)) continue;
     const matches = intent
       ? followedPlans(entries, e => e.revision.parentRevisionId, choices, {
           quoteId, revisionId: intent.selection.revisionId, orderId: head.id, binding,
@@ -59,10 +76,12 @@ async function selectable(c: PoolClient, actor: TrustedIdentity, quoteId: string
         }, revisionId)
       : adoptedTarget(candidate, currentPlan(candidate, books).proposal, entries, choices, revisionId);
     if (matches?.[0]?.revisionId !== revisionId) continue;
-    orders.push({ id: head.id, number: basis.number, kind: intent ? "intent" : "adoption",
-      quantity: basis.quantity, plans: matches.map(e => e.plan.shortName || e.plan.name) });
+    const lines = colorLines(candidate, intent?.selection.assignments ?? candidate.lines, matches);
+    if (!lines) continue;
+    orders.push({ id: head.id, number: basis.number, contractNo: basis.contractNo,
+      kind: intent ? "intent" : "adoption", quantity: basis.quantity, lines });
     bindings.set(head.id, binding);
-    evidence.push([head.id, binding, basis.binding, head.head, basis.quantity, matches.map(e => e.priceVersionId)]);
+    evidence.push([head.id, binding, basis.binding, head.head, basis.quantity, lines]);
   }
   return { options: { orders, token: productHash([quoteId, revisionId, evidence]) }, bindings };
 }

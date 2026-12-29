@@ -170,11 +170,10 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  max-width: 240px;
-  align-items: baseline;
+  align-items: center;
 }
-.qo-prices .qo-color + .qo-color { margin-top: 4px; }
-.qo-prices .qo-color span { color: var(--muted); }
+.qo-prices .qo-color + .qo-color { margin-top: 7px; }
+.qo-prices .qo-color small { display: block; color: var(--muted); font-size: 13px; }
 .qo-prices .qo-color b { font-weight: 600; text-align: right; }
 .qo-prices .qo-empty {
   color: var(--muted);

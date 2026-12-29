@@ -1,9 +1,18 @@
 import type { PoolClient } from "pg";
-import type { QuoteOrder } from "../../../features/quote-center/model/fx-ledger.js";
+import { sourceKey, type QuoteOrder } from "../../../features/quote-center/model/fx-ledger.js";
 import type { Books } from "./books.js";
-import type { Candidate } from "./orders.js";
+import { propose, type Candidate } from "./orders.js";
 import { canFollowRevision, followedPlans, readRevisionChoices, type RevisionChoices } from "./quote-lineage.js";
-import { currentPlan } from "./reviews.js";
+
+export function currentPlan(candidate: Candidate, books: Books) {
+  const p = propose(candidate, books.book);
+  const changed = candidate.lines.some((l) => l.source && books.entries.get(sourceKey(l.source))?.conflict);
+  if (changed) {
+    p.proposal.reason = "原确认或成本已变更，请先核实新来源";
+    p.proposal.pending = false;
+  }
+  return p;
+}
 
 export function inheritableEntries(books: Books) {
   return new Map([...books.entries].filter(([, e]) =>

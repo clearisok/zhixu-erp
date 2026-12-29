@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadExistingBootstrapActor } from "../sales-orders/bootstrap-runner.ts";
+import { createTrustedQuoteService } from "../quotes/service.ts";
+import { readOrderCommercialState } from "../sales-orders/commercial-version-service.ts";
+import { withDeskBrowser } from "./next-desk-browser.mjs";
+import { startFulfillment } from "./next-fulfillment-fixture.mjs";
+import { createColorQuoteExample } from "./next-quote-color-fixture.ts";
+
+test("Next keeps a single contract with different price plans per color through matching and revision", { timeout: 120000 }, async t => {
+  const previous = process.env.WEAVEOPS_FX_LEDGER;
+  process.env.WEAVEOPS_FX_LEDGER = "1";
+  t.after(() => {
+    if (previous === undefined) delete process.env.WEAVEOPS_FX_LEDGER;
+    else process.env.WEAVEOPS_FX_LEDGER = previous;
+  });
+  const f = await startFulfillment(t, { withUi: true });
+  await f.pool.query("INSERT INTO app_role_permissions SELECT 'drill-planner',key FROM app_permissions ON CONFLICT DO NOTHING");
+  const actor = await loadExistingBootstrapActor(f.pool, "demo");
+  const { quoteId, orderId, unpricedId } = await createColorQuoteExample(f.pool, actor);
+  const original = await readOrderCommercialState(f.pool, orderId);
+  await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
+    const click = async (name, within = "body") => {
+      const el = `[...document.querySelectorAll('${within} button')].find(b=>b.offsetWidth && !b.disabled && b.innerText.trim()===${JSON.stringify(name)})`;
+      await until("!!" + el, name);
+      await evaluate(el + ".click()");
+    };
+    const size = width => command("Emulation.setDeviceMetricsOverride",
+      { width, height: width < 600 ? 844 : 960, deviceScaleFactor: 1, mobile: width < 600 });
+    const select = name => `document.querySelector('select[aria-label="${name}价格方案"]')`;
+    async function assign(name, plan) {
+      await evaluate(`(() => {
+        const x=${select(name)};
+        x.value=[...x.options].find(o=>o.text.startsWith('${plan}')).value;
+        x.dispatchEvent(new Event("change",{bubbles:true}));
+      })()`);
+    }
+    const chooseQuote = async (color = "粉色") => {
+      const found = `[...document.querySelectorAll('.oc-source-table tr')].find(r=>r.innerText.includes('${quoteId}'))`;
+      await until("!!" + found, "price source");
+      await evaluate(found + ".querySelector('button').click()");
+      await has("本次计价交期");
+      await until("!!" + select(color), "two color selectors");
+    };
+    await size(1440);
+    await login("planner");
+    try {
+      await visit("/order-center/server-detail?id=" + unpricedId);
+      await click("维护来源");
+      await chooseQuote();
+      assert.equal(await evaluate(select("粉色") + ".value"), "");
+      await assign("统一", "素色");
+      await assign("藏青*奶白", "彩条");
+      await has("已匹配 2 / 2 色");
+      assert.equal(await evaluate(select("粉色") + ".selectedOptions[0].text"), "素色");
+      assert.equal(await evaluate(select("统一") + ".value"), "");
+      await screen("color-match");
+      await size(390);
+      await screen("color-match-mobile");
+      await size(1440);
+      await click("预览来源与价格");
+      await has("49,000.00");
+      await has("31,000.00");
+      await has("18,000.00");
+      await screen("color-preview");
+      await evaluate(`(() => {
+        const x=document.querySelector('.oc-source-form textarea');
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(x,'逐色确认');
+        x.dispatchEvent(new Event('input',{bubbles:true}));
+      })()`);
+      await click("确认维护来源");
+      await has("报价来源和订单价格已保存");
+      await until("document.querySelectorAll('table[aria-label=已采用的逐色价格] tbody tr').length===2", "saved plans shown together");
+      const saved = (await readOrderCommercialState(f.pool, unpricedId)).current;
+      assert.deepEqual(Object.fromEntries(saved.lines.map(l => [l.colorName, [l.priceVersionName, Number(l.quantity), Number(l.salePrice)]])),
+        { "粉色": ["素色", 1000, 31], "藏青*奶白": ["彩条", 500, 36] });
+      await visit("/quote-center/detail?id=" + quoteId);
+      await click("更新报价版本");
+      await click("更新");
+      await click("复制后更新");
+      await has("已选 2 / 2 单");
+      const matching = "document.querySelector('.qr-order table[aria-label=\"DEMO-150 逐色价格方案\"]')";
+      const rows = await evaluate(`[...${matching}.tBodies[0].rows].map(r=>[...r.cells].map(c=>c.innerText))`);
+      assert.deepEqual(rows.sort(), [["粉色", "1,000 件", "素色"], ["藏青*奶白", "500 件", "彩条"]].sort());
+      const other = "document.querySelector('.qr-order table[aria-label=\"DEMO-150-B 逐色价格方案\"]').closest('section').querySelector('input')";
+      await evaluate(other + ".click()");
+      await has("已选 1 / 2 单");
+      await screen("color-follow");
+      await size(390);
+      await until("innerWidth===390 && document.querySelector('.qr-order-list').scrollWidth <= document.querySelector('.qr-order-list').clientWidth", "no clipped color columns");
+      await screen("color-follow-mobile");
+      await size(1440);
+      await evaluate("document.querySelector('.qc-revision-update-form .qc-select-trigger').click()");
+      await click("面料价格变化");
+      await evaluate("document.querySelector('.qc-modal input[aria-label=\"报价简称\"]').focus()");
+      await command("Input.insertText", { text: "换面料" });
+      await click("确认创建新报价版本");
+      await until("document.querySelector('.qe-flow [aria-current=page]')?.innerText==='基础资料'", "open the new revision");
+      const summary = await f.request("planner","quotes/fx-event",{ action: "v5.priceSummary", quoteId, includeOrders: true });
+      assert.deepEqual(summary.orders.filter(o=>o.followUp).map(o=>o.id), [orderId]);
+      const linked = summary.orders.find(o=>o.id===orderId);
+      await click("关联订单");
+      const row = `[...document.querySelectorAll('.qo-orders tr')].find(r=>r.innerText.includes('${linked.number}'))`;
+      await until("!!" + row, "matched contract for repricing");
+      await screen("color-linked");
+      await evaluate(row + ".querySelector('button').click()");
+      await chooseQuote();
+      await until(select("粉色") + ".selectedOptions[0]?.text.includes('素色') && " +
+        select("藏青*奶白") + ".selectedOptions[0]?.text.includes('彩条')", "inherited both colors");
+      await screen("color-inherited");
+      assert.equal(await evaluate("[...document.querySelectorAll('button')].find(b=>b.innerText==='预览来源与价格').disabled"), true);
+      assert.deepEqual(await readOrderCommercialState(f.pool, orderId), original);
+      await click("关闭", ".oc-color-matching");
+      await click("放弃并关闭");
+      const solid = summary.groups.find(g => g.current && g.name === "素色");
+      await createTrustedQuoteService(f.pool).confirmationWorkflow(actor, quoteId, {
+        action: "confirmation.save", expectedVersion: summary.version, revisionId: solid.revisionId,
+        priceVersionId: solid.priceVersionId, confirmedLaborPrice: "2", confirmedGarmentPrice: "32",
+        note: "Only one of the two plans has been confirmed",
+      });
+      await visit("/order-center/server-detail?id=" + f.secondary);
+      await click("维护来源");
+      await chooseQuote("墨黑");
+      assert.equal(await evaluate(select("墨黑") + ".value"), "");
+      assert.equal(await evaluate(select("松绿") + ".value"), "");
+      await assign("墨黑", "素色");
+      await assign("松绿", "彩条");
+      await click("暂存方案选择");
+      await has("已暂存方案选择，尚未采用价格。");
+      await click("继续上次暂存的报价选择");
+      await has("本次计价交期");
+      assert.equal(await evaluate(select("墨黑") + ".selectedOptions[0].text"), "素色");
+      assert.equal(await evaluate(select("松绿") + ".selectedOptions[0].text"), "彩条 · 待确认");
+      assert.equal((await readOrderCommercialState(f.pool, f.secondary)).current, null);
+      assert.deepEqual(errors, []);
+    } catch (error) {
+      t.diagnostic(await evaluate("document.body.innerText.slice(-550)"));
+      await screen("color-failure");
+      throw error;
+    }
+  });
+});

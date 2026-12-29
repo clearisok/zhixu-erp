@@ -20,6 +20,10 @@ import "./revision-follow-orders.css";
 
 const reasonOptions: SelectOption[] = ["客户调价", "面料价格变化", "辅料价格变化", "工价调整", "交期变化", "基础信息调整", "其他"].map((label) => ({ value: label, label }));
 
+function pieces(value: string | null) {
+  return value == null ? "—" : Number(value).toLocaleString("zh-CN") + " 件";
+}
+
 export function RevisionLabel({ revision, className = "" }: { revision: QuoteRevision; className?: string }) {
   const parts = revisionLabelParts(revision);
   return <span className={`qc-revision-label ${className}`.trim()}>{parts.main}{parts.branch && <sup>{parts.branch}</sup>}{revision.note?.startsWith("汇率调整")&&<small>{revision.note}</small>}</span>;
@@ -192,21 +196,33 @@ function RevisionManagerDialog({ selectOrders = false, serverMode = false, canVi
             </Button>
           </header>
           <div className="qr-order-list">
-            {orders.map(order => <label key={order.id}>
-              <input type="checkbox" checked={!omitted.has(order.id)} aria-label={"跟进订单 " + order.number}
-                onChange={event => {
-                  const next = new Set(omitted);
-                  if (event.target.checked) next.delete(order.id);
-                  else next.add(order.id);
-                  setOmitted(next);
-                }}/>
-              <b>{order.number}</b>
-              <span>{order.plans.join(" / ")}</span>
-              <span>{order.quantity == null ? "—" : Number(order.quantity).toLocaleString("zh-CN") + " 件"}</span>
-              <span>{order.kind === "intent" ? "已暂存" : "已采用"}</span>
-            </label>)}
+            {orders.map(order => <section className="qr-order" key={order.id}>
+              <label>
+                <input type="checkbox" checked={!omitted.has(order.id)} aria-label={"跟进订单 " + order.number}
+                  onChange={event => {
+                    const next = new Set(omitted);
+                    if (event.target.checked) next.delete(order.id);
+                    else next.add(order.id);
+                    setOmitted(next);
+                  }}/>
+                <span className="qr-identity">
+                  <b>{order.contractNo ? "合同 " + order.contractNo : order.number}</b>
+                  {order.contractNo && order.number !== order.contractNo && <small>{order.number}</small>}
+                </span>
+                <span>{pieces(order.quantity)}</span>
+                <span>{order.kind === "intent" ? "已暂存" : "已采用"}</span>
+              </label>
+              <table aria-label={(order.contractNo || order.number) + " 逐色价格方案"}>
+                <thead><tr><th>颜色</th><th>数量</th><th>价格方案</th></tr></thead>
+                <tbody>{order.lines.map(line => <tr key={line.colorId ?? "whole"}>
+                  <th scope="row">{line.colorName ?? "整单"}</th>
+                  <td>{pieces(line.quantity)}</td>
+                  <td>{line.planName}</td>
+                </tr>)}</tbody>
+              </table>
+            </section>)}
           </div>
-          <small>未选订单留在原版，已成交价格不变。</small>
+          <small>按整单跟进，逐色继承价格方案。未选订单留在原版，已成交价格不变。</small>
         </section>}
       </div>}
     </div>
