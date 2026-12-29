@@ -1,5 +1,11 @@
 # 决策日志
 
+### D275-V3.6 · 区分报价与确认价，保护报价删除及保存中的新输入
+
+2026-12-29 · Active · [范围](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8176925163) · [金额口径](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8177003942) · [录入与保存](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8177151086) · [验收](tasks/active/issue275/quote-prices-v36.md)
+
+[差额计算](../features/quote-center/model/quote-price-summary.ts)与[内部汇总](../server/quotes/plan-amounts.ts)按同一方案的确认价减含加成成本价。待确认不产生单件差额。订单成交独立保留。[删除保护](../server/quotes/delete-guard.ts)覆盖整份报价及历次关联，沿用原有权限、版本检查和逻辑删除。[编辑器](../features/quote-center/components/quote-editor.tsx)把输入、页内切换与提交分离。请求期间的新输入仍待保存，上传附件和保存草稿串行写入，冲突按原流程核对。
+
 ### D275-V3.5 · 跟进订单逐色核对后采用新版价格
 
 2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8174621650) · [操作与验收](tasks/active/issue275/adopt-revision.md)。补充 D275-V3.4，保留 D-145 的订单独立成交记录。报价确认不会代替订单采用。按订单实际跟进的修订和所用方案核对。旧成交与原采用确认价不同时，由跟单员逐色明确选择用新确认价或保留差额。后者按新确认价加旧成交减原采用确认价计算。新确认价独立成为后续调价的基准。
@@ -24,7 +30,7 @@
 
 ### D275-V3 · Next 经销报价按方案独立估算与确认留档
 
-2026-12-28 · Partially Superseded · 确认后编辑和成本入口由 D275-V3.1 替代。
+2026-12-28 · Partially Superseded · 确认后编辑和成本入口由 D275-V3.1 替代。单件差额由 D275-V3.6 替代。
 
 2026-12-28 · [用户批准本机 Next v3](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8143778389) · [开发与核验](tasks/active/issue275/implementation-v3.md)。限启用价格台账的 Next 经销报价。D-018 整单内估、D275 速览与 D204-V5 仅按汇率变化调价的对应部分由本决定替代。其他渠道、加工报价、订单采用、品牌政策及客户文件隔离保留。
 

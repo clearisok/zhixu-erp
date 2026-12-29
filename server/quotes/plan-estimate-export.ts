@@ -147,7 +147,7 @@ async function workbook(item: Input) {
   ]);
   sheet.mergeCells("B3:C3");
   sheet.mergeCells("G3:H3");
-  row(["含加成估算总成本（人民币 / 件）", null, null, null, null, null, null, m.total ?? "待补"], "summary");
+  row(["成本价（含加成，人民币 / 件）", null, null, null, null, null, null, m.total ?? "待补"], "summary");
   sheet.mergeCells("A4:G4");
   row(["类别", "名称", "规格 / 计算依据", "单价（原币）", "单位", "损耗率", "含损单耗", "小计（元）"], "header");
   for (const f of values.fabrics) {
@@ -215,7 +215,7 @@ async function workbook(item: Input) {
   ]);
   mark.getCell(7).numFmt = "0.00%";
   sheet.mergeCells(mark.number, 1, mark.number, 6);
-  row(["估算总成本（含加成）", null, null, null, null, null, null, m.total ?? "待补"], "summary");
+  row(["成本价（含加成）", null, null, null, null, null, null, m.total ?? "待补"], "summary");
   sheet.mergeCells(sheet.rowCount, 1, sheet.rowCount, 7);
   return { bytes: Buffer.from(await book.xlsx.writeBuffer()), rowCount: sheet.rowCount };
 }

@@ -137,8 +137,8 @@ function versions(data: PlanEstimateDetail) {
     (h) => !confirmed || h.estimateVersion !== data.confirmationVersion || estimateKey(h.values) !== estimateKey(confirmed),
   );
   return [
-    { id: "", label: "当前估算", values: data.values },
-    ...(confirmed && confirmationDiffers(data) ? [{ id: "confirmed", label: "确认时估算", values: confirmed }] : []),
+    { id: "", label: "当前成本", values: data.values },
+    ...(confirmed && confirmationDiffers(data) ? [{ id: "confirmed", label: "确认时成本", values: confirmed }] : []),
     ...history.map((h) => ({
       id: String(h.estimateVersion),
       label: "第 " + h.estimateVersion + " 版 · " + new Date(h.createdAt).toLocaleString("zh-CN"),
@@ -275,8 +275,8 @@ function CostView({ data, title, group, version, onClose }: DetailProps) {
   const stale =
     version !== data.version || (group.estimateVersion != null && data.estimateVersion !== group.estimateVersion);
   const row = group.rows?.[0];
-  const price = !stale && !group.conflict && (current || id === "confirmed") ? (row?.confirmed ?? row?.quoted) : null;
-  const gap = unitGap(price, metrics.total);
+  const showPrices = !stale && !group.conflict && (current || id === "confirmed") && row?.confirmed !== undefined;
+  const gap = showPrices ? unitGap(row.confirmed, metrics.total) : null;
   async function download() {
     if (busy || !data.canExport || stale) return;
     downloading(true);
@@ -332,15 +332,20 @@ function CostView({ data, title, group, version, onClose }: DetailProps) {
       )}
       <div className="pe-totals">
         <span>
-          估算总成本（含加成）<b>{yuan(metrics.total)}</b>
+          成本价（含加成）<b>{metrics.total === null ? "待补" : yuan(metrics.total)}</b>
+          {current && metrics.total !== null && row?.costNeedsReview && <small>未复核</small>}
         </span>
-        {price != null && (
+        {showPrices && row.quoted !== undefined && (
           <span>
-            {row?.confirmed != null ? "客户确认价" : "拟报价"}
-            <b>{yuan(Number(price))}</b>
+            报价<b>{row.quoted == null ? "—" : yuan(Number(row.quoted))}</b>
           </span>
         )}
-        {price != null && (
+        {showPrices && (
+          <span>
+            确认价<b>{row.confirmed == null ? "—" : yuan(Number(row.confirmed))}</b>
+          </span>
+        )}
+        {showPrices && (
           <span>
             单件差额
             <b data-tone={gap == null || gap === 0 ? undefined : gap > 0 ? "gain" : "loss"}>
@@ -356,11 +361,11 @@ function CostView({ data, title, group, version, onClose }: DetailProps) {
         )}
       </div>
       {stale ? (
-        <p role="alert">报价或估算已变化，请刷新后查看。</p>
+        <p role="alert">报价或成本已变化，请刷新后查看。</p>
       ) : (
         current && data.sourceChanged && <p role="status">报价来源已变更，保留上次复核的成本。</p>
       )}
-      {current && row?.confirmed != null && data.atConfirmation === null && <p role="status">确认时估算未留存</p>}
+      {current && showPrices && row.confirmed != null && data.atConfirmation === null && <p role="status">确认时成本未留存</p>}
       <CostTable values={values} rate={rate} metrics={metrics} />
       {error && <p role="alert">{error}</p>}
     </Modal>
@@ -403,8 +408,8 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProp
   const dirty = useSource || JSON.stringify(edited) !== JSON.stringify(data.values);
   const readOnly = !writable || !!snapshot || busy;
   const close = () => (dirty ? requestExit(true) : onClose());
-  const raw = g.rows?.[0]?.confirmed ?? g.rows?.[0]?.quoted;
-  const gap = raw == null || metrics.total === null ? null : Number(raw) - metrics.total;
+  const confirmed = !stale && !g.conflict ? g.rows?.[0]?.confirmed : undefined;
+  const gap = unitGap(confirmed, metrics.total);
   const valid = ([...sections, "labor", "pricingParameters"] as const).every((key) =>
     (key === "labor" || key === "pricingParameters" ? [edited[key]] : edited[key]).every((_, i) => {
       const row = line(edited, key, i);
@@ -531,7 +536,7 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProp
         className="pe-dialog"
         footer={
           <>
-            <span className="pe-sum">估算 {yuan(metrics.total)}</span>
+            <span className="pe-sum">成本价 {yuan(metrics.total)}</span>
             <Button variant="secondary" disabled={busy} onClick={close}>
               {dirty ? "取消" : "关闭"}
             </Button>
@@ -571,7 +576,7 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProp
               variant="text"
               disabled={busy}
               onClick={() => {
-                if (!window.confirm("用此方案的报价值替换当前成本草稿？保存前不会改动已留档的估算。")) return;
+                if (!window.confirm("用此方案的报价明细替换当前成本草稿？保存前不会改动已留档的成本。")) return;
                 set(data.source);
                 adopt(true);
                 report("");
@@ -583,20 +588,20 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProp
         </div>
         <div className="pe-totals">
           <span>
-            估算总成本（含加成）<b>{yuan(metrics.total)}</b>
+            成本价（含加成）<b>{metrics.total === null ? "待补" : yuan(metrics.total)}</b>
           </span>
-          {raw != null && !snapshot && (
+          {confirmed !== undefined && !snapshot && (
             <span>
-              单件差额
+              {dirty ? "试算差额" : "单件差额"}
               <b data-loss={gap != null && gap < 0}>
                 {gap != null && gap > 0 ? "+" : ""}
                 {yuan(gap)}
               </b>
             </span>
           )}
-          {g.rows?.[0]?.confirmed != null && !snapshot && (dirty || confirmationDiffers(data) || !data.atConfirmation) && (
+          {confirmed != null && !snapshot && (dirty || confirmationDiffers(data) || !data.atConfirmation) && (
             <span>
-              确认时估算<b>{data.atConfirmation ? yuan(frozen) : "未留存"}</b>
+              确认时成本价<b>{data.atConfirmation ? yuan(frozen) : "未留存"}</b>
             </span>
           )}
           {values.pricingParameters.laborCurrency === "USD" && (
@@ -606,13 +611,13 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProp
           )}
         </div>
         {stale ? (
-          <p role="alert">报价或估算已变化。请关闭窗口刷新后再编辑。</p>
+          <p role="alert">报价或成本已变化。请关闭窗口刷新后再编辑。</p>
         ) : !snapshot && currencyChanged ? (
           <p role="alert">工价币种已变化，请重新带入报价并复核。</p>
         ) : (
           !snapshot &&
           data.sourceChanged &&
-          !useSource && <p role="status">报价用料或工价已变动。已保留原估算，可逐项恢复报价值或重新带入报价。</p>
+          !useSource && <p role="status">报价用料或工价已变动。已保留原成本，可逐项恢复报价值或重新带入报价。</p>
         )}
         {!valid && <p role="alert">请输入非负数字，小数点后需要填写数字。</p>}
         {error && <p role="alert">{error}</p>}
@@ -665,7 +670,7 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProp
             </>
           }
         >
-          放弃后，本次未保存的估算修改将丢失。
+          放弃后，本次未保存的成本修改将丢失。
         </Modal>
       )}
     </>

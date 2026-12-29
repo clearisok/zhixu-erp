@@ -54,6 +54,15 @@ test("Next lists and workbooks use plan-specific estimates and matching confirme
   );
   assert.equal((await list()).estimateDisplay, "¥30.04–¥45.18");
   await review("3");
+  const service = createInternalSummaryService(pool);
+  const pending = await sheet(await service.generate(actor, {
+    items: [{ quoteId: q.id, expectedVersion: 1 }],
+    columns: ["quote"], rowMode: "price-version", estimateColumns: ["estimateTotal", "estimateDifference"],
+  }));
+  assert.equal(pending.getCell("C1").value, "成本价");
+  assert.equal(pending.getCell("D1").value, "单件差额");
+  assert.equal(pending.getCell("C2").value, 37.61);
+  assert.ok([null, "—"].includes(pending.getCell("D2").value as null | string), "unconfirmed quotes cannot generate a difference");
   await confirmFixturePlan(fixture, 1);
   await confirmFixturePlan(fixture, 2, 1);
   await assert.rejects(review("4"), { code: "quote_pricing_locked" });
@@ -82,7 +91,6 @@ test("Next lists and workbooks use plan-specific estimates and matching confirme
     rowMode: "price-version",
     estimateColumns: ["estimateTotal", "estimateDifference"],
   };
-  const service = createInternalSummaryService(pool);
   const rows = await sheet(await service.generate(actor, perPlan));
   assert.equal(rows.getCell("C2").value, 36.94);
   assert.equal(rows.getCell("C3").value, 30.04);

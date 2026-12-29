@@ -82,8 +82,8 @@ function Basis({
   ];
   if (row.batchSeq !== undefined) fields.push(["调价批次", String(row.batchSeq)]);
   if (row.currency === "USD") fields.push(["汇率", rate(row.rate)]);
-  if (row.quoted !== undefined) fields.push(["报出价", yuan(row.quoted)]);
-  if (row.confirmed !== undefined) fields.push(["客户确认价", group.conflict ? "待核" : yuan(row.confirmed)]);
+  if (row.quoted !== undefined) fields.push(["报价", yuan(row.quoted)]);
+  if (row.confirmed !== undefined) fields.push(["确认价", group.conflict ? "待核" : yuan(row.confirmed)]);
   if (row.fabric !== undefined) fields.push(["面料", yuan(row.fabric)]);
   if (row.trim !== undefined) fields.push(["辅料", yuan(row.trim)]);
   if (row.labor !== undefined)
@@ -91,10 +91,10 @@ function Basis({
   if (row.laborCny !== undefined && row.currency === "USD") fields.push(["折合工价", yuan(row.laborCny)]);
   if (row.other !== undefined) fields.push(["其他费用", yuan(row.other)]);
   if (row.markup !== undefined) fields.push(["报价加成率", row.markup == null ? "—" : units(row.markup) + "%"]);
-  if (row.cost !== undefined) fields.push(["报价成本（含加成）", row.missingSnapshot ? "未留存" : yuan(row.cost)]);
+  if (row.cost !== undefined) fields.push(["报价底稿（含加成）", row.missingSnapshot ? "未留存" : yuan(row.cost)]);
   if (row.frozenEstimate !== undefined && row.confirmed != null)
-    fields.push(["确认时估算", row.frozenEstimate == null ? "未留存" : yuan(row.frozenEstimate)]);
-  if (row.estimateTotal !== undefined) fields.push(["目前估算", yuan(row.estimateTotal)]);
+    fields.push(["确认时成本价", row.frozenEstimate == null ? "未留存" : yuan(row.frozenEstimate)]);
+  if (row.estimateTotal !== undefined) fields.push(["成本价", yuan(row.estimateTotal)]);
   const title = [group.revisionShortName || group.revision, group.shortName, row.shortReason, "报价依据"]
     .filter(Boolean)
     .join(" · ");
@@ -165,6 +165,7 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
   const awaiting = following.filter((o) => o.followUp?.awaitingConfirmation).length;
   const unverified = new Set(quote.confirmationSources?.filter((p) => p.linkage === "unknown").map((p) => p.priceVersionId));
   const stateOf = (g: QuotePriceGroup) => planState(g, g.current && unverified.has(g.priceVersionId));
+  const forDetails = (g: QuotePriceGroup) => (stateOf(g) === "check" ? { ...g, conflict: true } : g);
   const canTrial = (g: QuotePriceGroup) => stateOf(g) === "confirmed" && canAdjustPlan(g, permissions);
   const trial = cur.find(canTrial);
   const total = data.groups.reduce((n, g) => n + g.rows.length, 0);
@@ -195,30 +196,28 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
         [g.shortName, g.name, g.quantity].join(" ").toLowerCase().includes(search.trim().toLowerCase()),
     );
     if (!list.length) return null;
-    const confirmed = key === "confirmed",
-      sales = confirmed || key === "pending";
+    const sales = list.some((g) => g.rows[0].confirmed !== undefined);
     const cost = list.some((g) => g.rows[0].estimateTotal !== undefined);
     const header = (
       <span key="state" className={"wp-state " + key}>
         {label} <b>{list.length}</b>
       </span>
     );
-    const amountLabel = confirmed ? (list.some((g) => g.rows.length > 1) ? "最新确认价" : "确认价") : "拟报价";
     return (
       <Grid
         className="wp-grid"
         label={label}
         heads={[
           header,
-          ...(sales ? [amountLabel] : []),
-          ...(cost ? ["估算总成本"] : []),
+          ...(cost ? ["成本价"] : []),
+          ...(sales ? ["报价", "确认价"] : []),
           ...(sales && cost ? ["单件差额"] : []),
           "操作",
         ]}
       >
         {list.map((g) => {
-          const r = g.rows[0],
-            amount = confirmed ? r.confirmed : r.quoted;
+          const r = g.rows[0];
+          const confirmed = key === "confirmed" ? r.confirmed : null;
           return (
             <tr key={sourceKey(g)}>
               <td>
@@ -226,23 +225,29 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
                 <small>{units(g.quantity)} 件</small>
                 {g.target != null && <small>目标 {yuan(g.target)}</small>}
               </td>
-              {sales && (
-                <td data-label={amountLabel}>
-                  <strong>{yuan(amount)}</strong>
-                  {r.shortReason && <small>{r.shortReason}</small>}
-                </td>
-              )}
               {cost && (
-                <td data-label="估算总成本">
+                <td data-label="成本价">
                   <strong>{r.estimateTotal === null ? "待补" : yuan(r.estimateTotal)}</strong>
+                  {r.estimateTotal != null && r.costNeedsReview && <small>未复核</small>}
                   {r.frozenEstimate != null && r.estimateTotal !== r.frozenEstimate && (
                     <small>确认时 {yuan(r.frozenEstimate)}</small>
                   )}
                 </td>
               )}
+              {sales && (
+                <>
+                  <td data-label="报价">
+                    <strong>{yuan(r.quoted)}</strong>
+                  </td>
+                  <td data-label="确认价">
+                    <strong>{key === "check" ? "待核" : yuan(confirmed)}</strong>
+                    {r.shortReason && <small>{r.shortReason}</small>}
+                  </td>
+                </>
+              )}
               {sales && cost && (
                 <td data-label="单件差额">
-                  <Gap value={unitGap(amount, r.estimateTotal)} />
+                  <Gap value={unitGap(confirmed, r.estimateTotal)} />
                 </td>
               )}
               <td>
@@ -290,8 +295,8 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
     const cols = [
       "事由 / 适用交期",
       ...(rateVisible ? ["USD/CNY"] : []),
-      ...(hasAmount ? ["报出价", "客户确认"] : []),
-      ...(estimate ? ["当时估算"] : manual ? ["报价成本"] : []),
+      ...(hasAmount ? ["报价", "确认价"] : []),
+      ...(estimate ? ["确认时成本价"] : manual ? ["报价底稿"] : []),
       "依据",
     ];
     return (
@@ -518,14 +523,14 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
       {dialog &&
         (dialog.kind === "estimate" ? (
           <PlanEstimateDialog
-            group={dialog.group}
+            group={forDetails(dialog.group)}
             version={data.version}
             onClose={close}
             onSaved={() => saved(dialog.group.shortName + " 成本已复核")}
           />
         ) : dialog.kind === "basis" ? (
           <Basis
-            group={dialog.group}
+            group={forDetails(dialog.group)}
             row={dialog.row}
             close={close}
             open={() => actions.open(positionFor(dialog.group, dialog.row))}

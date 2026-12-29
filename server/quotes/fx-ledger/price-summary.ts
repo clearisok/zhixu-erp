@@ -29,8 +29,20 @@ export function planEstimateAmounts(
   const inputs = current?.values ?? planInputs(entry.plan);
   return {
     estimateTotal: planEstimateMetrics(inputs, rate).total,
+    costNeedsReview: !current?.manuallyReviewed,
     frozenEstimate: current?.frozen.get(priceId) ?? null,
   };
+}
+
+export async function currentTargets(c: PoolClient, quoteId: string, revisionId: string) {
+  const targets = new Map<string, string | null>();
+  const rows = (await c.query<{ price_version_id: string; target: string | null }>(
+    `SELECT DISTINCT ON (price_version_id) price_version_id,target::text FROM quote_price_records
+     WHERE kind='target' AND quote_id=$1 AND revision_id=$2 ORDER BY price_version_id,id DESC`,
+    [quoteId, revisionId],
+  )).rows;
+  for (const row of rows) targets.set(row.price_version_id, row.target);
+  return targets;
 }
 
 export const SUMMARY_ROW_LIMIT = 500;
@@ -195,15 +207,7 @@ export async function priceSummary(c: PoolClient, actor: TrustedIdentity, quoteI
     if (!entries.size || visible.some(p => !entries.has(sourceKey({ quoteId, revisionId: p.revision_id, priceVersionId: p.id })))) {
       conflict("方案成本资料不完整，请打开报价核对");
     }
-    const targets = new Map<string, string | null>();
-    if (access.sale) {
-      const rows = (await c.query<{ price_version_id: string; target: string | null }>(
-        `SELECT DISTINCT ON (price_version_id) price_version_id,target::text FROM quote_price_records
-         WHERE kind='target' AND quote_id=$1 AND revision_id=$2 ORDER BY price_version_id,id DESC`,
-        [quoteId, root.revisionId],
-      )).rows;
-      for (const row of rows) targets.set(row.price_version_id, row.target);
-    }
+    const targets = access.sale ? await currentTargets(c, quoteId, root.revisionId) : new Map<string, string | null>();
     const batches = new Map<string, Batch>();
     if (access.reasons) {
       const rows = (await c.query<Batch>(

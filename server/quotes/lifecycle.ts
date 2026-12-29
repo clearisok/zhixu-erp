@@ -2,7 +2,8 @@ import type { Pool } from "pg";
 import type { TrustedIdentity } from "../auth/session.js";
 import { requirePermission } from "../auth/permissions.js";
 import { HttpError } from "../http/errors.js";
-import { ledgerEnabled } from "./fx-ledger/common.js";
+import { ledgerEnabled, ledgerReadOnly } from "./fx-ledger/common.js";
+import { quoteDeletionBlocked } from "./delete-guard.js";
 import {
   copyQuoteFromDefaultRevision,
   normalizeCopyQuoteStyleNo,
@@ -35,8 +36,10 @@ export function lifecycle(
   if (action === "copy") {
     requirePermission(actor.permissions, "quote.create");
     requirePermission(actor.permissions, "quote.cost.view");
-  } else if (action === "delete") requirePermission(actor.permissions, "quote.delete");
-  else if (action === "default") {
+  } else if (action === "delete") {
+    requirePermission(actor.permissions, "quote.delete");
+    if (ledgerReadOnly()) throw new HttpError(409, "quote_read_only", "当前为只读模式，不能删除报价");
+  } else if (action === "default") {
     requirePermission(actor.permissions, "quote.edit");
     requirePermission(actor.permissions, "quote.revision.update");
   } else throw invalid;
@@ -84,21 +87,7 @@ export function lifecycle(
       return createQuoteRepository(pool).createInTransaction(client, copy as unknown as ServerQuote, audit);
     }
     if (action === "delete") {
-      const references = await client.query(
-        `SELECT 1 FROM sales_orders WHERE source_quote_id=$1
-        UNION ALL SELECT 1 FROM sales_order_commercial_versions WHERE quote_id=$1
-        UNION ALL SELECT 1 FROM confirmed_commercial_terms WHERE quote_id=$1
-        UNION ALL SELECT 1 FROM quote_price_records WHERE quote_id=$1 AND kind='confirmation'
-        UNION ALL SELECT 1 FROM quote_creation_order_contexts WHERE quote_id=$1
-        UNION ALL SELECT 1 FROM sales_order_commercial_lines WHERE to_jsonb(sales_order_commercial_lines)->'labor_confirmation_source'->>'quoteId'=$1 LIMIT 1`,
-        [id],
-      );
-      if (
-        references.rowCount ||
-        quote.revisions.some(
-          (r) => r.confirmationSummary.confirmedCount > 0 || r.priceVersions.some((p) => p.confirmation),
-        )
-      )
+      if (await quoteDeletionBlocked(client, id))
         throw new HttpError(409, "quote_in_use", "已有客户确认或订单引用，不能删除");
       quote.deletedAt = now.toISOString();
     } else {

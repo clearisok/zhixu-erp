@@ -215,7 +215,10 @@ export type FxAssignment = {
   cost: string | null;
 };
 export type PriceSummary = FxSource & {
+  confirmedStatus?: boolean;
+  target?: string | null;
   estimateVersion?: number;
+  costNeedsReview?: boolean;
   revisionShortName?: string;
   shortName?: string;
   quantity?: string | null;
@@ -280,6 +283,7 @@ export type FxOverview = {
   canEdit: boolean;
   canVerify: boolean;
   readOnly: boolean;
+  deleteBlocked?: boolean;
 };
 export type FxReview = {
   proposal: OrderProposal;

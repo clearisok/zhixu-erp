@@ -165,7 +165,10 @@ test("Next V5 price rows, transfer, order review, full quote and first adoption"
       assert.ok(await evaluate("document.querySelector('.fx5-page .lv-history li[data-focus=true]').innerText.includes('28.55')"));
       assert.equal(await evaluate("document.querySelectorAll('.lv-plan').length"), 1);
       assert.equal(await evaluate("document.querySelectorAll('.lv-history li').length"), 2);
-      assert.match(await evaluate("document.querySelector('.lv-summary').innerText"), /最新确认价/);
+      const values = await evaluate("[...document.querySelectorAll('.lv-summary .lv-value')].map(n=>[n.firstChild.innerText,n.lastChild.firstChild.textContent])");
+      assert.deepEqual(values, [["成本价", "¥29.59"], ["报价", "¥29.55"], ["确认价", "¥28.55"], ["单件差额", "−¥1.04"]]);
+      assert.match(await evaluate("document.querySelector('.lv-context').innerText"), /6\.50/);
+      assert.ok(await evaluate("document.querySelector('.lv-context').innerText.includes('1 单在用')"));
       assert.match(await evaluate("document.querySelector('.lv-history').innerText"), /原价/);
       await until("document.querySelector('.lv-identity img')?.naturalWidth>0", "overview image");
       await screen("overview");

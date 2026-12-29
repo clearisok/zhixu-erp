@@ -95,9 +95,4 @@ export function planState(group: QuotePriceGroup, unknown = false) {
   return r.confirmed === null ? "pending" : "confirmed";
 }
 
-/** Inputs are the quoted/confirmed price and the internal estimate at the
- * same plan and rate. An omitted or incomplete input must never look like 0. */
-export function unitGap(amount?: string | null, estimate?: number | null) {
-  if (amount == null || amount === "" || estimate == null) return null;
-  return (Math.round((Number(amount) + 1e-9) * 100) - Math.round((estimate + 1e-9) * 100)) / 100;
-}
+export { unitGap } from "../../quote-center/model/quote-price-summary.ts";
