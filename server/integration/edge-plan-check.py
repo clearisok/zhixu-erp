@@ -135,8 +135,13 @@ def worker():
     try:
         case.setUp()
         case.site.authorize = edge_personal.permit
+        plan = dict(example(), domestic=False, purposes=["退税候选", "内销"])
+        plan["scope"][-1].update(ticket=2, declaration="样衣", item="", bgQty="0", declared="0")
+        for row in case.upstream.draft.payable + case.upstream.draft.details:
+            if row["DocumentID"] == 43:
+                row.update(InvoiceNo="样衣", itemno=None, bgNum="", BGAmount=None)
         print(json.dumps(dict(action="plan-draft", actor=case.actor, generation=case.key,
-                              requestId=case.request, plan=example())), flush=True)
+                              requestId=case.request, plan=plan)), flush=True)
         with patch.object(os, "getuid", return_value=10002), patch.object(
                 edge_personal, "Intranet", return_value=case.site):
             edge_personal.main()

@@ -6,6 +6,10 @@
 
 [读取原始归档](../server/local-edition/historical-arrivals.ts)先核安装绑定、发布指针、采集时间、签收范围与原指纹。按归档时的实际出库判断，原登记日期只用于对应的唯一批次。用[含物料身份、出库明细和原单位的完整指纹](../server/cargo/shipment-scope.ts)与当前全票核对。缺失、内在矛盾或变更时不得继承。跨单据单位文字不同仍保留提示，跟进按原规则核对数量，不以签收日期代替单位换算。[隔离回归](../server/integration/next-follow-up.integration.test.mjs)覆盖原始记录不变、日期恢复和换出库明细后重新待复核。
 
+### D289-V2 · 单张付款草稿按票组核实用途
+
+2026-12-29 · Active · [批准与验收](tasks/active/issue289-mixed-drafts.md)。修订 D289 的同用途限制。允许符合原交易条件的内销和退税候选合并为一张 PP，按票组检查来源与额度，混合备注分别列明两类金额。[新旧记录校验](../server/toolbox-plan-records.ts)保留原件并阻断旧确认。[内网侧](../tools/ainuoke-bridge/ainuoke_bridge/edge_plan.py)重新推导表头。保留 D284 的访问边界、一次确认、草拟普通保存和回查，不送审、不付款。
+
 ### D289 · 开票记录与专用内网付款申请
 
 2026-12-29 · Active · [批准的 v1 本机开发和隔离验收](tasks/active/issue289-plan-records.md)。扩展 D286 的站内核算，保留原表不落库和上限管理边界。[本人确认快照与办理事件](../database/migrations/0081_toolbox_plan_records.sql) 只追加。先留档，再依据本人连接和当前规则核对来源，防止并发重复占用。未发起可重新核实，结果不明只回查。

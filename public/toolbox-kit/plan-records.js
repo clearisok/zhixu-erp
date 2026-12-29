@@ -38,12 +38,12 @@ window.deskRecords = (() => {
   function actions(data, record) {
     current = data;
     const info = record || data;
-    const available = !record || ["saved", "rejected"].includes(record.state);
+    const available = !record || (!record.correctedBy && ["saved", "rejected"].includes(record.state));
     el("Save").hidden = !!record;
     el("Save").classList.toggle("primary", !info.drafts || !!info.reason);
     el("Draft").hidden = !available || !info.drafts;
     el("Draft").disabled = !!info.reason;
-    const reason = !info.drafts ? "艾诺科建单未开放。" : info.reason;
+    const reason = info.reason || (!info.drafts ? "艾诺科建单未开放。" : "");
     el("Reason").hidden = !available || !reason || reason === record?.message;
     el("Reason").textContent = reason || "";
     el("Copy").classList.toggle("primary", !!record && (el("Draft").hidden || el("Draft").disabled));
@@ -62,7 +62,7 @@ window.deskRecords = (() => {
       <td><a href="#record-${esc(item.id)}">${esc(item.supplier)}</a></td>
       <td>${esc(money(item.target))}</td>
       <td>${esc(item.count)} 张</td>
-      <td>${badge(item.state)}</td>
+      <td>${item.correctedBy ? "已更正" : (item.corrects ? "更正 · " : "") + badge(item.state)}</td>
       <td>${esc(item.pp || "—")}</td>
     </tr>`;
   }
@@ -105,7 +105,9 @@ window.deskRecords = (() => {
     const status = el("Status");
     const message = record.message || (record.state === "uncertain" ? "请先回查原单，勿重复生成。" : "");
     status.hidden = false;
-    status.innerHTML = `${badge(record.state)}
+    const related = record.correctedBy || record.corrects;
+    status.innerHTML = `${record.correctedBy ? "已更正" : badge(record.state)}
+      ${related ? `<a href="#record-${esc(related)}">${record.correctedBy ? "查看更正记录" : "查看原记录"}</a>` : ""}
       ${record.pp ? `<strong>艾诺科单号 ${esc(record.pp)}</strong>` : ""}
       <span>${esc(stamp(record.createdAt))}</span>
       ${message ? `<span>${esc(message)}</span>` : ""}`;
@@ -218,9 +220,13 @@ window.deskRecords = (() => {
       const revision = await deskClient.planConnection();
       if (!deskClient.active() || current !== snapshot || info.reason) return;
       pending = { snapshot, revision };
+      const totals = new Map();
+      for (const g of snapshot.groups.filter(g => g.selected)) {
+        totals.set(g.purpose, (totals.get(g.purpose) || 0) + Number(g.sum.replace(".", "")));
+      }
       const fields = [
         ["付款主体", snapshot.buyer], ["收款供应商", snapshot.supplier],
-        ["开票用途", snapshot.groups.find(g => g.selected).purpose],
+        ...Array.from(totals, ([purpose, cents]) => [purpose, money((cents / 100).toFixed(2)) + " 元"]),
         ["待应付明细", info.sourceCount + " 行"], ["净调整", money(snapshot.net) + " 元"],
         ["付款方式", "电汇"], ["本次应付", money(snapshot.target) + " 元"],
       ];

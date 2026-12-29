@@ -9,6 +9,8 @@ export type PaymentPlan = {
   reason: string;
   supplier: string;
   expected: string;
+  domestic: boolean;
+  purposes?: ("内销" | "退税候选")[];
   scope: unknown[];
 };
 export type Receipt = {

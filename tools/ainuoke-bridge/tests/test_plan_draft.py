@@ -12,7 +12,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from ainuoke_bridge.plan_draft import (
-    PlanError, make_plan, process_plan_draft, shares, valid_request_id, validate_plan,
+    PlanError, make_plan, payment_header, process_plan_draft, shares, valid_request_id, validate_plan,
 )
 
 
@@ -30,12 +30,23 @@ def fixture():
     return rows, result
 
 
+def mixed_fixture():
+    rows, data = fixture()
+    for row in rows[:2]:
+        row.update(declaration="样衣", item="", declared=D(0), quantity=D(0), sample=True)
+    first, second = data["groups"]
+    second.update(selected=True, lines=[first["lines"].pop()], sum="19.98", purpose="退税候选")
+    first.update(sum="9.99", purpose="内销")
+    return rows, data
+
+
 class PlanTests(unittest.TestCase):
     def test_stable_proportional_shares_and_genuine_ids(self):
         rows, result = fixture()
         plan = make_plan(rows, result)
         self.assertEqual(plan["reason"], "")
         self.assertEqual(plan["count"], 3)
+        self.assertNotIn("purposes", plan)
         self.assertEqual(plan["ids"], ["41", "42", "43"])
         self.assertEqual([r["pay"] for r in plan["scope"]], ["5.00", "4.99", "19.98"])
         self.assertEqual([r["adjustment"] for r in plan["scope"]], ["0.00", "-0.01", "-0.02"])
@@ -43,7 +54,7 @@ class PlanTests(unittest.TestCase):
         with self.assertRaisesRegex(PlanError, "不足一分"):
             shares([D(1), D(2)], D(".01"))
 
-    def test_multiple_tickets_one_pp_and_no_mixed_purpose(self):
+    def test_multiple_tickets_one_pp_by_purpose(self):
         rows, data = fixture()
         first, second = data["groups"]
         rows[2]["declaration"] = "B2"
@@ -53,11 +64,52 @@ class PlanTests(unittest.TestCase):
         validate_plan(plan, D("7.72"))
         self.assertEqual([r["ticket"] for r in plan["scope"]], [1, 1, 2])
         second["purpose"] = "内销"
-        self.assertIn("用途", make_plan(rows, data)["reason"])
+        mixed = make_plan(rows, data)
+        validate_plan(mixed, D("0.2"))  # First cap 10.00, second domestic.
+        self.assertFalse(mixed["domestic"])
+        self.assertEqual(mixed["purposes"], ["退税候选", "内销"])
+        self.assertEqual(payment_header({"Remark": "保留"}, mixed)["Remark"],
+                         "保留 内销 19.98 元，退税候选 9.99 元")
+        with self.assertRaises(PlanError):
+            payment_header({"Remark": "字" * 990}, mixed)
+        with self.assertRaises(PlanError):
+            validate_plan(mixed, D("0.19"))
+        legacy = {k: v for k, v in plan.items() if k != "purposes"}
+        validate_plan(legacy, D("7.72"))
+        for labels in (None, [], ["内销"], ["退税候选", "其他"], ["内销", "内销"]):
+            with self.assertRaises(PlanError):
+                validate_plan(dict(mixed, purposes=labels))
         first["purpose"] = "内销"
         self.assertTrue(make_plan(rows, data)["domestic"])
         second["sum"] = "19.99"
         self.assertTrue(make_plan(rows, data)["reason"])
+
+    def test_mixed_sample_policy(self):
+        valid = make_plan(*mixed_fixture())
+        validate_plan(valid, D("0.8"))
+        with self.assertRaisesRegex(PlanError, "上限"):
+            validate_plan(valid, D("0.79"))
+        with self.assertRaises(PlanError):
+            validate_plan(dict(valid, purposes=["退税候选", "内销"]))
+        for delta in (dict(declaration="A1"), dict(item="1"), dict(bgQty="1"), dict(declared="0.01")):
+            bad = deepcopy(valid)
+            bad["scope"][0].update(delta)
+            with self.assertRaises(PlanError):
+                validate_plan(bad)
+        del valid["purposes"]
+        with self.assertRaises(PlanError):
+            validate_plan(valid)
+        rows, data = mixed_fixture()
+        data["groups"][0]["lines"] = [dict(source="4", original="5.00", value="5.00"),
+                                      dict(source="5", original="5.00", value="4.99")]
+        self.assertTrue(make_plan(rows, data)["reason"])
+        first = data["groups"][0]
+        second = dict(selected=True, lines=[first["lines"].pop()], sum="4.99", purpose="内销")
+        first["sum"] = "5.00"
+        data["groups"].append(second)
+        split = make_plan(rows, data)
+        validate_plan(split, D("0.8"))
+        self.assertEqual(split["purposes"], ["内销", "退税候选", "内销"])
 
     def test_invalid_excel_evidence_can_only_be_saved_without_submission(self):
         for delta in (dict(id=""), dict(id="42"), dict(id="00123"), dict(id=str(2**53)),
@@ -110,12 +162,16 @@ class OfflineTests(unittest.TestCase):
         from flask import Flask
         cls.enterClassContext(Flask("test").test_request_context("/api/plan-draft", method="POST"))
 
-    def submit(self, fault="", change=None, change_draft=None):
+    def submit(self, fault="", change=None, change_draft=None, mixed=False):
         import erp
         from toolbox_offline_erp import OfflineERP
         upstream = OfflineERP()
         upstream.start(plan_only=True)
-        plan = make_plan(*fixture())
+        plan = make_plan(*(mixed_fixture() if mixed else fixture()))
+        if mixed:
+            for row in upstream.draft.payable + upstream.draft.details:
+                if row["DocumentID"] in (41, 42):
+                    row.update(InvoiceNo="样衣", itemno=None, bgNum="", BGAmount=None)
         if change:
             change(upstream.draft.payable)
         if change_draft:
@@ -128,7 +184,24 @@ class OfflineTests(unittest.TestCase):
         with patch.object(erp, "_exchange", upstream.exchange):
             receipt = process_plan_draft(dict(token="test-sample-one"), plan, str(uuid4()))
         self.assertEqual(set(receipt), {"state", "pp", "message"})
+        self.last_main = upstream.draft.main
         return receipt, upstream.draft.writes
+
+    def test_one_mixed_draft_and_sample_drift(self):
+        receipt, calls = self.submit(mixed=True, change=lambda rows: rows.append(
+            dict(rows[0], id=44, PurContractNo="Other", bgname="Different")))
+        self.assertEqual(receipt["state"], "draft", receipt)
+        self.assertEqual(calls, [6086198, "/kaijin/form/formdata/saveFormData", 6086414])
+        self.assertEqual(self.last_main["Remark"], "保留原文 内销 9.99 元，退税候选 19.98 元")
+        for delta in (dict(itemno=2), dict(bgNum=1), dict(BGAmount=1), dict(bgname="other")):
+            receipt, calls = self.submit(mixed=True, change=lambda rows: rows[0].update(delta))
+            self.assertEqual((receipt["state"], calls), ("rejected", []))
+            receipt, calls = self.submit(mixed=True, change_draft=lambda rows: rows[-1].update(delta))
+            self.assertEqual((receipt["state"], calls), ("uncertain", [6086198]))
+        for fault in ("generation timeout", "wrong line", "changed note", "lost response"):
+            receipt, calls = self.submit(fault, mixed=True)
+            self.assertEqual(receipt["state"], "uncertain", fault)
+            self.assertEqual(calls.count(6086198), 1)
 
     def test_one_draft_and_read_back(self):
         receipt, calls = self.submit()

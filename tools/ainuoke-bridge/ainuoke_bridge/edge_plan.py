@@ -8,7 +8,7 @@ import time
 
 from . import edge_guard
 from .edge_reads import describe, build, require
-from .plan_draft import process_plan_draft, valid_request_id, validate_plan
+from .plan_draft import payment_header, process_plan_draft, valid_request_id, validate_plan
 
 CLAIMS = Path("/edge-state/plan-drafts")
 
@@ -104,7 +104,8 @@ class Draft:
         require(len(rows) == len(amounts) and {bill.ident(r, "DocumentID") for r in rows} == set(amounts))
         changes = {bill.ident(r): amounts[bill.ident(r, "DocumentID")] for r in rows}
         require(len(changes) == len(rows))
-        fixed = draft_form.build_payment_save(data["formObj"], child["formObj"], main, rows,
+        header = payment_header(main, self.plan)
+        fixed = draft_form.build_payment_save(data["formObj"], child["formObj"], header, rows,
                                               changes, self.plan["domestic"])
         # The engine timestamps the main and child envelopes at serialization.
         stamp = body["beginTime"]
