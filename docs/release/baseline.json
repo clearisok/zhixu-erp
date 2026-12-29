@@ -7853,6 +7853,15 @@
       "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
       "supersedes": "issue298-sync-audit-responsive-20261229",
       "changeReason": "Preserve sync records v1, Safari accessibility and responsive acceptance criteria when integrating main after PR #297."
+    },
+    {
+      "id": "issue298-sync-audit-integration-84a18c28",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "5289e7cb56007c2df6976738032bd7c22dedbf79",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-integration-a0ca346c",
+      "changeReason": "Retain the previously integrated sync records v1 evidence when importing the order refresh changes from main after PR #301."
     }
   ],
   "pages": [
