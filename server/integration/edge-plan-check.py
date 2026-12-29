@@ -8,7 +8,7 @@ import tempfile
 import time
 from unittest import TestCase, main
 from unittest.mock import patch
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 
@@ -19,8 +19,8 @@ def offline(event, args):
 
 sys.addaudithook(offline)
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "ainuoke-bridge"))
-from ainuoke_bridge import edge_guard, edge_personal, edge_plan, edge_sessions
-from ainuoke_bridge.personal_session import PersonalSessions
+from ainuoke_bridge import edge_guard, edge_personal, edge_plan, edge_sessions, server_source
+from ainuoke_bridge.ainuoke_client import AinuokeClient
 from toolbox_offline_erp import OfflineERP
 
 
@@ -31,11 +31,6 @@ def example():
                  adjustment="-1.00", pay=f"{n*5-1}.00") for i, n in [(41, 1), (42, 1), (43, 4)]]
     return dict(count=3, version=0, reason="", expected="27.00", domestic=True, supplier="Vendor",
                 ids=[r["id"] for r in rows], scope=rows)
-
-
-class Offline:
-    def request(self, **kwargs):
-        return {"data": {"isOk": True, "sessionId": "test-session", "jwtToken": "test-sample-one"}}
 
 
 class DraftTests(TestCase):
@@ -56,13 +51,16 @@ class DraftTests(TestCase):
         self.enterContext(patch.object(edge_plan, "CLAIMS", root / "claims"))
         self.enterContext(patch.object(edge_personal, "origin", return_value=self.base))
         self.enterContext(patch.object(edge_personal, "build_opener", return_value=self))
+        self.enterContext(patch.object(server_source, "build_opener", return_value=self))
         edge_plan._engine()
         from flask import Flask
         self.enterContext(Flask("offline").test_request_context("/api/plan-draft", method="POST"))
         self.upstream = OfflineERP()
         self.upstream.start(plan_only=True)
         self.steps = []
-        self.site = edge_personal.Intranet(PersonalSessions(transport=Offline), authorize=self.steps.append)
+        self.logins = []
+        self.login_reply = {"data": {"isOk": True, "sessionId": "test-session", "jwtToken": "test-sample-one"}}
+        self.site = edge_personal.Intranet(authorize=self.steps.append)
         self.remote = edge_sessions.RemoteSessions()
         self.enterContext(patch.object(edge_sessions, "call", side_effect=self.site.handle))
         self.actor, self.key, self.request = (str(uuid4()) for _ in range(3))
@@ -74,13 +72,55 @@ class DraftTests(TestCase):
         target = urlsplit(req.full_url)
         assert target.netloc == "example.invalid" and req.get_header("Referer").startswith(self.base + "/")
         assert 0 < timeout <= 20
-        reply = self.upstream.exchange(req.get_method(), target.path, req.headers, data=req.data)
+        if target.path == AinuokeClient.LOGIN_PATH:
+            # Exercise LoginTransport and the same last-hop guard as production.
+            params = parse_qs(target.query)
+            self.assertEqual(req.get_method(), "GET")
+            self.assertEqual(params["isCoverLogin"], ["false"])
+            self.assertEqual(params["password"], ["fake-pass"])
+            self.logins.append(params["userName"][0])
+            reply = self.login_reply
+        else:
+            self.assertEqual(req.get_header("Authorization"), "test-sample-one")
+            reply = self.upstream.exchange(req.get_method(), target.path, req.headers, data=req.data)
         packet = BytesIO(json.dumps(reply).encode())
         packet.status = 200
         return packet
 
     def draft(self):
         return self.remote.plan_draft(self.actor, self.key, self.request, example())
+
+    def test_personal_login_and_draft_with_collector_username(self):
+        self.key = str(uuid4())
+        self.assertEqual(self.remote.dispatch(dict(actor=self.actor, action="login", username="ＰＵＢ",
+                                                   password="fake-pass", generation=self.key)), "connected")
+        self.assertEqual(self.logins, ["Example", "ＰＵＢ"])
+        self.assertEqual(self.draft()["state"], "draft")
+        self.assertEqual(self.draft()["state"], "uncertain")
+        self.assertEqual([s for s in self.steps if s != "read"], ["generate", "save", "finish"])
+        self.assertEqual(len(self.logins), 2)
+
+    def test_same_username_seat_refusal_never_borrows_a_session(self):
+        self.login_reply = {"data": {"isOk": False, "message": "席位已满"}}
+        self.key = str(uuid4())
+        self.assertEqual(self.remote.dispatch(dict(actor=self.actor, action="login", username="pub",
+                                                   password="fake-pass", generation=self.key)), "seats")
+        self.assertEqual(self.remote.dispatch(dict(actor=self.actor, action="view")), "idle")
+        self.assertEqual(self.draft()["state"], "rejected")
+        self.assertEqual(self.logins, ["Example", "pub"])
+        self.assertFalse(self.upstream.draft.writes)
+
+    def test_replaced_personal_session_cannot_save(self):
+        def replace(step):
+            self.steps.append(step)
+            if step == "save":
+                owner = self.site.sessions.owners[self.actor]
+                owner.accept(type(owner.session)(jwt_token=owner.session.jwt_token, session_id="replacement"))
+        self.site.authorize = replace
+        self.assertEqual(self.draft()["state"], "uncertain")
+        self.assertIn("save", self.steps)
+        self.assertEqual(self.upstream.draft.writes, [6086198])
+        self.assertNotIn("finish", self.steps)
 
     def test_only_one_draft_and_replay_refused(self):
         self.assertEqual(self.draft()["state"], "draft")
