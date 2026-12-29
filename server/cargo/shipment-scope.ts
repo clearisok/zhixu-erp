@@ -22,7 +22,6 @@ export type Line = {
   batch: GpsBatch;
   receiptIssue: string;
   compatibleUnit: boolean;
-  effectiveAtSource: boolean;
 };
 export function freshCapture(snapshot: GpsSnapshot, now = Date.now()) {
   const age = now - Date.parse(snapshot.capturedAt);
@@ -58,7 +57,11 @@ function receiptIssue(item: GpsItem, b: GpsBatch, proof?: Allocation) {
     a.outbound !== b.outbound
   )
     return "出运依据待核";
-  if (!item.unit || item.unitConflict || !m.unit || m.unitMixed || !a.unit)
+  // The projection must preserve the dispatch ledger's own unit.
+  if (
+    !item.unit || item.unitConflict || !m.unit || m.unitMixed ||
+    !a.unit || a.unit !== b.shipmentUnit
+  )
     return "出运单位待核";
   if (
     b.outbound === "waiting" &&
@@ -114,7 +117,6 @@ export function batches(
             !proof.material.unitStatus &&
             proof.material.unit === item.unit &&
             proof.shipment.unit === item.unit,
-          effectiveAtSource: proof?.shipment.status === "生效",
         });
         groups.set(batch.group, lines);
       }

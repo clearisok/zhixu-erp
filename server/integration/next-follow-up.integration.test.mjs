@@ -1438,6 +1438,86 @@ function reviewTickets(f) {
   f.declarations.rows.push(["D2", "WAIT-CX"]);
 }
 
+test("Archived receipt: restore the original day on desktop and mobile without updating the legacy row", {
+  timeout: 90000,
+}, async t => {
+  const { ownedContracts } = await import("../cargo/contract-scope.ts");
+  const { matchContracts } = await import("../cargo/gps-view.ts");
+  const { batches, evidence } = await import("../cargo/shipment-scope.ts");
+  const { validateArchivedReceipts } = await import("../local-edition/historical-arrivals.ts");
+  const f = await fixture(t, true);
+  function archivedFeed(feed) {
+    sameInvoice(feed);
+    feed.ledgers[6086930].rows[0].splice(-2, 2, "码", "草拟");
+    feed.ledgers[6086930].rows[1][6] = "";
+  }
+  f.refresh(0, undefined, archivedFeed);
+  const archived = f.edition.gps;
+  const owners = await ownedContracts(f.pool);
+  const [[group, lines]] = batches(archived, matchContracts(archived, owners), () => true);
+  assert.equal(lines.length, 2);
+  const proof = evidence(lines);
+  const arrived = day(-1);
+  const members = proof.members.map(member => {
+    const { identity, ...legacy } = member;
+    assert.equal(identity.version, 3);
+    return legacy;
+  });
+  await f.pool.query(
+    `INSERT INTO cargo_batch_arrivals(group_key,fingerprint,members,captured_at,departed,arrived,actor_id)
+     SELECT $1,$2,$3,$4,$5,$5,id FROM app_users WHERE username='drill-buyer'`,
+    [group, proof.legacy(), JSON.stringify(members), archived.capturedAt, arrived],
+  );
+  const saved = async () => (await f.pool.query("SELECT * FROM cargo_batch_arrivals")).rows;
+  const before = await saved();
+  assert.equal(before.length, 1);
+  const overview = () => f.request("buyer", "cargo/gps");
+  f.refresh(0, undefined, archivedFeed);
+  assert.equal((await overview()).shipments[0].phase, "待复核");
+  const pins = validateArchivedReceipts(archived, owners, [{
+    group_key: group, fingerprint: before[0].fingerprint, capture: before[0].captured_at, arrived,
+  }]);
+  f.edition.gps.arrivalProofs = pins;
+  const result = await overview();
+  const row = result.shipments[0];
+  assert.deepEqual([row.confirmed, row.lines, row.unitWarnings], [2, 2, 1]);
+  assert.deepEqual(row.arrivals, [arrived]);
+  assert.equal(row.arrivalSource, "manual");
+  assert.equal(row.phase, "全部到厂");
+  assert.equal(result.arrivals[group], undefined);
+  assert.ok(!Object.hasOwn(result.calendar.dates, group));
+  const detail = await f.request("follow", shipmentApi(group));
+  assert.ok(detail.lines.every(l => l.batch.arrived === arrived));
+  await withDeskBrowser(t, f, async ({ login, command, visit, until, evaluate, screen, errors }) => {
+    await login("buyer");
+    for (const width of [1440, 390]) {
+      const mobile = width === 390;
+      await command("Emulation.setDeviceMetricsOverride", {
+        width, height: mobile ? 844 : 960, deviceScaleFactor: 1, mobile,
+      });
+      await visit("/transit");
+      const ticket = "[...document.querySelectorAll('tr')].find(row=>row.innerText.includes('DEMO-CX'))";
+      await until(ticket + "?.innerText.includes('人工登记')", "restored arrival");
+      const text = await evaluate(ticket + ".innerText");
+      assert.ok(text.includes(arrived));
+      assert.match(text, /全部到厂/);
+      assert.doesNotMatch(text, /待复核|确认到厂|处理待核对/);
+      await screen("restored-arrival-" + width);
+    }
+    assert.deepEqual(errors, []);
+  });
+  f.refresh(0, undefined, feed => {
+    archivedFeed(feed);
+    feed.materials.rows[1][feed.materials.fields.indexOf("ckmxid")] = 987;
+  });
+  f.edition.gps.arrivalProofs = pins;
+  const changed = (await overview()).shipments[0];
+  assert.equal(changed.phase, "待复核");
+  assert.equal(changed.confirmed, 0);
+  assert.deepEqual(await saved(), before);
+  assert.equal((await f.pool.query("SELECT id FROM cargo_shipment_actions")).rowCount, 0);
+});
+
 test("Outbound UI: desktop and narrow ticket review, cancel, remove, receipt scope, restore and read-only history", {
   timeout: 100000,
 }, async t => {
