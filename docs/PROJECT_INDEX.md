@@ -1,3 +1,5 @@
+2026-12-29 · main **67667661787497482d7fc5a32dd9eab7acb0a4cc** · [#294 出运建议导出](tasks/active/issue294-shipping-advice-excel.md) · [物料追踪](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2026-12-29 · main **ffc3399497d23825999254ba9b8921f5cc84a736** · [#292 物料详情按筛选结果导出 Excel](tasks/active/issue292-material-page-excel.md) · [物料追踪](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-29 · main **2ca43a5840f8636c68792fd8113002c811a6c4bc** · [#283 历史签收](tasks/active/issue283-outbound.md) · [#289 开票记录](tasks/active/issue289-plan-records.md) · [联合发布授权](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8171857179)

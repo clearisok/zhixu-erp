@@ -13,7 +13,7 @@ import { startPage } from "./start-page.js";
 import { followPage, followQuery } from "./follow-page.js";
 import { routeOrderGroups, selectedMembers } from "./order-groups.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
-import { exportFields, trackingExport } from "./tracking-export.js";
+import { adviceExport, exportFields, trackingExport } from "./tracking-export.js";
 import {
   sortTracking,
   trackingCandidates,
@@ -160,8 +160,9 @@ export async function routeGps(
   }
   const follow = v4 && p.has("follow") ? followQuery(p) : null;
   const selection = v4 ? p.get("exportFields") : null;
-  const exportCols = selection === null ? null : exportFields(selection);
-  if (selection !== null && (!exportCols || follow || p.has("page") || p.has("advice"))) bad();
+  const exportCols = selection === null || p.has("advice") ? null : exportFields(selection);
+  const exportAdvice = selection === "advice" && p.get("advice") === "1";
+  if (selection !== null && (follow || p.has("page") || (!exportCols && !exportAdvice))) bad();
   const id = p.get("orderId");
   if (id !== null && !identityUuid.test(id)) bad();
   const groupId = p.get("orderGroupId");
@@ -348,16 +349,18 @@ export async function routeGps(
       review: on("review"),
       overseas: on("overseas"),
     };
-    if (exportCols) {
+    if (exportCols || exportAdvice) {
       // One authorized read, before pagination. Do not send the underlying
       // transaction history for every matching material to the browser.
-      const { all, pending } = trackingCandidates(s, selected, filters, null, view?.project);
+      const { all, pending } = trackingCandidates(s, selected, filters, plans, view?.project);
       if (pending) throw new HttpError(409, "tracking_pending", "部分物料明细未就绪，请刷新后重试");
       sortTracking(all, filters);
       sendJson(response, 200, {
         capturedAt: s.capturedAt,
         day: s.day,
-        ...trackingExport(all, exportCols, filters, s.day),
+        ...(exportCols
+          ? trackingExport(all, exportCols, filters, s.day)
+          : adviceExport(all, filters, s.day, plans !== null)),
       });
     } else {
       sendJson(response, 200, trackingPage(s, selected, filters, plans, view?.project));

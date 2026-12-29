@@ -35,16 +35,12 @@ import { MaterialSettings, fmt, gapTone } from "./material-settings";
 import {
   exportFields, itemDescription, quantityDisplay, unitLabel, type trackingExport,
 } from "../../server/cargo/tracking-export";
+import { adviceColumns, adviceRows } from "../../server/cargo/tracking-advice";
 import type { TrackingResult } from "../../server/cargo/tracking-page";
 import {
   columns,
   values,
   purchaseReceipts,
-  available,
-  quantity,
-  route,
-  missing,
-  reservedShipment,
   iname,
   type Material,
   type Options,
@@ -74,13 +70,23 @@ type Open = (r: Material, col?: number) => void;
 const columnLabel = (j: number) => j === -1 ? "品名 / 颜色" : columns[j];
 function saveWorkbook(
   { rows, suffixes }: ReturnType<typeof trackingExport>,
-  fields: readonly number[],
+  fields: readonly number[] | "advice",
   signal: AbortSignal,
 ) {
-  return exportRows("物料详情", [fields.map(columnLabel), ...rows], (sheet) => {
-    fields.forEach((j, i) => {
-      sheet.getColumn(i + 1).width = j === -1 ? 64 : j === 4 || j === 20 ? 40 : 22;
-    });
+  const headers = fields === "advice" ? adviceColumns : fields.map(columnLabel);
+  const name = fields === "advice" ? "出运建议" : "物料详情";
+  return exportRows(name, [headers, ...rows], (sheet) => {
+    if (fields === "advice") {
+      sheet.getColumn(1).width = 28;
+      sheet.getColumn(1).alignment = { wrapText: true, vertical: "middle" };
+      sheet.getColumn(2).width = 42;
+      sheet.getColumn(8).width = 28;
+      sheet.getColumn(9).width = 28;
+    } else {
+      fields.forEach((j, i) => {
+        sheet.getColumn(i + 1).width = j === -1 ? 64 : j === 4 || j === 20 ? 40 : 22;
+      });
+    }
     // Excel displays the hint while the underlying quantity remains summable.
     for (const { row, col, text } of suffixes) {
       const cell = sheet.getCell(row, col);
@@ -206,99 +212,31 @@ function Advice({
       <GpsTable
         flat
         label="出运建议"
-        columns={[
-          "款号 / 合同",
-          "品名 / 颜色",
-          "入库数",
-          "已出运",
-          "待办数量",
-          "开工日",
-          "需到厂日",
-          "出运建议",
-          "最迟出运 / 已提日",
-          "预计到柬日期",
-        ]}
-        rows={data.items.flatMap((r) => {
-          const free = available(r, opt, day),
-            plan = route(r.start, day, r.name),
-            v = values(r, opt, day);
-          const action = !data.canPlan
-            ? "无排单权限"
-            : !plan
-              ? "待排单"
-              : plan.mode
-                ? "建议 · " + plan.mode
-                : "快递仍晚，需协调";
-          const row = (
-            id: string,
-            qty: number | null,
-            flag: React.ReactNode,
-            date: string,
-            eta: string,
-            col: number,
-            unit = r.unit,
-          ) => ({
-            id: materialId(r) + ":" + id,
+        columns={adviceColumns}
+        rows={data.items.flatMap(r =>
+          adviceRows(r, r.start, opt, day, data.canPlan).map(line => ({
+            id: materialId(r) + ":" + line.id,
             cells: [
               <div key="m">
                 {r.style}
                 <small>{r.contract}</small>
               </div>,
-              <button key="r" className="wn-link" onClick={() => open(r, col)}>
-                {iname(r)}
+              <button key="r" className="wn-link" onClick={() => open(r, line.col)}>
+                {line.name}
               </button>,
-              fmt(v[10]),
-              fmt(v[17]),
-              <button key="n" className="wn-link" onClick={() => open(r, col)}>
-                {fmt(qty)} {unit}
+              fmt(line.received),
+              fmt(line.sent),
+              <button key="n" className="wn-link" onClick={() => open(r, line.col)}>
+                {fmt(line.qty)} {line.unit}
               </button>,
-              r.start || "—",
-              plan?.due || "—",
-              flag,
-              date || "—",
-              eta || "—",
+              line.start,
+              line.due,
+              <Badge key="flag" tone={line.tone}>{line.flag}</Badge>,
+              line.date,
+              line.eta,
             ],
-          });
-          return [
-            ...(free !== null && free > 0
-              ? [
-                  row(
-                    "need",
-                    free,
-                    <Badge tone={plan?.mode ? "indigo" : "yellow"}>
-                      {action}
-                    </Badge>,
-                    plan?.limit || "",
-                    plan?.eta || "",
-                    10,
-                  ),
-                ]
-              : []),
-            ...r.b
-              .filter((t) => reservedShipment(t, day))
-              .map((t) =>
-                row(
-                  "held" + t.id,
-                  quantity(t, opt.extra),
-                  <Badge tone="green">已提 · {t.mode || "方式待核"}</Badge>,
-                  t.outbound === "waiting" ? t.date : t.day,
-                  t.eta,
-                  16,
-                  t.unit ?? r.unit,
-                ),
-              ),
-            ...missing(r).map((t) =>
-              row(
-                "issue" + t.id,
-                quantity(t, opt.extra),
-                <Badge tone="yellow">已出库待核</Badge>,
-                "",
-                "",
-                14,
-              ),
-            ),
-          ];
-        })}
+          })),
+        )}
       />
     </div>
   );
@@ -422,15 +360,15 @@ export function MaterialDesk({
   const wide = !custom && view === "全部 23 列";
   const normal = !custom && view === "常用列";
   const cols = custom ?? (flat && !wide ? [1, ...modes[view]] : modes[view]);
-  const selection = fields.current?.ids.join(",") ?? view;
+  const selection = advice ? "advice" : fields.current?.ids.join(",") ?? view;
   const exportParams = new URLSearchParams(params);
   exportParams.delete("page");
   exportParams.set("exportFields", selection);
   const exportPath = "cargo/gps/materials?" + exportParams;
-  const count = data?.totals?.count ?? 0;
-  const canExport = groups.ready && !fields.restoring && count > 0 && !exporting;
+  const count = (advice ? data?.adviceCount : data?.totals?.count) ?? 0;
+  const canExport = groups.ready && (advice || !fields.restoring) && count > 0 && !exporting;
   const downloadRef = useRef<AbortController | null>(null);
-  useEffect(() => () => downloadRef.current?.abort(), [exportPath, inDetail, data?.capturedAt, count]);
+  useEffect(() => () => downloadRef.current?.abort(), [exportPath, inDetail, data?.capturedAt, data?.day, data?.canPlan, count]);
   async function download() {
     if (!canExport || !data || downloadRef.current) return;
     const controller = new AbortController();
@@ -438,15 +376,17 @@ export function MaterialDesk({
     setExporting(true);
     notify("");
     try {
-      const result: ReturnType<typeof trackingExport> & Pick<TrackingResult, "capturedAt" | "day"> =
+      const result: ReturnType<typeof trackingExport> & Pick<TrackingResult, "capturedAt" | "day"> & { canPlan?: boolean } =
         await json(exportPath, {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
         });
       if (controller.signal.aborted) return;
-      const columns = exportFields(selection)?.fields;
+      const columns = advice ? "advice" : exportFields(selection)?.fields;
+      const width = columns === "advice" ? adviceColumns.length : columns?.length;
       if (!columns || result.capturedAt !== data.capturedAt || result.day !== data.day ||
-          result.rows.length !== count || result.rows.some(row => row.length !== columns.length)) {
-        notify("物料明细已变化，请刷新后重新导出");
+          (advice && result.canPlan !== data.canPlan) || result.rows.length !== count ||
+          result.rows.some(row => row.length !== width)) {
+        notify(area + "已变化，请刷新后重新导出");
         return;
       }
       await saveWorkbook(result, columns, controller.signal);
@@ -454,7 +394,7 @@ export function MaterialDesk({
       if (controller.signal.aborted) return;
       const status = (error as { status?: number }).status;
       if (status === 401 || status === 403) req.retry();
-      notify(status === 409 ? "物料明细或订单组已变化，请刷新后重新导出" : "物料详情导出失败，请重试");
+      notify(status === 409 ? area + "或订单组已变化，请刷新后重新导出" : area + "导出失败，请重试");
     } finally {
       downloadRef.current = null;
       setExporting(false);
@@ -536,7 +476,7 @@ export function MaterialDesk({
   );
   return (
     <div className={detail ? "wg-panel" : "wg-panel wg-ledger"}>
-      {exportTarget && !advice && !detail && createPortal(
+      {exportTarget && !detail && createPortal(
         <button className="wn-btn" type="button" disabled={!canExport} onClick={download}>
           <FileDown aria-hidden="true" />
           {exporting ? "导出中…" : "导出数据"}
