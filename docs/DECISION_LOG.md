@@ -1,8 +1,12 @@
 # 决策日志
 
+### D275-V3.4 · 创建报价版本时按订单选择跟进
+
+2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8171696604) · [核验](tasks/active/issue275/revision-orders.md)。替代 D275-V3.2 自动提示新版的选择方式。已启用台账的经销报价从[来源修订](../server/quotes/fx-ledger/revision-orders.ts)中默认全选可跟进的整单。可取消部分或全部。创建时复核来源并在同一事务[留档](../database/migrations/0083_quote_revision_followups.sql)。未选则留在上一版，禁止越过未选版本。绑定采用来源或最近一次有效暂存，保留原成交价、暂存快照和逐色核对。旧记录无选择留档时延续原继承逻辑。成本设置仍维护加成参数，录入界面合并展示，不改变计算口径。
+
 ### D275-V3.2 · 按方案先填成本，改版跟进与成交分开
 
-2026-12-28 · Active · [用户要求](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8155279089) · [范围和本机核验](tasks/active/issue275/entry-flow.md)。启用台账的 Next 经销报价按[基础资料、成本、报价](../features/quote-center/components/quote-entry-flow.tsx)录入。首次明确保存成本后，即使数值相同，[已复核内估](../server/quotes/plan-estimates.ts)也与后续报价编辑分离。保留 D275-V3.1 的确认保护和只读明细。
+2026-12-28 · Partially Superseded · 跟进选择由 D275-V3.4 替代。[用户要求](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8155279089) · [范围和本机核验](tasks/active/issue275/entry-flow.md)。启用台账的 Next 经销报价按[基础资料、成本、报价](../features/quote-center/components/quote-entry-flow.tsx)录入。首次明确保存成本后，即使数值相同，[已复核内估](../server/quotes/plan-estimates.ts)也与后续报价编辑分离。保留 D275-V3.1 的确认保护和只读明细。
 
 [跟进新版](../server/quotes/fx-ledger/quote-lineage.ts)仅对连续继承并能逐色匹配的未锁定在途订单提示。价格未确认时可跟进，原暂存、实际采用价与既有订单改价流程保留。此项补充不授予自动换价权限。
 
@@ -18,7 +22,7 @@
 
 2026-12-28 · [用户批准本机 Next v3](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8143778389) · [开发与核验](tasks/active/issue275/implementation-v3.md)。限启用价格台账的 Next 经销报价。D-018 整单内估、D275 速览与 D204-V5 仅按汇率变化调价的对应部分由本决定替代。其他渠道、加工报价、订单采用、品牌政策及客户文件隔离保留。
 
-[方案内估](../server/quotes/plan-estimates.ts)按报价、修订、方案追加版本，[确认留档](../database/migrations/0081_quote_plan_estimates.sql)与人工复核独立。[工作台](../features/next-desk/board/quote-price-inspector.tsx)突出默认修订、最新确认价、当前含加成估算和同方案差额。订单沿用实际采用和计价交期。[单方案调价](../server/quotes/fx-ledger/plan-adjustments.ts)支持同汇率议价与汇率变更。复核不改历史，议价不影响成本，美元工价随适用档重算。
+[方案内估](../server/quotes/plan-estimates.ts)按报价、修订、方案追加版本，[确认留档](../database/migrations/0082_quote_plan_estimates.sql)与人工复核独立。[工作台](../features/next-desk/board/quote-price-inspector.tsx)突出默认修订、最新确认价、当前含加成估算和同方案差额。订单沿用实际采用和计价交期。[单方案调价](../server/quotes/fx-ledger/plan-adjustments.ts)支持同汇率议价与汇率变更。复核不改历史，议价不影响成本，美元工价随适用档重算。
 
 ### D275 · Next 经销报价速览与业务简称
 
@@ -29,6 +33,12 @@
 [速览](../features/next-desk/board/quote-price-inspector.tsx)的估算总成本取同一报价已保存的当前估算。它可以独立修改，切换修订、方案和调价档不切换估算。下方[只读对照](../server/quotes/fx-ledger/price-summary.ts)按对应修订和方案取当档成本，先判完整再应用当时加成率，不计销售调价差额。保留实际报出价、客户确认及订单成交各自的来源。无快照或前档证据不完整时不得用当前值补历史。
 
 [修订和方案创建](../server/quotes/version-workflows.ts)与[调价发布](../server/quotes/fx-ledger/events.ts)各自记录 1–5 字业务简称或短原因。按实际发布批次取原因，历史无值不推断。保留原系统编号、对客名称和完整原因。既有权限约束继续生效，不改变客户文件、订单、财务及汇率定价规则。
+
+### D289 · 开票记录与专用内网付款申请
+
+2026-12-29 · Active · [批准的 v1 本机开发和隔离验收](tasks/active/issue289-plan-records.md)。扩展 D286 的站内核算，保留原表不落库和上限管理边界。[本人确认快照与办理事件](../database/migrations/0081_toolbox_plan_records.sql) 只追加。先留档，再依据本人连接和当前规则核对来源，防止并发重复占用。未发起可重新核实，结果不明只回查。
+
+保留 D284 默认只读及旧公网禁用。在[专用开票通道](../server/edge/plan-drafts.ts)逐步授权，不复开 D279-V3 的上传和收票写入。按[实际待应付明细](../tools/ainuoke-bridge/ainuoke_bridge/plan_draft.py)合并生成并普通保存一张 PP，不编造票号、不送审、不付款。真实使用仍需另行批准。
 
 ### D283 · 按实际出库核对直采分配
 

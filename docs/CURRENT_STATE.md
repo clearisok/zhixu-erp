@@ -1,9 +1,9 @@
-# 织序 Next · 当前状态
+# 织序 Next · 报价中心 v3.4
 
-2026-12-29 · main **94ca53624d3292407037a9c67f379b9cc71d796a** · [#275 v3.3 常驻页头与三页切换](tasks/active/issue275/entry-header.md) · [v3.2 分步录入与改版跟进](tasks/active/issue275/entry-flow.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+2026-12-29 · main **2ca43a5840f8636c68792fd8113002c811a6c4bc** · [#275 选择跟进订单与成本构成](tasks/active/issue275/revision-orders.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
-启用台账的 Next 经销报价按修订和方案维护内部估算。工作台成本明细只读，可按权限导出 Excel。[v3.1](tasks/active/issue275/confirmation-lock.md) 的确认保护继续有效。新方案按基础资料、成本、报价录入。固定页头支持保留草稿切页，查看报价与保存复核分开。改版订单分开显示新版跟进和实际采用价。任一方案确认即保护本版全部明细，其他方案仍可确认。改汇和议价另留价格记录，改款另建修订。沿用 [v3](tasks/active/issue275/implementation-v3.md) 工作台与五字简称。
+启用台账的经销报价按[基础资料、成本和报价](tasks/active/issue275/entry-header.md)录入。成本页合并含加成估算和加成前构成。更新报价版本时默认勾选所有符合条件的关联订单，未选订单停在原版。保留实际采用价格与暂存快照。整版确认保护、调价留档和只读成本导出延续。
 
-保留 [#283 出运核对](tasks/active/issue283-outbound.md)、[#286 开票](tasks/active/issue286-invoice-plan.md) 和 [#284 内网读取](features/NEXT_EDGE.md)。出运保留主线 0078，未发布的报价内估移至 0081。旧报价演练库保持隔离。无合入主线或部署授权。
+保留主线 [#289 开票记录与申请](tasks/active/issue289-plan-records.md) 的 0081 和内网专用开关默认关闭，未发布的报价估算和订单跟进分别顺延至 0082、0083。保留 [#283 出运](tasks/active/issue283-outbound.md)、[#286 核算](tasks/active/issue286-invoice-plan.md) 和 [#284 内网读取](features/NEXT_EDGE.md)。仅本机合成数据验证，未经用户验收、合入主线或部署。
 
-[前序报价](tasks/completed/2026-12-29-quote-275-header/v32-CURRENT_STATE.md) · [同步主线](tasks/completed/2026-12-29-quote-275-header/main-CURRENT_STATE.md)
+[前序报价](tasks/completed/2026-12-29-quote-275-orders/prev-CURRENT_STATE.md) · [同步主线](tasks/completed/2026-12-29-quote-275-orders/main-CURRENT_STATE.md)

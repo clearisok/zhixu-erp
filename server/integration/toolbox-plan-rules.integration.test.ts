@@ -78,6 +78,10 @@ test("invoice plan settings enforce admin status, exact decimals and append-only
       [version, rate, b.internalUserId],
     ), { code });
 
+  for (const name of ["toolbox_plan_records", "toolbox_plan_events"]) {
+    await assert.rejects(pool.query("DELETE FROM " + name), { code: "23514" });
+    await assert.rejects(pool.query("TRUNCATE " + name + " CASCADE"), { code: "23514" });
+  }
   // Verify the actual runtime grants in a fresh local copy.
   await pool.query(await readFile("scripts/next-local/cargo.sql", "utf8"));
   const client = await pool.connect();
@@ -91,7 +95,19 @@ test("invoice plan settings enforce admin status, exact decimals and append-only
        RETURNING version, exchange_rate, tax_factor, uplift_factor`,
       [b.internalUserId],
     );
-    for (const sql of ["SELECT actor_id FROM toolbox_plan_rules", "UPDATE toolbox_plan_rules SET tax_factor=1", "DELETE FROM toolbox_plan_rules"]) {
+    const id = randomUUID();
+    await client.query(
+      `INSERT INTO toolbox_plan_records
+        (id,owner_id,supplier,target,invoice_count,calculation,rule,application)
+       VALUES ($1,$2,'sample',12.34,1,'{}','{}','{"ids":["1"]}')`, [id, b.internalUserId],
+    );
+    await client.query(
+      `INSERT INTO toolbox_plan_events(record_id, attempt, request_id, state)
+       VALUES ($1,1,$2,'processing')`, [id,randomUUID()],
+    );
+    assert.equal((await client.query("SELECT * FROM toolbox_plan_events WHERE record_id=$1",[id])).rowCount,1);
+    for (const sql of ["DELETE FROM toolbox_plan_records", "UPDATE toolbox_plan_events SET pp=''",
+      "TRUNCATE toolbox_plan_records CASCADE", "SELECT actor_id FROM toolbox_plan_rules", "UPDATE toolbox_plan_rules SET tax_factor=1", "DELETE FROM toolbox_plan_rules"]) {
       await client.query("SAVEPOINT access_check");
       await assert.rejects(client.query(sql), { code: "42501" });
       await client.query("ROLLBACK TO SAVEPOINT access_check");

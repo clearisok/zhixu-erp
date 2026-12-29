@@ -21,7 +21,7 @@ export const defaultPlanRule: PlanRule = Object.freeze({
 const columns = `version, exchange_rate::text AS "exchangeRate",
   tax_factor::text AS "taxFactor", uplift_factor::text AS "upliftFactor"`;
 
-export async function readPlanRule(pool: Pool): Promise<PlanRule> {
+export async function readPlanRule(pool: Pool | PoolClient): Promise<PlanRule> {
   const { rows } = await pool.query<PlanRule>(
     `SELECT ${columns} FROM toolbox_plan_rules ORDER BY version DESC LIMIT 1`,
   );
@@ -81,6 +81,8 @@ export function requirePlanAdmin(pool: Pool, actor: TrustedIdentity): Promise<vo
 export function savePlanRule(pool: Pool, actor: TrustedIdentity, input: unknown): Promise<PlanRule> {
   return withPlanAdmin(pool, actor, async (client) => {
     const { version, exchangeRate, taxFactor, upliftFactor } = parseRule(input);
+    // Serialize changes with the short snapshot/intent validation transaction.
+    await client.query("SELECT pg_advisory_xact_lock(289, 1)");
     // The primary key also arbitrates two simultaneous saves from the same version.
     const { rows } = await client.query<PlanRule>(
       `INSERT INTO toolbox_plan_rules(version, exchange_rate, tax_factor, uplift_factor, actor_id)

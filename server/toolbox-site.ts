@@ -144,6 +144,8 @@ function adapt(get: (key: string) => string, planView: string) {
   // lifecycle. Delegate the result and the two export actions to our view.
   const plan = get("plan.js")
     .replace("!count||!ok||sum===target", "!count||!ok")
+    .replace("if(busy||!files.length)", "if(!deskRecords.canEdit()||busy||!files.length)")
+    .replace("if(busy)return;", "if(busy||!deskRecords.editing())return;")
     .replace("el('Result').hidden=true;", "el('Result').hidden=true;deskPlan.resetFile();")
     .replace(/ function stale\(\)\{[\s\S]*?(?= function choose\()/, " function stale(){deskPlan.clear()}\n")
     .replace(
@@ -154,7 +156,11 @@ function adapt(get: (key: string) => string, planView: string) {
       '    ${deskPlan.groupHeading(g,title,status,open)}\n')
     .replace(/ function display\(data,auto\)\{[\s\S]*?(?= async function run\()/,
       " function display(data,auto){if(deskClient.acceptPlan(data)){deskPlan.render(data,rowHTML,auto);current()}}\n")
-    .replace(/ el\('Jump'\).onclick=[\s\S]*$/, "})();")
+    .replace(/ el\('Jump'\).onclick=[\s\S]*$/, ` deskRecords.bind({
+      rowHTML, recalculate:()=>run(false), calculating:()=>busy,
+      reset:()=>{file=null;el('Form').reset();el('Pick').textContent='选择或拖入待应付账款 Excel'}
+    });
+})();`)
     .replace(/将按所选商品原额比例分摊[^']+/, "按上限和原额比例重新分摊所选商品，将覆盖已填金额。费用和其他内销组保留原额。继续试算吗？")
     .replace("<td>${esc(l.cap", "<td data-cap>${esc(l.cap")
     .replace("<td>${esc(l.original)}</td>", "<td>${esc(l.original)}${deskClient.planDelta(l)}</td>");
@@ -179,6 +185,7 @@ function adapt(get: (key: string) => string, planView: string) {
     adapted.includes("11443") ||
     adapted.includes("fetch(") ||
     !adapted.includes("deskClient.route(") ||
+    !adapted.includes("deskRecords.bind(") ||
     !adapted.includes("deskClient.acceptPlan(") ||
     !adapted.includes("deskClient.checkPlan(")
   )
@@ -186,23 +193,53 @@ function adapt(get: (key: string) => string, planView: string) {
   return adapted;
 }
 
+function planHistory() {
+  return `<section class="billPanel" id="planHistory" aria-label="开票记录">
+      <table aria-label="我的开票记录" hidden>
+        <thead><tr><th>创建时间</th><th>供应商</th><th>应付金额（元）</th><th>票数</th><th>付款单状态</th><th>艾诺科单号</th></tr></thead>
+        <tbody id="planRecords"></tbody>
+      </table>
+      <p id="planEmpty" role="status">正在读取开票记录…</p>
+      <button type="button" id="planMore" class="sub link" hidden>加载更多</button>
+    </section>
+    <p id="planStatus" role="status" hidden></p>
+    <div id="planRecordError" class="err" role="alert"></div>
+    <dialog id="planPayment" aria-labelledby="planPayTitle" aria-describedby="planConsequence">
+      <div class="paneltitle"><h2 id="planPayTitle">确认生成付款单</h2></div>
+      <div class="content">
+        <dl id="planPayDetails"></dl>
+        <p id="planConsequence"></p>
+      </div>
+      <div class="foot">
+        <button id="planCancel" autofocus>取消</button>
+        <button id="planConfirm" class="primary">确认生成草稿</button>
+      </div>
+    </dialog>
+    <form id="planForm" class="billPanel" hidden>`;
+}
+
 function planResult() {
   return `<section class="billPanel" id="planResult" aria-label="核算结果" hidden>
     <div class="billFlex planActions">
-      <div class="group planViews" role="group" aria-label="开票视图">
-        <button id="planSupplierTab" aria-controls="planPreview">供应商版</button>
-        <button id="planReviewTab" aria-controls="planAdjust">核对与调整</button>
+      <div class="group planModes">
+        <div class="group planViews" role="group" aria-label="开票视图">
+          <button id="planSupplierTab" aria-controls="planPreview">供应商版</button>
+          <button id="planReviewTab" aria-controls="planAdjust">核对与调整</button>
+        </div>
+        <span id="planState" role="status"></span>
       </div>
       <div class="group planActions">
-        <span id="planState" role="status"></span>
         <button id="planUpdate" class="primary">重新核算</button>
         <div id="planOutput" class="group" hidden>
           <button id="planPrint">打印 / 存为 PDF</button>
-          <button id="planCopy" class="primary">复制开票需求</button>
+          <button id="planCopy">复制开票需求</button>
         </div>
+        <button id="planSave" hidden>仅保存开票需求</button>
+        <button id="planDraft" class="primary" hidden>确认并生成付款单</button>
       </div>
     </div>
     <p id="planNote" role="status"></p>
+    <p id="planReason" hidden></p>
     <textarea id="planText" aria-label="开票需求文字" readonly rows="8" hidden></textarea>
     <section id="planPreview" aria-label="供应商开票需求" hidden></section>
     <section id="planAdjust" aria-label="核对与调整" hidden>
@@ -259,7 +296,7 @@ export function createToolSite(
   const get = reviewedAssets(directory);
   const files = new Map<string, [string, string]>();
   const local = (name: string) => readFileSync(join(client, "toolbox-kit", name), "utf8");
-  const engine = adapt(get, local("plan-view.js"));
+  const engine = adapt(get, local("plan-view.js") + "\n;\n" + local("plan-records.js"));
   const script =
     local("desk.js") +
     "\n;\n" +
@@ -301,6 +338,10 @@ export function createToolSite(
       .replace("还没有导入批次", "请导入文件或选择批次")
       .replace("查看以前的单据", "查看本人记录")
       .replace('id="pause"', 'id="pause" hidden')
+      .replace('<div class="group" id="deskTools">', `<button id="planNew" class="primary" hidden>新建开票需求</button>
+        <button id="planBack" hidden>返回开票记录</button>
+        <div class="group" id="deskTools">`)
+      .replace('<form id="planForm" class="billPanel">', planHistory())
       .replace(/<section class="billPanel" id="planResult"[\s\S]*?(?=<div id="review" hidden>)/, planResult())
       .replace(
         "打开自动上传，或核对后批量提交。",
@@ -326,7 +367,7 @@ export function createToolSite(
       const content = plan?.settings ? planSettings(plan.rule) :
         `<div hidden>${hidden}<span id="host"></span><button id="connect"><span></span></button></div>
 <main class="wrap"><div id="woNotice" role="alert" hidden></div>${main.replace('id="pageTitle">发票与合同<', 'id="pageTitle">' + item.title + "<").replace("将文件交给 WeaveOps 处理，随时查看核对和上传结果。", item.detail)}`;
-      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${mode === "intranet"}" data-upload="${allowed.includes("upload")}"${plan ? ` data-plan-rule='${JSON.stringify(plan.rule)}'` : ""}>
+      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${mode === "intranet"}" data-simulation="${mode === "simulation"}" data-upload="${allowed.includes("upload")}"${plan ? ` data-plan-rule='${JSON.stringify(plan.rule)}'` : ""}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${plan?.settings ? "开票上限设置" : item.title} · WeaveOps</title><link rel="icon" href="${base}mark.svg">
 <link rel="stylesheet" href="${base}desk.css"><script defer src="${base}${plan?.settings ? "plan-settings" : "desk"}.js"></script></head>
@@ -336,7 +377,7 @@ export function createToolSite(
 ${plan?.administrator && !plan.settings ? '<a class="wo-account" id="planSettingsLink" href="/toolbox/plan/settings" target="_blank" rel="noopener noreferrer">开票上限设置</a>' : ""}
 <a class="wo-account" id="woAccount" href="/system-settings/ainuoke-account" target="_blank" rel="noopener noreferrer" ${item.id === "plan" ? "hidden" : ""}>艾诺科账号配置</a>
 </div></header>
-${mode === "simulation" && item.id !== "plan" ? '<div class="wrap wo-simulation" role="status">本机验收 · 模拟艾诺科，仅使用测试文件</div>' : ""}
+${mode === "simulation" && !plan?.settings ? '<div class="wrap wo-simulation" role="status">本机验收 · 模拟艾诺科，仅使用测试文件</div>' : ""}
 ${content}`;
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("X-Content-Type-Options", "nosniff");

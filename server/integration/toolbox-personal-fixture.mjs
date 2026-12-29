@@ -23,7 +23,7 @@ export function writeExamples(directory) {
   });
 }
 
-export async function isolatedTools(t, { writes = false } = {}) {
+export async function isolatedTools(t, { writes = false, planDrafts = false } = {}) {
   const base = await mkdtemp(join(tmpdir(), "pt-"));
   const state = join(base, "state");
   const storage = join(base, "data");
@@ -42,7 +42,7 @@ export async function isolatedTools(t, { writes = false } = {}) {
   );
   const vault = new Vault(state, randomBytes(32));
   await vault.checkKey();
-  const owner = new PersonalTools({ root: source, python: exe, storage, readOnly: !writes });
+  const owner = new PersonalTools({ root: source, python: exe, storage, readOnly: !writes, planDrafts });
   let now = Date.now();
   const accounts = new Accounts(vault, owner, () => now);
   const socket = join(base, "account.sock");

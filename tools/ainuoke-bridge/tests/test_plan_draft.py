@@ -1,0 +1,168 @@
+"""Synthetic plans only. The optional private engine tests block all network access."""
+
+from copy import deepcopy
+from decimal import Decimal as D
+from pathlib import Path
+import os
+import socket
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+from ainuoke_bridge.plan_draft import (
+    PlanError, make_plan, process_plan_draft, shares, valid_request_id, validate_plan,
+)
+
+
+def fixture():
+    rows = [dict(id=str(key), row=key - 37, contract="F0000011", declaration="A1",
+                 item="1" if key < 43 else "2", name="Fabric", unit="kg", quantity=D(qty),
+                 invoice_quantity=D(qty), declared=D(25), base=D(qty * 5),
+                 fee=False, sample=False, issue="")
+            for key, qty in ((41, 1), (42, 1), (43, 4))]
+    lines = [dict(source="4、5", original="10.00", value="9.99"),
+             dict(source="6", original="20.00", value="19.98")]
+    selected = dict(selected=True, lines=lines, sum="29.97", purpose="退税候选")
+    result = dict(ruleVersion=8, target="29.97", supplier="Vendor", difference="0.00",
+                  groups=[selected, dict(selected=False)], net="-0.03")
+    return rows, result
+
+
+class PlanTests(unittest.TestCase):
+    def test_stable_proportional_shares_and_genuine_ids(self):
+        rows, result = fixture()
+        plan = make_plan(rows, result)
+        self.assertEqual(plan["reason"], "")
+        self.assertEqual(plan["count"], 3)
+        self.assertEqual(plan["ids"], ["41", "42", "43"])
+        self.assertEqual([r["pay"] for r in plan["scope"]], ["5.00", "4.99", "19.98"])
+        self.assertEqual([r["adjustment"] for r in plan["scope"]], ["0.00", "-0.01", "-0.02"])
+        self.assertEqual(shares([D(1), D(5), D(2)], D("1.25")), [D(".16"), D(".78"), D(".31")])
+        with self.assertRaisesRegex(PlanError, "不足一分"):
+            shares([D(1), D(2)], D(".01"))
+
+    def test_multiple_tickets_one_pp_and_no_mixed_purpose(self):
+        rows, data = fixture()
+        first, second = data["groups"]
+        rows[2]["declaration"] = "B2"
+        second.update(selected=True, lines=[first["lines"].pop()], sum="19.98", purpose=first["purpose"])
+        first["sum"] = "9.99"
+        plan = make_plan(rows, data)
+        validate_plan(plan, D("7.72"))
+        self.assertEqual([r["ticket"] for r in plan["scope"]], [1, 1, 2])
+        second["purpose"] = "内销"
+        self.assertIn("用途", make_plan(rows, data)["reason"])
+        first["purpose"] = "内销"
+        self.assertTrue(make_plan(rows, data)["domestic"])
+        second["sum"] = "19.99"
+        self.assertTrue(make_plan(rows, data)["reason"])
+
+    def test_invalid_excel_evidence_can_only_be_saved_without_submission(self):
+        for delta in (dict(id=""), dict(id="42"), dict(id="00123"), dict(id=str(2**53)),
+                      dict(fee=True), dict(sample=True), dict(contract=""), dict(row=5)):
+            rows, result = fixture()
+            rows[0].update(delta)
+            plan = make_plan(rows, result)
+            self.assertTrue(plan["reason"], delta)
+            self.assertEqual(plan["scope"], [])
+            with self.assertRaises(PlanError):
+                validate_plan(plan)
+
+    def test_reject_untrusted_shape_amounts_and_cent_redistribution(self):
+        valid = make_plan(*fixture())
+        self.assertTrue(valid_request_id(str(uuid4())))
+        self.assertFalse(valid_request_id("123"))
+        for delta in (dict(endpoint="test"), dict(count=True), dict(version="8"),
+                      dict(scope=[]), dict(reason="已占用"), dict(expected="30.00")):
+            with self.assertRaises(PlanError):
+                validate_plan({**valid, **delta})
+        with self.assertRaisesRegex(PlanError, "上限"):
+            validate_plan(valid, D(".25"))
+        tampered = deepcopy(valid)
+        tampered["scope"][0].update(pay="4.99", adjustment="-0.01")
+        tampered["scope"][1].update(pay="5.00", adjustment="0.00")
+        with self.assertRaises(PlanError):
+            validate_plan(tampered)
+        for delta in (dict(id=41), dict(item=""), dict(declared="1e99"), dict(qty="NaN"),
+                      dict(form="test"), dict(adjustment="0.01"), dict(unit="a\n")):
+            tampered = deepcopy(valid)
+            tampered["scope"][0].update(delta)
+            with self.assertRaises(PlanError):
+                validate_plan(tampered)
+
+
+@unittest.skipUnless(os.getenv("WO_ASSIST_ROOT") and os.getenv("WO_ASSIST_PYTHON") == sys.executable,
+                     "run with the optional read-only tool runtime")
+class OfflineTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = Path(os.environ["WO_ASSIST_ROOT"])
+        folder = cls.enterClassContext(tempfile.TemporaryDirectory())
+        cls.enterClassContext(patch.object(socket.socket, "connect", side_effect=AssertionError("offline")))
+        cls.enterClassContext(patch.dict(os.environ, {"TOOL_SOURCE": str(root), "DATA_DIR": folder}, clear=True))
+        cls.enterClassContext(patch.dict(sys.modules))
+        cls.enterClassContext(patch.object(sys, "path", list(sys.path)))
+        from ainuoke_bridge.personal_tools import check_engine
+        check_engine(root)
+        sys.path[:0] = [str(root), str(Path(__file__).resolve().parents[3] / "server" / "integration")]
+        from flask import Flask
+        cls.enterClassContext(Flask("test").test_request_context("/api/plan-draft", method="POST"))
+
+    def submit(self, fault="", change=None, change_draft=None):
+        import erp
+        from toolbox_offline_erp import OfflineERP
+        upstream = OfflineERP()
+        upstream.start(plan_only=True)
+        plan = make_plan(*fixture())
+        if change:
+            change(upstream.draft.payable)
+        if change_draft:
+            change_draft(upstream.draft.details)
+        if fault == "same total":
+            for r in plan["scope"]:
+                r.update(adjustment="0.00", pay=r["base"])
+            plan["expected"] = "30.00"
+        (upstream.root / "offline-scenario").write_text(fault)
+        with patch.object(erp, "_exchange", upstream.exchange):
+            receipt = process_plan_draft(dict(token="test-sample-one"), plan, str(uuid4()))
+        self.assertEqual(set(receipt), {"state", "pp", "message"})
+        return receipt, upstream.draft.writes
+
+    def test_one_draft_and_read_back(self):
+        receipt, calls = self.submit()
+        self.assertEqual(receipt["state"], "draft", receipt)
+        self.assertEqual(receipt["pp"], "PP9900001")
+        self.assertEqual(calls, [6086198, "/kaijin/form/formdata/saveFormData", 6086414])
+
+    def test_no_attempt_when_prior_claims_permission_or_identity_drift(self):
+        for fault in ("already claimed", "same total", "no grant"):
+            receipt, calls = self.submit(fault)
+            self.assertEqual((receipt["state"], calls), ("rejected", []), fault)
+        for delta in (dict(xzzt="已限制"), dict(DZType="已对账"), dict(id=90), dict(id=42),
+                      dict(SourceID=""), dict(lx="面料"), dict(CurrencyName="CNY"), dict(kpNum=2),
+                      dict(OutStoreNum=0), dict(BGAmount=26), dict(PurContractNo="B2"),
+                      dict(GoodsAmount=6), dict(PrePayAmount=1), dict(InvoiceNo="B1")):
+            receipt, calls = self.submit(change=lambda items: items[0].update(delta))
+            self.assertEqual((receipt["state"], calls), ("rejected", []), delta)
+        receipt, calls = self.submit(change=lambda items: items.append(dict(items[0], id=44)))
+        self.assertEqual((receipt["state"], calls), ("rejected", []))
+
+    def test_new_draft_must_match_selected_payables_and_declaration_limits(self):
+        for delta in (dict(DocumentID=44), dict(SourceID=56), dict(BGAmount=24),
+                      dict(bgNum=12), dict(fpNo="12345678")):
+            receipt, calls = self.submit(change_draft=lambda rows: rows[0].update(delta))
+            self.assertEqual((receipt["state"], receipt["pp"]), ("uncertain", "PP9900001"))
+            self.assertEqual(calls, [6086198])
+
+    def test_uncertain_after_dispatch_never_replayed(self):
+        for fault in ("generation timeout", "two new bills", "lost response", "after failed",
+                      "wrong total", "wrong receipt", "workflow", "wrong line", "bad method"):
+            receipt, calls = self.submit(fault)
+            self.assertEqual(receipt["state"], "uncertain", fault)
+            self.assertEqual(receipt["pp"], "" if fault == "two new bills" else "PP9900001")
+            self.assertEqual(calls.count(6086198), 1)
+            self.assertLessEqual(calls.count("/kaijin/form/formdata/saveFormData"), 1)
+            if fault in ("generation timeout", "two new bills"):
+                self.assertEqual(calls, [6086198])

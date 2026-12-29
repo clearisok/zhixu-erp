@@ -98,6 +98,7 @@ async function serve() {
   const tools = process.env.WEAVEOPS_PERSONAL_TOOLS === "1" ? new PersonalTools({
     root: "/tool-source", storage: "/tool-state", python: "/tool-runtime/bin/python3",
     readOnly: process.env.WEAVEOPS_TOOLBOX_WRITES !== "1",
+    planDrafts: edge && process.env.WEAVEOPS_PLAN_DRAFTS === "1",
   }) : undefined;
   const owner = tools ?? createOwner();
   const accounts = new Accounts(vault, owner);

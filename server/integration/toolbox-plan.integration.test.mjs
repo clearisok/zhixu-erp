@@ -117,6 +117,8 @@ pathlib.Path(sys.argv[2]).write_bytes(sheet(
       await size(1440);
       await login("finance");
       await visit("/toolbox/plan");
+      await evaluate("document.querySelector('#planNew').click()");
+      await until("!!document.querySelector('#planForm').getClientRects().length", "new invoice plan");
       assert.equal(await evaluate("document.documentElement.dataset.intranet"), "true");
       assert.equal(await evaluate("!!document.querySelector('#planSettingsLink')"), false);
       const formula = (factor) => until(
@@ -144,7 +146,7 @@ pathlib.Path(sys.argv[2]).write_bytes(sheet(
       await command("DOM.setFileInputFiles", { nodeId, files: [book] });
       await evaluate("document.querySelector('#planTarget').value='14';document.querySelector('#planRun').click()");
       await until(previewVisible, "balanced draft visible without an extra click");
-      await has("确认开票需求");
+      await has("确认金额");
       await formula("6.5");
       const draft = await evaluate("document.querySelector('#planPreview').innerText");
       for (const value of ["开票需求", adjusted.buyer, adjusted.supplier, "棉布", "14.00"])
