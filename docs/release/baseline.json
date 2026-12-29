@@ -7700,6 +7700,33 @@
       "sha256": "b9e6624d3eda38b7c7a1d11497fe59bda67ab2f594f0fec4a9b5769116c62a4f",
       "supersedes": "next-275-color-order-business-source-20261229",
       "changeReason": "Verify the unchanged per-color matching and whole-contract follow-up rules after integrating the archived shipment baseline."
+    },
+    {
+      "id": "next-275-293-revision-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "5f35d3d28c012633cde8e38e26bf4b2456d314c3",
+      "sha256": "78327d1d365a09fa11db52a84105c8cbc340ea487a92869b3af8258aee81a14d",
+      "supersedes": "next-quote-colors-275-290-business-rules",
+      "changeReason": "Preserve approved quote and order rules after the material export integration. New revisions still require separate customer confirmation."
+    },
+    {
+      "id": "next-275-293-revision-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5f35d3d28c012633cde8e38e26bf4b2456d314c3",
+      "sha256": "d3a063a3f8f6e5e4a831b79973ca21515102d9a713637305f8d5532f7ad01550",
+      "supersedes": "next-quote-colors-275-290-decision-log",
+      "changeReason": "Preserve approved quote and order rules after the material export integration. New revisions still require separate customer confirmation."
+    },
+    {
+      "id": "next-275-293-revision-order-business-source",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "5f35d3d28c012633cde8e38e26bf4b2456d314c3",
+      "sha256": "b9e6624d3eda38b7c7a1d11497fe59bda67ab2f594f0fec4a9b5769116c62a4f",
+      "supersedes": "next-275-290-color-order-source",
+      "changeReason": "Preserve approved quote and order rules after the material export integration. New revisions still require separate customer confirmation."
     }
   ],
   "pages": [
