@@ -381,3 +381,105 @@ test("Next order detail intake protects previous sizes, user plans and legacy jo
     await close();
   }
 });
+
+test("Next refreshes allocated sizes beside a stable D-117 zero without blanking a confirmed color", async (t) => {
+  const key = "WEAVEOPS_NEXT_ORDER_DETAILS",
+    prior = process.env[key];
+  t.after(() => {
+    if (prior === undefined) delete process.env[key];
+    else process.env[key] = prior;
+  });
+  process.env[key] = "1";
+  const { pool, sourceKey, close } = await startCatalogFixture();
+  try {
+    const contract = "SYN-SALES-3";
+    const run = async (first: number, swap = false) => {
+      const { capture } = await validateCatalogDiagnostic(
+        reliableWorkerFixture("catalog-discovery", "", []),
+        selectedConfig,
+        { mode: "catalog-discovery", contracts: [] },
+        Date.now(),
+      );
+      assert.equal(capture.mode, "catalog-discovery");
+      const {
+        capture: { reads },
+      } = reliableWorkerFixture(
+        "catalog-contracts",
+        `if report==6087105:
+        def alter(rows):
+            allocated=rows[0]
+            blank=dict(allocated,id='3-1',CnColor='合成红')
+            if ${swap ? "True" : "False"}:
+                allocated,blank=blank,allocated
+            allocated.update(Size1=${first},Size2=100-${first})
+            blank.update(SizeNum=None,Size1=None,Size2=None)
+            rows[:]=[allocated,blank]
+        mutate_rows(payload,alter)
+        payload["dataCount"]=2`,
+        [contract],
+      ) as {
+        capture: {
+          reads: {
+            reportId: string;
+            phase: string;
+            pages: AdditionBundle["colors"][string];
+          }[];
+        };
+      };
+      const pages = (phase: string) =>
+        reads.find((r) => r.reportId === "6087105" && r.phase === phase)!.pages;
+      const requestId = randomUUID();
+      await publishNextCatalog(
+        pool,
+        sourceKey,
+        accountFingerprint(selectedConfig),
+        requestId,
+        capture.bundle,
+        {
+          version: 1,
+          phase: "automatic",
+          reads: [
+            {
+              contract,
+              pages: pages("primary"),
+              verification: pages("verification"),
+            },
+          ],
+        },
+      );
+      return (
+        await pool.query(
+          `SELECT metadata->'results'->0 AS r FROM operation_logs WHERE entity_type='AinuokeCatalogRun' AND metadata->>'code'='next_order_details_v1' AND metadata->>'requestId'=$1`,
+          [requestId],
+        )
+      ).rows[0].r;
+    };
+    const read = async () =>
+      (
+        await pool.query(
+          `SELECT quantity::int AS qty,source_metadata->'sourceQuantity' AS original,
+        source_metadata->'quantityPendingConfirmation' AS pending,
+        source_metadata#>'{sizeAllocations,0,quantity}' AS first
+      FROM ainuoke_sales_order_color_mirrors WHERE source_metadata->>'salesContractNo'=$1 ORDER BY quantity`,
+          [contract],
+        )
+      ).rows;
+    const initial = await run(40);
+    assert.equal(initial.status, "applied");
+    assert.equal(initial.pendingColors, 1);
+    assert.equal(initial.quantityMismatch, false);
+    assert.equal((await run(45)).status, "applied");
+    const after = await read();
+    assert.deepEqual(after, [
+      { qty: 0, original: null, pending: true, first: null },
+      { qty: 100, original: 100, pending: false, first: 45 },
+    ]);
+    assert.equal((await run(45)).status, "unchanged");
+    const rejected = await run(50, true);
+    assert.equal(rejected.status, "retained");
+    assert.equal(rejected.problem, "order_pending_color_changed");
+    assert.deepEqual(await read(), after);
+  } finally {
+    await close();
+  }
+});
