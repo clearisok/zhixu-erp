@@ -7,3 +7,5 @@
 [合并及部署授权](https://github.com/clearisok/zhixu-erp/issues/300#issuecomment-8180775905)要求先完成隔离测试及配对备份恢复验证。工程验证、线上启用、实际覆盖及人工验收分别由 Issue 记录。发布前已核实 [PR #297](https://github.com/clearisok/zhixu-erp/pull/297) 对应的应用。
 
 [前序版本、证据及限制](tasks/completed/2026-12-29-quote-275-v36/AI_HANDOFF.md)
+
+实现与 D300 证据 `aba7a6b290462bfdc3416c62f1a1baef6005c3e0`。合成环境验证覆盖重复交接、异常保留、人工交期保护、分阶段恢复和自动调度。
