@@ -2,6 +2,7 @@
 // production pointers mounted. Keep the transport guard and request charges
 // active even though the actual SDK response is synthetic.
 import assert from "node:assert/strict";
+import { captureOrderColors, verifyOrderRead } from "../../dist/server/server/ainuoke-source/next-order-capture.js";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readdir, readFile, mkdir, writeFile } from "node:fs/promises";
@@ -154,6 +155,16 @@ try {
     window,
   );
   window.directory = capture.preview;
+  stage = "order-only";
+  const order = await captureOrderColors(cfg, historical, window, contracts[0].contract, Date.now);
+  assert.equal(order.contract, contracts[0].contract);
+  assert.ok("pages" in order);
+  verifyOrderRead(order, Date.now());
+  for (const [p] of [order.pages, order.verification]) {
+    assert.equal(p.reportId, "6087105");
+    assert.equal(p.total, 1);
+    assert.equal(p.rows[0].values.BillNo, order.contract);
+  }
   await feed.directory.write({
     requestId: randomUUID(),
     bundle: capture.bundle,

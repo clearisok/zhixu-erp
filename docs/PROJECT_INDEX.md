@@ -1,3 +1,5 @@
+2026-12-29 · main **a0ca346c84418e0a444461283f17dd93f3e1c1e3** · [#300 v1](https://github.com/clearisok/zhixu-erp/issues/300) · `feat/module-300` · [订单详情分批核对和自动刷新](tasks/active/issue300-orders.md)
+
 2026-12-29 · main **676542daff0fbd03bdf0091bbaf065b951b7a935** · [#275 v3.6 成本价、报价与确认价，报价删除及后台保存](tasks/active/issue275/quote-prices-v36.md)
 
 2026-12-29 · main **ab5fef121e78ab5993fc3625f3f912720a44089c** · [#275 v3.5 逐色核价和整单采用](tasks/active/issue275/adopt-revision.md) · [合并及发布授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8175562403)

@@ -1,3 +1,4 @@
+import { orderCycle } from "./order-cycle.js";
 import { diagnostics } from "./diagnostics.js";
 import { createPrivateKey } from "node:crypto";
 import { join } from "node:path";
@@ -29,6 +30,7 @@ import {
 } from "./handover.js";
 import {
   feedPath,
+  privateRoot,
   field,
   isPresent,
   scratch,
@@ -255,12 +257,36 @@ async function main() {
   console.log(
     JSON.stringify({ event: "edge_active", at: Date.now(), revision }),
   );
+  const orders =
+    process.env.WEAVEOPS_NEXT_ORDER_DETAILS === "1"
+      ? await orderCycle(
+          state,
+          privateRoot,
+          grant.binding,
+          secretKey,
+          process.env.WEAVEOPS_NEXT_ORDER_PLAN_SHA256 ?? "",
+        )
+      : undefined;
+  const reconcile = async () => {
+    if (!orders) return;
+    const latest = await feed.directory.load();
+    ensure(latest, "edge_order_directory");
+    await orders.confirm(latest.value);
+  };
+  await reconcile();
   while (!signal.aborted) {
     await check();
     health = freshness(plan, Date.now()).status;
     await pulse(scratch, revision, health);
-    const delay =
-      Math.max(wakeAt(plan), await feed.deferredUntil()) - Date.now();
+    const regular = Math.max(wakeAt(plan), await feed.deferredUntil());
+    const next =
+      !orders || plan.directory.failures || plan.directory.bounded
+        ? regular
+        : Math.max(
+            Math.min(regular, await orders.wake()),
+            await feed.deferredUntil(),
+          );
+    const delay = next - Date.now();
     if (!owner.available()) owner = createSessionCollector(undefined, true);
     if (delay <= 0) {
       if (Date.now() - pruned >= 3600000) {
@@ -277,7 +303,18 @@ async function main() {
       const generation = auth.interruptions();
       await task.begin(plan);
       try {
-        last = await runNextTick(plan, last, feed, scope, cfg, owner, check);
+        last = await runNextTick(
+          plan,
+          last,
+          feed,
+          scope,
+          cfg,
+          owner,
+          check,
+          Date.now,
+          orders,
+        );
+        await reconcile();
         await task.finish();
       } catch (e) {
         signal.throwIfAborted();
@@ -317,7 +354,7 @@ async function main() {
       continue;
     }
     if (
-      delay <= 240000 ||
+      regular - Date.now() <= 240000 ||
       health !== "ok" ||
       !(await isPresent("/private/allow-public"))
     ) {

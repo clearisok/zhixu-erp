@@ -1,6 +1,6 @@
 import { createPublicKey, type KeyObject } from "node:crypto";
 import { join } from "node:path";
-import { readdir, unlink, lstat, link } from "node:fs/promises";
+import { readdir, unlink, lstat, link, statfs } from "node:fs/promises";
 import { hash } from "../ainuoke-source/contract.js";
 import {
   requireCurrent,
@@ -177,6 +177,12 @@ export function receiver(options: {
       if (!intent || existing !== h.pointer) {
         ensure(existing === h.parent, "edge_stale_parent");
         await checkSpace(root, limits, h.bytes + p.pointer.length);
+        const disk = await statfs(feed);
+        ensure(
+          disk.bavail * disk.bsize >=
+            limits.reserve + h.bytes + p.pointer.length,
+          "edge_capacity",
+        );
         try {
           await accept(h, p);
         } catch (e) {

@@ -1,3 +1,7 @@
+import type { OrderBatch } from "../ainuoke-source/next-order-batch.js";
+import type { AdditionBundle } from "../ainuoke-source/additions.js";
+import { readDeliveryPlanSet } from "../sales-orders/delivery-plan-repository.js";
+import { updateDeliveryPlans } from "../sales-orders/delivery-plan-service.js";
 import {
   listSalesOrders,
   getSalesOrderById,
@@ -233,6 +237,146 @@ test("Next retains missing contracts for review, advances others and restores le
       (await pool.query("SELECT count(*)::int n FROM sales_orders")).rows[0].n,
       4,
     );
+  } finally {
+    await close();
+  }
+});
+
+test("Next order detail intake protects previous sizes, user plans and legacy jobs, and pins its receipt", async (t) => {
+  const key = "WEAVEOPS_NEXT_ORDER_DETAILS",
+    prior = process.env[key];
+  t.after(() => {
+    if (prior === undefined) delete process.env[key];
+    else process.env[key] = prior;
+  });
+  const { pool, actor, sourceKey, orderIds, close } =
+    await startCatalogFixture();
+  try {
+    const first = orderIds[0],
+      plans = await readDeliveryPlanSet(pool, first);
+    await updateDeliveryPlans(pool, actor, first, {
+      expectedVersion: plans.version,
+      upserts: [
+        { id: plans.plans[0].id, deliveryDate: "2027-03-01", quantity: "90" },
+      ],
+      voidIds: [],
+    });
+    const protectedRows = async () =>
+      (
+        await pool.query(
+          `SELECT
+   (SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM sales_order_delivery_plans p WHERE sales_order_id=$1) AS manual,
+   (SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM ainuoke_sync_jobs j) AS jobs,
+   (SELECT jsonb_agg(to_jsonb(s) ORDER BY source_id) FROM ainuoke_contract_sync_state s) AS state,
+   (SELECT to_jsonb(m) FROM ainuoke_sales_order_contract_mirrors m WHERE sales_order_id=$2) AS mirror,
+   (SELECT jsonb_agg(to_jsonb(x) ORDER BY source_line_identity) FROM ainuoke_sales_order_color_mirrors x WHERE sales_order_id=$2) AS colors`,
+          [first, orderIds[1]],
+        )
+      ).rows;
+    const before = await protectedRows();
+    const { capture } = await validateCatalogDiagnostic(
+      reliableWorkerFixture(
+        "catalog-discovery",
+        `if report==6086103:
+        mutate_rows(payload,lambda rows:rows[0].update(Num=120,DeliveryDate='2027-01-01'))`,
+        [],
+        6,
+      ),
+      selectedConfig,
+      { mode: "catalog-discovery", contracts: [] },
+      Date.now(),
+    );
+    assert.equal(capture.mode, "catalog-discovery");
+    const contracts = Array.from({ length: 6 }, (_, i) => `SYN-SALES-${i + 1}`);
+    type Pages = AdditionBundle["colors"][string];
+    const raw = reliableWorkerFixture(
+      "catalog-contracts",
+      `if report==6087105:
+        def alter(rows):
+            row=rows[0]
+            n=int(row['BillNo'].split('-')[-1])
+            if n==1: row.update(SizeNum=120,Size1=60)
+            if n in (2,3): row.update(SizeRule=None,Size1=None,Size2=None)
+            if n==4: row.update(SizeNum=90,Size1=30)
+            if n==5: row.update(SizeRule=None,CnColor=None,SizeNum=None,Size1=None,Size2=None)
+            if n==6: row.update(DeliveryDate='2026-02-30')
+        mutate_rows(payload,alter)`,
+      contracts,
+      6,
+    ) as {
+      capture: {
+        reads: {
+          reportId: string;
+          contract: string;
+          phase: string;
+          pages: Pages;
+        }[];
+      };
+    };
+    const batch: OrderBatch = {
+      version: 1,
+      phase: "priority",
+      reads: contracts.map((contract) => {
+        const pages = (phase: string) =>
+          raw.capture.reads.find(
+            (r) =>
+              r.contract === contract &&
+              r.reportId === "6087105" &&
+              r.phase === phase,
+          )!.pages;
+        return {
+          contract,
+          pages: pages("primary"),
+          verification: pages("verification"),
+        };
+      }),
+    };
+    const requestId = randomUUID();
+    const publish = (b: OrderBatch) =>
+      publishNextCatalog(
+        pool,
+        sourceKey,
+        accountFingerprint(selectedConfig),
+        requestId,
+        capture.bundle,
+        b,
+      );
+    delete process.env[key];
+    await assert.rejects(publish(batch), /edge_orders_disabled/);
+    process.env[key] = "1";
+    await publish(batch);
+    assert.deepEqual(await protectedRows(), before);
+    assert.equal(
+      (await readDeliveryPlanSet(pool, first)).sourceQuantity,
+      "120",
+    );
+    const order = await getSalesOrderById(pool, first);
+    assert.equal(order?.colors[0].quantity, 120);
+    assert.equal(order?.colors[0].sizeEvidence?.status, "available");
+    assert.equal((await publish(batch)).replayed, true);
+    await assert.rejects(
+      publish({ ...batch, phase: "verify" }),
+      /catalog_request_conflict/,
+    );
+    const receipts = await pool.query(
+      `SELECT metadata->'results' results FROM operation_logs WHERE entity_type='AinuokeCatalogRun' AND metadata->>'code'='next_order_details_v1' AND metadata->>'requestId'=$1`,
+      [requestId],
+    );
+    assert.equal(receipts.rowCount, 1);
+    const r = receipts.rows[0].results;
+    assert.deepEqual(
+      r.map((x: { status: string }) => x.status),
+      ["applied", "retained", "applied", "retained", "retained", "retained"],
+    );
+    assert.ok(
+      r[0].fetchedAt &&
+        !r[1].fetchedAt &&
+        r[1].missingSize &&
+        r[2].missingSize &&
+        r[3].quantityMismatch &&
+        r[4].missingDetail,
+    );
+    assert.equal(r[5].problem, "invalid_source_refresh");
   } finally {
     await close();
   }

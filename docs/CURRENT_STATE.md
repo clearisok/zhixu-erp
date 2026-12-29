@@ -1,9 +1,9 @@
-# 织序 Next · 报价中心 v3.6
+# 织序 Next · 订单详情与分色分码
 
-2026-12-29 · main **676542daff0fbd03bdf0091bbaf065b951b7a935** · [#275](https://github.com/clearisok/zhixu-erp/issues/275) · 分支 `feat/quote-prices-275` · [范围与验证](tasks/active/issue275/quote-prices-v36.md)
+2026-12-29 · main **a0ca346c84418e0a444461283f17dd93f3e1c1e3** · [#300 v1](https://github.com/clearisok/zhixu-erp/issues/300) · `feat/module-300`
 
-[报价中心](features/QUOTE_CENTER.md)统一[成本价](features/ESTIMATE_COST.md)、报价、确认价和单件差额。单件差额仅用客户确认价减含加成成本价。填写报价合并金额与构成。普通保存和上传期间可继续编辑、切换页签。v3.6.1 在保存成功后自动续存等待期间的修改，单独上传仍需手动保存表单。[版本页](features/QUOTE_FX_LEDGER.md)补充确认与采用信息，删除前检查整份报价的确认和订单记录。
+[内网公共采集](features/NEXT_EDGE.md)在原租约内独立读取订单分色分码。通过目录与分色双读、签名交接及原订单刷新事务逐单核对。[分批与恢复说明](tasks/active/issue300-orders.md)区分更新、未变与待核。保留人工计划、归属和成交依据。无新表、迁移或界面改动。旧公网路径和历史队列继续停用。
 
-保留[逐色跟进与整单采用](tasks/active/issue275/adopt-revision.md)及[订单成交来源](features/ORDER_BUSINESS_SOURCE.md)。沿用原台账启用范围和数据库结构。无新增迁移。上次[正式 Next 发布](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8176498279)属于 [PR #276](https://github.com/clearisok/zhixu-erp/pull/276)。本次等待评审和业务验收，未合并、未部署。
+[合并及部署授权](https://github.com/clearisok/zhixu-erp/issues/300#issuecomment-8180775905)要求先完成隔离测试及配对备份恢复验证。工程验证、线上启用、实际覆盖及人工验收分别由 Issue 记录。发布前已核实 [PR #297](https://github.com/clearisok/zhixu-erp/pull/297) 对应的应用。
 
-[前序基线、主线功能及历史验证](tasks/completed/2026-12-29-quote-275-v35/CURRENT_STATE.md)
+[前序版本、证据及限制](tasks/completed/2026-12-29-quote-275-v36/CURRENT_STATE.md)

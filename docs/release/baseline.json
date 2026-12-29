@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "676542daff0fbd03bdf0091bbaf065b951b7a935",
+  "baselineSha": "a0ca346c84418e0a444461283f17dd93f3e1c1e3",
   "verifiedAt": "2026-12-29",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7808,6 +7808,15 @@
       "sha256": "15ad9b07e8a50d73f3b3444e0ceda43d5ee78c9e2834f716b4a09ef52274b560",
       "supersedes": "next-275-v36-decision-log",
       "changeReason": "Record the approved serial save of new edits after a successful draft write and the stop conditions (D275-V3.6.1)."
+    },
+    {
+      "id": "next-300-order-details-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "aba7a6b290462bfdc3416c62f1a1baef6005c3e0",
+      "sha256": "0cb14b7a671233c3454ef4cca642cfabc1aa3fd1c744276c68a4acd72264cff5",
+      "supersedes": "next-275-v361-decision-log",
+      "changeReason": "D300 records paired intranet order reads and transactional confirmation with preserved historical decisions."
     }
   ],
   "pages": [
