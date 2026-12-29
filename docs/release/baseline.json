@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "199b7a2333965ce19cd95be8d1e367ffd08efb2e",
-  "verifiedAt": "2026-12-28",
+  "baselineSha": "94ca53624d3292407037a9c67f379b9cc71d796a",
+  "verifiedAt": "2026-12-29",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -7505,6 +7505,15 @@
         "next-283-sync-decisions-20261228"
       ],
       "changeReason": "Retain D283 warehouse verification together with D286 invoice planning and the shared D284 source boundaries from both parents."
+    },
+    {
+      "id": "next-plan-records-289-20261229",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5d212e06f8c1002c3b8f6131d1566e5b28dcf19f",
+      "sha256": "a71ae5e27ba0b5eb1b3d44719dd4295d2e5c46670a1f400038ab253e8cc91631",
+      "supersedes": "next-283-287-integration-decisions-20261228",
+      "changeReason": "Record D289 personal plan history and independently authorized intranet PP drafts while preserving the D284 default restrictions."
     }
   ],
   "pages": [

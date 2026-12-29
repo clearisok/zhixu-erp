@@ -36,3 +36,5 @@ Codex 转录用户决定，2026-12-29 09:34 北京时间，用户在本次开票
 - 数据阶段 `ed31a1c6e470fede51c539cae9ea4e19e2a169df`。隔离 PostgreSQL 的历史升级、当前结构、规则及最小授权共 11 项通过。并行的网页与内网代码未混入该提交。
 - [站内接口及 Chrome](../../../server/integration/toolbox-plan-records.integration.test.mjs)、[旧核算和权限](../../../server/integration/toolbox-plan.integration.test.mjs)、[许可与跨进程](../../../server/integration/edge-plan-drafts.test.ts)、[最后一跳](../../../server/integration/edge-plan-check.py)、[行级校验](../../../tools/ainuoke-bridge/tests/test_plan_draft.py)。以原引擎、临时库和断网模拟响应校验。浏览器导航回归须用 Junto 版构建标识。正常浏览器版和本地工作台的导航与正式 Next 不同。Bridge 测试在 Bridge 目录执行。
 - 候选检查、发版基线和远端实际送达见 Issue 增量记录。真实上游权限、无票草稿和生产环境均未验收。
+- 功能提交 `5d212e06f8c1002c3b8f6131d1566e5b28dcf19f` 与数据阶段已[核实远端](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8171109512)。本机 lint、typecheck、普通构建、Junto 候选及 server 构建通过。Junto 构建后的工具箱、内网、存储及迁移集成 58 项通过，包含隔离 Chrome 桌面和手机宽度。内网 Python 专测 6 项及 Bridge 280 项通过。
+- 首轮基线测试在清单更新前加载了旧基线。绑定 D289 的提交证据并对齐 main 后，源码门禁通过，UI 影响 4 个文件。重跑 `npm test` 1146 项及 `npm run test:release-baseline` 192 项均通过，均无跳过。两组有重合，结果不相加。没有替换历史截图。未作人工业务验收或生产声明。
