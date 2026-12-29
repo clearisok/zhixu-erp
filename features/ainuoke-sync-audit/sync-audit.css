@@ -29,7 +29,17 @@
 .asa-export.qc-modal header p { font-size: 14px; line-height: 1.6; color: #81430a; }
 body :is(.asa-workspace,.asa-drawer,.asa-export) :is(button,input,select,summary,[tabindex]):focus-visible,
 body .asa-workspace .asa-filters input[type=date]:focus-within { outline: 3px solid #344fc9; outline-offset: 2px; }
-body .asa-workspace .asa-ledger[tabindex]:focus-visible { outline-offset: -3px; }
+body .asa-workspace .asa-ledger[tabindex]:focus-visible { outline-offset: 1px; }
+.asa-workspace .asa-skip-rows:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.asa-workspace .asa-skip-rows:focus { margin: 8px; }
 .asa-ledger { scroll-padding-block: 52px 12px; }
 .asa-workspace :is(button,summary) { scroll-margin-block: 8px; }
 @media(max-width: 640px) {

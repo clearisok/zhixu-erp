@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell, PageContainer, PageHeader, Card, Button, Drawer, Modal } from "@/components/foundation";
 import { useServerSession } from "@/features/server-auth";
 import { auditStatus, auditTypes, type AuditResult, type AuditBatch, type AuditTable } from "./model";
@@ -60,7 +60,15 @@ async function exportFailure(response: Response) {
 
 // Only visible, overflowing tables need an extra keyboard stop. Recheck when
 // a disclosure opens, including inside the shared drawer's focus loop.
-function Ledger({ name, children, className = "" }: { name: string; children: ReactNode; className?: string }) {
+function Ledger({
+  name,
+  children,
+  className = "",
+}: {
+  name: string;
+  children: ReactNode;
+  className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -140,6 +148,8 @@ function includeCloseButton(node: HTMLElement | null) {
   if (close) close.tabIndex = 0;
 }
 function AuditLedger() {
+  const feedbackId = useId();
+  const pager = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState(empty),
     [applied, setApplied] = useState(empty),
     [offset, setOffset] = useState(0),
@@ -161,6 +171,22 @@ function AuditLedger() {
   const draft = normalize(filters);
   const dirty = filterKeys.some((key) => draft[key] !== applied[key]);
   const canExport = !!result && result.total > 0 && !dirty && !exporting;
+  const count = result ? `共 ${result.total} 批次` : "";
+  const range = !result
+    ? ""
+    : !result.total
+      ? "当前条件下无记录，共 0 批次。"
+      : count +
+        "。" +
+        (result.rows.length === 0
+          ? "本页无记录。"
+          : result.rows.length === 1
+            ? `当前第 ${offset + 1} 批。`
+            : `当前第 ${offset + 1} 至 ${offset + result.rows.length} 批。`);
+  const feedback = dirty
+    ? "筛选待应用，请查询后导出。" + (result ? "当前结果按「" + describe(applied) + "」显示。" : "")
+    : downloadNote;
+  const exportScope = `共 ${result?.total ?? 0} 批，${describe(applied)}，包含所有分页，可能包含同批次的其他合同。`;
   const stopDownload = useCallback(() => {
     download.current?.abort();
     download.current = null;
@@ -223,7 +249,8 @@ function AuditLedger() {
       signal: controller.signal,
     })
       .then(async (response) => {
-        if (response.status === 401 || response.status === 403) throw Error("登录或权限已变更，无法查看同步记录");
+        if (response.status === 401 || response.status === 403)
+          throw Error("登录或权限已变更，无法查看同步记录");
         if (!response.ok) throw Error("同步记录读取失败（HTTP " + response.status + "）");
         return (await response.json()) as AuditResult;
       })
@@ -284,6 +311,21 @@ function AuditLedger() {
     }
   }
 
+  // The region stays mounted across loading, empty results and pagination.
+  // Announce after focus restoration so keyboard feedback doesn't mask the count.
+  const liveRegion = useRef<HTMLDivElement>(null);
+  const message = busy ? "正在读取同步记录…" : error ? "" : feedback || range;
+  useEffect(() => {
+    const region = liveRegion.current;
+    if (!region) return;
+    region.textContent = "";
+    if (!message) return;
+    const timer = window.setTimeout(() => {
+      region.textContent = message;
+    }, busy ? 700 : 350);
+    return () => window.clearTimeout(timer);
+  }, [message, busy]);
+
   const tableRows = (tables: AuditTable[]) =>
     tables.map((t) => (
       <tr key={t.id}>
@@ -313,7 +355,9 @@ function AuditLedger() {
       batch.tables
         .filter(
           (t) =>
-            (!applied.report || t.report_id.includes(applied.report) || t.source_name.includes(applied.report)) &&
+            (!applied.report ||
+              t.report_id.includes(applied.report) ||
+              t.source_name.includes(applied.report)) &&
             (!applied.status ||
               t.status === applied.status ||
               (applied.status === "running" && ["reading", "acquired", "write_pending"].includes(t.status)) ||
@@ -361,6 +405,7 @@ function AuditLedger() {
         <form
           ref={form}
           className="asa-filters"
+          aria-label="筛选同步记录"
           onCompositionStart={() => {
             composing.current = true;
           }}
@@ -426,7 +471,11 @@ function AuditLedger() {
           </label>
           <label>
             类型
-            <select tabIndex={0} value={filters.type} onChange={(e) => edit({ ...filters, type: e.target.value })}>
+            <select
+              tabIndex={0}
+              value={filters.type}
+              onChange={(e) => edit({ ...filters, type: e.target.value })}
+            >
               <option value="">全部类型</option>
               {Object.entries(auditTypes).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -447,12 +496,19 @@ function AuditLedger() {
             合同号 / 工厂款号
             <input
               name="contract"
+              aria-describedby={dirty ? feedbackId : undefined}
               value={filters.contract}
               onChange={(e) => edit({ ...filters, contract: e.target.value })}
             />
           </label>
           <div className="asa-actions">
-            <Button tabIndex={0} type="submit" data-audit="query" disabled={busy}>
+            <Button
+              tabIndex={0}
+              type="submit"
+              data-audit="query"
+              disabled={busy}
+              aria-label={result && !dirty ? "查询，" + count : undefined}
+            >
               查询
             </Button>
             <Button
@@ -469,19 +525,30 @@ function AuditLedger() {
               variant="secondary"
               disabled={busy}
               aria-pressed={applied.status === "failed"}
+              aria-label={result && applied.status === "failed" ? "仅失败，" + count : undefined}
               onClick={() =>
-                apply({ ...filters, status: applied.status === "failed" ? "" : "failed" }, '[data-audit="failed"]')
+                apply(
+                  { ...filters, status: applied.status === "failed" ? "" : "failed" },
+                  '[data-audit="failed"]',
+                )
               }
             >
               仅失败
             </Button>
-            <Button tabIndex={0} variant="secondary" data-audit="refresh" onClick={refreshRecords} disabled={busy}>
+            <Button
+              tabIndex={0}
+              variant="secondary"
+              data-audit="refresh"
+              onClick={refreshRecords}
+              disabled={busy}
+            >
               更新记录
             </Button>
             <Button
               tabIndex={0}
               variant="secondary"
               data-audit="export"
+              aria-haspopup="dialog"
               onClick={(e) => {
                 e.currentTarget.focus();
                 setConfirmOpen(true);
@@ -491,11 +558,10 @@ function AuditLedger() {
               {exporting ? "正在导出…" : "导出 Excel"}
             </Button>
           </div>
-          <div role="status" className="asa-feedback" aria-atomic="true">
-            {dirty
-              ? "筛选待应用，请查询后导出。" + (result ? "当前结果按「" + describe(applied) + "」显示。" : "")
-              : downloadNote}
+          <div id={feedbackId} className="asa-feedback" aria-hidden="true">
+            {feedback}
           </div>
+          <div ref={liveRegion} className="sr-only" role="status" aria-live="polite" aria-atomic="true" />
         </form>
       </Card>
       <Modal
@@ -509,7 +575,7 @@ function AuditLedger() {
             <Button tabIndex={0} variant="secondary" onClick={() => setConfirmOpen(false)}>
               取消
             </Button>
-            <Button tabIndex={0} onClick={() => void exportExcel()}>
+            <Button tabIndex={0} aria-label={"确认导出，" + exportScope} onClick={() => void exportExcel()}>
               确认导出
             </Button>
           </>
@@ -534,9 +600,7 @@ function AuditLedger() {
       )}
       {busy && (
         <Card>
-          <p role="status" className="asa-empty">
-            正在读取同步记录…
-          </p>
+          <p className="asa-empty">正在读取同步记录…</p>
         </Card>
       )}
       {result && (
@@ -561,13 +625,23 @@ function AuditLedger() {
             <small>概览为当前及今日统计，列表按任务开始时间筛选，按批次分页。</small>
           </div>
           <Card>
+            {(offset > 0 || offset + 25 < result.total) && (
+              <Button
+                type="button"
+                tabIndex={0}
+                variant="secondary"
+                className="asa-skip-rows"
+                aria-label={"跳到分页，" + range}
+                onClick={() => pager.current?.querySelector<HTMLButtonElement>("button:enabled")?.focus()}
+              >
+                跳到分页
+              </Button>
+            )}
             {result.rows.length === 0 ? (
-              <p className="asa-empty" role="status">
-                当前条件下无记录
-              </p>
+              <p className="asa-empty">当前条件下无记录</p>
             ) : view === "tables" ? (
               <Ledger className="asa-table-view" name="数据表记录">
-                <table className="asa-report-table">
+                <table className="asa-report-table" aria-label={"数据表记录，" + range}>
                   <thead>
                     <tr>
                       <th>数据表 / 报表ID</th>
@@ -586,7 +660,7 @@ function AuditLedger() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleTables.map(({ batch: b, table: t }) => (
+                    {visibleTables.map(({ batch: b, table: t }, index) => (
                       <tr key={t.id}>
                         <td>
                           <strong>{t.source_name}</strong>
@@ -605,19 +679,22 @@ function AuditLedger() {
                         <td>{num(t.unchanged_count)}</td>
                         <td>{num(t.failed_count)}</td>
                         <td>
-                          <span className={"asa-state asa-" + t.status}>{auditStatus[t.status] ?? t.status}</span>
+                          <span className={"asa-state asa-" + t.status}>
+                            {auditStatus[t.status] ?? t.status}
+                          </span>
                         </td>
                         <td>{t.error_code ?? "—"}</td>
                         <td>
                           <Button
                             tabIndex={0}
                             variant="text"
+                            aria-haspopup="dialog"
                             aria-label={[
                               "查看批次",
-                              b.id,
                               t.source_name,
-                              t.report_id,
                               auditStatus[t.status] ?? t.status,
+                              "本页第 " + (index + 1) + " 行",
+                              t.report_id,
                             ].join("，")}
                             onClick={(e) => {
                               e.currentTarget.focus();
@@ -635,7 +712,7 @@ function AuditLedger() {
               </Ledger>
             ) : (
               <Ledger name="同步批次">
-                <table>
+                <table aria-label={"同步批次，" + range}>
                   <thead>
                     <tr>
                       <th>同步批次 / 范围</th>
@@ -650,7 +727,7 @@ function AuditLedger() {
                     </tr>
                   </thead>
                   <tbody>
-                    {result?.rows.map((b) => (
+                    {result?.rows.map((b, index) => (
                       <tr key={b.id}>
                         <td>
                           <strong>{b.id}</strong>
@@ -677,7 +754,14 @@ function AuditLedger() {
                           <Button
                             tabIndex={0}
                             variant="text"
-                            aria-label={["查看批次", b.id, auditStatus[b.status] ?? b.status].join("，")}
+                            aria-haspopup="dialog"
+                            aria-label={[
+                              "查看批次",
+                              "第 " + (offset + index + 1) + " 批",
+                              auditStatus[b.status] ?? b.status,
+                              b.contracts.slice(0, 3).join("、") || "合同目录",
+                              time(b.started_at),
+                            ].join("，")}
                             onClick={(e) => {
                               e.currentTarget.focus();
                               setSelection(b.id);
@@ -692,13 +776,14 @@ function AuditLedger() {
                 </table>
               </Ledger>
             )}
-            <div className="asa-pagination">
-              <span role="status">共 {result.total} 批次</span>
+            <div className="asa-pagination" ref={pager}>
+              <span>共 {result.total} 批次</span>
               {(result.total > 0 || offset > 0) && (
                 <>
                   <Button
                     tabIndex={0}
                     data-audit="prev"
+                    aria-label={"上一页，" + range}
                     variant="secondary"
                     disabled={offset === 0}
                     onClick={() => turnPage(-25)}
@@ -713,6 +798,7 @@ function AuditLedger() {
                   <Button
                     tabIndex={0}
                     data-audit="next"
+                    aria-label={"下一页，" + range}
                     variant="secondary"
                     disabled={offset + 25 >= result.total}
                     onClick={() => turnPage(25)}
@@ -725,37 +811,39 @@ function AuditLedger() {
           </Card>
           <details className="asa-details">
             <summary tabIndex={0}>最近50条暂停、恢复及重试事件（当前记录）</summary>
-            <table>
-              <thead>
-                <tr>
-                  <th>时间</th>
-                  <th>事件</th>
-                  <th>原因</th>
-                  <th>批次</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result?.events.map((e, i) => (
-                  <tr key={i}>
-                    <td>{time(e.occurred_at)}</td>
-                    <td>
-                      {{
-                        paused: "暂停",
-                        resumed: "恢复",
-                        retry: "重试",
-                        failed: "失败",
-                        interrupted: "中断",
-                        disabled: "停用",
-                        enabled: "启用",
-                        authentication: "认证",
-                      }[e.event_type] ?? e.event_type}
-                    </td>
-                    <td>{e.code ?? "—"}</td>
-                    <td>{e.batch_id ?? "—"}</td>
+            <Ledger name="暂停、恢复及重试事件">
+              <table aria-label="最近 50 条暂停、恢复及重试事件">
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>事件</th>
+                    <th>原因</th>
+                    <th>批次</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {result?.events.map((e, i) => (
+                    <tr key={i}>
+                      <td>{time(e.occurred_at)}</td>
+                      <td>
+                        {{
+                          paused: "暂停",
+                          resumed: "恢复",
+                          retry: "重试",
+                          failed: "失败",
+                          interrupted: "中断",
+                          disabled: "停用",
+                          enabled: "启用",
+                          authentication: "认证",
+                        }[e.event_type] ?? e.event_type}
+                      </td>
+                      <td>{e.code ?? "—"}</td>
+                      <td>{e.batch_id ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Ledger>
           </details>
           <details className="asa-details">
             <summary tabIndex={0}>已接入数据源与目标表</summary>
@@ -800,7 +888,7 @@ function AuditLedger() {
                   {selected.retry_count} 次
                 </p>
                 <Ledger name="批次数据表">
-                  <table>
+                  <table aria-label="批次数据表">
                     <thead>
                       <tr>
                         <th>数据表 / 合同</th>
@@ -823,7 +911,7 @@ function AuditLedger() {
                   <details className="asa-details">
                     <summary tabIndex={0}>逐合同处理明细（{selected.contract_tables.length}条）</summary>
                     <Ledger name="逐合同处理明细">
-                      <table>
+                      <table aria-label="逐合同处理明细">
                         <thead>
                           <tr>
                             <th>数据表 / 合同</th>
@@ -859,8 +947,8 @@ function AuditLedger() {
                     <p>源端创建／更新时间：{time(t.source_updated_at)}。未提供时不推算。</p>
                     <p>目标表：{t.target_tables.join("、")}</p>
                     <p>
-                      读取时间依据：{t.read_time_basis}；API {num(t.api_requests)} 次；分页 {num(t.page_count)}{" "}
-                      页；重复来源行 {num(t.duplicate_count)}。
+                      读取时间依据：{t.read_time_basis}；API {num(t.api_requests)} 次；分页{" "}
+                      {num(t.page_count)} 页；重复来源行 {num(t.duplicate_count)}。
                     </p>
                     <p>
                       新增／更新／未变化按稳定来源记录身份比较，不是快照版本或交易金额累计。身份不足时保持未知。

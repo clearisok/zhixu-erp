@@ -29,7 +29,8 @@ function watchAudit() {
       );
     }
     window.observed.push([method, url.pathname]);
-    if (url.pathname !== "/api/v1/ainuoke-sync-audit" || method !== "GET") throw Error("unexpected sync request");
+    if (url.pathname !== "/api/v1/ainuoke-sync-audit" || method !== "GET")
+      throw Error("unexpected sync request");
     if (window.failedRead) return new Response(null, { status: 503 });
     const res = await read(input, options);
     if (!res.ok || !window.control) return res;
@@ -116,8 +117,14 @@ test(
         const reload = () => click("更新记录");
         const checkEmpty = async () => {
           await has("当前条件下无记录");
-          assert.match(await evaluate("document.querySelector('.asa-pagination').innerText"), /共\s*0\s*批次/);
-          assert.doesNotMatch(await evaluate("document.body.innerText"), /1–0|同步已启用|同步已暂停|管理员已停用/);
+          assert.match(
+            await evaluate("document.querySelector('.asa-pagination').innerText"),
+            /共\s*0\s*批次/,
+          );
+          assert.doesNotMatch(
+            await evaluate("document.body.innerText"),
+            /1–0|同步已启用|同步已暂停|管理员已停用/,
+          );
         };
         await command("Emulation.setDeviceMetricsOverride", {
           width: 1440,
@@ -128,6 +135,9 @@ test(
         await login("follow");
         await visit(route);
         await checkEmpty();
+        const live = "document.querySelector('.asa-filters [role=status][aria-live=polite]')";
+        await until(live + "?.textContent.includes('无记录')", "announce empty results");
+        await evaluate("void (window.originalAuditStatus=" + live + ")");
         await has("当前状态无法确认");
         assert.match(
           await evaluate("document.querySelector('.asa-snapshots').innerText"),
@@ -161,7 +171,7 @@ test(
           await has("12:34:00");
           await has("当前状态无法确认");
           assert.equal(
-            await evaluate("document.querySelectorAll('.asa-ledger tbody tr').length"),
+            await evaluate("document.querySelector('.asa-ledger').querySelectorAll('tbody tr').length"),
             Math.min(count, 25),
           );
           assert.equal(
@@ -169,8 +179,25 @@ test(
             count <= 25,
           );
         }
-        await click("下一页");
+        await until(
+          live + "===window.originalAuditStatus && " + live + ".textContent.includes('共 26 批次')",
+          "persistent status",
+        );
+        const first = "document.querySelector('.asa-ledger tbody button')";
+        assert.match(await evaluate(first + ".ariaLabel"), /查看批次，第 1 批，成功，DEMO-670/);
+        assert.match(
+          await evaluate("document.querySelector('.asa-ledger table').ariaLabel"),
+          /同步批次，共 26 批次/,
+        );
+        await evaluate("document.querySelector('.asa-view-switch button:last-of-type').focus()");
+        await press("Tab");
+        await until("document.activeElement.matches('.asa-skip-rows')", "skip long ledger");
+        await press("Enter");
+        await until("document.activeElement.dataset.audit==='next'", "focus available page");
+        await press("Enter");
         await has("26–26");
+        await until(live + ".textContent.includes('第 26 批')", "announce new page");
+        assert.match(await evaluate("document.activeElement.ariaLabel"), /上一页，共 26 批次。当前第 26 批/);
         await screen("audit-page2");
         await click("上一页");
         await has("1–25");
@@ -182,6 +209,7 @@ test(
         await evaluate(`${field}.focus()`);
         await command("Input.insertText", { text: "DEMO-670" });
         await has("筛选待应用");
+        await until(live + ".textContent.includes('请查询后导出')", "announce pending filter");
         assert.equal(await evaluate(`${excel}.disabled`), true);
         await press("Enter");
         await until(
@@ -190,6 +218,13 @@ test(
         );
         assert.equal(await evaluate("window.observed.length"), before + 1);
         assert.equal(await evaluate(`document.activeElement===${field}`), true);
+        await click("导出 Excel");
+        await until(
+          "document.querySelector('.asa-export footer button:last-of-type')?.ariaLabel?.includes('DEMO-670')",
+          "read back filter on confirm",
+        );
+        await press("Escape");
+        await until(`document.activeElement===${excel}`, "restore export button");
         await evaluate(`${field}.select()`);
         await command("Input.insertText", { text: "DEMO" });
         await has("筛选待应用");
@@ -201,6 +236,9 @@ test(
         await checkEmpty();
         assert.equal(await evaluate(`${excel}.disabled`), true);
         assert.equal(await evaluate(`${action("仅失败")}.getAttribute("aria-pressed")`), "true");
+        assert.equal(await evaluate(`${action("仅失败")}.ariaLabel`), "仅失败，共 0 批次");
+        assert.equal(await evaluate(`${action("查询")}.ariaLabel`), "查询，共 0 批次");
+        assert.equal(await evaluate("!!document.querySelector('.asa-skip-rows')"), false);
         await click("清除");
         await has("共 26 批次");
         await until(`document.activeElement===${field} && !${field}.value`, "clear and restore focus");
@@ -217,6 +255,10 @@ test(
           const body = await evaluate("document.activeElement.closest('[role=dialog]').innerText");
           assert.match(body, /同批次/);
           assert.match(body, /26/);
+          assert.match(
+            await evaluate("document.querySelector('.asa-export footer button:last-of-type').ariaLabel"),
+            /确认导出，.*26 批.*全部记录.*所有分页.*同批次的其他合同/,
+          );
         };
         await openExport();
         await press("Escape");

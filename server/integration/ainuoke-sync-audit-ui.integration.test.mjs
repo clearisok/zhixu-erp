@@ -34,6 +34,8 @@ test('sync audit menu, filters, report history, detail and readonly permissions 
    assert.equal(await evaluate("parseFloat(getComputedStyle(document.querySelector('.asa-report-table tbody td')).fontSize)>=12"),true);
    {const directory=resolve('outputs/sync-audit-ui');await mkdir(directory,{recursive:true});const shot=await command('Page.captureScreenshot',{format:'png'});await writeFile(join(directory,'audit-overview.png'),Buffer.from(shot.data,'base64'));}
    const firstRowAction = "document.querySelector('.asa-report-table tbody button')";
+   assert.match(await evaluate(firstRowAction+".ariaLabel"), /查看批次，.+，本页第 1 行/);
+   assert.equal(await evaluate(firstRowAction+".getAttribute('aria-haspopup')"),"dialog");
    await evaluate(firstRowAction+".focus()");
    await press('Enter');
    await until("document.activeElement?.getAttribute('aria-label')==='关闭同步批次详情'",'drawer initial focus');

@@ -7790,6 +7790,15 @@
       "sha256": "e36c3768a2ecc93a1defb62d7193fc299fc9c9b6b247fca9acb63d3841bb1ba5",
       "supersedes": "next-material-recovery-audit-20261225",
       "changeReason": "Document applied filters, full batch export confirmation and keyboard focus in Next sync records v1."
+    },
+    {
+      "id": "issue298-sync-audit-voiceover-20261229",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "43d218115e25d88fd39bbdea18c1d97dd77ca632",
+      "sha256": "52eac5900423dbdc50a0e5cc2db2563ce471ea398d8f0a68cc88db203f86ded6",
+      "supersedes": "issue298-sync-audit-v1-20261229",
+      "changeReason": "Document Safari keyboard skip, range announcements, accessible row names and VoiceOver verification limits."
     }
   ],
   "pages": [
