@@ -59,6 +59,7 @@ class WritableDesk(personal_tools.PersonalDesk):
 
 if __name__ == "__main__":
     personal_tools.PersonalDesk = (
-        WritableDesk if os.environ["TOOL_READ_ONLY"] == "0" else IsolatedDesk
+        WritableDesk if os.environ["TOOL_READ_ONLY"] == "0" or os.getenv("TOOL_PLAN_DRAFTS") == "1"
+        else IsolatedDesk
     )
     personal_tools.main(personal_tools.PersonalSessions(transport=TestTransport))

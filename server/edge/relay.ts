@@ -4,6 +4,7 @@ import { lstat, chmod, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { sourceUuidValid } from "../ainuoke-source/contract.js";
 import { ensure, MiB } from "./files.js";
+import { checkPlan, planLimit, planSteps } from "./plan-drafts.js";
 import { type Role, Temporary, type Request } from "./network.js";
 
 export type Job = { id: string; until: number; input: Record<string, unknown> };
@@ -37,6 +38,9 @@ export function validate(role: Role, input: Record<string, unknown>) {
           text(input.password, 512),
       );
       return 13800;
+    case "plan-draft":
+      checkPlan(input);
+      return 180000;
     case "read":
       ensure(
         fields(input, "action actor args generation op") &&
@@ -55,12 +59,23 @@ export function validate(role: Role, input: Record<string, unknown>) {
 
 // One volatile offer, handed out once. Lost replies fail the original caller.
 // No login, private request or response is ever journaled or replayed.
-export function relay(role: Role, check: () => Promise<void>) {
+export function relay(
+  role: Role,
+  check: () => Promise<void>,
+  checkDraft?: () => Promise<void>,
+) {
   const live = new Map<string, string>();
-  let pending:
-    { job: Job; finish: (value: unknown) => void; taken: boolean } | undefined;
+  let pending: {
+    job: Job;
+    finish: (value: unknown) => void;
+    taken: boolean;
+    step?: ReturnType<typeof planSteps>;
+  } | undefined;
   let wake: (() => void) | undefined;
   async function offer(input: Record<string, unknown>, signal: AbortSignal) {
+    const draft = role === "personal" && input.action === "plan-draft";
+    const disabled = { state: "rejected", pp: "", message: "内网尚未开放开票建单。" };
+    if (draft && process.env.WEAVEOPS_PLAN_DRAFTS !== "1") return disabled;
     const ttl = validate(role, input);
     const actor = String(input.actor),
       generation = String(input.generation);
@@ -79,6 +94,16 @@ export function relay(role: Role, check: () => Promise<void>) {
         return { status: "idle", error: "expired" };
     }
     await check();
+    if (draft) {
+      // This refusal is still provably before dispatch. Never convert an
+      // in-flight timeout, cancellation or permission change into a rejection.
+      if (!checkDraft) return disabled;
+      try {
+        await checkDraft();
+      } catch {
+        return disabled;
+      }
+    }
     signal.throwIfAborted();
     if (pending) {
       if (
@@ -87,6 +112,7 @@ export function relay(role: Role, check: () => Promise<void>) {
         live.get(actor) === generation
       )
         return { status: "connected" };
+      if (draft) return { state: "rejected", pp: "", message: "内网通道正忙，尚未建单，请稍后重新确认。" };
       throw new Temporary("edge_busy");
     }
     if (role === "personal") {
@@ -105,7 +131,10 @@ export function relay(role: Role, check: () => Promise<void>) {
       }
       const timer = setTimeout(cancel, ttl);
       signal.addEventListener("abort", cancel, { once: true });
-      pending = { job, finish, taken: false };
+      pending = {
+        job, finish, taken: false,
+        step: draft ? planSteps() : undefined,
+      };
       wake?.();
     });
   }
@@ -129,6 +158,18 @@ export function relay(role: Role, check: () => Promise<void>) {
     pending.taken = true;
     return pending.job;
   }
+  async function permit(msg: { id: string; step: string }) {
+    ensure(role === "personal" && checkDraft && fields(msg, "id step"));
+    await check();
+    await checkDraft();
+    ensure(
+      pending?.taken && pending.step && pending.job.id === msg.id &&
+      pending.job.until > Date.now() + 1000 &&
+      live.get(String(pending.job.input.actor)) === pending.job.input.generation,
+    );
+    pending.step.permit(msg.step);
+    return { allowed: true, id: msg.id, step: msg.step };
+  }
   async function reply(msg: { id: string; result: unknown }) {
     await check();
     if (
@@ -151,11 +192,13 @@ export function relay(role: Role, check: () => Promise<void>) {
       if (v.status === "idle" || v.error === "expired")
         live.delete(String(actor));
     }
-    pending.finish(msg.result);
+    const valid = !pending.step || pending.step.accepts(msg.result);
+    pending.finish(valid ? msg.result : { error: "unavailable" });
     return { accepted: true };
   }
   return {
     offer,
+    permit,
     poll,
     reply,
     keep: () => [...live.values()],
@@ -179,14 +222,13 @@ async function incoming(socket: Socket, host: Relay) {
     // A default stream iterator destroys the writable half on that EOF.
     for await (const part of socket.iterator({ destroyOnReturn: false })) {
       bytes += part.length;
-      ensure(bytes <= 65536);
+      ensure(bytes <= (process.env.WEAVEOPS_PLAN_DRAFTS === "1" ? planLimit : 65536));
       chunks.push(part);
     }
     socket.setTimeout(0);
-    const result = await host.offer(
-      JSON.parse(Buffer.concat(chunks).toString()),
-      abort.signal,
-    );
+    const input = JSON.parse(Buffer.concat(chunks).toString());
+    ensure(bytes <= 65536 || input.action === "plan-draft");
+    const result = await host.offer(input, abort.signal);
     socket.end(JSON.stringify(result) + "\n");
   } catch {
     socket.end('{"error":"unavailable"}\n');
@@ -250,6 +292,14 @@ export async function receive(
     job = scoped.job;
   }
   if (!job) return;
+  if (role === "personal" && job.input.action === "plan-draft" &&
+      process.env.WEAVEOPS_PLAN_DRAFTS !== "1") {
+    ensure(sourceUuidValid(job.id));
+    await post("/reply", {
+      id: job.id, result: { state: "rejected", pp: "", message: "内网尚未开放开票建单。" },
+    });
+    return;
+  }
   const ttl = validate(role, job.input);
   ensure(
     sourceUuidValid(job.id) &&

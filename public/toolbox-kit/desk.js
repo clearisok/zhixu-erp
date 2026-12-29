@@ -26,8 +26,8 @@ window.deskClient = (() => {
   const headers = { "X-Zhixu-Request": "1", "X-Zhixu-Current-User": actor };
   const options = { cache: "no-store", redirect: "error", credentials: "same-origin" };
   let planRule = data.planRule && JSON.parse(data.planRule);
-  function showRule() {
-    const { version, exchangeRate, taxFactor, upliftFactor } = planRule;
+  function showRule(rule = planRule) {
+    const { version, exchangeRate, taxFactor, upliftFactor } = rule;
     byId("planFormula").textContent =
       `每项上限 = 同一报关项金额合计 × ${exchangeRate} × ${taxFactor} × ${upliftFactor}（向下取到分） · 规则版本 ${version}`;
   }
@@ -56,6 +56,10 @@ window.deskClient = (() => {
       }
       if (currentRule.version > planRule.version) {
         planRule = currentRule;
+        if (!window.deskRecords.editing()) {
+          window.deskRecords.ruleChanged(currentRule.version);
+          return true;
+        }
         showRule();
         invalidatePlan();
       }
@@ -84,6 +88,7 @@ window.deskClient = (() => {
     if (identityLost) return;
     identityLost = true;
     dirty = false;
+    if (byId("planPayment")?.open) byId("planPayment").close();
     const home = document.createElement("a");
     home.href = "/toolbox";
     home.textContent = "← 返回 WeaveOps";
@@ -188,6 +193,33 @@ window.deskClient = (() => {
     link.textContent = "去账号配置";
     byId("woNotice").append(" ", link);
   }
+  async function records(suffix = "", body, revision) {
+    if (identityLost) throw Error("账号已切换");
+    const res = await fetch("/api/v1/toolbox/plan-records" + suffix, {
+      ...options,
+      method: body ? "POST" : "GET",
+      headers: {
+        ...headers,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(revision ? { "X-Tool-Revision": revision } : {}),
+      },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(suffix.endsWith("/draft") ? 255000 : 30000),
+    });
+    if (res.status === 401) clearIdentity();
+    const value = await res.json();
+    const code = value.error?.code;
+    if (code === "toolbox_changed" || code === "toolbox_denied") clearIdentity();
+    if (identityLost) throw Error("账号已切换");
+    if (code === "plan_rule_conflict") await checkPlan();
+    if (!res.ok) {
+      const error = Error(value.error?.message || "无法读取开票记录，请稍后重试。");
+      error.code = code;
+      error.httpStatus = res.status;
+      throw error;
+    }
+    return value;
+  }
   async function request(path, init = {}) {
     if (identityLost) throw Error("账号已切换");
     const h = new Headers(init.headers);
@@ -231,6 +263,7 @@ window.deskClient = (() => {
   }
   function show(all, section, batch) {
     if (section === "billing") return;
+    if (section === "plan") return window.deskRecords.route();
     const hash = all ? "#history" : batch ? "#batch-" + batch : "";
     if (location.hash !== hash) history.replaceState(null, "", location.pathname + hash);
     if (!section && !all) byId("subtitle").textContent = intranet ? "站内上传已暂停，可继续导入和核对。" : "导入后先核对单据信息，仅显示本人的批次。";
@@ -273,7 +306,7 @@ window.deskClient = (() => {
       dirty = false;
     });
     window.addEventListener("drop", () => {
-      if (pane()) dirty = true;
+      if (pane() && (pane() !== "plan" || window.deskRecords.canEdit())) dirty = true;
     });
     window.addEventListener("beforeunload", (e) => {
       if (dirty && !identityLost) {
@@ -294,6 +327,22 @@ window.deskClient = (() => {
     active: () => !identityLost,
     checkPlan,
     acceptPlan,
+    showRule,
+    records,
+    planConnection: async () => {
+      try {
+        return await requireConnection();
+      } catch (e) {
+        connectionError(e.message);
+        throw e;
+      }
+    },
+    leavePlan: () => {
+      if (dirty && !confirm("尚未保存开票需求，确定离开吗？")) return false;
+      dirty = false;
+      return true;
+    },
+    savedPlan: () => { dirty = false; },
     planDelta,
     request,
     pane,

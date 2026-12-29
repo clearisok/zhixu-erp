@@ -18,7 +18,8 @@ import threading
 
 from .personal_session import PersonalSessions, local_sessions
 from .edge_sessions import RemoteSessions
-from .plan_limits import mount_plan
+from .plan_limits import mount_plan, parse_rule
+from .plan_draft import process_plan_draft, rejected, valid_request_id, validate_plan
 from .server_source import APPROVED_HTTP_ORIGIN
 
 
@@ -334,6 +335,42 @@ class PersonalDesk:
                 api.view_functions[rule.endpoint] = source.app.view_functions[rule.endpoint]
         review.mount(api)
         mount_plan(api, invoice_plan)
+
+        @api.post("/api/plan-draft")
+        def plan_draft():
+            # Independent capability. General writes stay disabled and this
+            # route never falls back to the standalone assistant transport.
+            remote = self.remote and os.environ.get("WEAVEOPS_EDGE_ONLY") == "1"
+            simulation = not self.remote and exchange is not None and os.environ.get("WEAVEOPS_EDGE_ONLY") != "1"
+            if (os.environ.get("TOOL_READ_ONLY") != "1" or os.environ.get("TOOL_PLAN_DRAFTS") != "1"
+                    or request.headers.get("X-Plan-Drafts") != "1" or not (remote or simulation)):
+                return rejected("未启用开票付款单专用通道。")
+            if not request.content_length or request.content_length > 512 * 1024:
+                return rejected("开票来源明细过多或为空，请核对办理范围。")
+            body = request.get_json(silent=True)
+            if (type(body) is not dict or set(body) != {"plan", "requestId"}
+                    or not valid_request_id(body["requestId"])):
+                return rejected("开票确认已失效，请重新核算。")
+            plan, request_id = body["plan"], body["requestId"]
+            try:
+                version, factor = parse_rule(request.headers.get("X-Plan-Rule"))
+                validate_plan(plan, factor)
+                if version != plan["version"]:
+                    return rejected("上限规则已更新，请重新核算。")
+            except ValueError:
+                return rejected("开票明细或上限规则异常，请重新核算。")
+            with write_slot(wait=False) as acquired:
+                if not acquired:
+                    return rejected("有单据正在提交，请稍后重新确认。")
+                try:
+                    active, generation = draft_login()
+                except ValueError:
+                    return rejected("本人连接已变化，请重新核对。")
+                if remote:
+                    return self.sessions.plan_draft(self.actor, generation, request_id, plan)
+                with connected(active, generation):
+                    return process_plan_draft(active, plan, request_id)
+
         api.register_error_handler(queue.Problem, source.known)
         api.register_error_handler(HTTPException, source.invalid)
         api.register_error_handler(Exception, source.unexpected)
@@ -342,7 +379,7 @@ class PersonalDesk:
         def guard():
             if request.method not in ("GET", "POST"):
                 raise queue.Problem("不支持的请求", 405)
-            if request.method == "GET" or request.path == "/api/instructions":
+            if request.method == "GET" or request.path in ("/api/instructions", "/api/plan-draft"):
                 return
             path = request.path
             if not can_write():

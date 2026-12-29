@@ -17,6 +17,7 @@ window.deskPlan = (() => {
   }
 
   function clear() {
+    deskRecords.clear();
     preview.replaceChildren();
     delete preview.dataset.confirmed;
     text.value = "";
@@ -25,6 +26,7 @@ window.deskPlan = (() => {
     el("Details").textContent = "";
     el("SupplierTab").disabled = true;
     el("Update").hidden = false;
+    el("Update").classList.add("primary");
     el("Update").textContent = "重新核算";
     el("Source").textContent = el("Source").dataset.original || "";
     for (const tag of el("Groups").querySelectorAll("[data-verdict]")) tag.hidden = true;
@@ -78,7 +80,7 @@ window.deskPlan = (() => {
       </table>`;
   }
 
-  function render(data, rowHTML, auto) {
+  function render(data, rowHTML, auto, record) {
     const open = new Set([...el("Groups").querySelectorAll("details[open]")].map(d => d.parentElement.dataset.group));
     const selected = data.groups.filter(g => g.selected && !g.issue);
     const balanced = selected.length > 0 && data.difference === "0.00" && (data.trial || !!data.text);
@@ -86,10 +88,18 @@ window.deskPlan = (() => {
     el("Supplier").textContent = data.supplier;
     el("Source").dataset.original = original;
     el("Source").textContent = `${original} · 已选净调整 ${money(data.net)} 元`;
-    el("Groups").innerHTML = data.groups.map(g => rowHTML(g, !auto && open.has(g.id))).join("");
+    const groups = record ? selected : data.groups;
+    el("Groups").innerHTML = groups.map(g => rowHTML(g, !auto && open.has(g.id))).join("");
+    el("Check").hidden = !!record;
+    if (record) {
+      for (const field of el("Groups").querySelectorAll("input[data-line]"))
+        field.replaceWith(document.createTextNode(money(field.value)));
+      for (const box of el("Groups").querySelectorAll("input[type=checkbox]")) box.remove();
+      deskClient.showRule(record.rule);
+    }
     el("Result").hidden = false;
     el("Run").textContent = "按原表重新匹配";
-    el("State").textContent = data.trial ? "试算待确认" : balanced ? "已核平" : "";
+    el("State").textContent = record ? "" : data.trial ? "试算待确认" : balanced ? "已核平" : "";
     el("State").className = data.trial ? "badge review" : balanced ? "badge done" : "";
     const warnings = [];
     if (data.blocked) warnings.push(`${data.blocked} 组待核，未计入。`);
@@ -103,9 +113,10 @@ window.deskPlan = (() => {
     } else if (candidates) {
       warnings.push("退税候选需另核历史额度与实票。");
     }
-    el("Note").textContent = warnings.join(" ");
-    el("Update").hidden = !!data.text;
-    el("Update").textContent = data.trial ? "确认开票需求" : "重新核算";
+    el("Note").textContent = record ? "" : warnings.join(" ");
+    el("Update").hidden = !!record || !!data.text || (data.trial && data.drafts);
+    el("Update").classList.toggle("primary", !data.trial);
+    el("Update").textContent = data.trial ? "确认金额" : "重新核算";
     el("SupplierTab").disabled = !balanced;
     if (balanced) {
       preview.innerHTML = documentHTML(data, selected);
@@ -115,6 +126,7 @@ window.deskPlan = (() => {
       }
     }
     selectView(balanced);
+    if (balanced) deskRecords.actions(data, record);
   }
 
   function resetFile() {

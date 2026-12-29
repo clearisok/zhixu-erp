@@ -1,6 +1,32 @@
-html[data-toolbox-page="plan"] #subtitle,
-html[data-toolbox-page="plan"] main:has(#planResult:not([hidden])) .intro { display: none }
-#plan:has(#planResult:not([hidden])) { margin-top:20px }
+html[data-toolbox-page="plan"] #subtitle { display: none }
+html[data-toolbox-page="plan"] main:has(#plan) .intro { display:flex; align-items:center; gap:10px }
+#plan #planHistory { padding:0 }
+#planHistory table { width:100%; border-collapse:collapse; text-align:left }
+#planHistory :is(th, td) { padding:15px 20px; white-space:nowrap }
+#planHistory th { color:#53617a; background:#f5f7fb; font-size:13px; font-weight:500 }
+#planHistory td { border-top:1px solid var(--line) }
+#planHistory :is(th, td):nth-child(2) { white-space:normal; overflow-wrap:anywhere; width:35% }
+#planHistory :is(th, td):nth-child(3) { text-align:right }
+#planRecords td:nth-child(3) { font-weight:600 }
+#planRecords td:first-child { color:var(--muted); font-size:13px }
+#planRecords tr { position:relative }
+#planRecords tr:is(:hover,:focus-within) { background:#f8faff }
+#planRecords a { color:var(--blue); text-decoration:none; font-weight:550 }
+#planRecords a::after { content:""; position:absolute; inset:0 }
+#planRecords a:hover { text-decoration:underline }
+#planEmpty { padding:64px 20px; text-align:center }
+#planMore { margin:10px auto; display:flex }
+#planRecordError:not(:empty), #planStatus { margin:0 0 14px }
+#planStatus { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; overflow-wrap:anywhere }
+#planStatus strong { color:#1b273f }
+#planReason:not([hidden]) { margin-top:8px }
+#plan #planReason, #planConsequence { color:#975905 }
+#planPayDetails { margin:0; display:grid; grid-template-columns:auto 1fr; gap:12px 24px }
+#planPayDetails dt { color:var(--muted) }
+#planPayDetails dd { margin:0; text-align:right; overflow-wrap:anywhere }
+#planPayDetails dd:last-child { font-weight:650; font-size:18px }
+#planConsequence { margin:16px 0 0; padding-top:14px; border-top:1px solid var(--line) }
+#plan:has(#planForm[hidden]) #planGroups summary { margin-left:0 }
 #plan:has(#planResult:not([hidden])) #planRun { color:var(--blue); border-color:var(--line); background:white }
 #plan:has(#planResult:not([hidden])) #planDrop small { display:none }
 html[data-toolbox-page="plan"] .intro { margin: 20px 0 14px }
@@ -15,6 +41,7 @@ html[data-toolbox-page="plan"] .intro { margin: 20px 0 14px }
 #planPick { font-size: 14px; margin: 0 }
 #planError { grid-column: 1/-1 }
 #plan .planActions { gap: 12px; flex-wrap: wrap }
+#plan .planModes { flex-wrap: wrap }
 #plan .planViews { gap: 0; border-radius: 8px; background: #f1f4f9; padding: 3px }
 .planViews button { min-height: 32px; padding: 5px 14px; background: transparent; border-color: transparent }
 .planViews button[aria-pressed="true"] { background: white; color: var(--blue); font-weight: 600; box-shadow: 0 1px 4px #14213e17 }
@@ -79,10 +106,29 @@ html[data-toolbox-page="plan"] .intro { margin: 20px 0 14px }
 #planPreview tbody { break-inside: avoid }
 #planPreview tbody tr { break-inside: avoid }
 @media screen and (max-width:950px) {
+  #planHistory :is(th, td) { padding:12px }
   #plan #planForm { grid-template-columns:minmax(0,1fr); row-gap:14px }
   #planError:empty { display:none }
 }
 @media screen and (max-width:800px) {
+  #planHistory table, #planRecords { display:block }
+  #planHistory thead { display:none }
+  #planRecords tr {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:4px 12px;
+    padding:14px 16px;
+    align-items:baseline;
+  }
+  #planRecords tr + tr { border-top:1px solid var(--line) }
+  #plan #planRecords td { border:0; width:auto; padding:0 }
+  #planRecords td:first-child { grid-area:3/1 }
+  #planRecords td:nth-child(2) { grid-area:1/1 }
+  #planRecords td:nth-child(3) { grid-area:1/2; text-align:right }
+  #planRecords td:nth-child(3)::before { content:"¥" }
+  #planRecords td:nth-child(4) { grid-area:2/1; color:var(--muted); font-size:13px }
+  #planRecords td:nth-child(5) { grid-area:2/2; justify-self:end }
+  #planRecords td:last-child { grid-area:3/2; text-align:right; font-size:13px }
   #planPreview table { display:block }
   #planPreview thead { display:none }
   #planPreview tbody {
@@ -111,6 +157,11 @@ html[data-toolbox-page="plan"] .intro { margin: 20px 0 14px }
   #planGroups summary strong { grid-column:3 }
 }
 @media screen and (max-width:600px) {
+  #plan .planActions { gap:8px }
+  #plan .group.planActions, #plan .planModes { width:100%; justify-content:space-between }
+  #plan .planModes { gap:6px }
+  #plan .planActions button, #planBack, #planNew { font-size:13px; padding:7px 10px }
+  #plan #planPayment { max-width:92vw }
   #planDrop .btn { display:none }
   #plan #planForm, #plan #planResult { padding:14px }
   #planOutput { flex-wrap:wrap; gap:6px }
@@ -125,6 +176,7 @@ html[data-toolbox-page="plan"] .intro { margin: 20px 0 14px }
   .planHeading > div, .planParties { font-size:13px }
 }
 @media print {
+  #plan:has(#planPayment[open]) #planResult { display:none!important }
   body:has(#plan:not([hidden])) {
     color:#14213e; print-color-adjust:exact; -webkit-print-color-adjust:exact;
   }

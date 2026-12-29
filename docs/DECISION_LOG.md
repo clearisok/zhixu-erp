@@ -1,5 +1,11 @@
 # 决策日志
 
+### D289 · 开票记录与专用内网付款申请
+
+2026-12-29 · Active · [批准的 v1 本机开发和隔离验收](tasks/active/issue289-plan-records.md)。扩展 D286 的站内核算，保留原表不落库和上限管理边界。[本人确认快照与办理事件](../database/migrations/0081_toolbox_plan_records.sql) 只追加。先留档，再依据本人连接和当前规则核对来源，防止并发重复占用。未发起可重新核实，结果不明只回查。
+
+保留 D284 默认只读及旧公网禁用。在[专用开票通道](../server/edge/plan-drafts.ts)逐步授权，不复开 D279-V3 的上传和收票写入。按[实际待应付明细](../tools/ainuoke-bridge/ainuoke_bridge/plan_draft.py)合并生成并普通保存一张 PP，不编造票号、不送审、不付款。真实使用仍需另行批准。
+
 ### D283 · 按实际出库核对直采分配
 
 2026-12-28 · Active · [用户批准的 v2 范围](tasks/active/issue283-outbound.md)。部分替代 D-ARRIVAL-2、D269 对出运单状态与单位文字的限制。D238 的整票人工登记、D252 的显式核实归并、D270 的独立数量与单位判断继续适用。

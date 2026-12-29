@@ -1,0 +1,288 @@
+"use strict";
+// Only the authenticated site loads this file, after plan-view and before
+// the pinned editor. The server owns the calculation and all payable IDs.
+window.deskRecords = (() => {
+  const el = (key) => document.getElementById("plan" + key);
+  const money = (amount) => amount.replace(/\B(?=(\d{3})+\.)/g, ",");
+  const dates = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  });
+  const stamp = (time) => dates.format(new Date(time));
+  const statuses = {
+    saved: ["未生成", ""],
+    processing: ["处理中", "busy"],
+    draft: ["已生成（草拟）", "done"],
+    rejected: ["未生成 · 需重核", "review"],
+    uncertain: ["待核实", "review"],
+  };
+  const badge = (state) => {
+    const [label, color] = statuses[state] || statuses.uncertain;
+    return `<span class="badge ${color}">${label}</span>`;
+  };
+  const simulated = document.documentElement.dataset.simulation === "true";
+  const dialog = el("Payment");
+  let editor, current, saved, pending, view;
+  let generation = 0, working = false;
+  const editing = () => view === "#new";
+  const canEdit = () => editing() && !working && !dialog.open;
+  const isCurrent = (token) => deskClient.active() && token === generation;
+  const error = (msg) => { el("RecordError").textContent = msg; };
+
+  function clear() {
+    current = pending = undefined;
+    if (dialog.open) dialog.close();
+    el("Save").hidden = el("Draft").hidden = el("Reason").hidden = true;
+    error("");
+  }
+  function actions(data, record) {
+    current = data;
+    const info = record || data;
+    const available = !record || ["saved", "rejected"].includes(record.state);
+    el("Save").hidden = !!record;
+    el("Save").classList.toggle("primary", !info.drafts || !!info.reason);
+    el("Draft").hidden = !available || !info.drafts;
+    el("Draft").disabled = !!info.reason;
+    const reason = !info.drafts ? "艾诺科建单未开放。" : info.reason;
+    el("Reason").hidden = !available || !reason || reason === record?.message;
+    el("Reason").textContent = reason || "";
+    el("Copy").classList.toggle("primary", !!record && (el("Draft").hidden || el("Draft").disabled));
+  }
+  function ruleChanged(version) {
+    if (!saved || saved.rule.version === version) return;
+    saved.reason = "上限规则已更新，请重新核算。";
+    pending = undefined;
+    if (dialog.open) dialog.close();
+    actions(saved.data, saved);
+  }
+
+  function row(item) {
+    return `<tr>
+      <td>${esc(stamp(item.createdAt))}</td>
+      <td><a href="#record-${esc(item.id)}">${esc(item.supplier)}</a></td>
+      <td>${esc(money(item.target))}</td>
+      <td>${esc(item.count)} 张</td>
+      <td>${badge(item.state)}</td>
+      <td>${esc(item.pp || "—")}</td>
+    </tr>`;
+  }
+  async function list(token, before) {
+    const more = el("More");
+    more.disabled = true;
+    error("");
+    try {
+      const result = await deskClient.records(before ? "?before=" + encodeURIComponent(before) : "");
+      if (!isCurrent(token)) return;
+      const rows = el("Records");
+      rows.insertAdjacentHTML("beforeend", result.items.map(row).join(""));
+      rows.closest("table").hidden = !rows.children.length;
+      el("Empty").textContent = "还没有开票记录";
+      el("Empty").hidden = !!rows.children.length;
+      more.hidden = !result.more;
+      more.textContent = "加载更多";
+      more.onclick = () => list(token, result.items.at(-1)?.id);
+    } catch {
+      if (!isCurrent(token)) return;
+      el("Empty").hidden = true;
+      error("开票记录读取失败，请重试。");
+      more.hidden = false;
+      more.textContent = "重新加载";
+      more.onclick = () => list(token, before);
+    } finally {
+      if (isCurrent(token)) more.disabled = false;
+    }
+  }
+
+  function display(record) {
+    saved = record;
+    deskClient.savedPlan();
+    const target = "#record-" + record.id;
+    if (view !== target) {
+      history.replaceState(null, "", target);
+      view = target;
+      reset();
+    }
+    const status = el("Status");
+    const message = record.message || (record.state === "uncertain" ? "请先回查原单，勿重复生成。" : "");
+    status.hidden = false;
+    status.innerHTML = `${badge(record.state)}
+      ${record.pp ? `<strong>艾诺科单号 ${esc(record.pp)}</strong>` : ""}
+      <span>${esc(stamp(record.createdAt))}</span>
+      ${message ? `<span>${esc(message)}</span>` : ""}`;
+    deskPlan.render(record.data, editor.rowHTML, true, record);
+  }
+  async function detail(token, id) {
+    el("Status").hidden = false;
+    el("Status").textContent = "正在读取开票记录…";
+    try {
+      const record = await deskClient.records("/" + id);
+      if (isCurrent(token)) display(record);
+    } catch (e) {
+      if (!isCurrent(token)) return;
+      el("Status").hidden = true;
+      error(e.code ? e.message : "开票记录暂时不可用，请返回列表重试。");
+    }
+  }
+  function reset() {
+    deskPlan.clear();
+    deskPlan.resetFile();
+    editor.reset();
+    deskClient.showRule();
+    el("Groups").replaceChildren();
+    el("Records").replaceChildren();
+    el("Records").closest("table").hidden = true;
+    el("Rules").open = false;
+    el("Result").hidden = el("More").hidden = el("Status").hidden = true;
+    el("Form").hidden = !editing();
+    el("History").hidden = el("New").hidden = !!view;
+    el("Back").hidden = !view;
+    document.getElementById("pageTitle").textContent = !view ? "开票需求" : editing() ? "新建开票需求" : "开票详情";
+    window.scrollTo(0, 0);
+  }
+  function route() {
+    if (!deskClient.active()) return;
+    const locationId = /^#record-([a-f0-9-]{36})$/.exec(location.hash)?.[1];
+    const target = locationId || location.hash === "#new" ? location.hash : "";
+    const url = (hash) => location.pathname + hash;
+    if (target === view) return;
+    if (working || editor.calculating() || (editing() && !deskClient.leavePlan())) {
+      history.replaceState(null, "", url(view));
+      return;
+    }
+    if (location.hash !== target) history.replaceState(null, "", url(target));
+    view = target;
+    saved = undefined;
+    const token = ++generation;
+    reset();
+    if (locationId) return void detail(token, locationId);
+    if (!editing()) {
+      el("Empty").hidden = false;
+      el("Empty").textContent = "正在读取开票记录…";
+      void list(token);
+    }
+  }
+  el("New").onclick = () => { location.hash = "#new"; };
+  el("Back").onclick = () => {
+    history.replaceState(null, "", location.pathname);
+    route();
+  };
+
+  function lock(on, label) {
+    working = on;
+    el("Form").inert = el("Result").inert = on;
+    el("Back").disabled = on;
+    if (on) {
+      error("");
+      el("Status").hidden = false;
+      el("Status").textContent = label;
+    } else if (saved) {
+      display(saved);
+    } else {
+      el("Status").hidden = true;
+    }
+  }
+
+  // A trial has no confirmation token. Reuse the same file and cent amounts
+  // to obtain a server-checked final preview before showing the payment dialog.
+  const selection = (data) => JSON.stringify([
+    data.supplier, data.buyer, data.ruleVersion, data.target, data.net,
+    data.groups.filter(g => g.selected).map(g => [
+      g.id, g.purpose, g.lines.map(l => [l.id, l.value]),
+    ]),
+  ]);
+  async function prepare(payment) {
+    if (working || !current || dialog.open || (!payment && saved)) return;
+    lock(true, payment ? "正在核对本人连接…" : "正在保存开票需求…");
+    try {
+      if (current.trial) {
+        const trial = selection(current);
+        await editor.recalculate();
+        if (!deskClient.active() || !current) return;
+        el("Result").inert = true;
+        if (selection(current) !== trial) {
+          error("重算结果有变化，请核对后重新确认。");
+          return;
+        }
+      }
+      if (!saved && !current.preview) {
+        error("核算结果已失效，请重新核算。");
+        return;
+      }
+      const snapshot = current;
+      if (!payment) {
+        saved = await deskClient.records("", { preview: snapshot.preview });
+        return;
+      }
+      const info = saved || snapshot;
+      if (!info.drafts || info.reason) return;
+      const revision = await deskClient.planConnection();
+      if (!deskClient.active() || current !== snapshot || info.reason) return;
+      pending = { snapshot, revision };
+      const fields = [
+        ["付款主体", snapshot.buyer], ["收款供应商", snapshot.supplier],
+        ["开票用途", snapshot.groups.find(g => g.selected).purpose],
+        ["待应付明细", info.sourceCount + " 行"], ["净调整", money(snapshot.net) + " 元"],
+        ["付款方式", "电汇"], ["本次应付", money(snapshot.target) + " 元"],
+      ];
+      el("PayDetails").innerHTML = fields.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
+      el("Consequence").textContent = simulated
+        ? "本机模拟生成一张付款申请草稿，不占用真实待应付明细，不送审、不付款。"
+        : "将在艾诺科合并生成一张付款申请草稿并占用所选待应付明细。仅保存草稿，不送审、不付款。";
+      dialog.showModal();
+    } catch (e) {
+      if (!deskClient.active()) return;
+      if (!payment) error(typeof e.code === "string" ? e.message : "保存结果不明，请先返回开票记录查看。");
+    } finally {
+      if (deskClient.active()) lock(false);
+    }
+  }
+  el("Save").onclick = () => prepare(false);
+  el("Draft").onclick = () => prepare(true);
+  el("Cancel").onclick = () => dialog.close();
+  dialog.onclose = () => { pending = undefined; };
+  el("Confirm").onclick = async () => {
+    if (!deskClient.active() || !pending || !dialog.open || working || pending.snapshot !== current) return;
+    const { snapshot, revision } = pending;
+    dialog.close();
+    let failure = "", sent = false;
+    lock(true, "正在保存开票需求并生成付款单，请勿重复操作…");
+    try {
+      if (!saved) saved = await deskClient.records("", { preview: snapshot.preview });
+      if (!deskClient.active() || current !== snapshot) return;
+      if (saved.reason || !saved.drafts || !["saved", "rejected"].includes(saved.state)) return;
+      if (selection(saved.data) !== selection(snapshot)) {
+        failure = "记录与确认金额不一致，请重新核对。";
+        return;
+      }
+      // Claim a single-use confirmation on the exact connection that opened
+      // the dialog. Never reconnect or silently switch accounts during save.
+      saved = await deskClient.records("/" + saved.id + "/confirm", {}, revision);
+      if (!deskClient.active() || current !== snapshot || !saved.confirmation) return;
+      sent = true;
+      saved = await deskClient.records("/" + saved.id + "/draft", {
+        confirm: true, confirmation: saved.confirmation,
+      }, revision);
+    } catch (e) {
+      if (!deskClient.active()) return;
+      if (sent) {
+        // Only consult the durable status after a lost response. Never
+        // repeat the command or trust a potentially stale pre-dispatch view.
+        const rejected = [400, 403, 404, 409].includes(e.httpStatus);
+        const latest = await deskClient.records("/" + saved.id).catch(() => null);
+        if (latest && (rejected || !["saved", "rejected"].includes(latest.state))) {
+          saved = latest;
+          if (rejected && ["saved", "rejected"].includes(latest.state)) failure = e.message;
+        } else {
+          saved = { ...saved, state: "uncertain", message: "未收到建单结果，请先回查原单。" };
+        }
+      } else if (typeof e.code === "string") failure = e.message;
+      else failure = saved ? "无法核对建单权限，请稍后重试。" : "保存结果不明，请先返回开票记录查看。";
+    } finally {
+      if (deskClient.active()) {
+        lock(false);
+        if (failure) error(failure);
+      }
+    }
+  };
+  return { route, editing, canEdit, actions, clear, ruleChanged, bind: hooks => { editor = hooks; } };
+})();

@@ -65,6 +65,9 @@ async function main() {
         if (!plan || freshness(plan, Date.now()).status === "protected")
           throw new Temporary("edge_disabled");
       }
+    }, async () => {
+      ensure(live && role === "personal" && process.env.WEAVEOPS_PLAN_DRAFTS === "1" &&
+        (await field("allow-plan-drafts")) === hash(grant));
     });
   }
   const hosts = { public: service("public"), personal: service("personal") };
@@ -90,6 +93,10 @@ async function main() {
       if (path === "/poll") {
         const job = await hosts[role].poll((body as { wait: number }).wait);
         return role === "personal" ? { job, keep: hosts.personal.keep() } : job;
+      }
+      if (path === "/plan-permit") {
+        ensure(role === "personal");
+        return hosts.personal.permit(body as { id: string; step: string });
       }
       if (path === "/reply")
         return hosts[role].reply(body as { id: string; result: unknown });

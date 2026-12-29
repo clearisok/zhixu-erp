@@ -14,14 +14,15 @@ class OfflineERP:
     def __init__(self):
         self.root = Path(os.environ["DATA_DIR"])
 
-    def start(self):
+    def start(self, *, plan_only=False):
         sys.path.insert(0, str(Path(os.environ["TOOL_SOURCE"]) / "tests"))
-        from test_batch import ERP
         from test_draft_remote import WorkflowTest
         # Only synthetic identities and amounts. Reuse the engine's test form
         # schemas and report builders, undo its unit-test patches immediately.
         (self.root / "offline-events").touch(mode=0o600)
-        self.upload = ERP()
+        if not plan_only:
+            from test_batch import ERP
+            self.upload = ERP()
         self.draft = WorkflowTest()
         try:
             self.draft.setUp()
@@ -40,6 +41,9 @@ class OfflineERP:
                 PayAmount=amount, GoodsAmount=amount, cgGoodsAmount=amount,
             )
 
+        for row in self.draft.payable:
+            row.update(DZType="未对账", xzzt="未限制")
+
     def record(self, account, action):
         with (self.root / "offline-events").open("a") as out:
             print(account, action, file=out, flush=True)
@@ -55,7 +59,12 @@ class OfflineERP:
         # Reject unknown identities even if a test accidentally tries a real one.
         token = headers.get("Token") or kwargs.get("params", {}).get("token")
         account = {"test-sample-one": 1, "test-sample-two": 2}[token]
-        is_review = has_request_context() and request.path.startswith("/api/review")
+        plan = has_request_context() and request.path == "/api/plan-draft"
+        is_review = plan or has_request_context() and request.path.startswith("/api/review")
+        if plan:
+            assert path not in (invoice.UPLOAD, fabric.UPLOAD_PATH)
+            if path == erp.REPORT_PATH:
+                assert json.loads(kwargs["data"])["reportId"] in (6086359, 6086934)
         scenario = self.root / "offline-scenario"
         fault = scenario.read_text().strip() if scenario.exists() else ""
         if path == confirmation.PROFILE:
@@ -82,7 +91,19 @@ class OfflineERP:
                 self.record(account, "contract-confirm" if action == confirmation.ACTION else "invoice-after-save")
         if is_review:
             self.draft.fault = fault
-            return self.draft.exchange(method, path, headers, **kwargs)
+            reply = self.draft.exchange(method, path, headers, **kwargs)
+            if plan and path == erp.REPORT_PATH and reply["reportId"] == 6086359 and fault == "same total":
+                data = json.loads(reply["dataList"])
+                data["rows"][0]["TotalMoney"] = "30.00"
+                reply["dataList"] = json.dumps(data)
+            if path == erp.REPORT_PATH and reply["reportId"] == 6086934:
+                if fault == "already claimed":
+                    data = json.loads(reply["dataList"])
+                    data["rows"][0]["BillNo"] = "PP9900022"
+                    reply["dataList"] = json.dumps(data)
+                if fault == "no grant":
+                    reply["roleList"] = []
+            return reply
         self.upload.fault = fault
         return self.upload.exchange(method, path, headers, **kwargs)
 
@@ -110,6 +131,14 @@ def examples(dest):
         page.insert_text((57, 96), COMPANY, fontname="china-s", fontsize=8)
         doc.save(dest / "review.pdf")
     (dest / "plan.xlsx").write_bytes(sheet(row()))
+    # The first declaration item combines two synthetic ERP keys. This exercises
+    # allocation back to individual source rows before the single PP is built.
+    (dest / "plan-draft.xlsx").write_bytes(sheet(*(
+        row(key, supplier="Vendor", declaration="A1", item="2" if key == 43 else "1",
+            contract="F0000011", name="Fabric", unit="kg", declared="25",
+            quantity=str(qty), invoice_quantity=str(qty), amount=str(qty * 5), base=str(qty * 5))
+        for key, qty in ((41, 1), (42, 1), (43, 4))
+    )))
 
 
 if __name__ == "__main__":

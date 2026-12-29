@@ -1,7 +1,7 @@
-# 织序 Next · #289 开票记录与内网付款申请
+# 织序 Next · #289 开票记录及内网付款申请
 
-2026-12-29 · main **94ca53624d3292407037a9c67f379b9cc71d796a** · [方案](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8170576200) · [用户批准](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8170590779) · [原 #283 接力](tasks/completed/2026-12-29-before-289/AI_HANDOFF.md)。
+2026-12-29 · main **94ca53624d3292407037a9c67f379b9cc71d796a** · [v1 验收与权限](tasks/active/issue289-plan-records.md) · [原 #283 接力](tasks/completed/2026-12-29-before-289/AI_HANDOFF.md)
 
-沿用绑定的 `feat/module-289`，恢复前执行控制台 `module verify --issue 289` 并检查 HEAD 与差异。本机开发及隔离测试，禁止真实登录、建单、合并及部署。保留 #284 个人只读默认、原通用写入关闭与旧公网禁用。
+在绑定的 `feat/module-289` 恢复时，先执行控制台 `module verify --issue 289`，核实 HEAD 和工作区。数据库阶段为 `ed31a1c6`。核对新提交和 [Issue 记录](https://github.com/clearisok/zhixu-erp/issues/289)，工程评审后等待用户决定。
 
-第一阶段从干净的主线起步。0081 追加确认快照及各次尝试和回执，历史不可覆盖。临时 PostgreSQL 升级、原存储与上限权限共 11 项通过，增补最小授权与历史保护后复验通过。前端、专用内网申请与个人桥接并行开发中，先保留独立数据库提交，待同任务工作区干净后统一核实送达。
+仅本机和隔离模拟。禁止真实登录、建单、合并或部署。#284 写入暂停仍生效，专用能力默认关闭。0081 追加开票记录和申请事件，禁止清表、释放不明占用或自动重放。实际启用须另按[内网限制](features/NEXT_EDGE.md)核准。
