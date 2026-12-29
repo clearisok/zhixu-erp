@@ -1,0 +1,21 @@
+{
+  "baselineSha": "94ca53624d3292407037a9c67f379b9cc71d796a",
+  "level": "V3",
+  "pages": ["navigation"],
+  "paths": [
+    "public/toolbox-kit/desk.js",
+    "public/toolbox-kit/plan-records.js",
+    "public/toolbox-kit/plan-view.css",
+    "public/toolbox-kit/plan-view.js"
+  ],
+  "visibleDifference": "进入开票需求先看本人记录，新建进入原核算页，点供应商查看历史。核平可仅保存或明确确认生成一张货款申请草稿，详情保留单号及办理状态。供应商稿排除内部信息。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue289-plan-records.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue289-plan-records.md",
+    "server/integration/toolbox-plan-records.integration.test.mjs",
+    "server/integration/toolbox-plan.integration.test.mjs"
+  ]
+}

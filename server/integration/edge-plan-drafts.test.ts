@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { relay, receive, validate } from "../edge/relay.js";
+
+function packet() {
+  const row = {
+    id: "41", ticket: 1, contract: "M1", declaration: "A1", item: "1", name: "Fabric",
+    unit: "kg", qty: "1", bgQty: "1", declared: "25", base: "5.00", pay: "5.00", adjustment: "0.00",
+  };
+  return {
+    action: "plan-draft", actor: randomUUID(), generation: randomUUID(), requestId: randomUUID(),
+    plan: { count: 1, ids: ["41"], version: 1, reason: "", supplier: "Vendor", expected: "5.00",
+      domestic: false, scope: [row] },
+  };
+}
+
+test("only the closed personal draft operation is opt-in", (t) => {
+  const prior = process.env.WEAVEOPS_PLAN_DRAFTS;
+  t.after(() => {
+    if (prior === undefined) delete process.env.WEAVEOPS_PLAN_DRAFTS;
+    else process.env.WEAVEOPS_PLAN_DRAFTS = prior;
+  });
+  const cmd = packet();
+  delete process.env.WEAVEOPS_PLAN_DRAFTS;
+  assert.throws(() => validate("personal", cmd));
+  process.env.WEAVEOPS_PLAN_DRAFTS = "1";
+  assert.throws(() => validate("public", cmd));
+  assert.equal(validate("personal", cmd), 180000);
+  for (const bad of [
+    { url: "http://example.invalid" }, { method: "POST" }, { action: "save" },
+    { action: "upload" }, { action: "review" }, { requestId: "old" },
+    { plan: { ...cmd.plan, formId: 6087488 } },
+    { plan: { ...cmd.plan, ids: ["100"] } },
+    { plan: { ...cmd.plan, scope: [{ ...cmd.plan.scope[0], dataList: [] }] } },
+  ]) assert.throws(() => validate("personal", { ...cmd, ...bad }));
+});
+
+test("each mutation is job-bound, sequential and revoked immediately on drop", { timeout: 5000 }, async (t) => {
+  const prior = process.env.WEAVEOPS_PLAN_DRAFTS;
+  process.env.WEAVEOPS_PLAN_DRAFTS = "1";
+  let granted = true;
+  const host = relay("personal", async () => {}, async () => assert(granted));
+  const signal = new AbortController().signal;
+  const cmd = packet();
+  const { actor, generation } = cmd;
+  t.after(() => {
+    host.cancel();
+    if (prior === undefined) delete process.env.WEAVEOPS_PLAN_DRAFTS;
+    else process.env.WEAVEOPS_PLAN_DRAFTS = prior;
+  });
+  assert.deepEqual(await host.offer(cmd, signal), { status: "idle", error: "expired" });
+  const login = host.offer({ actor, generation, action: "login", username: "one", password: "sample" }, signal);
+  const job = await host.poll(1000);
+  assert(job);
+  await host.reply({ id: job.id, result: { status: "connected" } });
+  await login;
+  granted = false;
+  assert.equal((await host.offer(cmd, signal) as { state: string }).state, "rejected");
+  granted = true;
+  const early = host.offer({ ...cmd, requestId: randomUUID() }, signal);
+  const beforeWrites = await host.poll(1000);
+  assert(beforeWrites);
+  assert.equal((await host.offer(cmd,signal) as {state:string}).state,"rejected");
+  await host.reply({ id: beforeWrites.id, result: { state: "draft", pp: "PP9900001", message: "OK" } });
+  assert.deepEqual(await early, { error: "unavailable" });
+  const inFlight = host.offer(cmd, signal);
+  const result = { state: "draft", pp: "PP9990001", message: "OK" };
+  await receive(async (path, data) => {
+    if (path === "/poll") return { job: await host.poll(1000), keep: host.keep() };
+    assert.equal(path, "/reply");
+    return host.reply(data as { id: string; result: unknown });
+  }, "personal", 1000, async () => {}, async ({ id }) => {
+    await assert.rejects(host.permit({ id: job.id, step: "generate" }));
+    await assert.rejects(host.permit({ id, step: "save" }));
+    await assert.rejects(host.permit({ id, step: "generate" }));
+    for (const step of ["read", "read", "read", "read", "generate", "read", "read", "save", "finish", "read", "read"]) {
+      assert.deepEqual(await host.permit({ id, step }), { allowed: true, id, step });
+      if (step !== "read") await assert.rejects(host.permit({ id, step }));
+    }
+    await assert.rejects(host.permit({ id, step: "submit" }));
+    return result;
+  }, async (keep) => assert.deepEqual(keep, [generation]));
+  assert.deepEqual(await inFlight, result);
+  const aborted = host.offer({ ...cmd, requestId: randomUUID() }, signal);
+  const pending = await host.poll(1000);
+  assert(pending);
+  for (const step of ["read", "read", "read", "read", "generate", "read", "read"])
+    await host.permit({ id: pending.id, step });
+  granted = false;
+  await assert.rejects(host.permit({ id: pending.id, step: "save" }));
+  granted = true;
+  await host.offer({ actor, generation, action: "drop" }, signal);
+  assert.deepEqual(await aborted, { error: "expired" });
+  await assert.rejects(host.permit({ id: pending.id, step: "save" }));
+  assert.deepEqual(await host.reply({ id: pending.id, result }), { accepted: false });
+});
+
+test("the private relay runs the pinned PP engine offline through the Python permit pipe", {
+  timeout: 15000,
+  skip: !process.env.WO_ASSIST_ROOT || !process.env.WO_ASSIST_PYTHON,
+}, async (t) => {
+  const prior = process.env.WEAVEOPS_PLAN_DRAFTS;
+  process.env.WEAVEOPS_PLAN_DRAFTS = "1";
+  const host = relay("personal", async () => {}, async () => {});
+  const signal = new AbortController().signal;
+  const child = spawn(process.env.WO_ASSIST_PYTHON!,
+    ["-B", "server/integration/edge-plan-check.py", "--worker"], { stdio: "pipe" });
+  child.stderr.resume();
+  t.after(() => {
+    child.stdin.end();
+    host.cancel();
+    if (prior === undefined) delete process.env.WEAVEOPS_PLAN_DRAFTS;
+    else process.env.WEAVEOPS_PLAN_DRAFTS = prior;
+  });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const line = async () => JSON.parse((await lines.next()).value!);
+  const cmd = await line();
+  const login = host.offer({ actor: cmd.actor, generation: cmd.generation, action: "login",
+    username: "one", password: "sample" }, signal);
+  const job = await host.poll(1000);
+  assert(job);
+  await host.reply({ id: job.id, result: { status: "connected" } });
+  await login;
+  const pending = host.offer(cmd, signal);
+  const steps: string[] = [];
+  await receive(async (path, data) => {
+    if (path === "/poll") return { job: await host.poll(1000), keep: host.keep() };
+    assert.equal(path, "/reply");
+    return host.reply(data as { id: string; result: unknown });
+  }, "personal", 1000, async () => {}, async (job) => {
+    child.stdin.write(JSON.stringify(job) + "\n");
+    for (;;) {
+      const reply = await line();
+      if (!reply.permit) return reply;
+      const step = reply.permit;
+      steps.push(step);
+      const { allowed } = await host.permit({ id: job.id, step });
+      child.stdin.write(JSON.stringify({ allowed }) + "\n");
+    }
+  }, async (keep) => {
+    child.stdin.write(JSON.stringify({ keep }) + "\n");
+    assert.deepEqual(await line(), { ok: true });
+  });
+  assert.deepEqual(steps.filter((step) => step !== "read"), ["generate", "save", "finish"]);
+  assert.deepEqual(await pending, { state: "draft", pp: "PP9900001", message: "已保存并回查付款单草稿。" });
+});

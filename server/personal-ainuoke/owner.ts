@@ -10,7 +10,7 @@ type Request =
 // One private pipe per installation. Only closed status codes cross back to Node.
 export function createOwner(
   start: typeof spawn = spawn,
-  tools?: { root: string; directory: string; socket: string; python: string; actor: string; readOnly: boolean },
+  tools?: { root: string; directory: string; socket: string; python: string; actor: string; readOnly: boolean; planDrafts?: boolean },
 ): Owner & { close(): void; prepare(actor: string): Promise<boolean>; readonly generation?: string } {
   // Local correlation only. An in-flight file may reach the handler after a
   // replacement login. It must never be looked up with the replacement account.
@@ -35,6 +35,7 @@ export function createOwner(
             ...(tools ? {
               TOOL_SOURCE: tools.root,
               TOOL_ACTOR: tools.actor,
+              ...(tools.readOnly && tools.planDrafts ? {TOOL_PLAN_DRAFTS:"1"} : {}),
               TOOL_SOCKET: tools.socket,
               TOOL_READ_ONLY: tools.readOnly ? "1" : "0",
               DATA_DIR: tools.directory,

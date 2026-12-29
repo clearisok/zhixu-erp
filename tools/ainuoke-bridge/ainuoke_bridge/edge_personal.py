@@ -1,4 +1,4 @@
-"""Private intranet session process. No vault, document engine, queue or writer."""
+"""Private intranet session owner. Read operations and separately granted draft commands."""
 import base64
 import json
 import os
@@ -24,8 +24,15 @@ class Expired(Exception):
 
 def fetch(owner, op, args, timeout):
     method, path, payload = build(op, args)
+    raw = transfer(owner, method, path, payload, timeout)
+    if op != "department":
+        require(isinstance(json.loads(raw.decode("utf-8-sig")), dict))
+    return {"body": base64.b64encode(raw).decode("ascii")}
+
+
+def transfer(owner, method, path, payload, timeout, *, draft=None):
     base = origin()
-    timeout = check(base + path, method, payload, min(20, timeout))
+    timeout = check(base + path, method, payload, min(20, timeout), draft=draft)
     token = owner.session.jwt_token
     headers = {"Referer": base + "/kaijin/main2.html?systemId=" + SYSTEM,
                "Authorization": token, "Token": token,
@@ -47,21 +54,26 @@ def fetch(owner, op, args, timeout):
         e.close()
         if e.code in (401, 403):
             raise Expired() from None
-        raise ValueError("edge_read") from None
+        raise ValueError("edge_transport") from None
     require(0 < len(raw) <= LIMIT)
     # Preserve the original bytes for the engine's exact Decimal decoder.
     text = raw.decode("utf-8-sig")
-    if op != "department":
-        require(isinstance(json.loads(text), dict))
     for secret in (token, owner.session.session_id, owner.identity[2]):
         if secret:
             require(secret not in text and json.dumps(secret)[1:-1] not in text)
     require(not re.search(r'"(?:jwtToken|password|sessionId|authorization)"\s*:', text, re.I))
-    return {"body": base64.b64encode(raw).decode("ascii")}
+    return raw
+
+
+def permit(step):
+    # Only a permit for the caller's still-pending job may reach the next hop.
+    print(json.dumps({"permit": step}), flush=True)
+    require(sys.stdin.buffer.readline(64) == b'{"allowed":true}\n')
 
 
 class Intranet:
-    def __init__(self, sessions=None, reader=fetch):
+    def __init__(self, sessions=None, reader=fetch, authorize=None):
+        self.authorize = authorize
         self.sessions = sessions or PersonalSessions()
         self.reader = reader
         self.bindings = {}
@@ -100,6 +112,11 @@ class Intranet:
         self.bindings[actor] = key, self.bindings[actor][1], time.monotonic()
         if action == "view":
             return {"status": "connected"}
+        if action == "plan-draft":
+            from .edge_plan import Draft
+            require(self.authorize and os.environ.get(ROLE) == "personal" and
+                    os.environ.get("WEAVEOPS_PLAN_DRAFTS") == "1")
+            return Draft(self.sessions.owners[actor], msg, seconds, self.authorize).run(transfer)
         require(action == "read" and set(msg) == {"actor", "generation", "action", "op", "args"})
         try:
             return self.reader(self.sessions.owners[actor], msg["op"], msg["args"], seconds)
@@ -110,14 +127,16 @@ class Intranet:
 
 def main():
     require(os.environ.get(ROLE) == "personal" and os.getuid() == 10002)
-    agent = Intranet()
+    agent = Intranet(authorize=permit)
+    limit = 513 * 1024 if os.environ.get("WEAVEOPS_PLAN_DRAFTS") == "1" else 65536
     while True:
-        raw = sys.stdin.buffer.readline(65537)
-        if not raw or len(raw) > 65536 or not raw.endswith(b"\n"):
+        raw = sys.stdin.buffer.readline(limit + 1)
+        if not raw or len(raw) > limit or not raw.endswith(b"\n"):
             return
         command = None
         try:
             command = json.loads(raw)
+            require(len(raw) <= 65536 or command["input"]["action"] == "plan-draft")
             if set(command) == {"keep"}:
                 agent.purge(command["keep"])
                 result = {"ok": True}

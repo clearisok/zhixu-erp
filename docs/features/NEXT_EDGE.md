@@ -1,3 +1,11 @@
+# #289 专用付款申请 · 2026-12-29 本机候选
+
+[#289 v1](../tasks/active/issue289-plan-records.md) 在 #284 本人内网连接上单独限定开票申请。本阶段仅隔离模拟，不更改运行配置。原通用写开关须关闭，个人服务维持无 IP 网络。公共、成本及个人读取权限不扩展。
+
+若另获授权，网页、个人服务、接收端及内网个人读取进程均需显式启用 `WEAVEOPS_PLAN_DRAFTS`，网页额外核对 `WEAVEOPS_PLAN_DRAFT_USERS` 的员工 UUID 和工具资格。网页与个人服务必须为原内网模式，接收端和内网个人端分别复核 `allow-plan-drafts` 与本次签名授权摘要。内网个人端还需配套已核验的只读引擎及运行时，缺少许可或依赖则停止。旧公网及独立助手网络不作为回退。
+
+[专用通道](../../server/edge/relay.ts) 绑定本人代次、租约和单个短期任务。内网端[按实际回读重建受限操作](../../tools/ainuoke-bridge/ainuoke_bridge/edge_plan.py)。逐次核对权限、固定内网目标和顺序，生成、普通保存、保存后处理分别只能获得一次许可。单独留存请求 ID 摘要防重，断线不重放。操作失败时先停用专用入口，保留数据库记录和来源占用。第一次生成即可能占用应付，不能将回退应用等同于撤销申请。
+
 # Next 内网采集与来源连续性
 
 [需求与 v1 方案](https://github.com/clearisok/zhixu-erp/issues/284#issuecomment-8144870473) · [批准](https://github.com/clearisok/zhixu-erp/issues/284#issuecomment-8145205985) · [原有分通道调度](../tasks/active/issue236-next-material-recovery.md)

@@ -5,6 +5,8 @@ import re
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
+from .plan_draft import make_plan
+
 
 class AllocationError(ValueError):
     """An otherwise valid selection cannot be balanced within its limits."""
@@ -153,6 +155,7 @@ def mount_plan(api, engine):
             if result["trial"]:
                 result["note"] = _trial_note(result["groups"])
             result["ruleVersion"] = version
+            result["_plan"] = make_plan(rows, result)
             return result
 
     # Bind once inside this private worker, never change a global Decimal for

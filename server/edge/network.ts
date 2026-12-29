@@ -111,10 +111,12 @@ export function endpoint(
               "/finish",
               "/poll",
               "/reply",
+              "/plan-permit",
             ].includes(path),
         );
         if (role !== "public")
-          ensure(path === "/lease" || path === "/poll" || path === "/reply");
+          ensure(path === "/lease" || path === "/poll" || path === "/reply" || path === "/plan-permit");
+        else ensure(path !== "/plan-permit");
         const body = await collect(
           req,
           path === "/chunk" ? MiB : path === "/reply" ? postLimit : maxHeader,

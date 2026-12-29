@@ -263,6 +263,8 @@ dest = pathlib.Path(sys.argv[1])
         assert.ok((await lookup()).error.includes("暂停"));
         await has("去账号配置");
         await visit("/toolbox/plan");
+        await evaluate("document.querySelector('#planNew').click()");
+        await until("!!document.querySelector('#planForm').getClientRects().length", "new invoice plan");
         await select("#planFile", "sample.xlsx");
         await evaluate(
           "document.querySelector('#planTarget').value='7';document.querySelector('#planRun').click()",

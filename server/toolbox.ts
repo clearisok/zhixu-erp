@@ -11,7 +11,10 @@ import { sendTool, taskPrefix, toolOperation } from "./personal-ainuoke/tool-por
 import { configuredToolSite, type ToolSite, siteUnavailable } from "./toolbox-site.js";
 import { readPlanRule, requirePlanAdmin, savePlanRule } from "./toolbox-plan-rules.js";
 
+import { planRecords, planResult, recordsRoute } from "./toolbox-plan-records.js";
+
 export type ToolboxPolicy = {
+  planDraftUsers?: ReadonlySet<string>;
   audience: Record<Tool["group"], ReadonlySet<string>>;
   enabled: ReadonlySet<string>;
   origin?: string;
@@ -38,6 +41,9 @@ export function nextToolbox(
       reconcile: list(env.WEAVEOPS_TOOLBOX_RECONCILE_USERS),
     },
     enabled: list(env.WEAVEOPS_TOOLBOX_ACTIONS),
+    ...(env.WEAVEOPS_EDGE_ONLY === "1" && env.WEAVEOPS_PLAN_DRAFTS === "1" &&
+      env.WEAVEOPS_TOOLBOX_WRITES === "0" && site && !site.writes
+      ? { planDraftUsers: list(env.WEAVEOPS_PLAN_DRAFT_USERS) } : {}),
     origin: site === undefined ? env.WEAVEOPS_TOOLBOX_ORIGIN : undefined,
     site,
   };
@@ -72,6 +78,7 @@ export async function routeToolbox(
   const local = policy?.site !== undefined;
   const settings = local && raw === "/toolbox/plan/settings";
   const ruleApi = local && raw === "/api/v1/toolbox/plan-rule";
+  const records = local && recordsRoute(raw);
   const page = local && toolbox.find((t) => (settings ? t.id === "plan" : raw === t.path));
   const asset = local && policy.site?.assets.get(raw);
   const path = local && raw.startsWith(taskPrefix) ? raw.slice(taskPrefix.length) : "";
@@ -81,10 +88,10 @@ export async function routeToolbox(
   if (
     !deps.localCargo ||
     deps.identityAuthority.mode !== "session" ||
-    (!catalog && !tool && !page && !asset && !operation && !ruleApi)
+    (!catalog && !tool && !page && !asset && !operation && !ruleApi && !records)
   )
     throw new HttpError(404, "not_found", "未找到工具入口");
-  if (!operation && request.method !== "GET" && !(ruleApi && request.method === "POST"))
+  if (!operation && request.method !== "GET" && !((ruleApi || records) && request.method === "POST"))
     throw new HttpError(405, "method_not_allowed", "仅支持读取");
   // A disabled directory has no per-user state. Do not renew inactive sessions.
   if (catalog && !policy) {
@@ -126,7 +133,7 @@ export async function routeToolbox(
     const allowed = entries.filter((e) => e.state === "available").map((e) => e.id);
     const site = policy.site;
     if (asset && site && allowed.length) return asset(request, response);
-    const selected = page || tool || toolbox.find((t) => t.id === (ruleApi ? "plan" : operation?.id));
+    const selected = page || tool || toolbox.find((t) => t.id === (ruleApi || records ? "plan" : operation?.id));
     if (!selected || !actorPattern.test(actor.userId))
       throw new HttpError(403, "toolbox_denied", "无权使用此工具");
     if (!site || !allowed.includes(selected.id)) {
@@ -161,6 +168,10 @@ export async function routeToolbox(
       (!operation?.file && request.headers["x-zhixu-current-user"] !== actor.userId)
     )
       throw new HttpError(409, "toolbox_changed", "织序账号已切换，请刷新后重试。");
+    const context = {
+      pool: deps.pool, actor, socket: site.socket, drafts: !!policy.planDraftUsers?.has(actor.userId),
+    };
+    if (records) return sendJson(response, 200, await planRecords(context, request, records));
     if (ruleApi) {
       const rule = request.method === "GET"
         ? await readPlanRule(deps.pool)
@@ -169,12 +180,14 @@ export async function routeToolbox(
     }
     if (!operation) throw new HttpError(404, "not_found", "未找到工具");
     const headers: Record<string, string> = { "X-Tool-Actor": actor.userId };
+    let transform: ReturnType<typeof planResult> | undefined;
     if (operation.id === "plan") {
       const rule = await readPlanRule(deps.pool);
       if (request.headers["x-plan-version"] !== String(rule.version))
         throw new HttpError(409, "plan_rule_conflict", "上限规则已变化，请重新生成开票需求。");
       // The browser can pin a version, never supply the actual factors.
       headers["X-Plan-Rule"] = JSON.stringify(rule);
+      transform = planResult(context, rule);
     }
     const revision = request.headers["x-tool-revision"];
     return sendTool(
@@ -191,6 +204,7 @@ export async function routeToolbox(
           : {}),
       },
       !!operation.file,
+      transform,
     );
   }
   if (!tool) throw new HttpError(404, "not_found", "未找到工具入口");

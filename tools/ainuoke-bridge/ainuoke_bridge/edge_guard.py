@@ -12,6 +12,7 @@ from .ainuoke_client import AinuokeClient
 POLICY = "next-intranet-284-v1"
 PIN = "691d89ae50b811e85ea315abfae0f4e4b8c5b3cecfaaced7296fd4391adfa92d"
 ROLE = "WEAVEOPS_EDGE_ROLE"
+DRAFT_GRANT = Path("/private/allow-plan-drafts")
 LEASE = Path("/run/edge/lease.json")
 BUDGET = Path("/edge-state/probe")
 AUDIT = BUDGET.parent / "audit"
@@ -69,10 +70,10 @@ def charge(folder, category, now):
     raise ValueError("edge_validation_budget")
 
 
-def check(url, method, body, timeout):
+def check(url, method, body, timeout, *, draft=None):
     role = os.environ.get(ROLE)
     if not role:
-        if exact(url.split("/kaijin/")[0]):
+        if draft is not None or exact(url.split("/kaijin/")[0]):
             raise ValueError("edge_role")
         return timeout
     if role not in ("verify", "verify-cost", "public", "cost", "personal"):
@@ -89,7 +90,14 @@ def check(url, method, body, timeout):
     remaining = (lease["until"] - now) / 1000 - 2
     if remaining < 1:
         raise ValueError("edge_lease")
-    if method == "GET" and url == base + AinuokeClient.LOGIN_PATH:
+    if draft is not None:
+        from .edge_plan import Draft
+        if (role != "personal" or os.environ.get("WEAVEOPS_PLAN_DRAFTS") != "1" or
+                type(draft) is not Draft or DRAFT_GRANT.read_text().strip() != pin or
+                not url.startswith(base + "/kaijin/") or not exact(base)):
+            raise ValueError("edge_plan")
+        kind = "plan-" + draft.consume(method, url[len(base):], body, lease)
+    elif method == "GET" and url == base + AinuokeClient.LOGIN_PATH:
         if (body.get("isCoverLogin") != "false" or not body.get("userName")
                 or (account(body["userName"]) == lease["publicUser"]) == (role == "personal")):
             raise ValueError("edge_login")
@@ -116,7 +124,7 @@ def check(url, method, body, timeout):
     try:
         if os.fstat(fd).st_size >= 8 * 1024 * 1024 or os.write(fd, record) != len(record):
             raise ValueError("edge_audit")
-        if kind == "login":
+        if kind == "login" or kind.startswith("plan-"):
             os.fsync(fd)
     finally:
         os.close(fd)
