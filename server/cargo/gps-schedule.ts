@@ -1,3 +1,4 @@
+import { sentShipment } from "./tracking-values.js";
 import type { GpsItem, GpsSnapshot, GpsTrack } from "./gps-source.js";
 
 type Plan = GpsTrack["plans"][number];
@@ -59,7 +60,7 @@ export function exposure(
     return result(1, "数量待确认，暂不判断覆盖");
   const dated: { date: string; qty: number }[] = [];
   for (const b of d.batches) {
-    if (b.review || !b.day || b.day > s.day) {
+    if (b.review || b.unitWarning || b.check?.checkCount || !sentShipment(b, s.day)) {
       unknown = true;
       continue;
     }

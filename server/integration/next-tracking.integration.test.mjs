@@ -141,6 +141,10 @@ function sample(
               },
             }
           : {}),
+        6086930: {
+          fields: ["ExpContractNo", "id", "lx", "BillNo", "Num", "qtyunit", "status"],
+          rows: [[contracts[0][1], 1, "面料", "SEND", 12, "米", "草拟"]],
+        },
         6087047: {
           fields: [
             "xshth",
@@ -209,7 +213,7 @@ test("Full styles, original identities and normalized colors. Signed balance als
   const excessShipment = {
     ...reversed,
     i: [{ n: 4, e: 0 }],
-    b: short.b.map((t) => ({ ...t, day: gps.day, arr: gps.day, e: 0 })),
+    b: short.b.map((t) => ({ ...t, outbound: "shipped", day: gps.day, arr: gps.day, e: 0 })),
   };
   for (const extra of [false, true]) {
     const choice = { ...opt, extra };

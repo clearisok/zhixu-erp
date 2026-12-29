@@ -1,5 +1,13 @@
 # 决策日志
 
+### D283 · 按实际出库核对直采分配
+
+2026-12-28 · Active · [用户批准的 v2 范围](tasks/active/issue283-outbound.md)。部分替代 D-ARRIVAL-2、D269 对出运单状态与单位文字的限制。D238 的整票人工登记、D252 的显式核实归并、D270 的独立数量与单位判断继续适用。
+
+[签收依据](../server/cargo/shipment-scope.ts)核实合同、物料、分配、出库明细、日期和数量。单据审批状态只供展示。文字单位差异单独提示，未知和冲突不得推算。[本票范围](../server/cargo/shipment-review.ts)区分待出库和待核对，允许在混合票中逐行移出明确未出库的分配，签收前允许恢复。保留原需求、库存与其他票。未恢复时暂停归并，避免失去恢复入口。补出库后重新核实，原签收证据不扩展至变化后的范围。
+
+[处理记录](../database/migrations/0078_shipment_actions.sql)独立追加，移出、恢复、签收与归并在同一锁顺序下复核，拒绝过期版本。新签收绑定仓库明细及出运单位，旧凭据仅按兼容身份校验。见[隔离接口与浏览器回归](../server/integration/next-follow-up.integration.test.mjs)。
+
 ### D286 · 站内开票需求按项限额试算
 
 2026-12-28 · Active · [用户指定范围与验证](tasks/active/issue286-invoice-plan.md)。延续 D279-V3 的本人隔离与整组确认。[站内适配](../tools/ainuoke-bridge/ainuoke_bridge/plan_limits.py)按所选原额权重、各项上限及分位余数核平，费用和其他内销冲突组保持原额。试算须确认，候选仍需实际依据。独立助手和收票对账不变。
@@ -38,6 +46,8 @@ Superseded（仅限站内模式）。独立模式继续适用下列 v1 约定。
 
 运输时效另需历史查看权限。同一天、同一方式出库，有一致原登记或人工到厂实绩的完整票按组计一次。全期与最近十批分别计算自然日差中位数及票数，排除预计补录。统计不改变出运建议或开工四档。[界面与回查](../features/next-desk/transit-calendar.tsx)沿用原排单与整票登记权限，不新增写接口。
 
+Partially Superseded（2026-12-28）。D283 替代下述审批状态与单位文字门槛。
+
 整合 D270 时沿用每行生效出运、数量、单位与物料依据的核验结果。任一行未通过核验时，整票不计入日历或历史时效。
 
 ### D270 · Next 动态齐套与签收依据
@@ -47,6 +57,8 @@ Superseded（仅限站内模式）。独立模式继续适用下列 v1 约定。
 旧签收缺少物料身份时，只允许从登记当时已经发布的原始指针按安装绑定、内容摘要、采集时间、全票旧指纹、明细有效性重建内存核对依据。再以当前整票新指纹验证。任意环节失败保留复核，不反写登记。见 [原始依据](../server/local-edition/historical-arrivals.ts)。
 
 ### D-ARRIVAL-2 · 整票签收依据
+
+Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛由 D283 替代，历史存档的原始校验条件保留。
 
 2026-12-27 · Active · 本地到厂专项。整票手工确认和归并承接签收都要求每行对应唯一生效的出运分配，出库出运数量、单位、来源一致。新登记关联当时物料身份与发运日期。后续依据不符或旧登记缺少身份依据时保留原登记，暂停计入到厂并复核，禁止用新快照猜填历史。来源明确的实际签收沿用原优先级。证据见 [批次范围](../server/cargo/shipment-scope.ts)、[签收](../server/cargo/batch-arrivals.ts)、[归并](../server/cargo/shipment-merges.ts) 和 [隔离测试](../server/integration/next-follow-up.integration.test.mjs)。
 

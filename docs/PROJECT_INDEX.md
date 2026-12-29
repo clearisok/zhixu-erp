@@ -1,3 +1,7 @@
+2026-12-28 · main **199b7a2333965ce19cd95be8d1e367ffd08efb2e** · [#283 v2 同步 #287 后的验证](tasks/active/issue283-outbound.md) · [#286 开票需求](tasks/active/issue286-invoice-plan.md) · [#284 内网交接](features/NEXT_EDGE.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2026-12-28 · main **a2f720e6f11da8bb74132895834deb0e66b1317f** · [#283 v2 出运核对](tasks/active/issue283-outbound.md) · [Next](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2026-12-28 · main **a2f720e6f11da8bb74132895834deb0e66b1317f** · [#286 开票需求分摊与上限设置](tasks/active/issue286-invoice-plan.md) · [工具箱](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-28 · main **1ef60e2b6fca468e78c80ac172d0c89aac73b4b4** · [#284 内网采集与来源连续性](features/NEXT_EDGE.md) · [业务范围与异常提示](tasks/active/issue284-next-intranet.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)

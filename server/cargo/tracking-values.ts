@@ -46,6 +46,7 @@ export type Shipment = AmountLine & {
   arr: string;
   src: string;
   status: string;
+  outbound?: "shipped" | "waiting" | "conflict";
   out: string;
   count: number;
   group: string;
@@ -113,6 +114,15 @@ export function sum<T extends { n: number }>(
 }
 export const missing = (r: Material) =>
   r.o.filter((o) => !o.sid || !r.b.some((b) => b.id === o.sid));
+// Older unpaired ledgers have no warehouse proof. Do not promote them on
+// the strength of a date or quantity alone.
+export const shipped = (b: Shipment) =>
+  b.outbound ? b.outbound === "shipped" : b.status === "生效";
+type Movement = { outbound?: Shipment["outbound"]; day: string | null; ledgerIssue?: string };
+export const sentShipment = (b: Movement, day: string) =>
+  !b.ledgerIssue && (b.outbound ? b.outbound === "shipped" : !!b.day && b.day <= day);
+export const reservedShipment = (b: Movement, day: string) =>
+  !b.ledgerIssue && (b.outbound ? b.outbound === "waiting" : !!b.day && b.day > day);
 export const draft = (r: Material) => r.b.filter((b) => b.status === "草拟");
 export const base = (r: Material) => r.d.filter((d) => d.way !== "厂供");
 export const main = (r: Material) =>
@@ -207,7 +217,7 @@ function arrivalLabel(r: Material) {
     r.b.some(
       (b) =>
         b.review ||
-        b.status !== "生效" ||
+        !shipped(b) ||
         !b.unit ||
         b.unit !== r.unit ||
         b.n <= 0 ||
@@ -238,16 +248,18 @@ export function values(
   const mixedPurchase =
     r.demand && (r.unitMixed || r.ps.some((p) => p.unit && p.unit !== r.unit));
   const received = r.incomplete ? null : sum(r.i);
-  const split = !r.incomplete && r.b.every((t) => t.day);
+  const uncertain = r.incomplete || r.b.some(b => b.outbound &&
+    (b.outbound === "conflict" || !b.unit || b.unit !== r.unit));
+  const split = !uncertain && r.b.every((t) => t.outbound || t.day);
   const sent = split
     ? total(
-        r.b.filter((b) => b.day <= today),
+        r.b.filter((b) => sentShipment(b, today)),
         extra,
       )
     : null;
   const reserved = split
     ? total(
-        r.b.filter((b) => b.day > today),
+        r.b.filter((b) => reservedShipment(b, today)),
         extra,
       )
     : null;
@@ -298,11 +310,11 @@ export function values(
       ? null
       : sum(r.i, (t) => t.e!),
     r.incomplete ? null : total(r.o, true),
-    r.incomplete ? null : total(r.b, extra),
+    uncertain ? null : total(r.b, extra),
     reserved,
     sent,
     remain,
-    r.incomplete
+    uncertain
       ? null
       : total(
           r.b.filter((t) => t.arr && (t.src === "manual" || t.arr <= today)),

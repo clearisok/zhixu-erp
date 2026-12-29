@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "a2f720e6f11da8bb74132895834deb0e66b1317f",
+  "baselineSha": "199b7a2333965ce19cd95be8d1e367ffd08efb2e",
   "verifiedAt": "2026-12-28",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7445,6 +7445,66 @@
       "sha256": "4264269259c7053037c456cc098236cc04866d4b0e8d6207cb6393ef84c2a728",
       "mergeOf": ["next-edge-284-20261228", "next-invoice-plan-286-20261228"],
       "changeReason": "Keep D284 read-only intranet controls and D286 invoice planning together. Retain both original decision histories."
+    },
+    {
+      "id": "next-283-outbound-business-rules-20261228",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "063db28196d2db3e813762a5cc719b76c81a9f57",
+      "sha256": "94bf8ae332095ddb696f1c42f9ede78d8b245df9c66ff4d0ef972ed8b07d5e9c",
+      "supersedes": "next-204-fx-business-rules-20261226",
+      "changeReason": "Record the D283 direct shipment rule for actual outbound evidence and reversible exclusions. Preserve the prior rules and deployment history."
+    },
+    {
+      "id": "next-283-outbound-decisions-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "063db28196d2db3e813762a5cc719b76c81a9f57",
+      "sha256": "793031914c99077a8e70bee5502d60963058bd8f8b3a9b3dd638e4bbfe5843ba",
+      "supersedes": "next-toolbox-v2-279-20261228",
+      "changeReason": "Record D283 and identify the superseded approval and unit label gates. Keep historical receipt validation and all other decisions."
+    },
+    {
+      "id": "next-283-sync-rules-20261228",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "17b00e24c8328b11a4ffba57b074f096aa1fe797",
+      "sha256": "94bf8ae332095ddb696f1c42f9ede78d8b245df9c66ff4d0ef972ed8b07d5e9c",
+      "supersedes": "next-283-outbound-business-rules-20261228",
+      "changeReason": "Carry the D283 shipment scope forward at the exact main integration. Preserve the verified rule text and its original source commit."
+    },
+    {
+      "id": "next-283-sync-decisions-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "17b00e24c8328b11a4ffba57b074f096aa1fe797",
+      "sha256": "46e45780b0a62b847b70657f166b7e5ef28b76947660af5854434bffbd64d091",
+      "mergeOf": [
+        "next-edge-284-20261228",
+        "next-283-outbound-decisions-20261228"
+      ],
+      "changeReason": "Retain D284 and D279-V3 from main together with the D283 warehouse release and receipt rules at the two-parent integration."
+    },
+    {
+      "id": "next-283-287-integration-rules-20261228",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "8af55c62941bc1f9bd7e40ecc11973f58341b857",
+      "sha256": "94bf8ae332095ddb696f1c42f9ede78d8b245df9c66ff4d0ef972ed8b07d5e9c",
+      "supersedes": "next-283-sync-rules-20261228",
+      "changeReason": "Preserve the D283 shipment rules unchanged at the integration with the invoice plan mainline."
+    },
+    {
+      "id": "next-283-287-integration-decisions-20261228",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8af55c62941bc1f9bd7e40ecc11973f58341b857",
+      "sha256": "a9bb769dfcf94b6281cb82686fff3ee463d0bd315d240f2a3e520cc700cbe51f",
+      "mergeOf": [
+        "next-edge-and-invoice-plan-287-20261228",
+        "next-283-sync-decisions-20261228"
+      ],
+      "changeReason": "Retain D283 warehouse verification together with D286 invoice planning and the shared D284 source boundaries from both parents."
     }
   ],
   "pages": [

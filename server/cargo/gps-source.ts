@@ -73,6 +73,20 @@ function unique() {
   };
 }
 type InvoiceEvidence = {
+  // Derived only for direct allocations. No approval field is a dispatch event.
+  outbound?: "shipped" | "waiting" | "conflict";
+  outQuantity?: number | null;
+  issueProof?: string;
+  ledgerIssue?: string;
+  shipmentUnit?: string;
+  unitWarning?: string;
+  check?: {
+    phase?: "待核对" | "待出库";
+    checkCount: number;
+    removedCount: number;
+    hasActions: boolean;
+    revision?: string;
+  };
   missingEtaOnly?: boolean;
   originals?: string[];
   arrivalSource?: "eta" | "recorded" | "manual";
