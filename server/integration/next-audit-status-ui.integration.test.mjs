@@ -189,6 +189,89 @@ test(
           await evaluate("document.querySelector('.asa-ledger table').ariaLabel"),
           /同步批次，共 26 批次/,
         );
+        // Use populated results. An empty ledger cannot detect a clipped action or stale scroll offsets.
+        const hit = (selector) =>
+          evaluate(`(() => {
+          const el = document.querySelector(${JSON.stringify(selector)});
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+            el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        })()`);
+        for (const [width, height, touch, mode] of [
+          [260, 563, false, "mobile"],
+          [390, 844, true, "mobile"],
+          [768, 1024, true, "tablet"],
+          [1280, 720, false, "primary"],
+        ]) {
+          await command("Emulation.setTouchEmulationEnabled", { enabled: touch });
+          await command("Emulation.setDeviceMetricsOverride", {
+            width,
+            height,
+            deviceScaleFactor: 1,
+            mobile: touch,
+          });
+          await until(`document.querySelector('.ops-shell').dataset.responsiveMode === '${mode}'`, mode);
+          assert.equal(
+            await evaluate(`['body','.ops-workspace','.asa-filters','.asa-actions','.asa-pagination']
+            .every(s => { const el = document.querySelector(s); return el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1; })`),
+            true,
+            "page bounds " + width,
+          );
+          if (touch) {
+            assert.ok(
+              await evaluate(`[...document.querySelectorAll('.asa-filters input,.asa-filters select')].every(el =>
+              parseFloat(getComputedStyle(el).fontSize) >= 16 && el.offsetHeight >= 44)`),
+              "touch fields " + width,
+            );
+          }
+          await evaluate("document.querySelector('.asa-actions').scrollIntoView({block:'center'})");
+          for (const name of ["query", "failed", "refresh", "export"]) {
+            assert.ok(await hit(`[data-audit="${name}"]`), name + " " + width);
+          }
+          await evaluate("document.querySelector('[data-audit=export]').focus()");
+          await click("导出 Excel");
+          await until("document.activeElement.matches('.asa-export header button')", "export focus");
+          for (const sel of ["header button", "footer button:first-child", "footer button:last-child"]) {
+            assert.ok(await hit(".asa-export " + sel), sel + " " + width);
+          }
+          await press("Escape");
+          await until("document.activeElement.dataset.audit === 'export'", "dismiss export");
+          for (const name of ["数据表记录", "同步批次"]) {
+            await click(name);
+            const list = "document.querySelector('.asa-list')";
+            await until(list + ".ariaLabel===" + JSON.stringify(name), name);
+            assert.equal(await evaluate(list + ".scrollLeft"), 0, "reset " + name);
+            await evaluate(first + ".closest('tr').scrollIntoView({block:'center',inline:'nearest'})");
+            assert.equal(await evaluate(list + ".scrollLeft"), 0, "first column " + name);
+            assert.ok(await hit(".asa-list tbody button"), name + " first column " + width);
+            const max = await evaluate(list + ".scrollWidth - " + list + ".clientWidth");
+            if (width < 1000) assert.ok(max > 0, "scrollable " + width);
+            await evaluate(list + ".scrollLeft=" + max);
+            assert.ok(Math.abs((await evaluate(list + ".scrollLeft")) - max) <= 1);
+            assert.ok(await hit(".asa-list tbody button"), name + " last column " + width);
+          }
+          await evaluate(first + ".click()");
+          await until("document.activeElement.matches('.asa-drawer header button')", "drawer focus");
+          assert.ok(await hit(".asa-drawer header button"), "close drawer " + width);
+          assert.ok(
+            await evaluate(`(() => {
+            const body = document.querySelector('.asa-drawer .qc-drawer-body');
+            const ledger = body.querySelector('.asa-ledger');
+            ledger.scrollLeft = ledger.scrollWidth;
+            return body.scrollWidth === body.clientWidth && (innerWidth >= 1000 || ledger.scrollLeft > 0);
+          })()`),
+            "drawer scroll " + width,
+          );
+          await press("Escape");
+          await until("document.activeElement===" + first, "return to the same batch");
+        }
+        await command("Emulation.setDeviceMetricsOverride", {
+          width: 1440,
+          height: 1000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await until("document.querySelector('.ops-shell').dataset.responsiveMode === 'wide'", "desktop restored");
         await evaluate("document.querySelector('.asa-view-switch button:last-of-type').focus()");
         await press("Tab");
         await until("document.activeElement.matches('.asa-skip-rows')", "skip long ledger");

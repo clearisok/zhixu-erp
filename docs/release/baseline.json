@@ -7799,6 +7799,15 @@
       "sha256": "52eac5900423dbdc50a0e5cc2db2563ce471ea398d8f0a68cc88db203f86ded6",
       "supersedes": "issue298-sync-audit-v1-20261229",
       "changeReason": "Document Safari keyboard skip, range announcements, accessible row names and VoiceOver verification limits."
+    },
+    {
+      "id": "issue298-sync-audit-responsive-20261229",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "cea9730cc5afa0e7ab03e21c6540d9e8b23665e8",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-voiceover-20261229",
+      "changeReason": "Document visible row actions, independent table scrolling and responsive input checks for sync records v1."
     }
   ],
   "pages": [

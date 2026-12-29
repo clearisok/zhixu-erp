@@ -433,6 +433,10 @@ function AuditLedger() {
             数据表
             <input
               name="report"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="search"
               aria-label="数据表名称或报表ID"
               placeholder="名称或报表ID"
               value={filters.report}
@@ -454,7 +458,7 @@ function AuditLedger() {
               ))}
             </select>
           </label>
-          <label>
+          <label className="asa-type-filter">
             类型
             <select
               tabIndex={0}
@@ -473,6 +477,10 @@ function AuditLedger() {
             批次 ID
             <input
               name="batch"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="search"
               value={filters.batch}
               onChange={(e) => edit({ ...filters, batch: e.target.value })}
             />
@@ -481,6 +489,10 @@ function AuditLedger() {
             合同号 / 工厂款号
             <input
               name="contract"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="search"
               aria-describedby={dirty ? feedbackId : undefined}
               value={filters.contract}
               onChange={(e) => edit({ ...filters, contract: e.target.value })}
@@ -633,7 +645,7 @@ function AuditLedger() {
             {result.rows.length === 0 ? (
               <p className="asa-empty">当前条件下无记录</p>
             ) : view === "tables" ? (
-              <Ledger className="asa-table-view" name="数据表记录">
+              <Ledger key="reports" className="asa-list asa-table-view" name="数据表记录">
                 <table className="asa-report-table" aria-label={"数据表记录，" + range}>
                   <thead>
                     <tr>
@@ -704,7 +716,7 @@ function AuditLedger() {
                 {!busy && !visibleTables.length && <p className="asa-empty">当前范围没有数据表同步记录。</p>}
               </Ledger>
             ) : (
-              <Ledger name="同步批次">
+              <Ledger key="batches" className="asa-list" name="同步批次">
                 <table aria-label={"同步批次，" + range}>
                   <thead>
                     <tr>

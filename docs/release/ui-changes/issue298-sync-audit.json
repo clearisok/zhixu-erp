@@ -8,7 +8,7 @@
     "features/ainuoke-sync-audit/page.tsx",
     "features/ainuoke-sync-audit/sync-audit.css"
   ],
-  "visibleDifference": "同步记录新增清除、仅失败、待应用提示和导出确认。保留当前分页与焦点，补齐键盘操作、明细返回和两类导出超限提示。Safari 复测增加键盘跳到分页、常驻结果提示、表格及操作范围的无障碍名称。刷新后保留提示，回车查询完成后同步恢复按钮可用状态。",
+  "visibleDifference": "同步记录新增清除、仅失败、待应用提示和导出确认。保留当前分页与焦点，补齐键盘操作、明细返回和两类导出超限提示。Safari 复测增加键盘跳到分页、常驻结果提示、表格及操作范围的无障碍名称。刷新后保留提示，回车查询完成后同步恢复按钮可用状态。两种列表固定右侧查看批次，切换后从首列开始。手机详情占满宽度，筛选适配触控和放大显示，版本号与操作区域分开。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue298-sync-audit.md"

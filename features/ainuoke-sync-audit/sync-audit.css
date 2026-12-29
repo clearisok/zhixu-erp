@@ -2,7 +2,16 @@
 
 .qc-drawer.asa-drawer{width:min(1500px,calc(100vw - 48px));max-width:calc(100vw - 48px)}.asa-drawer .asa-ledger{max-height:65vh}.asa-ledger thead th{position:sticky;top:0;z-index:1}.asa-drawer .asa-ledger td:nth-child(n+2):nth-child(-n+6){text-align:right}
 
-.asa-view-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.asa-view-switch small{color:#6a7d74;font-size:12px}.asa-table-view{max-height:65vh}.asa-report-table td:nth-child(n+6):nth-child(-n+10){text-align:right}.asa-report-table td:first-child,.asa-report-table th:first-child{position:sticky;left:0;background:#fff;z-index:2;min-width:210px}.asa-report-table td:last-child,.asa-report-table th:last-child{position:sticky;right:0;background:#fff;z-index:2}.asa-report-table th:first-child,.asa-report-table th:last-child{background:#f1f5f2;z-index:3}
+.asa-view-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.asa-view-switch small{color:#6a7d74;font-size:12px}.asa-table-view{max-height:65vh}.asa-report-table td:nth-child(n+6):nth-child(-n+10){text-align:right}.asa-report-table td:first-child,.asa-report-table th:first-child{position:sticky;left:0;background:#fff;z-index:2;min-width:210px}
+.asa-list :is(th,td):last-child {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: #fff;
+  box-shadow: inset 1px 0 #dce5df;
+}
+.asa-report-table th:first-child, .asa-list th:last-child { background: #f1f5f2; z-index: 3; }
+
 
 /* Keep this ledger readable despite legacy global 9px td defaults. */
 .asa-workspace td{font-size:13px;line-height:1.5}.asa-workspace th{font-size:12px;line-height:1.5}
@@ -16,6 +25,7 @@
 .asa-workspace .asa-filters { padding: 16px; gap: 14px 12px; }
 .asa-filters label { flex: 1 1 135px; max-width: 360px; min-width: 0; font-weight: 500; }
 .asa-filters label:first-child, .asa-filters label:last-of-type { flex-basis: 166px; }
+.asa-filters label:has(select) { flex-basis: 162px; }
 .asa-workspace .asa-filters :is(input,select) { width: 100%; min-width: 0; max-width: none; height: 36px; font-size: 14px; padding: 6px 9px; }
 .asa-actions { display: flex; align-items: center; flex-wrap: wrap; flex-basis: 100%; gap: 8px; }
 .asa-actions [data-audit="refresh"] { margin-inline-start: auto; }
@@ -42,9 +52,51 @@ body .asa-workspace .asa-ledger[tabindex]:focus-visible { outline-offset: 1px; }
 .asa-workspace .asa-skip-rows:focus { margin: 8px; }
 .asa-ledger { scroll-padding-block: 52px 12px; }
 .asa-workspace :is(button,summary) { scroll-margin-block: 8px; }
-@media(max-width: 640px) {
+/* The fixed version label otherwise paints over the last action or pager. */
+body:has(> .zhixu-build-indicator) .ops-workspace:has(.asa-filters) {
+  border-bottom: 26px solid transparent;
+}
+/* Keep the action in reach without pinning both edges across a narrow viewport. */
+@media (max-width: 799px) {
+  .asa-report-table :is(th,td):first-child { left: auto; }
+  .asa-list :is(th,td):last-child { padding-inline: 6px; }
+  .asa-list .qc-button { padding-inline: 8px; }
+  .asa-report-table td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; min-width: 184px; }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .asa-workspace .asa-filters label:has(select) { flex-basis: 190px; }
+  .qc-page-container .asa-workspace .asa-filters label :is(input,select) { font-size: 16px; height: 44px; }
+  :is(.asa-workspace, .asa-export) .qc-button { min-height: 44px; }
+  :is(.asa-export, .asa-drawer) > header > button { width: 44px; height: 44px; }
+}
+@media (max-width: 640px) {
+  .asa-summary .qc-card { padding: 10px; }
+  .asa-summary strong { margin-top: 4px; font-size: 16px; overflow-wrap: anywhere; }
   .asa-filters label { max-width: none; }
-  .asa-report-table :is(th,td):is(:first-child,:last-child) { left: auto; right: auto; }
-  .asa-actions [data-audit="refresh"] { margin-inline-start: 0; }
-  .asa-actions .qc-button { flex: 1 1 auto; }
+  .asa-filters label:last-of-type { flex-basis: 100%; }
+  .asa-workspace .asa-filters label:has(select) { flex-basis: 180px; }
+  .asa-workspace .asa-filters label.asa-type-filter { flex-basis: 144px; }
+  .asa-filters label:has(input[type="date"]) { flex-basis: 142px; }
+  .asa-actions { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); }
+  .asa-actions .qc-button { grid-column: span 2; padding-inline: 6px; }
+  .asa-actions [data-audit="refresh"], .asa-actions [data-audit="export"] {
+    grid-column: span 3;
+    margin-inline-start: 0;
+  }
+  .qc-drawer.asa-drawer { width: 100%; max-width: none; }
+  .asa-drawer header p { overflow-wrap: anywhere; }
+  .asa-drawer .asa-workspace > p { margin: 0; }
+  .asa-ledger td:first-child { min-width: 170px; }
+  .asa-pagination { gap: 8px; padding: 10px; }
+}
+/* A zoomed phone can be narrower than the shell's 320px minimum. */
+@media (max-width: 340px) {
+  body:has(.asa-filters) { min-width: 0; }
+  .asa-summary .qc-card:first-child { grid-column: 1 / -1; }
+  .asa-pagination .qc-button { padding-inline: 6px; }
+  .asa-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .asa-actions .qc-button { grid-column: span 1; }
+  .asa-actions [data-audit="failed"] { grid-column: span 2; }
+  .asa-export dl { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .asa-snapshots strong { white-space: normal; }
 }
