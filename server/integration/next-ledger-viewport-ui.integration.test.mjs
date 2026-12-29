@@ -22,7 +22,8 @@ function populate({ edition, feed }) {
         ...seed,
         ...(i === 3 && j === 0 ? {TotalNum: 80, cgnum: 85} : {}),
         id, CnColor: (711 + j) + " " + color,
-        cgmxid: id, cgdh: "PO-" + id,
+        // IDs 101–133 let one search match 33 of the 48 rows across three styles.
+        cgmxid: id, cgdh: (id <= 133 ? "PO-BATCH-" : "PO-") + id,
         rkmxid: id, rkdh: "IN-" + id, rknum: n,
         ckmxid: id, ckdh: "OUT-" + id, ckrq: day(-1), OutStoreNum: 60, ckhdyc: 60,
         cymxid: id, cydh: "SHIP-" + id, cyrq: day(-1), CYNum: 60,
@@ -236,7 +237,7 @@ async function exercise(t, nativeZoom) {
     await resize(1366, 768);
     const action = name => `[...document.querySelectorAll('.ops-page-actions button')].find(b => b.textContent.trim() === '${name}')`;
     const button = action("导出数据");
-    const download = async (page) => {
+    const download = async () => {
       const downloadPath = await mkdtemp(join(temp, "materials-"));
       await command("Browser.setDownloadBehavior", { behavior: "allow", downloadPath });
       await until(`${button}?.disabled === false`, "export ready");
@@ -246,51 +247,65 @@ async function exercise(t, nativeZoom) {
           type, x: x + width / 2, y: y + height / 2, button: "left", clickCount: 1,
         });
       }
-      const file = join(downloadPath, `物料详情-第${page}页.xlsx`);
+      const file = join(downloadPath, "物料详情.xlsx");
       const bytes = await t.waitFor(() => readFile(file), { timeout: 10000 });
       const book = new ExcelJS.Workbook();
       await book.xlsx.load(bytes);
       assert.equal(book.worksheets.length, 1);
       return book.worksheets[0];
     };
-    const checkExport = async (page, count) => {
-      const displayed = await evaluate(`[...document.querySelectorAll('.mt-custom tbody tr')].map(tr => {
-        const cells = Array.from(tr.cells, td => td.textContent.trim());
-        const caption = tr.closest('table').caption;
-        if (caption) cells.unshift(caption.querySelector('.wg-track-group > span').textContent.slice(3));
-        return [...cells.slice(0, 3), parseFloat(cells[3]), Number(cells[4])];
-      })`);
-      assert.equal(displayed.length, count);
-      const sheet = await download(page);
-      assert.deepEqual(sheet.getSheetValues().slice(1).map(row => row.slice(1)), [
-        ["工厂款号", "品名", "颜色", "需求", "入库数"], ...displayed,
-      ]);
-    };
-    await click("常规跟料");
-    await until("!!document.querySelector('.mt-custom tbody')", "personal columns");
-    await evaluate("document.querySelector('[aria-label=按入库数排序]').click()");
-    await has("1–25 / 48");
-    await click("下一页");
-    await has("26–48 / 48");
-    await screen("material-export-sorted-page-2");
-    assert.ok(await evaluate(`(() => {
-      const a = ${button}.getBoundingClientRect(), b = ${action("原核对")}.getBoundingClientRect();
-      return a.width > 0 && Math.abs(a.top - b.top) < 2 && a.right <= b.left && b.left - a.right < 24;
-    })()`), "export is immediately left of the original ledger action");
-    await checkExport(2, 23);
-    await click("按款分组");
-    await has("1–2 / 4");
-    await checkExport(1, 24);
     const search = (text) => evaluate(`(() => {
       const input = document.querySelector('.mt-search input[type=search]');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
       input.dispatchEvent(new Event("input", { bubbles: true }));
     })()`);
+    const pageRows = () => evaluate(`[...document.querySelectorAll('.mt-custom tbody tr')].map(tr => {
+      const cells = Array.from(tr.cells, td => td.textContent.trim());
+      const caption = tr.closest('table').caption;
+      if (caption) cells.unshift(caption.querySelector('.wg-track-group > span').textContent.slice(3));
+      return [...cells.slice(0, 3), parseFloat(cells[3]), Number(cells[4])];
+    })`);
+    const checkExport = async (firstPage) => {
+      const secondPage = await pageRows();
+      assert.equal(firstPage.length + secondPage.length, 33);
+      const sheet = await download();
+      assert.deepEqual(sheet.getSheetValues().slice(1).map(row => row.slice(1)), [
+        ["工厂款号", "品名", "颜色", "需求", "入库数"], ...firstPage, ...secondPage,
+      ]);
+      assert.deepEqual(await pageRows(), secondPage, "export keeps the active page");
+      return sheet.getSheetValues();
+    };
+    await click("常规跟料");
+    await until("!!document.querySelector('.mt-custom tbody')", "personal columns");
+    await evaluate("document.querySelector('[aria-label=按入库数排序]').click()");
+    await has("1–25 / 48");
+    assert.equal((await download()).rowCount, 49);
+    await search("PO-BATCH");
+    await has("1–25 / 33");
+    await has("筛选合计 · 33 行");
+    const flatFirst = await pageRows();
+    assert.equal(flatFirst.length, 25);
+    const firstDownload = await download();
+    await click("下一页");
+    await has("26–33 / 33");
+    await screen("material-export-sorted-page-2");
+    assert.ok(await evaluate(`(() => {
+      const a = ${button}.getBoundingClientRect(), b = ${action("原核对")}.getBoundingClientRect();
+      return a.width > 0 && Math.abs(a.top - b.top) < 2 && a.right <= b.left && b.left - a.right < 24;
+    })()`), "export is immediately left of the original ledger action");
+    assert.deepEqual(await checkExport(flatFirst), firstDownload.getSheetValues(),
+      "both pages export the same 33 matching rows in the same order");
+    await click("按款分组");
+    await has("1–2 / 3");
+    const groupedFirst = await pageRows();
+    await click("下一页");
+    await has("3–3 / 3");
+    await checkExport(groupedFirst);
     await click("平铺列表");
     await click("常用列");
     await search("藏青");
     await has("筛选合计 · 4 行");
-    const filtered = await download(1);
+    const filtered = await download();
     assert.equal(filtered.rowCount, 5);
     assert.equal(filtered.getCell("B1").value, "品名 / 颜色");
     for (let i = 2; i <= 5; i++) {
