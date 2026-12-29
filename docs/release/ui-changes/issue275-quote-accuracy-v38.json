@@ -1,0 +1,54 @@
+{
+  "baselineSha": "4c934a4ee527980686261ee379856b504fb24250",
+  "level": "V3",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue275/quote-accuracy-v38.md"
+  },
+  "pages": [
+    "quote-list",
+    "quote-new",
+    "quote-detail",
+    "order-list",
+    "order-detail"
+  ],
+  "paths": [
+    "features/confirmed-commercial-terms/model.ts",
+    "features/next-desk/board/plan-estimate-dialog.tsx",
+    "features/next-desk/board/price-actions.tsx",
+    "features/next-desk/commercial.tsx",
+    "features/order-center/components/order-business-source-button.tsx",
+    "features/order-center/components/order-business-source-request.ts",
+    "features/order-center/components/quote-to-order-modal.tsx",
+    "features/order-center/service/order-service.ts",
+    "features/quote-center/components/confirmation-readiness.css",
+    "features/quote-center/components/confirmation-readiness.tsx",
+    "features/quote-center/components/fx-ledger/follow-up-adoption.css",
+    "features/quote-center/components/fx-ledger/follow-up-adoption.tsx",
+    "features/quote-center/components/price-version-selector.tsx",
+    "features/quote-center/components/quote-comparison.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/quote-list.tsx",
+    "features/quote-center/components/quote-order-pricing.tsx",
+    "features/quote-center/components/quote-pricing-settings.tsx",
+    "features/quote-center/components/revision-manager-modal.tsx",
+    "features/quote-center/export/quote-batch-exporter.ts",
+    "features/quote-center/export/quote-excel-core.ts",
+    "features/quote-center/export/quote-export-mappers.ts",
+    "features/quote-center/export/quote-placeholder-excel-exporter.ts",
+    "features/quote-center/model/confirmation-readiness.ts",
+    "features/quote-center/model/final-quote-format.ts",
+    "features/quote-center/model/fx-ledger.ts",
+    "features/quote-center/model/quote-business-view.ts",
+    "features/quote-center/model/quote-calculations.ts",
+    "features/quote-center/model/quote-comparison.ts",
+    "features/quote-center/model/quote-list-column-definitions.ts",
+    "features/quote-center/model/quote-metrics-view-model.ts",
+    "features/quote-center/model/quote-presentation.ts",
+    "features/quote-center/model/quote-workflows.ts"
+  ],
+  "visibleDifference": "统一成衣报价精度、价格档和草稿汇率试算。对比区分独立成本及复核状态，首次确认核查整版并可直达缺项。修订可查跟进订单，逐色预览议价、工价和生产变更，普通改配提示受影响的颜色。",
+  "evidence": [
+    "docs/tasks/active/issue275/quote-accuracy-v38.md"
+  ]
+}
