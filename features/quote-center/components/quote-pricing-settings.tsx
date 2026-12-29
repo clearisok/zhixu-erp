@@ -8,6 +8,7 @@ import type { PriceVersion } from "../model/quote-view-model";
 export function QuotePricingSettings({
   open,
   laborOnly=false,
+  quoteMarkup = false,
   title = "报价设置",
   priceVersion,
   readOnly = false,
@@ -17,6 +18,7 @@ export function QuotePricingSettings({
 }: {
   open: boolean;
   laborOnly?:boolean;
+  quoteMarkup?: boolean;
   title?: string;
   priceVersion: PriceVersion;
   readOnly?: boolean;
@@ -53,7 +55,10 @@ export function QuotePricingSettings({
         <label>制作国家<input className="qc-control" value={pricing.manufacturingCountry} onChange={e=>patch({manufacturingCountry:e.target.value})}/></label>
         <label>加工币种<select className="qc-control" disabled={!!priceVersion.confirmation} value={pricing.laborCurrency} onChange={e=>patch({laborCurrency:e.target.value==="USD"?"USD":"CNY"})}><option>USD</option><option>CNY</option></select></label>
         {!laborOnly&&<>
-          <label>成本加成率 %<NullableNumberInput aria-label="成本加成率" className="qc-control" min="0" value={pricing.markupRate} onValueChange={markupRate=>patch({markupRate})}/></label>
+          <label>{quoteMarkup ? "报价加成率" : "成本加成率"} %
+            <NullableNumberInput aria-label={quoteMarkup ? "报价加成率" : "成本加成率"} className="qc-control" min="0"
+              value={pricing.markupRate} onValueChange={markupRate=>patch({markupRate})}/>
+          </label>
           <div><label><input type="checkbox" checked={pricing.includeFreight} onChange={e=>patch({includeFreight:e.target.checked})}/> 计入运费</label>
           {pricing.includeFreight&&<><input aria-label="运费名称" className="qc-control" value={pricing.freightName} onChange={e=>patch({freightName:e.target.value})}/><label>运费（元 / 件）<NullableNumberInput className="qc-control" min="0" value={pricing.freightAmount} onValueChange={freightAmount=>patch({freightAmount})}/></label></>}</div>
           {pricing.laborCurrency==="USD"&&<label>USD/CNY 汇率<NullableNumberInput className="qc-control" min="0" value={pricing.usdCnyRate} onValueChange={usdCnyRate=>patch({usdCnyRate})}/></label>}

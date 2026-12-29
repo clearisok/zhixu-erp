@@ -6,6 +6,7 @@ import type { PriceVersion, QuoteBaseInfo } from "./quote-view-model.ts";
 import type { PermissionKey } from "../../permissions/model/permissions.ts";
 
 export type BusinessColumn = ListColumnKey;
+export const planCostLabels = { estimateTotal: "成本价", estimateRevision: "成本来源版本", estimateDifference: "单件差额" };
 export type EstimateColumn = "estimateTotal" | "estimateRevision" | "estimateDifference";
 export type BusinessCell = { value: string | number | null; display: string; numberFormat?: string };
 export type BusinessValues = Partial<Record<BusinessColumn | EstimateColumn, BusinessCell>>;

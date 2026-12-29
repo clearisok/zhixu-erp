@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Pool, PoolClient } from "pg";
 import { buildQuoteSummaryTable, type SummaryTable } from "../../features/quote-center/export/quote-summary-core.js";
-import { businessColumns, businessValues, processingHiddenColumns, calculatedColumns, columnPermissions, estimateColumns, type BusinessColumn, type BusinessSource, type BusinessValues, type CostSlice, type EstimateColumn } from "../../features/quote-center/model/quote-business-view.js";
+import { businessColumns, planCostLabels, businessValues, processingHiddenColumns, calculatedColumns, columnPermissions, estimateColumns, type BusinessColumn, type BusinessSource, type BusinessValues, type CostSlice, type EstimateColumn } from "../../features/quote-center/model/quote-business-view.js";
 import { projectForBrowser, UnsafeServerQuoteDecimalError } from "../../features/quote-center/model/exact-decimal-view.js";
 import { nullablePriceVersionMetrics } from "../../features/quote-center/model/quote-presentation.js";
 import { estimateCostIsStale } from "../../features/quote-center/model/estimate-cost.js";
@@ -134,7 +134,7 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
     const selectedEstimates=onlyProcessing?[]:selection.estimateColumns;
     const headers = columns.map(key => selection.rowMode === "price-version" && key === "quantity" ? "数量" : businessColumns.find(c => c.key === key)!.label);
     if (selection.rowMode === "price-version") headers.splice(1, 0, "价格版本");
-    headers.push(...selectedEstimates.map(k => estimateLabels[k]));
+    headers.push(...selectedEstimates.map(k => (perPlan ? planCostLabels : estimateLabels)[k]));
     const rows: SummaryTable["rows"] = [];
     try {
       for (const source of loaded.sources) for (const pv of selection.rowMode === "quote" ? [undefined] : source.versions) {

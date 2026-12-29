@@ -153,7 +153,8 @@ test("保存时同步 UI 保留取消、当前版本、批量推荐、差异与�
   const editor = await readFile(new URL("../features/quote-center/components/quote-editor.tsx", import.meta.url), "utf8");
   const modal = await readFile(new URL("../features/quote-center/components/price-version-cost-sync-modal.tsx", import.meta.url), "utf8");
   assert.match(editor, /createCostSyncCandidates\(savedRevision, revision, activeVersion\.id\)/);
-  assert.match(editor, /setPriceSyncRequest\(\{ candidates, intent \}\)/);
+  assert.match(editor, /setPriceSyncRequest\(\{ candidates, intent, switchTo \}\)/);
+  assert.match(editor, /const switchTo = background && nextPlans \? queuedPlan\.current/);
   assert.match(editor, /onClose=\{\(\) => setPriceSyncRequest\(null\)\}/);
   assert.match(editor, /发现未确认的价格版本差异/);
   assert.match(modal, /智能推荐/);

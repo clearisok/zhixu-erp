@@ -36,24 +36,27 @@ export async function send<T>(action: string, data: object, requestId: string) {
 export function useLedger<T>(action: string, data: object, enabled = true, version?: number) {
   const [tick, refresh] = useState(0);
   const body = JSON.stringify(data),
-    key = [action, body, tick, version].join(" ");
-  const [stored, put] = useState<{ key: string; value?: T; error?: string }>();
+    identity = JSON.stringify([action, body, tick]),
+    key = JSON.stringify([identity, version]);
+  const [stored, put] = useState<{ key: string; identity: string; value?: T; error?: string }>();
   useEffect(() => {
     if (!enabled) return;
     let live = true;
     call<T>(action, JSON.parse(body))
       .then((value) => {
-        if (live) put({ key, value });
+        if (live) put({ key, identity, value });
       })
       .catch((e) => {
-        if (live) put({ key, error: message(e) });
+        if (live) put({ key, identity, error: message(e) });
       });
     return () => {
       live = false;
     };
-  }, [key, action, body, enabled]);
+  }, [key, identity, action, body, enabled]);
   const item = stored?.key === key && enabled ? stored : undefined;
-  return { value: item?.value, error: item?.error, reload: () => refresh((x) => x + 1) };
+  // Display-only while this same request refreshes for a new quote version.
+  const refreshingValue = !item && enabled && stored?.identity === identity ? stored.value : undefined;
+  return { value: item?.value, refreshingValue, error: item?.error, reload: () => refresh((x) => x + 1) };
 }
 export function Loading({ error, reload }: { error?: string; reload: () => void }) {
   return error ? (
@@ -149,7 +152,7 @@ export function OrderLines({ order: p }: { order: OrderProposal }) {
         "新汇率",
         "新确认价",
         "建议成交",
-        "单件差额",
+        "成交价变化",
       ]}
     >
       {p.lines.map((l) => (

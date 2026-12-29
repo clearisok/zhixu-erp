@@ -119,6 +119,7 @@ export async function changeQuote(id:string, expectedVersion:number, command:{ac
     method:"POST",credentials:"include",headers:{"Content-Type":"application/json","X-Zhixu-Request":"1"},
     body:JSON.stringify({...command,expectedVersion})
   }));
+  if (command.action === "delete") navigationReadCache.clear();
   return result.quote;
 }
 

@@ -134,8 +134,10 @@ test("Next keeps a single contract with different price plans per color through 
       await evaluate(backToVersions + ".click()");
       await until(summaries + ".length===2", "return from new revision");
       assert.match(await evaluate(active), /换面料/);
-      assert.ok(await evaluate(summaries + ".every(text=>text.includes('待确认') && text.includes('拟报价'))"));
+      assert.ok(await evaluate(summaries + ".every(text=>text.includes('待确认') && text.includes('报价') && text.includes('成本价') && text.includes('确认价'))"));
       assert.deepEqual((await evaluate(confirmable)).sort(), ["素色","彩条"].sort());
+      const metrics = "[...document.querySelectorAll('.lv-plan')].map(plan=>Object.fromEntries([...plan.querySelectorAll('.lv-summary .lv-value')].map(item=>[item.firstChild.innerText, item.lastChild.firstChild.textContent])))";
+      assert.ok((await evaluate(metrics)).every(m => m["单件差额"] === "—" && m["确认价"] === "—"));
       await screen("new-revision-pending");
       await size(390);
       await until("innerWidth===390 && document.documentElement.scrollWidth<=innerWidth", "phone revision fits");
@@ -171,6 +173,16 @@ test("Next keeps a single contract with different price plans per color through 
       await click("确认并留档");
       await until(summaries + ".some(text=>text.includes('素色') && text.includes('已确认'))", "solid confirmed independently");
       assert.deepEqual(await evaluate(confirmable), ["彩条"]);
+      const compared = await evaluate(metrics);
+      const ready = compared.find(m => m["确认价"] === "¥32.00");
+      assert.equal(ready["单件差额"], "+¥" + (32 - solid.rows[0].estimateTotal).toFixed(2));
+      assert.equal(ready["报价"], "¥" + Number(solid.rows[0].quoted).toFixed(2));
+      assert.equal(ready["成本价"], "¥" + solid.rows[0].estimateTotal.toFixed(2));
+      assert.ok(compared.some(m => m["确认价"] === "—" && m["单件差额"] === "—"));
+      await screen("plan-price-comparison");
+      await click("成本明细", '.lv-plan[aria-label="素色"]');
+      await until("!!document.querySelector('.pe-view')", "read-only plan cost");
+      await click("关闭", ".qc-modal footer");
       assert.equal(await evaluate(eligibleOrders + ".length"), 0);
       assert.match(await evaluate(active), /换面料/);
       assert.equal(await evaluate("document.body.innerText.includes('该价格已变化')"), false);

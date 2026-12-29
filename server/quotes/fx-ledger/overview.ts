@@ -6,11 +6,12 @@ import { projectForBrowser } from "../../../features/quote-center/model/exact-de
 import type { PriceVersion } from "../../../features/quote-center/model/quote-view-model.js";
 import type { CalendarRow, FxOverview, PriceSummary } from "../../../features/quote-center/model/fx-ledger.js";
 import { canViewPlanEstimate, readPlanEstimates } from "../plan-estimates.js";
-import { labelPriceGroups, planEstimateAmounts } from "./price-summary.js";
+import { currentTargets, labelPriceGroups, planEstimateAmounts } from "./price-summary.js";
 import { canPublish } from "./common.js";
 import { normalizeShortLabel } from "../../../features/quote-center/model/quote-short-label.js";
 import type { QuotePriceGroup } from "../../../features/quote-center/model/quote-price-summary.js";
 import { projectQuoteResponse } from "../quote-response.js";
+import { quoteDeletionBlocked } from "../delete-guard.js";
 import { shanghaiDate } from "../numbering.js";
 import { readQuoteAggregateInTransaction } from "../repository.js";
 import { canAdjust, canPrice, has, revisionAccess, ledgerReadOnly, sourceOf, conflict } from "./common.js";
@@ -29,8 +30,15 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
   const cost = has(a, "quote.cost.view"),
     sale = has(a, "commercial.sale.view"),
     labor = has(a, "commercial.labor.view");
+  const showPrices = sale && (cost || first.revision.baseInfo.quoteType !== "distribution");
+  // Keep a legacy order with an incomplete source in the same review state
+  // as the workbench. A published price history has its own exact sources.
+  const unknownSource = showPrices && first.revision.baseInfo.quoteType === "distribution" &&
+    (await c.query(`SELECT 1 FROM sales_orders WHERE source_quote_id=$1
+       AND (source_revision_id IS NULL OR source_price_version_id IS NULL) LIMIT 1`, [id])).rows.length > 0;
   const canSeeOrders = sale && has(a, "order.view");
   const estimates = canViewPlanEstimate(a) ? await readPlanEstimates(c, a, [id]) : undefined;
+  const targets = sale ? await currentTargets(c, id, first.revisionId) : undefined;
   const labels = new Map<string, QuotePriceGroup>();
   for (const [key, e] of books.entries) {
     if (e.current || has(a, "quote.revision.view")) labels.set(key, {
@@ -83,7 +91,8 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
       const confirmation = confirmations.get(row.id);
       if (confirmation) row.confirmedOn = confirmation.confirmedOn;
       const until = all.find((x) => x.seq > row.seq && x.startsOn)?.startsOn ?? null;
-      if (!sale) {
+      const confirmedStatus = !!row.confirmed;
+      if (!showPrices) {
         row.confirmed = "";
         row.quoted = "";
         row.confirmedOn = "";
@@ -93,6 +102,8 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
       const label = labels.get(key)!;
       prices.push({
         ...sourceOf(e),
+        ...(sale && !showPrices ? { confirmedStatus } : {}),
+        ...(e.current && targets ? { target: targets.get(e.priceVersionId) ?? null } : {}),
         shortName: label.shortName, revisionShortName: label.revisionShortName, quantity: label.quantity,
         ...(estimates && e.current && !p && canReadBasis ? { estimateVersion: estimates.get(key)?.estimateVersion ?? 0 } : {}),
         ...(estimates ? planEstimateAmounts(estimates, e, row.id, row.rate || null) : {}),
@@ -111,7 +122,8 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
         eligible: !!p && !e.conflict,
         ...(canReadBasis ? { evidence: confirmation?.evidence ?? p?.evidence } : {}),
         batchSeq: batch?.seq,
-        conflict: e.conflict ? "原确认或成本已变化，请重新核实" : undefined,
+        conflict: e.conflict ? "原确认或成本已变化，请重新核实"
+          : unknownSource && e.current && all.length <= 1 ? "关联订单的报价版本或价格方案待核对" : undefined,
       });
     }
   }
@@ -124,6 +136,7 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
       WHERE r.quote_id=$1 AND r.id=$2 AND ra.is_style_image AND ra.kind='image'
         AND a.id::text=r.metadata->>'styleImageAttachmentId' AND a.kind='image' AND a.lifecycle='available'
         AND a.mime_type IN ('image/png','image/jpeg','image/webp')`, [id, first.revisionId])).rows[0];
+  const readOnly = ledgerReadOnly();
   return {
     prices,
     quoteType: first.revision.baseInfo.quoteType,
@@ -137,7 +150,8 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
     canAdjust: canAdjust(a),
     canVerify: canVerify(a),
     canEdit: has(a, "quote.edit") && !first.deleted,
-    readOnly: ledgerReadOnly(),
+    readOnly,
+    ...(has(a, "quote.delete") && !readOnly ? { deleteBlocked: first.deleted || await quoteDeletionBlocked(c, id) } : {}),
     quoteCode: first.code,
     style: first.revision.baseInfo.quoteStyleNo,
     brand: first.brand,
