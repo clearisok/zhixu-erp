@@ -311,21 +311,6 @@ function AuditLedger() {
     }
   }
 
-  // The region stays mounted across loading, empty results and pagination.
-  // Announce after focus restoration so keyboard feedback doesn't mask the count.
-  const liveRegion = useRef<HTMLDivElement>(null);
-  const message = busy ? "正在读取同步记录…" : error ? "" : feedback || range;
-  useEffect(() => {
-    const region = liveRegion.current;
-    if (!region) return;
-    region.textContent = "";
-    if (!message) return;
-    const timer = window.setTimeout(() => {
-      region.textContent = message;
-    }, busy ? 700 : 350);
-    return () => window.clearTimeout(timer);
-  }, [message, busy]);
-
   const tableRows = (tables: AuditTable[]) =>
     tables.map((t) => (
       <tr key={t.id}>
@@ -502,7 +487,9 @@ function AuditLedger() {
             />
           </label>
           <div className="asa-actions">
+            {/* Safari caches the disabled AX state of the implicit submit button after Enter. */}
             <Button
+              key={busy ? "reading" : "ready"}
               tabIndex={0}
               type="submit"
               data-audit="query"
@@ -558,10 +545,16 @@ function AuditLedger() {
               {exporting ? "正在导出…" : "导出 Excel"}
             </Button>
           </div>
-          <div id={feedbackId} className="asa-feedback" aria-hidden="true">
-            {feedback}
+          <div
+            id={feedbackId}
+            className={feedback ? "asa-feedback" : "sr-only"}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            aria-busy={busy}
+          >
+            {feedback || (busy ? "正在读取同步记录…" : error ? "" : range)}
           </div>
-          <div ref={liveRegion} className="sr-only" role="status" aria-live="polite" aria-atomic="true" />
         </form>
       </Card>
       <Modal

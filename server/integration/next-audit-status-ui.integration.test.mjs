@@ -217,6 +217,7 @@ test(
           "native submit completed",
         );
         assert.equal(await evaluate("window.observed.length"), before + 1);
+        assert.equal(await evaluate(`${action("查询")}.matches(':enabled:not([aria-disabled=true])')`), true);
         assert.equal(await evaluate(`document.activeElement===${field}`), true);
         await click("导出 Excel");
         await until(
@@ -231,6 +232,11 @@ test(
         assert.equal(await evaluate(`${excel}.disabled`), true);
         await reload();
         await has("共 26 批次");
+        await until(
+          live + "===window.originalAuditStatus && " + live + ".matches('.asa-feedback:not([aria-hidden=true])') && " +
+            live + ".textContent.includes('筛选待应用')",
+          "pending filter stays visible and accessible after refresh",
+        );
         assert.equal(await evaluate(`${excel}.disabled`), true);
         await click("仅失败");
         await checkEmpty();
