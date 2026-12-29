@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { atomic, ensure } from "./files.js";
-import type { Publication } from "./batch.js";
+import { unpack, type Publication } from "./batch.js";
 import { hash } from "../ainuoke-source/contract.js";
 
 // Separate mount. The web process never gets a writable handle to the feed.
@@ -14,7 +14,15 @@ export function acknowledgement(path: string, binding: string) {
     freight: string | undefined,
     material: string,
   ) => {
-    const record = JSON.stringify({ binding, directory, freight, material });
+    const orderDetails =
+      process.env.WEAVEOPS_NEXT_ORDER_DETAILS === "1" ? directory : undefined;
+    const record = JSON.stringify({
+      binding,
+      directory,
+      freight,
+      material,
+      orderDetails,
+    });
     if (record === last) return;
     await atomic(join(path, "observed.json"), Buffer.from(record), 0o640);
     last = record;
@@ -50,7 +58,16 @@ export async function consumed(
       hash(envelope.meta ?? envelope.manifest) === envelope.hash,
       "edge_ack_invalid",
     );
-    return data[p.channel] === envelope.hash;
+    if (data[p.channel] !== envelope.hash) return false;
+    if (
+      p.channel === "directory" &&
+      (await unpack(p)).value.orders !== undefined
+    )
+      return (
+        process.env.WEAVEOPS_NEXT_ORDER_DETAILS === "1" &&
+        data.orderDetails === envelope.hash
+      );
+    return true;
   } finally {
     await file.close();
   }

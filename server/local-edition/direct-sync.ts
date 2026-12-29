@@ -17,7 +17,10 @@ import {
 import type { CollectorConfig } from "../ainuoke-source/collector.js";
 import type { createSessionCollector } from "../ainuoke-source/session-collector.js";
 import type { materialFeed } from "./material-feed.js";
+import type { OrderBatch } from "../ainuoke-source/next-order-batch.js";
+import { checkOrderReplay } from "../ainuoke-source/next-order-publication.js";
 export type Directory = {
+  orders?: OrderBatch;
   requestId: string;
   bundle: AdditionDiscoveryBundle;
   pending?: [string, string][];
@@ -139,6 +142,7 @@ export async function prepareFreight(
   owner: ReturnType<typeof createSessionCollector>,
   check: () => Promise<void>,
   established: boolean,
+  orders?: OrderBatch,
 ) {
   const checked = await previewCatalog(bundle);
   if (!checked.rows.length) throw new SourceError("next_catalog_empty");
@@ -156,7 +160,12 @@ export async function prepareFreight(
     throw new SourceError("next_directory_missing");
   const pending = pendingIdentities(checked, feed.binding, previous?.value);
   await check();
-  await feed.directory.write({ requestId, bundle: checked.bundle, pending });
+  await feed.directory.write({
+    requestId,
+    bundle: checked.bundle,
+    pending,
+    ...(orders ? { orders } : {}),
+  });
   console.log(
     JSON.stringify({
       directory: checked.rows.length,
@@ -323,18 +332,23 @@ export async function consumeDirectory(
 ) {
   const updated = await feed.directory.load(previous);
   if (!updated) return previous;
-  const { requestId, bundle } = updated.value;
+  const { requestId, bundle, orders } = updated.value;
+  if (orders !== undefined && process.env.WEAVEOPS_NEXT_ORDER_DETAILS !== "1")
+    throw new SourceError("edge_orders_disabled");
   const stored = await pool.query(
-    "SELECT 1 FROM ainuoke_catalog_runs WHERE source_key=$1 AND account_fingerprint=$2 AND request_id=$3",
+    "SELECT id FROM ainuoke_catalog_runs WHERE source_key=$1 AND account_fingerprint=$2 AND request_id=$3",
     [key, fingerprint, requestId],
   );
-  if (!stored.rowCount) {
+  if (stored.rowCount) {
+    await checkOrderReplay(pool, stored.rows[0].id, orders);
+  } else {
     const result = await publishNextCatalog(
       pool,
       key,
       fingerprint,
       requestId,
       bundle,
+      orders,
     );
     console.log(
       JSON.stringify({

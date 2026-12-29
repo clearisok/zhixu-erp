@@ -1,3 +1,5 @@
+import { previewCatalog } from "../ainuoke-source/catalog.js";
+import { validateOrderBatch } from "../ainuoke-source/next-order-batch.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -321,4 +323,53 @@ test("unknown ERP completion waits for the natural slot without forging success 
   assert.deepEqual(mid.freight, before.freight);
   assert.deepEqual(await f.remote.loadSchedule(), mid);
   assert(!(await tracker.resume(mid, commit)));
+});
+
+test("order directories require explicit opt-in and matching application acknowledgement", async (t) => {
+  const key = "WEAVEOPS_NEXT_ORDER_DETAILS",
+    prior = process.env[key];
+  t.after(() => {
+    if (prior === undefined) delete process.env[key];
+    else process.env[key] = prior;
+  });
+  const f = await edgeFixture(t),
+    d = await discovery();
+  const batch = {
+    version: 1 as const,
+    phase: "priority" as const,
+    reads: [{ contract: "SYN-SALES-1", problem: "report_content_changed" }],
+  };
+  const checked = await previewCatalog(d.bundle);
+  const read = batch.reads[0];
+  for (const reads of [
+    [],
+    [read, read],
+    [{ ...read, contract: "OUTSIDE" }],
+    [{ ...read, problem: "arbitrary" }],
+  ])
+    assert.throws(() =>
+      validateOrderBatch({ ...batch, reads }, checked, Date.now()),
+    );
+  const dir = { ...d, orders: batch };
+  delete process.env[key];
+  await assert.rejects(f.writer().directory.write(dir), /edge_orders_disabled/);
+  process.env[key] = "1";
+  await f.box().restore();
+  const pointer = await readFile(join(f.target, "next-directory.json")),
+    e = JSON.parse(pointer.toString());
+  const p = {
+    channel: "directory" as const,
+    pointer,
+    body: await readFile(join(f.target, e.meta.file)),
+  };
+  const check = () =>
+    consumed(f.receipts, f.grant.binding, p, process.getuid!());
+  delete process.env[key];
+  const legacy = acknowledgement(f.receipts, f.grant.binding);
+  await legacy(e.hash, undefined, "test");
+  process.env[key] = "1";
+  assert.equal(await check(), false);
+  const next = acknowledgement(f.receipts, f.grant.binding);
+  await next(e.hash, undefined, "test");
+  assert.equal(await check(), true);
 });

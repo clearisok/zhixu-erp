@@ -5,7 +5,7 @@ x-base: &base
   image: "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6"
   pull_policy: never
   working_dir: /next
-  environment:
+  environment: &base_env
     NODE_ENV: production
     WEAVEOPS_REVISION: ${EDGE_REVISION:?required}
   init: true
@@ -47,6 +47,15 @@ services:
     restart: "no"
   collector:
     <<: *collector
+    environment:
+      <<: *base_env
+      WEAVEOPS_REVISION: ${NEXT_PUBLIC_COLLECTOR_REVISION:-${EDGE_REVISION:?required}}
+      WEAVEOPS_NEXT_ORDER_DETAILS: "${WEAVEOPS_NEXT_ORDER_DETAILS:-0}"
+      WEAVEOPS_NEXT_ORDER_PLAN_SHA256: "${WEAVEOPS_NEXT_ORDER_PLAN_SHA256:-}"
+    volumes:
+      - ./releases/${NEXT_PUBLIC_COLLECTOR_REVISION:-${EDGE_REVISION:?required}}:/next:ro
+      - ./public/private:/private:ro
+      - ./public/state:/edge-state
     profiles: [live]
     entrypoint: ["/bin/sh", "-ec", 'umask 077; exec 9>/edge-state/worker.lock; flock -n 9; exec node dist/server/server/edge/worker.js --run']
     command: []

@@ -1,5 +1,11 @@
 # 决策日志
 
+### D300 · 内网订单详情与目录共同确认
+
+2026-12-29 · Active · [#300](https://github.com/clearisok/zhixu-erp/issues/300)
+
+[采集周期](../server/edge/order-cycle.ts)沿用公共租约，独立按合同调度。[接收](../server/edge/accept.ts)显式启用后接受额外证据，[发布](../server/ainuoke-source/next-order-publication.ts)与目录同事务，逐单记录更新、未变和保留原因。旧端回执无法确认含分色的批次。清单及业务原文不写入仓库或运行日志。
+
 ### D275-V3.6.1 · 保存期间的新修改自动续存
 
 2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8178776952) · [编辑器](../features/quote-center/components/quote-editor.tsx) · [浏览器回归](../server/integration/next-quote-background-ui.integration.test.mjs)
