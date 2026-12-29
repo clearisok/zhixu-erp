@@ -13,9 +13,23 @@ function watchAudit() {
     const url = new URL(input.url ?? input, location.href);
     if (!url.pathname.includes("ainuoke")) return read(input, options);
     const method = options?.method ?? input.method ?? "GET";
+    if (method === "GET" && url.pathname === "/api/v1/ainuoke-sync-audit/export" && window.demoLimit) {
+      window.exportCalls++;
+      return Response.json(
+        {
+          error: {
+            code: "audit_export_scope_too_large",
+            message:
+              window.demoLimit === 10000
+                ? "请缩小日期或报表范围后导出，最多10000批次"
+                : "请缩小范围后导出，最多50000张表记录",
+          },
+        },
+        { status: 413 },
+      );
+    }
     window.observed.push([method, url.pathname]);
-    if (url.pathname !== "/api/v1/ainuoke-sync-audit" || method !== "GET")
-      throw Error("unexpected sync request");
+    if (url.pathname !== "/api/v1/ainuoke-sync-audit" || method !== "GET") throw Error("unexpected sync request");
     if (window.failedRead) return new Response(null, { status: 503 });
     const res = await read(input, options);
     if (!res.ok || !window.control) return res;
@@ -40,14 +54,13 @@ test(
       origin = await f.serve("enabled", edition);
     const path = "ainuoke-sync-audit",
       route = "/system-settings/ainuoke-sync-records";
-    const read = (job, status = 200) =>
-      f.request(job, path, undefined, status, origin);
+    const read = (job, status = 200) => f.request(job, path, undefined, status, origin);
     await read("follow", 403);
     for (const job of ["follow", "finance", "buyer"])
-      await f.pool.query(
-        "INSERT INTO app_role_permissions SELECT $1,unnest($2::text[])",
-        ["drill-" + job, ["ainuoke.view", "audit_log.view"]],
-      );
+      await f.pool.query("INSERT INTO app_role_permissions SELECT $1,unnest($2::text[])", [
+        "drill-" + job,
+        ["ainuoke.view", "audit_log.view"],
+      ]);
     await f.pool.query(
       "DELETE FROM app_role_permissions WHERE role_id='drill-buyer' AND permission_key='order.view'",
     );
@@ -75,16 +88,7 @@ test(
     await withDeskBrowser(
       t,
       { ...f, origin },
-      async ({
-        login,
-        visit,
-        until,
-        has,
-        command,
-        evaluate,
-        screen,
-        errors,
-      }) => {
+      async ({ login, visit, until, has, command, evaluate, screen, errors }) => {
         await command("Page.addScriptToEvaluateOnNewDocument", {
           source: "(" + watchAudit.toString() + ")()",
         });
@@ -96,19 +100,24 @@ test(
           await until("!!" + button, label);
           await evaluate(button + ".click()");
         };
+        const press = async (key, shift = false) => {
+          const params = {
+            key,
+            code: key,
+            windowsVirtualKeyCode: { Enter: 13, Tab: 9, Escape: 27 }[key],
+            modifiers: shift ? 8 : 0,
+          };
+          await command(
+            "Input.dispatchKeyEvent",
+            key === "Enter" ? { ...params, type: "keyDown", text: "\r" } : { ...params, type: "rawKeyDown" },
+          );
+          await command("Input.dispatchKeyEvent", { ...params, type: "keyUp" });
+        };
         const reload = () => click("更新记录");
         const checkEmpty = async () => {
           await has("当前条件下无记录");
-          assert.match(
-            await evaluate(
-              "document.querySelector('.asa-pagination').innerText",
-            ),
-            /共\s*0\s*批次/,
-          );
-          assert.doesNotMatch(
-            await evaluate("document.body.innerText"),
-            /1–0|同步已启用|同步已暂停|管理员已停用/,
-          );
+          assert.match(await evaluate("document.querySelector('.asa-pagination').innerText"), /共\s*0\s*批次/);
+          assert.doesNotMatch(await evaluate("document.body.innerText"), /1–0|同步已启用|同步已暂停|管理员已停用/);
         };
         await command("Emulation.setDeviceMetricsOverride", {
           width: 1440,
@@ -152,15 +161,11 @@ test(
           await has("12:34:00");
           await has("当前状态无法确认");
           assert.equal(
-            await evaluate(
-              "document.querySelectorAll('.asa-ledger tbody tr').length",
-            ),
+            await evaluate("document.querySelectorAll('.asa-ledger tbody tr').length"),
             Math.min(count, 25),
           );
           assert.equal(
-            await evaluate(
-              "document.querySelector('.asa-pagination button:last-child').disabled",
-            ),
+            await evaluate("document.querySelector('.asa-pagination button:last-child').disabled"),
             count <= 25,
           );
         }
@@ -169,6 +174,67 @@ test(
         await screen("audit-page2");
         await click("上一页");
         await has("1–25");
+        const field = "document.querySelector('.asa-filters label:last-of-type input')";
+        const action = (label) =>
+          `[...document.querySelectorAll('.asa-workspace button')].find(b=>b.textContent.trim()===${JSON.stringify(label)})`;
+        const excel = action("导出 Excel");
+        const before = await evaluate("window.observed.length");
+        await evaluate(`${field}.focus()`);
+        await command("Input.insertText", { text: "DEMO-670" });
+        await has("筛选待应用");
+        assert.equal(await evaluate(`${excel}.disabled`), true);
+        await press("Enter");
+        await until(
+          `window.observed.length>${before} && !!document.querySelector('.asa-pagination') && !${excel}.disabled`,
+          "native submit completed",
+        );
+        assert.equal(await evaluate("window.observed.length"), before + 1);
+        assert.equal(await evaluate(`document.activeElement===${field}`), true);
+        await evaluate(`${field}.select()`);
+        await command("Input.insertText", { text: "DEMO" });
+        await has("筛选待应用");
+        assert.equal(await evaluate(`${excel}.disabled`), true);
+        await reload();
+        await has("共 26 批次");
+        assert.equal(await evaluate(`${excel}.disabled`), true);
+        await click("仅失败");
+        await checkEmpty();
+        assert.equal(await evaluate(`${excel}.disabled`), true);
+        assert.equal(await evaluate(`${action("仅失败")}.getAttribute("aria-pressed")`), "true");
+        await click("清除");
+        await has("共 26 批次");
+        await until(`document.activeElement===${field} && !${field}.value`, "clear and restore focus");
+
+        await evaluate("window.exportCalls=0;window.demoLimit=10000");
+        const openExport = async () => {
+          await until(`!${excel}.disabled`, "export ready");
+          await evaluate(`${excel}.focus()`);
+          await press("Enter");
+          await until(
+            "document.activeElement.closest('[role=dialog]')?.innerText.includes('导出同步记录')",
+            "export dialog",
+          );
+          const body = await evaluate("document.activeElement.closest('[role=dialog]').innerText");
+          assert.match(body, /同批次/);
+          assert.match(body, /26/);
+        };
+        await openExport();
+        await press("Escape");
+        await until(`document.activeElement===${excel}`, "export cancel focus");
+        assert.equal(await evaluate("window.exportCalls"), 0);
+        for (const limit of [10000, 50000]) {
+          await evaluate(`window.demoLimit=${limit}`);
+          await openExport();
+          await press("Tab", true);
+          await until("document.activeElement.textContent.trim()==='确认导出'", "confirm action");
+          await press("Enter");
+          await until(
+            `document.querySelector('.asa-workspace [role=alert]')?.innerText.replaceAll(',','').includes('${limit}')`,
+            "limit " + limit,
+          );
+        }
+        assert.equal(await evaluate("window.exportCalls"), 2);
+        await evaluate("window.demoLimit=0");
         const filter = async (value) => {
           await evaluate(
             "(()=>{const input=document.querySelector('.asa-filters label:last-of-type input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input," +
@@ -216,8 +282,7 @@ test(
         );
         const calls = await evaluate("window.observed");
         assert.ok(calls.length >= 12);
-        for (const call of calls)
-          assert.deepEqual(call, ["GET", "/api/v1/ainuoke-sync-audit"]);
+        for (const call of calls) assert.deepEqual(call, ["GET", "/api/v1/ainuoke-sync-audit"]);
         await visit(route);
         await has("暂无查看同步审计记录的权限");
         assert.deepEqual(await evaluate("window.observed"), []);

@@ -1,3 +1,5 @@
+2026-12-29 · main **676542daff0fbd03bdf0091bbaf065b951b7a935** · [#298 同步记录 v1 本机验收](tasks/active/issue298-sync-audit.md)
+
 2026-12-29 · main **ab5fef121e78ab5993fc3625f3f912720a44089c** · [#275 v3.5 逐色核价和整单采用](tasks/active/issue275/adopt-revision.md) · [合并及发布授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8175562403)
 
 2026-12-29 · main **67667661787497482d7fc5a32dd9eab7acb0a4cc** · [#275 新版确认状态与返回定位](tasks/active/issue275/revision-confirmation.md)

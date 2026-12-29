@@ -1,4 +1,10 @@
-# 织序 Next · 报价中心 v3.5
+# 织序 Next · 同步记录 v1
+
+2026-12-29 · main **676542daff0fbd03bdf0091bbaf065b951b7a935** · [#298 同步记录 v1 本机验收](tasks/active/issue298-sync-audit.md)
+
+[同步审计](features/AINUOKE_SYNC_AUDIT.md)增加待应用保护、导出范围确认、快捷筛选与键盘焦点恢复。仅在本机用隔离样例验收，保留正式登录与双权限。下一步由用户核对跨页文件、同批合同和焦点返回。未合并或发布到共享环境。
+
+## 上一版主线信息
 
 2026-12-29 · main **ab5fef121e78ab5993fc3625f3f912720a44089c** · [PR #276](https://github.com/clearisok/zhixu-erp/pull/276) · [合并及正式 Next 发布授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8175562403) · [操作与验证](tasks/active/issue275/adopt-revision.md)
 

@@ -12,3 +12,29 @@
 .asa-snapshots strong { white-space: nowrap; }
 .asa-pagination { flex-wrap: wrap; }
 .asa-control, .asa-notice { overflow-wrap: anywhere; align-items: center; }
+
+.asa-workspace .asa-filters { padding: 16px; gap: 14px 12px; }
+.asa-filters label { flex: 1 1 135px; max-width: 360px; min-width: 0; font-weight: 500; }
+.asa-filters label:first-child, .asa-filters label:last-of-type { flex-basis: 166px; }
+.asa-workspace .asa-filters :is(input,select) { width: 100%; min-width: 0; max-width: none; height: 36px; font-size: 14px; padding: 6px 9px; }
+.asa-actions { display: flex; align-items: center; flex-wrap: wrap; flex-basis: 100%; gap: 8px; }
+.asa-actions [data-audit="refresh"] { margin-inline-start: auto; }
+.asa-feedback { flex-basis: 100%; overflow-wrap: anywhere; font-size: 13px; color: #81430a; }
+.asa-feedback:empty { display: none; }
+.asa-workspace button[aria-pressed="true"] { border-color: #4158bd; background: #eaf0ff; color: #203e9f; }
+.asa-workspace button[data-audit="failed"][aria-pressed="true"]::before { content: "✓" / ""; }
+.asa-export dl { display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; margin: 0; font-size: 14px; }
+.asa-export dt { color: #53647b; }
+.asa-export dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.asa-export.qc-modal header p { font-size: 14px; line-height: 1.6; color: #81430a; }
+body :is(.asa-workspace,.asa-drawer,.asa-export) :is(button,input,select,summary,[tabindex]):focus-visible,
+body .asa-workspace .asa-filters input[type=date]:focus-within { outline: 3px solid #344fc9; outline-offset: 2px; }
+body .asa-workspace .asa-ledger[tabindex]:focus-visible { outline-offset: -3px; }
+.asa-ledger { scroll-padding-block: 52px 12px; }
+.asa-workspace :is(button,summary) { scroll-margin-block: 8px; }
+@media(max-width: 640px) {
+  .asa-filters label { max-width: none; }
+  .asa-report-table :is(th,td):is(:first-child,:last-child) { left: auto; right: auto; }
+  .asa-actions [data-audit="refresh"] { margin-inline-start: 0; }
+  .asa-actions .qc-button { flex: 1 1 auto; }
+}
