@@ -23,3 +23,5 @@
 ## 工程验证
 
 隔离 PostgreSQL 用例涵盖[整份报价删除限制](../../../../server/integration/quote-delete.integration.test.ts)、[权限过滤](../../../../server/integration/quote-price-summary.integration.test.ts)与[成本和内部汇总](../../../../server/integration/plan-estimate-summary.integration.test.ts)。浏览器用例覆盖删除取消与提交、按颜色分别确认、金额与调价记录、报价设置、手机布局和写入冲突。未操作正式数据，等待用户业务验收。本次交付不含合并或部署。
+
+程序提交 `bca5504c576171455624214c1484291ea6b3da3a`。本机类型检查、服务端构建、ESLint、标准与 Next 前端构建通过。通用测试 1,153 项、前端权限与会话 167 项、隔离 PostgreSQL 254 项、Next 浏览器 12 项通过。以当前 main 为基线核对 18 个界面相关路径，单独运行发布基线测试 192 项通过（与通用测试有重叠）。

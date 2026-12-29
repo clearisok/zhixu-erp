@@ -7,3 +7,5 @@
 保留[逐色跟进与整单采用](tasks/active/issue275/adopt-revision.md)及[订单成交来源](features/ORDER_BUSINESS_SOURCE.md)。沿用原台账启用范围和数据库结构。无新增迁移。上次[正式 Next 发布](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8176498279)属于 [PR #276](https://github.com/clearisok/zhixu-erp/pull/276)。本次等待评审和业务验收，未合并、未部署。
 
 [前序基线、主线功能及历史验证](tasks/completed/2026-12-29-quote-275-v35/AI_HANDOFF.md)
+
+实现与模拟验收材料见 `bca5504c576171455624214c1484291ea6b3da3a`。[界面影响清单](release/ui-changes/issue275-quote-prices-v36.json)覆盖 18 个路径。复测时延迟上传和保存，核对新输入、附件和待切换方案。实际业务验收待用户确认。
