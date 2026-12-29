@@ -1,9 +1,9 @@
 {
-  "baselineSha": "94ca53624d3292407037a9c67f379b9cc71d796a",
+  "baselineSha": "2ca43a5840f8636c68792fd8113002c811a6c4bc",
   "level": "V3",
   "approval": {
     "status": "user-approved",
-    "reference": "docs/tasks/active/issue275/entry-header.md"
+    "reference": "docs/tasks/active/issue275/revision-orders.md"
   },
   "pages": [
     "quote-list",
@@ -30,6 +30,7 @@
     "features/quote-center/components/fx-ledger/overview.css",
     "features/quote-center/components/fx-ledger/overview.tsx",
     "features/quote-center/components/fx-ledger/shared.tsx",
+    "features/quote-center/components/price-version-selector.tsx",
     "features/quote-center/components/production-quote-list-page.tsx",
     "features/quote-center/components/quote-action-bar.tsx",
     "features/quote-center/components/quote-editor.tsx",
@@ -37,7 +38,9 @@
     "features/quote-center/components/quote-entry-flow.tsx",
     "features/quote-center/components/quote-order-pricing.css",
     "features/quote-center/components/quote-order-pricing.tsx",
+    "features/quote-center/components/quote-pricing-settings.tsx",
     "features/quote-center/components/quote-short-label-input.tsx",
+    "features/quote-center/components/revision-follow-orders.css",
     "features/quote-center/components/revision-manager-modal.tsx",
     "features/quote-center/components/server-summary-modal.tsx",
     "features/quote-center/model/fx-ledger.ts",
@@ -49,8 +52,9 @@
     "features/quote-center/server/quote-board-return.ts",
     "features/quote-center/server/quote-server-client.ts"
   ],
-  "visibleDifference": "Next 经销报价 v3.3 固定款号、款式名称和三页切换，统一按钮，关联订单紧随客户确认，去掉快速导航，订单明确标出计价版本。Next 经销报价 v3.2 沿用五字简称、整版确认保护与调价留档。按基础资料、成本、报价分步录入，工作台只读成本分区展示并可导出 Excel，等宽版本标签带创建日期。工作台及版本页分开显示新版跟进和已采用价格，订单详情可继续匹配新版的暂存方案。",
+  "visibleDifference": "Next 经销报价 v3.4 更新版本时可勾选跟进订单，已选不换价，未选留在原版。合并成本估算及构成，成本设置移至编辑方案左侧，隐藏主页面的成本加成率输入框。Next 经销报价 v3.3 固定款号、款式名称和三页切换，统一按钮，关联订单紧随客户确认，去掉快速导航，订单明确标出计价版本。Next 经销报价 v3.2 沿用五字简称、整版确认保护与调价留档。按基础资料、成本、报价分步录入，工作台只读成本分区展示并可导出 Excel，等宽版本标签带创建日期。工作台及版本页分开显示新版跟进和已采用价格，订单详情可继续匹配新版的暂存方案。",
   "evidence": [
+    "docs/tasks/active/issue275/revision-orders.md",
     "docs/tasks/active/issue275/entry-header.md",
     "docs/tasks/active/issue275/entry-flow.md",
     "docs/tasks/active/issue275/confirmation-lock.md",

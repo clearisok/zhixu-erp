@@ -7598,6 +7598,27 @@
       "sha256": "a71ae5e27ba0b5eb1b3d44719dd4295d2e5c46670a1f400038ab253e8cc91631",
       "supersedes": "next-283-287-integration-decisions-20261228",
       "changeReason": "Record D289 personal plan history and independently authorized intranet PP drafts while preserving the D284 default restrictions."
+    },
+    {
+      "id": "next-quote-orders-275-289-decisions",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "f1d190168507abb2b4d1d009d49858056edd1269",
+      "sha256": "ea1a2c3526059660020945150ebc57925fa59280e49543ca36aa2982b6468da8",
+      "mergeOf": [
+        "next-quote-header-275-283-decisions",
+        "next-plan-records-289-20261229"
+      ],
+      "changeReason": "Preserve invoice records and PP draft boundaries alongside explicit revision order choices and unchanged adopted prices."
+    },
+    {
+      "id": "next-quote-orders-275-v34-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "f1d190168507abb2b4d1d009d49858056edd1269",
+      "sha256": "5743c0d7264ccb9c8837eddc1d5f9108cdd27ce3c795da514ba1e56aba31595b",
+      "supersedes": "next-quote-header-275-283-rules",
+      "changeReason": "Keep adopted pricing immutable while allowing individual orders to remain with the prior revision."
     }
   ],
   "pages": [
