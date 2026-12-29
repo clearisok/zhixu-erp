@@ -24,9 +24,9 @@ export function validateArchivedReceipts(
   for (const [key, lines] of batches(s, linked, (k) => saved.has(k))) {
     const old = saved.get(key)!;
     const at = old.capture?.getTime();
-    // The archived manifest must satisfy the rules in force when v1 was signed.
-    if (at !== Date.parse(s.capturedAt) || blocked(s, lines, s.day, true) ||
-        lines.some(l => !l.compatibleUnit || !l.effectiveAtSource))
+    // Verify the actual issuance at the pinned capture. The full fingerprint
+    // binds both unit labels and warehouse details again on every live read.
+    if (at !== Date.parse(s.capturedAt) || blocked(s, lines, s.day, true))
       continue;
     const proof = evidence(lines);
     if (proof.legacy() !== old.fingerprint) continue;

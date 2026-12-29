@@ -1,4 +1,16 @@
-# Next 直采出运核对 · #283 v2
+# Next 直采出运核对 · #283 v3
+
+2026-12-29 · [方案 v3](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8170868889) · [批准开发和提交评审](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8170869596) · [v2 正式发布](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8170754817)
+
+## v3 历史到厂日期
+
+基线为 [main 94ca5362](https://github.com/clearisok/zhixu-erp/commit/94ca53624d3292407037a9c67f379b9cc71d796a)。原评审分支快进至该提交时工作树干净。只调整对早期签收原始证据的读取，沿用原有三列查询、归档绑定、完整签收身份、权限和界面。
+
+- 无原签收不得生成日期。仅凭当前快照无法还原旧物料身份，必须先核验原始发布归档及对应批次、签收指纹和日期。
+- 已核实实际出库的明细不受审批状态影响。每份出运依据的单位必须明确且与其投影一致。出运单位与其他单据单位文字不同保留提示，不推算数量。原有归并和其他版本的签收身份判断不变。
+- 再以当下完整指纹校验原物料、分配和出库明细，匹配才显示原人工登记日期。缺证、数量问题、物料变更、换出库明细或范围变化仍需复核。保留原有已到厂记录，不向历史表追加、更新或删除。回退仅需还原读取逻辑。
+
+## v2 历史方案与交付
 
 2026-12-28 · [需求](https://github.com/clearisok/zhixu-erp/issues/283) · [v2 方案与交互对照](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8144667078) · [用户批准开发及提交评审](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8144671709) · [沿用的 v1 保护范围](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8144063416)
 
