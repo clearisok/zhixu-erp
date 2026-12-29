@@ -7862,6 +7862,15 @@
       "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
       "supersedes": "issue298-sync-audit-integration-a0ca346c",
       "changeReason": "Retain the previously integrated sync records v1 evidence when importing the order refresh changes from main after PR #301."
+    },
+    {
+      "id": "issue298-sync-audit-integration-4c934a4e",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "37804460709ed36f436d02b1c08f2e69a4a043bf",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-integration-84a18c28",
+      "changeReason": "Retain the previously integrated sync records v1 evidence when importing the order size corrections from main after PR #302."
     }
   ],
   "pages": [
