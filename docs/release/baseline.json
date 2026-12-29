@@ -7565,6 +7565,30 @@
       "sha256": "598ad71e6a0355b90d654b980b2b36bc3b2a0bd045cac236e50fc52dcf6e0368",
       "supersedes": "next-quote-lock-275-v31",
       "changeReason": "Record the staged entry workflow, separate cost review and order follow-up without changing adopted prices or confirmation protection."
+    },
+    {
+      "id": "next-quote-header-275-283-decisions",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a813c8aa34bca62ccce166866e8737a2f0cf758d",
+      "sha256": "4c17736079837f8c47b361ea54c4e1b951cd28791a3a9436f17c652a03ef1520",
+      "mergeOf": [
+        "next-quote-steps-275-v32",
+        "next-283-287-integration-decisions-20261228"
+      ],
+      "changeReason": "Preserve staged quote entry, price protection and the outbound review rules from both parents."
+    },
+    {
+      "id": "next-quote-header-275-283-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "a813c8aa34bca62ccce166866e8737a2f0cf758d",
+      "sha256": "598c7e32dc80d935f39a63e9f094b728048965d6de225081b69621ad9d86aa46",
+      "mergeOf": [
+        "next-quote-rules-275-v31",
+        "next-283-287-integration-rules-20261228"
+      ],
+      "changeReason": "Preserve staged quote entry, price protection and the outbound review rules from both parents."
     }
   ],
   "pages": [
