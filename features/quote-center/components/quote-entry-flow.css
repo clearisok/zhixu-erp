@@ -1,51 +1,133 @@
-.qe-flow {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: white;
-  padding: 12px 16px;
-  container: qe-track / inline-size;
+/* The shell owns the only sticky row. The plan chooser and the form scroll together. */
+[data-next-desk="yes"].ops-shell .ops-topbar:has(.qe-track) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  height: auto;
+  min-height: 58px;
+  padding-block: calc(7px + env(safe-area-inset-top)) 7px;
 }
-.qe-track, .qe-track nav, .qe-track nav button { display: flex; align-items: center; }
-.qe-track { gap: 20px; min-height: 38px; flex-wrap: wrap; }
-.qe-track strong { font-size: 14px; overflow-wrap: anywhere; }
-.qe-track nav { flex: 1; gap: 6px; }
+[data-next-desk="yes"] .ops-topbar:has(.qe-track) .ops-topbar-heading {
+  display: flex;
+  min-width: 0;
+  max-width: 38%;
+  flex: 0 1 auto;
+  align-items: center;
+}
+[data-next-desk="yes"].ops-shell .ops-topbar:has(.qe-track) .ops-topbar-title strong {
+  display: block;
+  font-size: 16px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-next-desk="yes"] .ops-topbar:has(.qe-track) .ops-page-views {
+  flex: 1 1 254px;
+  order: 0;
+}
+[data-next-desk="yes"] .ops-topbar:has(.qe-track) :is(.topbar-actions,.ops-page-actions,.qc-quote-header-controls) {
+  display: flex;
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.qe-actions, .qe-track, .qe-track nav, .qe-context, .qe-plan-name, .qe-facts, .qe-required {
+  display: flex;
+  align-items: center;
+}
+.qe-actions { gap: 8px; }
+.ops-topbar .qe-actions :is(.qc-button,.qc-floating-menu-trigger) {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.qe-track { min-width: 0; max-width: 100%; gap: 12px; }
+.qe-track strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qe-track nav {
+  padding: 3px;
+  gap: 2px;
+  border-radius: 9px;
+  background: var(--mint);
+}
 .qe-track nav button {
-  min-height: 38px;
-  padding: 6px 12px;
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  min-width: 57px;
+  padding: 4px 12px;
   border: 0;
   font: inherit;
   font-size: 14px;
   font-weight: 550;
   color: var(--muted);
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
   cursor: pointer;
   white-space: nowrap;
 }
-.qe-track nav button[aria-current], .qe-track nav button:enabled:hover {
-  background: var(--mint);
-  color: var(--forest);
-}
+.qe-track nav button:is(:enabled:hover,[aria-current]) { color: var(--forest); }
+.qe-track nav button[aria-current] { background: white; box-shadow: 0 1px 4px var(--line); }
 .qe-track nav button:disabled { cursor: default; }
-.qe-track nav button > span {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  width: 21px;
-  height: 21px;
-  font-size: 12px;
-  box-shadow: inset 0 0 0 1px var(--line);
+.qe-context, .qe-required {
+  background: white;
+  gap: 8px 16px;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 14px;
+  min-width: 0;
 }
-.qe-track nav button[aria-current] > span { color: white; background: var(--forest); box-shadow: none; }
-.qe-warning { color: var(--red); font-size: 13px; margin-top: 8px; }
-@container qe-track (max-width: 760px) {
-  .qe-track { gap: 8px; justify-content: space-between; }
-  .qe-track nav { flex-basis: 100%; justify-content: space-between; order: -1; gap: 2px; }
-  .qe-track nav button { padding: 5px 6px; font-size: 13px; gap: 4px; }
+.qe-plan-name, .qe-facts { flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.qe-plan-name strong { font-size: 14px; color: var(--ink); }
+.qe-facts { padding-inline: 4px; }
+.qe-editor .qe-context .plan-bar { padding: 0; gap: 10px; }
+[data-next-desk="yes"] .qc-server-quote-detail.qe-editor .qe-context .plan-pick {
+  position: static;
+  flex: 1 1 500px;
+  padding: 0;
+  border: 0;
+  max-width: 100%;
+  min-width: 0;
 }
-@container qe-track (max-width: 320px) {
-  .qe-track nav button { flex-direction: column; }
+.qe-advance { margin-left: auto; }
+.qe-warning { flex-basis: 100%; font-size: 13px; color: var(--red); }
+[data-next-desk="yes"] .qc-server-quote-detail.qe-editor:has(.plan-pick) .qc-page-section-anchor:not(#quote-section-base-info),
+[data-next-desk="yes"] .qc-server-quote-detail.qe-editor .qc-page-section-anchor { scroll-margin-top: 80px; }
+[data-next-desk="yes"] .qc-server-quote-detail.qe-editor .qc-page-form-shell { gap: 12px; }
+.qe-editor :is(.qc-title-sentinel:empty,.qc-workspace-metadata:empty) { display: none; }
+@media(max-width: 1149px) {
+  [data-next-desk="yes"].ops-shell .ops-topbar:has(.qe-track) .ops-page-views { order: 2; flex-basis: 100%; }
+  [data-next-desk="yes"].ops-shell .ops-topbar:has(.qe-track) .ops-topbar-heading { max-width: none; flex: 1 1 160px; }
+  [data-next-desk="yes"].ops-shell .ops-topbar:has(.qe-track) { gap: 4px 8px; }
+  [data-next-desk="yes"] .qc-server-quote-detail.qe-editor:has(.plan-pick) .qc-page-section-anchor:not(#quote-section-base-info),
+  [data-next-desk="yes"] .qc-server-quote-detail.qe-editor .qc-page-section-anchor { scroll-margin-top: 146px; }
+}
+@media(max-width: 700px) {
+  [data-next-desk="yes"].ops-shell .ops-topbar:has(.qe-track) { padding-block: calc(3px + env(safe-area-inset-top)) 5px; gap: 3px; }
+  [data-next-desk="yes"].ops-shell .ops-topbar:has(.qe-track) .ops-topbar-title strong { font-size: 14px; }
+  [data-next-desk="yes"].ops-shell .ops-topbar:has(.qe-track) > .topbar-actions {
+    flex: 1 1 100%; order: 3; justify-content: flex-start;
+  }
+  .ops-topbar .qe-actions { gap: 4px; flex-wrap: wrap; }
+  .ops-topbar .qe-actions :is(.qc-button,.qc-floating-menu-trigger) { min-height: 32px; height: 32px; padding: 0 8px; font-size: 13px; }
+  .qe-context { padding: 9px 10px; }
+  .qe-track nav button { min-width: 52px; padding: 4px 9px; font-size: 13px; }
+  .qe-track { gap: 8px; }
 }
 
 :is(.qe-amounts,.qe-cost-input) {

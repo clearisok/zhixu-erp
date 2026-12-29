@@ -452,7 +452,7 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
                         <span className="lv-follow">
                           跟进 {revisions.get(o.followUp.revisionId)} · {o.followUp.awaitingConfirmation ? "待确认" : "新价已确认"}
                         </span>
-                        <span>成交仍用 {revisionLabels.get(o.revisionId)}</span>
+                        <span>订单按 {revisionLabels.get(o.revisionId)} 计价</span>
                       </>
                     ) : (
                       <span>

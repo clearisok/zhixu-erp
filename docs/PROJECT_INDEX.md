@@ -1,3 +1,5 @@
+2026-12-29 · main **94ca53624d3292407037a9c67f379b9cc71d796a** · [#275 v3.3 报价三页常驻导航与统一操作](tasks/active/issue275/entry-header.md)
+
 2026-12-28 · main **199b7a2333965ce19cd95be8d1e367ffd08efb2e** · [#275 v3.2 分步录入与改版跟进](tasks/active/issue275/entry-flow.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 2026-12-28 · main **199b7a2333965ce19cd95be8d1e367ffd08efb2e** · [#275 v3.1 用户决定与实测](tasks/active/issue275/confirmation-lock.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)

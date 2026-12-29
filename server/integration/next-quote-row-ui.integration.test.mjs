@@ -39,6 +39,9 @@ test("Next quote row previews, arrow opens its own quote and Back restores board
     const sheet = "[...document.querySelectorAll('button')].find(b=>b.innerText==='查看报价单')";
     await until("!!" + sheet + " && location.search.includes('prices=1')", "opens the matching price overview");
     await evaluate(sheet + ".click()");
+    const basePage = "[...document.querySelectorAll('.qe-track button')].find(b=>b.textContent==='基础资料')";
+    await until("!!" + basePage, "basic information page");
+    await evaluate(basePage + ".click()");
     await until("!!document.querySelector('.qc-style-image img')?.naturalWidth", "detail style image");
     await screen("W19-detail");
     await evaluate("document.querySelector('button[aria-label=返回报价版本与价格]').click()");

@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, ChevronRight } from "lucide-react";
-import { Button, NullableNumberInput } from "@/components/foundation";
+import { ChevronRight } from "lucide-react";
+import { Button, NextHeader, NullableNumberInput } from "@/components/foundation";
 import type { PriceVersion, QuoteRevision } from "../model/quote-view-model";
 import { quoteCostReady } from "../model/quote-presentation";
 import { validateQuoteCreation, validateRevisionUpdate } from "../model/quote-validation";
@@ -25,41 +25,43 @@ export function entryReadiness(revision: QuoteRevision, plan: PriceVersion) {
   };
 }
 
-const steps = [
+const pages = [
   { id: "base", name: "基础资料" },
-  { id: "cost", name: "填写成本" },
-  { id: "price", name: "填写报价" },
+  { id: "cost", name: "成本" },
+  { id: "price", name: "报价" },
 ] as const;
 
-export function QuoteEntryFlow({ step, name, onStep, busy, issue, canAdvance }: {
+export function QuoteEntryFlow({ step, name, onPage, onAdvance, issue, editable, canAdvance, busy }: {
   step: EntryStep;
   name: string;
-  onStep: (step: EntryStep) => void;
-  busy: boolean;
+  onPage: (page: EntryStep) => void;
+  onAdvance: (page: EntryStep) => void;
   issue?: string;
+  editable: boolean;
   canAdvance: boolean;
+  busy: boolean;
 }) {
-  const active = steps.findIndex(s => s.id === step);
-  const next = steps[active + 1];
-  return <section className="qe-flow" aria-label="方案录入">
-    <div className="qe-track">
-      <strong>{name}</strong>
-      <nav aria-label="录入步骤">
-        {steps.map(({ id, name }, index) => (
-          <button key={id} type="button" aria-current={id === step ? "step" : undefined}
-            disabled={busy || index > active + 1 || (!canAdvance && index > active)}
-            onClick={() => onStep(id)}>
-            <span aria-hidden="true">{index < active ? <Check size={14}/> : index + 1}</span>
-            {name}
-          </button>
-        ))}
-      </nav>
-      {next && <Button size="compact" disabled={busy || !canAdvance} onClick={() => onStep(next.id)}>
+  return <>
+    <NextHeader slot="views">
+      <div className="qe-flow qe-track">
+        <nav aria-label="报价页面">
+          {pages.map(page => (
+            <button key={page.id} type="button" aria-current={page.id === step ? "page" : undefined}
+              disabled={busy} onClick={() => onPage(page.id)}>
+              {page.name}
+            </button>
+          ))}
+        </nav>
+        <strong title={name}>{name}</strong>
+      </div>
+    </NextHeader>
+    {editable && step !== "price" && <div className="qe-flow qe-advance">
+      <Button size="compact" disabled={busy || !canAdvance} onClick={() => onAdvance(step === "base" ? "cost" : "price")}>
         {step === "base" ? "下一步，填写成本" : "保存成本，填写报价"}<ChevronRight size={15} aria-hidden/>
-      </Button>}
-    </div>
+      </Button>
+    </div>}
     {issue && <div className="qe-warning" role="alert">{issue}</div>}
-  </section>;
+  </>;
 }
 
 // Read the persisted cost basis after saving any material lines. Keep a separate

@@ -3,7 +3,7 @@
   "level": "V3",
   "approval": {
     "status": "user-approved",
-    "reference": "docs/tasks/active/issue275/entry-flow.md"
+    "reference": "docs/tasks/active/issue275/entry-header.md"
   },
   "pages": [
     "quote-list",
@@ -31,6 +31,7 @@
     "features/quote-center/components/fx-ledger/overview.tsx",
     "features/quote-center/components/fx-ledger/shared.tsx",
     "features/quote-center/components/production-quote-list-page.tsx",
+    "features/quote-center/components/quote-action-bar.tsx",
     "features/quote-center/components/quote-editor.tsx",
     "features/quote-center/components/quote-entry-flow.css",
     "features/quote-center/components/quote-entry-flow.tsx",
@@ -48,8 +49,9 @@
     "features/quote-center/server/quote-board-return.ts",
     "features/quote-center/server/quote-server-client.ts"
   ],
-  "visibleDifference": "Next 经销报价 v3.2 沿用五字简称、整版确认保护与调价留档。按基础资料、成本、报价分步录入，工作台只读成本分区展示并可导出 Excel，等宽版本标签带创建日期。工作台及版本页分开显示新版跟进和已采用价格，订单详情可继续匹配新版的暂存方案。",
+  "visibleDifference": "Next 经销报价 v3.3 固定款号、款式名称和三页切换，统一按钮，关联订单紧随客户确认，去掉快速导航，订单明确标出计价版本。Next 经销报价 v3.2 沿用五字简称、整版确认保护与调价留档。按基础资料、成本、报价分步录入，工作台只读成本分区展示并可导出 Excel，等宽版本标签带创建日期。工作台及版本页分开显示新版跟进和已采用价格，订单详情可继续匹配新版的暂存方案。",
   "evidence": [
+    "docs/tasks/active/issue275/entry-header.md",
     "docs/tasks/active/issue275/entry-flow.md",
     "docs/tasks/active/issue275/confirmation-lock.md",
     "docs/tasks/active/issue275/implementation-v3.md",

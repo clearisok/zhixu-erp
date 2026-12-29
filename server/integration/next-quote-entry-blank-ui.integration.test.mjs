@@ -4,7 +4,7 @@ import { createQuoteRepository } from "../quotes/repository.ts";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 
-test("Next blank quote requires base details and cost before pricing", { timeout: 100000 }, async t => {
+test("Next blank quote allows page changes without saving and requires a valid cost before pricing", { timeout: 100000 }, async t => {
   const prior = process.env.WEAVEOPS_FX_LEDGER;
   process.env.WEAVEOPS_FX_LEDGER = "1";
   t.after(() => {
@@ -29,8 +29,18 @@ test("Next blank quote requires base details and cost before pricing", { timeout
       await until(input + ".value===" + JSON.stringify(text), selector);
       await evaluate(input + ".blur()");
     };
-    const active = "document.querySelector('.qe-flow [aria-current=step]')?.textContent";
+    const active = "document.querySelector('.qe-flow [aria-current=page]')?.textContent";
     const warning = "document.querySelector('.qe-warning')?.textContent";
+    const switchPage = async label => {
+      await click(label, ".qe-flow nav button");
+      await until(active + "===" + JSON.stringify(label), "open " + label);
+    };
+    const checkUnpriced = async () => {
+      await switchPage("报价");
+      assert.equal(await evaluate("!!document.querySelector('input[aria-label=报价加成率]:enabled')"), false);
+      assert.equal(await evaluate(`[...document.querySelectorAll('button:enabled')].some(b =>
+        b.offsetWidth && b.innerText.trim()==='客户确认')`), false, "cannot confirm a quote before reviewing cost");
+    };
     await command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false });
     await login("planner");
     await visit("/quote-center?view=board");
@@ -40,7 +50,9 @@ test("Next blank quote requires base details and cost before pricing", { timeout
       const id = await evaluate("new URL(location.href).searchParams.get('id')");
       const blank = await repo.getById(id);
       assert.equal(blank.quote.revisions[0].baseInfo.quoteStyleNo, "");
-      assert.ok(await evaluate("document.querySelector('.qe-flow nav button:last-child').disabled"));
+      await checkUnpriced();
+      await switchPage("成本");
+      await switchPage("基础资料");
       await click("下一步，填写成本");
       await until("!!" + warning, "incomplete base warning");
       assert.ok(await evaluate(active + ".includes('基础资料')"));
@@ -55,8 +67,12 @@ test("Next blank quote requires base details and cost before pricing", { timeout
       await click("请选择客户业务员", ".ws-facts .qc-select-trigger");
       await click("陈晴", "[role=option]");
       await until("document.querySelector('.ws-facts').innerText.includes('陈晴') && !document.querySelector('[role=listbox]')", "salesperson selected");
+      await checkUnpriced();
+      await switchPage("基础资料");
+      assert.equal(await evaluate("document.querySelector('.ws-facts input[placeholder^=例如]').value"), "BL-001");
+      assert.equal((await repo.getById(id)).version, blank.version, "page changes keep edits local");
       await click("下一步，填写成本");
-      await until(active + "?.includes('填写成本')", "cost after completing base");
+      await until(active + "==='成本'", "cost after completing base");
       const base = (await repo.getById(id)).quote.revisions[0];
       assert.equal(base.baseInfo.quoteStyleNo, "BL-001");
       assert.equal(base.baseInfo.brandName, "青禾");
@@ -68,7 +84,7 @@ test("Next blank quote requires base details and cost before pricing", { timeout
       await screen("blank-cost");
       await fill("#quote-section-labor .qc-labor-fields label:first-child input", "2.75");
       await click("保存成本，填写报价");
-      await until(active + "?.includes('填写报价') && !!document.querySelector('.qe-amounts')", "quoting");
+      await until(active + "==='报价' && !!document.querySelector('.qe-amounts')", "quoting");
       await fill(".qe-amounts input[aria-label=报价加成率]", "15");
       await screen("blank-quote");
       await click("保存草稿");

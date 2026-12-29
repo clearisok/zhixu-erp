@@ -123,7 +123,7 @@ function OrderRows({ data, inspect }: { data: QuotePriceSummary; inspect: (order
                   {o.number}
                 </Button>
                 {i === 0 && next && <small className="wp-follow">跟进 {next.revisionShortName || next.revision}</small>}
-                <small>{[next ? "成交仍用 " + g?.revision : g?.revisionShortName || g?.revision, g?.shortName || l.name].filter(Boolean).join(" · ")}</small>
+                <small>{[next ? "订单按 " + g?.revision + " 计价" : g?.revisionShortName || g?.revision, g?.shortName || l.name].filter(Boolean).join(" · ")}</small>
               </td>
               <td>{o.date.day || "待核"}</td>
               <td>
@@ -481,8 +481,8 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
                     <span>{awaiting ? (following.length > 1 ? awaiting + " 单待确认" : "待确认") : "新价已确认"}</span>
                     <span>
                       {following.length === 1
-                        ? "成交仍用 " + data.groups.find((g) => g.revisionId === following[0].revisionId)?.revision
-                        : following.length + " 单成交仍用原版"}
+                        ? "订单按 " + data.groups.find((g) => g.revisionId === following[0].revisionId)?.revision + " 计价"
+                        : following.length + " 单按原版本计价"}
                     </span>
                     {old.length > following.length && <span>另有 {old.length - following.length} 单沿用旧版</span>}
                   </>

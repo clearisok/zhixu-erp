@@ -47,17 +47,69 @@ test("Next new plan saves base details and internal cost before setting an indep
       });
       await until("innerWidth===" + width, "viewport");
     };
+    const actionOrder = new Map();
+    const atEdge = async bottom => evaluate(`(async () => {
+      const view = document.querySelector('.ops-workspace');
+      view.scrollTo({top: ${bottom ? "view.scrollHeight" : "0"}, behavior:'instant'});
+      await document.fonts.ready;
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      return view.scrollTop;
+    })()`);
     async function capture(step) {
+      if (process.env.WEAVEOPS_DRILL_EVIDENCE === "1") {
+        await until("!document.querySelector('.qc-toast')", "unobstructed editor capture");
+      }
       for (const width of [1440, 390]) {
         await resize(width);
-        await evaluate("document.querySelector('.qe-flow').scrollIntoView({block:'center', behavior:'instant'})");
+        await atEdge(false);
         await until("[...document.querySelectorAll('.qe-flow, .qe-amounts')].every(n => n.scrollWidth <= n.clientWidth + 1)",
           "entry controls fit " + width);
         await screen("entry-" + step + "-" + width);
+        const scroll = await atEdge(true);
+        if (step !== "base") assert.ok(scroll > 0, "scrolled through the long editor");
+        const header = await evaluate(`(() => {
+          const heading = document.querySelector('.ops-topbar-heading');
+          const tabs = [...document.querySelectorAll('.qe-flow nav button')];
+          const actions = [...document.querySelectorAll('.qc-quote-header-controls button')].filter(b=>b.offsetWidth);
+          const visible = el => {
+            const box = el.getBoundingClientRect();
+            return box.top >= -1 && box.bottom <= innerHeight && box.left >= -1 && box.right <= innerWidth + 1;
+          };
+          const reachable = tab => {
+            const box = tab.getBoundingClientRect();
+            return visible(tab) && !tab.disabled && tab.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2));
+          };
+          const labels = actions.map(b=>b.innerText.trim() || b.getAttribute('aria-label'));
+          const customer = actions[labels.indexOf('客户确认')]?.getBoundingClientRect();
+          const order = actions[labels.indexOf('关联订单')]?.getBoundingClientRect();
+          return {
+            heading: visible(heading) ? heading.innerText : "",
+            tabs: tabs.filter(reachable).map(b=>b.innerText.trim()),
+            labels,
+            aligned: actions.every(visible) && customer && order && order.left >= customer.right &&
+              order.left - customer.right <= 24 && Math.abs(customer.y+customer.height/2-order.y-order.height/2) < 3,
+            quick: [...document.querySelectorAll('button,summary')].some(b=>b.offsetWidth &&
+              (b.innerText + b.getAttribute('aria-label')).includes('快速导航')),
+          };
+        })()`);
+        assert.match(header.heading, /SK-222/);
+        assert.match(header.heading, /双层百褶短裙/);
+        assert.deepEqual(header.tabs, ["基础资料", "成本", "报价"], "all pages reachable after scrolling " + width);
+        assert.equal(header.quick, false);
+        assert.ok(header.aligned, JSON.stringify(header));
+        assert.equal(header.labels.indexOf("关联订单"), header.labels.indexOf("客户确认") + 1);
+        if (step === "base") actionOrder.set(width, header.labels);
+        else assert.deepEqual(header.labels, actionOrder.get(width), "same toolbar on " + step + " " + width);
+        if (step === "cost") await screen("entry-scrolled-" + width);
       }
       await resize(1440);
+      await atEdge(false);
     }
-    const active = "document.querySelector('.qe-flow [aria-current=step]')?.textContent";
+    const active = "document.querySelector('.qe-flow [aria-current=page]')?.textContent";
+    const switchPage = async label => {
+      await click(label, ".qe-flow nav");
+      await until(active + "===" + JSON.stringify(label), "open " + label);
+    };
     const pricing = "document.querySelector('.qe-amounts, .ws-pricing, input[aria-label=报价加成率]')";
     const sync = "document.querySelector('.plan-save')";
     async function onlyThisPlanOr(done) {
@@ -82,13 +134,13 @@ test("Next new plan saves base details and internal cost before setting an indep
       await fill(".qc-modal input[aria-label=方案简称]", name);
       await click("确认创建", ".qc-modal");
       await until(active + "?.includes('基础资料') && document.querySelector('.qe-track strong')?.textContent==='加内衬'", "new plan");
-      assert.ok(await evaluate("document.querySelector('.qe-flow nav button:last-child').disabled"), "cannot skip cost");
+      assert.equal(await evaluate("!!" + button("客户确认", ".qc-quote-header-controls")), false);
       assert.equal(await evaluate("!!" + pricing), false);
       await fill("#quote-section-base-info input[placeholder=请输入简短报价说明]", note);
       await capture("base");
       await click("下一步，填写成本", ".qe-flow");
-      await until(active + "?.includes('填写成本')", "cost step");
-      const saved = (await repo.getById(quoteId)).quote;
+      await until(active + "==='成本'", "cost step");
+      const {quote: saved, version: baseVersion} = await repo.getById(quoteId);
       const revision = saved.revisions.find(r => r.revisionId === saved.defaultRevisionId);
       assert.equal(revision.baseInfo.note, note);
       const added = revision.priceVersions.find(p => p.shortName === name);
@@ -98,8 +150,17 @@ test("Next new plan saves base details and internal cost before setting an indep
       await fill(".qe-cost-input input[aria-label=成本加成率]", "7");
       const liveTotal = await evaluate("document.querySelector('.qe-cost-input b').textContent");
       await capture("cost");
+      // A complete but still unreviewed draft must not be committed by opening the price page.
+      await switchPage("报价");
+      assert.equal(await evaluate("!!" + button("客户确认", ".qc-quote-header-controls")), false);
+      assert.equal(await evaluate("!!document.querySelector('input[aria-label=报价加成率]:enabled')"), false);
+      await switchPage("基础资料");
+      await switchPage("成本");
+      assert.equal((await repo.getById(quoteId)).version, baseVersion);
+      assert.equal(await evaluate("document.querySelector('.qe-cost-input b').textContent"), liveTotal);
+      assert.equal(await evaluate("document.querySelector('.qe-cost-input input[aria-label=成本加成率]').value"), "7");
       await click("保存成本，填写报价", ".qe-flow");
-      await onlyThisPlanOr(active + "?.includes('填写报价') && !!document.querySelector('.qe-amounts')");
+      await onlyThisPlanOr(active + "==='报价' && !!document.querySelector('.qe-amounts')");
       const current = groups => groups.find(g => g.priceVersionId === added.id);
       const costed = current(await summary());
       assert.equal(Number(costed.rows[0].labor), 2.65);
@@ -111,6 +172,11 @@ test("Next new plan saves base details and internal cost before setting an indep
       await fill(".qe-amounts input[aria-label=报价加成率]", "18");
       assert.equal(await evaluate(costText), "¥" + cost.toFixed(2));
       await capture("price");
+      await switchPage("成本");
+      await until("!!document.querySelector('.qe-cost-review')", "independent saved cost");
+      await switchPage("报价");
+      assert.equal(await evaluate("document.querySelector('.qe-amounts input[aria-label=报价加成率]').value"), "18");
+      assert.equal(current(await summary()).rows[0].markup, costed.rows[0].markup);
       await click("保存草稿");
       await onlyThisPlanOr("[...document.querySelectorAll('button')].some(b => b.offsetWidth && b.textContent.trim()==='已最新')");
       const after = await summary();
@@ -123,7 +189,7 @@ test("Next new plan saves base details and internal cost before setting an indep
       assert.equal(priced.estimateVersion, costed.estimateVersion);
       assert.deepEqual(after.find(g => g.priceVersionId === original.priceVersionId).rows[0], original.rows[0]);
       // A separate cost review does not bump the quote version.
-      await click("填写成本", ".qe-flow");
+      await switchPage("成本");
       await until("!!document.querySelector('.qe-cost-review')", "reviewed costs");
       const ref = { quoteId, revisionId: revision.revisionId, priceVersionId: added.id };
       const review = await f.request("planner", "quotes/fx-event", { ...ref, action: "v5.planEstimate" });
