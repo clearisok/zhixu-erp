@@ -1676,11 +1676,19 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const allowEstimate=!isHistorical && revision.baseInfo.quoteType!=="processing" && can("estimate.view") && (!persistence || persistence.canReadEstimate());
   const enteringCost = preparation && entryStep === "cost" && !hideBreakdown;
   const enteringPrice = preparation && entryStep === "price";
+  const planCostAction = showPlanEstimate && !pricePreview && <Button size="compact" variant={enteringPrice ? "text" : "secondary"}
+    aria-expanded={inlineCost} disabled={serverBusy || writeLocked || (checkPricing && !lock.value) || (reviewCost && preparation && !workingCost?.canEdit)}
+    onClick={() => {
+      if (isDirty || pendingEdit) { notify("请先保存报价修改，再核对本方案成本。"); return; }
+      setInlineCost(true);
+    }}>{canConfigurePlan ? "配置成本" : "成本明细"}</Button>;
   const entrySettings = (enteringCost || enteringPrice) && !costReadOnly && can("quote.settings.edit") &&
     <Button variant="secondary" size="compact" onClick={() => setPricingOpen(true)}>{enteringCost ? "成本设置" : "报价设置"}</Button>;
+  // Read-only revisions don't render the editable price summary.
+  const entryTools = entryPages && entryStep === "price" && !enteringPrice ? planCostAction : entrySettings;
   const planSelector = revision.priceVersions.length >= 2 && <PriceVersionSelector
     savedComparison={entryPages && quoteVersion != null ? { quoteId: quote.id, version: quoteVersion, dirty: isDirty } : undefined}
-    beforeEdit={entrySettings} nextPlans={nextPlans} canViewCost={can("quote.cost.view")} canViewSale={canViewCommercialSale} sectionId="quote-section-price-versions" revision={revision} activeId={activeVersion.id} readOnly={isHistorical || pricingReadOnly} canEdit={!quoteReadOnly} snapshotLabels={serverMode || quoteTermsServerLinkageActivated} activeConfirmation={!isHistorical && (activeConfirmationAuthority === "linked_server" || activeConfirmationAuthority === "unknown_blocked") ? { label: activeConfirmationLabel, detail: activeServerTerms?.current ? commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing") : undefined } : undefined} onSelect={(id) => {
+    beforeEdit={entryTools} nextPlans={nextPlans} canViewCost={can("quote.cost.view")} canViewSale={canViewCommercialSale} sectionId="quote-section-price-versions" revision={revision} activeId={activeVersion.id} readOnly={isHistorical || pricingReadOnly} canEdit={!quoteReadOnly} snapshotLabels={serverMode || quoteTermsServerLinkageActivated} activeConfirmation={!isHistorical && (activeConfirmationAuthority === "linked_server" || activeConfirmationAuthority === "unknown_blocked") ? { label: activeConfirmationLabel, detail: activeServerTerms?.current ? commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing") : undefined } : undefined} onSelect={(id) => {
       if (nextPlans && (id === activeVersion.id || priceSyncRequest)) return;
       if (nextPlans && (savingDraft || attachmentBusy)) {
         queuedPlan.current = id;
@@ -1690,12 +1698,6 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       if (serverMode) void serverVersionAction(undefined, () => setActivePriceId(id), id);
       else setActivePriceId(id);
     }} onEdit={(version) => openVersionModal("edit", version)} />;
-  const planCostAction = showPlanEstimate && !pricePreview && <Button size="compact" variant="secondary"
-    aria-expanded={inlineCost} disabled={serverBusy || writeLocked || (checkPricing && !lock.value) || (reviewCost && preparation && !workingCost?.canEdit)}
-    onClick={() => {
-      if (isDirty || pendingEdit) { notify("请先保存报价修改，再核对本方案成本。"); return; }
-      setInlineCost(true);
-    }}>{canConfigurePlan ? "配置成本" : "成本明细"}</Button>;
   const orderEntry = serverMode&&!isNew&&!frozenPrice&&<QuoteOrderPriceEntry key={quote.id+serverSession.user?.id} quoteId={quote.id} disabled={serverBusy||isDirty} laborOnly={revision.baseInfo.quoteType==='processing'}/>;
   const headerActions = <div className="qc-quote-header-controls">
     {frozenPrice&&<div className="qc-workspace-metadata" role="status"><b>已生效价格 · 只读</b><span>汇率 {activeVersion.pricingParameters.usdCnyRate}</span>{canViewCommercialSale&&<b>客人确认价 ¥{activeVersion.confirmation?.confirmedGarmentPrice??'—'}</b>}</div>}
@@ -1721,8 +1723,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       <div className="qe-context">
         {planSelector || <div className="qe-plan-name"><strong>{revision.revisionLabel} · {activePriceDisplayName}</strong>
           {activeVersion.quantity !== null && <span>{activeVersion.quantity.toLocaleString("zh-CN")} 件</span>}</div>}
-        {!planSelector && entrySettings}
-        {entryStep === "price" && planCostAction}
+        {!planSelector && entryTools}
         <QuoteEntryFlow name={activeVersion.shortName || activePriceDisplayName} step={entryStep}
           busy={commandBusy || !!priceSyncRequest} canAdvance={!serverBusy && !writeLocked && !unsafeNumbers.size && (entryStep !== "cost" || (!!costReady && !!workingCost?.canEdit))}
           editable={preparation && !missingBase} issue={entryIssue?.key === workingKey ? entryIssue.message : undefined}
@@ -1772,7 +1773,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     {nextDeskEnabled()&&can("quote.cost.view")&&revision.baseInfo.quoteType!=="processing"&&metrics ? <Mix
       name={activePriceDisplayName} metrics={metrics}
       quoteAmounts={enteringPrice && <QuoteEntryAmounts
-        cost={entryMetrics?.total} price={offered} preMarkup={metrics.preMarkupTotal}
+        cost={entryMetrics?.total} costAction={planCostAction} price={offered} preMarkup={metrics.preMarkupTotal}
         canSeePrice={canViewCommercialSale} onBreakdown={() => setBreakdownOpen(true)} />}
       estimate={enteringCost ? estimatedTotal(readiness?.cost ? null : metrics.preMarkupTotal, activeVersion.pricingParameters.markupRate) : undefined}
     /> : <section id="quote-section-costs" className="qc-cost-heading qc-page-section-anchor"><div><span className="qc-section-index">02</span><div><h2>{activePriceDisplayName} · {revision.baseInfo.quoteType==='processing'?'工价明细':'成本明细'}</h2></div></div></section>}

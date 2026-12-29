@@ -28,6 +28,8 @@
     "features/quote-center/components/price-version-selector.tsx",
     "features/quote-center/components/quote-comparison.tsx",
     "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/quote-entry-flow.css",
+    "features/quote-center/components/quote-entry-flow.tsx",
     "features/quote-center/components/quote-list.tsx",
     "features/quote-center/components/quote-order-pricing.tsx",
     "features/quote-center/components/quote-pricing-settings.tsx",
@@ -47,7 +49,7 @@
     "features/quote-center/model/quote-presentation.ts",
     "features/quote-center/model/quote-workflows.ts"
   ],
-  "visibleDifference": "统一成衣报价精度、价格档和草稿汇率试算。对比区分独立成本及复核状态，首次确认核查整版并可直达缺项。修订可查跟进订单，逐色预览议价、工价和生产变更，普通改配提示受影响的颜色。",
+  "visibleDifference": "统一成衣报价精度、价格档和草稿汇率试算。对比区分独立成本及复核状态，首次确认核查整版并可直达缺项。修订可查跟进订单，逐色预览议价、工价和生产变更，普通改配提示受影响的颜色。报价页的配置成本入口移到成本价下方，展开方案对比时表格占满可用宽度。",
   "evidence": [
     "docs/tasks/active/issue275/quote-accuracy-v38.md"
   ]

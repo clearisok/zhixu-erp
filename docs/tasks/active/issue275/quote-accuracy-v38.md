@@ -21,11 +21,20 @@
 - 订单实际采用前按计价交期、颜色显示新旧价格、数量、金额、工价及币种。有权限时比较生产地、加工、面料与辅料。原来有单独议价或独立确认工价的颜色，各自选择采用或保留。保留议价沿用原差额，保留独立工价沿用工价币种及原来源。替换独立工价需要工价写权限。
 - 从议价与改配选择同一跟进版本、相同方案映射时复用上述核对。真正更换方案会显示将被重置的议价和独立工价。取消预览不更改订单。提交时重新核实各项，任一变化须重新预览。
 
+## 方案对比布局调整
+
+2026-12-29 · [用户反馈](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8190991978) · [PR #303](https://github.com/clearisok/zhixu-erp/pull/303) · 本次调整基于干净的 `cc9bcdcd4cbaa630a64339844a2283cab917ac83`。
+
+- 可编辑报价页把「配置成本」放在当前方案的含加成成本价下方。展开对比时，表格占满卡片可用宽度。窄屏仅表格内部横向滚动。
+- 验收时切换方案，点击「配置成本」核对弹窗内的方案名。锁定或历史版本按原权限从方案工具栏查看「成本明细」。计算、保存和确认规则不变。
+- 本机 Next 单方案测试连跑 3 次通过。多方案在 1440 和 390 像素下验证按钮位置、点击区域和对比表宽度，并在手机布局中打开当前方案成本弹窗。类型检查、ESLint、Next 构建、通用 1,158 项及发布基线 192 项通过。本 PR 调整后的界面影响记录覆盖 35 个路径。
+
 ## 本机 Next 模拟数据验证
 
 | 操作 | 界面证据 |
 | --- | --- |
-| 方案对比与草稿汇率 | [独立成本和报价](verification-v38/independent-cost-compare.png) · [汇率试算](verification-v38/draft-rate.png) |
+| 配置成本与方案对比 | [桌面 1440](verification-v38/cost-action-desktop.png) · [手机 390](verification-v38/cost-action-mobile.png) |
+| 调整布局前的方案对比与草稿汇率 | [独立成本和报价](verification-v38/independent-cost-compare.png) · [汇率试算](verification-v38/draft-rate.png) |
 | 首次确认 | [缺项定位](verification-v38/first-check.png) · [授权例外](verification-v38/first-exception.png) |
 | 回看跟进选择 | [创建时跟进订单](verification-v38/follow-history.png) |
 | 同一合同分别匹配素色和彩条 | [逐色议价](verification-v38/follow-up-choices.png) · [手机金额核对](verification-v38/follow-up-chosen-mobile.png) |

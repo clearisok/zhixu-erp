@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button, NextHeader } from "@/components/foundation";
 import type { PriceVersion, QuoteRevision } from "../model/quote-view-model";
@@ -83,8 +84,9 @@ export async function keepEntryCost(ref: Pick<PlanEstimateDetail, "quoteId" | "r
   }, crypto.randomUUID());
 }
 
-export function QuoteEntryAmounts({ cost, price, preMarkup, canSeePrice, onBreakdown }: {
+export function QuoteEntryAmounts({ cost, costAction, price, preMarkup, canSeePrice, onBreakdown }: {
   cost?: number | null;
+  costAction: ReactNode;
   price?: number | null;
   preMarkup: number | null;
   canSeePrice: boolean;
@@ -95,6 +97,7 @@ export function QuoteEntryAmounts({ cost, price, preMarkup, canSeePrice, onBreak
     <div>
       <span>成本价（含加成）</span>
       <b>{money(cost)}</b>
+      {costAction}
     </div>
     <div>
       {canSeePrice && <>
