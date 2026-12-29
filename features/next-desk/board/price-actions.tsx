@@ -196,14 +196,14 @@ function ConfirmForm(props: ConfirmationProps & { terms: ConfirmedCommercialTerm
       }
     >
       <div className="qp-facts">
-        <div>
-          拟报价<b>{yuan(row.quoted)}</b>
-        </div>
         {row.estimateTotal !== undefined && (
           <div>
-            估算总成本<b>{row.estimateTotal === null ? "待补" : yuan(row.estimateTotal)}</b>
+            成本价<b>{row.estimateTotal === null ? "待补" : yuan(row.estimateTotal)}</b>
           </div>
         )}
+        <div>
+          报价<b>{yuan(row.quoted)}</b>
+        </div>
         <div>
           报价工价 / 件<b>{row.labor == null ? "—" : (row.currency === "USD" ? "$" : "¥") + displayMoney(row.labor)}</b>
         </div>
@@ -219,8 +219,8 @@ function ConfirmForm(props: ConfirmationProps & { terms: ConfirmedCommercialTerm
       {gap != null && (
         <div className="qp-impact" role="status" data-loss={gap < 0}>
           <div>
-            <b>{gap < 0 ? "确认价低于估算成本" : "确认后单件差额"}</b>
-            {diff != null && <small>相对拟报价 {diff === 0 ? "不变" : signed(diff)}</small>}
+            <b>试算差额{gap < 0 && " · 确认价低于成本价"}</b>
+            {diff != null && <small>相对报价 {diff === 0 ? "不变" : signed(diff)}</small>}
           </div>
           <strong>{signed(gap)}</strong>
         </div>
@@ -228,7 +228,7 @@ function ConfirmForm(props: ConfirmationProps & { terms: ConfirmedCommercialTerm
       <p>
         {terms.linkage === "linked"
           ? "将更新本方案共享确认条款，既有订单成交价保持不变。"
-          : "只确认「" + g.shortName + "」，保留原报价和确认时的估算。"}
+          : "只确认「" + g.shortName + "」，保留原报价和确认时的成本价。"}
       </p>
       {(!valid || (!!evidence.trim() && !evidenceOk(evidence))) && (
         <p role="alert">请核对日期、确认依据和金额。客户确认价最多两位小数。</p>
@@ -319,15 +319,15 @@ function Comparison({ basis, rate, sale }: { basis: PlanAdjustmentBasis; rate: s
           </thead>
           <tbody>
             {usd && row("汇率", previous.rate, rate, true)}
-            {row("客户确认", previous.confirmed, sale)}
+            {row("确认价", previous.confirmed, sale)}
             {values && row("折合工价", before?.laborCny, after?.laborCny)}
-            {values && row("估算总成本", before?.total, after?.total)}
-            {values && row("单件差额", unitGap(previous.confirmed, before?.total), newGap)}
+            {values && row("成本价", before?.total, after?.total)}
+            {values && row("试算差额", unitGap(previous.confirmed, before?.total), newGap)}
           </tbody>
         </table>
       </div>
-      {values && newGap === null && <p>估算成本待补，暂不计算单件差额。</p>}
-      {newGap !== null && newGap < 0 && <p role="alert">调价后每件低于估算成本 {yuan(-newGap)}。</p>}
+      {values && newGap === null && <p>成本价待补，暂不计算试算差额。</p>}
+      {newGap !== null && newGap < 0 && <p role="alert">调价后每件低于成本价 {yuan(-newGap)}。</p>}
     </>
   );
 }
@@ -573,7 +573,7 @@ function AdjustmentForm(props: AdjustProps) {
               ? sameRate
                 ? "请输入新汇率。只改确认价时请选择「客户议价」。"
                 : "按新汇率折算美元工价，客户确认价可单独修改。"
-              : "只调整客户确认价，内部估算不变。"}
+              : "只调整客户确认价，成本价不变。"}
           </p>
         ) : (
           <>
@@ -586,7 +586,7 @@ function AdjustmentForm(props: AdjustProps) {
               <Field label="完整原因" value={notes} change={setNotes} maxLength={1000} />
             </details>
             <p>
-              只为「{group.shortName}」新增价格记录，原报出价 {yuan(previous.quoted)}、已有订单成交价和品牌默认汇率保持不变。
+              只为「{group.shortName}」新增价格记录，原报价 {yuan(previous.quoted)}、已有订单成交价和品牌默认汇率保持不变。
             </p>
             {!evidence.trim() && <p>确认调价需填写客户确认依据。尚未确认时可以暂存。</p>}
             {evidence.trim() && !evidenceOk(evidence) && <p role="alert">请填写有效的确认依据编号。</p>}

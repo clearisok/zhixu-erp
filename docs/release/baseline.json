@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "676542daff0fbd03bdf0091bbaf065b951b7a935",
+  "baselineSha": "a0ca346c84418e0a444461283f17dd93f3e1c1e3",
   "verifiedAt": "2026-12-29",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7781,6 +7781,33 @@
       "sha256": "a16086994734330485ec857130379c309491502f5674a6dafcc8046a46c0e8a6",
       "supersedes": "next-275-adopt-revision-order-business-source",
       "changeReason": "Preserve the unchanged D275-V3.5 adoption rules after integrating shipping advice export from main (PR 295)."
+    },
+    {
+      "id": "next-275-v36-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "bca5504c576171455624214c1484291ea6b3da3a",
+      "sha256": "a39d7b4b50a8f3ed13ef9ceed6e11ef0b7ffd3ba5bafa368462a877218dd6587",
+      "supersedes": "next-275-295-adopt-business-rules",
+      "changeReason": "Record the approved Next pricing definitions, quote deletion protections and background editing workflow (D275-V3.6)."
+    },
+    {
+      "id": "next-275-v36-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bca5504c576171455624214c1484291ea6b3da3a",
+      "sha256": "36b4beca22f84ffefd731b6d1af061fab906a740943a465850e79f290af8efd4",
+      "supersedes": "next-275-295-adopt-decision-log",
+      "changeReason": "Record the approved Next pricing definitions, quote deletion protections and background editing workflow (D275-V3.6)."
+    },
+    {
+      "id": "next-275-v361-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "557d421e5d6408e10bdfb89ec139abd70baf2b52",
+      "sha256": "15ad9b07e8a50d73f3b3444e0ceda43d5ee78c9e2834f716b4a09ef52274b560",
+      "supersedes": "next-275-v36-decision-log",
+      "changeReason": "Record the approved serial save of new edits after a successful draft write and the stop conditions (D275-V3.6.1)."
     },
     {
       "id": "issue298-sync-audit-v1-20261229",

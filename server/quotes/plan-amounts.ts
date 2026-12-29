@@ -1,9 +1,8 @@
-import type { BusinessCell, BusinessSource, CostSlice } from "../../features/quote-center/model/quote-business-view.js";
-import { browserNumberFromExactDecimal, projectForBrowser } from "../../features/quote-center/model/exact-decimal-view.js";
+import type { BusinessCell, BusinessSource } from "../../features/quote-center/model/quote-business-view.js";
+import { browserNumberFromExactDecimal } from "../../features/quote-center/model/exact-decimal-view.js";
 import { sourceKey } from "../../features/quote-center/model/fx-ledger.js";
 import { planEstimateMetrics, type PlanEstimateInputs } from "../../features/quote-center/model/plan-estimate.js";
-import { truncateFinalQuoteValue } from "../../features/quote-center/model/final-quote-format.js";
-import { nullablePriceVersionMetrics } from "../../features/quote-center/model/quote-presentation.js";
+import { unitGap } from "../../features/quote-center/model/quote-price-summary.js";
 import type { readPlanEstimates } from "./plan-estimates.js";
 
 export type SavedEstimates = Awaited<ReturnType<typeof readPlanEstimates>>;
@@ -26,16 +25,11 @@ export function planAmountsForSummary(
         ? (latest?.get(id)?.rate ?? plan.pricingParameters.usdCnyRate ?? null)
         : null;
     const total = values ? planEstimateMetrics(values, rate).total : null;
-    let gap: number | null = null;
-    if (difference && plan && total !== null && v.confirmation?.linkage !== "unknown") {
-      const quote = nullablePriceVersionMetrics(projectForBrowser(plan) as CostSlice).garmentSellingPrice;
-      const offer = quote === null || plan.pricingParameters.fxOffset !== undefined ? quote : truncateFinalQuoteValue(quote);
-      const price =
-        v.confirmation?.confirmed && v.confirmation.garment !== null
-          ? browserNumberFromExactDecimal(v.confirmation.garment, "confirmedGarment")
-          : offer;
-      if (price !== null) gap = Math.round((price - total) * 100) / 100;
-    }
+    const confirmation = v.confirmation;
+    const confirmed = difference && confirmation?.linkage !== "unknown" && confirmation?.confirmed
+      ? confirmation.garment : null;
+    if (confirmed != null) browserNumberFromExactDecimal(confirmed, "confirmedGarment");
+    const gap = unitGap(confirmed, total);
     return { id: v.id, total, gap, version: reviewed?.estimateVersion ?? 0 };
   });
 }

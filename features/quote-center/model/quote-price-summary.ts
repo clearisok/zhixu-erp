@@ -14,6 +14,7 @@ export type QuotePriceRow = {
   previousRate?: string | null;
   /** Current internal estimate at this price's exchange rate, and immutable evidence. */
   estimateTotal?: number | null;
+  costNeedsReview?: boolean;
   frozenEstimate?: number | null;
   cost?: number | null;
   costDelta?: number | null;
@@ -56,3 +57,11 @@ export type QuotePriceSummary = {
   estimate?: { total: number | null; source: string | null } | null;
   groups: QuotePriceGroup[];
 };
+
+/** Subtract rounded cents, keeping missing amounts distinct from zero. */
+export function unitGap(amount?: string | null, estimate?: number | null) {
+  if (amount == null || !amount.trim() || estimate == null) return null;
+  const price = Number(amount);
+  if (!Number.isFinite(price) || !Number.isFinite(estimate)) return null;
+  return (Math.round((price + 1e-9) * 100) - Math.round((estimate + 1e-9) * 100)) / 100;
+}

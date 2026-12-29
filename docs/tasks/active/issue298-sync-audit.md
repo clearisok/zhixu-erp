@@ -1,6 +1,8 @@
 # 同步记录 v1 使用与验收
 
-2026-12-29 · [#298 方案 v1](https://github.com/clearisok/zhixu-erp/issues/298) · [用户决定记录](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8177859147) · Next main `676542daff0fbd03bdf0091bbaf065b951b7a935`
+2026-12-29 · [#298 方案 v1](https://github.com/clearisok/zhixu-erp/issues/298) · [用户决定记录](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8177859147) · 初始 main `676542daff0fbd03bdf0091bbaf065b951b7a935`
+
+2026-12-29 · [PR #299](https://github.com/clearisok/zhixu-erp/pull/299) 在独立分支从 `3a17dad2` 对齐 main `a0ca346c84418e0a444461283f17dd93f3e1c1e3`。保留 [PR #297](https://github.com/clearisok/zhixu-erp/pull/297) 的报价更新与同步记录的历史证据。同步记录页面、接口、隔离样例和验收步骤保持不变。
 
 用户批准按最新 Next 基线实现同步记录第一版，并在本机独立免登录验收。范围限「系统设置 → 同步记录」的筛选、导出确认与键盘交互。继续使用同一审计查询和工作簿、原双权限及只读规则。未改采集、数据库、正式登录或公用组件。合并、共享环境发布、用户验收分别待定。
 

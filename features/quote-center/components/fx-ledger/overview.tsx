@@ -6,6 +6,7 @@ import { useProtectedRouter } from "@/components/foundation/server-navigation-pr
 import { AppShell, Button, Card, PageContainer, Modal, StatusTag } from "@/components/foundation";
 import { useServerSession } from "@/features/server-auth";
 import { quoteListReturn, readQuoteBoard } from "../../server/quote-board-return";
+import { changeQuote, QuoteServerError } from "../../server/quote-server-client";
 import { QuoteOrderPricingDialog } from "../quote-order-pricing";
 import { sourceKey } from "../../model/fx-ledger";
 import type { FxOverview, OrderProposal, PriceSummary, QuoteOrder } from "../../model/fx-ledger";
@@ -15,6 +16,7 @@ import { orderPricingRequest } from "@/features/order-center/components/order-bu
 import { eventName, Facts, Loading, money, period, rate, status, useLedger } from "./shared";
 import { ServerListThumbnail } from "../server-list-thumbnail";
 import { createListImageLoader } from "../../server/list-image-loader";
+import { PlanEstimateDialog } from "@/features/next-desk/board/plan-estimate-dialog";
 import { unitGap } from "@/features/next-desk/board/price-selection";
 import { canConfirmPlan, PlanConfirmation } from "@/features/next-desk/board/price-actions";
 import type { QuotePriceGroup } from "../../model/quote-price-summary";
@@ -34,10 +36,10 @@ const reason = (p: PriceSummary) =>
   p.price.startsOn ? p.shortReason || (p.batchSeq ? eventName(p.batchSeq) : "调价") : "原价";
 const revisionName = (p: PriceSummary) => p.revisionShortName || p.revision;
 
-// Use the same quote and estimate versions as the amounts the user reviewed.
-function pendingPlan(p: PriceSummary, permissions: readonly string[]): QuotePriceGroup | undefined {
-  if (p.archived || p.price.startsOn || (p.currency !== "USD" && p.currency !== "CNY")) return;
-  const group: QuotePriceGroup = {
+// Both dialogs use the same price and estimate versions as the row the user reviewed.
+function planGroup(p: PriceSummary): QuotePriceGroup | undefined {
+  if (p.currency !== "USD" && p.currency !== "CNY") return;
+  return {
     ...p,
     conflict: !!p.conflict,
     revisionShortName: p.revisionShortName || "",
@@ -52,11 +54,11 @@ function pendingPlan(p: PriceSummary, permissions: readonly string[]): QuotePric
         labor: p.labor,
         quoted: p.price.quoted || null,
         estimateTotal: p.estimateTotal,
+        costNeedsReview: p.costNeedsReview,
         confirmed: p.price.confirmed || null,
       },
     ],
   };
-  return canConfirmPlan(group, permissions) ? group : undefined;
 }
 
 function Metric({ title, children, tone }: { title: string; children: ReactNode; tone?: string }) {
@@ -66,6 +68,50 @@ function Metric({ title, children, tone }: { title: string; children: ReactNode;
       <strong data-tone={tone}>{children}</strong>
     </div>
   );
+}
+
+function DeleteQuote({ id, data, list, reload }: Pick<OverviewProps, "id" | "data" | "list" | "reload">) {
+  const session = useServerSession();
+  const router = useProtectedRouter();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!session.hasPermission("quote.delete") || data.readOnly || data.deleteBlocked === undefined) return null;
+  const reason = "已有确认价或关联订单，不能删除整张报价";
+  async function remove() {
+    if (busy || data.deleteBlocked !== false || error) return;
+    setBusy(true);
+    try {
+      await changeQuote(id, data.version, { action: "delete" });
+      // Keep the view and filing filter, without restoring a deleted selection.
+      const target = new URL(list, window.location.origin);
+      target.searchParams.delete("back");
+      router.replace(target.pathname + target.search);
+    } catch (e) {
+      if (e instanceof QuoteServerError && e.status === 401) session.invalidate();
+      setError(e instanceof QuoteServerError && e.code === "quote_in_use"
+        ? reason
+        : "无法确认删除结果，请刷新后核对报价状态。");
+      setBusy(false);
+    }
+  }
+  return <>
+    <Button variant="danger" disabled={data.deleteBlocked} title={data.deleteBlocked ? reason : undefined}
+      aria-describedby={data.deleteBlocked ? "lv-delete-reason" : undefined} onClick={() => setOpen(true)}>
+      删除报价
+    </Button>
+    {data.deleteBlocked && <span id="lv-delete-reason" className="qc-visually-hidden">{reason}</span>}
+    <Modal open={open} title="确认删除整张报价？" tone="danger" onClose={() => setOpen(false)} closeDisabled={busy}
+      footer={<>
+        <Button variant="secondary" disabled={busy} onClick={() => setOpen(false)}>取消</Button>
+        {error ? <Button onClick={reload}>刷新核对</Button> :
+          <Button variant="danger" disabled={busy} onClick={remove}>{busy ? "正在删除…" : "确认删除"}</Button>}
+      </>}>
+      <p><strong>{data.style} {data.styleName}</strong>　{data.quoteCode}</p>
+      <p>删除后，这张报价的所有版本和方案都会移出报价中心，无法在页面恢复。</p>
+      {error && <p role="alert">{error}</p>}
+    </Modal>
+  </>;
 }
 
 export function PriceOverview({ id }: { id: string }) {
@@ -111,8 +157,8 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
   const identity = JSON.stringify([session.user?.id, session.permissions]);
   const loader = useMemo(() => createListImageLoader({ scope: identity }), [identity]);
   useEffect(() => () => loader.dispose(), [loader]);
-  const sale = session.hasPermission("commercial.sale.view");
   const cost = session.hasPermission("quote.cost.view");
+  const sale = session.hasPermission("commercial.sale.view") && (cost || data.quoteType !== "distribution");
   const current = data.prices.find((p) => p.current)?.revisionId ?? "";
   const revisions = new Map(
     [...data.prices].sort((a, b) => Number(b.current) - Number(a.current)).map((p) => [p.revisionId, revisionName(p)]),
@@ -135,6 +181,7 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
   const [expanded, expand] = useState(first?.priceVersionId);
   const [marked, mark] = useState(first?.price.id);
   const [basis, show] = useState<PriceSummary>();
+  const [costDetail, setCostDetail] = useState<QuotePriceGroup>();
   const [confirming, setConfirming] = useState<QuotePriceGroup>();
   const [order, inspect] = useState(query.get("order") || "");
   const [commercial, manage] = useState(false);
@@ -322,12 +369,12 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
               <div className="lv-then">
                 {sale && (
                   <span>
-                    {p.price.confirmed ? "确认" : "拟报"} <b>{cash(amount(p))}</b>
+                    报价 <b>{cash(p.price.quoted)}</b>　确认价 <b>{cash(p.price.confirmed)}</b>
                     {change != null && change !== 0 && <small>{delta(change)}</small>}
                   </span>
                 )}
                 {p.frozenEstimate !== undefined && (
-                  <span>当时估算 {p.frozenEstimate == null ? "未留存" : cash(p.frozenEstimate)}</span>
+                  <span>确认时成本价 {p.frozenEstimate == null ? "未留存" : cash(p.frozenEstimate)}</span>
                 )}
               </div>
               <div className="lv-links">
@@ -347,16 +394,15 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
   }
   function planItem(rows: PriceSummary[]) {
     const p = rows[0],
-      price = amount(p),
+      group = planGroup(p),
       estimate = p.estimateTotal;
-    const diff = p.conflict ? null : unitGap(price, estimate);
+    const diff = p.conflict ? null : unitGap(p.price.confirmed, estimate);
     const isOpen = expanded === p.priceVersionId,
-      confirmed = !!p.price.confirmed;
+      confirmed = p.confirmedStatus ?? !!p.price.confirmed;
     const focus = rows.length === 1 && marked === p.price.id;
-    const pending =
-      data.quoteType === "distribution" && !data.readOnly && !confirmed && rows.length === 1
-        ? pendingPlan(p, session.permissions)
-        : undefined;
+    const pending = group && data.quoteType === "distribution" && !data.readOnly && !confirmed &&
+      rows.length === 1 && !p.archived && !p.price.startsOn && canConfirmPlan(group, session.permissions)
+      ? group : undefined;
     const historyId = "lv-h-" + encodeURIComponent(p.priceVersionId);
     return (
       <section
@@ -379,17 +425,21 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
               {p.conflict ? (
                 <StatusTag tone="warning">待核</StatusTag>
               ) : (
-                sale && <StatusTag tone={confirmed ? "success" : "warning"}>{confirmed ? "已确认" : "待确认"}</StatusTag>
+                (sale || p.confirmedStatus !== undefined) && <StatusTag tone={confirmed ? "success" : "warning"}>{confirmed ? "已确认" : "待确认"}</StatusTag>
               )}
             </div>
             <span>
               {units(p.quantity ?? null)} 件{rows.length > 1 && " · " + reason(p)}
             </span>
           </div>
-          {sale && (
-            <Metric title={confirmed ? (rows.length > 1 ? "最新确认价" : "客户确认价") : "拟报价"}>{cash(price)}</Metric>
+          {estimate !== undefined && (
+            <Metric title="成本价">
+              {estimate === null ? "待补" : cash(estimate)}
+              {estimate !== null && p.costNeedsReview && <small>未复核</small>}
+            </Metric>
           )}
-          {estimate !== undefined && <Metric title="估算总成本">{estimate === null ? "待补" : cash(estimate)}</Metric>}
+          {sale && <Metric title="报价">{cash(p.price.quoted)}</Metric>}
+          {sale && <Metric title="确认价">{p.conflict ? "待核" : cash(p.price.confirmed)}</Metric>}
           {sale && estimate !== undefined && (
             <Metric title="单件差额" tone={diff && diff > 0 ? "gain" : diff && diff < 0 ? "loss" : undefined}>
               {diff == null ? "—" : delta(diff)}
@@ -400,6 +450,9 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
               <Button variant="secondary" size="compact" className="lv-confirm" onClick={() => setConfirming(pending)}>
                 确认价格
               </Button>
+            )}
+            {estimate !== undefined && group && (
+              <Button variant="text" size="compact" onClick={() => setCostDetail(sale ? group : { ...group, rows: [] })}>成本明细</Button>
             )}
             {rows.length > 1 ? (
               <Button
@@ -425,6 +478,16 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
             </Button>
           </div>
         </div>
+        {(sale || cost) && (
+          <div className="lv-context">
+            {sale && p.target != null && <span>目标价 <b>{cash(p.target)}</b></span>}
+            {p.currency === "USD" && <span>美元汇率 <b>{rate(p.price.rate)}</b></span>}
+            {cost && p.labor != null && <span>报价工价 <b>{p.currency === "USD" ? "$" : "¥"}{money(p.labor)}</b></span>}
+            {sale && confirmed && p.price.confirmedOn && <span>确认日期 <b>{p.price.confirmedOn}</b></span>}
+            {p.price.startsOn && <span>生效日期 <b>{p.price.startsOn}</b></span>}
+            {data.canSeeOrders && (orderLink(p) || <span>在用订单 <b>0</b></span>)}
+          </div>
+        )}
         {rows.length > 1 && (
           <div id={historyId} hidden={!isOpen}>
             {isOpen && history(rows)}
@@ -439,6 +502,7 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
       backTarget={{ href: list, label: "返回报价中心" }}
       headerActions={
         <>
+          <DeleteQuote id={id} data={data} list={list} reload={reload} />
           {data.canSeeOrders && (
             <Button variant="secondary" onClick={() => manage(true)}>
               议价与改配
@@ -627,19 +691,19 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
                 ["汇率", basis.currency === "USD" ? rate(basis.price.rate) : "不适用"],
                 ...(sale
                   ? ([
-                      ["报出价", cash(basis.price.quoted)],
-                      ["客户确认价", cash(basis.price.confirmed)],
+                      ["报价", cash(basis.price.quoted)],
+                      ["确认价", cash(basis.price.confirmed)],
                       ["确认日", basis.price.confirmedOn || "—"],
                     ] as [string, string][])
                   : []),
                 ...(basis.frozenEstimate !== undefined && basis.price.confirmed
-                  ? ([["当时估算", basis.frozenEstimate == null ? "未留存" : cash(basis.frozenEstimate)]] as [
+                  ? ([["确认时成本价", basis.frozenEstimate == null ? "未留存" : cash(basis.frozenEstimate)]] as [
                       string,
                       string,
                     ][])
                   : []),
                 ...(basis.estimateTotal !== undefined
-                  ? ([["目前估算", cash(basis.estimateTotal)]] as [string, string][])
+                  ? ([["成本价", cash(basis.estimateTotal)]] as [string, string][])
                   : []),
                 ...(basis.evidence ? ([["确认依据", basis.evidence]] as [string, string][]) : []),
               ]}
@@ -664,6 +728,9 @@ function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: O
             )}
             {result && <p role="status">{result}</p>}
           </Modal>
+        )}
+        {costDetail && (
+          <PlanEstimateDialog group={costDetail} version={data.version} onClose={() => setCostDetail(undefined)} onSaved={reload} />
         )}
         {confirming && (
           <PlanConfirmation

@@ -111,7 +111,7 @@ test("Next cost selection survives pending, committed and conflicted saves, with
       await gate.query("BEGIN");
       await gate.query("SELECT version FROM quote_center_quotes WHERE id=$1 FOR UPDATE", [id]);
       await evaluate(btn("保存草稿") + ".click()");
-      await until(`${read}.disabled && ${btn("处理中…")}?.disabled`, "pending and locked");
+      await until(`!${read}.disabled && ${btn("处理中…")}?.disabled`, "draft can still be edited while a second save is blocked");
       await evaluate(btn("处理中…") + ".click()");
       await screen("w20-saving");
       assert.deepEqual(await measure(), initial);

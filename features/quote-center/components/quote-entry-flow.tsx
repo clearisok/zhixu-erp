@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { Button, NextHeader, NullableNumberInput } from "@/components/foundation";
+import { Button, NextHeader } from "@/components/foundation";
 import type { PriceVersion, QuoteRevision } from "../model/quote-view-model";
 import { quoteCostReady } from "../model/quote-presentation";
 import { validateQuoteCreation, validateRevisionUpdate } from "../model/quote-validation";
@@ -83,26 +83,27 @@ export async function keepEntryCost(ref: Pick<PlanEstimateDetail, "quoteId" | "r
   }, crypto.randomUUID());
 }
 
-export function QuoteEntryAmounts({ cost, price, markup, onChange, disabled, canSeePrice, onSettings, onBreakdown }: {
+export function QuoteEntryAmounts({ cost, price, preMarkup, canSeePrice, onBreakdown }: {
   cost?: number | null;
   price?: number | null;
-  markup: number | null;
-  onChange: (n: number | null) => void;
-  disabled: boolean;
+  preMarkup: number | null;
   canSeePrice: boolean;
-  onSettings: () => void;
   onBreakdown: () => void;
 }) {
-  const gap = price != null && cost != null ? Math.round(price*100) - Math.round(cost*100) : null;
-  return <section className="qe-amounts" aria-label="本方案报价">
-    <div><span>估算总成本（含加成）</span><b>{cost == null ? "—" : "¥" + cost.toFixed(2)}</b></div>
-    <label>报价加成率（%）
-      <NullableNumberInput className="qc-control" aria-label="报价加成率" min="0" value={markup} disabled={disabled} onValueChange={onChange}/>
-    </label>
-    {canSeePrice && <>
-      <div><span>拟报价（元 / 件）</span><button type="button" className="qe-sale" aria-label="查看成衣销售价格构成" onClick={onBreakdown}>{price == null ? "—" : "¥" + price.toFixed(2)} ↗</button></div>
-      <div><span>单件差额</span><b data-negative={gap != null && gap < 0}>{gap == null ? "—" : (gap < 0 ? "−" : gap ? "+" : "") + "¥" + (Math.abs(gap) / 100).toFixed(2)}</b></div>
-    </>}
-    {!disabled && <Button variant="secondary" size="compact" onClick={onSettings}>报价设置</Button>}
-  </section>;
+  const money = (n?: number | null) => n == null ? "—" : "¥" + n.toFixed(2);
+  return <div className="qe-amounts">
+    <div>
+      <span>成本价（含加成）</span>
+      <b>{money(cost)}</b>
+    </div>
+    <div>
+      {canSeePrice && <>
+        <span>报价（元 / 件）</span>
+        <button type="button" className="qe-sale" aria-label="查看报价构成" onClick={onBreakdown}>
+          {money(price)} ↗
+        </button>
+      </>}
+      <small>报价加成前 {money(preMarkup)}</small>
+    </div>
+  </div>;
 }

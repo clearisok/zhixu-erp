@@ -180,14 +180,62 @@
 }
 .lv-summary {
   display: grid;
-  grid-template-columns: minmax(165px, 1.45fr) repeat(3, minmax(90px, 1fr)) minmax(177px, auto);
-  gap: 16px;
-  align-items: center;
-  padding: 20px 24px;
+  grid-template-columns: minmax(152px, 1.3fr) repeat(4, minmax(87px, 1fr)) 308px;
+  gap: 14px;
+  align-items: baseline;
+  padding: 18px 24px 10px;
 }
-@container lv (min-width:851px) {
-  .qc-card:has(.lv-confirm) .lv-summary {
-    grid-template-columns: minmax(165px, 1.45fr) repeat(3, minmax(90px, 1fr)) 244px;
+.lv-summary:not(:has(.lv-value)) {
+  grid-template-columns: 1fr auto;
+  padding-bottom: 18px;
+}
+.lv-summary .lv-links {
+  grid-column: -2;
+  align-self: center;
+}
+.lv-value strong small {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--amber);
+}
+.lv-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 0;
+  padding: 0 24px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lv-context:empty {
+  padding-bottom: 6px;
+}
+.lv-context > span {
+  line-height: 1.25;
+  padding-right: 16px;
+}
+.lv-context > span + span {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+.lv-context b {
+  margin-left: 4px;
+  font-weight: 550;
+  color: var(--ink);
+}
+.lv-page .lv-context .qc-button.qc-button-text {
+  min-height: 24px;
+  padding: 0;
+}
+@container lv (max-width:1080px) {
+  .lv-summary {
+    grid-template-columns: minmax(145px, 1.25fr) repeat(4, minmax(86px, 1fr));
+    gap: 10px;
+  }
+  .lv-summary .lv-links {
+    grid-column: 1 / -1;
+    justify-content: start;
   }
 }
 .lv-name,
@@ -211,8 +259,8 @@
   line-height: 1.45;
   font-weight: 620;
 }
-.lv-summary > .lv-value:nth-child(2) strong {
-  font-size: 18px;
+.lv-summary > .lv-value strong {
+  font-size: 17px;
 }
 .lv-value strong[data-tone="gain"] {
   color: #05694f;
@@ -382,10 +430,9 @@
 }
 @container lv (max-width:850px) {
   .lv-summary {
-    padding: 16px;
-    gap: 10px;
-    grid-template-columns: minmax(142px, 1.3fr) repeat(3, minmax(80px, 1fr)) auto;
+    padding: 16px 16px 8px;
   }
+  .lv-context,
   .lv-identity,
   .lv-revisions,
   .lv-tools,
@@ -394,11 +441,6 @@
   }
   .lv-history {
     margin-inline: 12px;
-  }
-  .lv-summary .lv-links {
-    gap: 1px;
-    flex-direction: column;
-    align-items: flex-end;
   }
   .lv-history li {
     grid-template-columns: minmax(200px, 1.2fr) minmax(140px, 1fr) auto;
@@ -432,8 +474,22 @@
     font-size: 12px;
   }
   .lv-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px 5px;
+  }
+  .lv-value strong small {
+    margin: 0;
+    display: block;
+  }
+  .lv-context {
+    gap: 8px 14px;
+    font-size: 12px;
+  }
+  .lv-context > span,
+  .lv-context > span + span {
+    padding: 0;
+    border: 0;
   }
   .lv-name {
     grid-column: 1/-1;
@@ -449,8 +505,7 @@
     justify-content: flex-end;
     gap: 8px;
   }
-  .lv-summary .lv-value strong,
-  .lv-summary > .lv-value:nth-child(2) strong {
+  .lv-summary > .lv-value strong {
     font-size: 15px;
     overflow-wrap: anywhere;
   }
@@ -502,8 +557,8 @@
     grid-column: 1/-1;
   }
 }
-@container lv (min-width:651px) {
-  .lv-summary .lv-links {
-    grid-column: 5;
+@container lv (max-width:385px) {
+  .lv-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -87,7 +87,9 @@ test("Next blank quote allows page changes without saving and requires a valid c
       await fill("#quote-section-labor .qc-labor-fields label:first-child input", "2.75");
       await click("保存成本，填写报价");
       await until(active + "==='报价' && !!document.querySelector('.qe-amounts')", "quoting");
-      await fill(".qe-amounts input[aria-label=报价加成率]", "15");
+      await click("报价设置", ".qe-context button");
+      await fill(".qc-pricing-settings-modal input[aria-label=报价加成率]", "15");
+      await click("完成", ".qc-pricing-settings-modal button");
       await screen("blank-quote");
       await click("保存草稿");
       await until("document.body.innerText.includes('已最新')", "saved");

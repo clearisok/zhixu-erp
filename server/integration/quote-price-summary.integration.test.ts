@@ -80,6 +80,9 @@ test("workbench summary is a bounded, permission-scoped read of one quote, never
   assert.deepEqual(result.estimate, edited.estimate);
   assert.doesNotMatch(JSON.stringify(result), /Customer amendment|Agreement No|evidence|snapshot|estimate-active|originHash|confirmationSummary/);
   const overview = await run<FxOverview>("overview", { quoteId: q.id });
+  const salesOnly = await fxEvent(pool, { ...actor, permissions: ["quote.view", "commercial.sale.view"] },
+    { action: "v5.overview", quoteId: q.id }) as FxOverview;
+  assert.ok(salesOnly.prices.every(p => typeof p.confirmedStatus === "boolean" && !p.price.quoted && !p.price.confirmed && p.estimateTotal === undefined));
   const rowIds = new Set(overview.prices.map(p => p.price.id));
   for (const row of result.groups.flatMap(g => g.rows)) assert.ok(rowIds.has(row.id));
   const noHistory = await read({ ...actor, permissions: actor.permissions.filter(k => k !== "quote.revision.view") });

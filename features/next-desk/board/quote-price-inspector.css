@@ -237,10 +237,10 @@
   text-align: left;
 }
 .wp-prices .wp-grid th:first-child {
-  width: 20%;
+  width: 18%;
 }
 .wp-prices .wp-grid th:last-child {
-  width: 34%;
+  width: 30%;
 }
 .wp-grid .wp-state {
   display: inline-flex;
@@ -272,6 +272,10 @@
 .wp-prices .wp-grid td[data-label] {
   font-size: 15px;
   font-weight: 620;
+  vertical-align: top;
+}
+.wp-prices .wp-grid td:is([data-label="成本价"], [data-label="报价"]) {
+  font-weight: 500;
 }
 .wp-grid td > strong {
   font-size: inherit;
@@ -395,7 +399,7 @@
     padding-inline: 14px;
   }
 }
-@container quote-panel (max-width:830px) {
+@container quote-panel (max-width:940px) {
   .wp-grid .wp-actions {
     gap: 5px;
   }
@@ -408,11 +412,8 @@
   .wp-prices .wp-grid :is(th, td):first-child {
     padding-left: 10px;
   }
-  .wp-prices .wp-grid th:first-child {
-    width: 18%;
-  }
-  .wp-prices .wp-grid th:last-child {
-    width: 35%;
+  .wp-prices .wp-grid td[data-label] {
+    font-size: 14px;
   }
 }
 @container quote-panel (max-width:620px) {
@@ -439,6 +440,8 @@
     font-size: 13px;
     padding-inline: 0;
   }
+}
+@container quote-panel (max-width:740px) {
   .wp-prices .wp-grid :is(table, thead, tbody) {
     display: block;
   }
@@ -454,7 +457,7 @@
   }
   .wp-prices .wp-grid tbody tr {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 10px 12px;
     gap: 10px 4px;
     border-top: 1px solid var(--line);
@@ -493,5 +496,10 @@
   .wp-grid .wp-actions .qc-button-secondary {
     margin-left: auto;
     padding-inline: 6px;
+  }
+}
+@container quote-panel (max-width:410px) {
+  .wp-prices .wp-grid tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
