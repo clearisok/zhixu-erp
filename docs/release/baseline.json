@@ -7835,6 +7835,15 @@
       "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
       "supersedes": "issue298-sync-audit-voiceover-20261229",
       "changeReason": "Document visible row actions, independent table scrolling and responsive input checks for sync records v1."
+    },
+    {
+      "id": "issue298-sync-audit-integration-a0ca346c",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "9a8d5235d0e7c882ff8bdb86670bb89261bf37cb",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-responsive-20261229",
+      "changeReason": "Preserve sync records v1, Safari accessibility and responsive acceptance criteria when integrating main after PR #297."
     }
   ],
   "pages": [
