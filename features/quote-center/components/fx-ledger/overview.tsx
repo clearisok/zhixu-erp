@@ -69,12 +69,16 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
   );
   const revisionLabels = new Map(data.prices.map((p) => [p.revisionId, p.revision]));
   const back = readQuoteBoard(session, query)?.position;
-  const base = !sale && back?.selectedId === id ? back.price?.selectedKey : undefined;
-  const requested = query.get("row");
+  // Browser Back can restore the original URL after the editor has created a revision.
+  const origin = typeof window !== "undefined" && window.history.state?.quoteOverview;
+  const changed = origin?.id === id && origin.current !== current;
+  const requestedGroup = changed ? current : query.get("group");
+  const base = !sale && !changed && back?.selectedId === id ? back.price?.selectedKey : undefined;
+  const requested = changed ? null : query.get("row");
   const first = data.prices.find((p) =>
-    requested ? p.price.id === requested : base && !p.price.startsOn && sourceKey(p) === base,
+    (!requestedGroup || requestedGroup === p.revisionId) &&
+    (requested ? p.price.id === requested : base && !p.price.startsOn && sourceKey(p) === base),
   );
-  const requestedGroup = query.get("group");
   const [rev, setRev] = useState(
     first?.revisionId || (requestedGroup && revisions.has(requestedGroup) ? requestedGroup : current),
   );
@@ -148,7 +152,7 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
     const selected = p?.price.id || marked || (expanded && plans.get(expanded)?.[0]?.price.id);
     if (selected && sale) params.set("row", selected);
     if (term) params.set("find", term);
-    window.history.replaceState(window.history.state, "", detail + "&prices=1&" + params);
+    window.history.replaceState({ ...window.history.state, quoteOverview: { id, current } }, "", detail + "&prices=1&" + params);
     params.set("fromPrices", "1");
     if (p) {
       params.set("revision", p.revisionId);

@@ -17,7 +17,7 @@ test("Next keeps a single contract with different price plans per color through 
   const f = await startFulfillment(t, { withUi: true });
   await f.pool.query("INSERT INTO app_role_permissions SELECT 'drill-planner',key FROM app_permissions ON CONFLICT DO NOTHING");
   const actor = await loadExistingBootstrapActor(f.pool, "demo");
-  const { quoteId, orderId, unpricedId } = await createColorQuoteExample(f.pool, actor);
+  const { quoteId, revisionId: originalId, orderId, unpricedId } = await createColorQuoteExample(f.pool, actor);
   const original = await readOrderCommercialState(f.pool, orderId);
   await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
     const click = async (name, within = "body") => {
@@ -74,7 +74,12 @@ test("Next keeps a single contract with different price plans per color through 
       const saved = (await readOrderCommercialState(f.pool, unpricedId)).current;
       assert.deepEqual(Object.fromEntries(saved.lines.map(l => [l.colorName, [l.priceVersionName, Number(l.quantity), Number(l.salePrice)]])),
         { "粉色": ["素色", 1000, 31], "藏青*奶白": ["彩条", 500, 36] });
-      await visit("/quote-center/detail?id=" + quoteId);
+      const prices = () => f.request("planner","quotes/fx-event",{ action: "v5.priceSummary", quoteId, includeOrders: true });
+      const prior = (await prices()).groups.filter(g => g.current);
+      const confirmed = groups => groups.map(g => g.rows[0].confirmed === null ? null : Number(g.rows[0].confirmed));
+      assert.deepEqual(confirmed(prior).sort(), [31,36]);
+      await visit("/quote-center/detail?id=" + quoteId + "&prices=1&group=" + originalId + "&row=" + prior[0].rows[0].id);
+      await click("维护报价版本");
       await click("更新报价版本");
       await click("更新");
       await click("复制后更新");
@@ -96,7 +101,38 @@ test("Next keeps a single contract with different price plans per color through 
       await command("Input.insertText", { text: "换面料" });
       await click("确认创建新报价版本");
       await until("document.querySelector('.qe-flow [aria-current=page]')?.innerText==='基础资料'", "open the new revision");
-      const summary = await f.request("planner","quotes/fx-event",{ action: "v5.priceSummary", quoteId, includeOrders: true });
+      const summary = await prices();
+      const current = summary.groups.filter(g => g.current);
+      assert.deepEqual(confirmed(current), [null,null]);
+      assert.deepEqual(confirmed(summary.groups.filter(g => g.revisionId === originalId)).sort(), [31,36]);
+      const freshId = current[0].revisionId;
+      assert.notEqual(originalId, freshId);
+      assert.match(await evaluate("document.querySelector('.qe-facts').innerText"), /待客户确认/);
+      const url = new URL(await evaluate("location.href"));
+      assert.equal(url.searchParams.get("group"), freshId);
+      for (const key of ["row","revision","plan"]) assert.equal(url.searchParams.has(key), false);
+      await visit(url.pathname + url.search);
+      await until("!!document.querySelector('.qe-flow')", "fresh sheet after reload");
+      await click("基础资料", ".qe-flow nav");
+      await until("document.querySelector('.qe-facts')?.innerText.includes('待客户确认')", "fresh revision stays pending on reload");
+      await screen("new-revision-base");
+      const backToVersions = "document.querySelector('button[aria-label=返回报价版本与价格]')";
+      const summaries = "[...document.querySelectorAll('.lv-summary')].map(row => row.innerText)";
+      const active = "document.querySelector('.lv-revisions button[aria-pressed=true]')?.innerText";
+      await evaluate(backToVersions + ".click()");
+      await until(summaries + ".length===2", "return from new revision");
+      assert.match(await evaluate(active), /换面料/);
+      assert.ok(await evaluate(summaries + ".every(text=>text.includes('待确认') && text.includes('拟报价'))"));
+      await screen("new-revision-pending");
+      await size(390);
+      await until("innerWidth===390 && document.documentElement.scrollWidth<=innerWidth", "phone revision fits");
+      await screen("new-revision-mobile");
+      await size(1440);
+      await evaluate("document.querySelector('.lv-revisions button[aria-pressed=false]').click()");
+      await until(summaries + ".every(text=>text.includes('已确认'))", "previous revision keeps its confirmations");
+      await evaluate("document.querySelector('.lv-revisions button[aria-pressed=false]').click()");
+      await click("维护报价版本");
+      await until("!!document.querySelector('.qe-flow')", "open unconfirmed sheet again");
       assert.deepEqual(summary.orders.filter(o=>o.followUp).map(o=>o.id), [orderId]);
       const linked = summary.orders.find(o=>o.id===orderId);
       await click("关联订单");
@@ -119,6 +155,7 @@ test("Next keeps a single contract with different price plans per color through 
         priceVersionId: solid.priceVersionId, confirmedLaborPrice: "2", confirmedGarmentPrice: "32",
         note: "Only one of the two plans has been confirmed",
       });
+      assert.deepEqual(confirmed((await prices()).groups.filter(g => g.current)).sort(), [32,null]);
       await visit("/order-center/server-detail?id=" + f.secondary);
       await click("维护来源");
       await chooseQuote("墨黑");

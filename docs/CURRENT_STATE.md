@@ -1,5 +1,7 @@
 # 织序 Next · 报价中心 v3.4
 
+[新报价版本待客户确认](tasks/active/issue275/revision-confirmation.md)。核对两个编辑入口、刷新和返回定位，历史确认与原成交保留。
+
 同合同可逐色匹配多个价格版本。[操作与核对](tasks/active/issue275/color-plans.md)。整单勾选只决定跟进范围，报价改版按颜色保留各自的方案。待用户在模拟环境验收。
 
 2026-12-29 · main **ffc3399497d23825999254ba9b8921f5cc84a736** · [#275 选择跟进订单与成本构成](tasks/active/issue275/revision-orders.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)

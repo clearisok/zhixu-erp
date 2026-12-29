@@ -43,6 +43,15 @@ export function readQuoteBoard(session: ServerSessionState, params: Params) {
   return state?.archived === (params.get("filing") === "archived") ? state : undefined;
 }
 
+// A newly created revision keeps the list selection, not the old price focus.
+export function resetQuotePriceFocus(session: ServerSessionState, params: Params, quoteId: string) {
+  const state = readQuoteBoard(session, params);
+  if (state?.position.selectedId !== quoteId || !state.position.price) return;
+  const position = { ...state.position };
+  delete position.price;
+  returns.get(session)?.set(params.get("back")!, { ...state, position });
+}
+
 export function quoteListReturn(session: ServerSessionState, params: Params, id: string) {
   const view = params.get("view");
   if (view !== "board" && view !== "detail") return "/quote-center";

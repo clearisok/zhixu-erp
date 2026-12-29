@@ -112,6 +112,9 @@ test("Quote version commands: disposable PostgreSQL, trusted API and exact snaps
       assert.equal(next.revisionLabel,"V1²"); assert.equal(next.parentRevisionId,initialHistory.revisionId); assert.equal(next.createdBy,actor.userName);
       assert.equal(next.priceVersions[0].id, initialHistory.priceVersions[0].id); assert.equal(next.priceVersions[0].fabrics[0].id, initialHistory.priceVersions[0].fabrics[0].id);
       assert.equal(next.basedOnConfirmedRevisionId, initialHistory.revisionId); assert.ok(next.priceVersions.every(p=>p.confirmation===null));
+      assert.equal(record.quote.defaultRevisionId, next.revisionId);
+      assert.equal(record.quote.aggregateStatus, "quoting");
+      assert.deepEqual(next.confirmationSummary, { confirmedCount: 0, totalCount: next.priceVersions.length });
       assert.deepEqual(record.quote.revisions[0],initialHistory); assert.deepEqual(record.quote.activeEstimateCost,before.quote.activeEstimateCost);
     });
     await t.test("audit failure rolls back whole workflow and concurrency permits one winner", async () => {

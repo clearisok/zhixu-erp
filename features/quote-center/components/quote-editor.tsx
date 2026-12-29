@@ -11,7 +11,7 @@ import {QuoteRail} from "@/features/next-desk/boards";
 import {ConfirmationHistory,EvidenceBox} from "./price-records";
 import {validateDraft as validateTrimUsage} from "../model/quote-validation";
 import {changeQuote, QuoteServerError} from "../server/quote-server-client";
-import { quoteListReturn } from "../server/quote-board-return";
+import { quoteListReturn, resetQuotePriceFocus } from "../server/quote-board-return";
 import {confirmationAggregateStatus} from "../model/quote-workflows";
 import {EstimateCostPanel} from "./estimate-cost-panel";
 import { normalizeShortLabel } from "../model/quote-short-label";
@@ -194,15 +194,23 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const serverSession = useServerSession();
   const frozenPrice=serverMode&&nextDeskEnabled()&&!!listParams.get("frozen");
   const fromPrices=serverMode&&nextDeskEnabled()&&listParams.get("fromPrices")==="1";
+  const [createdRevisionId, setCreatedRevisionId] = useState("");
   const returnParams=new URLSearchParams({id:initialQuote.id,prices:"1"});
   for(const k of ["view","filing","back","row","find","group"])if(listParams.get(k))returnParams.set(k,listParams.get(k)!);
+  if (createdRevisionId) {
+    returnParams.set("group", createdRevisionId);
+    returnParams.delete("row");
+  }
   const quoteListHref = fromPrices ? "/quote-center/detail?" + returnParams.toString() : nextDeskEnabled() ? quoteListReturn(serverSession, listParams, initialQuote.id) : "/quote-center";
   const q3Authority = masterSettingsAuthority();
   const { can: permissionCan, currentUser } = usePermissions();
   const can: typeof permissionCan = (permission) => !(serverMode && ["quote.revision.delete", "order.create"].includes(permission)) && permissionCan(permission);
   const serverMasters = useMemo(() => createServerQuoteMasterDependencies(serverSession.permissions), [serverSession.permissions]);
-  const [quote, setQuote] = useState<Quote>(initialQuote);
-  const initialRevision = (fromPrices&&serverSession.hasPermission("quote.revision.view")?initialQuote.revisions.find(r=>r.revisionId===listParams.get("revision")):null)??getDefaultRevision(initialQuote);
+  // Removing a pinned revision/plan from the URL remounts the editor under the
+  // same ServerSheet. Its persistence already holds the newly saved revision.
+  const [openingQuote] = useState(() => fromPrices && persistence ? persistence.getBaseline() : initialQuote);
+  const [quote, setQuote] = useState<Quote>(openingQuote);
+  const initialRevision = (fromPrices&&serverSession.hasPermission("quote.revision.view")?openingQuote.revisions.find(r=>r.revisionId===listParams.get("revision")):null)??getDefaultRevision(openingQuote);
   const [viewedRevisionId, setViewedRevisionId] = useState(initialRevision.revisionId);
   const [activePriceId, setActivePriceId] = useState((fromPrices?initialRevision.priceVersions.find(p=>p.id===listParams.get("plan"))?.id:null)??initialRevision.priceVersions[0]?.id??"");
   const [versionModal, setVersionModal] = useState<VersionModalState>(null);
@@ -272,7 +280,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const stylePasteRef = useRef<StylePasteHandle>(null);
   const [attachmentPreviewId, setAttachmentPreviewId] = useState<string | null>(null);
   const [pendingEstimateGeneration, setPendingEstimateGeneration] = useState<{ source: QuoteRevision; regenerate: boolean; sourcePriceVersionId?: string } | null>(null);
-  const savedQuoteRef = useRef<Quote | null>(isNew ? null : structuredClone(initialQuote));
+  const savedQuoteRef = useRef<Quote | null>(isNew ? null : structuredClone(openingQuote));
 
   const currentRevision = getDefaultRevision(quote);
   const revision = quote.revisions.find((item) => item.revisionId === viewedRevisionId) ?? currentRevision;
@@ -307,6 +315,9 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     partially_confirmed: "部分确认",
     confirmed: "已确认",
   }[quote.aggregateStatus];
+  const {confirmedCount, totalCount} = revision.confirmationSummary;
+  const revisionStatus = confirmedCount === 0 ? "待客户确认"
+    : confirmedCount === totalCount ? "客户已确认" : `部分确认 · ${confirmedCount}/${totalCount}`;
   const linkedCurrentConfirmationComplete = activeServerTerms?.linkage === "linked" && isQuoteConfirmationComplete(
     revision.baseInfo.quoteType,
     activeServerTerms.current?.confirmedLaborPrice,
@@ -823,7 +834,18 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       setViewedRevisionId(current.revisionId);
       setActivePriceId(command.action === "price.create" ? current.priceVersions.at(-1)!.id : current.priceVersions.some(p => p.id === activePriceId) ? activePriceId : current.priceVersions[0].id);
       setAttachmentPreviewId(null); setPricingOpen(false);
-      notify(`版本操作已保存到 Server · v${result.expectedVersion}`);
+      if (nextPlans && command.action === "revision.create" && current.baseInfo.quoteType === "distribution") {
+        resetQuotePriceFocus(serverSession, listParams, result.quote.id);
+        if (fromPrices) {
+          setCreatedRevisionId(current.revisionId);
+          // Refresh and the in-app back button must both open the new, unconfirmed revision.
+          const url = new URL(window.location.href);
+          for (const key of ["row", "revision", "plan"]) url.searchParams.delete(key);
+          url.searchParams.set("group", current.revisionId);
+          window.history.replaceState(window.history.state, "", url);
+        }
+        notify(`已创建 ${current.revisionLabel}，待客户确认`);
+      } else notify(`版本操作已保存到 Server · v${result.expectedVersion}`);
       return true;
     } catch (cause) {
       const status = cause && typeof cause === "object" && "status" in cause ? `HTTP ${String(cause.status)}` : "结果不确定";
@@ -1580,7 +1602,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       </div>
       {baseOnly && <div className="qe-facts">
         <b>{revision.baseInfo.brandName}</b><span>{revision.baseInfo.salespersonName}</span>
-        <span>经销报价 · {revision.revisionLabel}</span><span>{quoteStatusLabel}</span><span>{quote.quoteCode}</span>
+        <span>经销报价 · {revision.revisionLabel}</span><span>{revisionStatus}</span><span>{quote.quoteCode}</span>
       </div>}
       {(missingBase || pricePreview) && <div className="qe-required" role="status">
         {readiness?.base ? "请先补全基础资料" : "保存本方案成本后可编辑报价和确认价格"}
