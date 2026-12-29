@@ -17,3 +17,5 @@
 类型检查、服务端构建、lint、普通与 Next 前端构建通过。隔离 PostgreSQL 回归 96 项，Next 浏览器回归 11 项通过。相关测试见 [服务端](../../../../server/integration/quote-follow-up-adoption.integration.test.ts)与[逐色浏览器操作](../../../../server/integration/next-quote-color-ui.integration.test.mjs)。本次核对主线 `67667661787497482d7fc5a32dd9eab7acb0a4cc`，未操作真实订单，未合并或部署。
 
 普通订单页附加回归运行 25 项，24 项通过。旧脚本 `order-commercial-ui.integration.test.mjs` 等待「订单商业依据」超时，在本次改动前的 `d9943848` 独立构建同样复现。当前页面使用「维护来源」，本次未修改旧版界面或该脚本。
+
+功能提交 `50be4bf66cdff9b315205e9b46b96fdb9fd120e3`。单元测试 1,153 项和发布基线测试 192 项通过。发布基线检查覆盖 44 个界面文件。

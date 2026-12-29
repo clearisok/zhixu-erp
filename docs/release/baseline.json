@@ -7727,6 +7727,33 @@
       "sha256": "b9e6624d3eda38b7c7a1d11497fe59bda67ab2f594f0fec4a9b5769116c62a4f",
       "supersedes": "next-275-290-color-order-source",
       "changeReason": "Preserve approved quote and order rules after the material export integration. New revisions still require separate customer confirmation."
+    },
+    {
+      "id": "next-275-adopt-revision-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "50be4bf66cdff9b315205e9b46b96fdb9fd120e3",
+      "sha256": "32552a239196af920dacc37a7ee79b9979315cf6c0016f65a3b62764730554a8",
+      "supersedes": "next-275-293-revision-business-rules",
+      "changeReason": "Record the approved per-color price choices and explicit whole-order adoption for followed revisions (D275-V3.5)."
+    },
+    {
+      "id": "next-275-adopt-revision-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "50be4bf66cdff9b315205e9b46b96fdb9fd120e3",
+      "sha256": "a6fbad6dfb749f45db263cc525e57af6e382560e63e5ece00b902a625d471d3d",
+      "supersedes": "next-275-293-revision-decision-log",
+      "changeReason": "Record the approved per-color price choices and explicit whole-order adoption for followed revisions (D275-V3.5)."
+    },
+    {
+      "id": "next-275-adopt-revision-order-business-source",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "50be4bf66cdff9b315205e9b46b96fdb9fd120e3",
+      "sha256": "a16086994734330485ec857130379c309491502f5674a6dafcc8046a46c0e8a6",
+      "supersedes": "next-275-293-revision-order-business-source",
+      "changeReason": "Record the approved per-color price choices and explicit whole-order adoption for followed revisions (D275-V3.5)."
     }
   ],
   "pages": [
