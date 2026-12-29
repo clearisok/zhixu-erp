@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "199b7a2333965ce19cd95be8d1e367ffd08efb2e",
-  "verifiedAt": "2026-12-28",
+  "baselineSha": "94ca53624d3292407037a9c67f379b9cc71d796a",
+  "verifiedAt": "2026-12-29",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -7505,6 +7505,24 @@
         "next-283-sync-decisions-20261228"
       ],
       "changeReason": "Retain D283 warehouse verification together with D286 invoice planning and the shared D284 source boundaries from both parents."
+    },
+    {
+      "id": "next-283-historical-rules-20261229",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "0ec89c6ef5865ab121a0c6c792bcd77ab54d0d04",
+      "sha256": "a40970f59a0f54e44c40211205a9be519a3ee8e6d1cecde68f91e3cc98c7fd0e",
+      "supersedes": "next-283-287-integration-rules-20261228",
+      "changeReason": "Carry the original day forward only for a pinned, fully matching archived warehouse receipt, without rewriting stored history."
+    },
+    {
+      "id": "next-283-historical-decisions-20261229",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "0ec89c6ef5865ab121a0c6c792bcd77ab54d0d04",
+      "sha256": "5d6a25f12fda6a52231fbeca949a59c0a680e1747a95238f7e168c0cd5d67df7",
+      "supersedes": "next-283-287-integration-decisions-20261228",
+      "changeReason": "D283-V3 uses archived warehouse evidence for early registrations and keeps current full-batch identity and independent quantity checks."
     }
   ],
   "pages": [
