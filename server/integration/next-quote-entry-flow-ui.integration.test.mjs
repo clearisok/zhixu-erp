@@ -62,8 +62,21 @@ test("Next new plan saves base details and internal cost before setting an indep
       for (const width of [1440, 390]) {
         await resize(width);
         await atEdge(false);
-        await until("[...document.querySelectorAll('.qe-flow, .qe-amounts')].every(n => n.scrollWidth <= n.clientWidth + 1)",
+        await until("[...document.querySelectorAll('.qe-flow, .qe-amounts, .qe-context, .plan-tools, .ws-mix')].every(n => n.scrollWidth <= n.clientWidth + 1)",
           "entry controls fit " + width);
+        if (step === "cost") {
+          const tools = await evaluate(`(() => {
+            const buttons = [...document.querySelectorAll('.plan-tools button')];
+            const [compare, settings, edit] = buttons.map(b => b.getBoundingClientRect());
+            return {
+              labels: buttons.map(b => b.innerText.trim()),
+              aligned: settings.left >= compare.right && edit.left >= settings.right &&
+                Math.abs(settings.top + settings.height/2 - edit.top - edit.height/2) < 3,
+            };
+          })()`);
+          assert.deepEqual(tools.labels, ["对比方案", "成本设置", "编辑春季加内衬"]);
+          assert.ok(tools.aligned, "settings precedes edit at " + width);
+        }
         await screen("entry-" + step + "-" + width);
         const scroll = await atEdge(true);
         if (step !== "base") assert.ok(scroll > 0, "scrolled through the long editor");
@@ -147,8 +160,17 @@ test("Next new plan saves base details and internal cost before setting an indep
       assert.ok(added && added.id !== original.priceVersionId);
       assert.equal(await evaluate("!!" + pricing), false);
       await fill("#quote-section-labor .qc-labor-fields label:first-child input", "2.65");
-      await fill(".qe-cost-input input[aria-label=成本加成率]", "7");
-      const liveTotal = await evaluate("document.querySelector('.qe-cost-input b').textContent");
+      const total = "document.querySelector('.ws-mix .qe-cost-total strong').textContent";
+      const markup = ".qc-pricing-settings-modal input[aria-label=成本加成率]";
+      assert.equal(await evaluate("document.body.innerText.includes('成本加成率')"), false);
+      assert.equal(await evaluate("document.querySelectorAll('.ws-mix .ws-keys button').length"), 4);
+      assert.ok(await evaluate("document.querySelector('.ws-mix .qe-cost-total small').innerText.includes('加成前')"));
+      const originalTotal = await evaluate(total);
+      await click("成本设置", ".plan-tools");
+      await fill(markup, "7");
+      await click("完成", ".qc-pricing-settings-modal");
+      const liveTotal = await evaluate(total);
+      assert.notEqual(liveTotal, originalTotal);
       await capture("cost");
       // A complete but still unreviewed draft must not be committed by opening the price page.
       await switchPage("报价");
@@ -157,8 +179,10 @@ test("Next new plan saves base details and internal cost before setting an indep
       await switchPage("基础资料");
       await switchPage("成本");
       assert.equal((await repo.getById(quoteId)).version, baseVersion);
-      assert.equal(await evaluate("document.querySelector('.qe-cost-input b').textContent"), liveTotal);
-      assert.equal(await evaluate("document.querySelector('.qe-cost-input input[aria-label=成本加成率]').value"), "7");
+      assert.equal(await evaluate(total), liveTotal);
+      await click("成本设置", ".plan-tools");
+      await until("document.querySelector(" + JSON.stringify(markup) + ")?.value==='7'", "saved draft markup");
+      await click("完成", ".qc-pricing-settings-modal");
       await click("保存成本，填写报价", ".qe-flow");
       await onlyThisPlanOr(active + "==='报价' && !!document.querySelector('.qe-amounts')");
       const current = groups => groups.find(g => g.priceVersionId === added.id);

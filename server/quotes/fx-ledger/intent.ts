@@ -6,17 +6,22 @@ import { productHash } from "../../sales-orders/product-snapshot.js";
 import { sourceKey, type FxIntent, type FxIntentState, type FxSource } from "../../../features/quote-center/model/fx-ledger.js";
 import { conflict, exactKeys, invalid, revisionAccess, textField, uuid } from "./common.js";
 import { deliveryBases } from "./delivery.js";
-import { canFollowRevision, inheritedPlans } from "./quote-lineage.js";
+import { canFollowRevision, followedPlans, readRevisionChoices } from "./quote-lineage.js";
 
 type IntentPlan = FxSource & { current: boolean; parentId: string | null; label: string };
 
-/** A saved choice carries no commercial terms. Only read the IDs and revision labels. */
-async function followIntent(c: PoolClient, id: string, selection: FxIntent) {
-  const { quoteId, revisionId, assignments } = selection;
-  const colors = await readPricingColors(c, id);
+export function matchingColors(colors: Awaited<ReturnType<typeof readPricingColors>>, assignments: FxIntent["assignments"]) {
   const targets = new Set(assignments.map((line) => line.colorId));
   if (targets.size !== assignments.length || targets.size !== (colors.length || 1) ||
-      (colors.length ? colors.some((color) => color.ambiguous || !targets.has(color.id)) : !targets.has(null))) return;
+      (colors.length ? colors.some((color) => color.ambiguous || !targets.has(color.id)) : !targets.has(null))) return false;
+  return true;
+}
+
+/** A saved choice carries no commercial terms. Only read the IDs and revision labels. */
+async function followIntent(c: PoolClient, id: string, selection: FxIntent, seq: string) {
+  const { quoteId, revisionId, assignments } = selection;
+  const colors = await readPricingColors(c, id);
+  if (!matchingColors(colors, assignments)) return;
   const plans = [...new Set(assignments.map((line) => line.priceVersionId))];
   const { rows } = await c.query<IntentPlan>(
     `SELECT q.id AS "quoteId",r.id AS "revisionId",p.id AS "priceVersionId",
@@ -24,22 +29,24 @@ async function followIntent(c: PoolClient, id: string, selection: FxIntent) {
       r.metadata->>'revisionLabel' AS label
     FROM quote_center_quotes q JOIN quote_center_revisions r ON r.quote_id=q.id
     JOIN quote_center_price_versions p ON p.quote_id=q.id AND p.revision_id=r.id
-    WHERE q.id=$1 AND p.id=ANY($2::text[]) AND r.metadata#>>'{baseInfo,quoteType}'='distribution'`,
-    [quoteId, plans],
+    WHERE q.id=$1 AND r.metadata#>>'{baseInfo,quoteType}'='distribution'`,
+    [quoteId],
   );
   const entries = new Map(rows.map((row) => [sourceKey(row), row]));
-  const next = inheritedPlans(entries, (row) => row.parentId);
-  const originalLabel = rows.find((row) => row.revisionId === revisionId)?.label;
-  const tip = rows.find((row) => row.current);
-  if (!originalLabel || !tip?.label || !plans.every((priceVersionId) =>
-    next.get(sourceKey({ quoteId, revisionId, priceVersionId }))?.revisionId === tip.revisionId)) return;
+  const originalLabel = rows.find(row => row.revisionId === revisionId)?.label;
+  const current = rows.find(row => row.current);
+  if (!originalLabel || !current) return;
+  const tip = followedPlans(entries, row => row.parentId, await readRevisionChoices(c, quoteId), {
+    quoteId, revisionId, plans, orderId: id, binding: "intent:" + seq,
+  }, current.revisionId)?.[0];
+  if (!tip?.label || tip.revisionId === revisionId) return;
   return { originalLabel, revisionId: tip.revisionId, revisionLabel: tip.label };
 }
 
 export async function readIntent(c: PoolClient, a: TrustedIdentity, id: string): Promise<FxIntentState> {
   const d = (
     await c.query(
-      `SELECT d.evidence AS item,q.default_revision_id
+      `SELECT d.seq::text,d.evidence AS item,q.default_revision_id
   FROM quote_fx_decisions d JOIN quote_center_quotes q ON q.id=d.evidence->'selection'->>'quoteId'
   WHERE d.kind='intent' AND d.sales_order_id=$1 AND q.metadata->>'deletedAt' IS NULL
    AND NOT EXISTS (SELECT 1 FROM sales_order_commercial_heads WHERE sales_order_id=$1) ORDER BY d.seq DESC LIMIT 1`,
@@ -52,7 +59,7 @@ export async function readIntent(c: PoolClient, a: TrustedIdentity, id: string):
   const basis = (await deliveryBases(c, [id])).get(id);
   if (!basis || basis.binding !== d.item.binding) return { selection: null };
   if (selected.revisionId === d.default_revision_id || !canFollowRevision(basis)) return { selection: selected };
-  const followUp = await followIntent(c, id, selected);
+  const followUp = await followIntent(c, id, selected, d.seq);
   return followUp ? { selection: selected, followUp } : { selection: selected };
 }
 export async function rememberIntent(c: PoolClient, a: TrustedIdentity, b: Record<string, unknown>) {

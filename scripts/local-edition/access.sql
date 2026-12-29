@@ -45,6 +45,6 @@ GRANT SELECT, INSERT ON quote_fx_batches, quote_fx_drafts, quote_fx_prices, quot
   quote_fx_defaults, quote_fx_adoptions, quote_fx_decisions, quote_fx_receipts, quote_fx_observations TO quote_trial;
 GRANT USAGE ON SEQUENCE quote_fx_batches_seq_seq, quote_fx_prices_seq_seq, quote_fx_brand_rates_seq_seq,
   quote_fx_decisions_seq_seq, quote_fx_observations_seq_seq TO quote_trial;
--- #275. Plan reviews and their confirmation bindings are append-only.
-GRANT SELECT, INSERT ON quote_plan_estimates, quote_plan_estimate_confirmations TO quote_trial;
+-- #275. Plan reviews, confirmation bindings and revision follow-ups are append-only.
+GRANT SELECT, INSERT ON quote_plan_estimates, quote_plan_estimate_confirmations, quote_revision_followups TO quote_trial;
 GRANT USAGE ON SEQUENCE quote_plan_estimate_confirmations_seq_seq TO quote_trial;

@@ -115,7 +115,7 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
     }
   }
   const heads = canSeeOrders ? (await orderHeads(c, { quotes: [id] })).filter((h) => revisionDates.has(h.revisionId)) : [];
-  const orders = quoteOrders(await readCandidates(c, heads), books);
+  const orders = await quoteOrders(c, id, await readCandidates(c, heads), books);
   const image = (await c.query(
     `SELECT a.id::text AS "attachmentId",a.mime_type AS "mimeType",a.byte_size::float8 AS "byteSize",a.sha256
        FROM quote_revision_attachments ra JOIN quote_attachments a ON a.quote_id=ra.quote_id AND a.id=ra.attachment_id

@@ -14,6 +14,9 @@ import { nextDeskEnabled } from "../authority/quote-authority";
 import { normalizeShortLabel } from "../model/quote-short-label";
 import { QuoteShortLabelInput } from "./quote-short-label-input";
 import { PermissionButton } from "@/features/permissions";
+import type { RevisionOrderOptions, RevisionOrderSelection } from "../model/fx-ledger";
+import { useLedger } from "./fx-ledger/shared";
+import "./revision-follow-orders.css";
 
 const reasonOptions: SelectOption[] = ["客户调价", "面料价格变化", "辅料价格变化", "工价调整", "交期变化", "基础信息调整", "其他"].map((label) => ({ value: label, label }));
 
@@ -36,6 +39,7 @@ type RevisionManagerModalProps = {
   serverError?: string;
   serverMode?: boolean;
   canViewSale?: boolean;
+  selectOrders?: boolean;
   open: boolean;
   quote: Quote;
   viewedRevisionId: string;
@@ -46,7 +50,7 @@ type RevisionManagerModalProps = {
   onSetDefault?: (revision: QuoteRevision) => void;
   onView: (revision: QuoteRevision) => void;
   onCanUpdate: (revision: QuoteRevision) => boolean;
-  onCreate: (source: QuoteRevision, reason: QuoteRevisionReason, note: string, shortName?: string) => Promise<void>;
+  onCreate: (source: QuoteRevision, reason: QuoteRevisionReason, note: string, shortName?: string, followOrders?: RevisionOrderSelection) => Promise<void>;
   onEstimateChange: (estimate: EstimateCost) => void;
   onEstimateGenerate: (source: QuoteRevision, regenerate: boolean, sourcePriceVersionId?: string) => void;
   onEstimateSave?: () => Promise<void>;
@@ -59,7 +63,7 @@ export function RevisionManagerModal(props: RevisionManagerModalProps) {
   return <RevisionManagerDialog key={`${props.viewedRevisionId}-${props.quote.defaultRevisionId}`} {...props} />;
 }
 
-function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverError, quote, viewedRevisionId, canUpdate, canViewEstimate, canEditEstimate, onClose, onSetDefault, onView, onCanUpdate, onCreate, onEstimateChange, onEstimateGenerate, onEstimateIgnoreStale, onEstimateRestore, onEstimateSave }: RevisionManagerModalProps) {
+function RevisionManagerDialog({ selectOrders = false, serverMode = false, canViewSale = true, serverError, quote, viewedRevisionId, canUpdate, canViewEstimate, canEditEstimate, onClose, onSetDefault, onView, onCanUpdate, onCreate, onEstimateChange, onEstimateGenerate, onEstimateIgnoreStale, onEstimateRestore, onEstimateSave }: RevisionManagerModalProps) {
   const [selectedId, setSelectedId] = useState<string>(viewedRevisionId || quote.defaultRevisionId);
   const [mode, setMode] = useState<"overview" | "update">("overview");
   const [reason, setReason] = useState<QuoteRevisionReason | "">("");
@@ -75,6 +79,14 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
   const revisions = useMemo(() => [...quote.revisions].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()), [quote.revisions]);
   const estimateSelected = selectedId === "estimate-cost";
   const selected = revisions.find((revision) => revision.revisionId === selectedId) ?? revisions.find((revision) => revision.revisionId === quote.defaultRevisionId) ?? revisions[0];
+  const [formNumber, setFormNumber] = useState(0);
+  const [omitted, setOmitted] = useState<Set<string>>(new Set());
+  const chooseOrders = !!(selectOrders && mode === "update" && selected?.baseInfo.quoteType === "distribution");
+  const candidates = useLedger<RevisionOrderOptions>("revisionOrders",
+    { quoteId: quote.id, revisionId: selected?.revisionId }, chooseOrders, formNumber);
+  const orders = candidates.value?.orders ?? [];
+  const included = orders.filter(order => !omitted.has(order.id));
+  const loadingOrders = chooseOrders && !candidates.value;
   if (!selected) return null;
   const needsShortName = serverMode && nextDeskEnabled() && selected.baseInfo.quoteType === "distribution";
   const shortName = labelDraft ?? (needsShortName && reason !== "其他" ? normalizeShortLabel(reason) : "");
@@ -92,6 +104,8 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
     setCopyDecisionOpen(false);
     if (!onCanUpdate(selected)) { onClose(); return; }
     setCopyBeforeUpdate(shouldCopy);
+    setFormNumber(value => value + 1);
+    setOmitted(new Set());
     setMode("update");
     setReason("");
     setNote("");
@@ -102,10 +116,11 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
   };
 
   const submitUpdate = () => {
-    if (composing) return;
+    if (composing || loadingOrders) return;
     if (!reason) { setReasonError("请选择更新原因"); return; }
     if (needsShortName && !normalizeShortLabel(shortName)) { setLabelRequired(true); return; }
-    return onCreate(selected, reason, note, needsShortName ? normalizeShortLabel(shortName) : undefined);
+    const selection = candidates.value && { ids: included.map(o => o.id), token: candidates.value.token };
+    return onCreate(selected, reason, note, needsShortName ? normalizeShortLabel(shortName) : undefined, selection);
   };
 
   const footer = estimateSelected ? <Button variant="secondary" onClick={onClose}>关闭</Button> : mode === "overview" ? <>
@@ -116,13 +131,14 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
     <PermissionButton permission="quote.revision.update" onClick={beginUpdate}>更新</PermissionButton>
   </> : <>
     <Button variant="secondary" onClick={() => setMode("overview")}>取消</Button>
-    <Button type="submit" disabled={!reason}>确认创建新报价版本</Button>
+    <Button type="submit" disabled={!reason || loadingOrders}>确认创建新报价版本</Button>
   </>;
 
-  return <><Modal open className={estimateSelected && canViewEstimate ? "qc-revision-manager-modal qc-estimate-modal" : "qc-revision-manager-modal"} title="报价版本" description="集中查看、追溯并基于任意历史快照创建新的报价版本。" onClose={onClose} onSubmit={mode === "update" ? submitUpdate : undefined} footer={footer}>
+  return <><Modal open className={estimateSelected && canViewEstimate ? "qc-revision-manager-modal qc-estimate-modal" : "qc-revision-manager-modal"} title={chooseOrders ? "更新报价版本" : "报价版本"}
+    description={chooseOrders ? undefined : "集中查看、追溯并基于任意历史快照创建新的报价版本。"} onClose={onClose} onSubmit={mode === "update" ? submitUpdate : undefined} footer={footer}>
     <div className="qc-revision-manager">
       {serverError && <div role="alert">{serverError}<Button variant="secondary" onClick={onClose}>关闭并核对</Button></div>}
-      <div className="qc-revision-picker" aria-label="选择报价版本">{(!(serverMode && nextDeskEnabled()) || canViewEstimate) && <button type="button" disabled={!canViewEstimate} title={!canViewEstimate ? "暂无权限，请联系管理员" : undefined} className={`qc-revision-pill qc-estimate-pill ${estimateSelected ? "selected" : ""}`} onClick={() => { setSelectedId("estimate-cost"); setMode("overview"); }}><span>{serverMode && nextDeskEnabled()?"旧整单估算":"成本"}</span><span className="qc-revision-pill-badges">{!canViewEstimate ? <StatusTag tone="neutral">无查看权限</StatusTag> : quote.activeEstimateCost ? <StatusTag tone="active">已生成</StatusTag> : <StatusTag tone="neutral">未生成</StatusTag>}</span><small>{serverMode && nextDeskEnabled()?"历史留存 · 只读":"内部估算口径"}</small></button>}{revisions.map((revision) => {
+      {!chooseOrders && <div className="qc-revision-picker" aria-label="选择报价版本">{(!(serverMode && nextDeskEnabled()) || canViewEstimate) && <button type="button" disabled={!canViewEstimate} title={!canViewEstimate ? "暂无权限，请联系管理员" : undefined} className={`qc-revision-pill qc-estimate-pill ${estimateSelected ? "selected" : ""}`} onClick={() => { setSelectedId("estimate-cost"); setMode("overview"); }}><span>{serverMode && nextDeskEnabled()?"旧整单估算":"成本"}</span><span className="qc-revision-pill-badges">{!canViewEstimate ? <StatusTag tone="neutral">无查看权限</StatusTag> : quote.activeEstimateCost ? <StatusTag tone="active">已生成</StatusTag> : <StatusTag tone="neutral">未生成</StatusTag>}</span><small>{serverMode && nextDeskEnabled()?"历史留存 · 只读":"内部估算口径"}</small></button>}{revisions.map((revision) => {
         const isDefault = revision.revisionId === quote.defaultRevisionId;
         const confirmed = revision.confirmationSummary.confirmedCount > 0;
         const parent = revision.parentRevisionId ? revisions.find((item) => item.revisionId === revision.parentRevisionId) : null;
@@ -131,7 +147,7 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
           <span className="qc-revision-pill-badges">{isDefault && <StatusTag tone="success">当前默认</StatusTag>}{confirmed && <StatusTag tone="active">{revision.confirmationSummary.confirmedCount}/{revision.confirmationSummary.totalCount} 已确认</StatusTag>}{!isDefault && <StatusTag tone="neutral">历史</StatusTag>}</span>
           {parent && revision.branchSequence !== null && <small>源自 <RevisionLabel revision={parent} /></small>}
         </button>;
-      })}<button type="button" disabled={!canUpdate} title={!canUpdate ? "暂无权限，请联系管理员" : undefined} className="qc-revision-pill qc-revision-add" onClick={beginUpdate}>＋ 更新报价版本</button></div>
+      })}<button type="button" disabled={!canUpdate} title={!canUpdate ? "暂无权限，请联系管理员" : undefined} className="qc-revision-pill qc-revision-add" onClick={beginUpdate}>＋ 更新报价版本</button></div>}
 
       {estimateSelected && canViewEstimate ? <EstimateCostPanel key={quote.activeEstimateCost?.id ?? "empty"} quote={readableEstimateQuote(quote)} readOnly={!canEditEstimate} onSave={canEditEstimate ? onEstimateSave : undefined} onChange={onEstimateChange} onGenerate={(regenerate) => onEstimateGenerate(revisions.find((item) => item.revisionId === quote.defaultRevisionId) ?? selected, regenerate)} onIgnoreStale={onEstimateIgnoreStale} onRestore={onEstimateRestore} /> : mode === "overview" ? <div className="qc-revision-overview">
         {serverMode && !nextDeskEnabled() && canViewEstimate && <FormItem label="估算来源价格版本"><select aria-label="估算来源价格版本" value={selectedSource.id} onChange={e => setSourcePriceId(e.target.value)}>{selected.priceVersions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></FormItem>}
@@ -150,10 +166,12 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
           <div><dt>客户确认</dt><dd>{confirmationText(selected)}</dd></div>
           <div><dt>来源关系</dt><dd>{sourceRevision ? <>基于 <RevisionLabel revision={sourceRevision} /></> : "初始报价版本"}</dd></div>
         </dl>
-      </div> : <div className="qc-revision-update-form">
-        <div className="qc-revision-route"><RevisionLabel revision={selected} /><span>→</span><span className="qc-revision-label">V{nextIdentity.mainlineVersion}{nextIdentity.branchSequence !== null && <sup>{nextIdentity.branchSequence}</sup>}</span></div>
-        <p>{copyBeforeUpdate ? "将基于当前所选报价版本生成完整独立快照；来源报价版本永久保留只读。" : "将按现有更新流程创建最终报价快照，不预先生成中间副本；历史报价版本仍保持只读。"}</p>
-        {selected.confirmationSummary.confirmedCount > 0 && <div className="qc-revision-confirmation-note">该来源含客户确认。新报价版本会保留来源关系，但有效客户确认将重置为未确认。</div>}
+      </div> : <div className="qc-revision-update-form" data-select-orders={chooseOrders || undefined}>
+        <div className="qc-revision-route"><RevisionLabel revision={selected} /><span>→</span><span className="qc-revision-label">V{nextIdentity.mainlineVersion}{nextIdentity.branchSequence !== null && <sup>{nextIdentity.branchSequence}</sup>}</span>
+          {chooseOrders && <span>{selected.baseInfo.quoteStyleNo}　{selected.baseInfo.styleName}</span>}
+        </div>
+        {!chooseOrders && <p>{copyBeforeUpdate ? "将基于当前所选报价版本生成完整独立快照；来源报价版本永久保留只读。" : "将按现有更新流程创建最终报价快照，不预先生成中间副本；历史报价版本仍保持只读。"}</p>}
+        {selected.confirmationSummary.confirmedCount > 0 && <div className="qc-revision-confirmation-note">{chooseOrders ? "原版保留客户确认，新版需重新确认。" : "该来源含客户确认。新报价版本会保留来源关系，但有效客户确认将重置为未确认。"}</div>}
         <div className="qc-modal-form">
           <FormItem label="更新原因" required><SearchableSelect value={reason} options={reasonOptions} placeholder="请选择更新原因" onChange={(value) => { setReason(value as QuoteRevisionReason); setReasonError(""); }} /></FormItem>
           {reasonError && <p className="qc-form-alert">{reasonError}</p>}
@@ -161,6 +179,35 @@ function RevisionManagerDialog({ serverMode = false, canViewSale = true, serverE
             placeholder="例如换面料" showError={labelRequired} onComposingChange={setComposing} />}
           <FormItem label="补充说明"><textarea className="qc-control" value={note} onChange={(event) => setNote(event.target.value)} placeholder="可选，例如：客户要求调整面料供应商" /></FormItem>
         </div>
+        {loadingOrders && (candidates.error
+          ? <div role="alert">无法读取跟进订单。<Button variant="text" onClick={candidates.reload}>重试</Button></div>
+          : <div role="status">正在核对关联订单…</div>)}
+        {!!orders.length && <section className="qr-follow" aria-label="跟进新版的订单">
+          <header>
+            <strong>跟进新版的订单</strong>
+            <span aria-live="polite">已选 {included.length} / {orders.length} 单</span>
+            <Button variant="text" size="compact" onClick={() =>
+              setOmitted(new Set(included.length === orders.length ? orders.map(order => order.id) : []))}>
+              {included.length === orders.length ? "取消全选" : "全选"}
+            </Button>
+          </header>
+          <div className="qr-order-list">
+            {orders.map(order => <label key={order.id}>
+              <input type="checkbox" checked={!omitted.has(order.id)} aria-label={"跟进订单 " + order.number}
+                onChange={event => {
+                  const next = new Set(omitted);
+                  if (event.target.checked) next.delete(order.id);
+                  else next.add(order.id);
+                  setOmitted(next);
+                }}/>
+              <b>{order.number}</b>
+              <span>{order.plans.join(" / ")}</span>
+              <span>{order.quantity == null ? "—" : Number(order.quantity).toLocaleString("zh-CN") + " 件"}</span>
+              <span>{order.kind === "intent" ? "已暂存" : "已采用"}</span>
+            </label>)}
+          </div>
+          <small>未选订单留在原版，已成交价格不变。</small>
+        </section>}
       </div>}
     </div>
   </Modal>

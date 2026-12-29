@@ -45,6 +45,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     const actionsFile = "0078_shipment_actions.sql";
     const planFile = "0080_toolbox_plan_rules.sql";
     const estimatesFile = "0081_quote_plan_estimates.sql";
+    const followupsFile = "0082_quote_revision_followups.sql";
     const throughFx = CURRENT_MIGRATION_FILES.filter(file => Number(file.slice(0, 4)) <= 77);
     const mergeFile = "0076_shipment_merges.sql";
     const fieldsFile = "0074_material_field_groups.sql";
@@ -62,6 +63,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     for (const [label, files] of [
       ["empty", []], ["main", mainFiles], ["quote", quoteFiles],
       ["integrity", [...quoteFiles, integrityFile]],
+      ["prior", [...throughFx, actionsFile, planFile, estimatesFile]],
       ["outbound", [...throughFx, actionsFile, planFile]],
       ["plan", [...throughFx, planFile]],
       ["actions", [...throughFx, actionsFile]],
@@ -76,6 +78,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     ] as const) {
       const pool = new Pool({ connectionString: await postgres.createDatabase(label) });
       try {
+        const installed = new Set<string>(files);
         if (files.length) {
           await runMigrations(pool, await historicalDirectory(files));
           await pool.query("INSERT INTO quote_master_trims(id,name,normalized_name,unit) VALUES ('sample','Trim','trim','m')");
@@ -90,11 +93,11 @@ test("server migration activation safety uses only a disposable PG16 container",
             SELECT gen_random_uuid(),id,6.5,'{}','{"sample":true}' FROM app_users WHERE username='fixture'`);
         }
         // Either branch may have been installed first. Preserve its immutable history.
-        if (label === "plan" || label === "outbound") {
+        if (installed.has(planFile)) {
           await pool.query(`INSERT INTO toolbox_plan_rules(version,exchange_rate,tax_factor,uplift_factor,actor_id)
             SELECT 1,6.5,1.13,1.05,id FROM app_users WHERE username='fixture'`);
         }
-        if (label === "actions" || label === "outbound") {
+        if (installed.has(actionsFile)) {
           await pool.query(`INSERT INTO cargo_shipment_actions(group_key,line_id,basis,action,signature,member,captured_at,actor_id)
             SELECT repeat('a',32),repeat('b',32),repeat('c',64),'remove',repeat('d',64),
               jsonb_build_object('id',repeat('b',32),'action','remove'),now(),id FROM app_users WHERE username='fixture'`);
@@ -109,6 +112,12 @@ test("server migration activation safety uses only a disposable PG16 container",
             SELECT repeat('b',32),repeat('a',32),'TEST',repeat('b',64),repeat('a',64),repeat('c',64),1,
               '[{"line":"test"}]',current_date,now(),id FROM app_users WHERE username='fixture'`);
         }
+        if (label === "prior") {
+          await pool.query(`INSERT INTO quote_center_quotes(id, quote_code, default_revision_id, metadata)
+            VALUES ('sample-quote', 'SYN-QUOTE', 'v2', '{}');
+            INSERT INTO quote_center_revisions(quote_id, id, position, metadata)
+            VALUES ('sample-quote', 'v1', 0, '{}'), ('sample-quote', 'v2', 1, '{"parentRevisionId":"v1"}')`);
+        }
         const presets = ["role-server-admin", "role-team-material-manager", "role-team-merchandising-manager"];
         if (label === "fields")
           await pool.query("INSERT INTO app_roles(id,name) SELECT id,id FROM unnest($1::text[]) AS id ON CONFLICT DO NOTHING",
@@ -120,20 +129,20 @@ test("server migration activation safety uses only a disposable PG16 container",
         const originalRows = await snapshot();
         const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
         const before = files.length ? await ledger() : [];
-        const installed = new Set<string>(files);
         const pending = CURRENT_MIGRATION_FILES.filter(file => !installed.has(file));
-        if (label === "outbound") assert.deepEqual(pending, [estimatesFile]);
-        else if (label === "plan") assert.deepEqual(pending, [actionsFile, estimatesFile]);
-        else if (label === "actions") assert.deepEqual(pending, [planFile, estimatesFile]);
-        else if (label === "estimates") assert.deepEqual(pending, [actionsFile, planFile]);
-        else if (label === "fx") assert.deepEqual(pending, [actionsFile, planFile, estimatesFile]);
-        else if (label === "merges") assert.deepEqual(pending, [fxFile, actionsFile, planFile, estimatesFile]);
-        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
-        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
-        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
-        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
-        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
-        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
+        if (label === "prior") assert.deepEqual(pending, [followupsFile]);
+        else if (label === "outbound") assert.deepEqual(pending, [estimatesFile, followupsFile]);
+        else if (label === "plan") assert.deepEqual(pending, [actionsFile, estimatesFile, followupsFile]);
+        else if (label === "actions") assert.deepEqual(pending, [planFile, estimatesFile, followupsFile]);
+        else if (label === "estimates") assert.deepEqual(pending, [actionsFile, planFile, followupsFile]);
+        else if (label === "fx") assert.deepEqual(pending, [actionsFile, planFile, estimatesFile, followupsFile]);
+        else if (label === "merges") assert.deepEqual(pending, [fxFile, actionsFile, planFile, estimatesFile, followupsFile]);
+        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile, actionsFile, planFile, estimatesFile, followupsFile]);
+        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile, followupsFile]);
+        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile, followupsFile]);
+        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile, followupsFile]);
+        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile, followupsFile]);
+        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile, followupsFile]);
         else assert.ok(pending.includes(integrityFile));
         assert.deepEqual((await inspectMigrationStatus(pool, directory)).pending, pending);
         assert.deepEqual((await runMigrations(pool, directory)).applied, pending);
@@ -168,8 +177,48 @@ test("server migration activation safety uses only a disposable PG16 container",
           const trim = await pool.query("SELECT name,default_usage FROM quote_master_trims WHERE id='sample'");
           assert.deepEqual(trim.rows, [{ name: "Trim", default_usage: label === "main" ? null : "1.125" }]);
         }
-        for (const table of ["quote_plan_estimates", "quote_plan_estimate_confirmations", "quote_fx_defaults", "quote_fx_prices", "quote_fx_batches", "quote_fx_decisions", "quote_fx_brand_rates", "quote_fx_receipts", "quote_fx_drafts", "quote_fx_adoptions", "quote_fx_observations", "personal_material_field_revisions", "personal_order_groups", "personal_order_group_members", "personal_order_group_revisions"]) {
+        for (const table of ["quote_revision_followups", "quote_plan_estimates", "quote_plan_estimate_confirmations", "quote_fx_defaults", "quote_fx_prices", "quote_fx_batches", "quote_fx_decisions", "quote_fx_brand_rates", "quote_fx_receipts", "quote_fx_drafts", "quote_fx_adoptions", "quote_fx_observations", "personal_material_field_revisions", "personal_order_groups", "personal_order_group_members", "personal_order_group_revisions"]) {
           assert.equal((await pool.query(`SELECT 1 FROM ${table} LIMIT 1`)).rowCount, 0);
+        }
+        if (label === "prior") {
+          const actor = (await pool.query("SELECT id FROM app_users WHERE username='fixture'")).rows[0].id;
+          const insert = `INSERT INTO quote_revision_followups
+            (quote_id, revision_id, parent_revision_id, selections, actor_id)
+            VALUES ('sample-quote', $1, $2, $3, $4)`;
+          const order = "00000000-0000-4000-8000-000000000001";
+          for (const invalid of [[], { invalid: "intent:1" }, { [order]: null }, { [order]: "intent:0" }, { [order]: "adoption:bad" }]) {
+            await assert.rejects(pool.query(insert, ["v2", "v1", JSON.stringify(invalid), actor]), { code: "23514" });
+          }
+          await assert.rejects(pool.query(insert, ["v2", "missing", {}, actor]), { code: "23503" });
+          await assert.rejects(pool.query(insert, ["missing", "v1", {}, actor]), { code: "23503" });
+          await assert.rejects(pool.query(insert, ["v2", "v2", {}, actor]), { code: "23514" });
+          await pool.query("CREATE ROLE quote_trial NOLOGIN");
+          await pool.query(await readFile(resolve("scripts/local-edition/access.sql"), "utf8"));
+          const acl = await pool.query(`SELECT privilege_type FROM information_schema.role_table_grants
+            WHERE grantee='quote_trial' AND table_name='quote_revision_followups' ORDER BY privilege_type`);
+          assert.deepEqual(acl.rows.map(r => r.privilege_type), ["INSERT", "SELECT"]);
+          await pool.query(insert, ["v2", "v1", {}, actor]);
+          await assert.rejects(pool.query(insert, ["v2", "v1", {}, actor]), { code: "23505" });
+          await assert.rejects(pool.query("UPDATE quote_revision_followups SET selections='{}'"), /immutable/);
+          await assert.rejects(pool.query("DELETE FROM quote_revision_followups"), /immutable/);
+          await assert.rejects(pool.query("TRUNCATE quote_revision_followups"), /immutable/);
+          assert.deepEqual((await pool.query("SELECT selections FROM quote_revision_followups")).rows, [{ selections: {} }]);
+          await pool.query(`INSERT INTO quote_center_revisions(quote_id, id, position, metadata)
+            VALUES ('sample-quote', 'v3', 2, '{"parentRevisionId":"v2"}')`);
+          const selections = {
+            [order]: "intent:42",
+            "00000000-0000-4000-8000-000000000002": "adoption:00000000-0000-4000-8000-000000000003",
+          };
+          const client = await pool.connect();
+          try {
+            await client.query("BEGIN; SET LOCAL ROLE quote_trial");
+            await client.query(insert, ["v3", "v2", selections, actor]);
+            const saved = await client.query("SELECT selections FROM quote_revision_followups WHERE revision_id='v3'");
+            assert.deepEqual(saved.rows, [{ selections }]);
+          } finally {
+            await client.query("ROLLBACK");
+            client.release();
+          }
         }
         if (files.length >= quoteFiles.length) {
           assert.deepEqual((await pool.query("SELECT result FROM quote_fx_events")).rows, [{ result: { sample: true } }]);

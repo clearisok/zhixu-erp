@@ -72,6 +72,7 @@ try {
     "0078_shipment_actions.sql",
     "0080_toolbox_plan_rules.sql",
     "0081_quote_plan_estimates.sql",
+    "0082_quote_revision_followups.sql",
   ]);
   const sql = await Promise.all(
     ["scripts/next-local/cargo.sql", "scripts/local-edition/access.sql"].map(

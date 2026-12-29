@@ -361,3 +361,15 @@ export function pricePeriod(row: CalendarRow, until: string | null) {
   if (!row.startsOn) return until ? until + " 前" : "全部交期";
   return row.startsOn + " 起" + (until ? "，至 " + until + " 前" : "");
 }
+
+export type RevisionOrderOptions = {
+  token: string;
+  orders: {
+    id: string;
+    number: string;
+    kind: "adoption" | "intent";
+    plans: string[];
+    quantity: string | null;
+  }[];
+};
+export type RevisionOrderSelection = { token: string; ids: string[] };

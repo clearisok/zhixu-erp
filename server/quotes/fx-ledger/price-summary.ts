@@ -239,7 +239,7 @@ export async function priceSummary(c: PoolClient, actor: TrustedIdentity, quoteI
     if (includeOrders && access.sale && has(actor, "order.view")) {
       const heads = (await orderHeads(c, { quotes: [quoteId] })).filter(h =>
         revisionIds.includes(h.revisionId) && h.adoptionId && h.head && h.lifecycle !== "cancelled" && h.lifecycle !== "completed");
-      result.orders = quoteOrders(await readCandidates(c, heads), { book, entries });
+      result.orders = await quoteOrders(c, quoteId, await readCandidates(c, heads), { book, entries });
     }
     result.groups.sort((a, b) => Number(b.current) - Number(a.current));
   }

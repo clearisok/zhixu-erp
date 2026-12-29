@@ -83,8 +83,7 @@ export async function keepEntryCost(ref: Pick<PlanEstimateDetail, "quoteId" | "r
   }, crypto.randomUUID());
 }
 
-export function QuoteEntryAmounts({ enteringCost, cost, price, markup, onChange, disabled, canSeePrice, onSettings, onBreakdown }: {
-  enteringCost: boolean;
+export function QuoteEntryAmounts({ cost, price, markup, onChange, disabled, canSeePrice, onSettings, onBreakdown }: {
   cost?: number | null;
   price?: number | null;
   markup: number | null;
@@ -94,17 +93,16 @@ export function QuoteEntryAmounts({ enteringCost, cost, price, markup, onChange,
   onSettings: () => void;
   onBreakdown: () => void;
 }) {
-  const markupLabel = enteringCost ? "成本加成率" : "报价加成率";
   const gap = price != null && cost != null ? Math.round(price*100) - Math.round(cost*100) : null;
-  return <section className={enteringCost ? "qe-cost-input" : "qe-amounts"} aria-label={enteringCost ? "本方案成本" : "本方案报价"}>
+  return <section className="qe-amounts" aria-label="本方案报价">
     <div><span>估算总成本（含加成）</span><b>{cost == null ? "—" : "¥" + cost.toFixed(2)}</b></div>
-    <label>{markupLabel}（%）
-      <NullableNumberInput className="qc-control" aria-label={markupLabel} min="0" value={markup} disabled={disabled} onValueChange={onChange}/>
+    <label>报价加成率（%）
+      <NullableNumberInput className="qc-control" aria-label="报价加成率" min="0" value={markup} disabled={disabled} onValueChange={onChange}/>
     </label>
-    {!enteringCost && canSeePrice && <>
+    {canSeePrice && <>
       <div><span>拟报价（元 / 件）</span><button type="button" className="qe-sale" aria-label="查看成衣销售价格构成" onClick={onBreakdown}>{price == null ? "—" : "¥" + price.toFixed(2)} ↗</button></div>
       <div><span>单件差额</span><b data-negative={gap != null && gap < 0}>{gap == null ? "—" : (gap < 0 ? "−" : gap ? "+" : "") + "¥" + (Math.abs(gap) / 100).toFixed(2)}</b></div>
     </>}
-    {!disabled && <Button variant="secondary" size="compact" onClick={onSettings}>{enteringCost ? "成本设置" : "报价设置"}</Button>}
+    {!disabled && <Button variant="secondary" size="compact" onClick={onSettings}>报价设置</Button>}
   </section>;
 }

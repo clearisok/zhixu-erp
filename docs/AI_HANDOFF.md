@@ -1,6 +1,6 @@
-# 织序 Next · 报价中心分步录入
+# 织序 Next · 报价中心分步录入与订单跟进
 
-2026-12-29 · main **94ca53624d3292407037a9c67f379b9cc71d796a** · [#275 v3.3 常驻页头与三页切换](tasks/active/issue275/entry-header.md) · [v3.2 分步录入与改版跟进](tasks/active/issue275/entry-flow.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+2026-12-29 · main **94ca53624d3292407037a9c67f379b9cc71d796a** · [#275 v3.4 选择跟进订单](tasks/active/issue275/revision-orders.md) · [v3.3 常驻页头与三页切换](tasks/active/issue275/entry-header.md) · [v3.2 分步录入与改版跟进](tasks/active/issue275/entry-flow.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 页头使用 QuotePageActions 和 QuoteEntryFlow。切页保留草稿，生效规则沿用分步复核。按「订单按 V2 计价」核对实际采用价。
 

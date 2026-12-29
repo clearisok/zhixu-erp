@@ -16,7 +16,9 @@ import { appendOperationLog } from "../operation-logs/repository.js";
 import { QuoteConflictError, QuoteInvariantError, normalizeServerQuote, validateQuote, type QuoteRecord, type ServerQuote } from "./model.js";
 import { projectQuoteResponse, type QuoteSaveContent } from "./quote-response.js";
 import { restoreRestrictedQuoteCosts } from "./restricted-save.js";
-import { createQuoteRepository, type QuoteMutationHook } from "./repository.js";
+import { createQuoteRepository, saveQuoteAggregateInTransaction, transaction, type QuoteMutationHook } from "./repository.js";
+import { recordFollowOrders, validateFollowOrders } from "./fx-ledger/revision-orders.js";
+import { retryLedgerTransaction } from "./fx-ledger/common.js";
 import { createServerQuoteDraft } from "./draft.js";
 import { allocateQuoteCode } from "./numbering.js";
 import { applyQuoteVersionCommand, preserveVersionLabels, type QuoteVersionCommand } from "./version-workflows.js";
@@ -266,9 +268,23 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
       if (before.version !== command.expectedVersion) throw new QuoteConflictError();
       const next = applyQuoteVersionCommand(before.quote, command, { id: nextUuid, actor: actor.userName, now: now().toISOString() });
       authorizeReplacement(actor, before.quote, next);
-      return projectQuoteResponse(actor, await repository.save(next, command.expectedVersion, audit(actor, { ...context, workflowAction: command.action,
-        revisionId:command.action==="revision.create"?next.defaultRevisionId:command.revisionId,
-        ...(command.action!=="revision.create"?{priceVersionId:command.action==="price.create"?next.revisions.find(r=>r.revisionId===command.revisionId)?.priceVersions.at(-1)?.id:command.priceVersionId}:{}) })));
+      const log = audit(actor, { ...context, workflowAction: command.action,
+        revisionId: command.action === "revision.create" ? next.defaultRevisionId : command.revisionId,
+        ...(command.action !== "revision.create" ? { priceVersionId: command.action === "price.create"
+          ? next.revisions.find(r => r.revisionId === command.revisionId)?.priceVersions.at(-1)?.id : command.priceVersionId } : {}),
+      });
+      const selection = command.action === "revision.create" && command.followOrders;
+      if (!selection || command.action !== "revision.create")
+        return projectQuoteResponse(actor, await repository.save(next, command.expectedVersion, log));
+      return retryLedgerTransaction(() => transaction(pool, false, async client => {
+        await client.query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+        const bindings = await validateFollowOrders(client, actor, quoteId, command.sourceRevisionId, selection);
+        const saved = await saveQuoteAggregateInTransaction(client, next, command.expectedVersion, async (c, mutation) => {
+          await recordFollowOrders(c, actor, quoteId, command.sourceRevisionId, next.defaultRevisionId, bindings);
+          await log(c, mutation);
+        });
+        return projectQuoteResponse(actor, saved);
+      }));
     },
     async createRuntimeDraft(actor: TrustedIdentity, context: QuoteMutationContext = {}) {
       requirePermission(actor.permissions, "quote.create");

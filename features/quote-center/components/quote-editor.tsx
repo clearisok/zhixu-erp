@@ -1,6 +1,7 @@
 "use client";
 import { entryKey, entryReadiness, keepEntryCost, QuoteEntryFlow, QuoteEntryAmounts, type EntryStep } from "./quote-entry-flow";
 import { useLedger } from "./fx-ledger/shared";
+import type { RevisionOrderSelection } from "../model/fx-ledger";
 import {useOutputPicker} from "./fx-ledger/outputs";
 import { planEstimateMetrics, estimatedTotal, type PlanEstimateDetail } from "../model/plan-estimate";
 import {CostTable as EntryCostTable, PlanEstimateDialog} from "@/features/next-desk/board/plan-estimate-dialog";
@@ -9,7 +10,7 @@ import {Mix} from "@/features/next-desk/quote-studio";
 import {QuoteRail} from "@/features/next-desk/boards";
 import {ConfirmationHistory,EvidenceBox} from "./price-records";
 import {validateDraft as validateTrimUsage} from "../model/quote-validation";
-import {changeQuote} from "../server/quote-server-client";
+import {changeQuote, QuoteServerError} from "../server/quote-server-client";
 import { quoteListReturn } from "../server/quote-board-return";
 import {confirmationAggregateStatus} from "../model/quote-workflows";
 import {EstimateCostPanel} from "./estimate-cost-panel";
@@ -826,6 +827,11 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       return true;
     } catch (cause) {
       const status = cause && typeof cause === "object" && "status" in cause ? `HTTP ${String(cause.status)}` : "结果不确定";
+      if (command?.action === "revision.create" && command.followOrders && cause instanceof QuoteServerError &&
+          cause.code === "fx_basis_changed") {
+        notify("关联订单已变化，未创建新版。请取消并重新选择跟进订单。");
+        return false;
+      }
       setServerError(`${savedFirst ? "前一步草稿已保存；" : "草稿保留；"}版本操作未确认（${status}），请核对 Server，不自动重复创建。`);
       return false;
     } finally { versionActionPending.current = false; setServerBusy(false); }
@@ -1231,9 +1237,11 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     return true;
   };
 
-  const createRevision = async (source: QuoteRevision, reason: QuoteRevisionReason, note: string, shortName?: string) => {
+  const createRevision = async (source: QuoteRevision, reason: QuoteRevisionReason, note: string,
+    shortName?: string, followOrders?: RevisionOrderSelection) => {
     if (serverMode) {
-      if (await serverVersionAction({ action: "revision.create", sourceRevisionId: source.revisionId, reason, note, ...(shortName && { shortName }) })) setRevisionManagerOpen(false);
+      if (await serverVersionAction({ action: "revision.create", sourceRevisionId: source.revisionId, reason, note,
+        ...(shortName && { shortName }), ...(followOrders && { followOrders }) })) setRevisionManagerOpen(false);
       return;
     }
     assertBrowserQuoteWrite();
@@ -1524,7 +1532,10 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const showPlanEstimate=nextPlans && !quoteFrozen && !!persistence && !isNew && !frozenPrice && revision.baseInfo.quoteType==="distribution" && can("estimate.view") && can("quote.cost.view") && serverSession.hasPermission("commercial.labor.view");
   const canConfigurePlan = showPlanEstimate && !isHistorical && !pricingReadOnly && canEditQuote && can("estimate.edit");
   const allowEstimate=!isHistorical && revision.baseInfo.quoteType!=="processing" && can("estimate.view") && (!persistence || persistence.canReadEstimate());
-  const planSelector = revision.priceVersions.length >= 2 && <PriceVersionSelector nextPlans={nextPlans} canViewCost={can("quote.cost.view")} canViewSale={canViewCommercialSale} sectionId="quote-section-price-versions" revision={revision} activeId={activeVersion.id} readOnly={isHistorical || pricingReadOnly} canEdit={!quoteReadOnly} snapshotLabels={serverMode || quoteTermsServerLinkageActivated} activeConfirmation={!isHistorical && (activeConfirmationAuthority === "linked_server" || activeConfirmationAuthority === "unknown_blocked") ? { label: activeConfirmationLabel, detail: activeServerTerms?.current ? commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing") : undefined } : undefined} onSelect={(id) => {
+  const enteringCost = preparation && entryStep === "cost" && !hideBreakdown;
+  const costSettings = enteringCost && !costReadOnly && can("quote.settings.edit") &&
+    <Button variant="secondary" size="compact" onClick={() => setPricingOpen(true)}>成本设置</Button>;
+  const planSelector = revision.priceVersions.length >= 2 && <PriceVersionSelector beforeEdit={costSettings} nextPlans={nextPlans} canViewCost={can("quote.cost.view")} canViewSale={canViewCommercialSale} sectionId="quote-section-price-versions" revision={revision} activeId={activeVersion.id} readOnly={isHistorical || pricingReadOnly} canEdit={!quoteReadOnly} snapshotLabels={serverMode || quoteTermsServerLinkageActivated} activeConfirmation={!isHistorical && (activeConfirmationAuthority === "linked_server" || activeConfirmationAuthority === "unknown_blocked") ? { label: activeConfirmationLabel, detail: activeServerTerms?.current ? commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing") : undefined } : undefined} onSelect={(id) => {
       if (nextPlans && (id === activeVersion.id || priceSyncRequest)) return;
       if (serverMode) void serverVersionAction(undefined, () => setActivePriceId(id), id);
       else setActivePriceId(id);
@@ -1560,6 +1571,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       <div className="qe-context">
         {planSelector || <div className="qe-plan-name"><strong>{revision.revisionLabel} · {activePriceDisplayName}</strong>
           {activeVersion.quantity !== null && <span>{activeVersion.quantity.toLocaleString("zh-CN")} 件</span>}</div>}
+        {!planSelector && costSettings}
         {entryStep === "price" && planCostAction}
         <QuoteEntryFlow name={activeVersion.shortName || activePriceDisplayName} step={entryStep}
           busy={serverBusy || !!priceSyncRequest} canAdvance={!writeLocked && !unsafeNumbers.size && (entryStep !== "cost" || !!workingCost?.canEdit)}
@@ -1577,11 +1589,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
         </Button>
       </div>}
     </>}
-    {preparation && !hideBreakdown && <QuoteEntryAmounts
-      enteringCost={entryStep === "cost"}
-      cost={entryStep === "cost"
-        ? estimatedTotal(readiness?.cost ? null : metrics?.preMarkupTotal ?? null, activeVersion.pricingParameters.markupRate)
-        : entryMetrics?.total} price={offered}
+    {preparation && entryStep === "price" && <QuoteEntryAmounts
+      cost={entryMetrics?.total} price={offered}
       markup={activeVersion.pricingParameters.markupRate} disabled={costReadOnly || !can("quote.settings.edit")}
       onChange={markupRate => updateActiveVersion(plan => ({...plan, pricingParameters: {...plan.pricingParameters, markupRate}}))}
       canSeePrice={canViewCommercialSale} onSettings={() => setPricingOpen(true)} onBreakdown={() => setBreakdownOpen(true)} />}
@@ -1615,7 +1624,10 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     </section>}
     {!entryPages && planSelector}
     {!hideBreakdown && <>
-    {nextDeskEnabled()&&can("quote.cost.view")&&revision.baseInfo.quoteType!=="processing"&&metrics?<Mix name={activePriceDisplayName} metrics={metrics} pricing={preparation && entryStep === "price"}/>:    <section id="quote-section-costs" className="qc-cost-heading qc-page-section-anchor"><div><span className="qc-section-index">02</span><div><h2>{activePriceDisplayName} · {revision.baseInfo.quoteType==='processing'?'工价明细':'成本明细'}</h2></div></div></section>}
+    {nextDeskEnabled()&&can("quote.cost.view")&&revision.baseInfo.quoteType!=="processing"&&metrics ? <Mix
+      name={activePriceDisplayName} metrics={metrics} pricing={preparation && entryStep === "price"}
+      estimate={enteringCost ? estimatedTotal(readiness?.cost ? null : metrics.preMarkupTotal, activeVersion.pricingParameters.markupRate) : undefined}
+    /> : <section id="quote-section-costs" className="qc-cost-heading qc-page-section-anchor"><div><span className="qc-section-index">02</span><div><h2>{activePriceDisplayName} · {revision.baseInfo.quoteType==='processing'?'工价明细':'成本明细'}</h2></div></div></section>}
     {can("quote.cost.view") ? <fieldset disabled={costReadOnly} className="qc-editor-surface"
       data-cost-picker={nextDeskEnabled() && !pricePreview && !isHistorical && !pricingReadOnly && canEditCosts ? "interactive" : undefined}><div className="qc-cost-stack">
       {(revision.baseInfo.quoteType !== "processing") && <>
@@ -1649,7 +1661,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     </FormShell>
     <QuickMasterDataCreate request={quickMasterRequest} state={masterData} authority={q3Authority} canMaster={canQ3} persistMaster={persistMaster} onStateChange={setMasterData} onClose={() => setQuickMasterRequest(null)} onBrandCreated={(brand, nextState) => { setMasterData(nextState); requestBrandChange(brand.id, { label: brand.name }, nextState); }} onSalespersonCreated={(salesperson, nextState) => { setMasterData(nextState); requestSalespersonChange(salesperson.id, { label: salesperson.name }, nextState); }} notify={notify} />
 
-    {(!serverMode || masterStatus === "ready") && <QuotePricingSettings laborOnly={revision.baseInfo.quoteType==='processing'} open={pricingOpen} priceVersion={activeVersion} settings={masterSettings ?? undefined} readOnly={quoteFrozen || isHistorical || pricingReadOnly || !can("quote.settings.edit")} onPriceVersionChange={(priceVersion) => { defaultsStateRef.current.rateTouched = true; defaultsStateRef.current.rateAuto = false; updateActiveVersion(() => priceVersion); }} onClose={() => setPricingOpen(false)} />}
+    {(!serverMode || masterStatus === "ready") && <QuotePricingSettings title={enteringCost ? "成本设置" : "报价设置"} laborOnly={revision.baseInfo.quoteType==='processing'} open={pricingOpen} priceVersion={activeVersion} settings={masterSettings ?? undefined} readOnly={quoteFrozen || isHistorical || pricingReadOnly || !can("quote.settings.edit")} onPriceVersionChange={(priceVersion) => { defaultsStateRef.current.rateTouched = true; defaultsStateRef.current.rateAuto = false; updateActiveVersion(() => priceVersion); }} onClose={() => setPricingOpen(false)} />}
     {priceSyncRequest && nextPlans && <NextPricePlanSaveModal
       revision={revision}
       baseline={priceSyncRequest.baseline}
@@ -1693,7 +1705,9 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
         </>}
         {confirmationTarget?.linked ? <p>确认备注仍属于 Quote 快照，不作为共享 current 条款写入；{confirmationTarget.quoteType === "processing" ? "本次仅保存确认工价及币种。" : "本次保存两个确认金额及工价币种。"}</p> : <FormItem label="确认备注"><textarea className="qc-control" value={confirmationDraft.note} onChange={(event) => setConfirmationDraft({ ...confirmationDraft, note: event.target.value })} placeholder="可选" /></FormItem>}{confirmationTarget?.linked && confirmationTarget.previousCurrency && confirmationTarget.previousCurrency !== confirmationTarget.laborCurrency && <label><input type="checkbox" checked={currencyReviewed} onChange={event => setCurrencyReviewed(event.target.checked)} />原共享币种 {confirmationTarget.previousCurrency}；已保存 PV 币种 {confirmationTarget.laborCurrency}。我已核对新金额，不自动换汇。</label>}{confirmationError && <p role="alert" className="qc-form-alert">{confirmationError}{confirmationTarget?.linked && <Button disabled={serverBusy} onClick={() => void reviewSharedConfirmation()}>读取共享 current 核对</Button>}</p>}{confirmationReview && <p data-shared-review>读取核对 · v{confirmationReview.current?.version ?? 0} · {commercialTermsSummary(confirmationReview,confirmationTarget?.quoteType === "processing")}。原输入未替换；需显式重新载入后开启新的确认。</p>}</div>
     </Modal>
-{!isNew && <RevisionManagerModal serverMode={serverMode} canViewSale={canViewCommercialSale} serverError={pendingEstimateGeneration ? undefined : serverError} open={revisionManagerOpen} quote={quote} viewedRevisionId={revision.revisionId} onClose={() => setRevisionManagerOpen(false)} canUpdate={!quoteFrozen && !serverBusy && !serverError && can("quote.revision.update")} canViewEstimate={(!nextPlans || !!quote.activeEstimateCost) && revision.baseInfo.quoteType!=='processing'&&can("estimate.view") && (!persistence || persistence.canReadEstimate())} canEditEstimate={!quoteFrozen&&!nextPlans&&revision.baseInfo.quoteType!=='processing' && !serverBusy && !serverError && (!serverMode || can("quote.edit")) && can("estimate.edit")} onEstimateSave={serverMode ? save : undefined} onSetDefault={switchDefault} onView={viewRevision} onCanUpdate={canUpdateRevision} onCreate={createRevision} onEstimateChange={changeEstimate} onEstimateGenerate={requestEstimateGeneration} onEstimateIgnoreStale={() => { if (quoteFrozen) return; if (serverMode) { if (quote.activeEstimateCost) void serverEstimateAction({ action: "estimate.ignore", estimateId: quote.activeEstimateCost.id }); return; } setQuote((current) => ignoreEstimateCostForCurrentRevision(readableEstimateQuote(current))); setIsDirty(true); }} onEstimateRestore={restoreEstimate} />}
+{!isNew && <RevisionManagerModal serverMode={serverMode}
+      selectOrders={entryPages && serverSession.hasPermission("order.view") &&
+        (canViewCommercialSale || serverSession.hasPermission("order.commercial.adopt"))} canViewSale={canViewCommercialSale} serverError={pendingEstimateGeneration ? undefined : serverError} open={revisionManagerOpen} quote={quote} viewedRevisionId={revision.revisionId} onClose={() => setRevisionManagerOpen(false)} canUpdate={!quoteFrozen && !serverBusy && !serverError && can("quote.revision.update")} canViewEstimate={(!nextPlans || !!quote.activeEstimateCost) && revision.baseInfo.quoteType!=='processing'&&can("estimate.view") && (!persistence || persistence.canReadEstimate())} canEditEstimate={!quoteFrozen&&!nextPlans&&revision.baseInfo.quoteType!=='processing' && !serverBusy && !serverError && (!serverMode || can("quote.edit")) && can("estimate.edit")} onEstimateSave={serverMode ? save : undefined} onSetDefault={switchDefault} onView={viewRevision} onCanUpdate={canUpdateRevision} onCreate={createRevision} onEstimateChange={changeEstimate} onEstimateGenerate={requestEstimateGeneration} onEstimateIgnoreStale={() => { if (quoteFrozen) return; if (serverMode) { if (quote.activeEstimateCost) void serverEstimateAction({ action: "estimate.ignore", estimateId: quote.activeEstimateCost.id }); return; } setQuote((current) => ignoreEstimateCostForCurrentRevision(readableEstimateQuote(current))); setIsDirty(true); }} onEstimateRestore={restoreEstimate} />}
     {!isNew && <OperationLogModal serverMode={serverMode} open={operationLogOpen} quoteId={quote.id} onClose={() => setOperationLogOpen(false)} />}
     {!serverMode && !isNew && !quoteFrozen && quoteToOrderOpen && <QuoteToOrderModal open quote={readableEstimateQuote(quote)} defaultRevisionId={revision.revisionId} defaultPriceVersionId={activeVersion.id} onClose={() => setQuoteToOrderOpen(false)} />}
     <Modal open={Boolean(pendingEstimateGeneration)} title={pendingEstimateGeneration?.regenerate ? "重新生成估算成本？" : "生成估算成本？"} description="从明确选中的已保存来源形成独立估算快照；已有估算仅经明确重新生成才归档。" onClose={() => { if (!serverBusy) setPendingEstimateGeneration(null); }} onSubmit={async () => { if (pendingEstimateGeneration) await commitEstimateGeneration(pendingEstimateGeneration.source, pendingEstimateGeneration.sourcePriceVersionId); }} footer={<><Button variant="secondary" disabled={serverBusy} onClick={() => setPendingEstimateGeneration(null)}>取消</Button><Button type="submit" disabled={serverBusy || Boolean(serverError) || Boolean(unsafeNumbers.size)}>确认{pendingEstimateGeneration?.regenerate ? "重新生成" : "生成"}</Button></>}>{serverError && <p role="alert">{serverError}<Button onClick={() => { setPendingEstimateGeneration(null); setRevisionManagerOpen(false); }}>关闭并核对</Button></p>}<p>来源：{pendingEstimateGeneration?.source.revisionLabel} / {pendingEstimateGeneration?.source.priceVersions.find(p => p.id === pendingEstimateGeneration.sourcePriceVersionId)?.name ?? pendingEstimateGeneration?.source.priceVersions.find(p => p.name === "基础价格")?.name ?? pendingEstimateGeneration?.source.priceVersions[0]?.name}</p><p className="qc-unsaved-message">已有估算成本不会丢失，可从历史恢复并克隆为新的当前估算。</p></Modal>

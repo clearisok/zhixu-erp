@@ -22,6 +22,7 @@ import { overview, frozenSheet } from "./overview.js";
 import { planEstimateAction } from "../plan-estimates.js";
 import { pricingLock } from "../pricing-lock.js";
 import { planAdjustment } from "./plan-adjustments.js";
+import { revisionOrders } from "./revision-orders.js";
 import { priceSummary } from "./price-summary.js";
 import { review, ranges, decision, queue } from "./reviews.js";
 
@@ -40,6 +41,10 @@ async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
     return pricingLock(c, a, textField(b.quoteId), textField(b.revisionId));
   }
   if (action === "v5.planEstimate" || action === "v5.savePlanEstimate") return planEstimateAction(c, a, b);
+  if (action === "v5.revisionOrders") {
+    exactKeys(b, ["action", "quoteId", "revisionId"]);
+    return revisionOrders(c, a, textField(b.quoteId), textField(b.revisionId));
+  }
   if (action === "v5.priceSummary") {
     exactKeys(b, ["action", "quoteId", "includeOrders"]);
     if (b.includeOrders !== undefined && typeof b.includeOrders !== "boolean") invalid("订单读取范围无效");

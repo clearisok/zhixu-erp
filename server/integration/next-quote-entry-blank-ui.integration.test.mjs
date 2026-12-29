@@ -81,6 +81,8 @@ test("Next blank quote allows page changes without saving and requires a valid c
       await click("保存成本，填写报价");
       await until(warning + "?.includes('工价')", "required labor");
       assert.equal(await evaluate("!!document.querySelector('.qe-amounts,.ws-pricing')"), false);
+      assert.equal(await evaluate("document.querySelector('.ws-mix .qe-cost-total strong')?.innerText"), "—");
+      assert.equal(await evaluate("document.querySelector('.qe-plan-name + button')?.innerText.trim()"), "成本设置");
       await screen("blank-cost");
       await fill("#quote-section-labor .qc-labor-fields label:first-child input", "2.75");
       await click("保存成本，填写报价");
