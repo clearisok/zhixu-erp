@@ -49,6 +49,7 @@ export async function publishOrderDetails(
       missingDetail: false,
       missingSize: false,
       quantityMismatch: false,
+      pendingColors: 0,
       colorLines: 0,
     };
     const retain = (problem: string) =>
@@ -74,10 +75,11 @@ export async function publishOrderDetails(
         r.sizeMatrixStatus !== "ZERO_QUANTITY_WITH_SIZE" &&
         r.sizeMatrixStatus !== "ZERO_QUANTITY_WITHOUT_SIZE",
     );
+    const pending = colors.filter((r) => r.quantityPendingConfirmation);
+    flags.pendingColors = pending.length;
     flags.quantityMismatch =
       !!colors.length &&
       (row.quantity === null ||
-        colors.some((r) => r.quantityPendingConfirmation) ||
         colors.reduce((n, r) => n + (r.quantity ?? 0), 0) !== row.quantity);
     if (!colors.length || flags.quantityMismatch) {
       retain(
@@ -91,7 +93,7 @@ export async function publishOrderDetails(
     }
     const target = (
       await c.query(
-        `SELECT a.effective_order_id::text AS id,
+        `SELECT a.effective_order_id::text AS id, l.sales_order_id AS owner,
      EXISTS(SELECT 1 FROM ainuoke_sales_order_color_mirrors x WHERE x.sales_order_id=l.sales_order_id
        AND x.source_metadata->>'sizeMatrixStatus' IN ('SIZE_MATRIX_VALID','ZERO_QUANTITY_WITH_SIZE')) AS sized
     FROM sales_order_source_links l JOIN sales_order_effective_identities a ON a.original_order_id=l.sales_order_id
@@ -107,6 +109,35 @@ export async function publishOrderDetails(
     if (flags.missingSize && target[0].sized) {
       retain("order_size_incomplete");
       continue;
+    }
+    if (pending.length) {
+      // D-117 projects a named, wholly blank quantity as a provisional zero.
+      // The catalog transaction holds the attribution and source locks. Only
+      // keep identical provisional lines or enrich an empty initial slice.
+      const current = (
+        await c.query(
+          `SELECT source_line_identity, color_name,
+             quantity=0 AND source_metadata->'sourceQuantity'='null'::jsonb
+              AND source_metadata->'quantityPendingConfirmation'='true'::jsonb AS pending
+           FROM ainuoke_sales_order_color_mirrors WHERE sales_order_id=$1 FOR UPDATE`,
+          [target[0].owner],
+        )
+      ).rows;
+      if (
+        current.length &&
+        pending.some(
+          (r) =>
+            !current.some(
+              (x) =>
+                x.pending === true &&
+                x.source_line_identity === r.sourceRowIdentity &&
+                x.color_name === r.colorName,
+            ),
+        )
+      ) {
+        retain("order_pending_color_changed");
+        continue;
+      }
     }
     await c.query("SAVEPOINT next_order_detail");
     try {
