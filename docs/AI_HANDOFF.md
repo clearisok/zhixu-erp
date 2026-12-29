@@ -4,7 +4,7 @@
 
 2026-12-29 · [#275 同合同逐色匹配](tasks/active/issue275/color-plans.md)。从 order-business-source-button、revision-orders 与 quote-orders 恢复。验证两个颜色采用不同方案、暂存、取消整单跟进和保留原成交。演示通过独立测试样例添加，通用种子和库结构不变。
 
-2026-12-29 · main **ffc3399497d23825999254ba9b8921f5cc84a736** · [#275 选择跟进订单与成本构成](tasks/active/issue275/revision-orders.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+2026-12-29 · main **67667661787497482d7fc5a32dd9eab7acb0a4cc** · [#275 选择跟进订单与成本构成](tasks/active/issue275/revision-orders.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 启用台账的经销报价按[基础资料、成本和报价](tasks/active/issue275/entry-header.md)录入。成本页合并含加成估算和加成前构成。更新报价版本时默认勾选所有符合条件的关联订单，未选订单停在原版。保留实际采用价格与暂存快照。整版确认保护、调价留档和只读成本导出延续。
 
@@ -14,4 +14,6 @@
 
 主线 [#283 历史签收](tasks/active/issue283-outbound.md) 保留归档出库与当前整票双重核验，原签收不改写。主线的独立发布范围不含本 PR。
 
-[前序报价](tasks/completed/2026-12-29-quote-275-colors/prev-AI_HANDOFF.md) · [同步主线](tasks/completed/2026-12-29-quote-275-colors/main-AI_HANDOFF.md)
+主线 [#292 物料导出](tasks/active/issue292-material-page-excel.md) 按筛选和排序导出全部匹配行，沿用原权限。
+
+[前序报价](tasks/completed/2026-12-29-quote-275-confirmation/prev-AI_HANDOFF.md) · [同步主线](tasks/completed/2026-12-29-quote-275-confirmation/main-AI_HANDOFF.md)

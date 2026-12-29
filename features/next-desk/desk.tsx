@@ -184,6 +184,7 @@ export function Desk({ page }: { page: Page }) {
 function SessionDesk({ page }: { page: Page }) {
   const { hasPermission: can, refresh: refreshSession } = useServerSession(),
     router = useProtectedRouter();
+  const [exportTarget, setExportTarget] = useState<HTMLSpanElement | null>(null);
   const [book, setBook] = useState<Workbook>(),
     [error, setError] = useState(""),
     [pending, refresh] = useState(0),
@@ -360,6 +361,7 @@ function SessionDesk({ page }: { page: Page }) {
   const warning = continuity && continuity.status !== "ok" ? continuity : undefined;
   const top = (
     <div className={tracking ? "wn-tools wg-track-actions" : "wn-tools"}>
+      {materialPage && read && <span ref={setExportTarget} style={{ display: "contents" }} />}
       {book?.edition && !tracking && (
         <small className="wg-edition" title={book.edition.materialSync ? "基础数据副本时间，物料采集时间单独显示" : "独立副本，未连接自动同步"}>
           {buildInfo.buildId === "weaveops-next-junto-v5"
@@ -925,7 +927,7 @@ function SessionDesk({ page }: { page: Page }) {
           ) : directTransit && !hasGps ? (
             <div className="wn-empty" role="alert">艾诺科出运数据暂不可用</div>
           ) : materialPage ? (
-            <MaterialDesk key={scope+":"+pending} orderId={scope} orders={book.orders}/>
+            <MaterialDesk key={scope+":"+pending} orderId={scope} orders={book.orders} exportTarget={exportTarget}/>
           ) : live ? (
             <LiveMaterials key={sourceKey + pending} orderId={scope} />
           ) : showGps && (page === "materials" || page === "transit") ? (

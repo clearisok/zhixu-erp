@@ -1,0 +1,82 @@
+import { coverage } from "./follow-coverage.ts";
+import { fieldColumns, fieldModes } from "./material-fields.ts";
+import {
+  draft, iname, missing, purchaseReceipts, spec, values, ways,
+  type Material, type Options,
+} from "./tracking-values.ts";
+
+export const itemDescription = (r: Material) => [r.kind, ways(r), spec(r)].filter(Boolean).join(" · ");
+export const unitLabel = (r: Material) => r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
+
+// Keep the table and the workbook on the same quantity and review indicators.
+export function quantityDisplay(
+  r: Material,
+  x: string | number | null,
+  j: number,
+  normal: boolean,
+  day: string,
+  fmt: (value: number | null) => string,
+) {
+  const status = j === 7 ? r.demand?.status : undefined;
+  const hint =
+    status === "changed" ? "有更新" : status === "review" ? "待确认" : "";
+  const text =
+    j === 11 && x === null && r.demand?.issue
+      ? r.demand.issue
+      : typeof x === "string" ? x : fmt(x);
+  const check = j === 18 && missing(r).length > 0;
+  const hasDraft = (j === 15 || (normal && j === 19)) && draft(r).length > 0;
+  const shortage = j === 20 && text === "已发批次均到厂"
+    ? coverage(r, day, "").arrivalGap
+    : null;
+  const arrivalHint = shortage && shortage > 0 ? "尚差 " + fmt(shortage) + " " + unitLabel(r) : "";
+  return { text, status, hint, check, hasDraft, arrivalHint };
+}
+
+// Accept an existing preset or ordered, public field keys only. Flattening the
+// group headings into a worksheet requires one style column on every row.
+export function exportFields(selection: string) {
+  if (Object.hasOwn(fieldModes, selection)) {
+    const cols = fieldModes[selection as keyof typeof fieldModes];
+    return { fields: cols.includes(1) ? cols : [1, ...cols], normal: selection === "常用列" };
+  }
+  const fields = fieldColumns(selection.split(","), true);
+  return fields && { fields, normal: false };
+}
+
+const quantity = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
+const fmt = (n: number | null) => n === null ? "待核" : quantity.format(n);
+
+export function trackingExport(
+  items: readonly { r: Material }[],
+  { fields, normal }: NonNullable<ReturnType<typeof exportFields>>,
+  opt: Options,
+  day: string,
+) {
+  const suffixes: { row: number; col: number; text: string }[] = [];
+  const rows = items.map(({ r }, i) => {
+    const po = purchaseReceipts(r);
+    const v = values(r, opt, day, po);
+    return fields.map((j, k) => {
+      if (j === -1) return [iname(r), itemDescription(r)].filter(Boolean).join(" · ");
+      if (j === 6) return unitLabel(r);
+      const x = v[j];
+      if (j < 7 || j === 21) return x || "—";
+      if (j === 22 && x === null)
+        return po.reason ? (po.reason === "未见采购单" ? "无采购单" : "待核")
+          : `欠 ${fmt(po.short)} · 余 ${fmt(po.over)}`;
+      const d = quantityDisplay(r, x, j, normal, day, fmt);
+      const suffix = [
+        normal && j === 7 && unitLabel(r),
+        d.status === "confirmed" ? "已确认" : d.hint,
+        d.check && "待核",
+        d.hasDraft && "含草拟",
+        d.arrivalHint,
+      ].filter(Boolean).join(" ");
+      if (typeof x !== "number") return [d.text, suffix].filter(Boolean).join(" ");
+      if (suffix) suffixes.push({ row: i + 2, col: k + 1, text: suffix });
+      return x;
+    });
+  });
+  return { rows, suffixes };
+}

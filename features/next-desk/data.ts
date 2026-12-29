@@ -201,8 +201,14 @@ export const write = (body: unknown) =>
     headers: { "Content-Type": "application/json", "X-Zhixu-Request": "1" },
     body: JSON.stringify(body),
   });
-export async function exportRows(name: string, rows: (string | number)[][]) {
+export async function exportRows(
+  name: string,
+  rows: (string | number)[][],
+  format?: (sheet: import("exceljs").Worksheet) => void,
+  signal?: AbortSignal,
+) {
   const { Workbook } = await import("exceljs");
+  signal?.throwIfAborted();
   const book = new Workbook(),
     sheet = book.addWorksheet(name);
   sheet.addRows(rows);
@@ -211,7 +217,9 @@ export async function exportRows(name: string, rows: (string | number)[][]) {
     col.width = i === rows[0].length - 1 ? 36 : 20;
   });
   sheet.getRow(1).font = { bold: true };
+  format?.(sheet);
   const raw = await book.xlsx.writeBuffer();
+  signal?.throwIfAborted();
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([raw]));
   a.download = name + ".xlsx";

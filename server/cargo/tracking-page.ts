@@ -173,24 +173,8 @@ export function trackingCandidates(
   return { all, orderStats, pending };
 }
 
-export function trackingPage(
-  s: GpsSnapshot,
-  linked: ReturnType<typeof matchContracts>,
-  p: TrackingParams,
-  plans: ScheduleHint[] | null,
-  project?: (track: GpsTrack, orderId: string) => Material[] | undefined,
-) {
-  const { all, orderStats, pending } = trackingCandidates(
-    s,
-    linked,
-    p,
-    p.advice ? plans : null,
-    project,
-  );
+export function sortTracking(all: ReturnType<typeof trackingCandidates>["all"], p: TrackingParams) {
   const flat = p.flat || p.advice;
-  // Aggregate the complete filtered set, in source order so sorting a page
-  // cannot change the result. Never present a partial projection as complete.
-  const totals = !pending && !p.advice ? trackingTotals(all, p, s.day) : null;
   const cmp = new Intl.Collator("zh-CN", { numeric: true }).compare;
   const strings = (a: string, b: string) => cmp(a, b) || a.localeCompare(b);
   all.sort((a, b) => {
@@ -219,6 +203,27 @@ export function trackingPage(
       strings(a.r.id, b.r.id)
     );
   });
+}
+
+export function trackingPage(
+  s: GpsSnapshot,
+  linked: ReturnType<typeof matchContracts>,
+  p: TrackingParams,
+  plans: ScheduleHint[] | null,
+  project?: (track: GpsTrack, orderId: string) => Material[] | undefined,
+) {
+  const { all, orderStats, pending } = trackingCandidates(
+    s,
+    linked,
+    p,
+    p.advice ? plans : null,
+    project,
+  );
+  const flat = p.flat || p.advice;
+  // Aggregate the complete filtered set, in source order so sorting a page
+  // cannot change the result. Never present a partial projection as complete.
+  const totals = !pending && !p.advice ? trackingTotals(all, p, s.day) : null;
+  sortTracking(all, p);
   const styles = flat ? [] : [...new Set(all.map((t) => t.r.style))];
   const size = flat ? 25 : 2,
     total = flat ? all.length : styles.length;

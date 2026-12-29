@@ -4,7 +4,7 @@
 
 同合同可逐色匹配多个价格版本。[操作与核对](tasks/active/issue275/color-plans.md)。整单勾选只决定跟进范围，报价改版按颜色保留各自的方案。待用户在模拟环境验收。
 
-2026-12-29 · main **ffc3399497d23825999254ba9b8921f5cc84a736** · [#275 选择跟进订单与成本构成](tasks/active/issue275/revision-orders.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
+2026-12-29 · main **67667661787497482d7fc5a32dd9eab7acb0a4cc** · [#275 选择跟进订单与成本构成](tasks/active/issue275/revision-orders.md) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 启用台账的经销报价按[基础资料、成本和报价](tasks/active/issue275/entry-header.md)录入。成本页合并含加成估算和加成前构成。更新报价版本时默认勾选所有符合条件的关联订单，未选订单停在原版。保留实际采用价格与暂存快照。整版确认保护、调价留档和只读成本导出延续。
 
@@ -12,4 +12,6 @@
 
 主线 [#283 历史签收](tasks/active/issue283-outbound.md) 保留归档出库与当前整票双重核验，原签收不改写。主线的独立发布范围不含本 PR。
 
-[前序报价](tasks/completed/2026-12-29-quote-275-colors/prev-CURRENT_STATE.md) · [同步主线](tasks/completed/2026-12-29-quote-275-colors/main-CURRENT_STATE.md)
+主线 [#292 物料导出](tasks/active/issue292-material-page-excel.md) 按筛选和排序导出全部匹配行，沿用原权限。
+
+[前序报价](tasks/completed/2026-12-29-quote-275-confirmation/prev-CURRENT_STATE.md) · [同步主线](tasks/completed/2026-12-29-quote-275-confirmation/main-CURRENT_STATE.md)

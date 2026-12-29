@@ -13,7 +13,10 @@ import { startPage } from "./start-page.js";
 import { followPage, followQuery } from "./follow-page.js";
 import { routeOrderGroups, selectedMembers } from "./order-groups.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
+import { exportFields, trackingExport } from "./tracking-export.js";
 import {
+  sortTracking,
+  trackingCandidates,
   trackingPage,
   trackingPlans,
   type ScheduleHint,
@@ -156,6 +159,9 @@ export async function routeGps(
         (p.has("set") && !/^C[a-f0-9]{16}(,C[a-f0-9]{16}){0,11}$/.test(p.get("set")!))) bad();
   }
   const follow = v4 && p.has("follow") ? followQuery(p) : null;
+  const selection = v4 ? p.get("exportFields") : null;
+  const exportCols = selection === null ? null : exportFields(selection);
+  if (selection !== null && (!exportCols || follow || p.has("page") || p.has("advice"))) bad();
   const id = p.get("orderId");
   if (id !== null && !identityUuid.test(id)) bad();
   const groupId = p.get("orderGroupId");
@@ -182,7 +188,7 @@ export async function routeGps(
       ...(follow
         ? ["follow", "batch", "filter", "group", "part", "revision", "preview",
            "window", "riskOnly", "shipmentGroup", "focusOrder", "demandKey"]
-        : ["sort", "desc", "flat", "trim", "extra", "advice"]),
+        : ["sort", "desc", "flat", "trim", "extra", "advice", "exportFields"]),
       "review",
       "overseas",
     ]);
@@ -330,28 +336,32 @@ export async function routeGps(
     const sort = count(p.get("sort"), -1, 23);
     if (sort === 21 || (sort !== -1 && sort !== 1 && sort < 7)) bad();
     const on = (k: string) => p.get(k) === "1";
-    sendJson(
-      response,
-      200,
-      trackingPage(
-        s,
-        selected,
-        {
-          q: p.get("q") ?? "",
-          sort,
-          page: count(p.get("page"), 0, 999999),
-          flat: on("flat"),
-          desc: on("desc"),
-          trim: on("trim"),
-          extra: on("extra"),
-          advice: on("advice"),
-          review: on("review"),
-          overseas: on("overseas"),
-        },
-        plans,
-        view?.project,
-      ),
-    );
+    const filters = {
+      q: p.get("q") ?? "",
+      sort,
+      page: count(p.get("page"), 0, 999999),
+      flat: on("flat"),
+      desc: on("desc"),
+      trim: on("trim"),
+      extra: on("extra"),
+      advice: on("advice"),
+      review: on("review"),
+      overseas: on("overseas"),
+    };
+    if (exportCols) {
+      // One authorized read, before pagination. Do not send the underlying
+      // transaction history for every matching material to the browser.
+      const { all, pending } = trackingCandidates(s, selected, filters, null, view?.project);
+      if (pending) throw new HttpError(409, "tracking_pending", "部分物料明细未就绪，请刷新后重试");
+      sortTracking(all, filters);
+      sendJson(response, 200, {
+        capturedAt: s.capturedAt,
+        day: s.day,
+        ...trackingExport(all, exportCols, filters, s.day),
+      });
+    } else {
+      sendJson(response, 200, trackingPage(s, selected, filters, plans, view?.project));
+    }
   } else if (resource === "") {
     checkQuery(p, []);
     sendJson(response, 200, {

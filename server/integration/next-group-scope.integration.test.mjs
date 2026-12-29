@@ -59,6 +59,24 @@ test("personal order scopes precede tracking, shipping, pagination, aggregation 
   await read({ ...scope, orderGroupVersion: 0 }, "buyer", 409);
   await read(scope, "finance", 403);
 
+  // The export must apply the same ownership and projection to the complete
+  // group union, without exposing the underlying events or hidden columns.
+  const download = { ...scope, exportFields: "name,inbound" };
+  const exported = await read(download);
+  assert.deepEqual(Object.keys(exported).sort(), ["capturedAt", "day", "rows", "suffixes"]);
+  assert.deepEqual(exported.rows, [...one.items, ...two.items].map((r) =>
+    [r.style, r.name, r.i.reduce((n, i) => n + i.n, 0)]));
+  assert.equal(exported.rows.length, one.totals.count);
+  assert.deepEqual((await read({ ...download, q: "FX-670" })).rows, [["IN-0", "斜纹布", 90]]);
+  assert.deepEqual((await read({ ...download, q: contracts[3] })).rows, []);
+  assert.deepEqual((await read({ ...download, orderGroupId: empty.id })).rows, []);
+  assert.equal((await read({ orderId: d, exportFields: "全部 23 列" })).rows[0].length, 23);
+  assert.deepEqual((await read({ ...download, review: 1 })).rows, []);
+  await read(download, "finance", 403);
+  for (const invalid of [{ page: 1 }, { advice: 1 }, { follow: "material" },
+    { exportFields: "name,8" }, { exportFields: "name,name" }, { exportFields: "name,demand" }])
+    await read({ ...download, ...invalid }, role, 400);
+
   const grouped = await read({ ...scope, follow: "material" });
   const pasted = {
     ...scope, follow: "supplier", batch: "FX-670,in-0,DEMO-670,FX-67,JK-318,IN-4",
@@ -89,6 +107,7 @@ test("personal order scopes precede tracking, shipping, pagination, aggregation 
 
   // Editing a group on another device, even just its name, revokes the old preview.
   const current = await save(version, [{ ...first, name: "首批新名" }, next, empty]);
+  await read(download, role, 409);
   await read(preview, role, 409);
   assert.equal((await read({ ...preview, orderGroupVersion: current })).changed, true);
   await save(current, [next]);

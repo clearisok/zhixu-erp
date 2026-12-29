@@ -1,14 +1,17 @@
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
   ArrowUpDown,
   ArrowDown,
   ArrowUp,
   SlidersHorizontal,
+  FileDown,
   Check,
 } from "lucide-react";
 import { Drawer } from "@/components/foundation";
 import { NextHeader } from "@/components/foundation/app-shell";
+import { exportRows, json } from "./data";
 import { GpsTable, GpsPager, GpsPending, useGpsQuery } from "./gps-client";
 import { SearchBox } from "./gps";
 import { Badge } from "./boards";
@@ -29,7 +32,9 @@ import { fieldColumns, fieldModes as modes } from "../../server/cargo/material-f
 import { OrderGroupBar } from "./order-group-bar";
 import { scopeParams, usePersonalGroups } from "./order-group-selection";
 import { MaterialSettings, fmt, gapTone } from "./material-settings";
-import { coverage } from "../../server/cargo/follow-coverage";
+import {
+  exportFields, itemDescription, quantityDisplay, unitLabel, type trackingExport,
+} from "../../server/cargo/tracking-export";
 import type { TrackingResult } from "../../server/cargo/tracking-page";
 import {
   columns,
@@ -39,11 +44,8 @@ import {
   quantity,
   route,
   missing,
-  draft,
   reservedShipment,
   iname,
-  ways,
-  spec,
   type Material,
   type Options,
 } from "../../server/cargo/tracking-values";
@@ -69,6 +71,25 @@ type State = Options & {
 };
 type Open = (r: Material, col?: number) => void;
 
+const columnLabel = (j: number) => j === -1 ? "品名 / 颜色" : columns[j];
+function saveWorkbook(
+  { rows, suffixes }: ReturnType<typeof trackingExport>,
+  fields: readonly number[],
+  signal: AbortSignal,
+) {
+  return exportRows("物料详情", [fields.map(columnLabel), ...rows], (sheet) => {
+    fields.forEach((j, i) => {
+      sheet.getColumn(i + 1).width = j === -1 ? 64 : j === 4 || j === 20 ? 40 : 22;
+    });
+    // Excel displays the hint while the underlying quantity remains summable.
+    for (const { row, col, text } of suffixes) {
+      const cell = sheet.getCell(row, col);
+      if (/^[^"\\\r\n]{1,64}$/u.test(text)) cell.numFmt = `General" ${text}"`;
+      else cell.note = text;
+    }
+  }, signal);
+}
+
 function cell(
   r: Material,
   v: ReturnType<typeof values>,
@@ -78,7 +99,7 @@ function cell(
   show: (id: string) => void,
   day: string,
 ) {
-  const unit = r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
+  const unit = unitLabel(r);
   if (j === 1)
     return (
       <button
@@ -97,7 +118,7 @@ function cell(
         </button>
         {j === -1 && (
           <small>
-            {[r.kind, ways(r), spec(r)].filter(Boolean).join(" · ")}
+            {itemDescription(r)}
           </small>
         )}
       </div>
@@ -107,11 +128,10 @@ function cell(
     return (
       <span className={"mt-field f" + j}>{v[j] || (j === 6 ? unit : "—")}</span>
     );
-  const status = j === 7 ? r.demand?.status : undefined;
+  const x = v[j];
+  const { text, status, hint, check, hasDraft, arrivalHint } = quantityDisplay(r, x, j, normal, day, fmt);
   const attention =
     status === "review" || status === "changed" || status === "blocked";
-  const hint =
-    status === "changed" ? "有更新" : status === "review" ? "待确认" : "";
   if (j === 22 && v[22] === null) {
     const po = purchaseReceipts(r);
     return (
@@ -127,20 +147,7 @@ function cell(
       </button>
     );
   }
-  const label = columns[j],
-    x = v[j],
-    text =
-      j === 11 && x === null && r.demand?.issue
-        ? r.demand.issue
-        : typeof x === "string"
-          ? x
-          : fmt(x);
-  const check = j === 18 && missing(r).length > 0;
-  const hasDraft = (j === 15 || (normal && j === 19)) && draft(r).length > 0;
-  const shortage = j === 20 && text === "已发批次均到厂"
-    ? coverage(r, day, "").arrivalGap
-    : null;
-  const arrivalHint = shortage && shortage > 0 ? "尚差 " + fmt(shortage) + " " + unit : "";
+  const label = columns[j];
   const gap = (j === 11 || j === 22) && typeof x === "number";
   const cls = gap
     ? gapTone(x)
@@ -310,9 +317,11 @@ function scroll() {
 export function MaterialDesk({
   orderId,
   orders,
+  exportTarget,
 }: {
   orderId: string;
   orders: Order[];
+  exportTarget?: HTMLElement | null;
 }) {
   const [s, set] = useState<State>({
     view: "常用列",
@@ -330,6 +339,7 @@ export function MaterialDesk({
   const [draw, show] = useState(""),
     [detail, select] = useState<Detail>();
   const [notice, notify] = useState("");
+  const [exporting, setExporting] = useState(false);
   const groups = usePersonalGroups(orderId);
   const fields = useMaterialFields(draw === "fields");
   const { view, flat, advice, q, page, sort, desc, overseas, review, extra } =
@@ -410,7 +420,46 @@ export function MaterialDesk({
   const area = advice ? "出运建议" : "物料详情";
   const custom = fields.current && fieldColumns(fields.current.ids, flat);
   const wide = !custom && view === "全部 23 列";
+  const normal = !custom && view === "常用列";
   const cols = custom ?? (flat && !wide ? [1, ...modes[view]] : modes[view]);
+  const selection = fields.current?.ids.join(",") ?? view;
+  const exportParams = new URLSearchParams(params);
+  exportParams.delete("page");
+  exportParams.set("exportFields", selection);
+  const exportPath = "cargo/gps/materials?" + exportParams;
+  const count = data?.totals?.count ?? 0;
+  const canExport = groups.ready && !fields.restoring && count > 0 && !exporting;
+  const downloadRef = useRef<AbortController | null>(null);
+  useEffect(() => () => downloadRef.current?.abort(), [exportPath, inDetail, data?.capturedAt, count]);
+  async function download() {
+    if (!canExport || !data || downloadRef.current) return;
+    const controller = new AbortController();
+    downloadRef.current = controller;
+    setExporting(true);
+    notify("");
+    try {
+      const result: ReturnType<typeof trackingExport> & Pick<TrackingResult, "capturedAt" | "day"> =
+        await json(exportPath, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
+        });
+      if (controller.signal.aborted) return;
+      const columns = exportFields(selection)?.fields;
+      if (!columns || result.capturedAt !== data.capturedAt || result.day !== data.day ||
+          result.rows.length !== count || result.rows.some(row => row.length !== columns.length)) {
+        notify("物料明细已变化，请刷新后重新导出");
+        return;
+      }
+      await saveWorkbook(result, columns, controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const status = (error as { status?: number }).status;
+      if (status === 401 || status === 403) req.retry();
+      notify(status === 409 ? "物料明细或订单组已变化，请刷新后重新导出" : "物料详情导出失败，请重试");
+    } finally {
+      downloadRef.current = null;
+      setExporting(false);
+    }
+  }
   const switchFields = (id: string, preset: View = "常用列") => {
     fields.select(id);
     set((o) => ({ ...o, view: preset, sort: -1, desc: true }));
@@ -487,6 +536,13 @@ export function MaterialDesk({
   );
   return (
     <div className={detail ? "wg-panel" : "wg-panel wg-ledger"}>
+      {exportTarget && !advice && !detail && createPortal(
+        <button className="wn-btn" type="button" disabled={!canExport} onClick={download}>
+          <FileDown aria-hidden="true" />
+          {exporting ? "导出中…" : "导出数据"}
+        </button>,
+        exportTarget,
+      )}
       <NextHeader slot="views">
         <div className="wg-source">
           <div className="wn-tabs" role="group" aria-label="物料追踪视图">
@@ -695,7 +751,7 @@ export function MaterialDesk({
                       flat={flat}
                       header={header}
                       label="艾诺科物料"
-                      columns={cols.map((j) => (j === -1 ? "品名 / 颜色" : columns[j]))}
+                      columns={cols.map(columnLabel)}
                       rows={items.map((r) => {
                         const v = values(r, s, data.day);
                         return {
@@ -706,7 +762,7 @@ export function MaterialDesk({
                               r,
                               v,
                               j,
-                              !custom && view === "常用列",
+                              normal,
                               open,
                               show,
                               data.day,
