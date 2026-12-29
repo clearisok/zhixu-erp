@@ -1,7 +1,7 @@
 import {lockAdoptionInputs} from '../quotes/fx-ledger/delivery.js';
 import {ledgerEnabled,retryLedgerTransaction} from '../quotes/fx-ledger/common.js';
 import {selectPrices} from '../quotes/fx-ledger/adoption.js';
-import {applyFollowUpChoices,followUpReason,followUpSource,parseFollowUp,requireFollowUpAccess} from '../quotes/fx-ledger/follow-up-adoption.js';
+import {applyFollowUpChoices,checkReassignment,followUpReason,followUpSource,parseFollowUp,requireFollowUpAccess} from '../quotes/fx-ledger/follow-up-adoption.js';
 import type {FollowUpSelection} from '../../features/quote-center/model/fx-ledger.js';
 import {readStableOrderColors} from './color-identities.js';
 import type {Pool,PoolClient} from 'pg';
@@ -114,23 +114,24 @@ function requireSourceContext(actor:TrustedIdentity,businessType:string,head:{qu
 function sourceSelection(raw:Record<string,unknown>,quoteContextId?:string){
  return 'followUp' in raw ? parseFollowUp(raw,quoteContextId) : parseColorSelection(raw);
 }
-async function prepareSource(c:PoolClient,a:TrustedIdentity,id:string,businessType:string,selection:Selection|FollowUpSelection,submit:boolean){
+async function prepareSource(c:PoolClient,a:TrustedIdentity,id:string,businessType:string,selection:Selection|FollowUpSelection,submit:boolean,quoteContextId?:string){
  const verified='followUp' in selection ? await followUpSource(c,id,selection) : undefined;
  const source:Selection=verified?.source??selection;
  const lines=await selectedLines(c,id,source);
  if((businessType==='processing')!==(lines[0].source.quoteType==='processing'))pricingFail(409,'order_quote_business_type_conflict');
  const context=ledgerEnabled()&&businessType==='ainuoke_contract'?await selectPrices(c,a,id,source,lines,verified):undefined;
- const followUp=verified&&'followUp' in selection ? applyFollowUpChoices(selection,verified.order,lines,submit) : undefined;
- const fingerprint=productHash({selection,lines,context,...(followUp&&{followUp})});
- return {lines,fingerprint,followUp};
+ const followUp=verified&&'followUp' in selection ? applyFollowUpChoices(a,selection,verified.order,verified.original,lines,submit) : undefined;
+ const resets=quoteContextId&&context&&!verified ? await checkReassignment(c,a,id,lines) : undefined;
+ const fingerprint=productHash({selection,lines,context,...(followUp&&{followUp}),...(resets&&{resets})});
+ return {lines,fingerprint,followUp,resets};
 }
 export async function previewColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:Record<string,unknown>,quoteContextId?:string){
  const selection=sourceSelection(raw,quoteContextId),c=await pool.connect();try{await c.query(ledgerEnabled()?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');const business=await pricingTarget(c,id);
  const head=(await c.query('SELECT h.version,h.current_version_id::text,v.quote_id FROM sales_order_commercial_heads h JOIN sales_order_commercial_versions v ON v.id=h.current_version_id WHERE h.sales_order_id=$1',[id])).rows[0];
  requireSourceContext(a,business.businessType,head,quoteContextId);
  if('followUp' in selection)requireFollowUpAccess(a);
- const {lines,fingerprint,followUp}=await prepareSource(c,a,id,business.businessType,selection,false);
- await c.query('ROLLBACK');return {version:Number(head?.version??0),selection,fingerprint,...(followUp&&{followUp}),pricingMode:pricingMode(lines),lines:projectPricingLines(a,lines),quoteCode:lines[0].product.quoteCode,revisionLabel:String(lines[0].product.revision.revisionLabel??'')};
+ const {lines,fingerprint,followUp,resets}=await prepareSource(c,a,id,business.businessType,selection,false,quoteContextId);
+ await c.query('ROLLBACK');return {version:Number(head?.version??0),selection,fingerprint,...(followUp&&{followUp}),...(resets&&{resets}),pricingMode:pricingMode(lines),lines:projectPricingLines(a,lines),quoteCode:lines[0].product.quoteCode,revisionLabel:String(lines[0].product.revision.revisionLabel??'')};
  }catch(e){await c.query('ROLLBACK');throw orderCommandControlError(e);}finally{c.release();}
 }
 export async function adoptColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:Record<string,unknown>,quoteContextId?:string){
@@ -152,7 +153,7 @@ async function commitColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:R
   const head=(await c.query('SELECT h.version,h.current_version_id::text,v.quote_id FROM sales_order_commercial_heads h JOIN sales_order_commercial_versions v ON v.id=h.current_version_id WHERE h.sales_order_id=$1',[id])).rows[0];
   requireSourceContext(a,business.businessType,head,quoteContextId);
   if(Number(head?.version??0)!==raw.expectedVersion)pricingFail(409,'order_commercial_version_conflict');
-  const {lines,fingerprint,followUp}=await prepareSource(c,a,id,business.businessType,selection,true);
+  const {lines,fingerprint,followUp}=await prepareSource(c,a,id,business.businessType,selection,true,quoteContextId);
   if(fingerprint!==raw.fingerprint)pricingFail(409,'business_source_changed');
   for(const color of await readPricingColors(c,id))await c.query('INSERT INTO sales_order_color_identities(id,sales_order_id,business_key,color_name) VALUES($1,$2,$3,$4) ON CONFLICT(sales_order_id,business_key) DO NOTHING',[color.id,id,color.businessKey,color.colorName]);
   const version=Number(raw.expectedVersion)+1,next=await appendLineCommercialVersion(c,{orderId:id,version,previousVersionId:head?.current_version_id??null,actorId:a.internalUserId,requestId:String(raw.requestId),payloadHash:hash,reason:followUpReason(raw.reason,followUp),lines,changeKind:quoteContextId?'source_replacement':'source_adoption'});

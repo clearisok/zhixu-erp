@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useProtectedRouter } from "@/components/foundation/server-navigation-protection";
+import { confirmationDestination, useConfirmationReview } from "@/features/quote-center/components/confirmation-readiness";
 import { Button, FormItem, Modal } from "@/components/foundation";
 import { confirmedCommercialTermsServerClient as commercial } from "@/features/confirmed-commercial-terms/client";
 import type { ConfirmedCommercialTermsClientDto } from "@/features/confirmed-commercial-terms/model";
@@ -49,7 +51,6 @@ export function canConfirmPlan(g: QuotePriceGroup, permissions: readonly string[
     g.current &&
     !g.conflict &&
     g.rows[0]?.confirmed === null &&
-    g.rows[0].labor != null &&
     [...priceAccess, "commercial.labor.edit"].every((p) => permissions.includes(p))
   );
 }
@@ -87,6 +88,8 @@ function caption(g: QuotePriceGroup, style: string) {
 function errorText(error: unknown) {
   const code = (error as { code?: string })?.code;
   if (code === "quote_confirmation_incomplete") return "请先在报价明细补全品牌、业务员、款式、数量和用料。";
+  if (code === "confirmation_review_required" || code === "confirmation_cost_incomplete" || code === "confirmation_exception_denied")
+    return error instanceof Error ? error.message : "请重新检查整版成本和报价。";
   if ((error as { status?: number })?.status === 409) return "报价或确认依据已变化，请关闭后重新读取。";
   if (error instanceof Error && /[\u4e00-\u9fff]/.test(error.message)) return error.message;
   return "操作结果待核实，请重新读取报价后再试。";
@@ -131,7 +134,10 @@ function ConfirmForm(props: ConfirmationProps & { terms: ConfirmedCommercialTerm
   const [evidence, setEvidence] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const valid = validAmount(sale) && /^\d{1,12}(?:\.\d{1,12})?$/.test(labor) && validDay(date);
+  const router = useProtectedRouter();
+  const review = useConfirmationReview(source(g), version, true, busy,
+    issue => router.push(confirmationDestination(g, issue)), g.estimateVersion);
+  const valid = review.ready && validAmount(sale) && /^\d{1,12}(?:\.\d{1,12})?$/.test(labor) && validDay(date);
   const gap = validAmount(sale) ? unitGap(sale, row.estimateTotal) : null;
   const diff = validAmount(sale) && row.quoted != null ? Number(difference(sale, row.quoted)) : null;
   const changedCurrency = terms.current?.laborCurrency && terms.current.laborCurrency !== row.currency;
@@ -144,7 +150,7 @@ function ConfirmForm(props: ConfirmationProps & { terms: ConfirmedCommercialTerm
       const evidenceFields = {
         businessDate: date,
         confirmationEvidence: evidence.trim(),
-        estimateVersion: g.estimateVersion,
+        ...review.fields,
       };
       if (terms.linkage === "linked") {
         const input = {
@@ -208,6 +214,7 @@ function ConfirmForm(props: ConfirmationProps & { terms: ConfirmedCommercialTerm
           报价工价 / 件<b>{row.labor == null ? "—" : (row.currency === "USD" ? "$" : "¥") + displayMoney(row.labor)}</b>
         </div>
       </div>
+      {review.panel}
       <fieldset disabled={busy}>
         <div className="qp-pair">
           <Field label="客户确认价（¥ / 件）" value={sale} change={setSale} kind="amount" required />
@@ -230,7 +237,7 @@ function ConfirmForm(props: ConfirmationProps & { terms: ConfirmedCommercialTerm
           ? "将更新本方案共享确认条款，既有订单成交价保持不变。"
           : "只确认「" + g.shortName + "」，保留原报价和确认时的成本价。"}
       </p>
-      {(!valid || (!!evidence.trim() && !evidenceOk(evidence))) && (
+      {review.ready && (!valid || (!!evidence.trim() && !evidenceOk(evidence))) && (
         <p role="alert">请核对日期、确认依据和金额。客户确认价最多两位小数。</p>
       )}
       {changedCurrency && <p role="alert">共享条款币种已变化，请进入报价明细核对。</p>}

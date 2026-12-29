@@ -120,7 +120,7 @@ test("confirmation and later FX changes freeze only the cost version used at tha
   await save(initial);
   const confirm = (estimateVersion: number) =>
     service.confirmationWorkflow(actor, q.id, {
-      action: "confirmation.save",
+      action: "confirmation.save", lockExceptionReason: "演示已核价，其他方案按原资料锁定",
       expectedVersion: 1,
       estimateVersion,
       revisionId: ref.revisionId,
@@ -200,7 +200,7 @@ test("CNY plans bind a single confirmation snapshot and simultaneous reviews hav
   const service = createTrustedQuoteService(pool);
   const confirm = (expectedVersion: number, estimateVersion: number, amount: string) =>
     service.confirmationWorkflow(actor, q.id, {
-      action: "confirmation.save",
+      action: "confirmation.save", lockExceptionReason: "演示已核价，其他方案按原资料锁定",
       expectedVersion,
       estimateVersion,
       revisionId: ref.revisionId,

@@ -250,7 +250,7 @@ export type FollowUpSelection = {
   kind: "quote";
   quoteId: string;
   revisionId: string;
-  followUp: { version: number; choices: FollowUpChoice[] };
+  followUp: { version: number; choices: FollowUpChoice[]; laborChoices?: FollowUpChoice[] };
 };
 export type FollowUpPreview = {
   day: string | null;
@@ -264,6 +264,15 @@ export type FollowUpPreview = {
     confirmed: string;
     /** A negotiated line has no new deal until the user chooses a pricing rule. */
     after: string | null;
+    labor: {
+      before: { price: string; currency: "CNY" | "USD" };
+      proposed: { price: string; currency: "CNY" | "USD" };
+      independent: boolean;
+      mode: FollowUpChoice["mode"] | null;
+      canReplace: boolean;
+    };
+    /** Only production and material specifications. Never raw cost snapshots. */
+    changes?: { field: string; before: string[]; after: string[] }[];
   }[];
 };
 export type FxOverview = {

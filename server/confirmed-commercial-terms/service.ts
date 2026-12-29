@@ -11,6 +11,7 @@ import { HttpError } from "../http/errors.js";
 import { requirePermission } from "../auth/permissions.js";
 import { requireCommercialEdit } from "./permissions.js";
 import { canonicalDecimal, isWritableDefaultRevision } from "../quotes/model.js";
+import { protectFirstConfirmation } from "../quotes/confirmation-readiness.js";
 import { readQuoteAggregateInTransaction } from "../quotes/repository.js";
 import { ledgerEnabled } from "../quotes/fx-ledger/common.js";
 import { confirmedPlans, pricingLocked } from "../quotes/pricing-lock.js";
@@ -190,7 +191,7 @@ async function mutate(
   input: {
     salesOrderId?: string;
     provenance?: QuoteProvenance;
-    values: UpdateConfirmedCommercialTermsInput & { expectedQuoteVersion?: number };
+    values: UpdateConfirmedCommercialTermsInput & { expectedQuoteVersion?: number; lockExceptionReason?: string };
     surface: ConfirmedCommercialTermsMutationSurface;
   },
   transactionClient?:PoolClient,
@@ -200,7 +201,7 @@ async function mutate(
   try {
     requirePermission(actor.permissions, input.surface === "quote" ? "quote.view" : "order.view");
     requirePermission(actor.permissions, input.surface === "quote" ? "quote.confirm" : "order.edit");
-    const allowed = ["expectedVersion", "customerConfirmedPrice", "confirmedLaborPrice", "laborCurrency", ...(input.surface === "quote" ? ["expectedQuoteVersion"] : [])];
+    const allowed = ["expectedVersion", "customerConfirmedPrice", "confirmedLaborPrice", "laborCurrency", ...(input.surface === "quote" ? ["expectedQuoteVersion", "lockExceptionReason"] : [])];
     const saleSubmitted = Object.hasOwn(input.values, "customerConfirmedPrice");
     const laborSubmitted = Object.hasOwn(input.values, "confirmedLaborPrice") || Object.hasOwn(input.values, "laborCurrency");
     const amount = (value: unknown) => value === null || typeof value === "string" && value.length <= 128 && /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value);
@@ -297,6 +298,8 @@ async function mutate(
       });
       if (!validation.valid || revision.baseInfo.quoteType === "processing" && saleSubmitted && values.customerConfirmedPrice !== null)
         throw new HttpError(400, "quote_confirmation_incomplete", "Complete required saved Quote fields and confirmation amounts");
+      if (!processing && values.customerConfirmedPrice !== null && values.confirmedLaborPrice !== null)
+        await protectFirstConfirmation(client, actor, provenance, revision, input.values.lockExceptionReason);
     }
     if (values.confirmedLaborPrice !== null && values.laborCurrency === null)
       throw new HttpError(400,"invalid_confirmed_commercial_terms","Labor currency is required for a labor amount");

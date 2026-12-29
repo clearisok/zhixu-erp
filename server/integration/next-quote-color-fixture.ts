@@ -45,7 +45,7 @@ export async function createColorQuoteExample(pool: Pool, actor: TrustedIdentity
   const service = createTrustedQuoteService(pool);
   for (const [i, plan] of revision.priceVersions.entries()) {
     await service.confirmationWorkflow(actor, quoteId, {
-      action: "confirmation.save", expectedVersion: i + 1, revisionId, priceVersionId: plan.id,
+      action: "confirmation.save", lockExceptionReason: "演示已核价，其他方案按原资料锁定", expectedVersion: i + 1, revisionId, priceVersionId: plan.id,
       confirmedLaborPrice: String(plan.labor.value), confirmedGarmentPrice: plan.id === solid.id ? "31" : "36",
       note: "本机逐色报价演示",
     });

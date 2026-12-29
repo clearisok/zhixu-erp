@@ -115,6 +115,23 @@ function SaleOrderPricingDialog({open,onClose,quoteId,historyOnly=false,laborAva
  const load=useCallback(async(next=0)=>{const v=await orderPricingRequest<Awaited<ReturnType<typeof listQuoteOrderPrices>>>('/api/v1/quote-order-prices?'+new URLSearchParams({...quoteId?{quoteId}:{},search,offset:String(next)}));if(mounted.current){setRows(v.items);setOffset(next);setMore(v.hasMore);}},[quoteId,search]);
  useEffect(()=>{let active=true;void Promise.resolve().then(()=>{if(active&&open&&!historyOnly)void run(()=>load());});return()=>{active=false;};},[open,quoteId,historyOnly,run,load]);
  function findOrders(){if(searchDraft===search)void run(()=>load());else setSearch(searchDraft);}
+ function sourceSaved(row: Row) {
+   // Invalidate this order's draft without losing selections on other pages.
+   setRows(items => items.filter(item => item.id !== row.id));
+   setSelected(items => { const next = { ...items }; delete next[row.id]; return next; });
+   setOverrides(items => { const next = { ...items }; delete next[row.id]; return next; });
+   setPreview(null);
+   setHistoryRefresh(v => v + 1);
+   void run(async () => {
+     try {
+       await load(offset);
+       setMessage(row.orderNo + " 的报价依据和成交价已更新。");
+     } catch (err) {
+       if (err instanceof OrderSourceError && [401, 403].includes(err.status)) throw err;
+       setMessage(row.orderNo + " 已更新，列表读取失败，请重新查询。");
+     }
+   });
+ }
  function choose(row:Row,checked:boolean){const next={...selected};if(checked)next[row.id]=row;else delete next[row.id];if(Object.keys(next).length>25){setMessage('每次最多选择25张订单。');return;}setSelected(next);setPreview(null);setOverrides({});}
  async function makePreview(){if(!newSaleAllowed())return;const p=await orderPricingRequest<Preview>('/api/v1/order-price-adjustments/preview',{rule,items:Object.keys(selected).map(salesOrderId=>({salesOrderId,...(preview?.items.filter(i=>i.status==='ready').find(i=>i.salesOrderId===salesOrderId)?{expectedVersion:preview.items.filter(i=>i.status==='ready').find(i=>i.salesOrderId===salesOrderId)!.expectedVersion}:{}),...(overrides[salesOrderId]?{overrides:Object.entries(overrides[salesOrderId]).map(([color,price])=>({colorId:color==='__all__'?null:color,price}))}:{})}))});if(!mounted.current)return;setPreview(p);setPreviewDirty(false);setStep(2);const draft:Record<string,Record<string,string>>={};for(const item of p.items)if(item.status==='ready')draft[item.salesOrderId]=Object.fromEntries(item.after.map(l=>[l.colorId??'__all__',l.sale.visibility==='allowed'?l.sale.value.price??'':'']));setOverrides(draft);}
  function clearPending(){window.sessionStorage.removeItem(pendingKey);setPendingId(null);setPendingBody(null);setReceipt(null);setHistoryRefresh(v=>v+1);}
@@ -339,6 +356,7 @@ function SaleOrderPricingDialog({open,onClose,quoteId,historyOnly=false,laborAva
                             quoteContextId={row.quoteId}
                             readOnly={!row.editable || !allowed}
                             onGuardChange={setSourceGuard}
+                            onSourceSaved={desk ? () => sourceSaved(row) : undefined}
                           />
                         </td>
                       </tr>

@@ -1,6 +1,7 @@
 "use client";
 import { entryKey, entryReadiness, keepEntryCost, QuoteEntryFlow, QuoteEntryAmounts, type EntryStep } from "./quote-entry-flow";
 import { useLedger } from "./fx-ledger/shared";
+import { focusConfirmationField, useConfirmationReview, type ConfirmationFocus } from "./confirmation-readiness";
 import type { RevisionOrderSelection } from "../model/fx-ledger";
 import {useOutputPicker} from "./fx-ledger/outputs";
 import { planEstimateMetrics, estimatedTotal, type PlanEstimateDetail } from "../model/plan-estimate";
@@ -221,7 +222,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const [quote, setQuote] = useState<Quote>(openingQuote);
   const initialRevision = (fromPrices&&serverSession.hasPermission("quote.revision.view")?openingQuote.revisions.find(r=>r.revisionId===listParams.get("revision")):null)??getDefaultRevision(openingQuote);
   const [viewedRevisionId, setViewedRevisionId] = useState(initialRevision.revisionId);
-  const [activePriceId, setActivePriceId] = useState((fromPrices?initialRevision.priceVersions.find(p=>p.id===listParams.get("plan"))?.id:null)??initialRevision.priceVersions[0]?.id??"");
+  const [activePriceId, setActivePriceId] = useState(((fromPrices || listParams.has("reviewPage"))?initialRevision.priceVersions.find(p=>p.id===listParams.get("plan"))?.id:null)??initialRevision.priceVersions[0]?.id??"");
   const [versionModal, setVersionModal] = useState<VersionModalState>(null);
   const [priceVersionDeleteTargetId, setPriceVersionDeleteTargetId] = useState<string | null>(null);
   const [versionDraft, setVersionDraft] = useState({ name: "", quantity: "", description: "" });
@@ -245,7 +246,15 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const [pricingOpen, setPricingOpen] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [inlineCost,setInlineCost]=useState(false);
-  const [entrySteps, setEntrySteps] = useState<Record<string, EntryStep>>({});
+  const [checkFocus, setCheckFocus] = useState<ConfirmationFocus | null>(() => {
+    const page = listParams.get("reviewPage");
+    if (!nextPlans || listParams.get("revision") !== initialRevision.revisionId || listParams.get("plan") !== activePriceId ||
+        (page !== "base" && page !== "cost" && page !== "price")) return null;
+    return { page, planId: activePriceId, field: listParams.get("reviewField") ?? "" };
+  });
+  const [entrySteps, setEntrySteps] = useState<Record<string, EntryStep>>(() => checkFocus
+    ? { [JSON.stringify([initialRevision.revisionId, activePriceId])]: checkFocus.page } : {});
+  const [estimateField, setEstimateField] = useState<string>();
   const [entryIssue, setEntryIssue] = useState<{ key: string; message: string }>();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -1162,6 +1171,39 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     router.replace("/quote-center");
   };
 
+  const confirmationCheck = useConfirmationReview(entryRef, quoteVersion ?? 0,
+    confirmationOpen && enforceLock, serverBusy, issue => {
+      const plan = revision.priceVersions.find(p => p.id === issue.planId);
+      if (!plan || serverBusy) return;
+      setConfirmationOpen(false);
+      setActivePriceId(plan.id);
+      setEntrySteps(steps => ({...steps, [entryKey(revision, plan)]: issue.page}));
+      setCheckFocus(issue);
+    });
+  // A link can point to another plan. Wait for its own estimate and permissions
+  // before focusing a field, never the last plan's controls or a stale modal.
+  const locateCheck = useEffectEvent((target: ConfirmationFocus) => {
+    setCheckFocus(null);
+    if (target.field.startsWith("priceVersion.") && !quoteReadOnly) {
+      openVersionModal("edit", activeVersion);
+    } else if (target.field === "rate" && activeVersion.pricingParameters.laborCurrency === "USD" &&
+        !costReadOnly && can("quote.settings.edit")) {
+      setPricingOpen(true);
+    } else if (target.page === "cost" && workingCost?.manuallyReviewed && workingCost.canEdit && !isDirty) {
+      setEstimateField(target.field);
+      setInlineCost(true);
+    } else {
+      requestAnimationFrame(() => focusConfirmationField(target.field));
+    }
+  });
+  useEffect(() => {
+    if (checkFocus && !confirmationOpen && entryPages && costReady && activePriceId === checkFocus.planId &&
+        entryStep === checkFocus.page && masterStatus === "ready") {
+      const frame = requestAnimationFrame(() => locateCheck(checkFocus));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [activePriceId, checkFocus, confirmationOpen, costReady, entryPages, entryStep, masterStatus]);
+
   const openConfirmation = async () => {
     if (quoteFrozen || confirmedPlan || preparing) return;
     let lookup = activeServerTerms;
@@ -1206,7 +1248,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
             : 0
         : null,
     });
-    if (!preflight.valid) {
+    if (!preflight.valid && !enforceLock) {
       setConfirmationValidationIssues(preflight.issues.filter((issue) => !issue.code.startsWith("confirmation.")));
       notify("客户确认前请先完成关键报价资料");
       return;
@@ -1224,12 +1266,14 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     setConfirmationTarget({ quoteId: quote.id, revisionId: revision.revisionId, priceVersionId: activeVersion.id, expectedQuoteVersion: persistence?.getVersion() ?? 0, termsVersion: lookup?.current?.version ?? 0, linked, laborCurrency: savedVersion.pricingParameters.laborCurrency, previousCurrency: linked ? lookup!.current?.laborCurrency ?? null : null, quoteType: savedRevision.baseInfo.quoteType, label: `${revision.revisionLabel} / ${activePriceDisplayName}` });
     setProof("");
     setBusinessDate(new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Shanghai"}).format(new Date()));
+    confirmationCheck.reset();
     setConfirmationOpen(true);
   };
 
   const saveConfirmation = async () => {
     if(!businessDate){setConfirmationError("请选择确认日期");return;}
-    const evidence={businessDate,proof:proof||undefined};
+    if (!confirmationCheck.ready) return;
+    const evidence={businessDate,proof:proof||undefined,...confirmationCheck.fields};
     if (persistence) {
       if (serverBusy || serverError || isHistorical || !can("quote.confirm")) return;
       const target = confirmationTarget;
@@ -1714,8 +1758,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     {showPlanEstimate && inlineCost && persistence && <PlanEstimateDialog edit={canConfigurePlan}
       group={{quoteId:quote.id,revisionId:revision.revisionId,priceVersionId:activeVersion.id,revision:revision.revisionLabel,
         revisionShortName:revision.shortName??"",shortName:activeVersion.shortName||activeVersion.name}}
-      version={persistence.getVersion()} onClose={()=>setInlineCost(false)}
-      onSaved={()=>{ reviewed.reload();setInlineCost(false);notify("本方案成本已复核"); }}/> }
+      focusField={estimateField} version={persistence.getVersion()} onClose={()=>{setEstimateField(undefined);setInlineCost(false);}}
+      onSaved={()=>{ reviewed.reload();setEstimateField(undefined);setInlineCost(false);notify("本方案成本已复核"); }}/> }
     {!nextPlans && allowEstimate && (!nextDeskEnabled()||inlineCost) && <section className="qc-inline-estimate">
       {!nextDeskEnabled()&&<Button variant="secondary" onClick={()=>setInlineCost(value=>!value)}>{inlineCost?"收起成本版本":"成本版本"}</Button>}
       {inlineCost && <EstimateCostPanel key={quote.activeEstimateCost?.id??"empty"} quote={readableEstimateQuote(quote)} readOnly={quoteReadOnly||!can("estimate.edit")} onSave={save} onChange={changeEstimate} onGenerate={regenerate=>requestEstimateGeneration(currentRevision,regenerate,activeVersion.id)} onRestore={restoreEstimate} onIgnoreStale={()=>{
@@ -1800,9 +1844,10 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     <Modal open={Boolean(pendingNavigation) || pendingLogout} title="有未保存的修改" description="当前报价还有尚未保存的修改。离开后这些修改将丢失。" onClose={cancelDeparture} onSubmit={saveAndNavigate} footer={<><Button variant="danger" disabled={serverBusy} onClick={discardAndNavigate}>{pendingLogout ? "放弃并退出" : "放弃修改"}</Button><Button variant="secondary" disabled={serverBusy} onClick={cancelDeparture}>继续编辑</Button><Button type="submit" disabled={serverBusy}>{pendingLogout ? "保存并退出" : "保存并返回"}</Button></>}><p className="qc-unsaved-message">你可以保存当前报价后返回，也可以放弃本次修改。</p></Modal>
     <Modal open={deleteOpen} title="删除报价" description="删除后报价将移出列表。有客户确认或关联订单时不能删除。" onClose={() => setDeleteOpen(false)} onSubmit={deleteQuote} footer={<><Button variant="secondary" onClick={() => setDeleteOpen(false)}>取消</Button><Button type="submit" variant="danger">确认删除</Button></>}><p className="qc-unsaved-message">确定删除“{pageTitle}”吗？此操作需要再次确认。</p></Modal>
     {masterSwitchModal}
-    <Modal open={confirmationOpen} title={`客户确认 · ${confirmationTarget?.label ?? activePriceDisplayName}`} description={confirmationTarget?.linked ? "当前数值写入 PostgreSQL 共享商业条款；不会改写 Quote 历史快照。" : `确认结果归属于报价版本 ${revision.revisionLabel} + 当前价格版本，不会覆盖系统测算值。`} onClose={() => { if (!serverBusy) setConfirmationOpen(false); }} onSubmit={saveConfirmation} footer={<><Button variant="secondary" disabled={serverBusy} onClick={() => setConfirmationOpen(false)}>取消</Button><Button type="submit" disabled={serverMode && (serverBusy || Boolean(serverError))}>保存确认</Button></>}>
+    <Modal open={confirmationOpen} title={`客户确认 · ${confirmationTarget?.label ?? activePriceDisplayName}`} description={confirmationTarget?.linked ? "当前数值写入 PostgreSQL 共享商业条款；不会改写 Quote 历史快照。" : `确认结果归属于报价版本 ${revision.revisionLabel} + 当前价格版本，不会覆盖系统测算值。`} onClose={() => { if (!serverBusy) setConfirmationOpen(false); }} onSubmit={saveConfirmation} footer={<><Button variant="secondary" disabled={serverBusy} onClick={() => setConfirmationOpen(false)}>取消</Button><Button type="submit" disabled={serverMode && (serverBusy || Boolean(serverError) || !confirmationCheck.ready)}>保存确认</Button></>}>
       <div className="qc-confirmation-quoted">{revision.baseInfo.quoteType === "distribution" && <span><small>系统报价成衣销售单价</small><strong>{!canViewCommercialSale ? "无权查看" : metrics?.finalGarmentPrice === null || metrics?.finalGarmentPrice === undefined ? "—" : `${formatFinalGarmentPrice(metrics.finalGarmentPrice,"¥",activeVersion.pricingParameters.fxOffset===undefined?1:2)} RMB / 件`}</strong></span>}<span><small>系统报价工价</small><strong>{activeVersion.labor.value === null ? "—" : activeVersion.labor.value.toFixed(2)} {activeVersion.pricingParameters.laborCurrency} / 件</strong></span></div>
       {!confirmationTarget?.linked && activeVersion.confirmation?.confirmedAt && <p>上次确认时间 <time dateTime={activeVersion.confirmation.confirmedAt}>{new Date(activeVersion.confirmation.confirmedAt).toLocaleString("zh-CN", { hour12: false })}</time></p>}
+      {confirmationCheck.panel}
       <div className="qc-modal-form" data-validation-anchor="confirmation-fields">
         {(confirmationTarget?.quoteType ?? revision.baseInfo.quoteType) === "distribution" && <FormItem label="客户确认成衣价格（RMB / 件）" required><input className="qc-control" inputMode="decimal" disabled={!canEditCommercialSale} value={confirmationDraft.garment} onChange={(event) => { if (/^\d*(?:\.\d*)?$/.test(event.target.value)) setConfirmationDraft({ ...confirmationDraft, garment: event.target.value }); }} placeholder="请输入客户确认成衣价格" /></FormItem>}
         <FormItem label={`客户确认工价（${confirmationTarget?.laborCurrency ?? activeVersion.pricingParameters.laborCurrency} / 件）`} required><input className="qc-control" inputMode="decimal" disabled={!canEditCommercialLabor} value={confirmationDraft.labor} onChange={(event) => { if (/^\d*(?:\.\d*)?$/.test(event.target.value)) setConfirmationDraft({ ...confirmationDraft, labor: event.target.value }); }} placeholder="请输入客户确认工价" /></FormItem>

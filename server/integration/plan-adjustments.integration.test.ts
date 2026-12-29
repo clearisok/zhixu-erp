@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { confirmFixturePlan, ledgerFixture, ledgerOperations } from "./fx-ledger-fixture.js";
 import { fxEvent } from "../quotes/fx.js";
+import { applyQuoteConfirmation } from "../quotes/confirmation-workflows.js";
 import { previewOrderBusinessSource, adoptOrderBusinessSource } from "../sales-orders/business-source-service.js";
 import { projectPricingLines } from "../sales-orders/color-commercial.js";
 import { planEstimateMetrics, type PlanEstimateDetail } from "../../features/quote-center/model/plan-estimate.js";
@@ -234,8 +235,20 @@ test("a domestic price cannot convert a retained USD estimate at the ledger iden
   const plan = original.quote.revisions.find((x) => x.revisionId === ref.revisionId)!.priceVersions[0];
   plan.pricingParameters.laborCurrency = "CNY";
   plan.pricingParameters.usdCnyRate = null;
-  await repo.save(original.quote, original.version);
-  await confirmFixturePlan(f, original.version + 1);
+  const changed = await repo.save(original.quote, original.version);
+  // A freshly submitted confirmation, including an explicit lock exception,
+  // cannot freeze this USD estimate without a usable conversion rate.
+  await assert.rejects(confirmFixturePlan(f, changed.version), { code: "confirmation_cost_incomplete" });
+  assert.deepEqual(await repo.getById(q.id), changed);
+  assert.equal((await run<PlanEstimateDetail>("planEstimate", ref)).atConfirmation, null);
+
+  // Model an already persisted historical confirmation from before the check.
+  // No past cost evidence is invented. Later adjustments must keep it unknown.
+  const historical = applyQuoteConfirmation(changed.quote, {
+    action: "confirmation.save", expectedVersion: changed.version, revisionId: r.revisionId,
+    priceVersionId: pv.id, confirmedLaborPrice: "2", confirmedGarmentPrice: "29", note: "historical",
+  }, "2026-10-02T01:00:00.000Z");
+  await repo.save(historical, changed.version);
   const b = await run<PlanAdjustmentBasis>("planAdjustment", ref);
   assert.equal(b.values!.pricingParameters.laborCurrency, "USD");
   const payload = { draft: singlePlan(b, "1", "25", "2026-11-20"), estimateVersion: b.estimateVersion };

@@ -46,6 +46,7 @@ export const canViewPlanEstimate = (actor: TrustedIdentity) =>
 const canChange = (actor: TrustedIdentity) =>
   canViewPlanEstimate(actor) && has(actor, "quote.edit", "estimate.edit") && !ledgerReadOnly();
 
+export { latest as latestPlanEstimates };
 async function latest(c: PoolClient, ids: string[], ref?: FxSource, history = true) {
   const estimates = new Map<string, StoredEstimate>();
   if (!ids.length) return estimates;
