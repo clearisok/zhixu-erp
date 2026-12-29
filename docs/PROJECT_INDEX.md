@@ -1,3 +1,5 @@
+2026-12-29 · main **ab5fef121e78ab5993fc3625f3f912720a44089c** · [#275 v3.5 逐色核价和整单采用](tasks/active/issue275/adopt-revision.md) · [合并及发布授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8175562403)
+
 2026-12-29 · main **67667661787497482d7fc5a32dd9eab7acb0a4cc** · [#275 新版确认状态与返回定位](tasks/active/issue275/revision-confirmation.md)
 
 2026-12-29 · main **ffc3399497d23825999254ba9b8921f5cc84a736** · [#275 同合同逐色匹配价格与整单跟进](tasks/active/issue275/color-plans.md)
@@ -17,6 +19,8 @@
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 五字简称与调价原因 v2 · 已批准设计](tasks/active/issue275/README.md) · [交互稿](tasks/active/issue275/preview.html) · [草稿 PR #276](https://github.com/clearisok/zhixu-erp/pull/276)
 
 2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#275 报价速览与多版本调价对照 v1 · 历史设计](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/README.md) · [交互稿](https://github.com/clearisok/zhixu-erp/blob/f4f51df4739e189ee32ed167e6da411afa4a9766/docs/tasks/active/issue275/preview.html) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2026-12-29 · main **67667661787497482d7fc5a32dd9eab7acb0a4cc** · [#294 出运建议导出](tasks/active/issue294-shipping-advice-excel.md) · [物料追踪](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-29 · main **ffc3399497d23825999254ba9b8921f5cc84a736** · [#292 物料详情按筛选结果导出 Excel](tasks/active/issue292-material-page-excel.md) · [物料追踪](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

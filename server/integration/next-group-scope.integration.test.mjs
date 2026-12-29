@@ -40,7 +40,23 @@ test("personal order scopes precede tracking, shipping, pagination, aggregation 
   assert.equal(two.page, 1);
   checkIds([...one.items, ...two.items], [a, b, c]);
   checkIds((await read({ ...scope, flat: 1 })).items, [a, b, c]);
-  checkIds((await read({ ...scope, advice: 1 })).items, [a, b, c]);
+  const advice = await read({ ...scope, advice: 1 });
+  checkIds(advice.items, [a, b, c]);
+  const shipping = { ...scope, advice: 1, exportFields: "advice" };
+  const sheet = await read(shipping);
+  assert.equal(sheet.canPlan, true);
+  assert.equal(sheet.rows.length, advice.adviceCount);
+  assert.deepEqual(sheet.rows.map(row => row[0]), advice.items.map(r => r.style + "\n" + r.contract));
+  assert.deepEqual((await read({ ...shipping, q: "FX-670" })).rows, sheet.rows.filter(row => row[0].startsWith("IN-0\n")));
+  assert.deepEqual((await read({ ...shipping, q: contracts[3] })).rows, []);
+  assert.deepEqual((await read({ ...shipping, orderGroupId: empty.id })).rows, []);
+  const noPlan = await read({ advice: 1, exportFields: "advice", orderId: d }, "buyer");
+  assert.equal(noPlan.canPlan, false);
+  assert.deepEqual(noPlan.rows[0].slice(5), ["—", "—", "无排单权限", "—", "—"]);
+  await read(shipping, "finance", 403);
+  for (const invalid of [{ page: 0 }, { advice: 0 }, { follow: "material" }])
+    await read({ ...shipping, ...invalid }, role, 400);
+  await read({ exportFields: "advice" }, role, 400);
   checkIds((await read({ ...scope, q: "FX-670" })).items, [a]);
   checkIds((await read({ ...scope, q: "IN-2" })).items, [b]);
   assert.equal((await read({ ...scope, q: "FX-670", follow: "material" })).groups[0].count, 1);
@@ -108,6 +124,7 @@ test("personal order scopes precede tracking, shipping, pagination, aggregation 
   // Editing a group on another device, even just its name, revokes the old preview.
   const current = await save(version, [{ ...first, name: "首批新名" }, next, empty]);
   await read(download, role, 409);
+  await read(shipping, role, 409);
   await read(preview, role, 409);
   assert.equal((await read({ ...preview, orderGroupVersion: current })).changed, true);
   await save(current, [next]);

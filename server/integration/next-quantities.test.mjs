@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { trackingPage } from "../cargo/tracking-page.ts";
+import { adviceExport } from "../cargo/tracking-export.ts";
 import { trackingTotals } from "../cargo/tracking-totals.ts";
 import { purchaseReceipts, values } from "../cargo/tracking-values.ts";
 
@@ -19,6 +20,31 @@ function sample(id = 1, changes = {}) {
   };
 }
 const nums = (r, extra = false) => values(r, { ...opt, extra }, day);
+test("Shipping advice exports every task on the material, including held and unmatched issues", () => {
+  const r = sample(1, {
+    b: [{ id: "held", n: 10, e: 1, unit: "米", mode: "陆运", outbound: "waiting",
+      date: "2026-12-25", day: "", eta: "2027-01-04" }],
+    o: [{ id: "out", sid: "", n: 3, e: 0 }],
+  });
+  const start = "2027-01-20";
+  const data = trackingPage({ day }, [{ id: "o", tracks: [{ items: [1] }] }],
+    { ...opt, advice: true }, [{ order: "o", start, color: null }], () => [r]);
+  assert.equal(data.total, 1);
+  assert.equal(data.adviceCount, 3);
+  const items = [{ r, start: data.items[0].start }];
+  const { rows, suffixes } = adviceExport(items, opt, day, data.canPlan);
+  assert.deepEqual(rows.map(row => row.slice(4)), [
+    [830.4, start, "2027-01-13", "建议 · 海运", day, "2027-01-13"],
+    [10, start, "2027-01-13", "已提 · 陆运", "2026-12-25", "2027-01-04"],
+    [3, start, "2027-01-13", "已出库待核", "—", "—"],
+  ]);
+  assert.deepEqual(suffixes, [2, 3, 4].map(row => ({ row, col: 5, text: "米" })));
+  const hidden = adviceExport(items, { ...opt, extra: true }, day, false).rows;
+  assert.deepEqual(hidden.map(row => row[4]), [831.4, 11, 3]);
+  assert.deepEqual(hidden[0].slice(5), ["—", "—", "无排单权限", "—", "—"]);
+  assert.deepEqual(hidden[1].slice(5), ["—", "—", "已提 · 陆运", "2026-12-25", "2027-01-04"]);
+});
+
 test("The same line can cover need and still be short against its PO. Physical quantity does not rewrite net balances", () => {
   const v = nums(sample());
   assert.deepEqual([v[11], v[22], v[23]], [2.4, -2.6, 845.4]);
