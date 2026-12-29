@@ -1,4 +1,6 @@
-2026-12-29 · main **a0ca346c84418e0a444461283f17dd93f3e1c1e3** · [#298 同步记录 v1 本机验收](tasks/active/issue298-sync-audit.md)
+2026-12-29 · main **84a18c28d0ba4a124453b9472b9901b3e534f0f5** · [#298 同步记录 v1 本机验收](tasks/active/issue298-sync-audit.md)
+
+2026-12-29 · main **a0ca346c84418e0a444461283f17dd93f3e1c1e3** · [#300 v1](https://github.com/clearisok/zhixu-erp/issues/300) · `feat/module-300` · [订单详情分批核对和自动刷新](tasks/active/issue300-orders.md)
 
 2026-12-29 · main **676542daff0fbd03bdf0091bbaf065b951b7a935** · [#275 v3.6 成本价、报价与确认价，报价删除及后台保存](tasks/active/issue275/quote-prices-v36.md)
 

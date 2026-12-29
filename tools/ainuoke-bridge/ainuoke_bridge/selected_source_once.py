@@ -119,7 +119,7 @@ def next_source_id(value):
 
 class BudgetClient:
     def __init__(self, sdk, transport, selected, mode, material_report=None, session_owner=None, page_size=LEGACY_PAGE_SIZE,
-                 *, next_detail=None):
+                 *, next_detail=None, reuse_only=False):
         self.sdk, self.transport, self.selected, self.mode = sdk, transport, set(selected), mode
         self.lookup = {}
         self.material_report = material_report
@@ -133,6 +133,7 @@ class BudgetClient:
         self.last_page = None
         self.received_rows = 0
         self.next_detail = next_detail
+        self.reuse_only = reuse_only
 
     def login(self, username, password):
         # The common collector cannot start an unbounded second login. The
@@ -141,7 +142,11 @@ class BudgetClient:
             raise AuthExpiredError("auth_expired")
         self.login_called = True
         self.credentials = (username, password)
-        session = self.session_owner.session if self.session_owner and self.session_owner.valid() else self.sdk.login(username, password)
+        session = self.session_owner.session if self.session_owner and self.session_owner.valid() else None
+        if session is None:
+            if self.reuse_only:
+                raise AuthExpiredError("auth_expired")
+            session = self.sdk.login(username, password)
         if self.session_owner:
             self.session_owner.accept(session)
         self.transport.authenticated = True
@@ -171,7 +176,7 @@ class BudgetClient:
                        and query_context["insideOrderNo"] in {self.lookup[c] for c in self.selected if c in self.lookup})
         else:
             allowed = False
-        if not allowed:
+        if not allowed or (self.reuse_only and report != '6087105'):
             raise Refused("selected_source_query_refused")
         if self.session_owner and self.session_owner.session:
             jwt_token = self.session_owner.session.jwt_token
@@ -180,7 +185,7 @@ class BudgetClient:
         except AuthExpiredError:
             # Only an explicitly expired reused session may renew once. Fresh
             # login rejection/expiry does not cause another authentication loop.
-            if not self.session_owner or self.transport.logins or self.transport.renewals or not self.transport.explicit_session_expired:
+            if self.reuse_only or not self.session_owner or self.transport.logins or self.transport.renewals or not self.transport.explicit_session_expired:
                 raise
             self.session_owner.session = None
             session = self.sdk.login(*self.credentials)
