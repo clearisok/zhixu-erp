@@ -1,3 +1,11 @@
+# 织序 Next · 物料详情导出
+
+2026-12-29 · main **ffc3399497d23825999254ba9b8921f5cc84a736** · [#292 方案与验证](tasks/active/issue292-material-page-excel.md) · [原 #289 状态](tasks/completed/2026-12-29-before-292/CURRENT_STATE.md)
+
+「物料详情」在「原核对」左侧提供「导出数据」。v2 从任意页下载当前订单组、检索和筛选命中的全部明细，沿用页面排序和显示列，分组时保留款号。Excel 明细行数与筛选合计一致。
+
+前后端候选待评审及岗位验收，未部署。沿用现有只读查询和权限，无采集或数据库变更。以下保留主线原记录，联合发布范围不含 #292。
+
 # 织序 Next · 历史签收与开票记录联合候选
 
 2026-12-29 · main **2ca43a5840f8636c68792fd8113002c811a6c4bc** · [#283 历史签收](tasks/active/issue283-outbound.md) · [#289 开票记录](tasks/active/issue289-plan-records.md) · [联合发布授权](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8171857179)

@@ -1,3 +1,9 @@
+# Next · #292 物料详情导出
+
+2026-12-29 · main **ffc3399497d23825999254ba9b8921f5cc84a736** · [本次范围与验证](tasks/active/issue292-material-page-excel.md) · [交付记录](https://github.com/clearisok/zhixu-erp/issues/292) · [原 #289 接力](tasks/completed/2026-12-29-before-292/AI_HANDOFF.md)
+
+任务分支 `feat/292-material-page-excel`，[PR #293](https://github.com/clearisok/zhixu-erp/pull/293)。v2 从任意页导出全部匹配明细。用「筛选合计」比对行数，再对照所选列及跨页顺序。浏览器验证使用隔离样例。前后端须配套，评审、岗位验收和上线分别确认。下方为主线原记录，相关授权仅适用于原任务。
+
 # 织序 Next · 历史签收与开票记录接力
 
 2026-12-29 · main **2ca43a5840f8636c68792fd8113002c811a6c4bc** · [#283 历史签收](tasks/active/issue283-outbound.md) · [#289 开票记录](tasks/active/issue289-plan-records.md) · [联合发布授权](https://github.com/clearisok/zhixu-erp/issues/283#issuecomment-8171857179)
