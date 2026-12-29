@@ -1202,7 +1202,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
           setQuote(saved.quote); savedQuoteRef.current = structuredClone(saved.quote); setIsDirty(false);
         }
         if (checkPricing) lock.reload();
-        setConfirmationOpen(false); notify("已保存客户确认");
+        setConfirmationOpen(false);
+        notify(nextPlans ? "已保存客户确认" : "已保存 Server 客户确认");
       } catch (error) {
         const status = error && typeof error === "object" && "status" in error ? `HTTP ${String(error.status)}` : "网络/精度";
         setConfirmationError(`确认未完成（${status}）；确认输入保留，前一步已保存的报价不回滚。请关闭弹窗后显式核对 Server，不自动重试。`);
