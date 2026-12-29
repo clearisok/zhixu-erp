@@ -1,4 +1,5 @@
 import { coverage } from "./follow-coverage.ts";
+import { adviceRows } from "./tracking-advice.ts";
 import { fieldColumns, fieldModes } from "./material-fields.ts";
 import {
   draft, iname, missing, purchaseReceipts, spec, values, ways,
@@ -46,6 +47,26 @@ export function exportFields(selection: string) {
 
 const quantity = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
 const fmt = (n: number | null) => n === null ? "待核" : quantity.format(n);
+
+export function adviceExport(
+  items: readonly { r: Material; start: string }[], opt: Options, day: string, canPlan: boolean,
+) {
+  const suffixes: { row: number; col: number; text: string }[] = [];
+  const rows: (string | number)[][] = [];
+  for (const { r, start } of items) {
+    for (const line of adviceRows(r, start, opt, day, canPlan)) {
+      if (line.qty !== null && line.unit)
+        suffixes.push({ row: rows.length + 2, col: 5, text: line.unit });
+      rows.push([
+        [r.style, r.contract].filter(Boolean).join("\n"), line.name,
+        line.received ?? "待核", line.sent ?? "待核",
+        line.qty ?? ("待核 " + line.unit).trim(),
+        line.start, line.due, line.flag, line.date, line.eta,
+      ]);
+    }
+  }
+  return { rows, suffixes, canPlan };
+}
 
 export function trackingExport(
   items: readonly { r: Material }[],

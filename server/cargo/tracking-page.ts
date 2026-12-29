@@ -1,12 +1,11 @@
 import { trackingTotals } from "./tracking-totals.js";
+import { adviceParts } from "./tracking-advice.js";
 import type { PoolClient } from "pg";
 import type { GpsSnapshot, GpsTrack } from "./gps-source.js";
 import type { matchContracts } from "./gps-view.js";
 import { colorKey, materialsByTrack } from "./tracking-index.js";
 import {
-  available,
   fabric,
-  reservedShipment,
   spec,
   values,
   type Material,
@@ -133,6 +132,7 @@ export function trackingCandidates(
   }
   const words = normalize(p.q).split(/\s+/u).filter(Boolean);
   let pending = false;
+  let adviceCount = 0;
   for (const o of linked) {
     const orderTerms = normalize(o.orderTerms ?? "");
     const stats = (orderStats[o.id] = { fabric: 0, other: 0, source: 0 });
@@ -150,15 +150,12 @@ export function trackingCandidates(
         if (fabric(r)) stats.fabric++;
         else stats.other++;
         if (!matches(r, words, orderTerms)) continue;
-        const remaining = p.advice ? available(r, p, s.day) : 0;
-        if (
-          p.advice &&
-          !(remaining !== null && remaining > 0) &&
-          !r.b.some((b) => reservedShipment(b, s.day)) &&
-          !r.o.some((v) => !v.sid) &&
-          !r.b.some((b) => b.outbound === "conflict")
-        )
-          continue;
+        if (p.advice) {
+          const { need, held, issues } = adviceParts(r, p, s.day);
+          if (need === null && !held.length && !issues.some(v => !v.sid) &&
+              !r.b.some(b => b.outbound === "conflict")) continue;
+          adviceCount += Number(need !== null) + held.length + issues.length;
+        }
         const assignments = plans ? earliestPlans(r, byOrder.get(o.id) ?? []) : [];
         all.push({
           r,
@@ -170,7 +167,7 @@ export function trackingCandidates(
       }
     }
   }
-  return { all, orderStats, pending };
+  return { all, orderStats, pending, adviceCount };
 }
 
 export function sortTracking(all: ReturnType<typeof trackingCandidates>["all"], p: TrackingParams) {
@@ -212,7 +209,7 @@ export function trackingPage(
   plans: ScheduleHint[] | null,
   project?: (track: GpsTrack, orderId: string) => Material[] | undefined,
 ) {
-  const { all, orderStats, pending } = trackingCandidates(
+  const { all, orderStats, pending, adviceCount } = trackingCandidates(
     s,
     linked,
     p,
@@ -235,6 +232,7 @@ export function trackingPage(
     : all.filter((t) => keys.has(t.r.style));
   return {
     totals,
+    adviceCount: p.advice && !pending ? adviceCount : undefined,
     subtotals: totals && !flat
       ? Object.fromEntries([...keys].map((style) => [
           style, trackingTotals(selected.filter((t) => t.r.style === style), p, s.day),

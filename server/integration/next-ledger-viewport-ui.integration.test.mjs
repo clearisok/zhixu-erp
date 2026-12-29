@@ -237,7 +237,7 @@ async function exercise(t, nativeZoom) {
     await resize(1366, 768);
     const action = name => `[...document.querySelectorAll('.ops-page-actions button')].find(b => b.textContent.trim() === '${name}')`;
     const button = action("导出数据");
-    const download = async () => {
+    const download = async (name = "物料详情") => {
       const downloadPath = await mkdtemp(join(temp, "materials-"));
       await command("Browser.setDownloadBehavior", { behavior: "allow", downloadPath });
       await until(`${button}?.disabled === false`, "export ready");
@@ -247,7 +247,7 @@ async function exercise(t, nativeZoom) {
           type, x: x + width / 2, y: y + height / 2, button: "left", clickCount: 1,
         });
       }
-      const file = join(downloadPath, "物料详情.xlsx");
+      const file = join(downloadPath, name + ".xlsx");
       const bytes = await t.waitFor(() => readFile(file), { timeout: 10000 });
       const book = new ExcelJS.Workbook();
       await book.xlsx.load(bytes);
@@ -255,7 +255,7 @@ async function exercise(t, nativeZoom) {
       return book.worksheets[0];
     };
     const search = (text) => evaluate(`(() => {
-      const input = document.querySelector('.mt-search input[type=search]');
+      const input = document.querySelector('.wg-track-tools input[type=search]');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
       input.dispatchEvent(new Event("input", { bubbles: true }));
     })()`);
@@ -318,7 +318,31 @@ async function exercise(t, nativeZoom) {
     assert.equal(await evaluate(`${button}?.disabled`), true);
     await click("出运建议");
     await until("!!document.querySelector('.mt-advice')", "shipping advice");
-    assert.ok(await evaluate(`!${button}`));
+    assert.equal(await evaluate(`${button}?.disabled`), true);
+    await search("PO-BATCH");
+    await has("1–25 / 33");
+    const adviceRows = () => evaluate(`[...document.querySelectorAll('.mt-advice tbody tr')].map(tr => {
+      const cells = Array.from(tr.cells, td => td.textContent.trim());
+      const style = tr.cells[0].querySelector("div");
+      cells[0] = Array.from(style.childNodes, n => n.textContent.trim()).filter(Boolean).join("\\n");
+      return [cells[0], cells[1], Number(cells[2]), Number(cells[3]), parseFloat(cells[4]), ...cells.slice(5)];
+    })`);
+    const adviceFirst = await adviceRows();
+    assert.equal(adviceFirst.length, 25);
+    const firstAdvice = await download("出运建议");
+    await click("下一页");
+    await has("26–33 / 33");
+    await screen("advice-export-page-2");
+    const adviceSecond = await adviceRows();
+    assert.equal(adviceSecond.length, 8);
+    const secondAdvice = await download("出运建议");
+    assert.deepEqual(firstAdvice.getSheetValues(), secondAdvice.getSheetValues());
+    assert.deepEqual(secondAdvice.getSheetValues().slice(1).map(row => row.slice(1)), [
+      ["款号 / 合同", "品名 / 颜色", "入库数", "已出运", "待办数量", "开工日", "需到厂日", "出运建议", "最迟出运 / 已提日", "预计到柬日期"],
+      ...adviceFirst, ...adviceSecond,
+    ]);
+    for (let i = 2; i <= 34; i++) assert.match(secondAdvice.getCell("E" + i).numFmt, /米/);
+    assert.deepEqual(await adviceRows(), adviceSecond, "export keeps the active advice page");
 
     await visit("/transit");
     await has("1–25 / 48");
