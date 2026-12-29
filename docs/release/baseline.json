@@ -7799,6 +7799,15 @@
       "sha256": "36b4beca22f84ffefd731b6d1af061fab906a740943a465850e79f290af8efd4",
       "supersedes": "next-275-295-adopt-decision-log",
       "changeReason": "Record the approved Next pricing definitions, quote deletion protections and background editing workflow (D275-V3.6)."
+    },
+    {
+      "id": "next-275-v361-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "557d421e5d6408e10bdfb89ec139abd70baf2b52",
+      "sha256": "15ad9b07e8a50d73f3b3444e0ceda43d5ee78c9e2834f716b4a09ef52274b560",
+      "supersedes": "next-275-v36-decision-log",
+      "changeReason": "Record the approved serial save of new edits after a successful draft write and the stop conditions (D275-V3.6.1)."
     }
   ],
   "pages": [
