@@ -33,10 +33,10 @@ export async function send<T>(action: string, data: object, requestId: string) {
     return call<T>(action, payload);
   }
 }
-export function useLedger<T>(action: string, data: object, enabled = true) {
+export function useLedger<T>(action: string, data: object, enabled = true, version?: number) {
   const [tick, refresh] = useState(0);
   const body = JSON.stringify(data),
-    key = [action, body, tick].join(" ");
+    key = [action, body, tick, version].join(" ");
   const [stored, put] = useState<{ key: string; value?: T; error?: string }>();
   useEffect(() => {
     if (!enabled) return;

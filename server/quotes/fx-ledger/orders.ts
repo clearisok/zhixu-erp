@@ -22,6 +22,7 @@ import { oldLinks, priorEvidence, scopeHash, structuralIssue, type Prior } from 
 type Head = {
   id: string;
   head: string | null;
+  lifecycle?: string;
   version: number;
   quoteId: string;
   revisionId: string;
@@ -44,7 +45,7 @@ export type Candidate = {
 export async function orderHeads(c: PoolClient, filter: { quotes?: string[]; orders?: string[] }) {
   return (
     await c.query<Head>(
-      `SELECT so.id::text,v.id::text AS head,coalesce(v.version,0) AS version,
+      `SELECT so.id::text,so.lifecycle_state AS lifecycle,v.id::text AS head,coalesce(v.version,0) AS version,
    coalesce(v.quote_id,so.source_quote_id,'') AS "quoteId",coalesce(v.revision_id,so.source_revision_id,'') AS "revisionId",
    v.pricing_scope='legacy_uniform' AS legacy,(SELECT m.id::text FROM sales_order_commercial_versions m WHERE m.sales_order_id=so.id
     AND m.change_kind IN ('source_adoption','source_replacement') ORDER BY m.version DESC LIMIT 1) AS "adoptionId",
@@ -273,7 +274,7 @@ export function propose(c: Candidate, book: Book, additions?: Map<string, Price>
       priceId: prior?.priceId ?? null,
       before: l.salePrice,
       basis: prior?.confirmed ?? null,
-      rate: prior?.rate ?? null,
+      rate: l.source.laborCurrency === "CNY" ? null : prior?.rate ?? null,
       legacyEvent: prior?.event,
       target: p ? priceRow(p) : null,
       after: sale,

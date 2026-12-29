@@ -1,5 +1,6 @@
 import {recordSavedDefaults} from "./fx-ledger/policy.js";
 import {recordConfirmation} from "./price-records.js";
+import { ledgerEnabled } from "./fx-ledger/common.js";
 import { lifecycle } from "./lifecycle.js";
 import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
@@ -15,10 +16,12 @@ import { appendOperationLog } from "../operation-logs/repository.js";
 import { QuoteConflictError, QuoteInvariantError, normalizeServerQuote, validateQuote, type QuoteRecord, type ServerQuote } from "./model.js";
 import { projectQuoteResponse, type QuoteSaveContent } from "./quote-response.js";
 import { restoreRestrictedQuoteCosts } from "./restricted-save.js";
-import { createQuoteRepository, type QuoteMutationHook } from "./repository.js";
+import { createQuoteRepository, saveQuoteAggregateInTransaction, transaction, type QuoteMutationHook } from "./repository.js";
+import { recordFollowOrders, validateFollowOrders } from "./fx-ledger/revision-orders.js";
+import { retryLedgerTransaction } from "./fx-ledger/common.js";
 import { createServerQuoteDraft } from "./draft.js";
 import { allocateQuoteCode } from "./numbering.js";
-import { applyQuoteVersionCommand, type QuoteVersionCommand } from "./version-workflows.js";
+import { applyQuoteVersionCommand, preserveVersionLabels, type QuoteVersionCommand } from "./version-workflows.js";
 import { applyEstimateCommand, type EstimateCommand } from "./estimate-workflows.js";
 import { applyQuoteConfirmation, type QuoteConfirmationCommand } from "./confirmation-workflows.js";
 import { findTermsByQuoteProvenance } from "../confirmed-commercial-terms/repository.js";
@@ -207,7 +210,7 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
     async createPreparedDraftInTransaction(client: PoolClient, actor: TrustedIdentity, input: CreationInput, parameters: ServerQuote["revisions"][number]["priceVersions"][number]["pricingParameters"], names: { brand: string; salesperson: string }, context: QuoteMutationContext = {}, defaults?: {laborDescription:string;otherCost:{name:string;amount:string|null}|null}) {
       requirePermission(actor.permissions, "quote.create");
       const createdAt = now();
-      const draft = createServerQuoteDraft({ quoteId: nextUuid(), revisionId: nextUuid(), priceVersionId: nextUuid(), quoteCode: await allocateQuoteCode(client, createdAt) }, actor, createdAt);
+      const draft = createServerQuoteDraft({ quoteId: nextUuid(), revisionId: nextUuid(), priceVersionId: nextUuid(), quoteCode: await allocateQuoteCode(client, createdAt) }, actor, createdAt, input.quoteType);
       const revision = draft.revisions[0];
       revision.baseInfo = { ...revision.baseInfo, quoteType: input.quoteType, brandId: input.fields.brandId ?? "", brandName: names.brand, salespersonId: input.fields.salespersonId ?? "", salespersonName: names.salesperson, quoteStyleNo: input.fields.styleNo, styleName: input.fields.styleName, garmentLeadDate: input.fields.garmentLeadDate, note: input.fields.note };
       revision.priceVersions[0].quantity = input.fields.quantity;
@@ -252,6 +255,8 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
       const before = await repository.getById(quoteId);
       if (!before) throw new HttpError(404, "quote_not_found", "Quote not found");
       if (before.version !== command.expectedVersion) throw new QuoteConflictError();
+      if (ledgerEnabled() && before.quote.revisions.find(r => r.revisionId === before.quote.defaultRevisionId)?.baseInfo.quoteType === "distribution")
+        throw new HttpError(409, "estimate_legacy_read_only", "旧版整单估算只读，请按方案配置成本");
       const next = applyEstimateCommand(before.quote, command, { id: nextUuid, actor: actor.userName, now: now().toISOString() });
       return projectQuoteResponse(actor, await repository.save(next, command.expectedVersion, audit(actor, { ...context, workflowAction: command.action })));
     },
@@ -263,9 +268,23 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
       if (before.version !== command.expectedVersion) throw new QuoteConflictError();
       const next = applyQuoteVersionCommand(before.quote, command, { id: nextUuid, actor: actor.userName, now: now().toISOString() });
       authorizeReplacement(actor, before.quote, next);
-      return projectQuoteResponse(actor, await repository.save(next, command.expectedVersion, audit(actor, { ...context, workflowAction: command.action,
-        revisionId:command.action==="revision.create"?next.defaultRevisionId:command.revisionId,
-        ...(command.action!=="revision.create"?{priceVersionId:command.action==="price.create"?next.revisions.find(r=>r.revisionId===command.revisionId)?.priceVersions.at(-1)?.id:command.priceVersionId}:{}) })));
+      const log = audit(actor, { ...context, workflowAction: command.action,
+        revisionId: command.action === "revision.create" ? next.defaultRevisionId : command.revisionId,
+        ...(command.action !== "revision.create" ? { priceVersionId: command.action === "price.create"
+          ? next.revisions.find(r => r.revisionId === command.revisionId)?.priceVersions.at(-1)?.id : command.priceVersionId } : {}),
+      });
+      const selection = command.action === "revision.create" && command.followOrders;
+      if (!selection || command.action !== "revision.create")
+        return projectQuoteResponse(actor, await repository.save(next, command.expectedVersion, log));
+      return retryLedgerTransaction(() => transaction(pool, false, async client => {
+        await client.query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+        const bindings = await validateFollowOrders(client, actor, quoteId, command.sourceRevisionId, selection);
+        const saved = await saveQuoteAggregateInTransaction(client, next, command.expectedVersion, async (c, mutation) => {
+          await recordFollowOrders(c, actor, quoteId, command.sourceRevisionId, next.defaultRevisionId, bindings);
+          await log(c, mutation);
+        });
+        return projectQuoteResponse(actor, saved);
+      }));
     },
     async createRuntimeDraft(actor: TrustedIdentity, context: QuoteMutationContext = {}) {
       requirePermission(actor.permissions, "quote.create");
@@ -297,6 +316,9 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
       try {
         const restored = actor.permissions.includes("quote.cost.view") ? restoreRestrictedConfirmation(actor, content, before.quote) : restoreRestrictedQuoteCosts(content, before.quote);
         input = normalizeServerQuote({ ...restored, activeEstimateCost: before.quote.activeEstimateCost, estimateCostHistory: before.quote.estimateCostHistory } as ServerQuote);
+        // The restricted allowlist already restores unprojected fields from the CAS baseline.
+        if (actor.permissions.includes("quote.cost.view"))
+          preserveVersionLabels(input, before.quote, actor.permissions.includes("quote.revision.view"));
         restoreProcessingHiddenFacts(input,before.quote);
         validateQuote(input);
       } catch (error) {

@@ -10,8 +10,12 @@ const money = (v: number | null) => (v === null ? "—" : "¥" + v.toFixed(2));
 export function Mix({
   name,
   metrics,
+  pricing,
+  estimate,
 }: {
   name: string;
+  pricing?: boolean;
+  estimate?: number | null;
   metrics: ReturnType<typeof nullablePriceVersionMetrics>;
 }) {
   const items = [
@@ -22,12 +26,17 @@ export function Mix({
   ] as const;
   const sum = items.reduce((n, [, , cost]) => n + Math.max(0, cost ?? 0), 0);
   return (
-    <section id="quote-section-costs" className="ws-mix qc-page-section-anchor">
-      <div>
-        <span>{name} · 单件成本构成</span>
+    <section id="quote-section-costs" className="ws-mix qc-page-section-anchor"
+      aria-label={estimate !== undefined ? name + " · 单件成本构成" : undefined}>
+      {estimate !== undefined ? <div className="qe-cost-total">
+        <span>估算总成本（含加成）</span>
+        <strong>{money(estimate)}</strong>
+        <small>加成前 {money(metrics.preMarkupTotal)} / 件</small>
+      </div> : <div>
+        <span>{name} · {pricing ? "报价构成" : "单件成本构成"}</span>
         <strong>{money(metrics.preMarkupTotal)}</strong>
         <small>加成前 · 人民币 / 件</small>
-      </div>
+      </div>}
       <div>
         <div className="ws-scale" aria-hidden>
           {items.map(([label, , cost]) => (

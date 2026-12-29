@@ -1,0 +1,45 @@
+.qc-modal.oc-source-modal.oc-color-matching {
+  width: min(940px, calc(100% - 16px));
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.oc-color-matching > header h2 { font-family: inherit; font-size: 18px; font-weight: 650; }
+.oc-color-matching > header p { color: var(--muted); font-size: 13px; }
+.oc-color-matching .oc-source-form {
+  min-width: 0;
+  margin: 0;
+  gap: 12px;
+  font-size: 14px;
+}
+.oc-color-matching .oc-source-form p { margin: 0; }
+.oc-color-matching .oc-source-form > button { justify-self: end; }
+.oc-color-matching .oc-source-form > .qc-form-item:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.oc-color-matching .oc-source-form > .qc-form-item:first-child select { width: auto; }
+.oc-color-matching .fx5 .qc-fx-scroll { margin: 6px 0 0; }
+.oc-color-matching .fx5 .fx5-facts { margin: 2px 0 12px; }
+.oc-color-matching .fx5 .qc-fx-scroll table :is(th,td):has(select),
+.oc-color-matching .fx5 .qc-fx-scroll table:has(select) th:nth-last-child(2) { text-align: left; }
+.oc-color-matching .fx5 .qc-fx-scroll select { min-width: 96px; max-width: 224px; }
+.oc-color-matching .oc-source-table :is(th, td) {
+  color: var(--ink);
+  font-size: 14px;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.oc-color-matching .oc-source-table th { color: var(--muted); font-size: 13px; }
+.oc-color-matching .oc-source-table :is(th,td):nth-child(-n+2) { text-align: left; }
+.oc-color-matching .oc-source-table td:nth-last-child(2) { font-weight: 650; }
+@media (max-width: 700px) {
+  .oc-color-matching .oc-source-form > button { justify-self: stretch; }
+  .oc-color-matching .fx5 .qc-fx-scroll table:has(select) :is(th,td) {
+    padding: 8px 5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .oc-color-matching .fx5 .qc-fx-scroll select { min-width: 86px; padding-inline: 6px; }
+}

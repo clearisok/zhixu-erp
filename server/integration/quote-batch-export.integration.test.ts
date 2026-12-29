@@ -50,6 +50,8 @@ test("Customer batch export uses disposable Quote snapshots, bounded selections 
     const browser = createSyntheticQuoteFixture(id);
     for (const revision of browser.revisions) {
       revision.baseInfo.quoteStyleNo = revision.readOnly ? "HISTORICAL-NOT-SELECTED" : style;
+      revision.shortName = "内部初报";
+      for (const plan of revision.priceVersions) plan.shortName = "内部样价";
       revision.imageAttachmentIds = []; revision.fileAttachmentIds = []; revision.styleImageAttachmentId = null; revision.garmentMedia = []; revision.quoteDocuments = [];
     }
     browser.activeEstimateCost!.fabrics[0].name = secretProbe; browser.estimateCostHistory[0].fabrics[0].name = secretProbe;
@@ -72,6 +74,7 @@ test("Customer batch export uses disposable Quote snapshots, bounded selections 
     assert.deepEqual({ selected: manifest.selected, success: manifest.success, failed: manifest.failed, warnings: manifest.warnings }, report);
     assert.match(manifest.snapshot, /not a global snapshot/);
     assert.doesNotMatch(JSON.stringify(manifest), new RegExp(secretProbe));
+    assert.doesNotMatch(JSON.stringify(manifest), /内部初报|内部样价|shortName/);
     return { zip, report, manifest };
   };
 

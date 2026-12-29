@@ -1,0 +1,509 @@
+.lv-page {
+  container: lv/inline-size;
+  min-width: 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.fx5.lv-page .qc-card {
+  padding: 0;
+  min-width: 0;
+}
+.lv-page :is(h2, h3) {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.lv-page h3 {
+  font-size: 16px;
+}
+.lv-page small,
+.lv-page .lv-name > span,
+.lv-page .lv-event > span,
+.lv-page .lv-then > span + span,
+.lv-page .lv-ord-label > span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.lv-page .qc-button.qc-button-text {
+  padding: 5px 6px;
+  height: auto;
+  min-height: 32px;
+  white-space: nowrap;
+  font-size: 13px;
+  gap: 4px;
+}
+.lv-page .qc-button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.lv-identity,
+.lv-revisions,
+.lv-links,
+.lv-tools,
+.lv-tools > div,
+.lv-name > div,
+.lv-event > div,
+.lv-order,
+.lv-lines > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lv-identity {
+  padding: 21px 24px 14px;
+  gap: 14px;
+}
+.lv-page .lv-identity :is(.qc-quote-list-thumbnail, .qc-quote-list-thumbnail img) {
+  width: 58px;
+  height: 58px;
+  border-radius: 9px;
+  flex: none;
+}
+.lv-page .lv-identity > div,
+.lv-page .lv-name,
+.lv-page .lv-value strong,
+.lv-event,
+.lv-then,
+.lv-order span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.lv-page .lv-identity > small {
+  flex-shrink: 0;
+}
+.lv-page .lv-plan[data-focus="true"] {
+  box-shadow: inset 3px 0 var(--forest);
+}
+.lv-page .lv-result {
+  padding-inline: 24px;
+}
+.lv-page .lv-history .lv-then > span + span {
+  display: block;
+}
+.lv-page .lv-history li {
+  scroll-margin-top: 80px;
+}
+.lv-order .lv-ord-label small {
+  font-size: 12px;
+}
+.lv-page .lv-ord-label > .lv-follow {
+  color: var(--forest);
+  font-weight: 600;
+}
+.lv-page .lv-history .lv-event > div {
+  flex-wrap: wrap;
+}
+.lv-page .lv-tools .qc-button-text {
+  white-space: normal;
+  text-align: left;
+}
+.lv-modal .lv-basis-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lv-page .lv-identity h2 {
+  font-size: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  align-items: baseline;
+  margin-bottom: 3px;
+}
+.lv-identity h2 span {
+  font-size: 16px;
+  font-weight: 550;
+}
+.lv-identity > small,
+.lv-tools > div {
+  margin-left: auto;
+}
+.lv-revisions {
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+/* Share the longest tab's natural width, including its current or in-use badge. */
+.lv-revisions > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: max-content;
+  flex: none;
+  gap: 8px;
+}
+.lv-page .lv-revisions .qc-button.qc-button-text {
+  position: relative;
+  font-size: 15px;
+  border-radius: 0;
+  color: var(--muted);
+  flex-direction: column;
+  min-height: 62px;
+  min-width: max-content;
+  padding: 6px 14px 8px;
+  justify-content: center;
+  gap: 3px;
+  border-bottom: 3px solid transparent;
+}
+.lv-revision-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 22px;
+}
+.lv-revisions time,
+.lv-revisions .lv-date-missing {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.lv-page .lv-revisions .qc-button.qc-button-text[aria-pressed="true"] {
+  color: var(--forest);
+  border-bottom-color: var(--forest);
+  font-weight: 650;
+}
+.lv-revisions small {
+  color: var(--amber);
+  font-size: 12px;
+}
+.lv-revisions button:first-child small {
+  background: var(--mint);
+  color: var(--forest);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.lv-plan + .lv-plan,
+.lv-order {
+  border-top: 1px solid var(--line);
+}
+.lv-summary {
+  display: grid;
+  grid-template-columns: minmax(165px, 1.45fr) repeat(3, minmax(90px, 1fr)) minmax(177px, auto);
+  gap: 16px;
+  align-items: center;
+  padding: 20px 24px;
+}
+@container lv (min-width:851px) {
+  .qc-card:has(.lv-confirm) .lv-summary {
+    grid-template-columns: minmax(165px, 1.45fr) repeat(3, minmax(90px, 1fr)) 244px;
+  }
+}
+.lv-name,
+.lv-value,
+.lv-event,
+.lv-then {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.lv-name > div {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lv-value > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lv-value > strong {
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 620;
+}
+.lv-summary > .lv-value:nth-child(2) strong {
+  font-size: 18px;
+}
+.lv-value strong[data-tone="gain"] {
+  color: #05694f;
+}
+.lv-value strong[data-tone="loss"] {
+  color: #aa3a2b;
+}
+.lv-links {
+  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.lv-history {
+  background: var(--cream);
+  border-radius: 9px;
+  list-style: none;
+  margin: 0 22px 18px;
+  padding: 5px 0;
+}
+.lv-history li {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: minmax(235px, 1.2fr) minmax(165px, 1fr) auto;
+  padding: 14px 16px 14px 42px;
+  scroll-margin-top: 90px;
+}
+.lv-history li:before {
+  position: absolute;
+  content: "";
+  width: 1px;
+  left: 22px;
+  top: 0;
+  bottom: 0;
+  background: var(--line);
+}
+.lv-history li:first-child:before {
+  top: 50%;
+}
+.lv-history li:last-child:before {
+  bottom: 50%;
+}
+.lv-history li:after {
+  position: absolute;
+  content: "";
+  left: 18px;
+  top: calc(50% - 4px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #b7c1d6;
+}
+.lv-history li[data-current="true"]:after,
+.lv-history li[data-focus="true"]:after {
+  background: var(--forest);
+}
+.lv-history li[data-current="true"],
+.lv-plan[data-focus="true"] {
+  background: var(--mint);
+}
+.lv-history li[data-focus="true"] {
+  box-shadow: inset 3px 0 var(--forest);
+  background: var(--mint);
+}
+.lv-event > div {
+  gap: 7px;
+}
+.lv-event small {
+  color: var(--forest);
+  font-size: 12px;
+}
+.lv-history .lv-event > span,
+.lv-history .lv-then > span + span {
+  font-size: 12px;
+}
+.lv-then small {
+  font-size: 12px;
+  margin-left: 8px;
+}
+.lv-orders {
+  scroll-margin-top: 80px;
+}
+.lv-tools {
+  padding: 14px 24px;
+  flex-wrap: wrap;
+}
+.lv-tools select.qc-control {
+  min-width: 128px;
+  max-width: 155px;
+  width: auto;
+}
+.lv-tools input.qc-control {
+  width: min(190px, 100%);
+  min-width: 0;
+}
+.lv-order {
+  padding: 14px 24px;
+  gap: 32px;
+}
+.lv-order-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 110px;
+}
+@container lv (min-width:931px) {
+  .lv-orders:has(.lv-order-actions .qc-button-secondary) .lv-order-actions { min-width: 176px; }
+}
+@container lv (max-width:930px) {
+  .lv-order-actions {
+    flex-direction: column;
+    gap: 3px;
+    align-items: flex-end;
+  }
+}
+.lv-ord-label {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 150px;
+}
+.lv-page .lv-ord-label .qc-button.qc-button-text {
+  padding-inline: 0;
+  font-size: 14px;
+}
+.lv-lines {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.lv-lines > div {
+  display: grid;
+  grid-template-columns: minmax(145px, 1fr) minmax(98px, 0.6fr) minmax(95px, 0.5fr);
+  gap: 10px;
+  justify-items: start;
+  font-size: 13px;
+}
+.lv-lines > div span:nth-child(2) {
+  white-space: nowrap;
+}
+.lv-empty {
+  padding: 22px;
+  text-align: center;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.lv-modal .fx5-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 14px;
+  margin-bottom: 8px;
+}
+.lv-modal .fx5-facts > div:nth-child(2) {
+  grid-column: span 2;
+}
+.lv-modal .fx5-facts + .fx5-facts,
+.lv-modal section {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.lv-modal section h3 {
+  margin-bottom: 12px;
+}
+@container lv (max-width:850px) {
+  .lv-summary {
+    padding: 16px;
+    gap: 10px;
+    grid-template-columns: minmax(142px, 1.3fr) repeat(3, minmax(80px, 1fr)) auto;
+  }
+  .lv-identity,
+  .lv-revisions,
+  .lv-tools,
+  .lv-order {
+    padding-inline: 16px;
+  }
+  .lv-history {
+    margin-inline: 12px;
+  }
+  .lv-summary .lv-links {
+    gap: 1px;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .lv-history li {
+    grid-template-columns: minmax(200px, 1.2fr) minmax(140px, 1fr) auto;
+    gap: 6px;
+  }
+  .lv-history .lv-links {
+    max-width: 156px;
+    gap: 0;
+  }
+  .lv-order {
+    gap: 16px;
+  }
+  .lv-ord-label {
+    min-width: 110px;
+  }
+}
+@container lv (max-width:650px) {
+  .lv-identity > small {
+    display: none;
+  }
+  .lv-identity {
+    gap: 10px;
+  }
+  .lv-page .lv-identity h2 {
+    font-size: 18px;
+  }
+  .lv-identity h2 span {
+    font-size: 14px;
+  }
+  .lv-identity small {
+    font-size: 12px;
+  }
+  .lv-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 5px;
+  }
+  .lv-name {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .lv-summary .lv-links {
+    grid-column: 1/-1;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .lv-summary .lv-value strong,
+  .lv-summary > .lv-value:nth-child(2) strong {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  .lv-history li {
+    grid-template-columns: 1fr;
+    padding: 12px 12px 12px 32px;
+    gap: 10px;
+  }
+  .lv-history li:before {
+    left: 15px;
+  }
+  .lv-history li:after {
+    left: 11px;
+  }
+  .lv-then {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .lv-history .lv-links {
+    max-width: none;
+  }
+  .lv-tools > div {
+    width: 100%;
+    margin: 0;
+  }
+  .lv-tools input.qc-control {
+    flex: 1;
+  }
+  .lv-order {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .lv-order-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .lv-lines {
+    grid-column: 1/-1;
+  }
+  .lv-lines > div {
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+  }
+  .lv-lines > div span:first-child {
+    grid-column: 1/-1;
+  }
+}
+@container lv (min-width:651px) {
+  .lv-summary .lv-links {
+    grid-column: 5;
+  }
+}

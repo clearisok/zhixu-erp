@@ -8,6 +8,7 @@ import type { PriceVersion } from "../model/quote-view-model";
 export function QuotePricingSettings({
   open,
   laborOnly=false,
+  title = "报价设置",
   priceVersion,
   readOnly = false,
   settings,
@@ -16,6 +17,7 @@ export function QuotePricingSettings({
 }: {
   open: boolean;
   laborOnly?:boolean;
+  title?: string;
   priceVersion: PriceVersion;
   readOnly?: boolean;
   settings?: GlobalQuoteSettings;
@@ -42,7 +44,7 @@ export function QuotePricingSettings({
     onPriceVersionChange({...version,pricingParameters:next});
   };
 
-  return <Modal open={open} className="qc-pricing-settings-modal" title="报价设置" description={readOnly ? `价格版本「${priceVersion.name}」的制作方案快照只读。` : `为当前价格版本「${priceVersion.name}」选择制作方案；全局标准在系统设置中维护。`} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>完成</Button>}>
+  return <Modal open={open} className="qc-pricing-settings-modal" title={title} description={readOnly ? `价格版本「${priceVersion.name}」的制作方案快照只读。` : `为当前价格版本「${priceVersion.name}」选择制作方案；全局标准在系统设置中维护。`} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>完成</Button>}>
     <section className="qc-pricing-setting-section">
       <header><div><strong>当前价格版本制作方案</strong><small>下方数值是本价格版本的独立快照；选择新方案后须保存报价，不会修改全局标准或其他版本。</small></div></header>
       <ManufacturingSchemeSelector presets={presets} value={pricing.manufacturingPresetId} disabled={readOnly} label="当前价格版本制作方案" onChange={id => { if (id) selectPreset(id); }} />
@@ -51,7 +53,7 @@ export function QuotePricingSettings({
         <label>制作国家<input className="qc-control" value={pricing.manufacturingCountry} onChange={e=>patch({manufacturingCountry:e.target.value})}/></label>
         <label>加工币种<select className="qc-control" disabled={!!priceVersion.confirmation} value={pricing.laborCurrency} onChange={e=>patch({laborCurrency:e.target.value==="USD"?"USD":"CNY"})}><option>USD</option><option>CNY</option></select></label>
         {!laborOnly&&<>
-          <label>成本加成率 %<NullableNumberInput className="qc-control" min="0" value={pricing.markupRate} onValueChange={markupRate=>patch({markupRate})}/></label>
+          <label>成本加成率 %<NullableNumberInput aria-label="成本加成率" className="qc-control" min="0" value={pricing.markupRate} onValueChange={markupRate=>patch({markupRate})}/></label>
           <div><label><input type="checkbox" checked={pricing.includeFreight} onChange={e=>patch({includeFreight:e.target.checked})}/> 计入运费</label>
           {pricing.includeFreight&&<><input aria-label="运费名称" className="qc-control" value={pricing.freightName} onChange={e=>patch({freightName:e.target.value})}/><label>运费（元 / 件）<NullableNumberInput className="qc-control" min="0" value={pricing.freightAmount} onValueChange={freightAmount=>patch({freightAmount})}/></label></>}</div>
           {pricing.laborCurrency==="USD"&&<label>USD/CNY 汇率<NullableNumberInput className="qc-control" min="0" value={pricing.usdCnyRate} onValueChange={usdCnyRate=>patch({usdCnyRate})}/></label>}

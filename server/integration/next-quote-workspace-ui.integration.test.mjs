@@ -4,8 +4,20 @@ import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 
 test("Next page controls, personal quote preferences, confirmed amounts, archive and restore", { timeout: 120000 }, async t => {
+  const prior = process.env.WEAVEOPS_FX_LEDGER;
+  process.env.WEAVEOPS_FX_LEDGER = "1";
+  t.after(() => {
+    if (prior === undefined) delete process.env.WEAVEOPS_FX_LEDGER;
+    else process.env.WEAVEOPS_FX_LEDGER = prior;
+  });
   const f = await startFulfillment(t, { withUi: true });
-  await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-finance','quote.create'),('drill-finance','style_progress.read'),('drill-buyer','quote.view')");
+  // The two revisions share a quote date, but V2 was created just after midnight in Shanghai.
+  await f.pool.query(`UPDATE quote_center_revisions
+    SET metadata=jsonb_set(metadata, '{createdAt}', to_jsonb('2026-12-18T16:05:00Z'::text))
+    WHERE quote_id='PT-042' AND id='PT-042-v2'`);
+  await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-finance','quote.create'),('drill-finance','estimate.view'),('drill-finance','quote.revision.view'),('drill-finance','style_progress.read'),('drill-buyer','quote.view'),('drill-follow','quote.view'),('drill-follow','quote.cost.view')");
+  const limited = await f.request("buyer", "quotes/fx-event", { action: "v5.overview", quoteId: "PT-042" });
+  assert.deepEqual(limited.revisionDates, { "PT-042-v2": "2026-12-19" }, "no historical dates without revision access");
   await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
     const resize = async width => {
       await command("Emulation.setDeviceMetricsOverride", { width, height: width < 700 ? 844 : 900, deviceScaleFactor: 1, mobile: width < 700 });
@@ -21,7 +33,7 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     const board = ".ops-page-views .wb-tabs";
     const gear = ".ops-page-actions button[aria-label=报价中心设置]";
     const more = ".ops-page-actions button[aria-label=更多报价操作]";
-    const file = ".wn-file-buttons button:first-child";
+    const file = ".wb-inspector .qc-button-text";
     const approved = "[...document.querySelectorAll('.wb-quote')].find(b=>b.innerText.includes('FX-670'))";
     const detail = ".wn-filing-row button[aria-label]";
     const save = ".qc-modal footer button";
@@ -30,15 +42,57 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await visit("/quote-center");
     await wait(".wb-quote");
     await click(".wb-quote", "FX-670");
-    await has("单件成本");
+    await has("估算总成本");
     await until("document.querySelector('.wb-inspector h2').textContent==='FX-670'", "selection");
-    await until("document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.naturalWidth>0)", "quote thumbnails");
+    await until("document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.complete && i.naturalWidth>0)", "quote thumbnails");
+    await until("document.querySelector('.wb-feature img')?.naturalWidth>0", "selected quote image");
+    assert.ok(await evaluate("[...document.querySelectorAll('.wp-grid tbody td > strong, .wp-grid td > b')].every(n=>parseFloat(getComputedStyle(n).fontSize)>=14)"));
     await screen("quote-1440");
-    const amounts = await evaluate("[...document.querySelectorAll('.wn-unit-prices strong')].map(x=>x.innerText)");
-    assert.match(amounts[0], /^¥\d+\.\d{2}$/);
-    assert.notEqual(amounts[1], amounts[2]);
-    assert.equal(amounts[2], "¥29.00");
+    const amounts = await evaluate("[...document.querySelectorAll('.wp-grid tbody tr:first-child td strong')].map(x=>x.innerText)");
+    const summary = await f.request("finance", "quotes/fx-event", { action: "v5.priceSummary", quoteId: "FX-670" });
+    assert.equal(amounts[0], "¥29.00");
+    assert.equal(amounts[1], "¥" + summary.groups[0].rows[0].estimateTotal.toFixed(2));
+    assert.equal(await evaluate("document.querySelector('.wb-inspector').innerText.includes('单件成本')"), false);
     assert.ok(await evaluate(approved + ".innerText.includes('¥29.00')"));
+    await click(".wb-quote", "PT-042");
+    await until("document.querySelectorAll('.wp-grid tbody tr').length===2 && document.querySelectorAll('.wp-tools h3').length===1", "only the two current plans");
+    await until("document.querySelector('.wb-feature img')?.naturalWidth>0", "current revision image");
+    await screen("current-revision");
+    await click(".wp-tabs button", "全部记录");
+    await wait("select[aria-label=筛选修订]");
+    await until("document.querySelectorAll('.wp-records tr[data-selected]').length===4", "two revisions and two plans");
+    assert.equal(await evaluate("document.querySelector('.wp-prices').innerText.includes('维护目标价')"), false);
+    const history = ".wp-records tr[data-selected]:last-child button";
+    await evaluate("document.querySelector('" + history + "').focus()");
+    await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    await until("document.querySelector('" + history + "').ariaPressed==='true'", "keyboard selection");
+    const chosen = await evaluate("document.querySelector('" + history + "').ariaLabel");
+    await screen("multi-revision");
+    await click(".wn-file-buttons button", "版本与价格");
+    await wait(".fx5-page [data-focus=true]");
+    await until("document.querySelectorAll('.lv-revisions button').length===2 && document.querySelector('.lv-identity img')?.naturalWidth>0", "grouped revisions and image");
+    const revisionWidths = await evaluate("[...document.querySelectorAll('.lv-revisions button')].map(b=>b.offsetWidth)");
+    assert.equal(revisionWidths[0], revisionWidths[1], "the current badge does not widen one revision tab");
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('.lv-revisions button time')].map(d=>d.innerText)"),
+      ["2026-12-19", "2026-12-18"], "revision creation dates use Shanghai days, independent of the quote date");
+    await click(".lv-revisions button:first-child");
+    await until("document.querySelector('.lv-revisions button:first-child').ariaPressed==='true' && document.querySelectorAll('.lv-plan').length===2", "current revision shows only its plans");
+    await screen("grouped-revisions");
+    await resize(320);
+    await until(`[...document.querySelectorAll('.lv-revisions button')].every(b=>{
+      const day = b.querySelector('time').getBoundingClientRect();
+      const name = b.querySelector('.lv-revision-name').getBoundingClientRect();
+      const tab = b.getBoundingClientRect();
+      return day.top >= name.bottom && day.bottom <= tab.bottom && day.left >= tab.left && day.right <= tab.right;
+    })`, "revision dates fit below labels on a narrow screen");
+    await screen("grouped-revisions-320");
+    await resize(1440);
+    await click("button[aria-label=返回报价中心]");
+    await until("document.querySelector('.wp-records button[aria-pressed=true]')?.ariaLabel===" + JSON.stringify(chosen), "price selection restored");
+    await click(".wb-quote", "FX-670");
+    await until("document.querySelector('.wp-grid')?.innerText.includes('29.00')", "return to original quote");
+    assert.match(amounts[1], /^¥\d+\.\d{2}$/);
     const rects = await evaluate(JSON.stringify([".ops-topbar-heading", board, gear, more, ".wn-compare", ".ops-page-actions > .qc-button-primary"]) +
       ".map(s=>document.querySelector(s).getBoundingClientRect().toJSON())");
     for (const [i, rect] of rects.entries()) {
@@ -93,7 +147,7 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await click(".qc-list-more-menu button","查看已归档");
     await until("document.querySelectorAll('.wb-quote').length===1 && !!" + approved, "archived FX-670");
     await screen("archive-1440");
-    await click(".wn-file-buttons button", "打开报价");
+    await click(".wn-file-buttons button", "版本与价格");
     await wait("button[aria-label=返回报价中心]");
     await click("button[aria-label=返回报价中心]");
     await until("document.querySelectorAll('.wb-quote').length===1 && !!" + approved, "return from editor");
@@ -113,7 +167,11 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await wait(".wb-quote");
     for (const width of [1024, 768, 390, 320]) {
       await resize(width);
+      await wait(".wp-grid");
+      await until("document.querySelector('.wb-feature img')?.naturalWidth>0", "responsive style image");
+      assert.ok(await evaluate("parseFloat(getComputedStyle(document.querySelector('.wp-grid td > strong')).fontSize)>=14"));
       await screen("quote-" + width);
+      assert.ok(await evaluate("document.querySelector('.wp-grid').scrollWidth<=document.querySelector('.wp-grid').clientWidth+1"));
       if (width === 390) {
         assert.ok(await evaluate(`(() => {
           const rect = s => document.querySelector(s).getBoundingClientRect();
@@ -135,11 +193,59 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     await click(gear);
     await wait(".wn-pref-grid");
     await screen("settings-390");
+    await login("follow");
+    await visit("/quote-center?view=board");
+    await click(".wb-quote", "DR-992");
+    await wait(".wp-grid");
+    await click(".wp-tabs button", "全部记录");
+    await wait(".wp-records button[aria-label*=加厚款]");
+    await click(".wp-records button[aria-label*=加厚款]");
+    await until("document.querySelector('.wp-records button[aria-label*=加厚款]').ariaPressed==='true'", "cost only");
+    assert.doesNotMatch(await evaluate("document.querySelector('.wb-inspector').innerText"), /估算总成本|客户确认|成衣报价|维护目标价/);
+    await click(".wn-file-buttons button", "版本与价格");
+    await wait(".fx5-page .lv-plan[data-focus=true]");
+    assert.ok(await evaluate("document.querySelector('.fx5-page .lv-plan[data-focus=true]').innerText.includes('加厚款')"));
     await login("buyer");
     await visit("/quote-center");
     await wait(".wb-quote");
-    assert.equal(await evaluate("document.querySelector('.wn-unit-prices').innerText.includes('单件成本')"), false);
+    assert.equal(await evaluate("document.querySelector('.wb-inspector').innerText.includes('估算总成本')"), false);
+    assert.equal(await evaluate("!!document.querySelector('.wp-prices')"), false);
     await screen("restricted-390");
+    await f.pool.query("INSERT INTO app_role_permissions SELECT 'drill-planner',key FROM app_permissions ON CONFLICT DO NOTHING");
+    await login("planner");
+    await resize(1440);
+    await visit("/quote-center/detail?id=DR-992&prices=1");
+    await click("button", "议价与改配");
+    await click(".qo-orders input[type=checkbox]:enabled");
+    const within = "s => {const el=document.querySelector(s);return el && el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1}";
+    const fits = (name) => until(
+      JSON.stringify([".qo-prices",".qo-prices .qc-modal-body",".qo-prices footer",name])+".every("+within+")",
+      "order pricing controls fit within the dialog",
+    );
+    assert.ok(await evaluate("parseFloat(getComputedStyle(document.querySelector('.qo-orders td:nth-child(2)')).fontSize)>=14"));
+    assert.ok(await evaluate("document.querySelector('.qo-rule select').offsetTop===document.querySelector('.qo-rule input').offsetTop"));
+    await fits(".qo-orders");
+    await screen("order-pricing");
+    for (const width of [390,320]) {
+      await resize(width);
+      await fits(".qo-orders");
+      assert.ok(await evaluate(`(() => {
+        const box = document.querySelector('.qo-orders input[type=checkbox]');
+        const number = document.querySelector('.qo-orders td strong');
+        return box.getBoundingClientRect().right + 4 <= number.getBoundingClientRect().left
+          && parseFloat(getComputedStyle(number).fontSize) >= 14;
+      })()`), "mobile order number is legible and clear of the checkbox");
+      if (width === 390) await screen("order-pricing-390");
+    }
+    await click(".qo-prices footer button", "预览调整");
+    await wait(".qo-preview input");
+    await fits(".qo-preview");
+    await screen("order-pricing-preview-320");
+    await click(".qo-tabs button","调价历史");
+    await wait(".qo-prices [aria-label=订单调价历史]");
+    await click(".qo-tabs button","关联订单");
+    await wait(".qo-preview input");
+    await click(".qo-prices footer button", "关闭");
     assert.deepEqual(errors, []);
   });
 });

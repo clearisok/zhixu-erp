@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import type { TrustedIdentity } from "../auth/session.js";
 import { requirePermission } from "../auth/permissions.js";
 import { HttpError } from "../http/errors.js";
+import { ledgerEnabled } from "./fx-ledger/common.js";
 import {
   copyQuoteFromDefaultRevision,
   normalizeCopyQuoteStyleNo,
@@ -68,6 +69,18 @@ export function lifecycle(
         createdAt: now.toISOString(),
         today: shanghaiDate(now).isoDate,
       });
+      const first = copy.revisions[0];
+      delete first.shortName;
+      if (ledgerEnabled() && base.quoteType === "distribution") {
+        first.shortName = "初报";
+        const source = quote.revisions.find(r => r.revisionId === quote.defaultRevisionId)!;
+        // Whole-quote copies re-key plans in source order. Never match by name.
+        first.priceVersions.forEach((plan, index) => {
+          const label = source.priceVersions[index].shortName;
+          if (label) plan.shortName = label;
+          else if (first.priceVersions.length === 1 && plan.name === "基础价格") plan.shortName = "基础价";
+        });
+      }
       return createQuoteRepository(pool).createInTransaction(client, copy as unknown as ServerQuote, audit);
     }
     if (action === "delete") {

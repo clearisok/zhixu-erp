@@ -1,7 +1,9 @@
 "use client";
 import {useServerNavigationProtection} from '@/components/foundation/server-navigation-protection';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Button,FormItem,Modal} from '@/components/foundation';
+import {Button,FormItem,Modal,StatusTag} from '@/components/foundation';
+import {nextDeskEnabled} from '../authority/quote-authority';
+import './quote-order-pricing.css';
 import {useServerSession} from '@/features/server-auth';
 import {orderPricingRequest,OrderSourceError,OrderBusinessSourceButton} from '@/features/order-center/components/order-business-source-button';
 import type {listQuoteOrderPrices,previewSaleAdjustment,readSaleAdjustmentHistory,readSaleAdjustmentReceipt,SaleRule} from '../../../server/sales-orders/sale-adjustment-service';
@@ -19,7 +21,72 @@ export function PriceAdjustmentHistory({quoteId,salesOrderId,refresh=0}:{quoteId
  const scope=JSON.stringify([quoteId,salesOrderId,session.user?.id,session.permissions]);
  useEffect(()=>{let active=true;if(!session.hasPermission('quote.view')||!session.hasPermission('order.view'))return;
  void orderPricingRequest<History>('/api/v1/order-price-adjustments?'+new URLSearchParams({...quoteId?{quoteId}:{},...salesOrderId?{salesOrderId}:{},offset:String(offset)})).then(v=>{if(active){setHistory(v);setLoadedScope(scope);setError('');}}).catch(()=>{if(active){setHistory(null);setError('调价历史暂不可用。');}});return()=>{active=false;};},[scope,offset,refresh,quoteId,salesOrderId,session]);
- return <section aria-label="订单调价历史" data-history-empty={loadedScope===scope&&history?.items.length===0&&offset===0&&!error||undefined}><h3>订单调价历史</h3>{error&&<p role="status">{error}</p>}{loadedScope===scope&&history?.items.length?<div className="oc-source-table"><table><thead><tr><th>时间 / 操作</th><th>订单</th><th>调整前 → 调整后</th><th>原因 / 操作人</th><th>结果</th></tr></thead><tbody>{history.items.map((h,i)=><tr key={h.operationId+'-'+h.salesOrderId+'-'+i}><td>{h.createdAt}<small>操作 {h.operationId.slice(0,8)}</small></td><td>{h.orderNo}</td><td>{h.after.map((line,j)=><div key={j}>{line.colorName??'全单'}：{priceText((h.before.find(before=>before.colorId===line.colorId)??h.before.find(before=>before.colorId===null))?.sale)} → {priceText(line.sale)}</div>)}</td><td>{h.reason??'说明受限'}<small>{h.actor}</small></td><td>{h.status==='updated'?'已调整':h.status==='unchanged'?'价格相同':'未完成'}</td></tr>)}</tbody></table></div>:history?<p>暂无订单议价记录。</p>:null}<div className="oc-business-source-search"><Button size="compact" variant="text" disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-50))}>上一页历史</Button><Button size="compact" variant="text" disabled={!history?.hasMore} onClick={()=>setOffset(offset+50)}>下一页历史</Button></div></section>;
+  return (
+    <section
+      aria-label="订单调价历史"
+      data-history-empty={(loadedScope === scope && history?.items.length === 0 && offset === 0 && !error) || undefined}
+    >
+      <h3>订单调价历史</h3>
+      {error && <p role="status">{error}</p>}
+      {loadedScope === scope && history?.items.length ? (
+        <div className="oc-source-table qo-history">
+          <table aria-label="成交价调整历史">
+            <thead>
+              <tr>
+                <th>时间 / 操作</th>
+                <th>订单</th>
+                <th>调整前 → 调整后</th>
+                <th>原因 / 操作人</th>
+                <th>结果</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.items.map((h, i) => (
+                <tr key={h.operationId + "-" + h.salesOrderId + "-" + i}>
+                  <td>
+                    {h.createdAt}
+                    <small>操作 {h.operationId.slice(0, 8)}</small>
+                  </td>
+                  <td data-label="订单">{h.orderNo}</td>
+                  <td data-label="价格变化">
+                    {h.after.map((line, j) => (
+                      <div key={j}>
+                        {line.colorName ?? "全单"}：
+                        {priceText(
+                          (
+                            h.before.find((before) => before.colorId === line.colorId) ??
+                            h.before.find((before) => before.colorId === null)
+                          )?.sale,
+                        )}{" "}
+                        → {priceText(line.sale)}
+                      </div>
+                    ))}
+                  </td>
+                  <td data-label="调整原因">
+                    {h.reason ?? "说明受限"}
+                    <small>{h.actor}</small>
+                  </td>
+                  <td data-label="结果">
+                    {h.status === "updated" ? "已调整" : h.status === "unchanged" ? "价格相同" : "未完成"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : history ? (
+        <p>暂无订单议价记录。</p>
+      ) : null}
+      <div className="oc-business-source-search">
+        <Button size="compact" variant="text" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 50))}>
+          上一页历史
+        </Button>
+        <Button size="compact" variant="text" disabled={!history?.hasMore} onClick={() => setOffset(offset + 50)}>
+          下一页历史
+        </Button>
+      </div>
+    </section>
+  );
 }
 export function QuoteOrderPriceEntry({quoteId,disabled=false,laborOnly=false}:{quoteId:string;disabled?:boolean;laborOnly?:boolean}){
  const session=useServerSession();const [open,setOpen]=useState(false);return <><Button size="compact" variant="secondary" disabled={disabled} onClick={()=>setOpen(true)}>关联订单</Button><QuoteOrderPricingDialog key={quoteId+session.user?.id+JSON.stringify(session.permissions)} open={open} onClose={()=>setOpen(false)} quoteId={quoteId} laborOnly={laborOnly}/></>;
@@ -34,6 +101,7 @@ export function QuoteOrderPricingDialog(props:{open:boolean;onClose:()=>void;quo
 function SaleOrderPricingDialog({open,onClose,quoteId,historyOnly=false,laborAvailable,onLabor}:{open:boolean;onClose:()=>void;quoteId?:string;historyOnly?:boolean;laborAvailable:boolean;onLabor:()=>void}){
  const session=useServerSession(),lock=useRef(false),mounted=useRef(true);
  const [rows,setRows]=useState<Row[]>([]),[selected,setSelected]=useState<Record<string,Row>>({}),[search,setSearch]=useState(''),[offset,setOffset]=useState(0),[more,setMore]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[step,setStep]=useState(1),[tab,setTab]=useState(historyOnly?'history':'orders'),[sourceGuard,setSourceGuard]=useState(false);
+ const [searchDraft, setSearchDraft] = useState("");
  const [pendingBody,setPendingBody]=useState<{requestId:string;body:object}|null>(null);
  const [otherPricePending,setOtherPricePending]=useState(false),[pendingUnavailable,setPendingUnavailable]=useState(false);
  const [rule,setRule]=useState<SaleRule>({kind:'amount',value:'0'}),[reason,setReason]=useState(''),[preview,setPreview]=useState<Preview|null>(null),[previewDirty,setPreviewDirty]=useState(false),[overrides,setOverrides]=useState<Record<string,Record<string,string>>>({}),[pendingId,setPendingId]=useState<string|null>(null),[receipt,setReceipt]=useState<Receipt|null>(null),[historyRefresh,setHistoryRefresh]=useState(0);
@@ -46,6 +114,7 @@ function SaleOrderPricingDialog({open,onClose,quoteId,historyOnly=false,laborAva
  const run=useCallback(async(fn:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await fn();}catch(e){if(e instanceof OrderSourceError&&(e.status===401||e.status===403)){setRows([]);setPreview(null);setSelected({});setOverrides({});setReceipt(null);if(e.status===401)session.invalidate();else void session.refresh();}if(mounted.current)setMessage(e instanceof OrderSourceError?`操作未完成（${e.code}），请重新核对。`:'请求结果未确认。请读取原回执；不会自动重新调价。');}finally{lock.current=false;if(mounted.current)setBusy(false);}},[session]);
  const load=useCallback(async(next=0)=>{const v=await orderPricingRequest<Awaited<ReturnType<typeof listQuoteOrderPrices>>>('/api/v1/quote-order-prices?'+new URLSearchParams({...quoteId?{quoteId}:{},search,offset:String(next)}));if(mounted.current){setRows(v.items);setOffset(next);setMore(v.hasMore);}},[quoteId,search]);
  useEffect(()=>{let active=true;void Promise.resolve().then(()=>{if(active&&open&&!historyOnly)void run(()=>load());});return()=>{active=false;};},[open,quoteId,historyOnly,run,load]);
+ function findOrders(){if(searchDraft===search)void run(()=>load());else setSearch(searchDraft);}
  function choose(row:Row,checked:boolean){const next={...selected};if(checked)next[row.id]=row;else delete next[row.id];if(Object.keys(next).length>25){setMessage('每次最多选择25张订单。');return;}setSelected(next);setPreview(null);setOverrides({});}
  async function makePreview(){if(!newSaleAllowed())return;const p=await orderPricingRequest<Preview>('/api/v1/order-price-adjustments/preview',{rule,items:Object.keys(selected).map(salesOrderId=>({salesOrderId,...(preview?.items.filter(i=>i.status==='ready').find(i=>i.salesOrderId===salesOrderId)?{expectedVersion:preview.items.filter(i=>i.status==='ready').find(i=>i.salesOrderId===salesOrderId)!.expectedVersion}:{}),...(overrides[salesOrderId]?{overrides:Object.entries(overrides[salesOrderId]).map(([color,price])=>({colorId:color==='__all__'?null:color,price}))}:{})}))});if(!mounted.current)return;setPreview(p);setPreviewDirty(false);setStep(2);const draft:Record<string,Record<string,string>>={};for(const item of p.items)if(item.status==='ready')draft[item.salesOrderId]=Object.fromEntries(item.after.map(l=>[l.colorId??'__all__',l.sale.visibility==='allowed'?l.sale.value.price??'':'']));setOverrides(draft);}
  function clearPending(){window.sessionStorage.removeItem(pendingKey);setPendingId(null);setPendingBody(null);setReceipt(null);setHistoryRefresh(v=>v+1);}
@@ -63,15 +132,379 @@ function SaleOrderPricingDialog({open,onClose,quoteId,historyOnly=false,laborAva
  function newSaleAllowed(){const locks=priceOperationLocks(window.sessionStorage,session.user?.id??'anonymous');if(!allowed||locks.sale||locks.labor||sourceGuard){setMessage('请先核对原价格请求，当前不能开始新的成交价调整。');return false;}return true;}
  const closeDialog=()=>{if(busy||sourceGuard||pendingId||pendingUnavailable)return;setStep(1);setPreview(null);setSelected({});setOverrides({});setReason('');onClose();};
  const readyCount=preview?.items.filter(i=>i.status==='ready').length??0;
- return <Modal open={open} title={quoteId?'关联订单与成交价':'订单成交价管理'} description="单独与批量议价都只影响选中的订单；原报价方案和确认工价保留。" className="oc-source-modal" onClose={closeDialog} footer={<><Button variant="secondary" disabled={busy||sourceGuard} onClick={closeDialog}>关闭</Button>{pendingId?<><Button disabled={busy} onClick={()=>void run(verify)}>核对原请求</Button>{pendingBody&&<Button disabled={busy||!allowed} onClick={()=>void run(()=>sendOriginal(pendingBody.requestId,pendingBody.body))}>重试原提交</Button>}<Button disabled={busy||!allowed||!receipt||receipt.state==='not_found'} onClick={()=>void run(async()=>{await orderPricingRequest(`/api/v1/order-price-adjustments/requests/${pendingId}/resume`,{});await verify();setHistoryRefresh(v=>v+1);})}>继续原请求（仅未成功项）</Button>{receipt?.state==='recorded'&&<Button disabled={busy} onClick={()=>{clearPending();setStep(1);setPreview(null);setSelected({});}}>结束本次操作</Button>}</>:tab==='orders'&&allowed&&<><Button variant="secondary" disabled={busy||!Object.keys(selected).length} onClick={()=>void run(makePreview)}>{step===1?'预览调整':'更新预览'}</Button>{step===2&&<Button disabled={busy||!readyCount||previewDirty||!reason.trim()} onClick={()=>void run(submit)}>确认订单调价</Button>}</>}</>}>
- {message&&<p role="status">{message}</p>}{otherPricePending&&<p role="alert">存在未核实的工价请求，请先进入采用 USD 工价核对。</p>}{laborAvailable&&<Button variant="text" disabled={busy||sourceGuard||Boolean(pendingId)||pendingUnavailable} onClick={switchLabor}>采用 USD 工价</Button>}{pendingId&&<p>原请求：{pendingId}。刷新后可继续核对，系统不会自动重发。</p>}
- <div className="oc-business-source-search"><Button variant="text" disabled={busy} onClick={()=>setTab('orders')}>关联订单</Button><Button variant="text" disabled={busy} onClick={()=>setTab('history')}>调价历史</Button></div>
- {tab==='history'?<PriceAdjustmentHistory key={quoteId??'global'} quoteId={quoteId} refresh={historyRefresh}/>:pendingId?<><p>请先核对原请求结果，再开始其他价格操作。</p>{receipt?.items.map(item=><p key={item.salesOrderId}>{item.salesOrderId}：{item.status}{'code'in item&&item.code?`（${item.code}）`:''}</p>)}</>:<fieldset disabled={busy||sourceGuard} className="oc-source-form">
- {!allowed&&<p>当前账号可查看关联订单及历史，没有订单议价权限。</p>}
- {step===1&&<><FormItem label="搜索关联订单"><div className="oc-business-source-search"><input className="qc-control" value={search} placeholder="订单号、合同或款号" onChange={e=>setSearch(e.target.value)}/><Button onClick={()=>void run(()=>load())}>查询订单</Button></div></FormItem><div className="oc-source-table"><table><thead><tr><th>选择</th><th>订单</th><th>当前成交价</th><th>状态</th><th>报价依据</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><input type="checkbox" aria-label={`选择订单 ${row.orderNo}`} checked={Boolean(selected[row.id])} disabled={!row.editable||busy||!allowed} onChange={e=>choose(row,e.target.checked)}/></td><td>{row.orderNo}</td><td>{row.pricing.length?row.pricing.map((l,i)=><div key={i}>{l.colorName??'全单'} {priceText(l.sale)}</div>):row.sale??'无权查看'}</td><td>{row.editable?'可议价':'只读'}</td><td><OrderBusinessSourceButton key={row.id+row.version} orderId={row.id} businessType="ainuoke_contract" quoteContextId={row.quoteId} readOnly={!row.editable||!allowed} onGuardChange={setSourceGuard}/></td></tr>)}</tbody></table></div><div className="oc-business-source-search"><Button size="compact" variant="text" disabled={!offset} onClick={()=>void run(()=>load(Math.max(0,offset-20)))}>上一页订单</Button><span>已选 {Object.keys(selected).length}/25，支持跨页</span><Button size="compact" variant="text" disabled={!more} onClick={()=>void run(()=>load(offset+20))}>下一页订单</Button></div>
- <FormItem label="统一调整规则"><select disabled={!allowed} className="qc-control" value={rule.kind} onChange={e=>{setRule({kind:e.target.value as SaleRule['kind'],value:'0'});setOverrides({});setPreview(null);}}><option value="amount">按金额增减</option><option value="percent">按百分比增减</option><option value="set">设为统一单价</option></select></FormItem><FormItem label={rule.kind==='percent'?'增减百分比（负数为降价）':'金额（增减可填负数）'}><input className="qc-control" aria-label="调价规则数值" disabled={!allowed} inputMode="decimal" value={rule.value} onChange={e=>{setRule({...rule,value:e.target.value});setOverrides({});setPreview(null);}}/></FormItem></>}
- {step===2&&preview&&<><Button size="compact" variant="text" onClick={()=>{setStep(1);setPreview(null);setOverrides({});}}>返回订单选择</Button><div className="oc-source-table"><table><thead><tr><th>订单</th><th>颜色 / 方案</th><th>当前成交价</th><th>拟成交价</th></tr></thead><tbody>{preview.items.map(item=>item.status==='failed'?<tr key={item.salesOrderId}><td>{selected[item.salesOrderId]?.orderNo??item.salesOrderId}</td><td colSpan={3}>未就绪：{item.code}</td></tr>:item.after.map((line,i)=><tr key={item.salesOrderId+'-'+i}><td>{selected[item.salesOrderId]?.orderNo??item.salesOrderId}</td><td>{line.colorName??'全单'} · {line.priceVersionName}</td><td>{priceText(item.before[i].sale)}</td><td><input className="qc-control" inputMode="decimal" aria-label={`${selected[item.salesOrderId]?.orderNo} ${line.colorName??'全单'}拟成交价`} value={overrides[item.salesOrderId]?.[line.colorId??'__all__']??''} onChange={e=>{setOverrides({...overrides,[item.salesOrderId]:{...overrides[item.salesOrderId],[line.colorId??'__all__']:e.target.value}});setPreviewDirty(true);}}/></td></tr>))}</tbody></table></div>{previewDirty&&<p>修改后请点击“更新预览”，核对后才能提交。</p>}<FormItem label="议价原因" required><textarea className="qc-control" value={reason} maxLength={2000} onChange={e=>setReason(e.target.value)}/></FormItem></>}
- {step===3&&<><Button variant="secondary" onClick={()=>{setStep(1);setSelected({});setPreview(null);setOverrides({});setReason('');void run(()=>load());}}>继续选择订单</Button><PriceAdjustmentHistory quoteId={quoteId} refresh={historyRefresh}/></>}
- </fieldset>}
- </Modal>;
+  const desk = nextDeskEnabled();
+  const closeBlocked = busy || sourceGuard || !!pendingId || pendingUnavailable;
+  const selectedCount = Object.keys(selected).length;
+  return (
+    <Modal
+      open={open}
+      title={quoteId ? "关联订单与成交价" : "订单成交价管理"}
+      description="仅调整所选订单的成交价，保留原报价方案和确认工价。"
+      className={desk ? "oc-source-modal qo-prices" : "oc-source-modal"}
+      onClose={closeDialog}
+      closeDisabled={closeBlocked}
+      footer={
+        <>
+          <Button variant="secondary" disabled={closeBlocked} onClick={closeDialog}>
+            关闭
+          </Button>
+          {pendingId ? (
+            <>
+              <Button disabled={busy} onClick={() => void run(verify)}>
+                核对原请求
+              </Button>
+              {pendingBody && (
+                <Button
+                  disabled={busy || !allowed}
+                  onClick={() => void run(() => sendOriginal(pendingBody.requestId, pendingBody.body))}
+                >
+                  重试原提交
+                </Button>
+              )}
+              <Button
+                disabled={busy || !allowed || !receipt || receipt.state === "not_found"}
+                onClick={() =>
+                  void run(async () => {
+                    await orderPricingRequest(`/api/v1/order-price-adjustments/requests/${pendingId}/resume`, {});
+                    await verify();
+                    setHistoryRefresh((v) => v + 1);
+                  })
+                }
+              >
+                继续原请求（仅未成功项）
+              </Button>
+              {receipt?.state === "recorded" && (
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    clearPending();
+                    setStep(1);
+                    setPreview(null);
+                    setSelected({});
+                  }}
+                >
+                  结束本次操作
+                </Button>
+              )}
+            </>
+          ) : (
+            tab === "orders" &&
+            allowed &&
+            step !== 3 && (
+              <>
+                <Button
+                  variant={desk && (step === 1 || previewDirty) ? "primary" : "secondary"}
+                  disabled={busy || sourceGuard || !selectedCount}
+                  onClick={() => void run(makePreview)}
+                >
+                  {step === 1 ? "预览调整" : "更新预览"}
+                </Button>
+                {step === 2 && (
+                  <Button
+                    disabled={busy || sourceGuard || !readyCount || previewDirty || !reason.trim()}
+                    onClick={() => void run(submit)}
+                  >
+                    确认订单调价
+                  </Button>
+                )}
+              </>
+            )
+          )}
+        </>
+      }
+    >
+      {message && <p role="status">{message}</p>}
+      {otherPricePending && <p role="alert">存在未核实的工价请求，请先进入采用 USD 工价核对。</p>}
+      {pendingId && <p>原请求：{pendingId}。刷新后可继续核对，系统不会自动重发。</p>}
+      <div className="oc-business-source-search qo-tabs">
+        <Button
+          variant="text"
+          aria-pressed={tab === "orders"}
+          disabled={busy || sourceGuard}
+          onClick={() => setTab("orders")}
+        >
+          关联订单
+        </Button>
+        <Button
+          variant="text"
+          aria-pressed={tab === "history"}
+          disabled={busy || sourceGuard}
+          onClick={() => setTab("history")}
+        >
+          调价历史
+        </Button>
+        {laborAvailable && (
+          <Button size="compact" variant="secondary" disabled={closeBlocked} onClick={switchLabor}>
+            采用 USD 工价
+          </Button>
+        )}
+      </div>
+      {tab === "history" ? (
+        <PriceAdjustmentHistory key={quoteId ?? "global"} quoteId={quoteId} refresh={historyRefresh} />
+      ) : pendingId ? (
+        <>
+          <p>请先核对原请求结果，再开始其他价格操作。</p>
+          {receipt?.items.map((item) => (
+            <p key={item.salesOrderId}>
+              {item.salesOrderId}：{item.status}
+              {"code" in item && item.code ? `（${item.code}）` : ""}
+            </p>
+          ))}
+        </>
+      ) : (
+        <fieldset disabled={busy || sourceGuard} className="oc-source-form">
+          {!allowed && <p>当前账号可查看关联订单及历史，没有订单议价权限。</p>}
+          {step === 1 && (
+            <>
+              <div className="oc-business-source-search qo-search">
+                <input
+                  type="search"
+                  aria-label="搜索关联订单"
+                  className="qc-control"
+                  value={searchDraft}
+                  placeholder="搜索订单号、合同或款号"
+                  maxLength={200}
+                  onChange={(e) => setSearchDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      findOrders();
+                    }
+                  }}
+                />
+                <Button variant="secondary" onClick={findOrders}>
+                  查询订单
+                </Button>
+                {allowed && (
+                  <span className="qo-count" aria-live="polite">
+                    已选 <b>{selectedCount}</b> / 25{(more || !!offset || selectedCount > rows.length) && " · 支持跨页"}
+                  </span>
+                )}
+              </div>
+              <div className="oc-source-table qo-orders">
+                <table aria-label="关联订单">
+                  <thead>
+                    <tr>
+                      <th>选择</th>
+                      <th>订单</th>
+                      <th>当前成交价</th>
+                      <th>状态</th>
+                      <th>报价依据</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr key={row.id} data-selected={Boolean(selected[row.id])}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`选择订单 ${row.orderNo}`}
+                            checked={Boolean(selected[row.id])}
+                            disabled={!row.editable || busy || !allowed}
+                            onChange={(e) => choose(row, e.target.checked)}
+                          />
+                        </td>
+                        <td>
+                          <strong>{row.orderNo}</strong>
+                        </td>
+                        <td data-label="当前成交价">
+                          {row.pricing.length
+                            ? row.pricing.map((line, index) => (
+                                <div className="qo-color" key={line.colorId ?? index}>
+                                  <span>
+                                    {line.colorName ?? "全单"}
+                                    {desk && <small>{line.priceVersionName}{line.quantity != null && " · " + Number(line.quantity).toLocaleString("zh-CN") + " 件"}</small>}
+                                  </span>
+                                  <b>{priceText(line.sale)}</b>
+                                </div>
+                              ))
+                            : (row.sale ?? "无权查看")}
+                        </td>
+                        <td>
+                          {desk ? (
+                            <StatusTag tone={row.editable && allowed ? "success" : "neutral"}>
+                              {row.editable && allowed ? "可议价" : "只读"}
+                            </StatusTag>
+                          ) : row.editable ? (
+                            "可议价"
+                          ) : (
+                            "只读"
+                          )}
+                        </td>
+                        <td>
+                          <OrderBusinessSourceButton
+                            key={row.id + row.version}
+                            orderId={row.id}
+                            businessType="ainuoke_contract"
+                            quoteContextId={row.quoteId}
+                            readOnly={!row.editable || !allowed}
+                            onGuardChange={setSourceGuard}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!rows.length && !message && (
+                  <p className="qo-empty" role="status">
+                    {busy ? "正在读取订单…" : search ? "未找到匹配的订单" : "暂无关联订单"}
+                  </p>
+                )}
+              </div>
+              {(!!offset || more) && (
+                <div className="oc-business-source-search qo-pager">
+                  <Button
+                    size="compact"
+                    variant="text"
+                    disabled={!offset}
+                    onClick={() => void run(() => load(Math.max(0, offset - 20)))}
+                  >
+                    上一页订单
+                  </Button>
+                  <span>第 {offset / 20 + 1} 页</span>
+                  <Button size="compact" variant="text" disabled={!more} onClick={() => void run(() => load(offset + 20))}>
+                    下一页订单
+                  </Button>
+                </div>
+              )}
+              {(!desk || allowed) && (
+                <div className="qo-rule">
+                  <FormItem label="统一调整规则">
+                    <select
+                      disabled={!allowed}
+                      className="qc-control"
+                      value={rule.kind}
+                      onChange={(e) => {
+                        setRule({ kind: e.target.value as SaleRule["kind"], value: "0" });
+                        setOverrides({});
+                        setPreview(null);
+                      }}
+                    >
+                      <option value="amount">按金额增减</option>
+                      <option value="percent">按百分比增减</option>
+                      <option value="set">设为统一单价</option>
+                    </select>
+                  </FormItem>
+                  <FormItem
+                    label={
+                      rule.kind === "percent"
+                        ? "增减百分比（负数为降价）"
+                        : rule.kind === "set"
+                          ? "统一单价"
+                          : "增减金额（负数为降价）"
+                    }
+                  >
+                    <input
+                      className="qc-control"
+                      aria-label="调价规则数值"
+                      disabled={!allowed}
+                      inputMode="decimal"
+                      value={rule.value}
+                      onChange={(e) => {
+                        setRule({ ...rule, value: e.target.value });
+                        setOverrides({});
+                        setPreview(null);
+                      }}
+                    />
+                  </FormItem>
+                </div>
+              )}
+            </>
+          )}
+          {step === 2 && preview && (
+            <>
+              <Button
+                size="compact"
+                variant="text"
+                onClick={() => {
+                  setStep(1);
+                  setPreview(null);
+                  setOverrides({});
+                }}
+              >
+                返回订单选择
+              </Button>
+              <div className="oc-source-table qo-preview">
+                <table aria-label="逐色成交价预览">
+                  <thead>
+                    <tr>
+                      <th>订单</th>
+                      <th>颜色 / 方案</th>
+                      <th>当前成交价</th>
+                      <th>拟成交价</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.items.map((item) =>
+                      item.status === "failed" ? (
+                        <tr key={item.salesOrderId}>
+                          <td>{selected[item.salesOrderId]?.orderNo ?? item.salesOrderId}</td>
+                          <td colSpan={3}>未就绪：{item.code}</td>
+                        </tr>
+                      ) : (
+                        item.after.map((line, i) => (
+                          <tr key={item.salesOrderId + "-" + i}>
+                            <td>{selected[item.salesOrderId]?.orderNo ?? item.salesOrderId}</td>
+                            <td data-label="颜色 / 方案">
+                              {line.colorName ?? "全单"} · {line.priceVersionName}
+                            </td>
+                            <td data-label="当前成交价">{priceText(item.before[i].sale)}</td>
+                            <td data-label="拟成交价">
+                              <input
+                                className="qc-control"
+                                inputMode="decimal"
+                                aria-label={`${selected[item.salesOrderId]?.orderNo} ${line.colorName ?? "全单"}拟成交价`}
+                                value={overrides[item.salesOrderId]?.[line.colorId ?? "__all__"] ?? ""}
+                                onChange={(e) => {
+                                  setOverrides({
+                                    ...overrides,
+                                    [item.salesOrderId]: {
+                                      ...overrides[item.salesOrderId],
+                                      [line.colorId ?? "__all__"]: e.target.value,
+                                    },
+                                  });
+                                  setPreviewDirty(true);
+                                }}
+                              />
+                            </td>
+                          </tr>
+                        ))
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {previewDirty && <p>修改后请点击“更新预览”，核对后才能提交。</p>}
+              <FormItem label="议价原因" required>
+                <textarea
+                  className="qc-control"
+                  value={reason}
+                  maxLength={2000}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </FormItem>
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setStep(1);
+                  setSelected({});
+                  setPreview(null);
+                  setOverrides({});
+                  setReason("");
+                  void run(() => load());
+                }}
+              >
+                继续选择订单
+              </Button>
+              <PriceAdjustmentHistory quoteId={quoteId} refresh={historyRefresh} />
+            </>
+          )}
+        </fieldset>
+      )}
+    </Modal>
+  );
 }

@@ -12,12 +12,13 @@ import { synchronizePermissionCatalog, permissionsForUser } from "../auth/permis
 import { PERMISSION_KEYS } from "../../features/permissions/model/permissions.js";
 import type { TrustedIdentity } from "../auth/session.js";
 import { createSyntheticQuoteFixture } from "./quote-fixture.js";
+import { createTrustedQuoteService } from "../quotes/service.js";
 import { createQuoteRepository } from "../quotes/repository.js";
 import { quoteSnapshotFromBrowser } from "../quotes/model.js";
 import { createAinuokeSalesOrder } from "../sales-orders/service.js";
 import { previewOrderBusinessSource, adoptOrderBusinessSource } from "../sales-orders/business-source-service.js";
 
-export async function ledgerFixture(t: TestContext) {
+export async function ledgerFixture(t: TestContext, options: { unconfirmed?: boolean; domestic?: boolean } = {}) {
   process.env.WEAVEOPS_FX_LEDGER = "1";
   t.after(() => {
     delete process.env.WEAVEOPS_FX_LEDGER;
@@ -76,6 +77,11 @@ export async function ledgerFixture(t: TestContext) {
   const r = q.revisions[1],
     pv = r.priceVersions[0];
 
+  if (options.unconfirmed) for (const plan of r.priceVersions) plan.confirmation = null;
+  if (options.domestic) {
+    pv.pricingParameters.laborCurrency = "CNY";
+    pv.pricingParameters.usdCnyRate = null;
+  }
   const repo = createQuoteRepository(pool);
   await repo.create(quoteSnapshotFromBrowser(q));
   let n = 0;
@@ -138,6 +144,23 @@ export async function ledgerFixture(t: TestContext) {
   return { pool, actor, repo, q, r, pv, order };
 }
 
+export function confirmFixturePlan(
+  { pool, actor, q, r }: Awaited<ReturnType<typeof ledgerFixture>>,
+  expectedVersion: number,
+  plan = 0,
+  amount = "29",
+) {
+  return createTrustedQuoteService(pool).confirmationWorkflow(actor, q.id, {
+    action: "confirmation.save",
+    expectedVersion,
+    revisionId: r.revisionId,
+    priceVersionId: r.priceVersions[plan].id,
+    confirmedLaborPrice: "2",
+    confirmedGarmentPrice: amount,
+    note: "Synthetic confirmation",
+  });
+}
+
 export function ledgerOperations({ pool, actor, q, r, pv }: Awaited<ReturnType<typeof ledgerFixture>>) {
   const run = <T>(action: string, data: Record<string, unknown> = {}) =>
     fxEvent(pool, actor, { action: "v5." + action, ...data }) as Promise<T>;
@@ -149,6 +172,7 @@ export function ledgerOperations({ pool, actor, q, r, pv }: Awaited<ReturnType<t
     const value: FxDraft = {
       id: randomUUID(),
       version: 0,
+      shortReason: "客户议价",
       reason: "Customer amendment",
       rate,
       startsOn,

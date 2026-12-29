@@ -7,6 +7,7 @@ import { startDisposablePostgres } from "./postgres-container.js";
 import { runMigrations } from "../db/migration-runner.js";
 import { createApp } from "../app.js";
 import { createQuoteRepository } from "../quotes/repository.js";
+import { createTrustedQuoteService } from "../quotes/service.js";
 import { quoteSnapshotFromBrowser, type QuoteRecord } from "../quotes/model.js";
 import { createSyntheticQuoteFixture } from "./quote-fixture.js";
 import { PERMISSION_KEYS } from "../../features/permissions/model/permissions.js";
@@ -111,6 +112,9 @@ test("Quote version commands: disposable PostgreSQL, trusted API and exact snaps
       assert.equal(next.revisionLabel,"V1²"); assert.equal(next.parentRevisionId,initialHistory.revisionId); assert.equal(next.createdBy,actor.userName);
       assert.equal(next.priceVersions[0].id, initialHistory.priceVersions[0].id); assert.equal(next.priceVersions[0].fabrics[0].id, initialHistory.priceVersions[0].fabrics[0].id);
       assert.equal(next.basedOnConfirmedRevisionId, initialHistory.revisionId); assert.ok(next.priceVersions.every(p=>p.confirmation===null));
+      assert.equal(record.quote.defaultRevisionId, next.revisionId);
+      assert.equal(record.quote.aggregateStatus, "quoting");
+      assert.deepEqual(next.confirmationSummary, { confirmedCount: 0, totalCount: next.priceVersions.length });
       assert.deepEqual(record.quote.revisions[0],initialHistory); assert.deepEqual(record.quote.activeEstimateCost,before.quote.activeEstimateCost);
     });
     await t.test("audit failure rolls back whole workflow and concurrency permits one winner", async () => {
@@ -146,6 +150,67 @@ test("Quote version commands: disposable PostgreSQL, trusted API and exact snaps
       assert.deepEqual(record.quote.revisions.at(-1)!.fileAttachmentIds, before.quote.revisions.at(-1)!.fileAttachmentIds);
       assert.equal(Number((await pool.query("SELECT count(*) n FROM quote_revision_attachments")).rows[0].n), 2);
       assert.equal(storage.objects.size, 1);
+    });
+    await t.test("Next stores short names by revision and plan, preserving them on older and restricted saves", async sub => {
+      const previous = process.env.WEAVEOPS_FX_LEDGER;
+      process.env.WEAVEOPS_FX_LEDGER = "1";
+      sub.after(() => {
+        if (previous === undefined) delete process.env.WEAVEOPS_FX_LEDGER;
+        else process.env.WEAVEOPS_FX_LEDGER = previous;
+      });
+      const service = createTrustedQuoteService(pool);
+      const fresh = await service.createRuntimeDraft(actor);
+      const first = (await repo.getById(fresh.quote.id))!.quote.revisions[0];
+      assert.equal(first.shortName, "初报");
+      assert.equal(first.priceVersions[0].shortName, "基础价");
+      const fixture = structuredClone(quote);
+      fixture.id = "next-labels"; fixture.quoteCode = "QT-NEXT-LABELS";
+      fixture.estimateCostHistory = []; fixture.activeEstimateCost = null;
+      const original = await repo.create(fixture);
+      const revisionId = fixture.defaultRevisionId;
+      const copy = { ...create(), revisionId, expectedVersion: original.version, priceVersionId: fixture.revisions.at(-1)!.priceVersions[0].id };
+      assert.equal((await post(copy, fixture.id)).status, 400);
+      assert.equal((await post({ ...copy, shortName: "大货批量让利" }, fixture.id)).status, 400);
+      const duplicate = { ...copy, shortName: "  e\u0301款 " };
+      const simultaneous = await Promise.all([post(duplicate, fixture.id), post(duplicate, fixture.id)]);
+      assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 409]);
+      const afterCopy = (await repo.getById(fixture.id))!;
+      const createdPlan = afterCopy.quote.revisions.at(-1)!.priceVersions.at(-1)!;
+      assert.equal(createdPlan.shortName, "é款");
+      assert.equal(createdPlan.name, "Parallel");
+      assert.equal((await post({ ...copy, expectedVersion: afterCopy.version, action: "price.update", shortName: "偷换" }, fixture.id)).status, 400);
+      const revision = { action: "revision.create", expectedVersion: afterCopy.version, sourceRevisionId: revisionId, reason: "其他", note: "Synthetic" };
+      assert.equal((await post(revision, fixture.id)).status, 400);
+      assert.equal((await post({ ...revision, shortName: "换面料" }, fixture.id)).status, 200);
+      const saved = (await repo.getById(fixture.id))!;
+      const current = saved.quote.revisions.at(-1)!;
+      assert.equal(current.shortName, "换面料");
+      assert.equal(current.priceVersions.at(-1)!.shortName, "é款");
+      assert.equal(saved.quote.revisions.at(-2)!.shortName, undefined);
+      const forged = structuredClone(saved.quote);
+      forged.revisions.at(-1)!.shortName = "伪造";
+      await assert.rejects(service.saveAggregate(actor, forged, saved.version), { code: "quote_version_command_required" });
+      const oldClient = structuredClone(saved.quote);
+      for (const r of oldClient.revisions) {
+        delete r.shortName;
+        for (const p of r.priceVersions) delete p.shortName;
+      }
+      oldClient.revisions.at(-1)!.baseInfo.note = "legacy edit";
+      await service.saveAggregate(actor, oldClient, saved.version);
+      const restricted: TrustedIdentity = { ...actor, permissions: ["quote.view", "quote.edit"] };
+      const view = (await service.getForActor(restricted, fixture.id))!;
+      assert.doesNotMatch(JSON.stringify(view), /shortName/);
+      view.quote.revisions.at(-1)!.baseInfo.note = "restricted edit";
+      await service.saveAggregate(restricted, view.quote, view.version);
+      const read = (await repo.getById(fixture.id))!;
+      assert.equal(read.quote.revisions.at(-1)!.baseInfo.note, "restricted edit");
+      assert.equal(read.quote.revisions.at(-1)!.shortName, "换面料");
+      assert.equal(read.quote.revisions.at(-2)!.priceVersions.at(-1)!.shortName, "é款");
+      const copied = await service.lifecycle(actor, fixture.id, { action: "copy", expectedVersion: read.version, styleNo: "NEXT-COPIED" }, {});
+      const copiedRevision = (await repo.getById(copied.quote.id))!.quote.revisions[0];
+      assert.equal(copiedRevision.shortName, "初报");
+      assert.equal(copiedRevision.priceVersions.at(-1)!.shortName, "é款");
+      assert.equal(copiedRevision.revisionLabel, "V1");
     });
   } finally { await new Promise<void>(done=>server.close(()=>done())); await pool.end(); await postgres.stop(); }
 });

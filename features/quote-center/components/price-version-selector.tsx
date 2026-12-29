@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, StatusTag } from "@/components/foundation";
 import { formatMoney, nullablePriceVersionMetrics } from "../model/quote-presentation";
 import { formatFinalGarmentPrice } from "../model/final-quote-format";
@@ -15,6 +15,7 @@ type PriceVersionSelectorProps = {
   readOnly?: boolean;
   canEdit?: boolean;
   canViewSale?: boolean;
+  beforeEdit?: ReactNode;
   sectionId?: string;
   activeConfirmation?: { label: string; detail?: string };
   snapshotLabels?: boolean;
@@ -34,7 +35,7 @@ function planQuantity(plan: PriceVersion) {
 
 function NextPricePlans({
   revision, activeId, readOnly, canEdit, canViewSale, canViewCost, sectionId,
-  activeConfirmation, snapshotLabels, onSelect, onEdit,
+  activeConfirmation, snapshotLabels, onSelect, onEdit, beforeEdit,
 }: PriceVersionSelectorProps) {
   const [compare, setCompare] = useState(false);
   const plans = revision.priceVersions;
@@ -63,6 +64,7 @@ function NextPricePlans({
         <Button variant="text" aria-expanded={compare} onClick={() => setCompare(!compare)}>
           {compare ? "收起对比" : "对比方案"}
         </Button>
+        {beforeEdit}
         {!readOnly && (canEdit
           ? <Button variant="secondary" onClick={() => onEdit(current)}>编辑{pricePlanLabel(plans, current)}</Button>
           : <PermissionButton variant="secondary" permission="quote.edit" disabled>编辑方案</PermissionButton>)}

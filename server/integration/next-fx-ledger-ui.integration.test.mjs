@@ -99,7 +99,24 @@ test("Next V5 price rows, transfer, order review, full quote and first adoption"
     const open = async () => {
       await visit("/quote-center?view=board");
       await click(".wb-quote", "FX-670");
-      await click(".wn-file-buttons button", "打开报价");
+      await until("document.querySelector('.wp-grid')?.innerText.includes('大货让利')", "published short reason");
+      assert.equal(await evaluate("document.querySelectorAll('.wp-grid tbody tr').length"), 1);
+      assert.ok(await evaluate("document.querySelector('.wp-grid').innerText.includes('28.55')"));
+      assert.doesNotMatch(await evaluate("document.querySelector('.wb-inspector').innerText"), /冬季交期重新确认|PRICE-2026|报价版本/);
+      assert.ok(await evaluate("document.querySelector('.wb-quote[aria-pressed=true]').innerText.includes('28.55')"));
+      await until("document.querySelector('.wb-feature img')?.naturalWidth>0 && document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.complete && i.naturalWidth>0)", "confirmed board images");
+      await screen("board-price");
+      await resize(390);
+      await evaluate("document.querySelector('.wb-inspector').scrollIntoView({ block: 'center' })");
+      await until("document.querySelector('.wb-feature img')?.naturalWidth>0", "mobile image");
+      await screen("board-price-390");
+      await resize(1440);
+      await click(".wp-grid button", "调价 1 次");
+      await until("document.querySelectorAll('.wp-records tr[data-selected]').length===2", "original and first adjustment");
+      await click(".wp-records button", "原价");
+      await until("document.querySelector('.wp-records tr[data-selected=true]').innerText.includes('29.00')", "original confirmation");
+      await click(".wp-records button", "大货让利");
+      await click(".wn-file-buttons button", "版本与价格");
       await has("查看报价单");
     };
     try {
@@ -111,7 +128,9 @@ test("Next V5 price rows, transfer, order review, full quote and first adoption"
       await click("button", "新增汇率调整");
       await set("目标汇率", "6.5");
       await set("成衣交期起始日", "2026-01-01");
-      await set("调整原因", "冬季交期重新确认");
+      await set("调价原因", "大货批量让利");
+      await has("最多 5 字");
+      await set("补充说明", "冬季交期重新确认");
       await click('.fx5-transfer input[aria-label^="选择 "][aria-label*="FX-670"]');
       await click("button", "移入");
       await has("逐行确认");
@@ -119,46 +138,58 @@ test("Next V5 price rows, transfer, order review, full quote and first adoption"
       await set("客人确认价", "28.55");
       await set("凭据编号", "PRICE-2026-12-01");
       await click('input[aria-label^="确认提交 "]');
+      await until(el("button", "预览影响") + ".disabled", "reject a long adjustment reason");
+      await set("调价原因", "客户议价");
       await click("button", "预览影响");
+      await has("客户议价");
+      await has("冬季交期重新确认");
+      await click("button", "返回修改");
+      await set("调价原因", "大货让利");
+      await click("button", "预览影响");
+      await has("大货让利");
       await has("整单采用");
       await screen("preview");
       await click("button", "确认生效");
       await click("button", "确认并提交");
       await has("已生效，采用订单 1 单");
+      await has("大货让利");
+      await has("冬季交期重新确认");
       await screen("receipt");
+      await click("button", "追加品牌和款号");
+      await until("!!" + el('input[aria-label="调价原因"]'), "open a new append form");
+      assert.equal(await evaluate(el('input[aria-label="调价原因"]') + ".value"), "");
+      assert.equal(await evaluate(el('input[aria-label="补充说明"]') + ".value"), "");
+      await click("button", "取消");
       await open();
-      assert.equal(await evaluate("document.querySelectorAll('.fx5-page tr[data-selected=true]').length"), 0);
-      const headers = await evaluate(
-        "[...document.querySelectorAll('table[aria-label=报价版本与价格] th')].map(n=>n.textContent)",
-      );
-      assert.deepEqual(headers.slice(0, 8), [
-        "报价版本",
-        "面料价格",
-        "辅料价格",
-        "工价",
-        "其他费用",
-        "汇率",
-        "成衣报价",
-        "客人确认价",
-      ]);
+      assert.equal(await evaluate("document.querySelectorAll('.fx5-page .lv-history li[data-focus=true]').length"), 1);
+      assert.ok(await evaluate("document.querySelector('.fx5-page .lv-history li[data-focus=true]').innerText.includes('28.55')"));
+      assert.equal(await evaluate("document.querySelectorAll('.lv-plan').length"), 1);
+      assert.equal(await evaluate("document.querySelectorAll('.lv-history li').length"), 2);
+      assert.match(await evaluate("document.querySelector('.lv-summary').innerText"), /最新确认价/);
+      assert.match(await evaluate("document.querySelector('.lv-history').innerText"), /原价/);
+      await until("document.querySelector('.lv-identity img')?.naturalWidth>0", "overview image");
       await screen("overview");
-      await click("button[aria-label*='汇率 6.50']");
+
       await has("清除筛选");
-      await click("table[aria-label='当前采用订单'] button", "查看");
+      await click(".lv-order-actions > button.qc-button-text");
       await has("价格与交期");
       await screen("review");
       await click("button[aria-label^='关闭'][aria-label*='价格与交期']");
-      await click("tr[data-selected=true] button", "查看报价单");
+      await click(".lv-history li[data-focus=true] button", "查看报价单");
       await has("已生效价格");
       await has("客人确认价 ¥28.55");
       await screen("sheet");
       await click("button[aria-label='返回报价版本与价格']");
       await has("清除筛选");
       await resize(390);
+      await until("document.querySelector('.lv-identity img')?.naturalWidth>0", "mobile overview image");
       await screen("overview-390");
       await resize(1440);
       await command("Page.setDownloadBehavior", { behavior: "deny" });
-      await click("tr[data-selected=true] button", "导出");
+      await click(".lv-history li[data-focus=true] button", "价格依据");
+      await has("面料");
+      await has("其他费用");
+      await click(".lv-modal button", "导出客户报价");
       await has("已生成");
       await visit("/quote-center?view=board");
       await click('button[aria-label="更多报价操作"]');
