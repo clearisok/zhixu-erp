@@ -1,8 +1,14 @@
 # 决策日志
 
+### D275-V3.6.1 · 保存期间的新修改自动续存
+
+2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8178776952) · [编辑器](../features/quote-center/components/quote-editor.tsx) · [浏览器回归](../server/integration/next-quote-background-ui.integration.test.mjs)
+
+用户发起一次 Next 报价草稿保存后，本次请求期间发生的修改合并为下一份草稿。每次成功后，按新版本重新校验同一报价、修订和方案，仍有新输入就继续串行保存。需要选择成本同步范围时等待用户选择。无新输入、写入失败、冲突或校验未通过时停止。单独上传附件不触发整份报价保存。
+
 ### D275-V3.6 · 区分报价与确认价，保护报价删除及保存中的新输入
 
-2026-12-29 · Active · [范围](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8176925163) · [金额口径](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8177003942) · [录入与保存](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8177151086) · [验收](tasks/active/issue275/quote-prices-v36.md)
+2026-12-29 · Partially Superseded · 保存期间的后续输入由 D275-V3.6.1 替代 · [范围](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8176925163) · [金额口径](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8177003942) · [录入与保存](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8177151086) · [验收](tasks/active/issue275/quote-prices-v36.md)
 
 [差额计算](../features/quote-center/model/quote-price-summary.ts)与[内部汇总](../server/quotes/plan-amounts.ts)按同一方案的确认价减含加成成本价。待确认不产生单件差额。订单成交独立保留。[删除保护](../server/quotes/delete-guard.ts)覆盖整份报价及历次关联，沿用原有权限、版本检查和逻辑删除。[编辑器](../features/quote-center/components/quote-editor.tsx)把输入、页内切换与提交分离。请求期间的新输入仍待保存，上传附件和保存草稿串行写入，冲突按原流程核对。
 

@@ -19,7 +19,7 @@ import { QuoteShortLabelInput } from "./quote-short-label-input";
 import {QuoteOrderPriceEntry} from "./quote-order-pricing";
 import {QuoteCreationOrigin} from "./quote-creation-origin";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NumberPrecisionContext } from "@/components/foundation/nullable-number-input";
 import { browserNumberFromExactDecimal } from "../server/quote-server-editor-adapter";
 import type { QuoteEditorPersistence } from "../server/quote-editor-persistence";
@@ -186,6 +186,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
 
   const versionActionPending = useRef(false);
   const queuedPlan = useRef<string | null>(null);
+  const pendingDraftSave = useRef<{ quoteId: string; plan: string; version: number } | null>(null);
   const costSyncPending = useRef(false);
   const [unsafeNumbers, setUnsafeNumbers] = useState<Set<string>>(() => new Set());
   const precisionUnsafe = useCallback((id: string, unsafe: boolean) => setUnsafeNumbers((current) => {
@@ -802,7 +803,14 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
         savedQuoteRef.current = structuredClone(saved.quote);
         pendingAuditLogsRef.current.splice(0, pendingLogs);
         if (submitted !== editGeneration.current) {
-          notify("已保存提交时的内容，后续修改尚未保存");
+          // The next render owns the newest input. Only a successful draft
+          // write schedules another pass, never a failure or an upload.
+          if (background && nextPlans) {
+            pendingDraftSave.current = {
+              quoteId: targetQuote.id, plan: entryKey(revision, activeVersion), version: saved.expectedVersion,
+            };
+          }
+          // The old handler must not advance the page or approve newer costs.
           return false;
         }
         setQuote(saved.quote);
@@ -1008,7 +1016,9 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     const candidates = syncCandidates();
     if (candidates.length) {
       if (intent === "export") setExportOpen(false);
-      setPriceSyncRequest({ candidates, intent });
+      const switchTo = background && nextPlans ? queuedPlan.current ?? undefined : undefined;
+      if (switchTo) queuedPlan.current = null;
+      setPriceSyncRequest({ candidates, intent, switchTo });
       return false;
     }
     if (await persistQuote(quote, [], background) === false) return false;
@@ -1416,17 +1426,31 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     else void performMasterSwitch(intent, "apply", sourceState);
   };
 
-  // Plan changes may need a save or an explicit cost sync. Run that check
-  // against the latest draft once the current write releases its version.
-  const resumePlanSelection = useEffectEvent(() => {
+  // Consume the acknowledgement once, before the next paint. Re-enter the
+  // normal save path with the latest render so validation and cost scope are
+  // checked against the new server baseline. A queued plan change waits.
+  const resumeAfterWrite = useEffectEvent(() => {
+    const pending = pendingDraftSave.current;
+    pendingDraftSave.current = null;
+    if (pending) {
+      if (quoteReadOnly || !isDirty || unsafeNumbers.size || priceSyncRequest ||
+          quote.id !== pending.quoteId || !activeVersion || entryKey(revision, activeVersion) !== pending.plan ||
+          persistence?.getVersion() !== pending.version) {
+        queuedPlan.current = null;
+        if (isDirty) notify("自动保存已暂停，请检查当前方案和输入");
+        return;
+      }
+      void save();
+      return;
+    }
     const id = queuedPlan.current;
     queuedPlan.current = null;
     if (!id || id === activePriceId || !revision.priceVersions.some(plan => plan.id === id)) return;
     if (serverError || priceSyncRequest || unsafeNumbers.size) return;
     void serverVersionAction(undefined, () => setActivePriceId(id), id);
   });
-  useEffect(() => {
-    if (!serverBusy && queuedPlan.current) resumePlanSelection();
+  useLayoutEffect(() => {
+    if (!serverBusy && (pendingDraftSave.current || queuedPlan.current)) resumeAfterWrite();
   }, [serverBusy]);
 
   if (!activeVersion) return null;
