@@ -1,0 +1,19 @@
+{
+  "baselineSha": "2ca43a5840f8636c68792fd8113002c811a6c4bc",
+  "level": "V2",
+  "pages": ["material"],
+  "paths": [
+    "features/next-desk/data.ts",
+    "features/next-desk/desk.tsx",
+    "features/next-desk/material-desk.tsx"
+  ],
+  "visibleDifference": "Next 物料详情列表在原核对左侧新增导出数据按钮。单击下载当前页 Excel，生成期间显示导出中，出错时提示重试。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue292-material-page-excel.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue292-material-page-excel.md",
+    "server/integration/next-ledger-viewport-ui.integration.test.mjs"
+  ]
+}

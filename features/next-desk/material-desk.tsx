@@ -1,14 +1,17 @@
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
   ArrowUpDown,
   ArrowDown,
   ArrowUp,
   SlidersHorizontal,
+  FileDown,
   Check,
 } from "lucide-react";
 import { Drawer } from "@/components/foundation";
 import { NextHeader } from "@/components/foundation/app-shell";
+import { exportRows } from "./data";
 import { GpsTable, GpsPager, GpsPending, useGpsQuery } from "./gps-client";
 import { SearchBox } from "./gps";
 import { Badge } from "./boards";
@@ -69,6 +72,75 @@ type State = Options & {
 };
 type Open = (r: Material, col?: number) => void;
 
+const columnLabel = (j: number) => j === -1 ? "品名 / 颜色" : columns[j];
+const itemDescription = (r: Material) => [r.kind, ways(r), spec(r)].filter(Boolean).join(" · ");
+const unitLabel = (r: Material) => r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
+
+// Keep the table and the workbook on the same quantity and review indicators.
+function quantityDisplay(
+  r: Material,
+  x: string | number | null,
+  j: number,
+  normal: boolean,
+  day: string,
+) {
+  const status = j === 7 ? r.demand?.status : undefined;
+  const hint =
+    status === "changed" ? "有更新" : status === "review" ? "待确认" : "";
+  const text =
+    j === 11 && x === null && r.demand?.issue
+      ? r.demand.issue
+      : typeof x === "string" ? x : fmt(x);
+  const check = j === 18 && missing(r).length > 0;
+  const hasDraft = (j === 15 || (normal && j === 19)) && draft(r).length > 0;
+  const shortage = j === 20 && text === "已发批次均到厂"
+    ? coverage(r, day, "").arrivalGap
+    : null;
+  const arrivalHint = shortage && shortage > 0 ? "尚差 " + fmt(shortage) + " " + unitLabel(r) : "";
+  return { text, status, hint, check, hasDraft, arrivalHint };
+}
+
+function exportPage(data: TrackingResult, cols: readonly number[], opt: State, normal: boolean) {
+  // A grouped table carries its style in the caption instead of a data column.
+  const fields = cols.includes(1) ? cols : [1, ...cols];
+  const suffixes: { row: number; col: number; text: string }[] = [];
+  const rows = data.items.map((r, i) => {
+    const po = purchaseReceipts(r);
+    const v = values(r, opt, data.day, po);
+    return fields.map((j, k) => {
+      if (j === -1) return [iname(r), itemDescription(r)].filter(Boolean).join(" · ");
+      if (j === 6) return unitLabel(r);
+      const x = v[j];
+      if (j < 7 || j === 21) return x || "—";
+      if (j === 22 && x === null)
+        return po.reason ? (po.reason === "未见采购单" ? "无采购单" : "待核")
+          : `欠 ${fmt(po.short)} · 余 ${fmt(po.over)}`;
+      const d = quantityDisplay(r, x, j, normal, data.day);
+      const suffix = [
+        normal && j === 7 && unitLabel(r),
+        d.status === "confirmed" ? "已确认" : d.hint,
+        d.check && "待核",
+        d.hasDraft && "含草拟",
+        d.arrivalHint,
+      ].filter(Boolean).join(" ");
+      if (typeof x !== "number") return [d.text, suffix].filter(Boolean).join(" ");
+      if (suffix) suffixes.push({ row: i + 2, col: k + 1, text: suffix });
+      return x;
+    });
+  });
+  return exportRows(`物料详情-第${data.page + 1}页`, [fields.map(columnLabel), ...rows], (sheet) => {
+    fields.forEach((j, i) => {
+      sheet.getColumn(i + 1).width = j === -1 ? 64 : j === 4 || j === 20 ? 40 : 22;
+    });
+    // Excel displays the hint while the underlying quantity remains summable.
+    for (const { row, col, text } of suffixes) {
+      const cell = sheet.getCell(row, col);
+      if (/^[^"\\\r\n]{1,64}$/u.test(text)) cell.numFmt = `General" ${text}"`;
+      else cell.note = text;
+    }
+  });
+}
+
 function cell(
   r: Material,
   v: ReturnType<typeof values>,
@@ -78,7 +150,7 @@ function cell(
   show: (id: string) => void,
   day: string,
 ) {
-  const unit = r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
+  const unit = unitLabel(r);
   if (j === 1)
     return (
       <button
@@ -97,7 +169,7 @@ function cell(
         </button>
         {j === -1 && (
           <small>
-            {[r.kind, ways(r), spec(r)].filter(Boolean).join(" · ")}
+            {itemDescription(r)}
           </small>
         )}
       </div>
@@ -107,11 +179,10 @@ function cell(
     return (
       <span className={"mt-field f" + j}>{v[j] || (j === 6 ? unit : "—")}</span>
     );
-  const status = j === 7 ? r.demand?.status : undefined;
+  const x = v[j];
+  const { text, status, hint, check, hasDraft, arrivalHint } = quantityDisplay(r, x, j, normal, day);
   const attention =
     status === "review" || status === "changed" || status === "blocked";
-  const hint =
-    status === "changed" ? "有更新" : status === "review" ? "待确认" : "";
   if (j === 22 && v[22] === null) {
     const po = purchaseReceipts(r);
     return (
@@ -127,20 +198,7 @@ function cell(
       </button>
     );
   }
-  const label = columns[j],
-    x = v[j],
-    text =
-      j === 11 && x === null && r.demand?.issue
-        ? r.demand.issue
-        : typeof x === "string"
-          ? x
-          : fmt(x);
-  const check = j === 18 && missing(r).length > 0;
-  const hasDraft = (j === 15 || (normal && j === 19)) && draft(r).length > 0;
-  const shortage = j === 20 && text === "已发批次均到厂"
-    ? coverage(r, day, "").arrivalGap
-    : null;
-  const arrivalHint = shortage && shortage > 0 ? "尚差 " + fmt(shortage) + " " + unit : "";
+  const label = columns[j];
   const gap = (j === 11 || j === 22) && typeof x === "number";
   const cls = gap
     ? gapTone(x)
@@ -310,9 +368,11 @@ function scroll() {
 export function MaterialDesk({
   orderId,
   orders,
+  exportTarget,
 }: {
   orderId: string;
   orders: Order[];
+  exportTarget?: HTMLElement | null;
 }) {
   const [s, set] = useState<State>({
     view: "常用列",
@@ -330,6 +390,7 @@ export function MaterialDesk({
   const [draw, show] = useState(""),
     [detail, select] = useState<Detail>();
   const [notice, notify] = useState("");
+  const [exporting, setExporting] = useState(false);
   const groups = usePersonalGroups(orderId);
   const fields = useMaterialFields(draw === "fields");
   const { view, flat, advice, q, page, sort, desc, overseas, review, extra } =
@@ -410,7 +471,21 @@ export function MaterialDesk({
   const area = advice ? "出运建议" : "物料详情";
   const custom = fields.current && fieldColumns(fields.current.ids, flat);
   const wide = !custom && view === "全部 23 列";
+  const normal = !custom && view === "常用列";
   const cols = custom ?? (flat && !wide ? [1, ...modes[view]] : modes[view]);
+  const canExport = groups.ready && !fields.restoring && items.length > 0 && !exporting;
+  async function download() {
+    if (!canExport || !data) return;
+    setExporting(true);
+    notify("");
+    try {
+      await exportPage(data, cols, s, normal);
+    } catch {
+      notify("物料详情导出失败，请重试");
+    } finally {
+      setExporting(false);
+    }
+  }
   const switchFields = (id: string, preset: View = "常用列") => {
     fields.select(id);
     set((o) => ({ ...o, view: preset, sort: -1, desc: true }));
@@ -487,6 +562,13 @@ export function MaterialDesk({
   );
   return (
     <div className={detail ? "wg-panel" : "wg-panel wg-ledger"}>
+      {exportTarget && !advice && !detail && createPortal(
+        <button className="wn-btn" type="button" disabled={!canExport} onClick={download}>
+          <FileDown aria-hidden="true" />
+          {exporting ? "导出中…" : "导出数据"}
+        </button>,
+        exportTarget,
+      )}
       <NextHeader slot="views">
         <div className="wg-source">
           <div className="wn-tabs" role="group" aria-label="物料追踪视图">
@@ -695,7 +777,7 @@ export function MaterialDesk({
                       flat={flat}
                       header={header}
                       label="艾诺科物料"
-                      columns={cols.map((j) => (j === -1 ? "品名 / 颜色" : columns[j]))}
+                      columns={cols.map(columnLabel)}
                       rows={items.map((r) => {
                         const v = values(r, s, data.day);
                         return {
@@ -706,7 +788,7 @@ export function MaterialDesk({
                               r,
                               v,
                               j,
-                              !custom && view === "常用列",
+                              normal,
                               open,
                               show,
                               data.day,

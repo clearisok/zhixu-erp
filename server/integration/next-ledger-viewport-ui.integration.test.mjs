@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import test from "node:test";
+import ExcelJS from "exceljs";
 import { projectFreight } from "../cargo/direct-freight.ts";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { day } from "./next-fulfillment-fixture.mjs";
@@ -64,7 +67,7 @@ async function exercise(t, nativeZoom) {
     method: "PUT", headers, body: JSON.stringify({ ...snapshot, groups }),
   });
   assert.equal(put.status, 200);
-  await withDeskBrowser(t, { ...app, nativeZoom }, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
+  await withDeskBrowser(t, { ...app, nativeZoom }, async ({ command, evaluate, login, visit, until, has, screen, errors, temp }) => {
     const resize = (width, height) => command("Emulation.setDeviceMetricsOverride", {
       width, height, deviceScaleFactor: 1, mobile: width === 390,
     });
@@ -185,6 +188,7 @@ async function exercise(t, nativeZoom) {
     assert.equal(await evaluate("document.querySelector('.mt-sums').scrollWidth === document.querySelector('.mt-sums').clientWidth"), true);
     await evaluate(gapCell + ".click()");
     await has("实物与采购之差");
+    assert.equal(await evaluate("document.querySelector('.ops-page-actions').innerText.includes('导出数据')"), false);
     await has("实物与需求之差");
     await screen("w24-po");
     await click("返回物料详情");
@@ -230,6 +234,77 @@ async function exercise(t, nativeZoom) {
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.mt-grid tbody tr')).display"), "grid");
 
     await resize(1366, 768);
+    const action = name => `[...document.querySelectorAll('.ops-page-actions button')].find(b => b.textContent.trim() === '${name}')`;
+    const button = action("导出数据");
+    const download = async (page) => {
+      const downloadPath = await mkdtemp(join(temp, "materials-"));
+      await command("Browser.setDownloadBehavior", { behavior: "allow", downloadPath });
+      await until(`${button}?.disabled === false`, "export ready");
+      const { x, y, width, height } = await evaluate(`${button}.getBoundingClientRect().toJSON()`);
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await command("Input.dispatchMouseEvent", {
+          type, x: x + width / 2, y: y + height / 2, button: "left", clickCount: 1,
+        });
+      }
+      const file = join(downloadPath, `物料详情-第${page}页.xlsx`);
+      const bytes = await t.waitFor(() => readFile(file), { timeout: 10000 });
+      const book = new ExcelJS.Workbook();
+      await book.xlsx.load(bytes);
+      assert.equal(book.worksheets.length, 1);
+      return book.worksheets[0];
+    };
+    const checkExport = async (page, count) => {
+      const displayed = await evaluate(`[...document.querySelectorAll('.mt-custom tbody tr')].map(tr => {
+        const cells = Array.from(tr.cells, td => td.textContent.trim());
+        const caption = tr.closest('table').caption;
+        if (caption) cells.unshift(caption.querySelector('.wg-track-group > span').textContent.slice(3));
+        return [...cells.slice(0, 3), parseFloat(cells[3]), Number(cells[4])];
+      })`);
+      assert.equal(displayed.length, count);
+      const sheet = await download(page);
+      assert.deepEqual(sheet.getSheetValues().slice(1).map(row => row.slice(1)), [
+        ["工厂款号", "品名", "颜色", "需求", "入库数"], ...displayed,
+      ]);
+    };
+    await click("常规跟料");
+    await until("!!document.querySelector('.mt-custom tbody')", "personal columns");
+    await evaluate("document.querySelector('[aria-label=按入库数排序]').click()");
+    await has("1–25 / 48");
+    await click("下一页");
+    await has("26–48 / 48");
+    await screen("material-export-sorted-page-2");
+    assert.ok(await evaluate(`(() => {
+      const a = ${button}.getBoundingClientRect(), b = ${action("原核对")}.getBoundingClientRect();
+      return a.width > 0 && Math.abs(a.top - b.top) < 2 && a.right <= b.left && b.left - a.right < 24;
+    })()`), "export is immediately left of the original ledger action");
+    await checkExport(2, 23);
+    await click("按款分组");
+    await has("1–2 / 4");
+    await checkExport(1, 24);
+    const search = (text) => evaluate(`(() => {
+      const input = document.querySelector('.mt-search input[type=search]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await click("平铺列表");
+    await click("常用列");
+    await search("藏青");
+    await has("筛选合计 · 4 行");
+    const filtered = await download(1);
+    assert.equal(filtered.rowCount, 5);
+    assert.equal(filtered.getCell("B1").value, "品名 / 颜色");
+    for (let i = 2; i <= 5; i++) {
+      assert.match(filtered.getCell("B" + i).value, /藏青/);
+      assert.equal(typeof filtered.getCell("C" + i).value, "number");
+      assert.match(filtered.getCell("C" + i).numFmt, /米/);
+    }
+    await search("NO_MATCH");
+    await has("没有符合条件的记录");
+    assert.equal(await evaluate(`${button}?.disabled`), true);
+    await click("出运建议");
+    await until("!!document.querySelector('.mt-advice')", "shipping advice");
+    assert.ok(await evaluate(`!${button}`));
+
     await visit("/transit");
     await has("1–25 / 48");
     await check("shipments");
