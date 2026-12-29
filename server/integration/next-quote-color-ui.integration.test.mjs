@@ -16,6 +16,7 @@ test("Next keeps a single contract with different price plans per color through 
   });
   const f = await startFulfillment(t, { withUi: true });
   await f.pool.query("INSERT INTO app_role_permissions SELECT 'drill-planner',key FROM app_permissions ON CONFLICT DO NOTHING");
+  await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-buyer','quote.view'),('drill-buyer','commercial.sale.view') ON CONFLICT DO NOTHING");
   const actor = await loadExistingBootstrapActor(f.pool, "demo");
   const { quoteId, revisionId: originalId, orderId, unpricedId } = await createColorQuoteExample(f.pool, actor);
   const original = await readOrderCommercialState(f.pool, orderId);
@@ -118,11 +119,20 @@ test("Next keeps a single contract with different price plans per color through 
       await screen("new-revision-base");
       const backToVersions = "document.querySelector('button[aria-label=返回报价版本与价格]')";
       const summaries = "[...document.querySelectorAll('.lv-summary')].map(row => row.innerText)";
+      const confirmable = "[...document.querySelectorAll('.lv-plan')].filter(row => row.innerText.includes('确认价格')).map(row=>row.getAttribute('aria-label'))";
+      async function fillConfirmation(label, text) {
+        const el = `document.querySelector('.qp-action input[aria-label="${label}"]')`;
+        await until("!!" + el, label);
+        await evaluate(el + ".select()");
+        await command("Input.insertText", { text });
+        await until(el + ".value===" + JSON.stringify(text), label);
+      }
       const active = "document.querySelector('.lv-revisions button[aria-pressed=true]')?.innerText";
       await evaluate(backToVersions + ".click()");
       await until(summaries + ".length===2", "return from new revision");
       assert.match(await evaluate(active), /换面料/);
       assert.ok(await evaluate(summaries + ".every(text=>text.includes('待确认') && text.includes('拟报价'))"));
+      assert.deepEqual((await evaluate(confirmable)).sort(), ["素色","彩条"].sort());
       await screen("new-revision-pending");
       await size(390);
       await until("innerWidth===390 && document.documentElement.scrollWidth<=innerWidth", "phone revision fits");
@@ -130,6 +140,7 @@ test("Next keeps a single contract with different price plans per color through 
       await size(1440);
       await evaluate("document.querySelector('.lv-revisions button[aria-pressed=false]').click()");
       await until(summaries + ".every(text=>text.includes('已确认'))", "previous revision keeps its confirmations");
+      assert.deepEqual(await evaluate(confirmable), []);
       await evaluate("document.querySelector('.lv-revisions button[aria-pressed=false]').click()");
       await click("维护报价版本");
       await until("!!document.querySelector('.qe-flow')", "open unconfirmed sheet again");
@@ -150,11 +161,35 @@ test("Next keeps a single contract with different price plans per color through 
       await click("放弃并关闭");
       const solid = summary.groups.find(g => g.current && g.name === "素色");
       const service = createTrustedQuoteService(f.pool);
-      const partial = await service.confirmationWorkflow(actor, quoteId, {
-        action: "confirmation.save", expectedVersion: summary.version, revisionId: solid.revisionId,
-        priceVersionId: solid.priceVersionId, confirmedLaborPrice: "2", confirmedGarmentPrice: "32",
-        note: "Only one of the two plans has been confirmed",
-      });
+      await visit("/quote-center/detail?id=" + quoteId + "&prices=1&view=board&group=" + freshId + "&row=" + solid.rows[0].id);
+      await click("确认价格", '.lv-plan[aria-label="素色"]');
+      await fillConfirmation("客户确认价（¥ / 件）", "32");
+      await fillConfirmation("确认依据", "素色核价");
+      await click("确认并留档");
+      await until(summaries + ".some(text=>text.includes('素色') && text.includes('已确认'))", "solid confirmed independently");
+      assert.deepEqual(await evaluate(confirmable), ["彩条"]);
+      assert.match(await evaluate(active), /换面料/);
+      assert.equal(await evaluate("document.body.innerText.includes('该价格已变化')"), false);
+      assert.equal(await evaluate("new URL(location.href).searchParams.has('row')"), false);
+      assert.equal(await evaluate("new URL(location.href).searchParams.get('view')"), "board");
+      await screen("plan-confirm-partial");
+      await size(390);
+      await until("innerWidth===390 && document.documentElement.scrollWidth<=innerWidth", "phone confirmation fits");
+      await screen("plan-confirm-phone");
+      await size(1440);
+      await click("确认价格", '.lv-plan[aria-label="彩条"]');
+      await until("!!document.querySelector('.qp-action input')", "striped plan confirmation");
+      assert.match(await evaluate("document.querySelector('.qp-action header').innerText"), /彩条/);
+      await screen("plan-confirm-review");
+      await click("取消", ".qp-action");
+      assert.deepEqual(await evaluate(confirmable), ["彩条"]);
+      await login("buyer");
+      await visit("/quote-center/detail?id=" + quoteId + "&prices=1");
+      await until(summaries + ".some(text=>text.includes('彩条') && text.includes('待确认'))", "read-only pending price");
+      assert.deepEqual(await evaluate(confirmable), []);
+      await login("planner");
+      const partial = await service.getById(quoteId);
+      assert.deepEqual(await readOrderCommercialState(f.pool, orderId), original);
       assert.deepEqual(confirmed((await prices()).groups.filter(g => g.current)).sort(), [32,null]);
       await visit("/order-center/server-detail?id=" + f.secondary);
       await click("维护来源");
@@ -200,6 +235,19 @@ test("Next keeps a single contract with different price plans per color through 
       assert.equal(await evaluate(select("墨黑") + ".selectedOptions[0].text"), "素色 · 待确认");
       assert.equal(await evaluate(select("松绿") + ".selectedOptions[0].text"), "彩条 · 待确认");
       assert.equal((await readOrderCommercialState(f.pool, f.secondary)).current, null);
+      await visit("/quote-center/detail?id=" + quoteId + "&prices=1&group=" + target.revisionId);
+      await until(summaries + ".length===2", "past revision with pending plans");
+      assert.deepEqual(await evaluate(confirmable), []);
+      await evaluate("document.querySelector('.lv-revisions button').click()");
+      for (const name of ["彩条", "素色"]) {
+        await click("确认价格", '.lv-plan[aria-label="' + name + '"]');
+        await fillConfirmation("确认依据", name + "确认");
+        await click("确认并留档");
+        await until(summaries + ".some(text=>text.includes('" + name + "') && text.includes('已确认'))", name + " saved");
+      }
+      assert.deepEqual(await evaluate(confirmable), []);
+      assert.deepEqual(await readOrderCommercialState(f.pool, orderId), original);
+      await screen("plan-confirm-done");
       assert.deepEqual(errors, []);
     } catch (error) {
       t.diagnostic(await evaluate("document.body.innerText.slice(-550)"));

@@ -185,6 +185,11 @@
   align-items: center;
   padding: 20px 24px;
 }
+@container lv (min-width:851px) {
+  .qc-card:has(.lv-confirm) .lv-summary {
+    grid-template-columns: minmax(165px, 1.45fr) repeat(3, minmax(90px, 1fr)) 244px;
+  }
+}
 .lv-name,
 .lv-value,
 .lv-event,

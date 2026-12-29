@@ -1,5 +1,7 @@
 # 织序 Next · 报价中心 v3.4
 
+[逐方案确认](tasks/active/issue275/per-plan-confirm.md)从 fx-ledger/overview 和工作台 price-actions 恢复。用 next-quote-color-ui 核对部分确认、取消、历史修订、只读权限与原成交价保留。
+
 [新报价版本待客户确认](tasks/active/issue275/revision-confirmation.md)。核对两个编辑入口、刷新和返回定位，历史确认与原成交保留。
 
 2026-12-29 · [#275 同合同逐色匹配](tasks/active/issue275/color-plans.md)。从 order-business-source-button、revision-orders 与 quote-orders 恢复。验证两个颜色采用不同方案、暂存、取消整单跟进和保留原成交。演示通过独立测试样例添加，通用种子和库结构不变。

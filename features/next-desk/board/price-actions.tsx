@@ -33,6 +33,7 @@ type Props = {
   onSaved: (notice: string) => void;
   onClose: () => void;
 };
+type ConfirmationProps = Pick<Props, "group" | "version" | "onClose" | "onSaved"> & { style: string };
 
 const priceAccess = [
   "quote.view",
@@ -73,9 +74,9 @@ const displayMoney = (n: string | number) =>
 const yuan = (n?: string | number | null) => (n == null ? "—" : "¥" + displayMoney(n));
 const signed = (n: number) => (n < 0 ? "−" : n > 0 ? "+" : "") + yuan(Math.abs(n));
 const evidenceOk = (s: string) => !!s.trim() && !/[\u0000-\u001f]|^(data:|javascript:)/i.test(s.trim());
-function caption({ group: g, quote }: Props) {
+function caption(g: QuotePriceGroup, style: string) {
   return [
-    quote.summary?.quoteStyleNo || quote.quoteCode,
+    style,
     g.revisionShortName || g.revision,
     g.shortName,
     g.quantity != null ? Number(g.quantity).toLocaleString("zh-CN") + " 件" : "",
@@ -121,7 +122,7 @@ function Field({ label, value, change, kind = "text", required, readOnly, min, m
   );
 }
 
-function ConfirmForm(props: Props & { terms: ConfirmedCommercialTermsClientDto }) {
+function ConfirmForm(props: ConfirmationProps & { terms: ConfirmedCommercialTermsClientDto }) {
   const { terms, group: g, version, onClose, onSaved } = props,
     row = g.rows[0];
   const [sale, setSale] = useState(terms.current?.customerConfirmedPrice ?? row.quoted ?? "");
@@ -179,7 +180,7 @@ function ConfirmForm(props: Props & { terms: ConfirmedCommercialTermsClientDto }
     <Modal
       open
       title="确认价格"
-      description={caption(props)}
+      description={caption(g, props.style)}
       className="qp-action"
       onClose={onClose}
       closeDisabled={busy}
@@ -239,7 +240,7 @@ function ConfirmForm(props: Props & { terms: ConfirmedCommercialTermsClientDto }
   );
 }
 
-function Confirm(props: Props) {
+export function PlanConfirmation(props: ConfirmationProps) {
   const { quoteId, revisionId, priceVersionId } = props.group;
   const [terms, setTerms] = useState<ConfirmedCommercialTermsClientDto>();
   const [error, setError] = useState("");
@@ -262,7 +263,7 @@ function Confirm(props: Props) {
   }, [quoteId, revisionId, priceVersionId]);
   if (!terms)
     return (
-      <Modal open title="确认价格" description={caption(props)} onClose={props.onClose} className="qp-action">
+      <Modal open title="确认价格" description={caption(props.group, props.style)} onClose={props.onClose} className="qp-action">
         {error ? <p role="alert">{error}</p> : <p role="status">正在核对确认依据…</p>}
       </Modal>
     );
@@ -450,7 +451,7 @@ function AdjustmentForm(props: AdjustProps) {
       open
       className="qp-action"
       title={review ? (draft ? "确认调价" : "发起调价") : "调价试算"}
-      description={caption(props)}
+      description={caption(props.group, props.quote.summary?.quoteStyleNo || props.quote.quoteCode)}
       onClose={onClose}
       closeDisabled={busy}
       footer={
@@ -653,5 +654,7 @@ function Adjustment(props: Props) {
 }
 
 export function PriceActions(props: Props) {
-  return props.action === "confirm" ? <Confirm key={sourceKey(props.group)} {...props} /> : <Adjustment {...props} />;
+  return props.action === "confirm" ? (
+    <PlanConfirmation key={sourceKey(props.group)} style={props.quote.summary?.quoteStyleNo || props.quote.quoteCode} {...props} />
+  ) : <Adjustment {...props} />;
 }

@@ -3,7 +3,7 @@
   "level": "V3",
   "approval": {
     "status": "user-approved",
-    "reference": "docs/tasks/active/issue275/revision-confirmation.md"
+    "reference": "docs/tasks/active/issue275/per-plan-confirm.md"
   },
   "pages": [
     "quote-list",
@@ -54,8 +54,9 @@
     "features/quote-center/server/quote-board-return.ts",
     "features/quote-center/server/quote-server-client.ts"
   ],
-  "visibleDifference": "创建新报价版本后，基础资料显示待客户确认，刷新和返回版本与价格选中新版，保留历史确认和原成交。Next 经销报价一份合同可逐色匹配不同价格版本，逐色核对数量、方案、成交单价和金额，改版时整单勾选、逐色继承。Next 经销报价 v3.4 更新版本时可勾选跟进订单，已选不换价，未选留在原版。合并成本估算及构成，成本设置移至编辑方案左侧，隐藏主页面的成本加成率输入框。Next 经销报价 v3.3 固定款号、款式名称和三页切换，统一按钮，关联订单紧随客户确认，去掉快速导航，订单明确标出计价版本。Next 经销报价 v3.2 沿用五字简称、整版确认保护与调价留档。按基础资料、成本、报价分步录入，工作台只读成本分区展示并可导出 Excel，等宽版本标签带创建日期。工作台及版本页分开显示新版跟进和已采用价格，订单详情可继续匹配新版的暂存方案。",
+  "visibleDifference": "版本与价格页按当前方案提供确认价格，已确认后隐藏该行按钮，保留其他待确认入口和原成交价。创建新报价版本后，基础资料显示待客户确认，刷新和返回版本与价格选中新版，保留历史确认和原成交。Next 经销报价一份合同可逐色匹配不同价格版本，逐色核对数量、方案、成交单价和金额，改版时整单勾选、逐色继承。Next 经销报价 v3.4 更新版本时可勾选跟进订单，已选不换价，未选留在原版。合并成本估算及构成，成本设置移至编辑方案左侧，隐藏主页面的成本加成率输入框。Next 经销报价 v3.3 固定款号、款式名称和三页切换，统一按钮，关联订单紧随客户确认，去掉快速导航，订单明确标出计价版本。Next 经销报价 v3.2 沿用五字简称、整版确认保护与调价留档。按基础资料、成本、报价分步录入，工作台只读成本分区展示并可导出 Excel，等宽版本标签带创建日期。工作台及版本页分开显示新版跟进和已采用价格，订单详情可继续匹配新版的暂存方案。",
   "evidence": [
+    "docs/tasks/active/issue275/per-plan-confirm.md",
     "docs/tasks/active/issue275/revision-confirmation.md",
     "docs/tasks/active/issue275/color-plans.md",
     "docs/tasks/active/issue275/revision-orders.md",

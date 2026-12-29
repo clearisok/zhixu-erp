@@ -76,7 +76,7 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
             eventId: null,
             startsOn: null,
             rate: plan.pricingParameters.usdCnyRate ?? "",
-            confirmed: e.confirmed ?? "",
+            confirmed: e.revision.baseInfo.quoteType === "distribution" && !e.confirmedComplete ? "" : e.confirmed ?? "",
             quoted: m.garmentSellingPrice === null ? "" : planQuote(plan, m.garmentSellingPrice),
             confirmedOn: plan.confirmation?.confirmedAt?.slice(0, 10) ?? "",
           };
@@ -94,6 +94,7 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
       prices.push({
         ...sourceOf(e),
         shortName: label.shortName, revisionShortName: label.revisionShortName, quantity: label.quantity,
+        ...(estimates && e.current && !p && canReadBasis ? { estimateVersion: estimates.get(key)?.estimateVersion ?? 0 } : {}),
         ...(estimates ? planEstimateAmounts(estimates, e, row.id, row.rate || null) : {}),
         ...(batch && canPublish(a) && has(a, "quote.revision.view") ? { shortReason: normalizeShortLabel(batch.reason) || null } : {}),
         revision: e.revision.revisionLabel,
@@ -125,6 +126,7 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
         AND a.mime_type IN ('image/png','image/jpeg','image/webp')`, [id, first.revisionId])).rows[0];
   return {
     prices,
+    quoteType: first.revision.baseInfo.quoteType,
     revisionDates: Object.fromEntries(revisionDates),
     styleName: first.revision.baseInfo.styleName,
     styleImage: image ?? null,

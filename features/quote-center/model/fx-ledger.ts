@@ -215,6 +215,7 @@ export type FxAssignment = {
   cost: string | null;
 };
 export type PriceSummary = FxSource & {
+  estimateVersion?: number;
   revisionShortName?: string;
   shortName?: string;
   quantity?: string | null;
@@ -242,6 +243,7 @@ export type QuoteOrder = OrderProposal & {
   followUp?: { revisionId: string; awaitingConfirmation: boolean };
 };
 export type FxOverview = {
+  quoteType: import("./quote-view-model.ts").QuoteType;
   revisionDates: Record<string, string | null>;
   styleName?: string;
   styleImage?: { attachmentId: string; mimeType: string; byteSize: number; sha256: string } | null;

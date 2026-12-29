@@ -14,6 +14,8 @@ import { eventName, Facts, Loading, money, period, rate, status, useLedger } fro
 import { ServerListThumbnail } from "../server-list-thumbnail";
 import { createListImageLoader } from "../../server/list-image-loader";
 import { unitGap } from "@/features/next-desk/board/price-selection";
+import { canConfirmPlan, PlanConfirmation } from "@/features/next-desk/board/price-actions";
+import type { QuotePriceGroup } from "../../model/quote-price-summary";
 import { units } from "@/features/next-desk/model";
 import "./overview.css";
 
@@ -30,6 +32,31 @@ const reason = (p: PriceSummary) =>
   p.price.startsOn ? p.shortReason || (p.batchSeq ? eventName(p.batchSeq) : "调价") : "原价";
 const revisionName = (p: PriceSummary) => p.revisionShortName || p.revision;
 
+// Use the same quote and estimate versions as the amounts the user reviewed.
+function pendingPlan(p: PriceSummary, permissions: readonly string[]): QuotePriceGroup | undefined {
+  if (p.archived || p.price.startsOn || (p.currency !== "USD" && p.currency !== "CNY")) return;
+  const group: QuotePriceGroup = {
+    ...p,
+    conflict: !!p.conflict,
+    revisionShortName: p.revisionShortName || "",
+    shortName: title(p),
+    quantity: p.quantity ?? null,
+    rows: [
+      {
+        ...p.price,
+        until: p.until,
+        replaced: false,
+        currency: p.currency,
+        labor: p.labor,
+        quoted: p.price.quoted || null,
+        estimateTotal: p.estimateTotal,
+        confirmed: p.price.confirmed || null,
+      },
+    ],
+  };
+  return canConfirmPlan(group, permissions) ? group : undefined;
+}
+
 function Metric({ title, children, tone }: { title: string; children: ReactNode; tone?: string }) {
   return (
     <div className="lv-value">
@@ -43,18 +70,36 @@ export function PriceOverview({ id }: { id: string }) {
   const session = useServerSession();
   const list = quoteListReturn(session, useSearchParams(), id);
   const { value, ...load } = useLedger<FxOverview>("overview", { quoteId: id });
-  if (!value)
-    return (
-      <AppShell title="报价版本与价格" backTarget={{ href: list, label: "返回报价中心" }}>
-        <PageContainer>
-          <Loading {...load} />
-        </PageContainer>
-      </AppShell>
-    );
-  return <LoadedOverview id={id} list={list} data={value} reload={load.reload} />;
+  const [notice, setNotice] = useState("");
+  function onConfirmed(message: string) {
+    setNotice(message);
+    load.reload();
+  }
+  return (
+    <>
+      <span role="status" className="qc-visually-hidden">{notice}</span>
+      {value ? (
+        <LoadedOverview id={id} list={list} data={value} reload={load.reload} onConfirmed={onConfirmed} />
+      ) : (
+        <AppShell title="报价版本与价格" backTarget={{ href: list, label: "返回报价中心" }}>
+          <PageContainer>
+            <Loading {...load} />
+          </PageContainer>
+        </AppShell>
+      )}
+    </>
+  );
 }
 
-function LoadedOverview({ id, list, data, reload }: { id: string; list: string; data: FxOverview; reload: () => void }) {
+type OverviewProps = {
+  id: string;
+  list: string;
+  data: FxOverview;
+  reload: () => void;
+  onConfirmed: (message: string) => void;
+};
+
+function LoadedOverview({ id, list, data, reload, onConfirmed }: OverviewProps) {
   const query = useSearchParams(),
     router = useProtectedRouter(),
     session = useServerSession();
@@ -85,6 +130,7 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
   const [expanded, expand] = useState(first?.priceVersionId);
   const [marked, mark] = useState(first?.price.id);
   const [basis, show] = useState<PriceSummary>();
+  const [confirming, setConfirming] = useState<QuotePriceGroup>();
   const [order, inspect] = useState(query.get("order") || "");
   const [commercial, manage] = useState(false);
   const [term, setTerm] = useState(query.get("find") || "");
@@ -177,6 +223,16 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
     setOrderRev("");
     setTerm("");
   }
+  function confirmedPlan(group: QuotePriceGroup, message: string) {
+    // The provisional row ID is replaced when its first confirmed price is created.
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("row") === group.rows[0].id || (requestedGroup && requestedGroup !== group.revisionId)) {
+      url.searchParams.delete("row");
+    }
+    url.searchParams.set("group", group.revisionId);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    onConfirmed(message);
+  }
   function trackPrice(p: PriceSummary) {
     setRev(p.revisionId);
     expand(p.priceVersionId);
@@ -262,6 +318,10 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
     const isOpen = expanded === p.priceVersionId,
       confirmed = !!p.price.confirmed;
     const focus = rows.length === 1 && marked === p.price.id;
+    const pending =
+      data.quoteType === "distribution" && !data.readOnly && !confirmed && rows.length === 1
+        ? pendingPlan(p, session.permissions)
+        : undefined;
     const historyId = "lv-h-" + encodeURIComponent(p.priceVersionId);
     return (
       <section
@@ -301,6 +361,11 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
             </Metric>
           )}
           <div className="lv-links">
+            {pending && (
+              <Button variant="secondary" size="compact" className="lv-confirm" onClick={() => setConfirming(pending)}>
+                确认价格
+              </Button>
+            )}
             {rows.length > 1 ? (
               <Button
                 variant="text"
@@ -559,6 +624,15 @@ function LoadedOverview({ id, list, data, reload }: { id: string; list: string; 
             )}
             {result && <p role="status">{result}</p>}
           </Modal>
+        )}
+        {confirming && (
+          <PlanConfirmation
+            group={confirming}
+            style={data.style || data.quoteCode}
+            version={data.version}
+            onClose={() => setConfirming(undefined)}
+            onSaved={(message) => confirmedPlan(confirming, message)}
+          />
         )}
         {find && <ReviewDialog orderId={find.id} quoteId={id} onClose={closeOrder} onSaved={reload} />}
         {order && !find && <p role="alert">此订单的报价来源已变化，请重新选择。</p>}

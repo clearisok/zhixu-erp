@@ -1,5 +1,7 @@
 # 织序 Next · 报价中心 v3.4
 
+[版本与价格页逐方案确认](tasks/active/issue275/per-plan-confirm.md)复用工作台确认弹窗。仅当前版可确认的方案显示入口。已确认方案、历史版本及只读账号均不显示。
+
 [新报价版本待客户确认](tasks/active/issue275/revision-confirmation.md)。核对两个编辑入口、刷新和返回定位，历史确认与原成交保留。
 
 同合同可逐色匹配多个价格版本。[操作与核对](tasks/active/issue275/color-plans.md)。整单勾选只决定跟进范围，报价改版按颜色保留各自的方案。待用户在模拟环境验收。
