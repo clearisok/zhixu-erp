@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { loadExistingBootstrapActor } from "../sales-orders/bootstrap-runner.ts";
 import { createTrustedQuoteService } from "../quotes/service.ts";
 import { readOrderCommercialState } from "../sales-orders/commercial-version-service.ts";
+import { commitSaleAdjustment, previewSaleAdjustment } from "../sales-orders/sale-adjustment-service.ts";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 import { createColorQuoteExample } from "./next-quote-color-fixture.ts";
@@ -120,6 +122,7 @@ test("Next keeps a single contract with different price plans per color through 
       const backToVersions = "document.querySelector('button[aria-label=返回报价版本与价格]')";
       const summaries = "[...document.querySelectorAll('.lv-summary')].map(row => row.innerText)";
       const confirmable = "[...document.querySelectorAll('.lv-plan')].filter(row => row.innerText.includes('确认价格')).map(row=>row.getAttribute('aria-label'))";
+      const eligibleOrders = "[...document.querySelectorAll('.lv-order')].filter(row=>row.innerText.includes('采用新版价格'))";
       async function fillConfirmation(label, text) {
         const el = `document.querySelector('.qp-action input[aria-label="${label}"]')`;
         await until("!!" + el, label);
@@ -168,6 +171,7 @@ test("Next keeps a single contract with different price plans per color through 
       await click("确认并留档");
       await until(summaries + ".some(text=>text.includes('素色') && text.includes('已确认'))", "solid confirmed independently");
       assert.deepEqual(await evaluate(confirmable), ["彩条"]);
+      assert.equal(await evaluate(eligibleOrders + ".length"), 0);
       assert.match(await evaluate(active), /换面料/);
       assert.equal(await evaluate("document.body.innerText.includes('该价格已变化')"), false);
       assert.equal(await evaluate("new URL(location.href).searchParams.has('row')"), false);
@@ -188,7 +192,6 @@ test("Next keeps a single contract with different price plans per color through 
       await until(summaries + ".some(text=>text.includes('彩条') && text.includes('待确认'))", "read-only pending price");
       assert.deepEqual(await evaluate(confirmable), []);
       await login("planner");
-      const partial = await service.getById(quoteId);
       assert.deepEqual(await readOrderCommercialState(f.pool, orderId), original);
       assert.deepEqual(confirmed((await prices()).groups.filter(g => g.current)).sort(), [32,null]);
       await visit("/order-center/server-detail?id=" + f.secondary);
@@ -211,6 +214,67 @@ test("Next keeps a single contract with different price plans per color through 
       await has("继续上次暂存的报价选择");
       await has("搜索报价");
 
+      // Only DEMO-150 followed this revision. Neither confirming the last plan
+      // nor opening its comparison should change any commercial version.
+      await visit("/quote-center/detail?id=" + quoteId + "&prices=1&group=" + freshId);
+      await click("确认价格", '.lv-plan[aria-label="彩条"]');
+      await fillConfirmation("客户确认价（¥ / 件）", "33.70");
+      await fillConfirmation("确认依据", "彩条核价");
+      await click("确认并留档");
+      await until(eligibleOrders + ".length===1", "only the order following both confirmed plans is eligible");
+      assert.ok(await evaluate(eligibleOrders + "[0].innerText.includes(" + JSON.stringify(linked.number) + ")"));
+      await screen("follow-up-ready");
+      const solidPrice = (await prices()).groups.find(g => g.current && g.name === "素色").rows[0].id;
+      await visit("/quote-center/detail?id=" + quoteId + "&prices=1&view=board&group=" + freshId + "&row=" + solidPrice);
+      await until(eligibleOrders + ".length===1", "a board price link keeps following orders reachable");
+      const line = color => `[...document.querySelectorAll('.lv-adopt-line')].find(r=>r.innerText.includes('${color}'))`;
+      const totals = "document.querySelector('.lv-adopt-totals')?.innerText";
+      const confirm = "[...document.querySelectorAll('.lv-adopt button')].find(b=>b.innerText.trim()==='确认采用')";
+      const phoneFits = "innerWidth===390 && !!document.querySelector('.lv-adopt-totals') && " +
+        "[...document.querySelectorAll('.lv-adopt, .lv-adopt .qc-modal-body, .lv-adopt table, .lv-adopt-line, .lv-adopt-totals')]" +
+        ".every(e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().right<=innerWidth+1)";
+      const deal = state => Object.fromEntries(state.current.lines.map(l =>
+        [l.colorName, [l.priceVersionName, Number(l.baseSalePrice), Number(l.salePrice)]]));
+      async function adopt() {
+        await click("确认采用", ".lv-adopt");
+        await until("!document.querySelector('.lv-adopt') && document.querySelectorAll('.lv-order').length===2 && " +
+          eligibleOrders + ".length===0", "adoption removed the offer after refreshing both orders");
+        assert.deepEqual((await readOrderCommercialState(f.pool, unpricedId)).current, saved);
+        return readOrderCommercialState(f.pool, orderId);
+      }
+      await click("采用新版价格", ".lv-order");
+      await until(totals + "?.includes('48,850.00')", "proposed total for both colors");
+      assert.match(await evaluate(totals), /49,000\.00/);
+      assert.match(await evaluate(totals), /[−-]\s*¥150\.00/);
+      for (const [color, oldPrice, newPrice] of [["粉色", "31.00", "32.00"], ["藏青*奶白", "36.00", "33.70"]]) {
+        const values = await evaluate(line(color) + ".innerText");
+        assert.ok(values.includes("¥" + oldPrice) && values.includes("¥" + newPrice), values);
+      }
+      await screen("follow-up-compare");
+      await size(390);
+      await until(phoneFits, "phone shows the full comparison without horizontal overflow");
+      await screen("follow-up-compare-mobile");
+      await click("取消", ".lv-adopt");
+      assert.deepEqual(await readOrderCommercialState(f.pool, orderId), original);
+      await size(1440);
+      await click("采用新版价格", ".lv-order");
+      const adopted = await adopt();
+      assert.equal(adopted.version, original.version + 1);
+      assert.equal(adopted.current.revisionId, freshId);
+      assert.deepEqual(deal(adopted), { "粉色": ["素色", 32, 32], "藏青*奶白": ["彩条", 33.7, 33.7] });
+      await screen("follow-up-applied");
+
+      // Give both colors an order-specific discount before the next revision.
+      const rule = { kind: "amount", value: "-1" };
+      const change = (await previewSaleAdjustment(f.pool, actor, { rule, items: [{ salesOrderId: orderId }] })).items[0];
+      assert.equal(change.status, "ready");
+      await commitSaleAdjustment(f.pool, actor, {
+        requestId: randomUUID(), reason: "客户单独议价", rule,
+        items: [{ salesOrderId: orderId, expectedVersion: change.expectedVersion, fingerprint: change.fingerprint }],
+      });
+      const negotiated = await readOrderCommercialState(f.pool, orderId);
+      assert.deepEqual(deal(negotiated), { "粉色": ["素色", 32, 31], "藏青*奶白": ["彩条", 33.7, 32.7] });
+
       // A subsequent opt-out leaves this contract on the last revision it followed.
       async function revise(source, shortName, ids) {
         const revisionId = source.quote.defaultRevisionId;
@@ -223,8 +287,8 @@ test("Next keeps a single contract with different price plans per color through 
           reason: "面料价格变化", shortName, note: shortName, followOrders: { token, ids },
         });
       }
-      const followed = await revise(partial, "换里布", [f.secondary]);
-      const latest = await revise(followed, "换主料", []);
+      const followed = await revise(await service.getById(quoteId), "换里布", [f.secondary, orderId]);
+      const latest = await revise(followed, "换主料", [orderId]);
       const target = followed.quote.revisions.at(-1);
       assert.notEqual(target.revisionId, latest.quote.defaultRevisionId);
       await visit("/order-center/server-detail?id=" + f.secondary);
@@ -241,13 +305,40 @@ test("Next keeps a single contract with different price plans per color through 
       await evaluate("document.querySelector('.lv-revisions button').click()");
       for (const name of ["彩条", "素色"]) {
         await click("确认价格", '.lv-plan[aria-label="' + name + '"]');
+        await fillConfirmation("客户确认价（¥ / 件）", name === "素色" ? "33" : "34.70");
         await fillConfirmation("确认依据", name + "确认");
         await click("确认并留档");
         await until(summaries + ".some(text=>text.includes('" + name + "') && text.includes('已确认'))", name + " saved");
+        if (name === "彩条") assert.equal(await evaluate(eligibleOrders + ".length"), 0);
       }
       assert.deepEqual(await evaluate(confirmable), []);
-      assert.deepEqual(await readOrderCommercialState(f.pool, orderId), original);
+      assert.deepEqual(await readOrderCommercialState(f.pool, orderId), negotiated);
       await screen("plan-confirm-done");
+      await click("采用新版价格", ".lv-order");
+      await until(totals + "?.includes('47,350.00')", "the old total reflects both negotiated prices");
+      const choose = async (color, label) => {
+        const option = `[...${line(color)}.querySelectorAll('label')].find(l=>l.innerText.includes('${label}'))`;
+        await until("!!" + option + " && !" + option + ".querySelector('input').disabled", label);
+        await evaluate(option + ".click()");
+        await until(option + "?.querySelector('input')?.checked", color + " " + label);
+      };
+      assert.equal(await evaluate("document.querySelectorAll('.lv-adopt-line input:checked').length"), 0);
+      assert.equal(await evaluate(confirm + ".disabled"), true);
+      await screen("follow-up-choices");
+      await choose("粉色", "保留差额");
+      assert.equal(await evaluate(confirm + ".disabled"), true);
+      await choose("藏青*奶白", "采用确认价");
+      await until(totals + "?.includes('49,350.00') && !" + confirm + ".disabled", "mixed choices repriced as one order");
+      assert.match(await evaluate(totals), /\+\s*¥2,000\.00/);
+      assert.deepEqual(await readOrderCommercialState(f.pool, orderId), negotiated);
+      await screen("follow-up-chosen");
+      await size(390);
+      await until(phoneFits, "phone shows negotiated choices without horizontal overflow");
+      await screen("follow-up-chosen-mobile");
+      const mixed = await adopt();
+      assert.equal(mixed.version, negotiated.version + 1);
+      assert.equal(mixed.current.revisionId, latest.quote.defaultRevisionId);
+      assert.deepEqual(deal(mixed), { "粉色": ["素色", 33, 32], "藏青*奶白": ["彩条", 34.7, 34.7] });
       assert.deepEqual(errors, []);
     } catch (error) {
       t.diagnostic(await evaluate("document.body.innerText.slice(-550)"));

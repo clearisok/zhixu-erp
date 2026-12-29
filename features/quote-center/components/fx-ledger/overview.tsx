@@ -8,8 +8,10 @@ import { useServerSession } from "@/features/server-auth";
 import { quoteListReturn, readQuoteBoard } from "../../server/quote-board-return";
 import { QuoteOrderPricingDialog } from "../quote-order-pricing";
 import { sourceKey } from "../../model/fx-ledger";
-import type { FxOverview, OrderProposal, PriceSummary } from "../../model/fx-ledger";
+import type { FxOverview, OrderProposal, PriceSummary, QuoteOrder } from "../../model/fx-ledger";
 import { ReviewDialog } from "./review";
+import { FollowUpAdoption } from "./follow-up-adoption";
+import { orderPricingRequest } from "@/features/order-center/components/order-business-source-button";
 import { eventName, Facts, Loading, money, period, rate, status, useLedger } from "./shared";
 import { ServerListThumbnail } from "../server-list-thumbnail";
 import { createListImageLoader } from "../../server/list-image-loader";
@@ -71,15 +73,17 @@ export function PriceOverview({ id }: { id: string }) {
   const list = quoteListReturn(session, useSearchParams(), id);
   const { value, ...load } = useLedger<FxOverview>("overview", { quoteId: id });
   const [notice, setNotice] = useState("");
-  function onConfirmed(message: string) {
+  const [updatedOrder, setUpdatedOrder] = useState("");
+  function onConfirmed(message: string, orderId = "") {
     setNotice(message);
+    setUpdatedOrder(orderId);
     load.reload();
   }
   return (
     <>
       <span role="status" className="qc-visually-hidden">{notice}</span>
       {value ? (
-        <LoadedOverview id={id} list={list} data={value} reload={load.reload} onConfirmed={onConfirmed} />
+        <LoadedOverview id={id} list={list} data={value} reload={load.reload} onConfirmed={onConfirmed} updatedOrder={updatedOrder} />
       ) : (
         <AppShell title="报价版本与价格" backTarget={{ href: list, label: "返回报价中心" }}>
           <PageContainer>
@@ -96,10 +100,11 @@ type OverviewProps = {
   list: string;
   data: FxOverview;
   reload: () => void;
-  onConfirmed: (message: string) => void;
+  onConfirmed: (message: string, orderId?: string) => void;
+  updatedOrder: string;
 };
 
-function LoadedOverview({ id, list, data, reload, onConfirmed }: OverviewProps) {
+function LoadedOverview({ id, list, data, reload, onConfirmed, updatedOrder }: OverviewProps) {
   const query = useSearchParams(),
     router = useProtectedRouter(),
     session = useServerSession();
@@ -134,7 +139,11 @@ function LoadedOverview({ id, list, data, reload, onConfirmed }: OverviewProps) 
   const [order, inspect] = useState(query.get("order") || "");
   const [commercial, manage] = useState(false);
   const [term, setTerm] = useState(query.get("find") || "");
-  const [filter, pick] = useState<PriceSummary | undefined>(first);
+  // Board links can point at the new price before a following order has adopted it.
+  // Keep those orders visible in the revision, without counting them as using that price.
+  const [filter, pick] = useState<PriceSummary | undefined>(() => first && data.orders.some(o =>
+    o.followUp?.revisionId === first.revisionId && o.lines.some(l => l.priceVersionId === first.priceVersionId)
+  ) ? undefined : first);
   const [orderRev, setOrderRev] = useState(first?.revisionId || "");
   const orderRef = useRef<HTMLDivElement>(null);
   const focused = useRef<HTMLElement | null>(null);
@@ -151,6 +160,25 @@ function LoadedOverview({ id, list, data, reload, onConfirmed }: OverviewProps) 
     entries.sort((a, b) => (b.price.startsOn || "").localeCompare(a.price.startsOn || "") || b.price.seq - a.price.seq);
   const orders = data.canSeeOrders ? data.orders : [];
   const active = new Set(data.activeOrderIds);
+  const eligible = (o: QuoteOrder) =>
+    !!o.followUp && !o.followUp.awaitingConfirmation && active.has(o.id) && !o.locked && !o.frozen && !o.needsBasis;
+  const canAdopt = !data.readOnly && data.canAdjust && session.hasPermission("order.commercial.adopt")
+    && session.hasPermission("commercial.labor.view") && session.hasPermission("quote.revision.view") && orders.some(eligible);
+  const [writable, setWritable] = useState(false);
+  const [adopting, setAdopting] = useState<string>();
+  const target = orders.find(o => o.id === adopting);
+  const savedOrder = useRef<HTMLElement>(null);
+  useEffect(() => {
+    savedOrder.current?.scrollIntoView({ block: "nearest" });
+  }, [updatedOrder]);
+  useEffect(() => {
+    if (!canAdopt) return;
+    let live = true;
+    orderPricingRequest<{ mode: string }>("/api/v1/order-command-state")
+      .then(({ mode }) => { if (live) setWritable(mode === "enabled"); })
+      .catch(() => { if (live) setWritable(false); });
+    return () => { live = false; };
+  }, [canAdopt]);
   const byPrice = new Map(data.prices.map((p) => [p.price.id, p]));
   const filtered = orders.filter(
     (o) =>
@@ -232,6 +260,13 @@ function LoadedOverview({ id, list, data, reload, onConfirmed }: OverviewProps) 
     url.searchParams.set("group", group.revisionId);
     window.history.replaceState(window.history.state, "", url.pathname + url.search);
     onConfirmed(message);
+  }
+  function adoptedOrder(orderId: string, number: string, revisionId: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("row");
+    url.searchParams.set("group", revisionId);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    onConfirmed(number + " 已采用新版价格", orderId);
   }
   function trackPrice(p: PriceSummary) {
     setRev(p.revisionId);
@@ -511,7 +546,7 @@ function LoadedOverview({ id, list, data, reload, onConfirmed }: OverviewProps) 
               </header>
               {!filtered.length && <p className="lv-empty">没有匹配的订单</p>}
               {filtered.map((o) => (
-                <article className="lv-order" key={o.id}>
+                <article className="lv-order" key={o.id} ref={o.id === updatedOrder ? savedOrder : undefined}>
                   <div className="lv-ord-label">
                     <Button variant="text" onClick={() => inspect(o.id)}>
                       {o.number}
@@ -555,9 +590,14 @@ function LoadedOverview({ id, list, data, reload, onConfirmed }: OverviewProps) 
                         );
                       })}
                   </div>
-                  <Button variant="text" size="compact" onClick={() => inspect(o.id)}>
-                    {o.pending || o.needsBasis || o.date.pending ? "复核订单" : "查看订单"}
-                  </Button>
+                  <div className="lv-order-actions">
+                    {canAdopt && writable && eligible(o) && (
+                      <Button variant="secondary" size="compact" onClick={() => setAdopting(o.id)}>采用新版价格</Button>
+                    )}
+                    <Button variant="text" size="compact" onClick={() => inspect(o.id)}>
+                      {o.pending || o.needsBasis || o.date.pending ? "复核订单" : "查看订单"}
+                    </Button>
+                  </div>
                 </article>
               ))}
             </Card>
@@ -632,6 +672,18 @@ function LoadedOverview({ id, list, data, reload, onConfirmed }: OverviewProps) 
             version={data.version}
             onClose={() => setConfirming(undefined)}
             onSaved={(message) => confirmedPlan(confirming, message)}
+          />
+        )}
+        {target?.followUp && canAdopt && writable && (
+          <FollowUpAdoption
+            order={target}
+            revisionId={target.followUp.revisionId}
+            from={revisionLabels.get(target.revisionId) || "原版"}
+            to={[revisionLabels.get(target.followUp.revisionId), revisions.get(target.followUp.revisionId)]
+              .filter((name, index, names) => name && names.indexOf(name) === index).join(" ")}
+            onClose={() => setAdopting(undefined)}
+            onSaved={() => adoptedOrder(target.id, target.number, target.followUp!.revisionId)}
+            reload={reload}
           />
         )}
         {find && <ReviewDialog orderId={find.id} quoteId={id} onClose={closeOrder} onSaved={reload} />}

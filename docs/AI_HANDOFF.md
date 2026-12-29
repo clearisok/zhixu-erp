@@ -1,4 +1,6 @@
-# 织序 Next · 报价中心 v3.4
+# 织序 Next · 报价中心 v3.5
+
+[逐色采用新版](tasks/active/issue275/adopt-revision.md)从报价版本页、follow-up-adoption 与 color-commercial 恢复。重点核对价格确认与订单采用分离、议价选择、陈旧预览拦截和历史版本保留。仅本机模拟验收，未合并、未部署。
 
 [逐方案确认](tasks/active/issue275/per-plan-confirm.md)从 fx-ledger/overview 和工作台 price-actions 恢复。用 next-quote-color-ui 核对部分确认、取消、历史修订、只读权限与原成交价保留。
 

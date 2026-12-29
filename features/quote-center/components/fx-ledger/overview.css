@@ -313,6 +313,23 @@
   padding: 14px 24px;
   gap: 32px;
 }
+.lv-order-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 110px;
+}
+@container lv (min-width:931px) {
+  .lv-orders:has(.lv-order-actions .qc-button-secondary) .lv-order-actions { min-width: 176px; }
+}
+@container lv (max-width:930px) {
+  .lv-order-actions {
+    flex-direction: column;
+    gap: 3px;
+    align-items: flex-end;
+  }
+}
 .lv-ord-label {
   display: grid;
   justify-items: start;
@@ -470,7 +487,7 @@
     grid-template-columns: 1fr auto;
     gap: 8px;
   }
-  .lv-order > .qc-button {
+  .lv-order-actions {
     grid-column: 2;
     grid-row: 1;
   }

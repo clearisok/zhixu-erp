@@ -1,6 +1,8 @@
 import {lockAdoptionInputs} from '../quotes/fx-ledger/delivery.js';
 import {ledgerEnabled,retryLedgerTransaction} from '../quotes/fx-ledger/common.js';
 import {selectPrices} from '../quotes/fx-ledger/adoption.js';
+import {applyFollowUpChoices,followUpReason,followUpSource,parseFollowUp,requireFollowUpAccess} from '../quotes/fx-ledger/follow-up-adoption.js';
+import type {FollowUpSelection} from '../../features/quote-center/model/fx-ledger.js';
 import {readStableOrderColors} from './color-identities.js';
 import type {Pool,PoolClient} from 'pg';
 import type {TrustedIdentity} from '../auth/session.js';
@@ -109,13 +111,26 @@ function requireSourceContext(actor:TrustedIdentity,businessType:string,head:{qu
   if(head?.quote_id!==quoteContextId)pricingFail(409,'quote_order_context_changed');
  }else if(head)pricingFail(409,'source_change_requires_quote_center');
 }
+function sourceSelection(raw:Record<string,unknown>,quoteContextId?:string){
+ return 'followUp' in raw ? parseFollowUp(raw,quoteContextId) : parseColorSelection(raw);
+}
+async function prepareSource(c:PoolClient,a:TrustedIdentity,id:string,businessType:string,selection:Selection|FollowUpSelection,submit:boolean){
+ const verified='followUp' in selection ? await followUpSource(c,id,selection) : undefined;
+ const source:Selection=verified?.source??selection;
+ const lines=await selectedLines(c,id,source);
+ if((businessType==='processing')!==(lines[0].source.quoteType==='processing'))pricingFail(409,'order_quote_business_type_conflict');
+ const context=ledgerEnabled()&&businessType==='ainuoke_contract'?await selectPrices(c,a,id,source,lines,verified):undefined;
+ const followUp=verified&&'followUp' in selection ? applyFollowUpChoices(selection,verified.order,lines,submit) : undefined;
+ const fingerprint=productHash({selection,lines,context,...(followUp&&{followUp})});
+ return {lines,fingerprint,followUp};
+}
 export async function previewColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:Record<string,unknown>,quoteContextId?:string){
- const selection=parseColorSelection(raw),c=await pool.connect();try{await c.query(ledgerEnabled()?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');const business=await pricingTarget(c,id);
+ const selection=sourceSelection(raw,quoteContextId),c=await pool.connect();try{await c.query(ledgerEnabled()?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN');await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');const business=await pricingTarget(c,id);
  const head=(await c.query('SELECT h.version,h.current_version_id::text,v.quote_id FROM sales_order_commercial_heads h JOIN sales_order_commercial_versions v ON v.id=h.current_version_id WHERE h.sales_order_id=$1',[id])).rows[0];
  requireSourceContext(a,business.businessType,head,quoteContextId);
- const lines=await selectedLines(c,id,selection);if((business.businessType==='processing')!==(lines[0].source.quoteType==='processing'))pricingFail(409,'order_quote_business_type_conflict');
- const context=ledgerEnabled()&&business.businessType==='ainuoke_contract'?await selectPrices(c,a,id,selection,lines):undefined;
- const fingerprint=productHash({selection,lines,context});await c.query('ROLLBACK');return {version:Number(head?.version??0),selection,fingerprint,pricingMode:pricingMode(lines),lines:projectPricingLines(a,lines),quoteCode:lines[0].product.quoteCode,revisionLabel:String(lines[0].product.revision.revisionLabel??'')};
+ if('followUp' in selection)requireFollowUpAccess(a);
+ const {lines,fingerprint,followUp}=await prepareSource(c,a,id,business.businessType,selection,false);
+ await c.query('ROLLBACK');return {version:Number(head?.version??0),selection,fingerprint,...(followUp&&{followUp}),pricingMode:pricingMode(lines),lines:projectPricingLines(a,lines),quoteCode:lines[0].product.quoteCode,revisionLabel:String(lines[0].product.revision.revisionLabel??'')};
  }catch(e){await c.query('ROLLBACK');throw orderCommandControlError(e);}finally{c.release();}
 }
 export async function adoptColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:Record<string,unknown>,quoteContextId?:string){
@@ -124,11 +139,12 @@ export async function adoptColorSource(pool:Pool,actor:TrustedIdentity,id:string
 }
 async function commitColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:Record<string,unknown>,quoteContextId?:string){
  const keys=['selection','requestId','expectedVersion','fingerprint','reason'];if(Object.keys(raw).sort().join(',')!==keys.sort().join(',')||!raw.selection||typeof raw.selection!=='object'||Array.isArray(raw.selection)||!identityUuid.test(String(raw.requestId))||!Number.isSafeInteger(raw.expectedVersion)||Number(raw.expectedVersion)<0||(!quoteContextId&&raw.expectedVersion!==0)||typeof raw.fingerprint!=='string'||!/^([a-f0-9]{64})$/u.test(raw.fingerprint)||typeof raw.reason!=='string'||!raw.reason.trim()||raw.reason.length>2000)pricingFail(400,'invalid_business_source_command');
- const selection=parseColorSelection(raw.selection as Record<string,unknown>),hash=productHash({orderId:id,raw,...(quoteContextId?{quoteContextId}:{})}),c=await pool.connect();try{
+ const selection=sourceSelection(raw.selection as Record<string,unknown>,quoteContextId),hash=productHash({orderId:id,raw,...(quoteContextId?{quoteContextId}:{})}),c=await pool.connect();try{
   await c.query(ledgerEnabled()?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN');
   if(ledgerEnabled())await c.query("SET LOCAL lock_timeout='5s'");
   await lockEffectiveAttribution(c);const a=await pricingActor(c,actor,'order.commercial.adopt');
   if(quoteContextId){requirePermission(a.permissions,'quote.order_price.adjust');requirePermission(a.permissions,'commercial.sale.edit');}
+  if('followUp' in selection)requireFollowUpAccess(a);
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['order-commercial-request:'+a.internalUserId+':'+raw.requestId]);
   const old=(await c.query('SELECT id::text,payload_hash FROM sales_order_commercial_versions WHERE actor_id=$1 AND request_id=$2',[a.internalUserId,raw.requestId])).rows[0];if(old){if(old.payload_hash!==hash)pricingFail(409,'business_source_retry_mismatch');await c.query('COMMIT');return {commercialVersionId:old.id,replayed:true};}
   const business=await pricingTarget(c,id);
@@ -136,10 +152,10 @@ async function commitColorSource(pool:Pool,actor:TrustedIdentity,id:string,raw:R
   const head=(await c.query('SELECT h.version,h.current_version_id::text,v.quote_id FROM sales_order_commercial_heads h JOIN sales_order_commercial_versions v ON v.id=h.current_version_id WHERE h.sales_order_id=$1',[id])).rows[0];
   requireSourceContext(a,business.businessType,head,quoteContextId);
   if(Number(head?.version??0)!==raw.expectedVersion)pricingFail(409,'order_commercial_version_conflict');
-  const lines=await selectedLines(c,id,selection);const context=ledgerEnabled()&&business.businessType==='ainuoke_contract'?await selectPrices(c,a,id,selection,lines):undefined;
-  if(productHash({selection,lines,context})!==raw.fingerprint)pricingFail(409,'business_source_changed');if((business.businessType==='processing')!==(lines[0].source.quoteType==='processing'))pricingFail(409,'order_quote_business_type_conflict');
+  const {lines,fingerprint,followUp}=await prepareSource(c,a,id,business.businessType,selection,true);
+  if(fingerprint!==raw.fingerprint)pricingFail(409,'business_source_changed');
   for(const color of await readPricingColors(c,id))await c.query('INSERT INTO sales_order_color_identities(id,sales_order_id,business_key,color_name) VALUES($1,$2,$3,$4) ON CONFLICT(sales_order_id,business_key) DO NOTHING',[color.id,id,color.businessKey,color.colorName]);
-  const version=Number(raw.expectedVersion)+1,next=await appendLineCommercialVersion(c,{orderId:id,version,previousVersionId:head?.current_version_id??null,actorId:a.internalUserId,requestId:String(raw.requestId),payloadHash:hash,reason:String(raw.reason),lines,changeKind:quoteContextId?'source_replacement':'source_adoption'});
+  const version=Number(raw.expectedVersion)+1,next=await appendLineCommercialVersion(c,{orderId:id,version,previousVersionId:head?.current_version_id??null,actorId:a.internalUserId,requestId:String(raw.requestId),payloadHash:hash,reason:followUpReason(raw.reason,followUp),lines,changeKind:quoteContextId?'source_replacement':'source_adoption'});
   await appendOperationLog(c,a,{module:quoteContextId?'报价中心':'订单中心',action:'维护订单业务来源',entityType:'OrderCommercialVersion',entityId:next.id,quoteId:selection.quoteId,afterData:{values:{salesOrderId:id,version}},metadata:{businessSource:'quote',colorCount:lines.length}});await c.query('COMMIT');return {commercialVersionId:next.id,replayed:false};
  }catch(e){await c.query('ROLLBACK');throw orderCommandControlError(e);}finally{c.release();}
 }

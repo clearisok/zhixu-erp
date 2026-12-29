@@ -171,7 +171,7 @@ test("Next V5 price rows, transfer, order review, full quote and first adoption"
       await screen("overview");
 
       await has("清除筛选");
-      await click(".lv-order > button");
+      await click(".lv-order-actions > button.qc-button-text");
       await has("价格与交期");
       await screen("review");
       await click("button[aria-label^='关闭'][aria-label*='价格与交期']");

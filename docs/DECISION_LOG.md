@@ -1,5 +1,11 @@
 # 决策日志
 
+### D275-V3.5 · 跟进订单逐色核对后采用新版价格
+
+2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8174621650) · [操作与验收](tasks/active/issue275/adopt-revision.md)。补充 D275-V3.4，保留 D-145 的订单独立成交记录。报价确认不会代替订单采用。按订单实际跟进的修订和所用方案核对。旧成交与原采用确认价不同时，由跟单员逐色明确选择用新确认价或保留差额。后者按新确认价加旧成交减原采用确认价计算。新确认价独立成为后续调价的基准。
+
+[服务端核对](../server/quotes/fx-ledger/follow-up-adoption.ts)与[原成交事务](../server/sales-orders/color-commercial.ts)共同保护订单权限、逐色归属、适用价格、交期、冻结和锁价。提交时复核预览，任一项变化整单拒绝。此规则仅适用于从关联订单主动采用跟进修订。原手工改配及同修订汇率调价规则保留。
+
 ### D275-V3.4 · 创建报价版本时按订单选择跟进
 
 2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8171696604) · [核验](tasks/active/issue275/revision-orders.md)。替代 D275-V3.2 自动提示新版的选择方式。已启用台账的经销报价从[来源修订](../server/quotes/fx-ledger/revision-orders.ts)中默认全选可跟进的整单。可取消部分或全部。创建时复核来源并在同一事务[留档](../database/migrations/0083_quote_revision_followups.sql)。未选则留在上一版，禁止越过未选版本。绑定采用来源或最近一次有效暂存，保留原成交价、暂存快照和逐色核对。旧记录无选择留档时延续原继承逻辑。成本设置仍维护加成参数，录入界面合并展示，不改变计算口径。

@@ -242,6 +242,27 @@ export type QuoteOrder = OrderProposal & {
   /** Related successor only. revisionId and lines still describe the actual deal. */
   followUp?: { revisionId: string; awaitingConfirmation: boolean };
 };
+export type FollowUpChoice = { colorId: string | null; mode: "new" | "keep" };
+export type FollowUpSelection = {
+  kind: "quote";
+  quoteId: string;
+  revisionId: string;
+  followUp: { version: number; choices: FollowUpChoice[] };
+};
+export type FollowUpPreview = {
+  day: string | null;
+  lines: {
+    colorId: string | null;
+    colorName: string | null;
+    quantity: string;
+    name: string;
+    before: string;
+    basis: string;
+    confirmed: string;
+    /** A negotiated line has no new deal until the user chooses a pricing rule. */
+    after: string | null;
+  }[];
+};
 export type FxOverview = {
   quoteType: import("./quote-view-model.ts").QuoteType;
   revisionDates: Record<string, string | null>;
