@@ -113,7 +113,8 @@ test("Next keeps a single contract with different price plans per color through 
       await click("关闭", ".oc-color-matching");
       await click("放弃并关闭");
       const solid = summary.groups.find(g => g.current && g.name === "素色");
-      await createTrustedQuoteService(f.pool).confirmationWorkflow(actor, quoteId, {
+      const service = createTrustedQuoteService(f.pool);
+      const partial = await service.confirmationWorkflow(actor, quoteId, {
         action: "confirmation.save", expectedVersion: summary.version, revisionId: solid.revisionId,
         priceVersionId: solid.priceVersionId, confirmedLaborPrice: "2", confirmedGarmentPrice: "32",
         note: "Only one of the two plans has been confirmed",
@@ -130,6 +131,36 @@ test("Next keeps a single contract with different price plans per color through 
       await click("继续上次暂存的报价选择");
       await has("本次计价交期");
       assert.equal(await evaluate(select("墨黑") + ".selectedOptions[0].text"), "素色");
+      assert.equal(await evaluate(select("松绿") + ".selectedOptions[0].text"), "彩条 · 待确认");
+      assert.equal((await readOrderCommercialState(f.pool, f.secondary)).current, null);
+      await click("关闭", ".oc-color-matching");
+      await click("放弃并关闭");
+      await click("维护来源");
+      await has("继续上次暂存的报价选择");
+      await has("搜索报价");
+
+      // A subsequent opt-out leaves this contract on the last revision it followed.
+      async function revise(source, shortName, ids) {
+        const revisionId = source.quote.defaultRevisionId;
+        const { orders, token } = await f.request("planner", "quotes/fx-event", {
+          action: "v5.revisionOrders", quoteId, revisionId,
+        });
+        assert.ok(orders.some(o => o.id === f.secondary && o.kind === "intent"));
+        return service.versionWorkflow(actor, quoteId, {
+          action: "revision.create", expectedVersion: source.version, sourceRevisionId: revisionId,
+          reason: "面料价格变化", shortName, note: shortName, followOrders: { token, ids },
+        });
+      }
+      const followed = await revise(partial, "换里布", [f.secondary]);
+      const latest = await revise(followed, "换主料", []);
+      const target = followed.quote.revisions.at(-1);
+      assert.notEqual(target.revisionId, latest.quote.defaultRevisionId);
+      await visit("/order-center/server-detail?id=" + f.secondary);
+      await click("维护来源");
+      await click("跟进 " + target.revisionLabel);
+      await has("本次计价交期");
+      assert.equal(await evaluate("document.querySelector('.oc-color-matching select.qc-control').value"), target.revisionId);
+      assert.equal(await evaluate(select("墨黑") + ".selectedOptions[0].text"), "素色 · 待确认");
       assert.equal(await evaluate(select("松绿") + ".selectedOptions[0].text"), "彩条 · 待确认");
       assert.equal((await readOrderCommercialState(f.pool, f.secondary)).current, null);
       assert.deepEqual(errors, []);

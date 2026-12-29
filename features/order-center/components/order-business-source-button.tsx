@@ -1,7 +1,7 @@
 "use client";
 import {nextDeskEnabled} from '@/features/quote-center/authority/quote-authority';
 import {extended,type FxRange,type FxIntent,type FxIntentState} from '@/features/quote-center/model/fx-ledger';
-import {useLedger,send,rate,money,Loading,Grid} from '@/features/quote-center/components/fx-ledger/shared';
+import {call,useLedger,send,rate,money,Loading,Grid} from '@/features/quote-center/components/fx-ledger/shared';
 import {units} from '@/features/next-desk/model';
 import './order-color-matching.css';
 import {PriceRanges,PriceTotal} from '@/features/quote-center/components/fx-ledger/ranges';
@@ -80,10 +80,16 @@ export function OrderBusinessSourceButton({orderId,businessType,readOnly,onGuard
  async function remember(){if(!options||!allowSaveChoice)return;await send('remember',{orderId,selection:{quoteId:options.quoteId,revisionId,assignments:selectedPlans}},crypto.randomUUID());setNotice('已暂存方案选择，尚未采用价格。');setOptions(null);setStep(1);intent.reload()}
  const readOptions=(id:string)=>orderPricingRequest<Options>(`/api/v1/quotes/${encodeURIComponent(id)}/order-source-options`);
  async function restore(e:number,s:FxIntent,followId?:string){
-   const data=await readOptions(s.quoteId);
+   // A contract can stop following before the latest revision. Recheck its
+   // saved color mapping and the actual follow-up destination on reopen.
+   const [data,latest]=await Promise.all([readOptions(s.quoteId),call<FxIntentState>('intent',{orderId})]);
    if(epoch.current!==e)return;
    const target=data.revisions.find(r=>r.id===(followId??s.revisionId));
-   if(!target||(followId&&data.defaultRevisionId!==followId)||s.assignments.some(l=>!target.versions.some(v=>v.id===l.priceVersionId))){
+   const saved=latest.selection;
+   const plans=new Map(saved?.assignments.map(line=>[line.colorId,line.priceVersionId]));
+   if(!target||saved?.quoteId!==s.quoteId||saved.revisionId!==s.revisionId||
+     (followId&&latest.followUp?.revisionId!==followId)||plans.size!==s.assignments.length||
+     s.assignments.some(l=>plans.get(l.colorId)!==l.priceVersionId||!target.versions.some(v=>v.id===l.priceVersionId))){
      intent.reload();
      setError('报价版本或方案已变化，请重新核对。');return;
    }
@@ -192,5 +198,5 @@ export function OrderBusinessSourceButton({orderId,businessType,readOnly,onGuard
  </>}
  {step===3&&preview&&<>{ranges.value&&<PriceTotal data={ranges.value} lines={preview.lines}/>}<p>{preview.quoteCode} · {preview.revisionLabel} · {businessType==='processing'?'确认工价':next&&new Set(preview.lines.map(l=>l.priceVersionId)).size>1?'按颜色匹配价格方案':preview.pricingMode==='uniform'?'统一成交价':'按颜色定价'}</p><div className="oc-source-table"><table><thead><tr><th>颜色</th><th>方案</th>{next&&<><th>件数</th><th>汇率</th><th>客人确认价</th></>}{businessType!=='processing'&&<th>成交价</th>}{matching&&<th>金额（元）</th>}<th>工价</th></tr></thead><tbody>{preview.lines.map((l,i)=><tr key={i}><td>{l.colorName??'全单'}</td><td>{l.priceVersionName}</td>{next&&<><td>{units(l.quantity??ranges.value?.quantity??null)}</td><td>{rate(price(l.priceVersionId)?.price?.rate)}</td><td>{money(price(l.priceVersionId)?.price?.confirmed??l.sale.value?.price)}</td></>}{businessType!=='processing'&&<td>{quoteContextId?`原成交 ${display(state?.commercial.current?.lines?.find(old=>old.colorId===l.colorId)?.sale??state?.commercial.current?.sale)} → `:""}{display(l.sale)}</td>}{matching&&<td>{l.quantity&&l.sale.value?.price!=null?money(extended(l.sale.value.price,l.quantity)):'—'}</td>}<td>{display(l.labor)}</td></tr>)}</tbody></table></div><FormItem label="维护说明" required><textarea className="qc-control" maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)}/></FormItem></>}
  </fieldset>}
- </Modal>{reviewing&&<ReviewDialog orderId={orderId} fromOrder onSaved={()=>{ranges.reload();setPreview(null);if(step===3)setStep(2)}} onClose={()=>review(false)}/>}<Modal open={discard} title="放弃来源选择" onClose={()=>setDiscard(false)} footer={<><Button variant="secondary" onClick={()=>setDiscard(false)}>继续编辑</Button><Button onClick={()=>{setDiscard(false);setOptions(null);setPreview(null);setReason('');setOpen(false);}}>放弃并关闭</Button></>}><p>尚未保存的选择将被放弃。</p></Modal></>;
+ </Modal>{reviewing&&<ReviewDialog orderId={orderId} fromOrder onSaved={()=>{ranges.reload();setPreview(null);if(step===3)setStep(2)}} onClose={()=>review(false)}/>}<Modal open={discard} title="放弃来源选择" onClose={()=>setDiscard(false)} footer={<><Button variant="secondary" onClick={()=>setDiscard(false)}>继续编辑</Button><Button onClick={()=>{setDiscard(false);setStep(1);setOptions(null);setPreview(null);setReason('');setOpen(false);}}>放弃并关闭</Button></>}><p>尚未保存的选择将被放弃。</p></Modal></>;
 }
