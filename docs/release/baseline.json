@@ -7532,6 +7532,27 @@
       "sha256": "5d6a25f12fda6a52231fbeca949a59c0a680e1747a95238f7e168c0cd5d67df7",
       "supersedes": "next-283-287-integration-decisions-20261228",
       "changeReason": "D283-V3 uses archived warehouse evidence for early registrations and keeps current full-batch identity and independent quantity checks."
+    },
+    {
+      "id": "next-283-291-history-rules-20261229",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "e68f6f7247eae8bb38d5f123474231740aa79bc7",
+      "sha256": "a40970f59a0f54e44c40211205a9be519a3ee8e6d1cecde68f91e3cc98c7fd0e",
+      "supersedes": "next-283-historical-rules-20261229",
+      "changeReason": "Preserve the verified original warehouse receipt and unit rules from the review branch on top of the merged invoice history baseline."
+    },
+    {
+      "id": "next-283-291-history-decisions-20261229",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e68f6f7247eae8bb38d5f123474231740aa79bc7",
+      "sha256": "5f3610bff95ec38685c279645ea0f546d0e378c90f4f41d470dc8b8efa467b87",
+      "mergeOf": [
+        "next-plan-records-289-20261229",
+        "next-283-historical-decisions-20261229"
+      ],
+      "changeReason": "Keep both D283-V3 archived receipt verification and D289 invoice records with separately controlled intranet draft permissions."
     }
   ],
   "pages": [
