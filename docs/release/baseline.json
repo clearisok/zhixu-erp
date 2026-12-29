@@ -7619,6 +7619,15 @@
       "sha256": "5743c0d7264ccb9c8837eddc1d5f9108cdd27ce3c795da514ba1e56aba31595b",
       "supersedes": "next-quote-header-275-283-rules",
       "changeReason": "Keep adopted pricing immutable while allowing individual orders to remain with the prior revision."
+    },
+    {
+      "id": "next-275-color-order-business-source-20261229",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "c440705f5a3926ecadca55c4f8873d8d9da99e1c",
+      "sha256": "b9e6624d3eda38b7c7a1d11497fe59bda67ab2f594f0fec4a9b5769116c62a4f",
+      "supersedes": "next-204-fx-order-business-source-20261226",
+      "changeReason": "Document per-color price plans on a single contract, with a separate whole-order follow-up choice and unchanged adoption safeguards."
     }
   ],
   "pages": [
