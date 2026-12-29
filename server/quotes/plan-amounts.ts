@@ -30,7 +30,8 @@ export function planAmountsForSummary(
       ? confirmation.garment : null;
     if (confirmed != null) browserNumberFromExactDecimal(confirmed, "confirmedGarment");
     const gap = unitGap(confirmed, total);
-    return { id: v.id, total, gap, version: reviewed?.estimateVersion ?? 0 };
+    const review = total === null ? "待补" : reviewed?.manuallyReviewed ? "已复核" : "报价带入 · 未复核";
+    return { id: v.id, total, gap, review, version: reviewed?.estimateVersion ?? 0 };
   });
 }
 

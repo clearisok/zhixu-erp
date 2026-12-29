@@ -19,7 +19,7 @@ import { adoptedCnyPrice, margin, spacePath, trialBasis } from "./flow-model";
 import { qurl, ourl, status, units, type Order } from "./model";
 const finalPrice = (v: PriceVersion) =>
   formatFinalGarmentPrice(
-    metrics(v).garmentSellingPrice,
+    metrics(v).finalGarmentPrice,
     "",
     v.pricingParameters.fxOffset === undefined ? 1 : 2,
   );

@@ -135,6 +135,7 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
     const headers = columns.map(key => selection.rowMode === "price-version" && key === "quantity" ? "数量" : businessColumns.find(c => c.key === key)!.label);
     if (selection.rowMode === "price-version") headers.splice(1, 0, "价格版本");
     headers.push(...selectedEstimates.map(k => (perPlan ? planCostLabels : estimateLabels)[k]));
+    if (planNumbers && !onlyProcessing) headers.push("成本复核");
     const rows: SummaryTable["rows"] = [];
     try {
       for (const source of loaded.sources) for (const pv of selection.rowMode === "quote" ? [undefined] : source.versions) {
@@ -161,6 +162,12 @@ export function createInternalSummaryService(pool: Pool, build: typeof buildQuot
           const sales = actualTotal === null ? [] : (pv ? [pv] : source.versions).map(v => nullablePriceVersionMetrics(projectForBrowser(v.cost) as CostSlice).garmentSellingPrice).filter((n): n is number => n !== null).map(n => n - actualTotal);
           const value = !sales.length ? null : Math.min(...sales) === Math.max(...sales) ? sales[0] : `${Math.min(...sales).toFixed(2)} - ${Math.max(...sales).toFixed(2)}`;
           row.push({ value, display: value === null ? "—" : String(value), numberFormat: '"¥"#,##0.00' });
+        }
+        if (planNumbers && !onlyProcessing) {
+          const plans = totals.get(source.id) ?? [];
+          const review = pv ? plans.find(x => x.id === pv.id)?.review
+            : plans.map((x, i) => source.versions[i].name + " · " + x.review).join("\n");
+          row.push({ value: review || null, display: review || "—" });
         }
         rows.push(row);
       }
@@ -227,15 +234,16 @@ export async function compareQuotes(pool:Pool,actor:TrustedIdentity,body:Record<
     const result=items.flatMap(item=>{
       const s=sources.find(r=>r.id===item.id&&r.version===item.version);
       if(!s)throw new HttpError(409,"quote_changed","报价已变更，请刷新后重选");
-      const current=saved&&s.baseInfo.quoteType!=="processing"?planAmountsForSummary(s,saved):undefined;
+      const current=saved&&s.baseInfo.quoteType!=="processing"?planAmountsForSummary(s,saved,undefined,true):undefined;
       return s.versions.map((v,i):Comparison=>{
         const facts=businessValues(s,s.baseInfo.quoteType==="processing"?["labor","confirmedLabor"]:columns,v);
         const estimate=estimates?.get(s.id);
         const total=current?current[i].total:estimate?.estimateTotal?.value;
         return {title:s.baseInfo.quoteStyleNo||s.quoteCode,subtitle:s.revisionLabel+" · "+v.name,
           styleName:s.baseInfo.styleName,brand:s.baseInfo.brandName,quantity:v.quantity,
+          ...(current ? { costReview: current[i].review, unitGap: current[i].gap } : {}),
           ...comparisonMaterials(s.baseInfo.quoteType==="processing"?null:projectForBrowser(v.cost) as CostSlice),
-          cells:[facts.fabricCost?.display,facts.trimCost?.display,facts.labor?.display,typeof total==="number"?"¥"+total.toFixed(2)+" · "+(current?s.revisionLabel:estimate?.estimateRevision?.display):null,
+          cells:[facts.fabricCost?.display,facts.trimCost?.display,facts.labor?.display,typeof total==="number"?"¥"+total.toFixed(2)+(current?"":" · "+estimate?.estimateRevision?.display):null,
             facts.garmentPrice?.display??facts.labor?.display,facts.confirmedGarment?.display??facts.confirmedLabor?.display]};
       });
     });

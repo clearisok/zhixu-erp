@@ -62,6 +62,9 @@ test("Next lists and workbooks use plan-specific estimates and matching confirme
   assert.equal(pending.getCell("C1").value, "成本价");
   assert.equal(pending.getCell("D1").value, "单件差额");
   assert.equal(pending.getCell("C2").value, 37.61);
+  assert.equal(pending.getCell("E1").value, "成本复核");
+  assert.equal(pending.getCell("E2").value, "已复核");
+  assert.equal(pending.getCell("E3").value, "报价带入 · 未复核");
   assert.ok([null, "—"].includes(pending.getCell("D2").value as null | string), "unconfirmed quotes cannot generate a difference");
   await confirmFixturePlan(fixture, 1);
   await confirmFixturePlan(fixture, 2, 1);
@@ -76,6 +79,16 @@ test("Next lists and workbooks use plan-specific estimates and matching confirme
     latest.planAmounts?.map((x) => x.confirmed),
     ["¥33.55", "¥29.00"],
   );
+  const detail = async (who = actor) => (await listQuoteSummaries(pool, {
+    limit: 25, offset: 0, columns: ["quote", "garmentPrice", "confirmedGarment"], archived: false,
+  }, who)).quotes[0];
+  const table = await detail();
+  assert.deepEqual(table.business?.confirmedGarment, latest.business?.confirmedGarment);
+  assert.match(table.business!.confirmedGarment!.display, /33\.55/);
+  assert.deepEqual(table.business?.garmentPrice, latest.business?.garmentPrice);
+  const noEstimate = await detail({ ...actor, permissions: actor.permissions.filter(p => p !== "estimate.view") });
+  assert.deepEqual(noEstimate.business, table.business);
+  assert.equal("estimateDisplay" in noEstimate, false);
   const item = { quoteId: q.id, expectedVersion: 3 };
   const views = await run<FxOutputGroup[]>("outputs", { items: [item] });
   const rev = views[0].revisions.find((v) => v.id === r.revisionId)!;
@@ -92,6 +105,10 @@ test("Next lists and workbooks use plan-specific estimates and matching confirme
     estimateColumns: ["estimateTotal", "estimateDifference"],
   };
   const rows = await sheet(await service.generate(actor, perPlan));
+  const sale = await sheet(await service.generate(actor, { ...perPlan, columns: ["quote", "garmentPrice"] }));
+  const published = (await pool.query("SELECT quoted FROM quote_fx_prices WHERE quote_id=$1 AND price_version_id=$2 ORDER BY seq DESC LIMIT 1", [q.id, pv.id])).rows[0];
+  assert.equal(sale.getCell("C2").value, Number(published.quoted));
+  assert.equal(latest.planAmounts?.[0].price, "¥" + Number(published.quoted).toFixed(2));
   assert.equal(rows.getCell("C2").value, 36.94);
   assert.equal(rows.getCell("C3").value, 30.04);
   assert.equal(rows.getCell("D2").value, -3.39);

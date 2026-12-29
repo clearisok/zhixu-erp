@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Button, FormItem, Modal, SearchableSelect, StatusTag } from "@/components/foundation";
-import { summarizeRevisionMetric } from "../model/quote-presentation";
-import { formatFinalGarmentPrice } from "../model/final-quote-format";
+import { summarizeGarmentPrices, summarizeRevisionMetric } from "../model/quote-presentation";
 import { getNextRevisionLabel, revisionLabelParts } from "../model/quote-revision-naming";
 import { confirmationSummaryLabel } from "../model/quote-workflows";
 import { BASE_PRICE_VERSION_NAME, type QuoteRevision, type QuoteRevisionReason, type SelectOption } from "../model/quote-view-model";
@@ -166,7 +165,7 @@ function RevisionManagerDialog({ selectOrders = false, serverMode = false, canVi
           <div><dt>辅料成本</dt><dd>{summarizeRevisionMetric(selected, (metrics) => metrics.trimCost)} / 件</dd></div>
           <div><dt>工价（折合 RMB）</dt><dd>{summarizeRevisionMetric(selected, (metrics) => metrics.laborRmb)} / 件</dd></div>
           <div><dt>其他费用</dt><dd>{summarizeRevisionMetric(selected, (metrics) => metrics.otherCost)} / 件</dd></div>
-          <div><dt>成衣销售价</dt><dd>{canViewSale ? summarizeRevisionMetric(selected, (metrics) => metrics.garmentSellingPrice, formatFinalGarmentPrice) : "无权查看"} / 件</dd></div>
+          <div><dt>成衣销售价</dt><dd>{canViewSale ? summarizeGarmentPrices(selected) : "无权查看"} / 件</dd></div>
           <div><dt>客户确认</dt><dd>{confirmationText(selected)}</dd></div>
           <div><dt>来源关系</dt><dd>{sourceRevision ? <>基于 <RevisionLabel revision={sourceRevision} /></> : "初始报价版本"}</dd></div>
         </dl>

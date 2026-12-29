@@ -4,7 +4,6 @@ import { canonicalDecimal, type ServerQuote } from "../model.js";
 import { productHash } from "../../sales-orders/product-snapshot.js";
 import { projectForBrowser } from "../../../features/quote-center/model/exact-decimal-view.js";
 import { calculatePriceVersionMetrics } from "../../../features/quote-center/model/quote-calculations.js";
-import { truncateFinalQuoteValue } from "../../../features/quote-center/model/final-quote-format.js";
 import { suggestedReduction } from "../../../features/quote-center/model/fx.js";
 import {
   difference,
@@ -36,9 +35,6 @@ export type Price = CalendarRow &
   FxSource & { originHash: string; snapshot: Snapshot; predecessor: string | null; evidence: string };
 export type Book = Map<string, Price[]>;
 export const ordinaryPriceId = (key: string) => "plan-" + productHash(key);
-export function planQuote(plan: Plan, sellingPrice: number) {
-  return (plan.pricingParameters.fxOffset === undefined ? truncateFinalQuoteValue(sellingPrice) : sellingPrice).toFixed(2);
-}
 export function priceRow(p: Price): CalendarRow {
   const { id, startsOn, confirmed, quoted, confirmedOn, eventId, seq } = p;
   return { id, startsOn, rate: displayRate(p), confirmed, quoted, confirmedOn, eventId, seq };
@@ -143,7 +139,7 @@ export async function original(
   const originHash = productHash([costIdentity(revision, p), confirmation]);
   const metrics = calculatePriceVersionMetrics(projectForBrowser(p) as PriceVersion);
   const confirmedOn = new Date(Date.parse(confirmation.confirmedAt) + 8 * 3600000).toISOString().slice(0, 10);
-  const quoted = planQuote(p, metrics.garmentSellingPrice);
+  const quoted = metrics.finalGarmentPrice.toFixed(2);
   return {
     ...source,
     originHash,

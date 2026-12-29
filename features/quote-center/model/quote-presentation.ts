@@ -1,4 +1,5 @@
 import { calculatePriceVersionMetrics } from "./quote-calculations.ts";
+import { formatFinalGarmentPrice } from "./final-quote-format.ts";
 import type { NullableNumber, PriceVersion, QuoteRevision } from "./quote-view-model.ts";
 
 export type NullablePriceVersionMetrics = {
@@ -7,6 +8,7 @@ export type NullablePriceVersionMetrics = {
   laborInput: NullableNumber;
   otherCost: NullableNumber;
   garmentSellingPrice: NullableNumber;
+  finalGarmentPrice: NullableNumber;
   fabricWithMarkup: NullableNumber;
   trimWithMarkup: NullableNumber;
   laborRmb: NullableNumber;
@@ -32,6 +34,7 @@ export function nullablePriceVersionMetrics(version: Pick<PriceVersion, "pricing
     laborWithMarkup: hasLabor ? metrics.laborWithMarkup : null,
     preMarkupTotal: hasAnyCost ? metrics.preMarkupTotal : null,
     garmentSellingPrice: hasAnyCost ? metrics.garmentSellingPrice : null,
+    finalGarmentPrice: hasAnyCost ? metrics.finalGarmentPrice : null,
   };
 }
 
@@ -53,6 +56,12 @@ export function summarizeRevisionMetric(
   formatter: (value: number) => string = (value) => formatMoney(value),
 ): string {
   return summarizeValues(revision.priceVersions.map((version) => selector(nullablePriceVersionMetrics(version), version)), formatter);
+}
+
+export function summarizeGarmentPrices(revision: QuoteRevision): string {
+  const values = revision.priceVersions.map(version => nullablePriceVersionMetrics(version).finalGarmentPrice);
+  const precision = revision.priceVersions.some(version => version.pricingParameters.fxOffset !== undefined) ? 2 : 1;
+  return summarizeValues(values, value => formatFinalGarmentPrice(value, "¥", precision));
 }
 
 export function priceVersionConfirmationLabel(version: PriceVersion): string {

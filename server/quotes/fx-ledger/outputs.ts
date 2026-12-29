@@ -135,6 +135,7 @@ export function applyOutput(source: BusinessSource, rows: Map<string, OutputRow>
     if (!row) continue;
     const p = row.price;
     v.cost = p.snapshot.plan;
+    v.publishedQuote = p.quoted;
     v.confirmation = {
       garment: p.confirmed,
       labor: p.snapshot.confirmation.labor,

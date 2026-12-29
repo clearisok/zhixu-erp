@@ -1,9 +1,11 @@
 import type { NullableNumber } from "./quote-view-model.ts";
+import { canonicalDecimal } from "../../../server/quotes/decimal-projection.ts";
 
-export function truncateFinalQuoteValue(value: number, decimalPlaces = 1): number {
-  if (!Number.isFinite(value)) throw new Error("最终报价不是有效数字");
-  const factor = 10 ** decimalPlaces;
-  return Math.trunc(value * factor) / factor;
+/** Truncate before converting an exact quote to a JS number. Never add an epsilon. */
+export function truncateFinalQuoteValue(value: number | string, decimalPlaces = 1): number {
+  if (!Number.isFinite(Number(value))) throw new Error("最终报价不是有效数字");
+  const [whole, fraction = ""] = canonicalDecimal(String(value)).split(".");
+  return Number(whole + "." + fraction.slice(0, decimalPlaces));
 }
 
 export function finalQuoteNumberText(value: number, decimalPlaces = 1): string {
