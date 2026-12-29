@@ -1,5 +1,6 @@
 import { materialProgress } from "./material-progress.js";
 import type { GpsBatch, GpsItem, GpsSnapshot, GpsTrack } from "./gps-source.js";
+import { sentShipment } from "./tracking-values.js";
 import { scheduleFor } from "./gps-schedule.js";
 import type { TransitCalendar } from "./transit-times.js";
 
@@ -64,6 +65,7 @@ function min(values: string[]) {
 export function batchPhase(lines: GpsBatch[], start: string, date: string) {
   if (!lines.length) throw Error("empty_shipment");
   if (lines.some(b => b.mergeConflict)) return "待复核";
+  if (lines[0].check?.phase) return lines[0].check.phase;
   if (lines[0].unresolved === "undeclared-express") return "未报关快递";
   if (lines[0].unresolved === "pending") return "暂未报关";
   if (lines.some((b) => b.review)) return "待复核";
@@ -104,6 +106,7 @@ function materialPreview(entries: Entry[]) {
 }
 function summary(entries: Entry[], s: GpsSnapshot) {
   const b = entries.map((e) => e.batch);
+  const check = b.find(l => l.check)?.check;
   const dates = distinct(b.flatMap((x) => (x.eta ? [x.eta] : [])));
   const arrivals = distinct(
     b.flatMap((x) => (x.arrived && !x.review ? [x.arrived] : [])),
@@ -117,6 +120,10 @@ function summary(entries: Entry[], s: GpsSnapshot) {
     ...(s.direct
       ? {
           materialPreview: materialPreview(entries),
+          checkCount: check?.checkCount ?? 0,
+          removedCount: check?.removedCount ?? 0,
+          hasActions: check?.hasActions ?? false,
+          unitWarnings: b.filter(l => l.unitWarning).length,
           mergedIssues: distinct(b.filter(x=>x.mergedFrom).map(x=>x.issue)),
           mergeConflict: b.some(x=>x.mergeConflict),
           originals: distinct(b.flatMap((x) => x.originals ?? [])),
@@ -195,7 +202,7 @@ function progress(d: GpsItem, day: string) {
     d.need !== null &&
     d.need > 0;
   const sent = d.batches.reduce(
-    (n, b) => n + (b.day && b.day <= day ? b.qty : 0),
+    (n, b) => n + (sentShipment(b, day) && !b.unitWarning ? b.qty : 0),
     0,
   );
   return materialProgress({
@@ -240,7 +247,7 @@ function orderSummary(
       0,
     ),
     shipped: active.filter((d) =>
-      d.batches.some((b) => b.day && b.day <= s.day && b.qty > 0),
+      d.batches.some((b) => sentShipment(b, s.day) && b.qty > 0),
     ).length,
     batches: shipments.length,
     late: shipments.filter((g) => g.phase === "逾期待核实").length,
@@ -473,7 +480,7 @@ export function gpsMaterials(
           value.demandGap > 0;
         const transit = d.batches.some(
           (b) =>
-            !confirmed(b) && !b.review && b.qty > 0 && b.day && b.day <= s.day,
+            !confirmed(b) && !b.review && b.qty > 0 && sentShipment(b, s.day),
         );
         counts.all++;
         if (check) counts.check++;
@@ -495,7 +502,7 @@ export function gpsMaterials(
         if (
           filter === "not-shipped" &&
           (d.excluded ||
-            d.batches.some((b) => b.day && b.day <= s.day && b.qty > 0))
+            d.batches.some((b) => sentShipment(b, s.day) && b.qty > 0))
         )
           continue;
         // Search needs the full set of matching contracts, including later pages.

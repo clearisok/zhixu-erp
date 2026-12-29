@@ -1,7 +1,11 @@
 import { planningView, readPlanningScope } from "./planning-view.js";
 import { routeMerge } from "./merge-routes.js";
 import { transitScope, transitTimes } from "./transit-times.js";
-import { projectMerges, readMerges } from "./shipment-merges.js";
+import { readMerges } from "./shipment-merges.js";
+import { readShipmentActions } from "./shipment-actions.js";
+import { routeShipmentAction } from "./shipment-action-routes.js";
+import { freshCapture } from "./shipment-scope.js";
+import { shipmentReview, shipmentView } from "./shipment-review.js";
 import { routeChanges } from "./change-routes.js";
 import { routeFieldGroups } from "./field-groups.js";
 import { applyArrivals, readArrivals, routeArrival } from "./batch-arrivals.js";
@@ -92,6 +96,8 @@ export async function routeGps(
   const changes = /^\/api\/v1\/cargo\/(material-notes|material-changes(?:\/(?:read|[a-f0-9]{64}))?)$/.exec(pathname)?.[1];
   const demand = pathname === "/api/v1/cargo/demand";
   const merge = pathname === "/api/v1/cargo/shipment-merges" || pathname === "/api/v1/cargo/shipment-merges/preview";
+  const action = pathname === "/api/v1/cargo/shipment-actions";
+  const reviewShipment = pathname === prefix + "/shipment-review";
   const arrival = pathname === "/api/v1/cargo/arrivals";
   const fields = pathname === "/api/v1/cargo/field-groups";
   const groups = pathname === "/api/v1/cargo/order-groups";
@@ -100,6 +106,7 @@ export async function routeGps(
     !changes &&
     !demand &&
     !merge &&
+    !action &&
     !arrival &&
     !fields &&
     !groups &&
@@ -115,6 +122,7 @@ export async function routeGps(
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
   if (changes) return routeChanges(request, response, deps, edition, actor, p, changes);
   if (merge) return routeMerge(request,response,deps,edition,actor,p,pathname.endsWith("/preview"));
+  if (action) return routeShipmentAction(request, response, deps, edition, actor, p);
   if (arrival) return routeArrival(request, response, deps, edition, actor, p);
   if (fields) return routeFieldGroups(request, response, deps, edition, actor, p);
   if (groups) return routeOrderGroups(request, response, deps, edition, actor, p);
@@ -187,6 +195,7 @@ export async function routeGps(
       bad();
   }
   const c = await deps.pool.connect();
+  let actions: Awaited<ReturnType<typeof readShipmentActions>> = [];
   let merges: Awaited<ReturnType<typeof readMerges>> = [];
   let receipts: Awaited<ReturnType<typeof readArrivals>> = [];
   let history = false;
@@ -215,7 +224,8 @@ export async function routeGps(
     if (!material && edition.gps.direct) {
       receipts = await readArrivals(c);
       merges = await readMerges(c);
-      if (pathname === prefix && [actor, current].every(a => a.permissions.includes("style_progress.edit")))
+      actions = await readShipmentActions(c);
+      if ((pathname === prefix || reviewShipment) && [actor, current].every(a => a.permissions.includes("style_progress.edit")))
         editor = current.userId;
     }
     if (groupId) members = await selectedMembers(c, current.internalUserId, groupId, version!, rows);
@@ -252,12 +262,25 @@ export async function routeGps(
     );
     return true;
   }
-  const viewWithMerges = projectMerges(edition.gps,rows,receipts,merges);
+  const viewWithMerges = shipmentView(edition.gps, rows, receipts, merges, actions);
+  if (reviewShipment) {
+    checkQuery(p, ["group"]);
+    const group = p.get("group") ?? "";
+    if (!/^[a-f0-9]{32}$/u.test(group)) bad();
+    const review = shipmentReview(viewWithMerges, group, editor);
+    if (!review) missing();
+    sendJson(response, 200, review);
+    return true;
+  }
   const s = viewWithMerges.snapshot,
     linked = matchContracts(s, rows);
   const projected = s.direct && (pathname === prefix || revision !== null)
     ? new Map<GpsTrack, GpsTrack>() : undefined;
   const arrivals = applyArrivals(s, linked, viewWithMerges.receipts, editor, projected);
+  if (editor && !freshCapture(s)) {
+    for (const [key, entry] of Object.entries(arrivals))
+      if ("signature" in entry) arrivals[key] = { reason: "快照已过期，等待同步" };
+  }
   // Preserve every source row, including unmatched contracts. Only replace the
   // exact objects copied by receipt projection, never another row with the same ID.
   const transit = projected && transitScope(

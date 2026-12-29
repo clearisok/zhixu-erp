@@ -113,7 +113,10 @@ export function ShipmentItemTable({ lines }: { lines: GpsShipment["lines"] }) {
           line.style || "—",
           line.name || "—",
           line.color || "—",
-          amount(line.batch.qty) + " " + (line.unit || "单位待核"),
+          <div key="qty">
+            {amount(line.batch.qty)} {(line.batch.shipmentUnit ?? line.unit) || "单位待核"}
+            {line.batch.unitWarning && <small>{line.batch.unitWarning}</small>}
+          </div>,
         ],
       }))}
     />

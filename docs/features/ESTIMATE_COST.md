@@ -12,7 +12,7 @@ POST `/api/v1/quotes/plan-estimate-export` 在已有查看权限上另验 quote.
 
 ## 2026-12-28 · Next 经销报价按方案估算
 
-D275-V3 在启用台账的 Next 经销报价内替代整单内估作为当前成本的规则。[范围与核验](../tasks/active/issue275/implementation-v3.md)。迁移 0078 追加 quote_plan_estimates 和 quote_plan_estimate_confirmations。报价、修订、方案三者共同确定归属。首次写入从该方案明细带入。未手工调整的成本随来源更新，已调整的保留差异，由用户复核。旧整单估算保留，不批量分摊，不倒填历史。
+D275-V3 在启用台账的 Next 经销报价内替代整单内估作为当前成本的规则。[范围与核验](../tasks/active/issue275/implementation-v3.md)。迁移 0081 追加 quote_plan_estimates 和 quote_plan_estimate_confirmations。报价、修订、方案三者共同确定归属。首次写入从该方案明细带入。未手工调整的成本随来源更新，已调整的保留差异，由用户复核。旧整单估算保留，不批量分摊，不倒填历史。
 
 v5.planEstimate 读取当前、来源、确认时快照及复核历史。v5.savePlanEstimate 按报价和估算版本校验，追加版本，保留操作记录。估算取面辅料、折合工价、其他费用之和，再乘一次成本加成系数。美元工价使用该档汇率及既有换算系数，人民币工价不换算。销售调差不进入成本。客户确认与正式调价留存该时点的成本版本、适用汇率和总额。缺证据时历史金额留空。读取需要报价、成本、估算和工价权限，编辑还需要报价、估算编辑权限。历史修订另验权限。
 

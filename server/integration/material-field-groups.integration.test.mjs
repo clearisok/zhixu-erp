@@ -7,6 +7,7 @@ import {
   fieldModes,
   materialFields,
 } from "../cargo/material-fields.ts";
+import { readShipmentActions } from "../cargo/shipment-actions.ts";
 import { startGroupFixture } from "./personal-groups-fixture.mjs";
 
 test("Fields use the visible 23 columns, ordered by stable keys with a detail entry", () => {
@@ -180,7 +181,28 @@ test("Personal material fields are versioned per user across devices with guarde
     );
     const merges = await c.query("SELECT source_ids,source_key,target_key,invoice,source_hash,before_hash,after_hash,before_count,eta,arrived,basis FROM cargo_shipment_merges");
     assert.deepEqual(merges.rows[0].source_ids, ["test"]);
+    const appendAction = () => c.query(
+      `INSERT INTO cargo_shipment_actions
+        (group_key,line_id,basis,action,signature,member,captured_at,actor_id)
+       VALUES (repeat('a',32),repeat('b',32),repeat('c',64),'remove',repeat('d',64),
+         jsonb_build_object('id',repeat('b',32),'action','remove'),now(),$1) ON CONFLICT DO NOTHING`,
+      [owner],
+    );
+    assert.equal((await appendAction()).rowCount, 1);
+    assert.equal((await appendAction()).rowCount, 0);
+    const actions = await readShipmentActions(c);
+    assert.equal(actions.length, 1);
+    assert.equal(actions[0].action, "remove");
+    assert.equal(actions[0].created_at, new Date(actions[0].created_at).toISOString());
+    assert.deepEqual(Object.keys(actions[0]).sort(), ["action","basis","created_at","group_key","id","line_id"]);
     for (const sql of [
+      "SELECT member FROM cargo_shipment_actions",
+      "SELECT actor_id FROM cargo_shipment_actions",
+      "SELECT signature FROM cargo_shipment_actions",
+      "SELECT captured_at FROM cargo_shipment_actions",
+      "DELETE FROM cargo_shipment_actions",
+      "UPDATE cargo_shipment_actions SET action='restore'",
+      "TRUNCATE cargo_shipment_actions",
       "SELECT members FROM cargo_shipment_merges",
       "SELECT actor_id FROM cargo_shipment_merges",
       "DELETE FROM cargo_shipment_merges",

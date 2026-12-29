@@ -41,9 +41,11 @@ test("server migration activation safety uses only a disposable PG16 container",
     const groupsFile = "0072_personal_order_groups.sql";
     const arrivalsFile = "0073_batch_arrivals.sql";
     const changesFile = "0075_material_changes.sql";
-    const estimatesFile = "0078_quote_plan_estimates.sql";
     const fxFile = "0077_quote_fx_ledger.sql";
+    const actionsFile = "0078_shipment_actions.sql";
     const planFile = "0080_toolbox_plan_rules.sql";
+    const estimatesFile = "0081_quote_plan_estimates.sql";
+    const throughFx = CURRENT_MIGRATION_FILES.filter(file => Number(file.slice(0, 4)) <= 77);
     const mergeFile = "0076_shipment_merges.sql";
     const fieldsFile = "0074_material_field_groups.sql";
     // Check the expected pending ledger without running the deployment script.
@@ -60,10 +62,12 @@ test("server migration activation safety uses only a disposable PG16 container",
     for (const [label, files] of [
       ["empty", []], ["main", mainFiles], ["quote", quoteFiles],
       ["integrity", [...quoteFiles, integrityFile]],
-      ["plan", CURRENT_MIGRATION_FILES.filter(name => name !== estimatesFile)],
-      ["estimates", CURRENT_MIGRATION_FILES.slice(0,-1)],
-      ["fx", CURRENT_MIGRATION_FILES.slice(0,-2)],
-      ["merges", CURRENT_MIGRATION_FILES.slice(0,-3)],
+      ["outbound", [...throughFx, actionsFile, planFile]],
+      ["plan", [...throughFx, planFile]],
+      ["actions", [...throughFx, actionsFile]],
+      ["estimates", [...throughFx, estimatesFile]],
+      ["fx", throughFx],
+      ["merges", throughFx.slice(0, -1)],
       ["changes", [...quoteFiles, integrityFile, demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile]],
       ["fields", [...quoteFiles, integrityFile, demandFile, groupsFile, arrivalsFile, fieldsFile]],
       ["arrivals", [...quoteFiles, integrityFile, demandFile, groupsFile, arrivalsFile]],
@@ -85,6 +89,26 @@ test("server migration activation safety uses only a disposable PG16 container",
           await pool.query(`INSERT INTO quote_fx_events(id,actor_id,new_rate,plan,result)
             SELECT gen_random_uuid(),id,6.5,'{}','{"sample":true}' FROM app_users WHERE username='fixture'`);
         }
+        // Either branch may have been installed first. Preserve its immutable history.
+        if (label === "plan" || label === "outbound") {
+          await pool.query(`INSERT INTO toolbox_plan_rules(version,exchange_rate,tax_factor,uplift_factor,actor_id)
+            SELECT 1,6.5,1.13,1.05,id FROM app_users WHERE username='fixture'`);
+        }
+        if (label === "actions" || label === "outbound") {
+          await pool.query(`INSERT INTO cargo_shipment_actions(group_key,line_id,basis,action,signature,member,captured_at,actor_id)
+            SELECT repeat('a',32),repeat('b',32),repeat('c',64),'remove',repeat('d',64),
+              jsonb_build_object('id',repeat('b',32),'action','remove'),now(),id FROM app_users WHERE username='fixture'`);
+        }
+        if (label === "fx") {
+          await pool.query(`INSERT INTO cargo_batch_arrivals
+            (group_key,fingerprint,members,captured_at,departed,arrived,actor_id)
+            SELECT repeat('a',32),repeat('a',64),'[{}]',now(),current_date-1,current_date-1,id
+            FROM app_users WHERE username='fixture'`);
+          await pool.query(`INSERT INTO cargo_shipment_merges
+            (source_key,target_key,invoice,source_hash,before_hash,after_hash,before_count,members,eta,captured_at,actor_id)
+            SELECT repeat('b',32),repeat('a',32),'TEST',repeat('b',64),repeat('a',64),repeat('c',64),1,
+              '[{"line":"test"}]',current_date,now(),id FROM app_users WHERE username='fixture'`);
+        }
         const presets = ["role-server-admin", "role-team-material-manager", "role-team-merchandising-manager"];
         if (label === "fields")
           await pool.query("INSERT INTO app_roles(id,name) SELECT id,id FROM unnest($1::text[]) AS id ON CONFLICT DO NOTHING",
@@ -96,22 +120,25 @@ test("server migration activation safety uses only a disposable PG16 container",
         const originalRows = await snapshot();
         const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
         const before = files.length ? await ledger() : [];
-        const pending = CURRENT_MIGRATION_FILES.filter(name => !(files as readonly string[]).includes(name));
-        if (label === "plan") assert.deepEqual(pending, [estimatesFile]);
-        else if (label === "estimates") assert.deepEqual(pending, [planFile]);
-        else if (label === "fx") assert.deepEqual(pending, [estimatesFile, planFile]);
-        else if (label === "merges") assert.deepEqual(pending, [fxFile, estimatesFile, planFile]);
-        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile, estimatesFile, planFile]);
-        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile, estimatesFile, planFile]);
-        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile, estimatesFile, planFile]);
-        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, estimatesFile, planFile]);
-        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, estimatesFile, planFile]);
-        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, estimatesFile, planFile]);
+        const installed = new Set<string>(files);
+        const pending = CURRENT_MIGRATION_FILES.filter(file => !installed.has(file));
+        if (label === "outbound") assert.deepEqual(pending, [estimatesFile]);
+        else if (label === "plan") assert.deepEqual(pending, [actionsFile, estimatesFile]);
+        else if (label === "actions") assert.deepEqual(pending, [planFile, estimatesFile]);
+        else if (label === "estimates") assert.deepEqual(pending, [actionsFile, planFile]);
+        else if (label === "fx") assert.deepEqual(pending, [actionsFile, planFile, estimatesFile]);
+        else if (label === "merges") assert.deepEqual(pending, [fxFile, actionsFile, planFile, estimatesFile]);
+        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
+        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
+        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
+        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
+        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
+        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, estimatesFile]);
         else assert.ok(pending.includes(integrityFile));
         assert.deepEqual((await inspectMigrationStatus(pool, directory)).pending, pending);
         assert.deepEqual((await runMigrations(pool, directory)).applied, pending);
         const after = await ledger();
-        assert.deepEqual(after.filter(row => !pending.includes(row.filename)), before);
+        assert.deepEqual(after.filter(row => installed.has(row.filename)), before);
         assert.deepEqual(after.map(row => row.filename), CURRENT_MIGRATION_FILES);
         assert.deepEqual((await runMigrations(pool, directory)).applied, []);
         assert.deepEqual(await ledger(), after);
@@ -133,12 +160,15 @@ test("server migration activation safety uses only a disposable PG16 container",
         await pool.query("SELECT job_id FROM ainuoke_sync_failure_evidence LIMIT 0");
         assert.equal((await pool.query("SELECT 1 FROM material_demand_decisions LIMIT 1")).rowCount, 0);
         assert.equal((await pool.query("SELECT 1 FROM material_demand_unit_rules LIMIT 1")).rowCount, 0);
-        assert.equal((await pool.query("SELECT 1 FROM toolbox_plan_rules LIMIT 1")).rowCount, 0);
+        for (const table of ["cargo_shipment_merges", "cargo_batch_arrivals"])
+          assert.equal((await pool.query(`SELECT 1 FROM ${table}`)).rowCount, label === "fx" ? 1 : 0);
+        assert.equal((await pool.query("SELECT 1 FROM toolbox_plan_rules")).rowCount, installed.has(planFile) ? 1 : 0);
+        assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_actions")).rowCount, installed.has(actionsFile) ? 1 : 0);
         if (files.length) {
           const trim = await pool.query("SELECT name,default_usage FROM quote_master_trims WHERE id='sample'");
           assert.deepEqual(trim.rows, [{ name: "Trim", default_usage: label === "main" ? null : "1.125" }]);
         }
-        for (const table of ["quote_plan_estimates", "quote_plan_estimate_confirmations", "quote_fx_defaults", "quote_fx_prices", "quote_fx_batches", "quote_fx_decisions", "quote_fx_brand_rates", "quote_fx_receipts", "quote_fx_drafts", "quote_fx_adoptions", "quote_fx_observations", "cargo_shipment_merges", "personal_material_field_revisions", "cargo_batch_arrivals", "personal_order_groups", "personal_order_group_members", "personal_order_group_revisions"]) {
+        for (const table of ["quote_plan_estimates", "quote_plan_estimate_confirmations", "quote_fx_defaults", "quote_fx_prices", "quote_fx_batches", "quote_fx_decisions", "quote_fx_brand_rates", "quote_fx_receipts", "quote_fx_drafts", "quote_fx_adoptions", "quote_fx_observations", "personal_material_field_revisions", "personal_order_groups", "personal_order_group_members", "personal_order_group_revisions"]) {
           assert.equal((await pool.query(`SELECT 1 FROM ${table} LIMIT 1`)).rowCount, 0);
         }
         if (files.length >= quoteFiles.length) {
@@ -147,6 +177,23 @@ test("server migration activation safety uses only a disposable PG16 container",
       } finally {
         await pool.end();
       }
+    }
+
+    // Old quote-only preview ledgers used 78. Reject the collision before any writes.
+    const previewDirectory = await historicalDirectory([...throughFx, planFile]);
+    await writeFile(join(previewDirectory, "0078_quote_plan_estimates.sql"), await readFile(join(directory, estimatesFile)));
+    const preview = new Pool({ connectionString: await postgres.createDatabase("preview_78") });
+    try {
+      await runMigrations(preview, previewDirectory);
+      const before = await preview.query("SELECT * FROM schema_migrations ORDER BY version");
+      const mismatch = /checksum mismatch: 0078_quote_plan_estimates/;
+      await assert.rejects(() => inspectMigrationStatus(preview, directory), mismatch);
+      await assert.rejects(() => runMigrations(preview, directory), mismatch);
+      assert.deepEqual((await preview.query("SELECT * FROM schema_migrations ORDER BY version")).rows, before.rows);
+      assert.equal((await preview.query("SELECT to_regclass('cargo_shipment_actions') AS actions")).rows[0].actions, null);
+      await verifyMigrationsCurrent(preview, previewDirectory);
+    } finally {
+      await preview.end();
     }
 
     // Reproduce the unmerged sync branch. Never reinterpret its 68 as quote usage.

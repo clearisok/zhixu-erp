@@ -18,7 +18,7 @@
 
 2026-12-28 · [用户批准本机 Next v3](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8143778389) · [开发与核验](tasks/active/issue275/implementation-v3.md)。限启用价格台账的 Next 经销报价。D-018 整单内估、D275 速览与 D204-V5 仅按汇率变化调价的对应部分由本决定替代。其他渠道、加工报价、订单采用、品牌政策及客户文件隔离保留。
 
-[方案内估](../server/quotes/plan-estimates.ts)按报价、修订、方案追加版本，[确认留档](../database/migrations/0078_quote_plan_estimates.sql)与人工复核独立。[工作台](../features/next-desk/board/quote-price-inspector.tsx)突出默认修订、最新确认价、当前含加成估算和同方案差额。订单沿用实际采用和计价交期。[单方案调价](../server/quotes/fx-ledger/plan-adjustments.ts)支持同汇率议价与汇率变更。复核不改历史，议价不影响成本，美元工价随适用档重算。
+[方案内估](../server/quotes/plan-estimates.ts)按报价、修订、方案追加版本，[确认留档](../database/migrations/0081_quote_plan_estimates.sql)与人工复核独立。[工作台](../features/next-desk/board/quote-price-inspector.tsx)突出默认修订、最新确认价、当前含加成估算和同方案差额。订单沿用实际采用和计价交期。[单方案调价](../server/quotes/fx-ledger/plan-adjustments.ts)支持同汇率议价与汇率变更。复核不改历史，议价不影响成本，美元工价随适用档重算。
 
 ### D275 · Next 经销报价速览与业务简称
 
@@ -29,6 +29,14 @@
 [速览](../features/next-desk/board/quote-price-inspector.tsx)的估算总成本取同一报价已保存的当前估算。它可以独立修改，切换修订、方案和调价档不切换估算。下方[只读对照](../server/quotes/fx-ledger/price-summary.ts)按对应修订和方案取当档成本，先判完整再应用当时加成率，不计销售调价差额。保留实际报出价、客户确认及订单成交各自的来源。无快照或前档证据不完整时不得用当前值补历史。
 
 [修订和方案创建](../server/quotes/version-workflows.ts)与[调价发布](../server/quotes/fx-ledger/events.ts)各自记录 1–5 字业务简称或短原因。按实际发布批次取原因，历史无值不推断。保留原系统编号、对客名称和完整原因。既有权限约束继续生效，不改变客户文件、订单、财务及汇率定价规则。
+
+### D283 · 按实际出库核对直采分配
+
+2026-12-28 · Active · [用户批准的 v2 范围](tasks/active/issue283-outbound.md)。部分替代 D-ARRIVAL-2、D269 对出运单状态与单位文字的限制。D238 的整票人工登记、D252 的显式核实归并、D270 的独立数量与单位判断继续适用。
+
+[签收依据](../server/cargo/shipment-scope.ts)核实合同、物料、分配、出库明细、日期和数量。单据审批状态只供展示。文字单位差异单独提示，未知和冲突不得推算。[本票范围](../server/cargo/shipment-review.ts)区分待出库和待核对，允许在混合票中逐行移出明确未出库的分配，签收前允许恢复。保留原需求、库存与其他票。未恢复时暂停归并，避免失去恢复入口。补出库后重新核实，原签收证据不扩展至变化后的范围。
+
+[处理记录](../database/migrations/0078_shipment_actions.sql)独立追加，移出、恢复、签收与归并在同一锁顺序下复核，拒绝过期版本。新签收绑定仓库明细及出运单位，旧凭据仅按兼容身份校验。见[隔离接口与浏览器回归](../server/integration/next-follow-up.integration.test.mjs)。
 
 ### D286 · 站内开票需求按项限额试算
 
@@ -68,6 +76,8 @@ Superseded（仅限站内模式）。独立模式继续适用下列 v1 约定。
 
 运输时效另需历史查看权限。同一天、同一方式出库，有一致原登记或人工到厂实绩的完整票按组计一次。全期与最近十批分别计算自然日差中位数及票数，排除预计补录。统计不改变出运建议或开工四档。[界面与回查](../features/next-desk/transit-calendar.tsx)沿用原排单与整票登记权限，不新增写接口。
 
+Partially Superseded（2026-12-28）。D283 替代下述审批状态与单位文字门槛。
+
 整合 D270 时沿用每行生效出运、数量、单位与物料依据的核验结果。任一行未通过核验时，整票不计入日历或历史时效。
 
 ### D270 · Next 动态齐套与签收依据
@@ -77,6 +87,8 @@ Superseded（仅限站内模式）。独立模式继续适用下列 v1 约定。
 旧签收缺少物料身份时，只允许从登记当时已经发布的原始指针按安装绑定、内容摘要、采集时间、全票旧指纹、明细有效性重建内存核对依据。再以当前整票新指纹验证。任意环节失败保留复核，不反写登记。见 [原始依据](../server/local-edition/historical-arrivals.ts)。
 
 ### D-ARRIVAL-2 · 整票签收依据
+
+Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛由 D283 替代，历史存档的原始校验条件保留。
 
 2026-12-27 · Active · 本地到厂专项。整票手工确认和归并承接签收都要求每行对应唯一生效的出运分配，出库出运数量、单位、来源一致。新登记关联当时物料身份与发运日期。后续依据不符或旧登记缺少身份依据时保留原登记，暂停计入到厂并复核，禁止用新快照猜填历史。来源明确的实际签收沿用原优先级。证据见 [批次范围](../server/cargo/shipment-scope.ts)、[签收](../server/cargo/batch-arrivals.ts)、[归并](../server/cargo/shipment-merges.ts) 和 [隔离测试](../server/integration/next-follow-up.integration.test.mjs)。
 

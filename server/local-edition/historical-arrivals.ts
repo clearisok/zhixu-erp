@@ -24,7 +24,9 @@ export function validateArchivedReceipts(
   for (const [key, lines] of batches(s, linked, (k) => saved.has(k))) {
     const old = saved.get(key)!;
     const at = old.capture?.getTime();
-    if (at !== Date.parse(s.capturedAt) || blocked(s, lines, s.day, true))
+    // The archived manifest must satisfy the rules in force when v1 was signed.
+    if (at !== Date.parse(s.capturedAt) || blocked(s, lines, s.day, true) ||
+        lines.some(l => !l.compatibleUnit || !l.effectiveAtSource))
       continue;
     const proof = evidence(lines);
     if (proof.legacy() !== old.fingerprint) continue;
@@ -37,7 +39,7 @@ export function validateArchivedReceipts(
 }
 
 // Original manifests are pinned at release from the site's verified backups.
-// The live projection still checks the entire v2 identity on every read.
+// The live projection still checks the entire restored identity on every read.
 export async function historicalArrivals(
   pool: Pool,
   feed: ReturnType<typeof materialFeed>,

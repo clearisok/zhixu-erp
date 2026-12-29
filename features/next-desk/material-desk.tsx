@@ -40,6 +40,7 @@ import {
   route,
   missing,
   draft,
+  reservedShipment,
   iname,
   ways,
   spec,
@@ -134,9 +135,8 @@ function cell(
         : typeof x === "string"
           ? x
           : fmt(x);
-  const check =
-    (j === 18 && missing(r).length > 0) ||
-    ((j === 15 || (normal && j === 19)) && draft(r).length > 0);
+  const check = j === 18 && missing(r).length > 0;
+  const hasDraft = (j === 15 || (normal && j === 19)) && draft(r).length > 0;
   const shortage = j === 20 && text === "已发批次均到厂"
     ? coverage(r, day, "").arrivalGap
     : null;
@@ -165,6 +165,7 @@ function cell(
         text,
         j === 20 ? arrivalHint : unit,
         status === "confirmed" ? "已确认" : hint,
+        hasDraft ? "含草拟" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -177,9 +178,8 @@ function cell(
       )}
       {normal && j === 7 && <span className="mt-unit"> {unit}</span>}
       {hint && <span className="mt-review">{hint}</span>}
-      {check && (
-        <span className="mt-review">{j === 18 ? "待核" : "含草拟"}</span>
-      )}
+      {check && <span className="mt-review">待核</span>}
+      {hasDraft && <span className="mt-review mt-unit">含草拟</span>}
     </button>
   );
 }
@@ -229,6 +229,7 @@ function Advice({
             date: string,
             eta: string,
             col: number,
+            unit = r.unit,
           ) => ({
             id: materialId(r) + ":" + id,
             cells: [
@@ -242,7 +243,7 @@ function Advice({
               fmt(v[10]),
               fmt(v[17]),
               <button key="n" className="wn-link" onClick={() => open(r, col)}>
-                {fmt(qty)} {r.unit}
+                {fmt(qty)} {unit}
               </button>,
               r.start || "—",
               plan?.due || "—",
@@ -267,15 +268,16 @@ function Advice({
                 ]
               : []),
             ...r.b
-              .filter((t) => t.day > day)
+              .filter((t) => reservedShipment(t, day))
               .map((t) =>
                 row(
                   "held" + t.id,
                   quantity(t, opt.extra),
                   <Badge tone="green">已提 · {t.mode || "方式待核"}</Badge>,
-                  t.day,
+                  t.outbound === "waiting" ? t.date : t.day,
                   t.eta,
                   16,
+                  t.unit ?? r.unit,
                 ),
               ),
             ...missing(r).map((t) =>
@@ -288,18 +290,6 @@ function Advice({
                 14,
               ),
             ),
-            ...draft(r)
-              .filter((t) => t.day <= day)
-              .map((t) =>
-                row(
-                  "draft" + t.id,
-                  quantity(t, opt.extra),
-                  <Badge tone="yellow">草拟待核</Badge>,
-                  t.day,
-                  t.eta,
-                  15,
-                ),
-              ),
           ];
         })}
       />

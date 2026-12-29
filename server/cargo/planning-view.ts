@@ -16,7 +16,7 @@ import { digest } from "./demand-exceptions.js";
 import type { readDemandView } from "./demand-routes.js";
 import type { GpsSnapshot, GpsTrack, GpsItem } from "./gps-source.js";
 import type { Linked } from "./shipment-scope.js";
-import { allocationId, sum, type Material } from "./tracking-values.js";
+import { allocationId, shipped, sum, type Material } from "./tracking-values.js";
 
 export async function readPlanningScope(c: PoolClient) {
   const { rows: calendars } = await c.query<{ id: string; week: number[] }>(
@@ -76,7 +76,7 @@ function projectedTrack(t: GpsTrack, materials: Material[]): GpsTrack {
           review:
             lot.review ||
             b.review ||
-            b.status !== "生效" ||
+            !shipped(b) ||
             m.unit !== b.unit ||
             !b.count ||
             b.n !== lot.qty,

@@ -6,6 +6,7 @@ import { colorKey, materialsByTrack } from "./tracking-index.js";
 import {
   available,
   fabric,
+  reservedShipment,
   spec,
   values,
   type Material,
@@ -153,9 +154,9 @@ export function trackingCandidates(
         if (
           p.advice &&
           !(remaining !== null && remaining > 0) &&
-          !r.b.some((b) => b.day > s.day) &&
+          !r.b.some((b) => reservedShipment(b, s.day)) &&
           !r.o.some((v) => !v.sid) &&
-          !r.b.some((b) => b.status === "草拟")
+          !r.b.some((b) => b.outbound === "conflict")
         )
           continue;
         const assignments = plans ? earliestPlans(r, byOrder.get(o.id) ?? []) : [];
