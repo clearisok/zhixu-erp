@@ -1,0 +1,412 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile, writeFile, unlink } from "node:fs/promises";
+import { join } from "node:path";
+import { startFulfillment } from "./next-fulfillment-fixture.mjs";
+import { syntheticEdition } from "./gps-fixture.mjs";
+import { withDeskBrowser } from "./next-desk-browser.mjs";
+import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
+import { createToolSite } from "../toolbox-site.ts";
+import { nextToolbox } from "../toolbox.ts";
+
+const options = { skip: missing, timeout: 100000 };
+const base = "/api/v1/toolbox/plan-records";
+
+async function setup(t) {
+  const f = await startFulfillment(t);
+  const tools = await isolatedTools(t, { planDrafts: true });
+  writeExamples(tools.base);
+  const policy = {
+    site: createToolSite(source, "public", tools.socket, "simulation"),
+    audience: { upload: new Set(), reconcile: new Set() },
+    enabled: new Set(["plan", "review"]),
+    planDraftUsers: new Set(),
+  };
+  const origin = await f.serve(
+    "enabled",
+    { ...(await syntheticEdition(f.pool)), personalAccount: tools.port },
+    policy,
+  );
+  async function employee(role, name) {
+    const id = (await f.request(role, "auth/me")).user.id;
+    const cookie = await f.login(role, origin);
+    policy.audience.reconcile.add(id);
+    policy.planDraftUsers.add(id);
+    const bind = async (username) => {
+      tools.advance();
+      const view = await tools.port(id, { action: "view" });
+      const status = await tools.port(id, {
+        action: "save",
+        username,
+        password: randomUUID(),
+        consent: true,
+        revision: view.revision,
+      });
+      assert.ok(status.connected);
+      return status.revision;
+    };
+    let revision = await bind(name);
+    async function api(path = "", body, expected = 200, extra = {}) {
+      const form = body instanceof FormData;
+      const r = await fetch(origin + (path.startsWith("/api/") ? path : base + path), {
+        method: body ? "POST" : "GET",
+        headers: {
+          Cookie: cookie,
+          Origin: origin,
+          "X-Zhixu-Request": "1",
+          "X-Zhixu-Current-User": id,
+          "X-Tool-Revision": revision,
+          ...(!form && body ? { "Content-Type": "application/json" } : {}),
+          ...extra,
+        },
+        body: form ? body : body && JSON.stringify(body),
+      });
+      const raw = await r.text();
+      assert.doesNotMatch(
+        raw,
+        /"_plan"|"scope"|"application"|test-sample|sample-one|sample-two|jwtToken|sessionId/,
+      );
+      const value = JSON.parse(raw);
+      if (Array.isArray(expected)) {
+        assert.ok(expected.includes(r.status), String(r.status) + JSON.stringify(value.error));
+        return { value, status: r.status };
+      }
+      assert.equal(r.status, expected, path + " " + JSON.stringify(value.error));
+      return value;
+    }
+    async function calculate(target = "30", choices) {
+      const body = new FormData();
+      body.set("file", new Blob([await readFile(join(tools.base, "plan-draft.xlsx"))]), "sample.xlsx");
+      body.set("target", target);
+      if (choices) body.set("choices", JSON.stringify(choices));
+      return api("/api/v1/toolbox/tasks/instructions", body, 200, { "X-Plan-Version": "0" });
+    }
+    const dir = join(tools.storage, id);
+    const fault = (mode) =>
+      mode ? writeFile(join(dir, "offline-scenario"), mode) : unlink(join(dir, "offline-scenario"));
+    async function events() {
+      const log = await readFile(join(dir, "offline-events"), "utf8").catch((e) => {
+        if (e.code === "ENOENT") return "";
+        throw e;
+      });
+      return log.split("\n").filter((l) => l.includes("draft-"));
+    }
+    const confirm = async (record) => (await api("/" + record.id + "/confirm", {})).confirmation;
+    const send = (record, confirmation, expected = 200) =>
+      api("/" + record.id + "/draft", { confirm: true, confirmation }, expected);
+    return {
+      id,
+      api,
+      calculate,
+      fault,
+      events,
+      confirm,
+      send,
+      change: async (user) => {
+        revision = await bind(user);
+      },
+    };
+  }
+  return { f, tools, origin, employee, policy };
+}
+
+test("separate PP permission requires intranet-only mode without general writes", () => {
+  const env = {
+    WEAVEOPS_NEXT_TOOLBOX: "1",
+    WEAVEOPS_EDGE_ONLY: "1",
+    WEAVEOPS_TOOLBOX_WRITES: "0",
+    WEAVEOPS_PLAN_DRAFTS: "1",
+    WEAVEOPS_PLAN_DRAFT_USERS: "a",
+  };
+  const site = { writes: false };
+  assert.deepEqual([...nextToolbox(env, site).planDraftUsers], ["a"]);
+  for (const key of ["WEAVEOPS_EDGE_ONLY", "WEAVEOPS_TOOLBOX_WRITES", "WEAVEOPS_PLAN_DRAFTS"])
+    assert.equal(nextToolbox({ ...env, [key]: undefined }, site).planDraftUsers, undefined);
+  assert.equal(nextToolbox(env, { writes: true }).planDraftUsers, undefined);
+});
+
+test(
+  "invoice plans · save only a balanced owned snapshot, map the original keys and issue one PP",
+  options,
+  async (t) => {
+    const { f, employee, policy } = await setup(t);
+    const a = await employee("finance", "sample-one"),
+      b = await employee("buyer", "sample-two");
+    assert.deepEqual((await a.api()).items, []);
+    const first = await a.calculate();
+    assert.equal(first.reason, "");
+    assert.ok(first.preview);
+    assert.equal(first.sourceCount, 3);
+    await b.api("", { preview: first.preview }, 409);
+    await a.api("", { preview: first.preview, supplier: "fake" }, 400);
+    const settled = await a.calculate(
+      "29.99",
+      Object.fromEntries(
+        first.groups.map((g) => [
+          g.id,
+          Object.fromEntries(g.lines.map((line, i) => [line.id, i ? "20.00" : "9.99"])),
+        ]),
+      ),
+    );
+    assert.equal(settled.reason, "");
+    assert.equal(settled.difference, "0.00");
+    await a.api("", { preview: first.preview }, 409);
+    const detail = await a.api("", { preview: settled.preview });
+    assert.equal(detail.state, "saved");
+    assert.equal(detail.target, "29.99");
+    assert.equal(detail.data.text, settled.text);
+    assert.equal(detail.confirmation, "");
+    assert.equal((await a.api("", { preview: settled.preview })).id, detail.id);
+    assert.equal((await a.api()).items.length, 1);
+    assert.deepEqual((await b.api()).items, []);
+    await b.api("/" + detail.id, undefined, 404);
+    await b.api("/" + detail.id + "/confirm", {}, 404);
+    await a.api("/api/v1/toolbox/tasks/plan-draft", { plan: {} }, 404, { "X-Plan-Drafts": "1" });
+    const c = await a.confirm(detail);
+    policy.planDraftUsers.delete(a.id);
+    await a.send(detail, c, 403);
+    policy.planDraftUsers.add(a.id);
+    await a.change("sample-two");
+    await a.send(detail, c, 409);
+    await a.change("sample-one");
+    assert.deepEqual(await a.events(), []);
+    const old = await a.confirm(detail);
+    await a.calculate();
+    await a.send(detail, old, 409);
+    const key = await a.confirm(detail);
+    const attempts = await Promise.all([1, 2].map(() => a.send(detail, key, [200, 409])));
+    assert.deepEqual(attempts.map((x) => x.status).sort(), [200, 409]);
+    const result = attempts.find((x) => x.status === 200).value;
+    assert.equal(result.state, "draft", result.message);
+    assert.equal(result.pp, "PP9900001");
+    assert.equal((await a.api("/" + detail.id)).pp, result.pp);
+    assert.equal((await a.api()).items[0].state, "draft");
+    await a.api("/" + detail.id + "/confirm", {}, 409);
+    const other = await b.api("", { preview: (await b.calculate()).preview });
+    await b.send(other, await b.confirm(other), 409);
+    assert.deepEqual(await b.events(), []);
+    assert.deepEqual(await a.events(), ["1 draft-create", "1 draft-save", "1 draft-after-save"]);
+    const snapshot = (
+      await f.pool.query("SELECT application FROM toolbox_plan_records WHERE id=$1", [detail.id])
+    ).rows[0].application;
+    assert.deepEqual(
+      snapshot.scope.map((row) => [row.id, row.pay]),
+      [
+        ["41", "5.00"],
+        ["42", "4.99"],
+        ["43", "20.00"],
+      ],
+    );
+    await f.pool.query(
+      "INSERT INTO toolbox_plan_rules(version,exchange_rate,tax_factor,uplift_factor,actor_id) SELECT 1,7,1,1,id FROM app_users LIMIT 1",
+    );
+    await b.api("/" + other.id + "/confirm", {}, 409);
+    assert.equal((await a.api("/" + detail.id)).rule.version, 0);
+    policy.audience.reconcile.delete(a.id);
+    await a.api("/" + detail.id, undefined, 403);
+  },
+);
+
+test(
+  "invoice plans · rejection may be rechecked, unknown outcome permanently reserves sources",
+  options,
+  async (t) => {
+    const { employee } = await setup(t);
+    const a = await employee("finance", "sample-one");
+    const record = await a.api("", { preview: (await a.calculate()).preview });
+    await a.fault("no grant");
+    const before = await a.confirm(record);
+    const r = await a.send(record, await a.confirm(record));
+    assert.equal(r.state, "rejected", r.message);
+    await a.send(record, before, 409);
+    assert.deepEqual(await a.events(), []);
+    await a.fault("generation timeout");
+    const uncertain = await a.send(record, await a.confirm(record));
+    assert.equal(uncertain.state, "uncertain", uncertain.message);
+    await a.api("/" + record.id + "/confirm", {}, 409);
+    await a.fault("");
+    const again = await a.api("", { preview: (await a.calculate()).preview });
+    await a.send(again, await a.confirm(again), 409);
+    assert.deepEqual(await a.events(), ["1 draft-create"]);
+  },
+);
+
+test(
+  "invoice plan browser · history, cancel, save, reopen, authorize once, verify receipt and print",
+  options,
+  async (t) => {
+    const { f, origin, tools, employee } = await setup(t);
+    const a = await employee("finance", "sample-one");
+    await withDeskBrowser(
+      t,
+      { ...f, origin },
+      async ({ command, login, visit, evaluate, screen, has, until, errors }) => {
+        const size = (width) =>
+          command("Emulation.setDeviceMetricsOverride", {
+            width,
+            height: width < 600 ? 844 : 920,
+            deviceScaleFactor: 1,
+            mobile: width < 600,
+          });
+        const click = async (selector) => {
+          const s = JSON.stringify(selector);
+          await until(
+            "(()=>{const e=document.querySelector(" +
+              s +
+              ");return !!e?.getClientRects().length && !e.disabled && !e.closest('[inert]')})()",
+            selector,
+          );
+          await evaluate("document.querySelector(" + s + ").click()");
+        };
+        await size(1440);
+        await login("finance");
+        await visit("/toolbox/plan");
+        await until(
+          "!document.querySelector('#planHistory').hidden && !!document.querySelector('#planNew')?.offsetHeight",
+          "records",
+        );
+        assert.equal(await evaluate("document.querySelector('#planForm').getClientRects().length"), 0);
+        assert.equal(
+          await evaluate(
+            "performance.getEntriesByType('resource').some(r=>r.name.includes('ainuoke-account'))",
+          ),
+          false,
+        );
+        await click("#planNew");
+        await until("!!document.querySelector('#planForm').offsetHeight", "editor");
+        const { root } = await command("DOM.getDocument");
+        const { nodeId } = await command("DOM.querySelector", {
+          nodeId: root.nodeId,
+          selector: "#planFile",
+        });
+        await command("DOM.setFileInputFiles", {
+          nodeId,
+          files: [join(tools.base, "plan-draft.xlsx")],
+        });
+        await evaluate("document.querySelector('#planTarget').value='29.99'");
+        await click("#planRun");
+        await until(
+          "!!document.querySelector('#planTrial').offsetHeight && !document.querySelector('#planTrial').disabled",
+          "trial",
+        );
+        await evaluate("setTimeout(()=>document.querySelector('#planTrial').click(),0);true");
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await command("Page.handleJavaScriptDialog", { accept: true });
+        await has("试算待确认");
+        await click("#planDraft");
+        await until("document.querySelector('#planPayment').open", "payment details");
+        await has("29.99");
+        await has("3 行");
+        await has("不送审、不付款");
+        await click("#planCancel");
+        assert.equal((await a.api()).items.length, 0);
+        assert.deepEqual(await a.events(), []);
+        await click("#planSave");
+        await until(
+          "location.hash.startsWith('#record-') && document.querySelector('#planStatus').innerText.includes('未生成')",
+          "saved only",
+        );
+        assert.deepEqual(await a.events(), []);
+        await click("#planBack");
+        await click("#planRecords a");
+        await click("#planDraft");
+        await until("document.querySelector('#planPayment').open", "confirm saved");
+        await screen("plan-draft-confirm");
+        await size(390);
+        await screen("plan-draft-confirm-mobile");
+        await click("#planConfirm");
+        await has("PP9900001");
+        await has("已生成（草拟）");
+        await screen("plan-record-mobile");
+        await size(1440);
+        await screen("plan-record");
+        assert.equal(await evaluate("document.querySelector('#planDraft').getClientRects().length"), 0);
+        await command("Emulation.setEmulatedMedia", { media: "print" });
+        const print = await evaluate("document.body.innerText");
+        assert.match(print, /29\.99/);
+        assert.doesNotMatch(print, /PP9900001|电汇|草拟|净调整|模拟|上限/);
+        await command("Emulation.setEmulatedMedia", { media: "screen" });
+        await visit("/toolbox/plan");
+        await has("PP9900001");
+        for (const width of [1440, 900, 390, 320]) {
+          await size(width);
+          await screen("plan-history-" + width);
+        }
+        await click("#planRecords a");
+        await has("PP9900001");
+        assert.deepEqual(await a.events(), ["1 draft-create", "1 draft-save", "1 draft-after-save"]);
+        assert.deepEqual(errors, []);
+      },
+    );
+  },
+);
+
+test(
+  "invoice plan history · disabled writes still permit private snapshots, stable pagination and reload",
+  options,
+  async (t) => {
+    const { f, employee, policy } = await setup(t);
+    const a = await employee("finance", "sample-one");
+    policy.planDraftUsers.clear();
+    const result = await a.calculate();
+    assert.equal(result.drafts, false);
+    const saved = await a.api("", { preview: result.preview });
+    await a.api("/" + saved.id + "/confirm", {}, 403, { "X-Plan-Drafts": "1" });
+    assert.deepEqual(await a.events(), []);
+    await f.pool.query(
+      `INSERT INTO toolbox_plan_records(id,owner_id,supplier,target,invoice_count,calculation,rule,application)
+      SELECT gen_random_uuid(), owner_id,supplier,target,invoice_count,calculation,rule,application
+      FROM toolbox_plan_records CROSS JOIN generate_series(1,31) WHERE id=$1`,
+      [saved.id],
+    );
+    const first = await a.api();
+    assert.equal(first.items.length, 30);
+    assert.equal(first.more, true);
+    const second = await a.api("?before=" + first.items.at(-1).id);
+    assert.equal(second.more, false);
+    assert.equal(second.items.at(-1).id, saved.id);
+    assert.equal(new Set([...first.items, ...second.items].map((x) => x.id)).size, 32);
+    assert.ok(!first.items.some((item) => item.data || item.plan || item.rule));
+    assert.equal((await a.api("/" + saved.id)).data.text, result.text);
+  },
+);
+
+test(
+  "invoice plan browser · original amount creates one draft directly without a prior manual save",
+  options,
+  async (t) => {
+    const { f, origin, employee, tools } = await setup(t);
+    const a = await employee("finance", "sample-one");
+    await withDeskBrowser(
+      t,
+      { ...f, origin },
+      async ({ command, login, visit, evaluate, has, until, errors }) => {
+        await login("finance");
+        await visit("/toolbox/plan#new");
+        const { root } = await command("DOM.getDocument");
+        const { nodeId } = await command("DOM.querySelector", {
+          nodeId: root.nodeId,
+          selector: "#planFile",
+        });
+        await command("DOM.setFileInputFiles", {
+          nodeId,
+          files: [join(tools.base, "plan-draft.xlsx")],
+        });
+        await evaluate(
+          "document.querySelector('#planTarget').value='30';document.querySelector('#planRun').click()",
+        );
+        await until("!!document.querySelector('#planDraft').offsetHeight", "PP action");
+        await evaluate("document.querySelector('#planDraft').click()");
+        await until("document.querySelector('#planPayment').open", "payment details");
+        await evaluate(
+          "document.querySelector('#planConfirm').click();document.querySelector('#planConfirm').click()",
+        );
+        await has("PP9900001");
+        assert.equal((await a.api()).items.length, 1);
+        assert.deepEqual(await a.events(), ["1 draft-create", "1 draft-save", "1 draft-after-save"]);
+        assert.deepEqual(errors, []);
+      },
+    );
+  },
+);

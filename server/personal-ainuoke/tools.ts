@@ -8,7 +8,7 @@ import { actorPattern, type PersonalPort } from "./contract.js";
 import { createOwner } from "./owner.js";
 import { sendTool, toolOperation } from "./tool-port.js";
 
-type Options = { root: string; python: string; storage: string; readOnly: boolean };
+type Options = { root: string; python: string; storage: string; readOnly: boolean; planDrafts?: boolean };
 type Instance = { owner: ReturnType<typeof createOwner>; socket: string };
 
 function requirePrivateDirectory(path: string) {
@@ -58,7 +58,12 @@ export class PersonalTools implements Owner {
   async serve(req: IncomingMessage, res: ServerResponse, run: PersonalPort) {
     const actor = req.headers["x-tool-actor"];
     const path = req.url!.slice("/tasks/".length);
-    const operation = toolOperation(req.method, path);
+    // Internal RPC only. Never add this to the browser toolOperation allowlist.
+    const draft = req.method === "POST" && path === "plan-draft";
+    if (draft && (!this.options.planDrafts || !this.options.readOnly ||
+        req.headers["x-plan-drafts"] !== "1" || req.headers["content-type"] !== "application/json"))
+      return sendJson(res, 403, { error: "开票建单未启用。", beforeDispatch: true });
+    const operation = draft ? { id: "plan", needsAccount: true, file: false } : toolOperation(req.method, path);
     if (typeof actor !== "string" || !actorPattern.test(actor) || !operation)
       return sendJson(res, 403, { error: "无权使用该工具" });
     // A new login, pause or unbind invalidates an already open form. Session
@@ -81,14 +86,17 @@ export class PersonalTools implements Owner {
         !status.connected ||
         status.revision !== req.headers["x-tool-revision"]
       )
-        return sendJson(res, 409, { error: "本人连接已变化。请核对系统设置中的艾诺科账号。" });
+        return sendJson(res, 409, { error: "本人连接已变化。请核对系统设置中的艾诺科账号。", ...(draft ? {beforeDispatch:true} : {}) });
       headers["X-Tool-Generation"] = generation;
+      if (draft) headers["X-Plan-Drafts"] = "1";
       if (!this.options.readOnly && req.headers["x-tool-writes"] === "1")
         headers["X-Tool-Writes"] = "1";
     }
     const { owner, socket } = this.worker(actor);
     if (!(await owner.prepare(actor)))
-      return sendJson(res, 503, { error: "本人工具未就绪，请稍后重试" });
+      return sendJson(res, draft ? 409 : 503, {
+        error: "本人工具未就绪，请稍后重试", ...(draft ? { beforeDispatch:true } : {}),
+      });
     await sendTool(req, res, socket, "/api/" + path, headers, !!operation.file);
   }
 }

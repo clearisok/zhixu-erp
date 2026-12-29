@@ -10,6 +10,10 @@ GRANT SELECT ON wo_edition_install, wo_cargo_balance_v3 TO quote_trial;
 GRANT SELECT (version, exchange_rate, tax_factor, uplift_factor),
   INSERT (version, exchange_rate, tax_factor, uplift_factor, actor_id)
   ON toolbox_plan_rules TO quote_trial;
+GRANT SELECT, INSERT (id, owner_id, supplier, target, invoice_count, calculation, rule, application)
+  ON toolbox_plan_records TO quote_trial;
+GRANT SELECT, INSERT (record_id, attempt, request_id, state, pp, message)
+  ON toolbox_plan_events TO quote_trial;
 GRANT SELECT (owner_id, version, groups), INSERT (owner_id, version, groups)
   ON personal_material_field_revisions TO quote_trial;
 GRANT SELECT (source_ids, source_key, target_key, invoice, source_hash, before_hash, after_hash, before_count, eta, arrived, basis),

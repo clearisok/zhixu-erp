@@ -1,6 +1,8 @@
 import { request, type IncomingMessage, type ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
 import type { Tool } from "../../features/toolbox/catalog.js";
+import { readJsonBody } from "../http/request.js";
+import { sendJson } from "../http/responses.js";
 import { HttpError } from "../http/errors.js";
 
 // Both the authenticated website and the private service use this same closed contract.
@@ -74,6 +76,7 @@ export async function sendTool(
   path: string,
   headers: Record<string, string>,
   download: boolean,
+  transform?: (result: Record<string, unknown>) => Record<string, unknown>,
 ) {
   checkToolBody(req);
   const body = req.method === "POST";
@@ -125,6 +128,8 @@ export async function sendTool(
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; sandbox");
+    if (transform && status === 200)
+      return sendJson(res, status, transform(await readJsonBody(upstream, 12 * 1024 * 1024)));
     const disposition = upstream.headers["content-disposition"];
     if (download && status === 200 && !type.startsWith("image/"))
       res.setHeader(

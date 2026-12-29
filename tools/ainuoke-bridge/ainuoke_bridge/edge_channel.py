@@ -7,7 +7,10 @@ import struct
 
 def call(message, timeout):
     body = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode()
-    if len(body) > 65536 or os.getuid() not in (10001, 10002):
+    draft = message.get("action") == "plan-draft"
+    if len(body) > (512 * 1024 if draft else 65536) or os.getuid() not in (10001, 10002):
+        raise ValueError("edge_input")
+    if draft and (os.getuid() != 10002 or os.environ.get("TOOL_PLAN_DRAFTS") != "1"):
         raise ValueError("edge_input")
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(timeout)

@@ -1,6 +1,8 @@
 """Next-side opaque handles. The private tool interpreter never receives a JWT."""
 import base64
 import json
+import os
+import re
 from uuid import UUID
 
 from .edge_channel import call
@@ -46,6 +48,27 @@ class RemoteSessions:
         if status == "connected":
             self.active[actor] = key
         return status if status in ("connected", "seats", "rejected") else "unavailable"
+
+    def plan_draft(self, actor, generation, request_id, plan):
+        """The fixed business request never contains an ERP request body or URL."""
+        from .plan_draft import valid_request_id, validate_plan
+        if (os.environ.get("TOOL_PLAN_DRAFTS") != "1" or os.environ.get("WEAVEOPS_EDGE_ONLY") != "1"
+                or not generation or self.active.get(actor) != generation):
+            return dict(state="rejected", pp="", message="本人连接或开票建单权限不可用。")
+        require(str(UUID(actor)) == actor and valid_request_id(generation) and valid_request_id(request_id))
+        validate_plan(plan)
+        msg = dict(actor=actor, generation=generation, action="plan-draft", requestId=request_id, plan=plan)
+        if len(json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode()) > 512 * 1024:
+            return dict(state="rejected", pp="", message="开票来源明细过多，请分批核对。")
+        reply = request(msg, 182)
+        if (self.active.get(actor) == generation and type(reply) is dict and
+                set(reply) == {"state", "pp", "message"} and reply["state"] in ("draft", "rejected", "uncertain")
+                and type(reply["pp"]) is str and re.fullmatch(r"(?:PP[0-9]{7})?", reply["pp"])
+                and (reply["state"] != "draft" or reply["pp"])
+                and (reply["state"] != "rejected" or not reply["pp"])
+                and type(reply["message"]) is str and len(reply["message"]) <= 300):
+            return reply
+        return dict(state="uncertain", pp="", message="未收到内网建单回执，请先核实原单，勿重复生成。")
 
     def exchange(self, actor, generation, method, path, headers, *, decode=None, **kwargs):
         import erp
