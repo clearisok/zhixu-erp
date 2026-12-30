@@ -75,9 +75,9 @@ async function setup(t) {
       assert.equal(r.status, expected, path + " " + JSON.stringify(value.error));
       return value;
     }
-    async function calculate(target = "30", choices) {
+    async function calculate(target = "30", choices, file = "plan-draft.xlsx") {
       const body = new FormData();
-      body.set("file", new Blob([await readFile(join(tools.base, "plan-draft.xlsx"))]), "sample.xlsx");
+      body.set("file", new Blob([await readFile(join(tools.base, file))]), "sample.xlsx");
       body.set("target", target);
       if (choices) body.set("choices", JSON.stringify(choices));
       return api("/api/v1/toolbox/tasks/instructions", body, 200, { "X-Plan-Version": "0" });
@@ -232,6 +232,66 @@ test(
   },
 );
 
+test("linked correction · revoke stale confirmations and support a v1 replacement", options, async (t) => {
+  const { f, employee } = await setup(t);
+  const a = await employee("finance", "sample-one");
+  const b = await employee("buyer", "sample-two");
+  const previous = await a.api("", { preview: (await a.calculate()).preview });
+  const stale = await a.confirm(previous);
+  const id = randomUUID();
+  await f.pool.query(
+    `INSERT INTO toolbox_plan_records(id,owner_id,supplier,target,invoice_count,calculation,rule,application)
+     SELECT $2,owner_id,supplier,target,invoice_count,calculation || jsonb_build_object('corrects',id),
+            rule,application-'purposes' FROM toolbox_plan_records WHERE id=$1`, [previous.id, id],
+  );
+  const corrected = await a.api("/" + id);
+  assert.equal(corrected.corrects, previous.id);
+  assert.equal(corrected.reason, "");
+  assert.equal((await a.api("/" + previous.id)).correctedBy, id);
+  assert.equal((await a.api()).items[0].corrects, previous.id);
+  await b.api("/" + id, undefined, 404);
+  await a.send(previous, stale, 409);
+  await a.api("/" + previous.id + "/confirm", {}, 409);
+  assert.deepEqual(await a.events(), []);
+  assert.equal((await a.send(corrected, await a.confirm(corrected))).state, "draft");
+});
+
+test("mixed tickets · reopen, match saved rows and reject a swapped use", options, async (t) => {
+  const { f, employee } = await setup(t);
+  const a = await employee("finance", "sample-one");
+  const mixed = await a.calculate("30", undefined, "plan-mixed.xlsx");
+  assert.equal(mixed.reason, "");
+  const saved = await a.api("", { preview: mixed.preview });
+  const record = await a.api("/" + saved.id);
+  assert.deepEqual(record.data.groups.map(g => g.purpose), ["退税候选", "内销"]);
+  const snapshot = (await f.pool.query("SELECT application FROM toolbox_plan_records WHERE id=$1", [record.id])).rows[0].application;
+  assert.deepEqual(snapshot.purposes, ["退税候选", "内销"]);
+  assert.deepEqual(snapshot.scope.map(s => [s.id, s.ticket]), [["41", 1], ["42", 1], ["43", 2]]);
+  const bad = randomUUID();
+  await f.pool.query(
+    `INSERT INTO toolbox_plan_records(id,owner_id,supplier,target,invoice_count,calculation,rule,application)
+     SELECT $2,owner_id,supplier,target,invoice_count,calculation,rule,
+            jsonb_set(application,'{purposes}','["内销","退税候选"]') FROM toolbox_plan_records WHERE id=$1`,
+    [record.id, bad],
+  );
+  await a.api("/" + bad + "/confirm", {}, 409);
+  for (const field of ["declaration", "item", "qty", "contract", "unit", "name"]) {
+    const changed = randomUUID();
+    await f.pool.query(
+      `INSERT INTO toolbox_plan_records(id,owner_id,supplier,target,invoice_count,calculation,rule,application)
+       SELECT $2,owner_id,supplier,target,invoice_count,calculation,rule,
+              jsonb_set(application,ARRAY['scope','0',$3::text],'"99"') FROM toolbox_plan_records WHERE id=$1`,
+      [record.id, changed, field],
+    );
+    await a.api("/" + changed + "/confirm", {}, 409);
+  }
+  assert.deepEqual(await a.events(), []);
+  await a.fault("mixed");
+  const response = await a.send(record, await a.confirm(record));
+  assert.equal(response.state, "draft", response.message);
+  assert.deepEqual(await a.events(), ["1 draft-create", "1 draft-save", "1 draft-after-save"]);
+});
+
 test(
   "invoice plan browser · history, cancel, save, reopen, authorize once, verify receipt and print",
   options,
@@ -336,6 +396,21 @@ test(
         await click("#planRecords a");
         await has("PP9900001");
         assert.deepEqual(await a.events(), ["1 draft-create", "1 draft-save", "1 draft-after-save"]);
+        const mixed = await a.calculate("30", undefined, "plan-mixed.xlsx");
+        const saved = await a.api("", { preview: mixed.preview });
+        // This is a hash-only transition within the already loaded editor.
+        await evaluate("location.hash=" + JSON.stringify("#record-" + saved.id));
+        await until("document.querySelector('#planStatus').innerText.includes('未生成')", "mixed record");
+        await click("#planDraft");
+        await until("document.querySelector('#planPayment').open", "mixed details");
+        const amounts = await evaluate("document.querySelector('#planPayDetails').innerText");
+        assert.match(amounts, /退税候选\s*10\.00 元/);
+        assert.match(amounts, /内销\s*20\.00 元/);
+        await screen("plan-mixed-mobile");
+        await size(1440);
+        await screen("plan-mixed");
+        await click("#planCancel");
+        assert.equal((await a.api("/" + saved.id)).state, "saved");
         assert.deepEqual(errors, []);
       },
     );

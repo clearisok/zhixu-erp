@@ -1,4 +1,8 @@
-2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#304 v1 手机主屏幕图标与名称](tasks/active/issue304-home-screen.md) · [Next](features/NEXT_DESK.md)
+2026-12-30 · main **c397116beb0f54e674bcaeaa7a39a980a27c6d14** · [#304 v1 手机主屏幕图标与名称](tasks/active/issue304-home-screen.md) · [Next](features/NEXT_DESK.md)
+
+2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2026-12-29 · main **67667661787497482d7fc5a32dd9eab7acb0a4cc** · [#289 混合用途与历史更正](tasks/active/issue289-mixed-drafts.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-29 · main **4c934a4ee527980686261ee379856b504fb24250** · [#275 v3.7 与 v3.8](tasks/active/issue275/quote-accuracy-v38.md) · `feat/quote-accuracy-275`
 

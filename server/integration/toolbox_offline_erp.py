@@ -67,6 +67,10 @@ class OfflineERP:
                 assert json.loads(kwargs["data"])["reportId"] in (6086359, 6086934)
         scenario = self.root / "offline-scenario"
         fault = scenario.read_text().strip() if scenario.exists() else ""
+        if plan and fault == "mixed":
+            for row in self.draft.payable + self.draft.details:
+                if row["DocumentID"] == 43:
+                    row.update(InvoiceNo="样衣", itemno=None, bgNum="", BGAmount=None)
         if path == confirmation.PROFILE:
             self.record(account, "review-profile" if is_review else "document-profile")
             if fault == "hold-preflight":
@@ -133,12 +137,15 @@ def examples(dest):
     (dest / "plan.xlsx").write_bytes(sheet(row()))
     # The first declaration item combines two synthetic ERP keys. This exercises
     # allocation back to individual source rows before the single PP is built.
-    (dest / "plan-draft.xlsx").write_bytes(sheet(*(
+    items = [
         row(key, supplier="Vendor", declaration="A1", item="2" if key == 43 else "1",
             contract="F0000011", name="Fabric", unit="kg", declared="25",
             quantity=str(qty), invoice_quantity=str(qty), amount=str(qty * 5), base=str(qty * 5))
         for key, qty in ((41, 1), (42, 1), (43, 4))
-    )))
+    ]
+    (dest / "plan-draft.xlsx").write_bytes(sheet(*items))
+    items[-1].update(declaration="样衣", item="", quantity="", declared="")
+    (dest / "plan-mixed.xlsx").write_bytes(sheet(*items))
 
 
 if __name__ == "__main__":

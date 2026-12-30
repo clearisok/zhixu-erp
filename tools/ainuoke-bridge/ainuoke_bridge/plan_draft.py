@@ -50,10 +50,10 @@ def _money(value):
 def make_plan(rows, result):
     """Trusted internal snapshot. The website strips this object before responding."""
     groups = [g for g in result["groups"] if g["selected"]]
-    purposes = {g["purpose"] for g in groups}
+    purposes = [g["purpose"] for g in groups]
     plan = dict(ids=[], count=0, reason="", version=result["ruleVersion"],
                 supplier=result["supplier"], expected=result["target"],
-                domestic=purposes == {"内销"}, scope=[])
+                domestic=set(purposes) == {"内销"}, scope=[])
     try:
         require(groups and result["difference"] == "0.00", "请先核平开票金额。")
         # invoice_plan combines multiple sheet rows into one declaration item.
@@ -67,12 +67,21 @@ def make_plan(rows, result):
         plan["ids"] = [r["id"] for r in source if valid_id(r["id"])]
         require(len(plan["ids"]) == len(source),
                 "缺少有效待应付 ID，请从艾诺科重新导出带 ID 的待应付明细。")
-        require(purposes in ({"内销"}, {"退税候选"}), "用途不一致，请分批核对。")
-        require(not any(r["issue"] or r["fee"] or r["sample"] for r in source),
-                "含费用、样衣或异常行，请先核实待应付来源。")
+        require(not any(r["issue"] or r["fee"] or r["sample"] != (r["item"] == "") for r in source),
+                "有费用或异常明细，请先核实待应付来源。")
         require(all(r["contract"] for r in source), "缺少采购合同号，请重新导出待应付明细。")
+        # Keep homogeneous ordinary tickets byte-compatible with v1.
+        if len(set(purposes)) > 1 or any(r["sample"] for r in source):
+            plan["purposes"] = purposes
         totals = defaultdict(Decimal)
+        seen = set()
         for ticket, line, part in parts:
+            # A difference in invoice names can split samples even when the
+            # underlying goods look alike. Never pool two distinct limits.
+            key = _item_key(part[0], ticket)
+            require(key not in seen and all(_item_key(r, ticket) == key for r in part),
+                    "同一来源项分属多条开票明细，请核实开票品名、单位及分组。")
+            seen.add(key)
             base = [r["base"] for r in part]
             require(sum(base) == Decimal(line["original"]))
             amount = Decimal(line["value"])
@@ -95,17 +104,31 @@ def make_plan(rows, result):
     return plan
 
 
-def _item_key(row):
+def _item_key(row, ticket):
     # Same grouping as the pinned invoice engine, including fullwidth text.
-    return tuple(re.sub(r"\s+", "", normalize("NFKC", row[key])).casefold()
-                 for key in ("declaration", "item"))
+    fields = ("declaration", "item") if row["item"] else ("declaration", "item", "name", "unit")
+    # "样衣" is a description shared by independent invoices, never a
+    # declaration number on which different tickets could share a cap.
+    prefix = () if row["item"] else (ticket,)
+    return prefix + tuple(re.sub(r"\s+", "", normalize("NFKC", row[key])).casefold()
+                 for key in fields)
+
+
+def _purpose(plan, row):
+    if "purposes" in plan:
+        return plan["purposes"][row["ticket"] - 1]
+    return "内销" if plan["domestic"] else "退税候选"
 
 
 def validate_plan(plan, factor=None):
     """Closed command, also validated at the intranet boundary before any read."""
-    require(type(plan) is dict and set(plan) == {
-        "ids", "count", "reason", "version", "supplier", "expected", "domestic", "scope",
-    })
+    keys = {"ids", "count", "reason", "version", "supplier", "expected", "domestic", "scope"}
+    require(type(plan) is dict and set(plan) in (keys, keys | {"purposes"}))
+    if "purposes" in plan:
+        labels = plan["purposes"]
+        require(type(labels) is list and 1 <= len(labels) <= 1000
+                and all(p in ("内销", "退税候选") for p in labels)
+                and plan["domestic"] is (set(labels) == {"内销"}))
     require(plan["reason"] == "" and type(plan["version"]) is int
             and 0 <= plan["version"] < 2**53 and type(plan["domestic"]) is bool)
     require(type(plan["supplier"]) is str
@@ -127,23 +150,31 @@ def validate_plan(plan, factor=None):
         })
         require(row["id"] == key and type(row["ticket"]) is int and 1 <= row["ticket"] <= len(ids))
         tickets.add(row["ticket"])
-        require(all(type(v) is str and 0 < len(v) <= 150 and v == v.strip()
+        sample = row["item"] == ""
+        require(all(type(v) is str and (v or k == "item") and len(v) <= 150 and v == v.strip()
                     and not re.search(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]", v)
                     for k, v in row.items() if k != "ticket"))
-        require(all(re.fullmatch(r"[0-9]{1,14}(?:\.[0-9]{1,14})?", row[k]) and Decimal(row[k]) > 0
+        require(all(re.fullmatch(r"[0-9]{1,14}(?:\.[0-9]{1,14})?", row[k])
+                    and (Decimal(row[k]) == 0 if sample and k != "qty" else Decimal(row[k]) > 0)
                     for k in ("qty", "bgQty", "declared")))
+        if "purposes" in plan:
+            require(row["ticket"] <= len(plan["purposes"]))
+        if sample:
+            require("purposes" in plan and row["declaration"] in ("样衣", "内销")
+                    and _purpose(plan, row) == "内销")
         require(all(re.fullmatch(r"-?[0-9]{1,14}\.[0-9]{2}", row[k])
                     for k in ("base", "pay", "adjustment")))
         require(Decimal(row["base"]) + Decimal(row["adjustment"]) == Decimal(row["pay"]) > 0)
-        items[_item_key(row)].append(row)
+        items[_item_key(row, row["ticket"])].append(row)
     require(tickets == set(range(1, len(tickets) + 1)))
+    require("purposes" not in plan or len(tickets) == len(plan["purposes"]))
     require(sum(Decimal(row["pay"]) for row in scope) == Decimal(plan["expected"]))
     for part in items.values():
         require(len({r["ticket"] for r in part}) == 1)
         payments = [Decimal(r["pay"]) for r in part]
         amount = sum(payments)
         require(shares([Decimal(r["base"]) for r in part], amount) == payments)
-        if not plan["domestic"]:
+        if _purpose(plan, part[0]) == "退税候选":
             require(all(Decimal(r["qty"]) == Decimal(r["bgQty"]) for r in part))
             if factor is not None:
                 with localcontext() as ctx:
@@ -151,6 +182,32 @@ def validate_plan(plan, factor=None):
                     cap = sum(Decimal(r["declared"]) for r in part) * factor
                     require(amount <= cap.quantize(Decimal(".01"), rounding=ROUND_DOWN),
                             "报关项已超过当前上限，请重新核算。")
+
+
+def _sample_fields(row):
+    import erp
+    # Null or blank values are normal on a domestic sample. Missing columns
+    # are a report/schema change and must not turn an ordinary row into one.
+    require(erp.value(row, "InvoiceNo") in ("样衣", "内销")
+            and erp.value(row, "itemno", None) == ""
+            and all(erp.value(row, key, None) is not None and
+                    erp.decimal(erp.value(row, key) or "0") == 0
+                    for key in ("bgNum", "BGAmount")))
+
+
+def payment_header(main, plan):
+    """Both ends derive the only permitted mixed-use remark independently."""
+    if len(set(plan.get("purposes", []))) < 2:
+        return main
+    totals = defaultdict(Decimal)
+    for row in plan["scope"]:
+        totals[_purpose(plan, row)] += Decimal(row["pay"])
+    old = main.get("Remark") or ""
+    require(isinstance(old, str))
+    suffix = f"内销 {totals['内销']:.2f} 元，退税候选 {totals['退税候选']:.2f} 元"
+    text = old + (" " if old else "") + suffix
+    require(len(text.encode("utf-16-le")) <= 2000, "付款单原备注过长，请核实。")
+    return {**main, "Remark": text}
 
 
 def _preflight(session, actor, plan):
@@ -189,7 +246,13 @@ def _preflight(session, actor, plan):
                 extras.add((erp.norm(erp.value(row, "InvoiceNo")), erp.value(row, "lx")))
             continue
         expected = wanted[key]
+        require(key not in selected)
         fresh = review._line(row)
+        sample = not expected["item"]
+        if sample:
+            _sample_fields(row)
+            for field in ("bgQty", "bgAmount"):
+                fresh[field] = fresh[field] or "0"
         require(bill.same(erp.value(row, "CompanyName"), bill.COMPANY)
                 and bill.same(erp.value(row, "SupplierName"), supplier)
                 and fresh["currency"] in ("RMB", "CNY") and fresh["category"] in ("面料", "辅料"),
@@ -201,7 +264,7 @@ def _preflight(session, actor, plan):
                 "待应付已占用、已调整或状态和来源不完整，请重新核对。")
         require(all(bill.same(fresh[k], expected[field]) for k, field in (
                     ("contract", "contract"), ("declaration", "declaration"), ("item", "item"),
-                    ("bgName", "name"), ("bgUnit", "unit")))
+                    ("name" if sample else "bgName", "name"), ("unit" if sample else "bgUnit", "unit")))
                 and all(erp.decimal(fresh[k]) == Decimal(expected[field]) for k, field in (
                     ("qty", "qty"), ("bgQty", "bgQty"), ("bgAmount", "declared"),
                     ("base", "base"), ("invoiced", "base")))
@@ -211,22 +274,76 @@ def _preflight(session, actor, plan):
     require(set(selected) == set(wanted), "所选待应付已占用或不在可用范围，请重新导出。")
     require(len(categories) == 1, "采购类别或币种不一致，请分批核对。")
     category, _ = next(iter(categories))
-    require(not any((erp.norm(r["declaration"]), category) in extras for r in wanted.values()),
+    require(not any((erp.norm(r["declaration"]), category) in extras for r in wanted.values() if r["item"]),
             "同一报关号还有未选待应付，请核实整组范围。")
     return before, dict(supplier=supplier, expected=plan["expected"],
-                        domestic=plan["domestic"], selected=selected)
+                        domestic=plan["domestic"], selected=selected, plan=plan)
 
 
-def _check_declarations(plan, rows):
-    # The pinned engine verifies the payable, quantities and adjustment.
-    # Before invoicing, the declaration amounts must also still match: they
-    # were the basis for the per-item limits on this specific proposal.
+def _changes(plan, main, rows):
+    """Keep the engine's checks on all declared goods, including mixed PPs."""
     import billing_remote as bill
+    import draft_remote as draft
     import erp
+    selected = plan["selected"]
+    docs = [bill.ident(row, "DocumentID") for row in rows]
+    require(len(docs) == len(selected) and set(docs) == set(selected))
+    ordinary = {k: v for k, v in selected.items() if v["row"]["item"]}
+    regular = []
+    changes = {}
+    for key, row in zip(docs, rows, strict=True):
+        expected = selected[key]["row"]
+        if key in ordinary:
+            require(bill.money(row, "bgNum") == erp.decimal(expected["bgQty"])
+                    and bill.money(row, "BGAmount") == erp.decimal(expected["bgAmount"]))
+            regular.append(row)
+            continue
+        _sample_fields(row)
+        require(bill.ident(row, "MainID") == bill.ident(main)
+                and bill.ident(row, "SourceID") == expected["source"]
+                and main["CurrencyName"] == expected["currency"]
+                and row.get("lx") == main["PayType"] == expected["category"]
+                and not erp.value(row, "fpNo")
+                and bill.same(bill.field(row, "SupplierName"), plan["supplier"])
+                and bill.same(bill.field(row, "companyname"), bill.COMPANY)
+                and bill.field(row, "PurContractNo") == expected["contract"]
+                and bill.field(row, "InvoiceNo") == expected["declaration"]
+                and (erp.value(row, "bgName") or bill.field(row, "CnName")) == expected["name"]
+                and (erp.value(row, "bgQtyUnit") or bill.field(row, "QtyUnit")) == expected["unit"]
+                and all(bill.money(row, field) == erp.decimal(expected[name]) for field, name in (
+                    ("cgGoodsAmount", "base"), ("kpNum", "qty"), ("OutStoreNum", "outQty"))))
+        changes[bill.ident(row)] = selected[key]["adjustment"]
+    if regular:
+        changes.update(draft._pp_changes({**plan, "selected": ordinary}, main, regular))
+    require(len(changes) == len(rows))
+    return changes
+
+
+def _verify(plan, packet, changes, remark):
+    import billing_remote as bill
+    import draft_remote as draft
+    import erp
+    head, main, rows, _, _ = packet
+    require(_changes(plan, main, rows) == changes)
+    if all(v["row"]["item"] for v in plan["selected"].values()):
+        draft._pp_verify(plan, packet, changes, remark, {})
+        return
+    # The original verifier requires a nonempty item number on every row.
+    # For a sample PP check the same amounts without inventing an item.
+    require(main.get("PaymentType") == "电汇" and (main.get("Remark") or "") == remark)
+    total = Decimal(0)
     for row in rows:
-        expected = plan["selected"][bill.ident(row, "DocumentID")]["row"]
-        require(bill.money(row, "bgNum") == erp.decimal(expected["bgQty"])
-                and bill.money(row, "BGAmount") == erp.decimal(expected["bgAmount"]))
+        item = plan["selected"][bill.ident(row, "DocumentID")]
+        amount = Decimal(item["pay"])
+        require(erp.decimal(erp.value(row, "tzamount") or "0") == Decimal(item["adjustment"])
+                and all(bill.money(row, k) == amount for k in ("PayAmount", "GoodsAmount", "kpamount"))
+                and all(erp.decimal(erp.value(row, k) or "0") == 0
+                        for k in ("AdditionalPrice", "YFAmount", "PaidAmount", "PrePayAmount", "PayBankCharge")))
+        total += amount
+    require(total == Decimal(plan["expected"]) == bill.money(main, "TotalMoney") == bill.money(head, "TotalMoney")
+            and (not erp.value(head, "PayAmount") or bill.money(head, "PayAmount") == total)
+            and (not erp.value(head, "Totaltzamount")
+                 or bill.money(head, "Totaltzamount") == sum(map(Decimal, changes.values()))))
 
 
 def _save_once(session, actor, plan, pp, rid):
@@ -236,9 +353,9 @@ def _save_once(session, actor, plan, pp, rid):
     import invoice
 
     _, main, rows, meta, child = draft._pp_read(session, actor, plan, pp, rid)
-    changes = draft._pp_changes(plan, main, rows)
-    _check_declarations(plan, rows)
-    payload = draft_form.build_payment_save(meta, child, main, rows, changes, plan["domestic"])
+    changes = _changes(plan, main, rows)
+    header = payment_header(main, plan["plan"])
+    payload = draft_form.build_payment_save(meta, child, header, rows, changes, plan["domestic"])
     values = {v["fieldName"]: v["value"] for v in payload["dataList"][0]["itemList"]}
     require(payload["isOnlySave"] is True and payload["isFlow"] is False
             and payload["flowId"] == 0 and "runFlowMsg" not in payload
@@ -252,8 +369,7 @@ def _save_once(session, actor, plan, pp, rid):
     finally:
         # A missing receipt always propagates, even if readback looks correct.
         packet = draft._pp_read(session, actor, plan, pp, rid)
-        draft._pp_verify(plan, packet, changes, values["Remark"], {})
-        _check_declarations(plan, packet[2])
+        _verify(plan, packet, changes, values["Remark"])
 
 
 def rejected(message):
@@ -288,7 +404,7 @@ def process_plan_draft(session, plan, request_id):
         except Exception:
             found, rid = draft._pp_locate(session, actor, payment, before, "")
             _, main, rows, _, _ = draft._pp_read(session, actor, payment, found, rid)
-            draft._pp_changes(payment, main, rows)
+            _changes(payment, main, rows)
             return dict(state="uncertain", pp=found,
                         message="生成回执缺失，已查到对应草拟单。未继续保存，请先回查原单。")
         pp, rid = draft._pp_locate(session, actor, payment, before, new_id)

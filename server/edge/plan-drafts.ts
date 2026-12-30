@@ -6,7 +6,7 @@ const uuid4 = (value: unknown) =>
   sourceUuidValid(value) && value[14] === "4" && /[89ab]/.test(value[19]);
 const exact = (value: unknown, wanted: string): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value) &&
-  Object.keys(value).sort().join(" ") === wanted;
+  JSON.stringify(Object.keys(value).sort()) === JSON.stringify(wanted.split(" "));
 const decimal = (value: unknown) =>
   typeof value === "string" && /^-?[0-9]{1,18}(?:\.[0-9]{1,18})?$/.test(value);
 const label = (value: unknown) =>
@@ -21,7 +21,8 @@ export function checkPlan(input: Record<string, unknown>) {
     exact(input, "action actor generation plan requestId") &&
     uuid4(input.generation) && uuid4(input.requestId) &&
     Buffer.byteLength(JSON.stringify(input)) <= planLimit &&
-    exact(plan, "count domestic expected ids reason scope supplier version") &&
+    (exact(plan, "count domestic expected ids reason scope supplier version") ||
+      exact(plan, "count domestic expected ids purposes reason scope supplier version")) &&
     plan.reason === "" && Number.isSafeInteger(plan.version) &&
     Number(plan.version) >= 0 && label(plan.supplier) && decimal(plan.expected) &&
     typeof plan.domestic === "boolean" && Array.isArray(plan.ids) && Array.isArray(plan.scope) &&
@@ -30,16 +31,34 @@ export function checkPlan(input: Record<string, unknown>) {
   );
   const ids = new Set(plan.ids);
   ensure(ids.size === plan.count);
-  for (const row of plan.scope) {
+  const purposes = plan.purposes;
+  if (Object.hasOwn(plan, "purposes")) {
+    ensure(Array.isArray(purposes) && purposes.length > 0 && purposes.length <= plan.count &&
+      Array.from(purposes).every(p => p === "内销" || p === "退税候选") &&
+      plan.domestic === purposes.every(p => p === "内销"));
+  }
+  const tickets = new Set<number>();
+  for (const [index, row] of plan.scope.entries()) {
     ensure(
       exact(row, "adjustment base bgQty contract declaration declared id item name pay qty ticket unit") &&
       typeof row.id === "string" && /^[1-9][0-9]{0,15}$/.test(row.id) &&
-      Number.isSafeInteger(Number(row.id)) && ids.delete(row.id) &&
+      Number.isSafeInteger(Number(row.id)) && row.id === plan.ids[index] && ids.delete(row.id) &&
       Number.isSafeInteger(row.ticket) && Number(row.ticket) > 0 &&
-      [row.contract, row.declaration, row.item, row.name, row.unit].every(label) &&
+      [row.contract, row.declaration, row.name, row.unit].every(label) &&
       [row.adjustment, row.base, row.bgQty, row.declared, row.pay, row.qty].every(decimal),
     );
+    const ticket = Number(row.ticket);
+    tickets.add(ticket);
+    ensure(ticket <= plan.count && Number(row.qty) > 0 && Number(row.base) > 0 && Number(row.pay) > 0);
+    if (row.item === "") {
+      ensure(Array.isArray(purposes) && purposes[ticket - 1] === "内销" &&
+        (row.declaration === "样衣" || row.declaration === "内销") &&
+        Number(row.bgQty) === 0 && Number(row.declared) === 0);
+    } else {
+      ensure(label(row.item) && Number(row.bgQty) > 0 && Number(row.declared) > 0);
+    }
   }
+  ensure(Math.max(...tickets) === tickets.size && (!Array.isArray(purposes) || purposes.length === tickets.size));
 }
 
 // A receiver issues each mutating permit once and only for the currently
