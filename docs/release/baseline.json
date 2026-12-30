@@ -7982,6 +7982,15 @@
       "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
       "supersedes": "issue298-sync-audit-integration-fefd41ae",
       "changeReason": "Document local filter validation, retained pagination, and accessible correction without changing the read or export API."
+    },
+    {
+      "id": "issue298-sync-audit-integration-c397116b",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "c75ab726b95f3efc92f8cfbb20d29d6dc0a63fef",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-filter-validation-20261230",
+      "changeReason": "Preserve the validated filter feedback and audit history alongside the invoice correction records from PR #296."
     }
   ],
   "pages": [
