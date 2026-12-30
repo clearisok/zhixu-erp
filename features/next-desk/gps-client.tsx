@@ -212,7 +212,7 @@ export function TransitSync({ target }: { target: HTMLSpanElement | null }) {
         target,
       )}
       {ctx.data?.delayed && (!status || status === "ok") && (
-        <span role="alert">同步延迟，显示上次结果</span>
+        <div role="alert">同步延迟，显示上次结果</div>
       )}
     </>
   );
