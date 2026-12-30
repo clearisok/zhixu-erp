@@ -1,5 +1,11 @@
 # 决策日志
 
+### D275-V3.10 · 报价跟进待办先统计再分页
+
+2026-12-30 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8212371889) · [方案和验收](tasks/active/issue275/quote-tasks-v310.md)
+
+[列表读取](../server/quotes/list-summary.ts)在个人跟进、搜索、类型和状态范围内，按同一个只读快照分批计算[方案待办](../server/quotes/board-tasks.ts)及[在用订单待办](../server/quotes/board-order-tasks.ts)。计数按报价去重，单行优先展示所选待办。只返回当前页的授权提示，不存储新的业务状态。以现有确认依据、方案成本和逐色成交依据为准，保留原来的确认及订单更新权限。
+
 ### D275-V3.9 · 核对草稿后显式保存
 
 2026-12-30 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8207922024) · [验收范围](tasks/active/issue275/quote-recovery-v39.md)

@@ -29,7 +29,7 @@ export function validateDraft(revision: QuoteRevision): QuoteValidationResult {
   return result(validateRevisionUpdate(revision).issues.filter(i=>i.target==="trim-costs"&&i.code.endsWith(".usage.required")));
 }
 
-function validateBaseInfo(revision: QuoteRevision): QuoteValidationIssue[] {
+function validateBaseInfo(revision: Pick<QuoteRevision, "baseInfo">): QuoteValidationIssue[] {
   const issues: QuoteValidationIssue[] = [];
   if (!revision.baseInfo.brandId) issues.push({ code: "brand.required", message: "请选择品牌", target: "base-info" });
   if (!revision.baseInfo.salespersonId) issues.push({ code: "salesperson.required", message: "请选择客户业务员", target: "base-info" });
@@ -56,7 +56,7 @@ function validateVersion(version: PriceVersion,laborOnly=false): QuoteValidation
   return issues;
 }
 
-export function validateRevisionUpdate(revision: QuoteRevision): QuoteValidationResult {
+export function validateRevisionUpdate(revision: Pick<QuoteRevision, "baseInfo" | "priceVersions">): QuoteValidationResult {
   return result([
     ...validateBaseInfo(revision),
     ...revision.priceVersions.flatMap(v=>validateVersion(v,revision.baseInfo.quoteType==='processing')),

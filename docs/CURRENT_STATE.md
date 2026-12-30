@@ -1,11 +1,9 @@
-# 织序 Next · 建单前检查分项原因
+# 织序 Next · 报价工作台待办
 
-2026-12-30 · main **9b28a0b0177ce714e10e5622ebf6ca9f796ebe62** · [#289 v2.3 分项原因](tasks/active/issue289-reasons.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210172279)
+2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#275 v3.10](tasks/active/issue275/quote-tasks-v310.md) · `feat/quote-tasks-275` · [用户授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8212371889)
 
-[#310 已发布](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210087442)，当前增量在原异常区显示失败字段和影响行数，检查保持只读。不变更数据库、采集、接收、开票分摊或建单条件。
+跟进中的方案工作台按当前查询范围统计六类待办。筛选后再分页，每款仅展示一条提示。成交订单按颜色匹配，负差额取同方案的确认价减含加成成本价，未确认不显示差额。权限不足时不返回该项计数或提示。沿用原确认、采用和汇率处理流程，没有数据库或写入规则变更。
 
-先核实 CI 和合并版本，配对备份和隔离恢复后切换网页与个人服务。由本人重新连接后只读复核，用户验收另记。[前序记录](tasks/completed/2026-12-30-before-289-reasons/CURRENT_STATE.md)
+[隔离验证与截图](tasks/active/issue275/quote-tasks-v310.md#验证)使用模拟资料。发布前仍需独立授权和人工验收。本次只创建 PR，未合并、未部署。全范围统计按批读取，正式环境大数据量延迟尚未验证。历史订单批量关联不在本次范围。
 
-## 主线整合
-
-[整合授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8211795527) · [主线完整记录](tasks/completed/2026-12-30-before-289-reasons/after-308-CURRENT_STATE.md)。保留 [#311 经纬标志](tasks/active/issue311-jingwei.md) 与 [#275 报价恢复](tasks/active/issue275/quote-recovery-v39.md)。报价编辑恢复仍只限当前页面，保存或上传结果不明时先核对。#312 和 #308 均已独立发布。本次仅按原范围更新开票检查，使用整合后的 CI 结果。
+[上次交接和主线整合](tasks/completed/2026-12-30-before-quote-275-v310/CURRENT_STATE.md)保留 #289 建单检查、#311 标志及 #275 报价恢复的记录。
