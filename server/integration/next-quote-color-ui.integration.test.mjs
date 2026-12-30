@@ -170,6 +170,17 @@ test("Next keeps a single contract with different price plans per color through 
       await click("确认价格", '.lv-plan[aria-label="素色"]');
       await fillConfirmation("客户确认价（¥ / 件）", "32");
       await fillConfirmation("确认依据", "素色核价");
+      const allowException = async () => {
+        const choice = "document.querySelector('.qc-first-check input[type=checkbox]')";
+        await until("!!" + choice, "warn before locking unreviewed plans");
+        assert.ok(await evaluate("document.querySelector('.qc-first-check').innerText.includes('彩条')"));
+        const disabled = "[...document.querySelectorAll('.qp-action button')].find(b=>b.innerText==='确认并留档').disabled";
+        assert.ok(await evaluate(disabled));
+        await evaluate(choice + ".click()");
+        assert.ok(await evaluate(disabled));
+        await fillConfirmation("例外原因", "客户已接受按当前用料锁版");
+      };
+      await allowException();
       await click("确认并留档");
       await until(summaries + ".some(text=>text.includes('素色') && text.includes('已确认'))", "solid confirmed independently");
       assert.deepEqual(await evaluate(confirmable), ["彩条"]);
@@ -247,8 +258,13 @@ test("Next keeps a single contract with different price plans per color through 
         ".every(e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().right<=innerWidth+1)";
       const deal = state => Object.fromEntries(state.current.lines.map(l =>
         [l.colorName, [l.priceVersionName, Number(l.baseSalePrice), Number(l.salePrice)]]));
-      async function adopt() {
+      async function adopt(fromReplacement = false) {
         await click("确认采用", ".lv-adopt");
+        if (fromReplacement) {
+          await until("!!" + row + " && " + row + ".innerText.includes('34.7') && !(" +
+            row + ".querySelector('input').checked)", "the parent list shows new prices and clears the stale selection");
+          await click("关闭", ".qo-prices footer");
+        }
         await until("!document.querySelector('.lv-adopt') && document.querySelectorAll('.lv-order').length===2 && " +
           eligibleOrders + ".length===0", "adoption removed the offer after refreshing both orders");
         assert.deepEqual((await readOrderCommercialState(f.pool, unpricedId)).current, saved);
@@ -256,6 +272,8 @@ test("Next keeps a single contract with different price plans per color through 
       }
       await click("采用新版价格", ".lv-order");
       await until(totals + "?.includes('48,850.00')", "proposed total for both colors");
+      assert.match(await evaluate("document.querySelector('.lv-adopt-table thead').innerText"), /单价变化/);
+      assert.match(await evaluate(line("粉色") + ".innerText"), /原工价.*USD 2\.00.*新版工价.*USD 2\.00/s);
       assert.match(await evaluate(totals), /49,000\.00/);
       assert.match(await evaluate(totals), /[−-]\s*¥150\.00/);
       for (const [color, oldPrice, newPrice] of [["粉色", "31.00", "32.00"], ["藏青*奶白", "36.00", "33.70"]]) {
@@ -319,6 +337,7 @@ test("Next keeps a single contract with different price plans per color through 
         await click("确认价格", '.lv-plan[aria-label="' + name + '"]');
         await fillConfirmation("客户确认价（¥ / 件）", name === "素色" ? "33" : "34.70");
         await fillConfirmation("确认依据", name + "确认");
+        if (name === "彩条") await allowException();
         await click("确认并留档");
         await until(summaries + ".some(text=>text.includes('" + name + "') && text.includes('已确认'))", name + " saved");
         if (name === "彩条") assert.equal(await evaluate(eligibleOrders + ".length"), 0);
@@ -326,7 +345,32 @@ test("Next keeps a single contract with different price plans per color through 
       assert.deepEqual(await evaluate(confirmable), []);
       assert.deepEqual(await readOrderCommercialState(f.pool, orderId), negotiated);
       await screen("plan-confirm-done");
-      await click("采用新版价格", ".lv-order");
+      // Matching the same quote, revision and colors must open the exact
+      // adoption review even from the otherwise general source replacement.
+      await click("议价与改配");
+      await until("!!" + row, "negotiated order in source replacement");
+      await evaluate(row + ".querySelector('input').click()");
+      await until(row + ".querySelector('input').checked", "select the order before changing its price");
+      await evaluate(row + ".querySelector('button').click()");
+      await chooseQuote();
+      await until(select("粉色") + ".selectedOptions[0]?.text.includes('素色') && " +
+        select("藏青*奶白") + ".selectedOptions[0]?.text.includes('彩条')", "inherited negotiated colors");
+      await click("预览来源与价格", ".oc-color-matching");
+      await until(totals + "?.includes('47,350.00')", "same mapping opens a negotiated adoption review");
+      assert.equal(await evaluate("document.querySelectorAll('.lv-adopt-line [role=radiogroup]').length"), 2);
+      assert.equal(await evaluate(confirm + ".disabled"), true);
+      await click("取消", ".lv-adopt");
+      await until("!!" + select("粉色"), "preserve source selection when cancelling adoption");
+      await assign("粉色", "彩条");
+      await click("预览来源与价格", ".oc-color-matching");
+      await until("document.querySelector('.oc-color-matching [role=alert]')?.innerText.includes('重置')", "remapping warns before clearing negotiated prices");
+      const warning = await evaluate("document.querySelector('.oc-color-matching [role=alert]').innerText");
+      assert.ok(warning.includes("粉色") && warning.includes("藏青*奶白"));
+      await click("上一步", ".oc-color-matching footer");
+      await until("!!" + select("粉色"), "adjust the selected colors");
+      await assign("粉色", "素色");
+      assert.deepEqual(await readOrderCommercialState(f.pool, orderId), negotiated);
+      await click("预览来源与价格", ".oc-color-matching");
       await until(totals + "?.includes('47,350.00')", "the old total reflects both negotiated prices");
       const choose = async (color, label) => {
         const option = `[...${line(color)}.querySelectorAll('label')].find(l=>l.innerText.includes('${label}'))`;
@@ -347,7 +391,7 @@ test("Next keeps a single contract with different price plans per color through 
       await size(390);
       await until(phoneFits, "phone shows negotiated choices without horizontal overflow");
       await screen("follow-up-chosen-mobile");
-      const mixed = await adopt();
+      const mixed = await adopt(true);
       assert.equal(mixed.version, negotiated.version + 1);
       assert.equal(mixed.current.revisionId, latest.quote.defaultRevisionId);
       assert.deepEqual(deal(mixed), { "粉色": ["素色", 33, 32], "藏青*奶白": ["彩条", 34.7, 34.7] });

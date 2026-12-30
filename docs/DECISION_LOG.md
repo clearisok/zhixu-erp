@@ -1,5 +1,13 @@
 # 决策日志
 
+### D275-V3.7 与 V3.8 · 统一报价计算，分别确认锁版和成交变更
+
+2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8187635108) · [范围与证据](tasks/active/issue275/quote-accuracy-v38.md)
+
+[最终报价](../features/quote-center/model/quote-calculations.ts)在既定单耗精度上用十进制汇总并截位。原始成本及历史成交继续独立管理。[列表](../server/quotes/list-summary.ts)取当前修订各方案最新价格档，[内部汇总](../server/quotes/internal-summary.ts)按所选价格档显示独立成本及复核状态。试算只改变草稿。
+
+[首次确认](../server/quotes/confirmation-readiness.ts)由普通确认和共享条款写入共同核对。当前无法计算时禁止确认，首次锁版的未复核或其他方案缺项允许有权人员说明原因并留档。[跟进选择](../server/quotes/fx-ledger/revision-orders.ts)补充 D275-V3.4，新修订即使未提供选择也记录为空，历史缺记录继续兼容。D275-V3.5 关于保留原手工改配规则的部分由[逐色采用](../server/quotes/fx-ledger/follow-up-adoption.ts)替代。同订单同映射经过相同选择，真实改配披露重置影响。原有同修订汇率调价不变。
+
 ### D300 · 内网订单详情与目录共同确认
 
 2026-12-29 · Active · [#300](https://github.com/clearisok/zhixu-erp/issues/300)
@@ -22,7 +30,7 @@
 
 2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8174621650) · [操作与验收](tasks/active/issue275/adopt-revision.md)。补充 D275-V3.4，保留 D-145 的订单独立成交记录。报价确认不会代替订单采用。按订单实际跟进的修订和所用方案核对。旧成交与原采用确认价不同时，由跟单员逐色明确选择用新确认价或保留差额。后者按新确认价加旧成交减原采用确认价计算。新确认价独立成为后续调价的基准。
 
-[服务端核对](../server/quotes/fx-ledger/follow-up-adoption.ts)与[原成交事务](../server/sales-orders/color-commercial.ts)共同保护订单权限、逐色归属、适用价格、交期、冻结和锁价。提交时复核预览，任一项变化整单拒绝。此规则仅适用于从关联订单主动采用跟进修订。原手工改配及同修订汇率调价规则保留。
+[服务端核对](../server/quotes/fx-ledger/follow-up-adoption.ts)与[原成交事务](../server/sales-orders/color-commercial.ts)共同保护订单权限、逐色归属、适用价格、交期、冻结和锁价。提交时复核预览，任一项变化整单拒绝。此规则仅适用于从关联订单主动采用跟进修订。原手工改配及同修订汇率调价规则保留。2026-12-29 手工改配部分由 D275-V3.8 替代。
 
 ### D275-V3.4 · 创建报价版本时按订单选择跟进
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
+import { createQuoteRepository } from "../quotes/repository.ts";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 
@@ -158,14 +159,43 @@ test(
         // A new revision starts unconfirmed even if the older one was confirmed.
         // Confirm only the first option and check both the rail and the two groups.
         const pants = "[...document.querySelectorAll('.wb-quote')].find(b=>b.innerText.includes('PT-042'))";
-        await evaluate(pants + ".click()");
-        await until(
-          "document.querySelector('.wb-inspector h2')?.innerText.includes('PT-042') && document.querySelectorAll('.wp-actions').length===2",
-          "two revised plans",
-        );
-        await click("确认价格");
+        const repo = createQuoteRepository(f.pool);
+        const pending = await repo.getById("PT-042");
+        const revision = pending.quote.revisions.find(r => r.revisionId === pending.quote.defaultRevisionId);
+        const sibling = revision.priceVersions[1];
+        const originalLength = sibling.fabrics[0].segmentLengthCm;
+        sibling.fabrics[0].segmentLengthCm = null;
+        await repo.save(pending.quote, pending.version);
+        const openPants = async () => {
+          await visit("/quote-center?view=board");
+          await until("!!" + pants, "revised quote loaded");
+          await evaluate(pants + ".click()");
+          await until(
+            "document.querySelector('.wb-inspector h2')?.innerText.includes('PT-042') && document.querySelectorAll('.wp-actions').length===2",
+            "two revised plans",
+          );
+          await click("确认价格");
+        };
+        await openPants();
+        await until("document.querySelector('.qc-first-check')?.innerText.includes('段长')", "first confirmation lists incomplete fields");
+        await screen("first-check");
+        await click("补成本", ".qc-first-check");
+        await until("document.activeElement?.matches('#quote-section-fabrics .ws-entry:not([hidden]) .is-segment input')",
+          "missing fabric length is focused on the sibling's own cost page");
+        assert.equal(await evaluate("new URL(location.href).searchParams.get('plan')"), sibling.id);
+        assert.equal(await evaluate("document.querySelector('.qe-flow [aria-current=page]').innerText"), "成本");
+        await command("Input.insertText", { text: String(originalLength) });
+        await click("保存草稿");
+        await has("已最新");
+        assert.equal((await repo.getById("PT-042")).quote.revisions.find(r => r.revisionId === revision.revisionId)
+          .priceVersions[1].fabrics[0].segmentLengthCm, originalLength);
+        await openPants();
         await fill("客户确认价（¥ / 件）", "45.20");
         await fill("确认依据", "改版核价");
+        await until("!!document.querySelector('.qc-first-check input[type=checkbox]')", "exception choice");
+        await evaluate("document.querySelector('.qc-first-check input[type=checkbox]').click()");
+        await fill("例外原因", "保留原方案供订单核对");
+        await screen("first-exception");
         await click("确认并留档");
         await modalGone();
         await until(pants + "?.innerText.includes('部分确认')", "partial confirmation");
@@ -267,6 +297,14 @@ test(
         await until(currentPage + "==='基础资料'", "fresh revision starts at basics");
         await has("待客户确认");
         await screen("new-revision-base");
+        if (!await evaluate("!!" + button("报价版本"))) await evaluate("document.querySelector('button[aria-label=更多报价操作]').click()");
+        await click("报价版本");
+        await until("document.querySelector('.qc-revision-manager details summary')?.innerText.includes('1 单')", "saved follow-up history");
+        await evaluate("document.querySelector('.qc-revision-manager details summary').click()");
+        await has("SO-00000003");
+        await screen("follow-history");
+        await click("关闭", ".qc-revision-manager-modal");
+        await modalGone();
         await evaluate("history.back()");
         await until("!!document.querySelector('.lv-summary')", "browser back after revision");
         assert.match(await evaluate("document.querySelector('.lv-revisions [aria-pressed=true]').innerText"), /样板改小/);

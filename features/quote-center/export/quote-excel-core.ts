@@ -1,6 +1,5 @@
 import ExcelJS, { type Cell, type Row, type Worksheet } from "exceljs";
 import type { PriceVersion, Quote, QuoteRevision } from "../model/quote-view-model.ts";
-import { truncateFinalQuoteValue } from "../model/final-quote-format.ts";
 import { excelDate, quoteExportFileName, uniqueSheetName } from "./quote-export-formatters.ts";
 import { calculateContainedImageLayout } from "./quote-image-layout.ts";
 import { mapPriceVersionForExport, type ExportCostRow, type ExportPriceVersionData } from "./quote-export-mappers.ts";
@@ -245,9 +244,11 @@ function writeSummary(
     data.summary.markupRate === null ? null : data.summary.markupRate / 100,
     "0%",
   );
-  const fx=data.priceVersion.pricingParameters.fxOffset!==undefined;
-  setCellValue(worksheet, mappedPoint(layout.summary.garmentSellingPrice, plan), data.summary.garmentSellingPrice === null ? null : fx?data.summary.garmentSellingPrice:truncateFinalQuoteValue(data.summary.garmentSellingPrice), fx?"0.00":"0.0");
-  setCellValue(worksheet, mappedPoint(layout.summary.finalQuote, plan), fx&&data.summary.garmentSellingPrice!=null?"FOB RMB "+data.summary.garmentSellingPrice.toFixed(2):data.summary.finalQuote);
+  const fx = data.priceVersion.pricingParameters.fxOffset !== undefined;
+  const { garmentSellingPrice, finalQuote } = data.summary;
+  setCellValue(worksheet, mappedPoint(layout.summary.garmentSellingPrice, plan), garmentSellingPrice, fx ? "0.00" : "0.0");
+  setCellValue(worksheet, mappedPoint(layout.summary.finalQuote, plan),
+    fx && garmentSellingPrice != null ? "FOB RMB " + garmentSellingPrice.toFixed(2) : finalQuote);
   setCellValue(worksheet, mappedPoint(layout.summary.customerTargetPrice, plan), data.summary.customerTargetPrice, MONEY_FORMAT);
   setCellValue(worksheet, mappedPoint(layout.summary.customerConfirmedPrice, plan), data.summary.customerConfirmedPrice, MONEY_FORMAT);
 }

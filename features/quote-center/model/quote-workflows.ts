@@ -115,7 +115,7 @@ export function applyCustomerConfirmation(quote: Quote, priceVersionId: string, 
     if (version.id !== priceVersionId) return version;
     const metrics = calculatePriceVersionMetrics(version);
     const confirmation: PriceVersionConfirmation = {
-      quotedGarmentPrice: metrics.garmentSellingPrice,
+      quotedGarmentPrice: current.baseInfo.quoteType === "distribution" ? metrics.finalGarmentPrice : metrics.garmentSellingPrice,
       confirmedGarmentPrice,
       quotedLaborPrice: numberOrZero(version.labor.value),
       confirmedLaborPrice,

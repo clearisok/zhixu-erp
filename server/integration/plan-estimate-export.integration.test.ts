@@ -169,6 +169,7 @@ test("fabric and trim losses, CNY labor and markup reflect the selected estimate
   const latest = await run<PlanEstimateDetail>("planEstimate", ref);
   await assert.rejects(exportPlanEstimate(pool, actor, request(original)), { status: 409 });
   const current = await checkWorkbook(await exportPlanEstimate(pool, actor, request(latest)), 39.49, "当前估算");
+  assert.match(current.getCell("B3").text, /已复核/);
   assert.equal(current.getCell("E3").text, "CNY");
   assert.equal(current.getCell("G3").text, "—");
   assert.equal(current.getCell("B6").type, ExcelJS.ValueType.String);
@@ -189,5 +190,6 @@ test("fabric and trim losses, CNY labor and markup reflect the selected estimate
     37.29,
     "历史估算",
   );
+  assert.match(historical.getCell("B3").text, /报价带入 · 未复核/);
   assert.equal(historical.getCell("H8").value, 3);
 });

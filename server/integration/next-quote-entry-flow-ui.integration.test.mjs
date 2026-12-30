@@ -194,7 +194,51 @@ test("Next new plan saves base details and internal cost before setting an indep
       const costText = "document.querySelector('.qe-amounts div b')?.textContent";
       await until(costText + "===" + JSON.stringify("¥" + cost.toFixed(2)), "saved cost in pricing");
       assert.ok(await evaluate("!!document.querySelector('.ws-mix .qe-amounts') && !document.querySelector('.qe-amounts input')"));
+      await click("对比方案", ".plan-tools");
+      await until("document.querySelector('.plan-table tbody')?.innerText.includes('已复核')", "saved plan cost comparison");
+      const comparison = await evaluate("document.querySelector('.plan-table table').innerText");
+      assert.ok(comparison.includes("¥" + cost.toFixed(2)));
+      assert.match(comparison, /单件差额/);
+      assert.match(comparison, /待确认/);
+      if (process.env.WEAVEOPS_DRILL_EVIDENCE === "1")
+        await until("!document.querySelector('.qc-toast')", "unobstructed cost action");
+      for (const width of [1440, 390]) {
+        await resize(width);
+        await atEdge(false);
+        assert.ok(await evaluate(`(() => {
+          const actions = [...document.querySelectorAll('.qe-editor button')].filter(b => b.textContent.trim() === '配置成本');
+          const cell = document.querySelector('.qe-amounts > div:first-child');
+          if (actions.length !== 1 || !cell.contains(actions[0])) return false;
+          const action = actions[0].getBoundingClientRect();
+          const amount = cell.querySelector('b').getBoundingClientRect();
+          const context = document.querySelector('.qe-context');
+          const style = getComputedStyle(context);
+          const available = context.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          return actions[0].contains(document.elementFromPoint(action.left + action.width / 2, action.top + action.height / 2)) &&
+            action.top >= amount.bottom && action.height >= 24 && action.right <= innerWidth &&
+            Math.abs(action.left - amount.left) < 2 && document.querySelector('.plan-table').clientWidth >= available - 2;
+        })()`), "cost action below amount and full width comparison at " + width);
+        await screen(width === 1440 ? "independent-cost-compare" : "cost-action-mobile");
+      }
+      await click("配置成本", ".qe-amounts");
+      await until("document.querySelector('.pe-dialog')?.innerText.includes('加内衬')", "active plan cost");
+      await click("关闭", ".pe-dialog");
+      await until("!document.querySelector('.pe-dialog')", "close plan cost");
+      await resize(1440);
+      await click("收起对比", ".plan-tools");
       await click("报价设置", ".plan-tools");
+      const rateInput = '.qc-pricing-settings-modal input[aria-label="USD/CNY 汇率"]';
+      const rate = costed.rows[0].rate;
+      const saleText = "document.querySelector('.qe-sale').textContent";
+      const oldSale = await evaluate(saleText);
+      await fill(rateInput, String(Number(rate) + 1));
+      await click("完成", ".qc-pricing-settings-modal");
+      assert.notEqual(await evaluate(saleText), oldSale);
+      assert.ok(Number((await evaluate(costText)).replace("¥", "")) > cost);
+      assert.equal(current(await summary()).rows[0].estimateTotal, cost, "draft rate cannot change saved costs");
+      await screen("draft-rate");
+      await click("报价设置", ".plan-tools");
+      await fill(rateInput, rate);
       const quoteMarkup = ".qc-pricing-settings-modal input[aria-label=报价加成率]";
       await fill(quoteMarkup, "18");
       await click("完成", ".qc-pricing-settings-modal");

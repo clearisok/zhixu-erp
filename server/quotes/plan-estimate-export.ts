@@ -58,11 +58,14 @@ async function read(c: PoolClient, actor: TrustedIdentity, body: Body) {
   const row = (
     await c.query(
       `SELECT q.quote_code AS code, r.metadata#>>'{baseInfo,quoteStyleNo}' AS style,
-      r.metadata#>>'{baseInfo,styleName}' AS name, r.metadata->>'revisionLabel' AS revision, p.metadata->>'name' AS plan
+      r.metadata#>>'{baseInfo,styleName}' AS name, r.metadata->>'revisionLabel' AS revision, p.metadata->>'name' AS plan,
+      EXISTS (SELECT 1 FROM quote_plan_estimates e
+        WHERE e.quote_id=q.id AND e.revision_id=r.id AND e.price_version_id=p.id
+          AND e.version=$4 AND e.actor_id IS NOT NULL) AS reviewed
     FROM quote_center_quotes q JOIN quote_center_revisions r ON r.quote_id=q.id
     JOIN quote_center_price_versions p ON p.quote_id=q.id AND p.revision_id=r.id
     WHERE q.id=$1 AND r.id=$2 AND p.id=$3`,
-      [ref.quoteId, ref.revisionId, ref.priceVersionId],
+      [ref.quoteId, ref.revisionId, ref.priceVersionId, version ?? null],
     )
   ).rows[0];
   if (!row) conflict("找不到对应方案");
@@ -74,6 +77,7 @@ async function read(c: PoolClient, actor: TrustedIdentity, body: Body) {
     rate,
     values,
     kind,
+    reviewed: row.reviewed as boolean,
     code: String(row.code),
     style: String(row.style || row.code),
     name: String(row.name || ""),
@@ -138,7 +142,7 @@ async function workbook(item: Input) {
   sheet.mergeCells("G2:H2");
   row([
     "成本来源",
-    item.kind + (item.version ? " · 第 " + item.version + " 版" : " · 按报价带入"),
+    item.kind + (item.version ? " · 第 " + item.version + " 版" : "") + (item.reviewed ? " · 已复核" : " · 报价带入 · 未复核"),
     null,
     "工价币种",
     currency,
@@ -146,6 +150,7 @@ async function workbook(item: Input) {
     currency === "USD" && item.rate ? Number(item.rate) : "—",
   ]);
   sheet.mergeCells("B3:C3");
+  sheet.getRow(3).height = 42;
   sheet.mergeCells("G3:H3");
   row(["成本价（含加成，人民币 / 件）", null, null, null, null, null, null, m.total ?? "待补"], "summary");
   sheet.mergeCells("A4:G4");

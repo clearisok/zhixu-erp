@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "4c934a4ee527980686261ee379856b504fb24250",
-  "verifiedAt": "2026-12-29",
+  "baselineSha": "fefd41aec172722c895932db692087c7029133bb",
+  "verifiedAt": "2026-12-30",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -7817,6 +7817,33 @@
       "sha256": "0cb14b7a671233c3454ef4cca642cfabc1aa3fd1c744276c68a4acd72264cff5",
       "supersedes": "next-275-v361-decision-log",
       "changeReason": "D300 records paired intranet order reads and transactional confirmation with preserved historical decisions."
+    },
+    {
+      "id": "next-275-v38-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "625cd3a6410824ee182da7f5c036e8d681eeb89a",
+      "sha256": "20460ac22597e9952edcca3f4fe658ac206eb8ddd22aa956e9003851ed83ede3",
+      "supersedes": "next-300-order-details-decision-log",
+      "changeReason": "D275-V3.7 and V3.8 record decimal quote calculation, first-confirmation checks and explicit order follow-up with separate deal and labor choices."
+    },
+    {
+      "id": "next-275-v38-order-business-source",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "625cd3a6410824ee182da7f5c036e8d681eeb89a",
+      "sha256": "3c81e098b0e7636b23159a31b640f2cf8d2c4686580055247ef9f30cc2c8b4fe",
+      "supersedes": "next-275-295-adopt-order-business-source",
+      "changeReason": "D275-V3.7 and V3.8 record decimal quote calculation, first-confirmation checks and explicit order follow-up with separate deal and labor choices."
+    },
+    {
+      "id": "next-275-v38-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "625cd3a6410824ee182da7f5c036e8d681eeb89a",
+      "sha256": "be9abf329791a22e1d5b40f929ad426929a0d0506c8a1818cd7c0588d82e537c",
+      "supersedes": "next-275-v36-business-rules",
+      "changeReason": "D275-V3.7 and V3.8 record decimal quote calculation, first-confirmation checks and explicit order follow-up with separate deal and labor choices."
     },
     {
       "id": "issue298-sync-audit-v1-20261229",

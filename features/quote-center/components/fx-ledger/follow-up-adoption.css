@@ -100,6 +100,19 @@
 .lv-adopt-table .lv-adopt-line th[scope=row] { color: var(--ink); background: transparent; }
 .lv-adopt-line small { display: block; margin-top: 2px; font-weight: 400; }
 .lv-adopt-line strong { font-size: 15px; color: var(--ink); }
+.lv-adopt-production td { padding: 0 16px 12px; }
+.lv-adopt-production dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  text-align: left;
+  font-size: 13px;
+}
+.lv-adopt-production dl > div { display: flex; gap: 12px; }
+.lv-adopt-production dt { flex-shrink: 0; min-width: 5em; }
+.lv-adopt-production dt, .lv-adopt-production span { color: var(--muted); }
+.lv-adopt-production dd { margin: 0; min-width: 0; }
+.lv-adopt-production span { margin: 0 4px; }
 .lv-adopt-decision td { padding: 0 16px 14px; }
 .lv-adopt-decision [role=radiogroup] {
   display: flex;
@@ -166,7 +179,10 @@
     font-size: 12px;
     color: var(--muted);
   }
-  .lv-adopt-decision { display: block; }
+  .lv-adopt-decision, .lv-adopt-production { display: block; }
+  .lv-adopt-line .lv-adopt-production td { padding: 0 12px 12px; }
+  .lv-adopt-production dl > div { flex-wrap: wrap; gap: 2px 8px; }
+  .lv-adopt-production dt { min-width: 0; }
   .lv-adopt-line .lv-adopt-decision td { padding: 0 10px 10px; }
   .lv-adopt-decision [role=radiogroup] { display: grid; gap: 6px; padding: 10px; }
   .lv-adopt-decision label b { margin-left: auto; }

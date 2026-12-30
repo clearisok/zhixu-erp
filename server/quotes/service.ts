@@ -23,6 +23,7 @@ import { createServerQuoteDraft } from "./draft.js";
 import { allocateQuoteCode } from "./numbering.js";
 import { applyQuoteVersionCommand, preserveVersionLabels, type QuoteVersionCommand } from "./version-workflows.js";
 import { applyEstimateCommand, type EstimateCommand } from "./estimate-workflows.js";
+import { protectFirstConfirmation } from "./confirmation-readiness.js";
 import { applyQuoteConfirmation, type QuoteConfirmationCommand } from "./confirmation-workflows.js";
 import { findTermsByQuoteProvenance } from "../confirmed-commercial-terms/repository.js";
 import { aggregateStatusAfterRevisionEdit, summarizeRevisionConfirmations } from "../../features/quote-center/model/quote-workflows.js";
@@ -239,6 +240,8 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
         const existingTerms=await findTermsByQuoteProvenance(client,{quoteId,revisionId:command.revisionId,priceVersionId:command.priceVersionId});
           if (partial.rowCount || existingTerms) throw new HttpError(409, "quote_confirmation_linked_read_only", "Existing CCT confirmation must use shared terms; this writer is unavailable");
         await recordConfirmation(client,actor,{quoteId,...command},command);
+        await protectFirstConfirmation(client, actor,
+          { quoteId, revisionId: command.revisionId, priceVersionId: command.priceVersionId }, revision!, command.lockExceptionReason);
         await audit(actor, { ...context, workflowAction: command.action, revisionId:command.revisionId,priceVersionId:command.priceVersionId })(client, mutation);
       }));
     },
@@ -273,12 +276,16 @@ export function createTrustedQuoteService(pool: Pool, dependencies: QuoteRuntime
         ...(command.action !== "revision.create" ? { priceVersionId: command.action === "price.create"
           ? next.revisions.find(r => r.revisionId === command.revisionId)?.priceVersions.at(-1)?.id : command.priceVersionId } : {}),
       });
-      const selection = command.action === "revision.create" && command.followOrders;
-      if (!selection || command.action !== "revision.create")
+      if (command.action !== "revision.create" || !ledgerEnabled() ||
+          next.revisions.find(r => r.revisionId === next.defaultRevisionId)?.baseInfo.quoteType !== "distribution")
         return projectQuoteResponse(actor, await repository.save(next, command.expectedVersion, log));
       return retryLedgerTransaction(() => transaction(pool, false, async client => {
         await client.query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
-        const bindings = await validateFollowOrders(client, actor, quoteId, command.sourceRevisionId, selection);
+        // Missing payloads (including a user without order access) never imply
+        // consent. Persist an empty decision, distinct from pre-ledger history.
+        const bindings = command.followOrders
+          ? await validateFollowOrders(client, actor, quoteId, command.sourceRevisionId, command.followOrders)
+          : {};
         const saved = await saveQuoteAggregateInTransaction(client, next, command.expectedVersion, async (c, mutation) => {
           await recordFollowOrders(c, actor, quoteId, command.sourceRevisionId, next.defaultRevisionId, bindings);
           await log(c, mutation);

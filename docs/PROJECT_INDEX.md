@@ -1,4 +1,6 @@
-2026-12-29 · main **4c934a4ee527980686261ee379856b504fb24250** · [#298 同步记录 v1 本机验收](tasks/active/issue298-sync-audit.md)
+2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#298 同步记录 v1 本机验收](tasks/active/issue298-sync-audit.md)
+
+2026-12-29 · main **4c934a4ee527980686261ee379856b504fb24250** · [#275 v3.7 与 v3.8](tasks/active/issue275/quote-accuracy-v38.md) · `feat/quote-accuracy-275`
 
 2026-12-29 · main **84a18c28d0ba4a124453b9472b9901b3e534f0f5** · [#300 v1](https://github.com/clearisok/zhixu-erp/issues/300) · [具名待定颜色与正常分码刷新](features/NEXT_EDGE.md)
 

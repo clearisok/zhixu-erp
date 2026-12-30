@@ -101,7 +101,9 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
     const distribution = sources.filter(s => s.baseInfo.quoteType === "distribution");
     const current = planMode ? await readPlanEstimates(client, actor!, distribution.map(s => s.id)) : new Map();
     const latest = new Map<string, { rate:string; confirmed:string; quoted:string }>();
-    if (ledgerEnabled() && distribution.length && (planMode || (query.board && actor?.permissions.includes("commercial.sale.view")))) {
+    const readSale = actor?.permissions.includes("commercial.sale.view") &&
+      query.columns?.some(key => key === "garmentPrice" || key === "confirmedGarment");
+    if (ledgerEnabled() && distribution.length && (planMode || readSale)) {
       const prices = await client.query(`SELECT DISTINCT ON (p.quote_id,p.revision_id,p.price_version_id)
         p.quote_id AS "quoteId",p.revision_id AS "revisionId",p.price_version_id AS "priceVersionId",
         p.rate::text,p.quoted::text,p.confirmed::text
@@ -118,10 +120,12 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
         planTotals.set(s.id, {estimate: typeof range.value === "number" ? range.value : null,
           estimateDisplay:range.display, estimateSource:s.revisionLabel+" · 各方案内估"});
       }
-      if (query.board && actor?.permissions.includes("commercial.sale.view")) {
+      if (readSale) {
         for (const v of s.versions) {
           const price = latest.get(sourceKey({quoteId:s.id,revisionId:s.revisionId,priceVersionId:v.id}));
-          if (price && v.confirmation?.confirmed && v.confirmation.linkage !== "unknown")
+          if (!price || v.confirmation?.linkage === "unknown") continue;
+          v.publishedQuote = price.quoted;
+          if (v.confirmation?.confirmed)
             v.confirmation.garment = price.confirmed;
         }
       }
