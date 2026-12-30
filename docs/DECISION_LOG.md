@@ -1,5 +1,13 @@
 # 决策日志
 
+### D275-V3.9 · 核对草稿后显式保存
+
+2026-12-30 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8207922024) · [验收范围](tasks/active/issue275/quote-recovery-v39.md)
+
+[三方比较](../features/quote-center/model/draft-recovery.ts)按修订、方案、行和字段识别修改。关联的单位与单价、工价与币种等在单位变化时一起选择。[写入控制](../features/quote-center/server/quote-editor-persistence.ts)只在用户接受核对结果后替换本页基线，继续使用服务器版本检查。读取失败、未选择、取消均不解锁。确认价、历史、附件清单和独立估算以最新授权记录为准。
+
+[附件队列](../features/quote-center/components/attachment-upload-queue.tsx)只在本页内存保存待传文件。[逐文件上传](../features/quote-center/model/quote-attachment-controller.ts)区分已明确拒绝、未发送和可能已写入三种情况。重试复用原文件令牌，不根据名称推断成功，不自动重发结果不明的命令。
+
 ### D275-V3.7 与 V3.8 · 统一报价计算，分别确认锁版和成交变更
 
 2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8187635108) · [范围与证据](tasks/active/issue275/quote-accuracy-v38.md)

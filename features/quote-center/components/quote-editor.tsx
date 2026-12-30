@@ -10,7 +10,9 @@ import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority
 import {Mix} from "@/features/next-desk/quote-studio";
 import {QuoteRail} from "@/features/next-desk/boards";
 import {ConfirmationHistory,EvidenceBox} from "./price-records";
-import {validateDraft as validateTrimUsage} from "../model/quote-validation";
+import { isCorrectableDraftRejection, missingDraftTrim } from "../server/quote-draft-recovery";
+import { DraftRecovery } from "./draft-recovery";
+import { DraftRateReview } from "./draft-rate-review";
 import {changeQuote, QuoteServerError} from "../server/quote-server-client";
 import { quoteListReturn, resetQuotePriceFocus } from "../server/quote-board-return";
 import {confirmationAggregateStatus} from "../model/quote-workflows";
@@ -186,7 +188,15 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const [serverError, setServerError] = useState("");
 
   const versionActionPending = useRef(false);
-  const queuedPlan = useRef<string | null>(null);
+  const [queuedPlan, setQueuedPlan] = useState<string | null>(null);
+  const [recoverable, setRecoverable] = useState<"draft" | "attachment" | null>(null);
+  const [attachmentReload, setAttachmentReload] = useState(0);
+  const [rateIssue, setRateIssue] = useState("");
+  useEffect(() => {
+    if (nextPlans && (serverError || rateIssue)) {
+      document.querySelector(".ops-workspace")?.scrollTo({ top: 0 });
+    }
+  }, [nextPlans, serverError, rateIssue]);
   const pendingDraftSave = useRef<{ quoteId: string; plan: string; version: number } | null>(null);
   const costSyncPending = useRef(false);
   const [unsafeNumbers, setUnsafeNumbers] = useState<Set<string>>(() => new Set());
@@ -804,9 +814,42 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     savedQuoteRef.current = structuredClone(savedQuote);
   };
 
+  // Validation and failed draft saves stop the original intent. In particular
+  // an unrelated later upload must never resume a cancelled plan change.
+  const stopDraftIntent = () => {
+    setToast("");
+    setQueuedPlan(null);
+    pendingDraftSave.current = null;
+    setPendingNavigation(null);
+    setPendingLogout(false);
+    setPriceSyncRequest(null);
+    setExportOpen(false);
+    setVersionModal(null);
+    setRevisionManagerOpen(false);
+    setPriceVersionDeleteTargetId(null);
+    setPendingEstimateGeneration(null);
+  };
+
+  const handleMissingTrim = (target: Quote) => {
+    const current = getDefaultRevision(target);
+    const issue = missingDraftTrim(current, activePriceId, can("quote.cost.view"));
+    if (!issue) return false;
+    stopDraftIntent();
+    notify(issue.message);
+    const plan = current.priceVersions.find(item => item.id === issue.priceVersionId);
+    if (plan) {
+      setActivePriceId(plan.id);
+      if (entryPages && plan.id === activePriceId) {
+        viewEntryPage(preparation && !workingCost?.manuallyReviewed ? "cost" : "price");
+      }
+    }
+    requestAnimationFrame(() => focusQuoteValidationIssue(issue));
+    return true;
+  };
+
   const persistQuote = async (targetQuote: Quote, additionalLogs: OperationLogDraft[] = [], background = false) => {
-    const issue=validateTrimUsage(getDefaultRevision(targetQuote)).issues[0];
-    if(issue&&can("quote.cost.view")){notify(issue.message);throw new Error(issue.message);}
+    if (handleMissingTrim(targetQuote)) return false;
+    if (nextPlans) setRateIssue("");
     if (persistence) {
       if (serverBusy || serverError || unsafeNumbers.size) throw new Error("Server 保存被阻止：写入进行中、精度不足或待核对");
       const submitted = editGeneration.current;
@@ -862,6 +905,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     let savedFirst = false;
     try {
       if (isDirty) {
+        if (handleMissingTrim(quote)) return false;
         const target = nextPlans && revision.priceVersions.find(plan => plan.id === switchTo);
         const candidates = syncCandidates();
         if (target && candidates.length) {
@@ -875,7 +919,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
           notify(nextPlans ? "保存后请重新打开方案操作。" : "先完成显式成本同步选择并保存，再继续版本操作；尚未执行版本命令。");
           return false;
         }
-        await persistQuote(quote); savedFirst = true;
+        if (await persistQuote(quote) === false) return false;
+        savedFirst = true;
       }
       if (!command) { view?.(); return true; }
       setServerBusy(true);
@@ -899,6 +944,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       } else notify(`版本操作已保存到 Server · v${result.expectedVersion}`);
       return true;
     } catch (cause) {
+      if (!savedFirst && isDirty) { reportServerSaveFailure(cause); return false; }
       const status = cause && typeof cause === "object" && "status" in cause ? `HTTP ${String(cause.status)}` : "结果不确定";
       if (command?.action === "revision.create" && command.followOrders && cause instanceof QuoteServerError &&
           cause.code === "fx_basis_changed") {
@@ -916,6 +962,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     let savedFirst = false;
     try {
       if (isDirty) {
+        if (handleMissingTrim(quote)) return false;
         if (!window.confirm("有未保存修改。保存成功后继续估算操作？取消会保留草稿。")) return false;
         const candidates = syncCandidates();
         if (candidates.length) {
@@ -923,7 +970,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
           notify("先完成显式成本同步选择并保存，再继续估算操作；尚未执行估算命令。");
           return false;
         }
-        await persistQuote(quote); savedFirst = true;
+        if (await persistQuote(quote) === false) return false;
+        savedFirst = true;
       }
       setServerBusy(true);
       const saved = await persistence.estimate(command);
@@ -931,6 +979,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       notify(`估算操作已保存到 Server · v${saved.expectedVersion}`);
       return true;
     } catch (error) {
+      if (!savedFirst && isDirty) { reportServerSaveFailure(error); return false; }
       const status = error && typeof error === "object" && "status" in error ? `HTTP ${String(error.status)}` : "结果不确定";
       const partiallySaved = savedFirst || (error && typeof error === "object" && "quoteSavedVersion" in error);
       setServerError(`${partiallySaved ? "前一步报价草稿已保存；" : "草稿与选择保留；"}估算操作未确认（${status}），请显式核对 Server，不自动再次生成或恢复。`);
@@ -1019,20 +1068,12 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
         return false;
       }
     }
-    if (!isHistorical && isDirty && can("quote.cost.view")) {
-      const missing = validateTrimUsage(revision).issues;
-      if (missing.length) {
-        notify(`请先补齐 ${missing.length} 条辅料用量`);
-        if (missing[0].priceVersionId) setActivePriceId(missing[0].priceVersionId);
-        focusQuoteValidationIssue(missing[0]);
-        return false;
-      }
-    }
+    if (!isHistorical && isDirty && handleMissingTrim(quote)) return false;
     const candidates = syncCandidates();
     if (candidates.length) {
       if (intent === "export") setExportOpen(false);
-      const switchTo = background && nextPlans ? queuedPlan.current ?? undefined : undefined;
-      if (switchTo) queuedPlan.current = null;
+      const switchTo = background && nextPlans ? queuedPlan ?? undefined : undefined;
+      if (switchTo) setQueuedPlan(null);
       setPriceSyncRequest({ candidates, intent, switchTo });
       return false;
     }
@@ -1042,9 +1083,20 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   };
 
   const reportServerSaveFailure = (error: unknown) => {
-    if(error instanceof Error && "code" in error && error.code==="fx_default_changed"){ notify(error.message); return; }
+    stopDraftIntent();
+    if (isCorrectableDraftRejection(error)) {
+      if (nextPlans && error.code === "fx_default_changed") setRateIssue(error.message);
+      else notify(error.message);
+      return;
+    }
     const status = error && typeof error === "object" && "status" in error ? `HTTP ${String(error.status)}` : "网络/精度";
     const prefix = error && typeof error === "object" && "quoteSavedVersion" in error ? "前一步报价已保存；估算保存未确认。" : "";
+    if (nextPlans && !prefix) {
+      setRecoverable("draft");
+      setServerError((status === "HTTP 409" ? "报价已更新（HTTP 409）" : "保存结果待核对（" + status + "）") +
+        "。当前输入保留在本页，请核对后再保存。");
+      return;
+    }
     setServerError(`${prefix}Server 保存未完成（${status}）；未保存草稿保留。请显式重新读取并核对，不自动重试、不保存至 Browser。`);
   };
 
@@ -1137,8 +1189,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     }
     try { await requestPersist("navigate"); } catch (error) {
       if (!serverMode) throw error;
-      if(error instanceof Error && "code" in error && error.code==="fx_default_changed"){ notify(error.message); return; }
-      setServerError("Server 保存未确认，未保存草稿保留；请显式核对。未离开页面、未写 Browser。");
+      reportServerSaveFailure(error);
     }
   };
 
@@ -1486,22 +1537,22 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       if (quoteReadOnly || !isDirty || unsafeNumbers.size || priceSyncRequest ||
           quote.id !== pending.quoteId || !activeVersion || entryKey(revision, activeVersion) !== pending.plan ||
           persistence?.getVersion() !== pending.version) {
-        queuedPlan.current = null;
+        setQueuedPlan(null);
         if (isDirty) notify("自动保存已暂停，请检查当前方案和输入");
         return;
       }
       void save();
       return;
     }
-    const id = queuedPlan.current;
-    queuedPlan.current = null;
+    const id = queuedPlan;
+    setQueuedPlan(null);
     if (!id || id === activePriceId || !revision.priceVersions.some(plan => plan.id === id)) return;
     if (serverError || priceSyncRequest || unsafeNumbers.size) return;
     void serverVersionAction(undefined, () => setActivePriceId(id), id);
   });
   useLayoutEffect(() => {
-    if (!serverBusy && (pendingDraftSave.current || queuedPlan.current)) resumeAfterWrite();
-  }, [serverBusy]);
+    if (!serverBusy && (pendingDraftSave.current || queuedPlan)) resumeAfterWrite();
+  }, [serverBusy, queuedPlan]);
 
   if (!activeVersion) return null;
   const breakdownMetrics = calculatePriceVersionMetrics(activeVersion);
@@ -1529,7 +1580,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       next.defaultRevisionId=next.currentRevisionId=target.revisionId;
       next.aggregateStatus=confirmationAggregateStatus(target.confirmationSummary);
       for(const r of next.revisions)r.readOnly=r.revisionId!==target.revisionId;
-      await persistQuote(next);
+      if (await persistQuote(next) === false) return;
       setQuote(next);selectViewedRevision(target);setRevisionManagerOpen(false);
     }catch{setRevisionManagerOpen(false);notify("切换失败，请刷新核对最新版本");}
   };
@@ -1688,16 +1739,27 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   const entryTools = entryPages && entryStep === "price" && !enteringPrice ? planCostAction : entrySettings;
   const planSelector = revision.priceVersions.length >= 2 && <PriceVersionSelector
     savedComparison={entryPages && quoteVersion != null ? { quoteId: quote.id, version: quoteVersion, dirty: isDirty } : undefined}
-    beforeEdit={entryTools} nextPlans={nextPlans} canViewCost={can("quote.cost.view")} canViewSale={canViewCommercialSale} sectionId="quote-section-price-versions" revision={revision} activeId={activeVersion.id} readOnly={isHistorical || pricingReadOnly} canEdit={!quoteReadOnly} snapshotLabels={serverMode || quoteTermsServerLinkageActivated} activeConfirmation={!isHistorical && (activeConfirmationAuthority === "linked_server" || activeConfirmationAuthority === "unknown_blocked") ? { label: activeConfirmationLabel, detail: activeServerTerms?.current ? commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing") : undefined } : undefined} onSelect={(id) => {
-      if (nextPlans && (id === activeVersion.id || priceSyncRequest)) return;
+    beforeEdit={entryTools} queuedId={queuedPlan} nextPlans={nextPlans} canViewCost={can("quote.cost.view")} canViewSale={canViewCommercialSale} sectionId="quote-section-price-versions" revision={revision} activeId={activeVersion.id} readOnly={isHistorical || pricingReadOnly} canEdit={!quoteReadOnly} snapshotLabels={serverMode || quoteTermsServerLinkageActivated} activeConfirmation={!isHistorical && (activeConfirmationAuthority === "linked_server" || activeConfirmationAuthority === "unknown_blocked") ? { label: activeConfirmationLabel, detail: activeServerTerms?.current ? commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing") : undefined } : undefined} onSelect={(id) => {
+      if (nextPlans && id === activeVersion.id) {
+        setQueuedPlan(null);
+        if (queuedPlan) notify("已取消切换");
+        return;
+      }
+      if (nextPlans && priceSyncRequest) return;
       if (nextPlans && (savingDraft || attachmentBusy)) {
-        queuedPlan.current = id;
+        setQueuedPlan(id);
         notify("写入完成后切换价格方案");
         return;
       }
       if (serverMode) void serverVersionAction(undefined, () => setActivePriceId(id), id);
       else setActivePriceId(id);
     }} onEdit={(version) => openVersionModal("edit", version)} />;
+  const discardAndReload = () => {
+    if (window.confirm("放弃当前未保存草稿并重新读取 Server？")) {
+      setIsDirty(false);
+      window.setTimeout(() => window.location.reload(), 100);
+    }
+  };
   const orderEntry = serverMode&&!isNew&&!frozenPrice&&<QuoteOrderPriceEntry key={quote.id+serverSession.user?.id} quoteId={quote.id} disabled={serverBusy||isDirty} laborOnly={revision.baseInfo.quoteType==='processing'}/>;
   const headerActions = <div className="qc-quote-header-controls">
     {frozenPrice&&<div className="qc-workspace-metadata" role="status"><b>已生效价格 · 只读</b><span>汇率 {activeVersion.pricingParameters.usdCnyRate}</span>{canViewCommercialSale&&<b>客人确认价 ¥{activeVersion.confirmation?.confirmedGarmentPrice??'—'}</b>}</div>}
@@ -1714,7 +1776,36 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     {checkPricing && lock.error && <ErrorState title="暂时无法核对确认状态" description="明细已设为只读。" onRetry={lock.reload} />}
     {(!serverMode || q3Authority === "frozen") && q3AuthorityNotice}
     {unsafeNumbers.size > 0 && <ErrorState title="数值无法安全精确读写，保存已阻止" description="请修正输入；系统不会舍入后保存。" />}
-    {serverError && <ErrorState title="Server 写入需核对" description={serverError} onRetry={() => { if (window.confirm("放弃当前未保存草稿并重新读取 Server？")) { setIsDirty(false); window.setTimeout(() => window.location.reload(), 100); } }} />}
+    {rateIssue && persistence && !serverError && <DraftRateReview message={rateIssue} revision={revision}
+      baseline={getDefaultRevision(persistence.getBaseline())} canEditRate={can("quote.settings.edit") && !quoteReadOnly}
+      disabled={serverBusy || !!priceSyncRequest || unsafeNumbers.size > 0} onClose={() => setRateIssue("")}
+      onChange={next => {
+        defaultsStateRef.current.rateTouched = true;
+        defaultsStateRef.current.rateAuto = false;
+        updateRevision(next);
+      }} />}
+    {serverError && (recoverable && persistence && !isHistorical && canEditQuote && can("quote.cost.view")
+      ? <DraftRecovery persistence={persistence} message={serverError} draft={quote} planId={activeVersion.id}
+          unsafe={unsafeNumbers.size > 0 || serverBusy} attachments={recoverable === "attachment" ? attachmentController : undefined}
+          onDiscard={discardAndReload} onApply={(snapshot, result) => {
+            snapshot.accept();
+            savedQuoteRef.current = structuredClone(snapshot.latest.quote);
+            setQuote(result.merged);
+            setIsDirty(result.changed);
+            ++editGeneration.current;
+            ++pageGeneration.current;
+            setEntryIssue(undefined);
+            setServerError("");
+            setRecoverable(null);
+            setAttachmentReload(value => value + 1);
+            setRateIssue("");
+            setConfirmationValidationIssues([]);
+            setAttachmentPreviewId(null);
+            if (checkPricing) lock.reload();
+            if (entryPages && canReadEstimate) reviewed.reload();
+            notify(result.changed ? "已恢复到草稿，请核对后保存" : "已同步最新报价");
+          }} />
+      : <ErrorState title="Server 写入需核对" description={serverError} onRetry={discardAndReload} />)}
     {serverMode && <div className="qc-workspace-metadata"><QuoteCreationOrigin quoteId={quote.id}/></div>}
     <FormShell className="qc-page-form-shell" submitOnEnter={false} onSubmit={() => { if (!quoteReadOnly) return save(); }}>
     <div ref={titleSentinelRef} className="qc-title-sentinel">{!entryPages && <PageHeader className="qc-quote-object-header" variant="object" title={pageTitle} description={<span className="qc-quote-object-description"><strong>{pageSubtitle}</strong><span className="qc-workspace-metadata"><b>{revision.baseInfo.brandName || "未填写品牌"}</b><span>{revision.baseInfo.salespersonName || "未填写客户业务员"}</span><span>{revision.baseInfo.quoteType === "distribution" ? "经销报价" : "加工报价"}{activeVersion.pricingParameters.configuration?.sources.some(item => item.field === "quoteType" && item.source === "technical_default") && "（未配置，技术回退）"}</span><span>{quoteStatusLabel}</span><span>报价编号 {quote.quoteCode}</span><span>{quoteFrozen ? "迁移冻结 · 只读" : isHistorical ? "历史只读" : lockedRevision ? "确认后只读" : serverMode && quote.aggregateStatus === "draft" ? `${isDirty ? "有未保存修改" : "已保存"}` : "当前编辑"}</span></span></span>} />}{!preparation && entryStep === "price" && <QuoteCockpit version={activeVersion} processing={revision.baseInfo.quoteType==='processing'} canViewSale={canViewCommercialSale} revisionLabel={revision.revisionLabel} priceVersionLabel={activePriceDisplayName} productionLabel={activeProductionLabel} confirmationLabel={activeConfirmationLabel} differenceCount={unconfirmedCostDifferences.length} historical={isHistorical} onDifferenceClick={() => setPriceDifferencesOpen(true)} onFinalQuoteClick={() => setBreakdownOpen(true)} settingsAction={null} />}</div>
@@ -1805,7 +1896,12 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     </>}
     {!preparing && entryStep === "price" && <section id="quote-section-confirmation" className="qc-workspace-reference qc-page-section-anchor"><div><span>客户确认</span><strong>{isHistorical ? (activeVersion.confirmation ? "历史价格方案已确认" : "历史价格方案未确认") : activeServerTerms?.linkage === "linked" ? (linkedCurrentConfirmationComplete ? "Server 共享条款已确认" : "Server 共享条款未确认") : activeConfirmationAuthority === "unknown_blocked" ? "关联未核实" : activeVersion.confirmation ? "当前价格方案已确认" : "当前价格方案未确认"}</strong><small>{frozenPrice && canViewCommercialSale ? `客人确认价 ¥${activeVersion.confirmation?.confirmedGarmentPrice??'—'} · 汇率 ${activeVersion.pricingParameters.usdCnyRate}` : isHistorical ? "历史快照只读" : activeServerTerms?.linkage === "linked" ? `Server current · v${activeServerTerms.current?.version ?? 0} · ${commercialTermsSummary(activeServerTerms,revision.baseInfo.quoteType === "processing")}` : activeServerTermsState === "ready" ? (serverMode ? "使用已保存的 Server 报价确认快照" : "已证明未关联正式订单 · 保留本地确认流程") : activeServerTermsState === "legacy_pre_activation" ? "Server linkage 未激活 · 保留现有本地确认流程" : "关联状态未知 · 禁止本地确认"} · {revision.revisionLabel} · {activePriceDisplayName}</small></div>{!isNew && !quoteFrozen && !confirmedPlan && (!checkPricing || !!lock.value) && <Button permission="quote.confirm" variant="secondary" disabled={serverMode && (isHistorical || serverBusy || Boolean(serverError))} onClick={openConfirmation}>{activeServerTerms?.linkage === "linked" ? "查看 / 更新共享条款" : activeVersion.confirmation ? "查看 / 更新确认" : "客户确认"}</Button>}</section>
     }
-    <div id="quote-section-attachments" className="qc-page-section-anchor"><QuoteAttachmentPanel stylePasteRef={stylePasteRef} revision={revision} readOnly={quoteReadOnly || savingDraft} pendingEdit={pendingEdit || savingDraft} createdBy={revision.baseInfo.salespersonName || currentUser.name} previewAttachmentId={attachmentPreviewId} onPreviewAttachmentIdChange={setAttachmentPreviewId} controller={attachmentController} onBusyChange={serverMode ? setAttachmentBusy : undefined} onMutationError={serverMode ? (error) => { if (attachmentMutationNeedsReconciliation(error)) setServerError(error instanceof Error ? error.message : "附件命令未确认；保留其它草稿并显式核对 Server，不自动重试或回退 IndexedDB。"); } : undefined} onChange={serverMode ? () => undefined : updateRevision} onAttachmentRemoved={(attachmentId) => { if (!serverMode && !quoteReferencesAttachment(readableEstimateQuote(quote), attachmentId, revision.revisionId)) pendingAttachmentDeletesRef.current.add(attachmentId); }} notify={notify} /></div>
+    <div id="quote-section-attachments" className="qc-page-section-anchor"><QuoteAttachmentPanel reloadId={attachmentReload} stylePasteRef={stylePasteRef} revision={revision} readOnly={quoteReadOnly || savingDraft} pendingEdit={pendingEdit || savingDraft} createdBy={revision.baseInfo.salespersonName || currentUser.name} previewAttachmentId={attachmentPreviewId} onPreviewAttachmentIdChange={setAttachmentPreviewId} controller={attachmentController} onBusyChange={serverMode ? setAttachmentBusy : undefined} onMutationError={serverMode ? (error) => { if (attachmentMutationNeedsReconciliation(error)) {
+        stopDraftIntent();
+        if (nextPlans) setRecoverable("attachment");
+        setServerError(nextPlans ? "请核对服务器上的文件和本页草稿，避免重复上传。" :
+          error instanceof Error ? error.message : "附件命令未确认，请核对服务器上的文件。");
+      } } : undefined} onChange={serverMode ? () => undefined : updateRevision} onAttachmentRemoved={(attachmentId) => { if (!serverMode && !quoteReferencesAttachment(readableEstimateQuote(quote), attachmentId, revision.revisionId)) pendingAttachmentDeletesRef.current.add(attachmentId); }} notify={notify} /></div>
     {!isNew && !frozenPrice && <section id="quote-section-history" className="qc-workspace-reference qc-page-section-anchor"><div><span>报价历史</span><strong>{revision.revisionLabel} · {revision.reason}</strong></div><Button permission="quote.revision.view" variant="secondary" onClick={() => setRevisionManagerOpen(true)}>查看报价历史</Button></section>}
     </FormShell>
     <QuickMasterDataCreate request={quickMasterRequest} state={masterData} authority={q3Authority} canMaster={canQ3} persistMaster={persistMaster} onStateChange={setMasterData} onClose={() => setQuickMasterRequest(null)} onBrandCreated={(brand, nextState) => { setMasterData(nextState); requestBrandChange(brand.id, { label: brand.name }, nextState); }} onSalespersonCreated={(salesperson, nextState) => { setMasterData(nextState); requestSalespersonChange(salesperson.id, { label: salesperson.name }, nextState); }} notify={notify} />

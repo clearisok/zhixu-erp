@@ -1,9 +1,9 @@
-# 织序 Next · 开票记录与本人草稿
+# 织序 Next · 报价编辑恢复
 
-2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658)
+2026-12-30 · main **c397116beb0f54e674bcaeaa7a39a980a27c6d14** · [#275 v3.9](tasks/active/issue275/quote-recovery-v39.md) · `feat/quote-edit-recovery-275`
 
-本分支保留 [#275 报价精度与确认保护](tasks/active/issue275/quote-accuracy-v38.md)及 [#300 订单同步与待定颜色](tasks/active/issue300-orders.md)。开票历史支持更正件与原件对照，内销和退税候选可合并为一张付款申请草稿。个人与采集账号可以同名，各自登录，个人申请逐步核实起始会话。沿用现有数据库，无新增迁移。
+本次交付限报价明细。同一报价并发保存时，保留当前页的输入，按字段核对后手动保存。品牌汇率和空辅料用量可在原页纠正，切换方案可取消。多文件上传按文件反馈，只有明确未上传的文件可以重试。
 
-v1 已单独开启指定员工的草稿权限。v2.1 需经 CI、合并和配对发布。新旧版本混用时关闭专用入口，复核后只允许指定本人确认。真实席位、来源可用性及回执待本人办理时核实。
+沿用 v3.8 的报价计算、确认锁版及订单规则。无数据库变更。恢复只限当前页面，刷新或关闭将丢失未提交输入和待传文件。仅用本机隔离测试数据，待 PR 审核和人工验收，未合并或发布 v3.9。
 
-[#289 同号修订](tasks/completed/2026-12-30-289-296-integration/289-CURRENT_STATE.md) · [主线报价、订单与采集](tasks/completed/2026-12-30-289-296-integration/main-CURRENT_STATE.md)
+[主线开票、报价和订单限制](tasks/completed/2026-12-30-before-quote-275-v39/CURRENT_STATE.md) · [本次验收步骤](tasks/active/issue275/quote-recovery-v39.md)

@@ -1,9 +1,7 @@
-# Next · #296 集成与发布
+# 织序 Next · 报价编辑可靠性
 
-2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658)
+2026-12-30 · main **c397116beb0f54e674bcaeaa7a39a980a27c6d14** · [#275 v3.9](tasks/active/issue275/quote-recovery-v39.md) · `feat/quote-edit-recovery-275`
 
-从已核实的 eab00b0576e0883b15ef89f648441215e1b32ae6 同步主线，保留双亲发布证据。沿用已绑定的 feat/module-289，继续前执行 `module verify --issue 289`。仅在精确候选 CI 通过后合并，复核前序报价发布和实际运行版本。
+接续已合并的 [PR #303](https://github.com/clearisok/zhixu-erp/pull/303)。[v3.9 范围、截图及回归步骤](tasks/active/issue275/quote-recovery-v39.md)只涉及当前页面内的草稿恢复、纠错和多文件上传。待人工核对，未获合并或发布授权。不要把附件结果未知当作失败重传，也不要在冲突后自动提交。
 
-先备份、演练恢复、排空在途并关闭专用入口。按 [内网规则](features/NEXT_EDGE.md) 逐项切换个人读取、接收、个人服务及网页。保持公共采集及成本服务运行。只读核实更正件，保留原件与回执，不重复追加。不得代登录、建单、送审或付款。
-
-[#289 同号修订](tasks/completed/2026-12-30-289-296-integration/289-AI_HANDOFF.md) · [主线报价、订单与采集](tasks/completed/2026-12-30-289-296-integration/main-AI_HANDOFF.md)
+[主线开票、报价和订单接力](tasks/completed/2026-12-30-before-quote-275-v39/AI_HANDOFF.md)

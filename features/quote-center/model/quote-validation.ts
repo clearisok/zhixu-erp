@@ -49,7 +49,7 @@ function validateVersion(version: PriceVersion,laborOnly=false): QuoteValidation
   });
   if(!laborOnly)version.trims.forEach((line, index) => {
     if (!line.name.trim()) issues.push({ ...common, code: `trim.${line.id}.name.required`, message: `${version.name}：第 ${index + 1} 条辅料缺少名称`, target: "trim-costs" });
-    if (line.usage === null) issues.push({ ...common, code: `trim.${line.id}.usage.required`, message: `${version.name}：${line.name || `第 ${index + 1} 条辅料`}缺少数量/用量`, target: "trim-costs" });
+    if (line.usage == null) issues.push({ ...common, code: `trim.${line.id}.usage.required`, message: `${version.name}：${line.name || `第 ${index + 1} 条辅料`}缺少数量/用量`, target: "trim-costs" });
     if (line.unitPrice === null) issues.push({ ...common, code: `trim.${line.id}.unitPrice.required`, message: `${version.name}：${line.name || `第 ${index + 1} 条辅料`}缺少单价`, target: "trim-costs" });
   });
   if (version.labor.value === null) issues.push({ ...common, code: "labor.required", message: `${version.name}：请填写工价`, target: "labor-cost" });
