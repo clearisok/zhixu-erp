@@ -7910,6 +7910,24 @@
         "next-plan-289-v2-decisions-20261229"
       ],
       "changeReason": "Preserve quote and order decisions alongside grouped invoicing and independent personal sessions for matching ERP usernames."
+    },
+    {
+      "id": "next-309-issue-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "2e2b76270a784f250473790bcd425aaff21026b2",
+      "sha256": "45805fe88226ec1e61c09ce27a3726e924e6cd3e1e2c8df74fbd5066a66eb29c",
+      "supersedes": "next-275-v38-business-rules",
+      "changeReason": "D309 excludes verified domestic material issues once from shipping balances and unlinked issue review."
+    },
+    {
+      "id": "next-309-issue-decisions",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2e2b76270a784f250473790bcd425aaff21026b2",
+      "sha256": "7b6c44c136eeb813a6860cebf6fec1c6306540cfe4edcd65f90bbd3df2afb4f8",
+      "supersedes": "next-289-275-300-decisions-20261230",
+      "changeReason": "D309 binds classification to same-generation issue evidence and preserves shipment, demand, warehouse and cost accounting."
     }
   ],
   "pages": [

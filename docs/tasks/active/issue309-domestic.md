@@ -14,3 +14,25 @@
 
 - [隔离用例](../../../server/integration/next-domestic.integration.test.mjs)使用虚构的面辅料记录，覆盖重复、归属冲突、预约、证据更正、成本与单耗、普通和含余两种口径、导出数量和标识、权限及浏览器。入库 100、已发 70、国内 10、预约 5、其他待核 4，余额 20，可建议 11。国内领料不补足需求，到厂缺口继续显示。
 - 另获授权后核对面料国内、辅料混合、纯出运对照款的原单和新旧数量。核对重复同步、迟到修订、失效回退以及在途与到厂情况。禁止上传原始单据。未作真实验收或发布。
+
+## 浏览器实测
+
+2026-12-30 · Next 构建 `2e2b76270a784f250473790bcd425aaff21026b2` · Chrome 临时用户目录、隔离 PostgreSQL 16、合成数据。打开物料追踪 `/materials`，点击未出运零值进入出运页。国内领料 90 米，切换含多余仓显示 91 米，未出运均为 0。点击国内领料核对原单号和数量，全部事件保留相同标识。按开工仍有 100 米需求缺口，其他角色无权查询时返回 403。浏览器测试结束后临时服务已关闭，线上版本未变。
+
+[桌面出运汇总](issue309/domestic-1440.png) · [手机宽度出库明细](issue309/domestic-issue-390.png)
+
+## 上线前检查
+
+额外报表与原统计表共享现有的请求、流量与时间限制。常规单页面料每个候选完整工厂款最多增加六次读取，辅料按业务款增加两次，超页拆日与重试另计。单日仍超限的明细保留待核。整轮超过预算则保留上一完整快照。上线前先在获授权的环境核实日期条件、候选款数和实际耗时。需要扩大预算时另行评估。未经授权不读真实样本。
+
+## 工程复核入口
+
+- 在锁定依赖的 Node 24 环境按 Next 构建配置运行 `npm run build` 与 `npm run server:build`。运行 `npm run typecheck`、`npm run lint`、`npm test`、`npm run test:release-baseline` 和 `npm run check:release-baseline -- --base-sha 63114b38fadbd5ad1f308b1d17ff2714fe22bc8b`。
+- 在 `tools/ainuoke-bridge` 下分别执行 `python3 -B -m unittest discover -s tests -p 'test_next*.py'` 与 `python3 -B -m unittest discover -s tests -p 'test_edge_guard.py'`。完整目录、传输与回执使用 [窗口](../../../server/integration/next-window.test.ts) 和 [内网发布](../../../server/integration/edge-journal.test.ts) 隔离用例。仅开启开关的同版本应用可确认已消费新增证据。
+- 构建后用 `node --import tsx --test --test-concurrency=1 server/integration/next-domestic.integration.test.mjs` 复核专项用例，使用仓库自带的一次性数据库和浏览器测试工具。可另设 `WEAVEOPS_DRILL_EVIDENCE=1` 留存隔离截图。
+
+2026-12-30 复核结果 · 业务代码 `2e2b7627`。Next 与服务端构建、类型检查、静态检查通过。全量 1,158 项、发布基线测试 192 项（与全量有重叠）、Python 39 项、指定集成测试 111 项均通过，无跳过。发布范围以原 main 完整提交核对。集成组使用同一 Node 命令依次运行以下文件。
+
+```sh
+node --import tsx --test --test-concurrency=1 server/integration/{next-domestic.integration.test.mjs,next-quantities.test.mjs,next-tracking-index.test.mjs,direct-freight.test.mjs,next-window.test.ts,next-direct.integration.test.ts,edge-journal.test.ts,edge-policy.test.ts,edge-runtime.test.ts,next-tracking.integration.test.mjs,next-ledger-viewport-ui.integration.test.mjs,next-start-follow.integration.test.mjs,next-follow-up.integration.test.mjs,next-material-changes.integration.test.mjs,cost-permission.integration.test.mjs}
+```
