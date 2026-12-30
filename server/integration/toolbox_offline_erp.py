@@ -59,11 +59,23 @@ class OfflineERP:
         # Reject unknown identities even if a test accidentally tries a real one.
         token = headers.get("Token") or kwargs.get("params", {}).get("token")
         account = {"test-sample-one": 1, "test-sample-two": 2}[token]
-        checking = has_request_context() and request.path == "/api/plan-check"
+        readback = has_request_context() and request.path == "/api/plan-readback"
+        checking = readback or has_request_context() and request.path == "/api/plan-check"
         plan = checking or has_request_context() and request.path == "/api/plan-draft"
         if checking and path not in (confirmation.PROFILE, confirmation.DEPT, erp.REPORT_PATH, invoice.LOAD):
             self.record(account, "draft-forbidden")
             raise AssertionError("non_read_in_plan_check")
+        if readback:
+            assert request.headers.get("X-Plan-Readback") == "1"
+            assert not any(h in request.headers for h in ("X-Plan-Drafts", "X-Plan-Check", "X-Tool-Writes"))
+            if path == erp.REPORT_PATH:
+                query = json.loads(kwargs["data"])
+                condition, = query["sqlCdtn"]["conditionList"]
+                assert query["reportId"] == 6086359 and condition["fieldName"] == "BillNo"
+                assert condition["compareValue"] == self.draft.head["BillNo"]
+            if path == invoice.LOAD:
+                query = json.loads(kwargs["data"])
+                assert query["formId"] == "6087488" and query["dataId"] == int(self.draft.head["id"])
         is_review = plan or has_request_context() and request.path.startswith("/api/review")
         if plan:
             assert path not in (invoice.UPLOAD, fabric.UPLOAD_PATH)
@@ -100,6 +112,19 @@ class OfflineERP:
         if is_review:
             self.draft.fault = fault
             reply = self.draft.exchange(method, path, headers, **kwargs)
+            if readback and path == invoice.LOAD and fault == "readback shifted payment":
+                # Identical grand total and status, but no longer the original allocation.
+                detail = reply["childData"][0]
+                data = json.loads(detail["dataList"])
+                for row in data["rows"]:
+                    if str(row["DocumentID"]) in ("41", "42"):
+                        pay, adjustment = ("4.99", "-0.01") if str(row["DocumentID"]) == "41" else ("5.00", "0.00")
+                        row.update(tzamount=adjustment, PayAmount=pay, GoodsAmount=pay, kpamount=pay)
+                detail["dataList"] = json.dumps(data)
+            if readback and path == erp.REPORT_PATH and fault == "readback other bill":
+                data = json.loads(reply["dataList"])
+                data["rows"][0]["BillNo"] = "PP9900008"
+                reply["dataList"] = json.dumps(data)
             if plan and path == erp.REPORT_PATH and reply["reportId"] == 6086359 and fault == "same total":
                 data = json.loads(reply["dataList"])
                 data["rows"][0]["TotalMoney"] = "30.00"

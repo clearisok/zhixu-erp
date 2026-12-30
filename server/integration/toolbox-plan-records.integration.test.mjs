@@ -22,6 +22,25 @@ async function preflight(user, body, changes = {}) {
   });
 }
 
+async function readback(f, user, record, changes = {}) {
+  const path = "/" + record.id;
+  const evidence = async () => ({
+    detail: await user.api(path),
+    events: (await f.pool.query(
+      "SELECT * FROM toolbox_plan_events WHERE record_id=$1 ORDER BY attempt,receipt", [record.id],
+    )).rows,
+    writes: await user.events(),
+  });
+  const before = await evidence();
+  const { checkedAt, ...result } = await user.api(path + "/readback", {});
+  assert.equal(new Date(checkedAt).toISOString(), checkedAt);
+  assert.deepEqual(result, {
+    pp: "PP9900001", draft: true, rows: 3, linked: 3, mismatched: 0, payment: "wire",
+    header: "29.99", total: "29.99", adjustment: "-0.01", matches: true, ...changes,
+  });
+  assert.deepEqual(await evidence(), before);
+}
+
 async function setup(t) {
   const f = await startFulfillment(t);
   const tools = await isolatedTools(t, { planDrafts: true });
@@ -183,6 +202,7 @@ test(
     await b.api("/" + detail.id, undefined, 404);
     await b.api("/check", { id: detail.id }, 404);
     await preflight(a, { id: detail.id });
+    await a.api("/" + detail.id + "/readback", {}, 409);
     assert.equal((await f.pool.query("SELECT count(*)::int AS n FROM toolbox_plan_events")).rows[0].n, 0);
     await b.api("/" + detail.id + "/confirm", {}, 404);
     await a.api("/api/v1/toolbox/tasks/plan-draft", { plan: {} }, 404, { "X-Plan-Drafts": "1" });
@@ -207,6 +227,23 @@ test(
     assert.equal(result.pp, "PP9900001");
     assert.equal((await a.api("/" + detail.id)).pp, result.pp);
     assert.equal((await a.api()).items[0].state, "draft");
+    const checkOriginal = "/" + detail.id + "/readback";
+    await b.api(checkOriginal, {}, 404);
+    await a.api(checkOriginal, undefined, 405);
+    for (const input of [{ pp: "PP9900002" }, { plan: {} }, { confirm: true }])
+      await a.api(checkOriginal, input, 400);
+    await a.api(checkOriginal, {}, 400, { "X-Tool-Revision": "" });
+    await a.api(checkOriginal, {}, 409, { "X-Tool-Revision": "0".repeat(64) });
+    await a.api("/api/v1/toolbox/tasks/plan-readback", {}, 404, { "X-Plan-Readback": "1" });
+    policy.planDraftUsers.delete(a.id);
+    await a.api(checkOriginal, {}, 403, { "X-Plan-Readback": "1" });
+    policy.planDraftUsers.add(a.id);
+    await readback(f, a, detail);
+    await a.fault("readback shifted payment");
+    await readback(f, a, detail, { mismatched: 2, matches: false });
+    await a.fault("readback other bill");
+    await a.api(checkOriginal, {}, 503);
+    await a.fault("");
     await a.api("/" + detail.id + "/confirm", {}, 409);
     const other = await b.api("", { preview: (await b.calculate()).preview });
     await b.api("/check", { id: other.id }, 409);
@@ -229,7 +266,10 @@ test(
     );
     await b.api("/" + other.id + "/confirm", {}, 409);
     assert.equal((await a.api("/" + detail.id)).rule.version, 0);
+    // A new pricing rule cannot retroactively change the old application's evidence.
+    await readback(f, a, detail);
     policy.audience.reconcile.delete(a.id);
+    await a.api(checkOriginal, {}, 403);
     await a.api("/" + detail.id, undefined, 403);
   },
 );
@@ -274,11 +314,17 @@ test(
     const before = await a.confirm(record);
     const r = await a.send(record, await a.confirm(record));
     assert.equal(r.state, "rejected", r.message);
+    await a.api("/" + record.id + "/readback", {}, 409);
     await a.send(record, before, 409);
     assert.deepEqual(await a.events(), []);
     await a.fault("generation timeout");
     const uncertain = await a.send(record, await a.confirm(record));
     assert.equal(uncertain.state, "uncertain", uncertain.message);
+    assert.equal(uncertain.pp, "PP9900001");
+    // The linked rows exist, but generation stopped before header save.
+    await readback(f, a, record, {
+      payment: "empty", header: null, total: "30.00", adjustment: "0.00", matches: false,
+    });
     await a.api("/" + record.id + "/confirm", {}, 409);
     await a.fault("");
     const again = await a.api("", { preview: (await a.calculate()).preview });

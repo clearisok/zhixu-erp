@@ -20,29 +20,36 @@ export type Receipt = {
   pp: string;
 };
 
-// Only the two private RPCs have access to server-owned sources. A check
-// never carries an application request ID or the generation capability.
+// Only the draft RPC carries an application request ID and generation capability.
+// Readback is pinned to the receipt selected by the server.
 function planCall(
   socketPath: string, actor: string, revision: string, rule: PlanRule,
-  cmd: { kind: "check"; plan: PaymentPlan } | { kind: "draft"; requestId: string; plan: PaymentPlan },
+  cmd:
+    | { kind: "check"; plan: PaymentPlan }
+    | { kind: "readback"; pp: string; plan: PaymentPlan }
+    | { kind: "draft"; requestId: string; plan: PaymentPlan },
 ) {
-  const checking = cmd.kind === "check";
-  const body = JSON.stringify(checking ? { plan: cmd.plan } : { requestId: cmd.requestId, plan: cmd.plan });
+  const header = { check: "X-Plan-Check", readback: "X-Plan-Readback", draft: "X-Plan-Drafts" }[cmd.kind];
+  const body = JSON.stringify({
+    plan: cmd.plan,
+    ...(cmd.kind === "draft" ? { requestId: cmd.requestId } : {}),
+    ...(cmd.kind === "readback" ? { pp: cmd.pp } : {}),
+  });
   return new Promise<import("node:http").IncomingMessage>((resolve, reject) => {
     const call = request({
       socketPath, method: "POST", agent: false,
-      path: checking ? "/tasks/plan-check" : "/tasks/plan-draft",
+      path: "/tasks/plan-" + cmd.kind,
       headers: {
         "Content-Type": "application/json",
         "Content-Length": Buffer.byteLength(body),
         "X-Tool-Actor": actor,
         "X-Tool-Revision": revision,
         "X-Plan-Rule": JSON.stringify(rule),
-        [checking ? "X-Plan-Check" : "X-Plan-Drafts"]: "1",
+        [header]: "1",
       },
     }, resolve);
     call.once("error", reject);
-    call.setTimeout(checking ? 185000 : 245000, () => call.destroy(new Error("plan_timeout")));
+    call.setTimeout(cmd.kind === "draft" ? 245000 : 185000, () => call.destroy(new Error("plan_timeout")));
     call.end(body);
   });
 }
@@ -104,6 +111,30 @@ export async function checkPayables(
         (payables === "unknown" && extra)) throw unavailable;
     const reasons = changed ? checkReasons(result.reasons, changed as number) : [];
     return { available, occupied, missing, changed, extra, sameAmount, permission, payables, reasons };
+  } catch {
+    throw unavailable;
+  }
+}
+
+// Expose only bounded, typed summaries. An empty header is meaningful on a
+// newly generated PP, so do not convert null to zero or to the planned amount.
+export async function readPayment(
+  socketPath: string, actor: string, revision: string, rule: PlanRule, plan: PaymentPlan, pp: string,
+) {
+  const unavailable = new HttpError(503, "plan_readback_unavailable", "未能核实内网原单，请核对连接和单据。");
+  try {
+    const response = await planCall(socketPath, actor, revision, rule, { kind: "readback", plan, pp });
+    const result = await readJsonBody(response, 1024);
+    if (response.statusCode !== 200 || Object.keys(result).length !== 8) throw unavailable;
+    const { draft, rows, linked, mismatched, payment, header, total, adjustment } = result;
+    const count = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+    const money = (v: unknown): v is string | null =>
+      v === null || (typeof v === "string" && /^-?(0|[1-9]\d{0,17})\.\d{2}$/.test(v));
+    if (typeof draft !== "boolean" || !count(rows) || rows < 1 || rows > 1000 ||
+        !count(linked) || linked > Math.min(rows, plan.count) || !count(mismatched) || mismatched > linked ||
+        (payment !== "wire" && payment !== "empty" && payment !== "other") ||
+        !money(header) || !money(total) || !money(adjustment)) throw unavailable;
+    return { draft, rows, linked, mismatched, payment, header, total, adjustment };
   } catch {
     throw unavailable;
   }

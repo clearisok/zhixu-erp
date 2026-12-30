@@ -1,5 +1,9 @@
 # 决策日志
 
+### D289-V2.5 · 回查保留原回执
+
+2026-12-30 · Active · [授权与范围](tasks/active/issue289-readback.md)。本人只能[按自己的记录](../server/toolbox-plan-records.ts)查已知单号。[个人工具](../tools/ainuoke-bridge/ainuoke_bridge/plan_readback.py)按 DocumentID 核实来源。即使当前分摊核平，也不追认此前的保存回执，不清除来源占用，不补写或重发。
+
 ### D289-V2.4 · 固定筛选报表的状态证据
 
 2026-12-30 · Active · [授权与验证](tasks/active/issue289-filtered-status.md)。补充 D289-V2.2。仅限逐页校验过未对账且非已限制筛选的待应付报表。允许缺少对账状态列，允许限制状态列值为空。反向缺失、冲突或格式异常拒绝。保留金额、来源、占用和重复检查。[检查及确认规则](../tools/ainuoke-bridge/ainuoke_bridge/plan_draft.py)与[内网执行](../tools/ainuoke-bridge/ainuoke_bridge/edge_plan.py)分别重查，检查结果不能授权写入。

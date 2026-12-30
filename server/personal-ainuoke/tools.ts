@@ -61,12 +61,16 @@ export class PersonalTools implements Owner {
     // Internal RPC only. Never add this to the browser toolOperation allowlist.
     const draft = req.method === "POST" && path === "plan-draft";
     const check = req.method === "POST" && path === "plan-check";
-    if ((draft || check) && (!this.options.planDrafts || !this.options.readOnly ||
-        req.headers[check ? "x-plan-check" : "x-plan-drafts"] !== "1" ||
-        req.headers[check ? "x-plan-drafts" : "x-plan-check"] !== undefined ||
+    const readback = req.method === "POST" && path === "plan-readback";
+    const internal = draft || check || readback;
+    if (internal && (!this.options.planDrafts || !this.options.readOnly ||
+        req.headers["x-plan-check"] !== (check ? "1" : undefined) ||
+        req.headers["x-plan-drafts"] !== (draft ? "1" : undefined) ||
+        req.headers["x-plan-readback"] !== (readback ? "1" : undefined) ||
+        req.headers["x-tool-writes"] !== undefined ||
         req.headers["content-type"] !== "application/json"))
       return sendJson(res, 403, { error: "开票操作未启用。", beforeDispatch: true });
-    const operation = draft || check ? { id: "plan", needsAccount: true, file: false } : toolOperation(req.method, path);
+    const operation = internal ? { id: "plan", needsAccount: true, file: false } : toolOperation(req.method, path);
     if (typeof actor !== "string" || !actorPattern.test(actor) || !operation)
       return sendJson(res, 403, { error: "无权使用该工具" });
     // A new login, pause or unbind invalidates an already open form. Session
@@ -93,6 +97,7 @@ export class PersonalTools implements Owner {
       headers["X-Tool-Generation"] = generation;
       if (draft) headers["X-Plan-Drafts"] = "1";
       if (check) headers["X-Plan-Check"] = "1";
+      if (readback) headers["X-Plan-Readback"] = "1";
       if (!this.options.readOnly && req.headers["x-tool-writes"] === "1")
         headers["X-Tool-Writes"] = "1";
     }

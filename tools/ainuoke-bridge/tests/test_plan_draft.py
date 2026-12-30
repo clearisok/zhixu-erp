@@ -315,6 +315,75 @@ class OfflineTests(unittest.TestCase):
                 permission={"no grant": "denied", "partial": "unknown", "same total": "unknown"}.get(fault, "allowed"),
             ), fault)
 
+    def test_readback_uses_only_target_report_and_form(self):
+        import json
+        import erp
+        from ainuoke_bridge.edge_reads import describe
+        from ainuoke_bridge.plan_readback import readback
+        from toolbox_offline_erp import OfflineERP
+
+        up = OfflineERP()
+        up.start(plan_only=True)
+        (up.root / "offline-scenario").write_text("")
+        draft = up.draft
+        draft.created = True
+        plan = make_plan(*fixture())
+        seen = []
+
+        def only_read(method, path, headers, **kw):
+            body = kw["params"] if method == "GET" else json.loads(kw["data"])
+            op, args = describe(method, path, body)
+            self.assertIn(op, ("profile", "department", "report", "form"))
+            if op == "report":
+                self.assertEqual(args, dict(report=6086359, field="BillNo", terms=["PP9900001"], page=1))
+            if op == "form":
+                self.assertEqual(args, dict(form="6087488", id=77))
+            seen.append(op)
+            return up.exchange(method, path, headers, **kw)
+
+        def check(pp="PP9900001"):
+            with patch.object(erp, "_exchange", only_read):
+                return readback(dict(token="test-sample-one"), plan, pp)
+
+        for bad in ("", "PP9900001\n", "PP99", None):
+            with self.assertRaises(ValueError):
+                check(bad)
+        self.assertEqual(seen, [])
+        self.assertEqual(check(), dict(draft=True, rows=3, linked=3, mismatched=2,
+                                       header=None, payment="empty", total="30.00", adjustment="0.00"))
+        self.assertEqual(seen, ["profile", "department", "report", "form"])
+        # Rows are in reverse order. Link to payable DocumentID, not SourceID.
+        for row in draft.details:
+            part = next(p for p in plan["scope"] if p["id"] == str(row["DocumentID"]))
+            row.update(PayAmount=part["pay"], GoodsAmount=part["pay"], kpamount=part["pay"],
+                       tzamount=part["adjustment"])
+        draft.main.update(TotalMoney="29.97", PaymentType="电汇")
+        draft.head.update(TotalMoney="29.97")
+        self.assertEqual(check(), dict(draft=True, rows=3, linked=3, mismatched=0,
+                                       header="29.97", payment="wire", total="29.97", adjustment="-0.03"))
+        with patch.dict(draft.head, wfIsStart=True):
+            self.assertFalse(check()["draft"])
+        for flags in (dict(wfrunid=5), dict(fkdate="2026-12-01"), dict(PaidAmount="1.00")):
+            with patch.dict(draft.main, flags):
+                self.assertFalse(check()["draft"])
+        with patch.dict(draft.main, PrepaymentID=0, PayableID="0"):
+            self.assertTrue(check()["draft"])
+        with patch.dict(draft.main, PaymentType="现金"):
+            self.assertEqual(check()["payment"], "other")
+        row = draft.details[0]
+        with patch.dict(row, DocumentID=999):
+            self.assertEqual(check()["linked"], 2)
+        for delta in (dict(kpNum=44), dict(tzamount="0.00"), dict(GoodsAmount=9),
+                      dict(cgGoodsAmount=5), dict(PurContractNo="other"), dict(PaidAmount=5)):
+            with patch.dict(row, delta):
+                self.assertEqual(check()["mismatched"], 1)
+        for obj, delta in ((row, dict(DocumentID=41)), (row, dict(DocumentID=None)),
+                           (row, dict(MainID=1)), (row, dict(SupplierName="other")),
+                           (draft.main, dict(creatorId=1)), (draft.head, dict(SupplierShortName="other"))):
+            with patch.dict(obj, delta), self.assertRaises(ValueError):
+                check()
+        self.assertEqual(draft.writes, [])
+
     def test_one_mixed_draft_and_sample_drift(self):
         receipt, calls = self.submit(mixed=True, change=lambda rows: rows.append(
             dict(rows[0], id=44, PurContractNo="Other", bgname="Different")))
