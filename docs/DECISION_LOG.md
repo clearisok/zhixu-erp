@@ -72,6 +72,14 @@
 
 [读取原始归档](../server/local-edition/historical-arrivals.ts)先核安装绑定、发布指针、采集时间、签收范围与原指纹。按归档时的实际出库判断，原登记日期只用于对应的唯一批次。用[含物料身份、出库明细和原单位的完整指纹](../server/cargo/shipment-scope.ts)与当前全票核对。缺失、内在矛盾或变更时不得继承。跨单据单位文字不同仍保留提示，跟进按原规则核对数量，不以签收日期代替单位换算。[隔离回归](../server/integration/next-follow-up.integration.test.mjs)覆盖原始记录不变、日期恢复和换出库明细后重新待复核。
 
+### D289-V2.1 · 以本人会话核对开票申请
+
+2026-12-29 · Active · [用户批准](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8190820130)。替代 D284 中按个人与公共用户名相同即拒绝的判断。D221-P 的本人凭据边界、采集与成本的独占控制、D289 的个人草稿权限不变。两个角色仍独立登录，不能借用会话或覆盖登录。见[登录角色校验](../tools/ainuoke-bridge/ainuoke_bridge/edge_guard.py)、[逐次核实本人会话](../tools/ainuoke-bridge/ainuoke_bridge/edge_plan.py)和[断网回归](../server/integration/edge-plan-check.py)。
+
+### D289-V2 · 单张付款草稿按票组核实用途
+
+2026-12-29 · Active · [批准与验收](tasks/active/issue289-mixed-drafts.md)。修订 D289 的同用途限制。允许符合原交易条件的内销和退税候选合并为一张 PP，按票组检查来源与额度，混合备注分别列明两类金额。[新旧记录校验](../server/toolbox-plan-records.ts)保留原件并阻断旧确认。[内网侧](../tools/ainuoke-bridge/ainuoke_bridge/edge_plan.py)重新推导表头。保留 D284 的访问边界、一次确认、草拟普通保存和回查，不送审、不付款。
+
 ### D289 · 开票记录与专用内网付款申请
 
 2026-12-29 · Active · [批准的 v1 本机开发和隔离验收](tasks/active/issue289-plan-records.md)。扩展 D286 的站内核算，保留原表不落库和上限管理边界。[本人确认快照与办理事件](../database/migrations/0081_toolbox_plan_records.sql) 只追加。先留档，再依据本人连接和当前规则核对来源，防止并发重复占用。未发起可重新核实，结果不明只回查。
@@ -93,6 +101,8 @@
 [路由](../server/toolbox.ts)按已有工具资格和可信身份控制。[规则服务](../server/toolbox-plan-rules.ts)仅允许系统管理员按版本保存三项乘数，采用[只追加历史](../database/migrations/0080_toolbox_plan_rules.sql)。核算由服务端取值，拒绝过期版本。无原表持久化、正式库变更、上游写入或部署授权。
 
 ### D284 · 内网读取与唯一采集权
+
+2026-12-29 · 部分替代。跨角色用户名限制见 D289-V2.1。其他采集与权限边界继续适用。
 
 2026-12-28 · Active · [方案、权限和后续决定](tasks/active/issue284-next-intranet.md)。仅适用于已核验的 Next 安装。在核实公司许可、目标和既有来源、验证恢复并排空原执行权后，公共读取由受限采集节点完成。Next 继续保存原权限、订单绑定、历史和发布逻辑。[签名清单](../server/ainuoke-source/edge-policy.ts)分别绑定逻辑和物理身份。D109 仅记录旧入口授权，禁止据此回退。内网 HTTP 仍有明文风险，只接受单一固定目标。
 

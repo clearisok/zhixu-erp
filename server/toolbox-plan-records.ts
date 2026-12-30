@@ -33,6 +33,8 @@ type Row = Snapshot & {
   supplier: string;
   target: string;
   count: number;
+  correctedBy: string | null;
+  corrects: string | null;
   state: "saved" | "processing" | Receipt["state"];
   pp: string;
   message: string;
@@ -109,6 +111,11 @@ export function planResult(ctx: Context, rule: PlanRule) {
 // Order by the database timestamp and id, without losing microseconds on a
 // browser round trip. Fetch large snapshots for an owned detail only.
 const summary = `r.id, r.created_at AS "createdAt", r.supplier, r.target::text, r.invoice_count AS count,
+  (SELECT src.id FROM toolbox_plan_records src WHERE src.owner_id=r.owner_id
+     AND src.id::text=r.calculation->>'corrects' AND src.supplier=r.supplier AND src.target=r.target) AS corrects,
+  (SELECT fixed.id FROM toolbox_plan_records fixed WHERE fixed.owner_id=r.owner_id
+     AND fixed.calculation->>'corrects'=r.id::text AND fixed.supplier=r.supplier AND fixed.target=r.target
+     ORDER BY fixed.created_at DESC, fixed.id DESC LIMIT 1) AS "correctedBy",
   CASE WHEN e.state='processing' AND e.created_at < now() - interval '5 minutes' THEN 'uncertain'
     ELSE COALESCE(e.state,'saved') END AS state,
   COALESCE(e.pp,'') AS pp, COALESCE(e.message,'') AS message`;
@@ -126,9 +133,90 @@ async function find(db: Pool | PoolClient, actor: TrustedIdentity, id: string) {
   if (!rows.length) throw new HttpError(404, "plan_not_found", "未找到开票记录。");
   return rows[0];
 }
+
+// Match the pinned engine's normalized declaration keys. Quantities can
+// have 14 decimal places, so never compare floating point subtotals.
+function sourceText(value: unknown) {
+  return typeof value === "string" ? value.normalize("NFKC").replace(/\s+/g, "").toLowerCase() : null;
+}
+function quantity(value: unknown) {
+  if (typeof value !== "string" || !/^\d{1,18}(?:\.\d{1,14})?$/.test(value)) return null;
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole + fraction.padEnd(14, "0"));
+}
+
+// Bind the user-visible tickets to the exact, ordered payable rows again at
+// confirmation and at reservation. A v1 payload may only express one purpose.
+function problem(row: Row, version: number) {
+  const { plan, data } = row;
+  if (row.correctedBy) return "原记录已更正，请使用更正记录。";
+  if (row.rule.version !== version || plan.version !== version)
+    return "上限规则已更新，请重新核算。";
+  if (plan.reason) return plan.reason;
+  const mismatch = "待应付来源与开票明细不一致，请重新核实。";
+  if (
+    plan.supplier !== row.supplier || plan.expected !== row.target ||
+    data.supplier !== row.supplier || data.target !== row.target ||
+    data.ruleVersion !== version || data.trial !== false || data.difference !== "0.00" ||
+    !Array.isArray(plan.scope) || plan.scope.length !== plan.count || !plan.count ||
+    !Array.isArray(plan.ids) || plan.ids.length !== plan.count ||
+    new Set(plan.ids).size !== plan.count ||
+    !Array.isArray(data.groups) || data.groups.length !== row.count ||
+    (plan.purposes !== undefined &&
+      (!Array.isArray(plan.purposes) || plan.purposes.length !== row.count))
+  ) return mismatch;
+  const cents = (value: unknown) =>
+    typeof value === "string" && /^-?\d{1,14}\.\d{2}$/.test(value)
+      ? Number(value.replace(".", ""))
+      : NaN;
+  const used = new Set<string>();
+  let offset = 0, total = 0, adjustment = 0;
+  for (const [index, group] of data.groups.entries()) {
+    const purpose = plan.purposes ? plan.purposes[index] : plan.domestic ? "内销" : "退税候选";
+    if (!group?.selected || group.issue || !["内销", "退税候选"].includes(purpose) ||
+        group.purpose !== purpose || !Array.isArray(group.lines) || !group.lines.length)
+      return mismatch;
+    let ticket = 0;
+    for (const line of group.lines) {
+      if (typeof line?.source !== "string" || !line.source) return mismatch;
+      const contracts = new Set<string>();
+      let qty = BigInt(0);
+      let linePay = 0, original = 0;
+      for (const source of line.source.split("、")) {
+        const key = plan.ids[offset];
+        const part = plan.scope[offset++] as Record<string, unknown>;
+        if (!/^\d+$/.test(source) || typeof key !== "string" || !/^[1-9]\d{0,15}$/.test(key) ||
+            used.has(source) || part?.id !== key || part.ticket !== index + 1 ||
+            typeof part.contract !== "string" || !part.contract ||
+            sourceText(part.declaration) !== sourceText(line.declaration) ||
+            sourceText(part.item) !== sourceText(line.item) ||
+            (purpose === "退税候选" && (sourceText(part.name) !== sourceText(line.name) ||
+              sourceText(part.unit) !== sourceText(line.unit))) ||
+            cents(part.base) + cents(part.adjustment) !== cents(part.pay)) return mismatch;
+        const amount = quantity(part.qty);
+        if (amount === null || amount <= 0) return mismatch;
+        qty += amount;
+        contracts.add(part.contract);
+        used.add(source);
+        linePay += cents(part.pay);
+        original += cents(part.base);
+      }
+      if (qty !== quantity(line.qty) || [...contracts].join("、") !== line.contract ||
+          !Number.isSafeInteger(linePay) || linePay !== cents(line.value) ||
+          !Number.isSafeInteger(original) || original !== cents(line.original)) return mismatch;
+      ticket += linePay;
+      adjustment += linePay - original;
+    }
+    if (ticket !== cents(group.sum)) return mismatch;
+    total += ticket;
+  }
+  return offset === plan.count && total === cents(row.target) && adjustment === cents(data.net) &&
+    plan.domestic === data.groups.every(g => g.purpose === "内销") ? "" : mismatch;
+}
+
 function publicDetail(ctx: Context, row: Row, version: number, revision?: string) {
   const { plan, attempt, ...detail } = row;
-  const reason = row.rule.version === version ? plan.reason : "上限规则已更新，请重新核算。";
+  const reason = problem(row, version);
   let confirmation = "";
   if (revision && ctx.drafts && !reason && ["saved", "rejected"].includes(row.state)) {
     const store = storeFor(ctx.pool);
@@ -215,19 +303,8 @@ async function draft(ctx: Context, id: string, token: string, revision: string) 
       !["saved", "rejected"].includes(item.state)
     )
       conflict("单据状态或规则已更新，请先查看原记录。");
-    if (
-      plan.reason ||
-      plan.supplier !== item.supplier ||
-      plan.expected !== item.target ||
-      plan.version !== version ||
-      !Array.isArray(plan.scope) ||
-      plan.scope.length !== plan.count ||
-      !plan.count ||
-      plan.ids.length !== plan.count ||
-      new Set(plan.ids).size !== plan.count ||
-      plan.ids.some((key) => typeof key !== "string" || !/^[1-9]\d{0,19}$/.test(key))
-    )
-      conflict(plan.reason || "待应付来源不完整，请重新核算。");
+    const reason = problem(item, version);
+    if (reason) conflict(reason);
     // The lookup spans owners deliberately. Do not disclose who holds a
     // conflicting source or which document it belongs to.
     const held = await db.query(

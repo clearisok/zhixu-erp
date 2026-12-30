@@ -29,6 +29,17 @@ test("only the closed personal draft operation is opt-in", (t) => {
   process.env.WEAVEOPS_PLAN_DRAFTS = "1";
   assert.throws(() => validate("public", cmd));
   assert.equal(validate("personal", cmd), 180000);
+  const row = cmd.plan.scope[0];
+  const sample = { ...row, id: "42", ticket: 2, declaration: "样衣", item: "", bgQty: "0", declared: "0" };
+  const mixed = { ...cmd.plan, count: 2, expected: "10.00", ids: ["41", "42"],
+    purposes: ["退税候选", "内销"], scope: [row, sample] };
+  assert.equal(validate("personal", { ...cmd, plan: mixed }), 180000);
+  for (const patch of [
+    { purposes: null }, { purposes: ["退税候选"] }, { purposes: ["退税候选", "退税候选"] },
+    { purposes: ["退税候选", "其他"] }, { domestic: true }, { scope: [sample, row] },
+    ...[{ bgQty: "1" }, { declared: "1" }, { ticket: 3 }, { declaration: "A2" }]
+      .map(mutate => ({ scope: [row, { ...sample, ...mutate }] })),
+  ]) assert.throws(() => validate("personal", { ...cmd, plan: { ...mixed, ...patch } }));
   for (const bad of [
     { url: "http://example.invalid" }, { method: "POST" }, { action: "save" },
     { action: "upload" }, { action: "review" }, { requestId: "old" },
