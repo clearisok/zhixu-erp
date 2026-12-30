@@ -1,0 +1,24 @@
+{
+  "baselineSha": "63114b38fadbd5ad1f308b1d17ff2714fe22bc8b",
+  "level": "V3",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue311-jingwei.md"
+  },
+  "pages": ["login", "navigation"],
+  "paths": [
+    "app/layout.tsx",
+    "app/next-desk.css",
+    "components/foundation/weaveops-brand.tsx",
+    "public/branding/jingwei.svg",
+    "public/manual/web.html"
+  ],
+  "visibleDifference": "Next 登录、左侧栏和浏览器标签改用 B 款经纬。深色侧栏保留圆角轮廓，以白底衬托蓝色图形。手机主屏幕设置不变。",
+  "evidence": [
+    "docs/tasks/active/issue311-jingwei.md",
+    "docs/tasks/active/evidence/issue311-jingwei/login.png",
+    "docs/tasks/active/evidence/issue311-jingwei/mobile.png",
+    "docs/tasks/active/evidence/issue311-jingwei/expanded.png",
+    "docs/tasks/active/evidence/issue311-jingwei/collapsed.png"
+  ]
+}

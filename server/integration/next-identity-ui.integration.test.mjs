@@ -20,7 +20,8 @@ test("Next shares the tab mark, keeps the rail aligned and discloses logout on r
     const brand = async () => {
       await until("!!document.querySelector('.wn-brand i')", "brand");
       const icon = "document.querySelector('link[rel=icon]')";
-      assert.equal(await evaluate(icon + ".getAttribute('href')"), "/branding/weaveops-next.svg");
+      assert.equal(await evaluate("document.querySelectorAll('link[rel=icon]').length"), 1);
+      assert.equal(await evaluate(icon + ".getAttribute('href')"), "/branding/jingwei.svg");
       assert.ok(await evaluate("getComputedStyle(document.querySelector('.wn-brand i')).backgroundImage.includes(" + icon + ".href)"));
       assert.ok(await evaluate("(()=>{const i=new Image();i.src=" + icon + ".href;return i.decode().then(()=>i.naturalWidth>0)})()"));
       for (const name of ["apple-mobile-web-app-title", "application-name"]) {
@@ -31,6 +32,7 @@ test("Next shares the tab mark, keeps the rail aligned and discloses logout on r
     };
     const rail = async (width, collapsed) => {
       await until("document.querySelector('.ops-sidebar')?.offsetWidth===" + width, "rail size");
+      assert.ok(await evaluate("document.querySelector('.ops-sidebar .wn-brand-mark').checkVisibility()"));
       await evaluate("Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{}))).then(()=>true)");
       const positions = await evaluate(`[...document.querySelectorAll('.ops-sidebar :is(.wn-brand i,.wf-find svg,nav button svg,.wn-manual svg,.ops-user>span)')].map(n=>{
         const r=n.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})`);
@@ -71,6 +73,7 @@ test("Next shares the tab mark, keeps the rail aligned and discloses logout on r
     }))`);
     assert.deepEqual(sizes, ["180x180", ...icons.map(i => i.sizes)]);
     assert.ok(sizes.includes("192x192") && sizes.includes("512x512"));
+    await screen("jingwei-mobile-login");
     await resize(1440);
     await screen("w18-login");
     await login("finance");
@@ -79,6 +82,7 @@ test("Next shares the tab mark, keeps the rail aligned and discloses logout on r
     await brand();
     await until("document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.naturalWidth>0)", "thumbnails");
     const expanded = await rail(186, false);
+    await screen("jingwei-expanded");
     await evaluate(menu + ".focus()");
     assert.equal(await evaluate(menu + ".getAttribute('aria-expanded')"), "false");
     await key("ArrowDown",40);

@@ -46,7 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         {nextDeskEnabled() ? (
           <>
-            <link rel="icon" href="/branding/weaveops-next.svg" type="image/svg+xml" sizes="any" />
+            <link rel="icon" href="/branding/jingwei.svg" type="image/svg+xml" sizes="any" />
             <link rel="apple-touch-icon" href="/branding/jingwei-180.png" sizes="180x180" />
             <meta name="apple-mobile-web-app-title" content="Weaveops" />
             <meta name="application-name" content="Weaveops" />

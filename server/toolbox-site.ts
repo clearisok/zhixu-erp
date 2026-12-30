@@ -369,7 +369,7 @@ export function createToolSite(
 <main class="wrap"><div id="woNotice" role="alert" hidden></div>${main.replace('id="pageTitle">发票与合同<', 'id="pageTitle">' + item.title + "<").replace("将文件交给 WeaveOps 处理，随时查看核对和上传结果。", item.detail)}`;
       const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${mode === "intranet"}" data-simulation="${mode === "simulation"}" data-upload="${allowed.includes("upload")}"${plan ? ` data-plan-rule='${JSON.stringify(plan.rule)}'` : ""}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${plan?.settings ? "开票上限设置" : item.title} · WeaveOps</title><link rel="icon" href="${base}mark.svg">
+<title>${plan?.settings ? "开票上限设置" : item.title} · WeaveOps</title><link rel="icon" href="/branding/jingwei.svg" type="image/svg+xml" sizes="any">
 <link rel="stylesheet" href="${base}desk.css"><script defer src="${base}${plan?.settings ? "plan-settings" : "desk"}.js"></script></head>
 <body><header><div class="wrap wo-bar">
 <a class="wo-home" href="/toolbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回 WeaveOps</a>

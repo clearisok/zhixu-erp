@@ -76,6 +76,7 @@ dest = pathlib.Path(sys.argv[1])
     assert.match(header.headers.get("cache-control"), /no-store/);
     assert.match(header.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     const html = await header.text();
+    assert.ok(html.includes('<link rel="icon" href="/branding/jingwei.svg"'));
     assert.ok(html.includes("返回 WeaveOps"));
     assert.ok(!html.includes("example.invalid") && !html.includes('type="password"'));
     const prefix = "/api/v1/toolbox/tasks/";
