@@ -1,4 +1,6 @@
-2026-12-30 · main **e099e4bff46b813c3df82f43defacee7aa72a615** · [#275 v3.9](tasks/active/issue275/quote-recovery-v39.md) · `feat/quote-edit-recovery-275`
+2026-12-30 · main **45d18e72404f773425f6a88b5b88016ea207b596** · [#275 v3.9](tasks/active/issue275/quote-recovery-v39.md) · `feat/quote-edit-recovery-275`
+
+2026-12-30 · main **e099e4bff46b813c3df82f43defacee7aa72a615** · [#311 v1](tasks/active/issue311-jingwei.md) · `fix/311-next-jingwei`
 
 2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · [#289 v2.2 建单前检查](tasks/active/issue289-precheck.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8209084689) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

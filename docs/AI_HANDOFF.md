@@ -1,6 +1,6 @@
 # 织序 Next · 报价编辑可靠性
 
-2026-12-30 · main **e099e4bff46b813c3df82f43defacee7aa72a615** · [#275 v3.9](tasks/active/issue275/quote-recovery-v39.md) · `feat/quote-edit-recovery-275`
+2026-12-30 · main **45d18e72404f773425f6a88b5b88016ea207b596** · [#275 v3.9](tasks/active/issue275/quote-recovery-v39.md) · `feat/quote-edit-recovery-275`
 
 接续已合并的 [PR #303](https://github.com/clearisok/zhixu-erp/pull/303)。[v3.9 范围、截图及回归步骤](tasks/active/issue275/quote-recovery-v39.md)只涉及当前页面内的草稿恢复、纠错和多文件上传。已获合并和正式 Next 发布授权，待核实发布结果和人工验收。不要把附件结果未知当作失败重传，也不要在冲突后自动提交。
 
@@ -15,3 +15,5 @@
 [本次授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8209988523)包括合并 #308 和发布正式 Next。已同步 [#310 建单前检查](tasks/completed/2026-12-30-before-quote-275-v39/after-310-AI_HANDOFF.md)。独立保留个人服务版本，报价恢复只需切换网页应用。发布和验证结果见 [#275](https://github.com/clearisok/zhixu-erp/issues/275)。
 
 同步 #310 的提交为 `38d909a201a6f556ea0c306f0fa5c89a2340aa9b`，两个需求的决策均保留。主线未修改报价业务规则和编辑器。
+
+[同步 #312 后的品牌和开票交接](tasks/completed/2026-12-30-before-quote-275-v39/after-312-AI_HANDOFF.md)。保留新标志、个人服务和原主屏幕配置，报价编辑功能范围不变。
