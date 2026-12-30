@@ -187,6 +187,62 @@ class OfflineTests(unittest.TestCase):
         self.last_main = upstream.draft.main
         return receipt, upstream.draft.writes
 
+    def test_check_never_clears_incomplete_history(self):
+        import billing_remote as bill
+        from ainuoke_bridge.plan_draft import _check_heads
+
+        plan = make_plan(*fixture())
+        row = dict(id="23", SupplierShortName=plan["supplier"], CompanyName=bill.COMPANY,
+                   CurrencyName="RMB", TotalMoney=plan["expected"])
+        for key in ("CompanyName", "CurrencyName", "TotalMoney"):
+            bad = dict(row, id="22")
+            del bad[key]
+            self.assertEqual(_check_heads([bad], plan)[1], "unknown")
+            self.assertEqual(_check_heads([bad, row], plan)[1], "found")
+        self.assertEqual(_check_heads([dict(row, CurrencyName="USD")], plan)[1], "clear")
+
+    def test_check_uses_only_known_edge_reads(self):
+        import erp
+        import json
+        from flask import Flask
+        from ainuoke_bridge.plan_draft import check_plan
+        from ainuoke_bridge.edge_reads import describe, build
+        from toolbox_offline_erp import OfflineERP
+        for fault in ("", "already claimed", "same total", "no grant", "absent payable", "changed payable", "partial"):
+            up = OfflineERP()
+            up.start(plan_only=True)
+            plan = make_plan(*fixture())
+            if fault == "same total":
+                for r in plan["scope"]:
+                    r.update(adjustment="0.00", pay=r["base"])
+                plan["expected"] = "30.00"
+            (up.root / "offline-scenario").write_text(fault)
+            seen = []
+
+            def only_read(method, path, headers, **kw):
+                body = kw["params"] if method == "GET" else json.loads(kw["data"])
+                op, args = describe(method, path, body)
+                self.assertEqual(build(op, args), (method, path, body))
+                self.assertIn(op, ("profile", "department", "report", "form"))
+                seen.append(args.get("report", op))
+                if fault == "partial" and seen[-1] == 6086359:
+                    raise erp.Stop("internal error")
+                return up.exchange(method, path, headers, **kw)
+
+            with Flask("test").test_request_context("/api/plan-check", method="POST"), \
+                    patch.object(erp, "_exchange", only_read):
+                result = check_plan(dict(token="test-sample-one"), plan)
+            self.assertEqual(up.draft.writes, [])
+            self.assertIn(6086934, seen)
+            self.assertIn(6086359, seen)
+            self.assertEqual(result, dict(
+                available=2 if fault in ("already claimed", "absent payable", "changed payable") else 3,
+                missing=int(fault == "absent payable"), changed=int(fault == "changed payable"),
+                occupied=int(fault == "already claimed"), extra=False, payables="checked",
+                sameAmount={"same total": "found", "partial": "unknown"}.get(fault, "clear"),
+                permission={"no grant": "denied", "partial": "unknown", "same total": "unknown"}.get(fault, "allowed"),
+            ), fault)
+
     def test_one_mixed_draft_and_sample_drift(self):
         receipt, calls = self.submit(mixed=True, change=lambda rows: rows.append(
             dict(rows[0], id=44, PurContractNo="Other", bgname="Different")))
