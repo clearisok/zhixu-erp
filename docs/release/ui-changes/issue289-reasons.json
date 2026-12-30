@@ -1,0 +1,19 @@
+{
+  "baselineSha": "e099e4bff46b813c3df82f43defacee7aa72a615",
+  "level": "V3",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue289-reasons.md"
+  },
+  "pages": [
+    "navigation"
+  ],
+  "paths": [
+    "public/toolbox-kit/plan-records.js"
+  ],
+  "visibleDifference": "沿用本人建单前检查的异常区域，将笼统变化提示换成分项原因和影响行数。供应商稿及独立确认不变。",
+  "evidence": [
+    "docs/tasks/active/issue289-reasons.md",
+    "server/integration/toolbox-plan-records.integration.test.mjs"
+  ]
+}

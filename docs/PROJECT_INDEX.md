@@ -1,3 +1,5 @@
+2026-12-30 · main **e099e4bff46b813c3df82f43defacee7aa72a615** · [#289 v2.3 分项原因](tasks/active/issue289-reasons.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210172279)
+
 2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · [#289 v2.2 建单前检查](tasks/active/issue289-precheck.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8209084689) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-30 · main **c397116beb0f54e674bcaeaa7a39a980a27c6d14** · [#304 v1 手机主屏幕图标与名称](tasks/active/issue304-home-screen.md) · [Next](features/NEXT_DESK.md)

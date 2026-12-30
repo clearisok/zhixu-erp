@@ -201,6 +201,34 @@ class OfflineTests(unittest.TestCase):
             self.assertEqual(_check_heads([bad, row], plan)[1], "found")
         self.assertEqual(_check_heads([dict(row, CurrencyName="USD")], plan)[1], "clear")
 
+    def test_field_reasons_never_turn_a_failed_match_into_success(self):
+        import erp
+        from ainuoke_bridge.plan_draft import _line_reasons, _match_line
+        from toolbox_offline_erp import OfflineERP
+
+        up = OfflineERP()
+        up.start(plan_only=True)
+        plan = make_plan(*fixture())
+        expected = plan["scope"][0]
+        row = next(r for r in up.draft.payable if str(r["id"]) == expected["id"])
+        args = (expected, plan["supplier"])
+        _match_line(row, *args)
+        for edits, codes in [
+            (dict(xzzt="", DZType=None), {"restriction.blank", "reconciliation.blank"}),
+            (dict(xzzt=True), {"restriction.invalid"}),
+            (dict(SourceID=0, OutStoreNum=0), {"source", "outQty"}),
+            (dict(tzamount=1, fpNo="private"), {"tzamount", "invoice"}),
+            (dict(itemno=5, kpamount="bad", bgNum=7), {"item", "invoiced.invalid", "bgQty"}),
+            (dict(xzzt="已限制", DZType="已对账"), {"restriction", "reconciliation"}),
+        ]:
+            changed = {**row, **edits}
+            with self.assertRaises((ValueError, erp.Stop)):
+                _match_line(changed, *args)
+            self.assertEqual(_line_reasons(changed, *args), codes)
+        absent = {k: v for k, v in row.items() if k not in ("xzzt", "DZType")}
+        self.assertEqual(_line_reasons(absent, *args), {"restriction.missing", "reconciliation.missing"})
+        self.assertEqual(up.draft.writes, [])
+
     def test_check_uses_only_known_edge_reads(self):
         import erp
         import json
@@ -239,6 +267,7 @@ class OfflineTests(unittest.TestCase):
                 available=2 if fault in ("already claimed", "absent payable", "changed payable") else 3,
                 missing=int(fault == "absent payable"), changed=int(fault == "changed payable"),
                 occupied=int(fault == "already claimed"), extra=False, payables="checked",
+                **({"reasons": {"invoiced": 1}} if fault == "changed payable" else {}),
                 sameAmount={"same total": "found", "partial": "unknown"}.get(fault, "clear"),
                 permission={"no grant": "denied", "partial": "unknown", "same total": "unknown"}.get(fault, "allowed"),
             ), fault)
