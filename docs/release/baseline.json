@@ -7962,11 +7962,11 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "38d909a201a6f556ea0c306f0fa5c89a2340aa9b",
       "sha256": "2d23d2ad6c2efc9c0a7ebc08454868e98b46550cee2f6d4d22e1f1c388936792",
-      "supersedes": [
+      "changeReason": "Retain D289-V2.2 and D275-V3.9 together following the integration of main after PR #310.",
+      "mergeOf": [
         "next-289-precheck-decisions-20261230",
         "next-275-v39-decision-log-after-305"
-      ],
-      "changeReason": "Retain D289-V2.2 and D275-V3.9 together following the integration of main after PR #310."
+      ]
     },
     {
       "id": "next-275-v39-business-rules-after-310",
