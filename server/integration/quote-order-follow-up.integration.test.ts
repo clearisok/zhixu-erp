@@ -31,6 +31,11 @@ function eligible(f: Fixture, revisionId: string) {
   return ledgerOperations(f).run<RevisionOrderOptions>("revisionOrders", { quoteId: f.q.id, revisionId });
 }
 
+async function followAll(f: Fixture, revisionId: string) {
+  const { orders, token } = await eligible(f, revisionId);
+  return revise(f, revisionId, { token, ids: orders.map(o => o.id) });
+}
+
 test("revision choices match each color by ID for adopted and provisional contracts even with equal names and prices", async (t) => {
   const f = await ledgerFixture(t);
   const { order, q, r, pool, actor } = f;
@@ -92,7 +97,10 @@ test("linked orders follow descendants in quote views only, retaining both color
   const initial = (await summary()).orders!.find((o) => o.id === id)!;
   assert.equal(initial.followUp, undefined);
   assert.equal(initial.lines.length, 2);
-  const next = await revise(f, r.revisionId);
+  const next = await followAll(f, r.revisionId);
+  const number = (await pool.query("SELECT order_no FROM sales_orders WHERE id=$1", [id])).rows[0].order_no;
+  assert.deepEqual(await run("revisionFollowHistory", { quoteId: q.id, revisionId: next }),
+    { recorded: true, numbers: [number], partial: false });
   const linked = { ...initial, followUp: { revisionId: next, awaitingConfirmation: true } };
   const board = (await summary()).orders!;
   assert.equal(board.length, 2);
@@ -110,7 +118,7 @@ test("linked orders follow descendants in quote views only, retaining both color
   }
   for (const [index, plan] of r.priceVersions.entries()) {
     await createTrustedQuoteService(pool).confirmationWorkflow(actor, q.id, {
-      action: "confirmation.save",
+      action: "confirmation.save", lockExceptionReason: "演示已核价，其他方案按原资料锁定",
       expectedVersion: index + 2,
       revisionId: next,
       priceVersionId: plan.id,
@@ -149,8 +157,8 @@ test("order follow-up requires the complete parent chain and every color plan", 
   const split = await order(r, 40, 60, "split");
   const uniform = await order();
   const followed = async () => (await run<FxOverview>("overview", { quoteId: q.id })).orders.filter((o) => o.followUp);
-  const third = await revise(f, r.revisionId);
-  const fourth = await revise(f, third);
+  const third = await followAll(f, r.revisionId);
+  const fourth = await followAll(f, third);
   assert.deepEqual((await followed()).map((o) => o.followUp!.revisionId), [fourth, fourth]);
   const saved = (await repo.getById(q.id))!;
   const plans = saved.quote.revisions.at(-1)!.priceVersions;
@@ -182,8 +190,8 @@ test("an unadopted intent follows exact inherited plans without rewriting the sa
   )).rows;
   assert.deepEqual(await read(), { selection });
   const saved = await history();
-  const next = await revise(f, r.revisionId);
-  const latest = await revise(f, next);
+  const next = await followAll(f, r.revisionId);
+  const latest = await followAll(f, next);
   const record = (await repo.getById(q.id))!;
   const tip = record.quote.revisions.at(-1)!;
   assert.deepEqual(await read(), {
@@ -307,4 +315,24 @@ test("selected provisional orders follow by intent identity without rewriting sa
   assert.deepEqual(await read(chosen), { selection: first });
   assert.equal((await readOrderCommercialState(pool, chosen)).current, null);
   assert.equal((await readOrderCommercialState(pool, retained)).current, null);
+});
+
+test("no order selection records an empty decision even without order access, preserving pre-ledger history", async (t) => {
+  const f = await ledgerFixture(t);
+  const { actor, r, q, order } = f;
+  const { run } = ledgerOperations(f);
+  const id = await order();
+  const restricted = { ...f, actor: { ...actor, permissions: actor.permissions.filter(p => p !== "order.view") } };
+  const old = await run("revisionFollowHistory", { quoteId: q.id, revisionId: r.revisionId });
+  assert.deepEqual(old, { recorded: false, numbers: [], partial: false });
+  const next = await revise(restricted, r.revisionId);
+  const ref = { quoteId: q.id, revisionId: next };
+  await assert.rejects(ledgerOperations(restricted).run("revisionFollowHistory", ref), { status: 403 });
+  assert.deepEqual(await run("revisionFollowHistory", ref), { recorded: true, numbers: [], partial: false });
+  assert.deepEqual((await eligible(f, next)).orders, []);
+  const third = await revise(f, next);
+  assert.deepEqual(await run("revisionFollowHistory", { ...ref, revisionId: third }),
+    { recorded: true, numbers: [], partial: false });
+  const orders = (await run<FxOverview>("overview", { quoteId: q.id })).orders;
+  assert.equal(orders.find(o => o.id === id)!.followUp, undefined);
 });

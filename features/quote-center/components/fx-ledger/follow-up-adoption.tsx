@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Modal } from "@/components/foundation";
 import { useServerNavigationProtection } from "@/components/foundation/server-navigation-protection";
 import { useServerSession } from "@/features/server-auth";
-import { OrderSourceError, orderPricingRequest } from "@/features/order-center/components/order-business-source-button";
+import { OrderSourceError, orderPricingRequest } from "@/features/order-center/components/order-business-source-request";
 import { units } from "@/features/next-desk/model";
 import {
   difference, extended, nextDeal, total,
@@ -23,7 +23,7 @@ type Command = {
 };
 type Line = FollowUpPreview["lines"][number];
 type Props = {
-  order: QuoteOrder;
+  order: Pick<QuoteOrder, "id" | "number" | "version" | "quoteId">;
   revisionId: string;
   from: string;
   to: string;
@@ -46,6 +46,7 @@ function previewError(error: unknown) {
     if (error.code === "commercial_confirmation_required") return "订单所用的价格方案尚未全部确认。";
     if (error.code === "follow_up_negative_price") return "保留差额后成交价为负，请重新核对议价。";
     if (error.code === "follow_up_choice_required") return "请先为每个有议价的颜色选择成交价。";
+    if (error.code === "follow_up_labor_required") return "请逐色选择是否保留原独立工价。";
     if (error.status === 409) return "报价、订单或计价条件已变化，请刷新后重新核对。";
   }
   return "无法核对新版价格，请刷新订单后重试。";
@@ -64,10 +65,50 @@ function Totals({ lines }: { lines: Line[] }) {
   );
 }
 
-function PriceLine({ line, chosen, choose, disabled }: {
+function LaborLine({ line, choose, disabled, chosen }: {
   line: Line;
   chosen?: FollowUpChoice["mode"];
   choose: (choice: FollowUpChoice) => void;
+  disabled: boolean;
+}) {
+  const { colorId, colorName, changes, labor } = line;
+  const amount = (value: Line["labor"]["before"]) => value.currency + " " + money(value.price);
+  const option = (mode: FollowUpChoice["mode"], label: string) => (
+    <label data-selected={chosen === mode} data-disabled={mode === "new" && !labor.canReplace}>
+      <input type="radio" name={"labor-" + (colorId ?? "order")} checked={chosen === mode}
+        disabled={disabled || (mode === "new" && !labor.canReplace)} onChange={() => choose({ colorId, mode })} />
+      {label} <b>{amount(mode === "new" ? labor.proposed : labor.before)}</b>
+    </label>
+  );
+  return <>
+    <tr className="lv-adopt-production"><td colSpan={6}>
+      <dl>
+        {labor.independent ? <div><dt>采用后工价</dt><dd>
+          {!chosen ? "待选择" : chosen === "keep" ? amount(labor.before) + " · 保留独立工价" : amount(labor.proposed) + " · 采用新版工价"}
+        </dd></div> : <div><dt>原工价</dt><dd>
+          {amount(labor.before)} <span>→ 新版工价</span> {amount(labor.proposed)}
+        </dd></div>}
+        {changes?.map(change => <div key={change.field}>
+          <dt>{change.field}</dt><dd>{change.before.join("、") || "无"} <span>→</span> {change.after.join("、") || "无"}</dd>
+        </div>)}
+      </dl>
+    </td></tr>
+    {labor.independent && <tr className="lv-adopt-decision"><td colSpan={6}>
+      <div role="radiogroup" aria-label={(colorName || "整单") + "独立工价处理"}>
+        <span>{labor.canReplace ? "选择本单工价" : "当前账号只能保留独立工价"}</span>
+        {option("new", "采用新版工价")}
+        {option("keep", "保留独立工价")}
+      </div>
+    </td></tr>}
+  </>;
+}
+
+function PriceLine({ line, chosen, choose, disabled, laborChoice, chooseLabor }: {
+  line: Line;
+  chosen?: FollowUpChoice["mode"];
+  choose: (choice: FollowUpChoice) => void;
+  laborChoice?: FollowUpChoice["mode"];
+  chooseLabor: (choice: FollowUpChoice) => void;
   disabled: boolean;
 }) {
   const { colorId, colorName, basis, before, after, confirmed, quantity } = line;
@@ -92,7 +133,7 @@ function PriceLine({ line, chosen, choose, disabled }: {
         <td data-label="数量">{units(quantity)} 件</td>
         <td data-label="原成交价">{cash(before)}</td>
         <td data-label="新成交价"><strong>{after === null ? "待选择" : cash(after)}</strong></td>
-        <td data-label="单件差额"><Change value={delta} /></td>
+        <td data-label="单价变化"><Change value={delta} /></td>
         <td data-label="金额变化"><Change value={delta === null ? null : extended(delta, quantity)} /></td>
       </tr>
       {adjustment !== "0" && (
@@ -106,6 +147,7 @@ function PriceLine({ line, chosen, choose, disabled }: {
           </td>
         </tr>
       )}
+      <LaborLine line={line} chosen={laborChoice} choose={chooseLabor} disabled={disabled} />
     </tbody>
   );
 }
@@ -113,6 +155,7 @@ function PriceLine({ line, chosen, choose, disabled }: {
 export function FollowUpAdoption({ order, revisionId, from, to, onClose, onSaved, reload }: Props) {
   const session = useServerSession();
   const [choices, setChoices] = useState<FollowUpChoice[]>([]);
+  const [laborChoices, setLaborChoices] = useState<FollowUpChoice[]>([]);
   const [review, setReview] = useState<{ selection: FollowUpSelection; preview: Preview }>();
   const [error, setError] = useState("");
   const [retry, setRetry] = useState<Command>();
@@ -120,8 +163,9 @@ export function FollowUpAdoption({ order, revisionId, from, to, onClose, onSaved
   const lock = useRef(false);
   const path = "/api/v1/quotes/" + encodeURIComponent(order.quoteId) + "/orders/" + encodeURIComponent(order.id) + "/business-source";
   const selection = useMemo<FollowUpSelection>(() => ({
-    kind: "quote", quoteId: order.quoteId, revisionId, followUp: { version: order.version, choices },
-  }), [order.quoteId, order.version, revisionId, choices]);
+    kind: "quote", quoteId: order.quoteId, revisionId,
+    followUp: { version: order.version, choices, ...(laborChoices.length && { laborChoices }) },
+  }), [order.quoteId, order.version, revisionId, choices, laborChoices]);
   useServerNavigationProtection({ blocked: saving || !!retry, message: "订单价格更新结果待核对，请先确认提交结果。" });
 
   useEffect(() => {
@@ -145,10 +189,15 @@ export function FollowUpAdoption({ order, revisionId, from, to, onClose, onSaved
   const refreshing = review?.selection !== selection;
   const lines = preview?.followUp.lines;
   const missing = lines?.filter(l => l.after === null).length;
-  const ready = !!preview && !refreshing && !missing && !error;
+  const missingLabor = lines?.filter(l => l.labor.mode === null).length;
+  const ready = !!preview && !refreshing && !missing && !missingLabor && !error;
   const choose = (choice: FollowUpChoice) => {
     setError("");
     setChoices(prev => [...prev.filter(c => c.colorId !== choice.colorId), choice]);
+  };
+  const chooseLabor = (choice: FollowUpChoice) => {
+    setError("");
+    setLaborChoices(prev => [...prev.filter(c => c.colorId !== choice.colorId), choice]);
   };
   async function save() {
     if (lock.current || (!retry && (!ready || !preview))) return;
@@ -199,9 +248,10 @@ export function FollowUpAdoption({ order, revisionId, from, to, onClose, onSaved
           <Totals lines={lines} />
           <div className="lv-adopt-table">
             <table aria-label="逐色成交价对比">
-              <thead><tr><th>颜色 / 方案</th><th>数量</th><th>原成交价</th><th>新成交价</th><th>单件差额</th><th>金额变化</th></tr></thead>
+              <thead><tr><th>颜色 / 方案</th><th>数量</th><th>原成交价</th><th>新成交价</th><th>单价变化</th><th>金额变化</th></tr></thead>
               {lines.map(l => (
                 <PriceLine key={l.colorId ?? "order"} line={l} choose={choose}
+                  chooseLabor={chooseLabor} laborChoice={laborChoices.find(c => c.colorId === l.colorId)?.mode}
                   chosen={choices.find(c => c.colorId === l.colorId)?.mode} disabled={saving || !!retry || !!error} />
               ))}
             </table>
@@ -211,7 +261,8 @@ export function FollowUpAdoption({ order, revisionId, from, to, onClose, onSaved
       {error ? <p role="alert">{error}</p> : (
         <p role="status">{refreshing ? "正在核对成交价…" : missing
           ? "还有 " + missing + " 项议价待选择，选完后计算整单金额。"
-          : "确认后仅更新此订单的报价依据和整单成交价，保留原成交记录。"}</p>
+          : missingLabor ? "还有 " + missingLabor + " 项独立工价待选择。"
+          : "确认后更新此订单的成交价、工价和生产用料依据，保留原成交记录。"}</p>
       )}
     </Modal>
   );

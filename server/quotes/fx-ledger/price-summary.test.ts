@@ -83,6 +83,24 @@ test("broken chains and unavailable historical plans never borrow live inputs or
   assert.equal(row.quoted, second.quoted);
 });
 
+test("draft, original and frozen prices use the same decimal quote without rewriting an earlier publication", async () => {
+  const { project, entry } = await fixture();
+  const plan = entry.plan;
+  plan.pricingParameters.laborCurrency = "CNY";
+  plan.pricingParameters.markupRate = "15";
+  plan.otherCosts = [];
+  plan.labor.value = "22";
+  plan.confirmation!.confirmedLaborPrice = "22";
+  const snapshot = structuredClone(plan);
+  const base = (await original({} as PoolClient, entry.quoteId, entry.revision, plan, null, true))!;
+  assert.equal(base.quoted, "25.30");
+  assert.equal(project(actor, []).rows[0].quoted, "25.30");
+  assert.equal(project(actor, [{ ...base, quoted: "25.20" }]).rows[0].quoted, "25.20");
+  assert.deepEqual(plan, snapshot);
+  plan.pricingParameters.fxOffset = "-0.03";
+  assert.equal(project(actor, []).rows[0].quoted, "25.27");
+});
+
 test("draft quotes separate missing values, partially confirmed terms, explicit zero and ordinary synthetic IDs", async () => {
   const { project, entry } = await fixture();
   entry.plan.pricingParameters.laborCurrency = "CNY";

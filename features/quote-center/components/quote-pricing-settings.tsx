@@ -61,7 +61,7 @@ export function QuotePricingSettings({
           </label>
           <div><label><input type="checkbox" checked={pricing.includeFreight} onChange={e=>patch({includeFreight:e.target.checked})}/> 计入运费</label>
           {pricing.includeFreight&&<><input aria-label="运费名称" className="qc-control" value={pricing.freightName} onChange={e=>patch({freightName:e.target.value})}/><label>运费（元 / 件）<NullableNumberInput className="qc-control" min="0" value={pricing.freightAmount} onValueChange={freightAmount=>patch({freightAmount})}/></label></>}</div>
-          {pricing.laborCurrency==="USD"&&<label>USD/CNY 汇率<NullableNumberInput className="qc-control" min="0" value={pricing.usdCnyRate} onValueChange={usdCnyRate=>patch({usdCnyRate})}/></label>}
+          {pricing.laborCurrency==="USD"&&<label>USD/CNY 汇率<NullableNumberInput aria-label="USD/CNY 汇率" className="qc-control" min="0" value={pricing.usdCnyRate} onValueChange={usdCnyRate=>patch({usdCnyRate})}/></label>}
         </>}
       </fieldset>
       {pricing.configuration?.status === "incomplete" && <p role="status">制作参数待完善。{pricing.configuration.sources.some(item => item.field === "laborCurrency" && item.source === "technical_default") && "当前 CNY 为技术默认，不代表用户已确认币种。"}</p>}

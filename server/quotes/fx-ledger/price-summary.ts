@@ -16,7 +16,7 @@ import { pendingPlanKeys } from "./plan-adjustments.js";
 import { orderHeads, readCandidates } from "./orders.js";
 import { quoteOrders } from "./quote-orders.js";
 import { loadBooks, type Entry } from "./books.js";
-import { ordinaryPriceId, planQuote, type Price } from "./calendar.js";
+import { ordinaryPriceId, type Price } from "./calendar.js";
 import { canPublish, conflict, has, sourceOf } from "./common.js";
 
 export function planEstimateAmounts(
@@ -103,8 +103,8 @@ function projectRow(
     row.labor = labor.value;
     row.laborCny = currency === "USD" && !Number(row.rate) ? null : metrics.laborRmb;
   }
-  if (access.amounts && !price && metrics.garmentSellingPrice !== null) {
-    row.quoted = planQuote(plan, metrics.garmentSellingPrice);
+  if (access.amounts && !price && metrics.finalGarmentPrice !== null) {
+    row.quoted = metrics.finalGarmentPrice.toFixed(2);
   }
   return row;
 }

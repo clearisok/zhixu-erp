@@ -1,3 +1,5 @@
+2026-12-29 · main **4c934a4ee527980686261ee379856b504fb24250** · [#275 v3.7 与 v3.8](tasks/active/issue275/quote-accuracy-v38.md) · `feat/quote-accuracy-275`
+
 2026-12-29 · main **84a18c28d0ba4a124453b9472b9901b3e534f0f5** · [#300 v1](https://github.com/clearisok/zhixu-erp/issues/300) · [具名待定颜色与正常分码刷新](features/NEXT_EDGE.md)
 
 2026-12-29 · main **a0ca346c84418e0a444461283f17dd93f3e1c1e3** · [#300 v1](https://github.com/clearisok/zhixu-erp/issues/300) · `feat/module-300` · [订单详情分批核对和自动刷新](tasks/active/issue300-orders.md)

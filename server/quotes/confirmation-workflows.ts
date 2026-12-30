@@ -8,14 +8,14 @@ import { summarizeRevisionConfirmations, confirmationAggregateStatus } from "../
 import type { QuoteRevision } from "../../features/quote-center/model/quote-view-model.js";
 
 export type QuoteConfirmationCommand = {
-  action: "confirmation.save"; businessDate?:string; proof?:string; estimateVersion?:number; confirmationEvidence?:string; expectedVersion: number; revisionId: string; priceVersionId: string;
+  action: "confirmation.save"; businessDate?:string; proof?:string; estimateVersion?:number; confirmationEvidence?:string; lockExceptionReason?: string; expectedVersion: number; revisionId: string; priceVersionId: string;
   confirmedLaborPrice: string; confirmedGarmentPrice: string | null; note: string;
 };
 const invalid = () => new HttpError(400, "invalid_quote_confirmation_command", "Invalid confirmation command");
 export function parseQuoteConfirmationCommand(body: Record<string, unknown>): QuoteConfirmationCommand {
   const keys = ["action", "expectedVersion", "revisionId", "priceVersionId", "confirmedLaborPrice", "confirmedGarmentPrice", "note"];
   const decimal = (value: unknown) => typeof value === "string" && value.length <= 200 && /^\d+(?:\.\d+)?$/.test(value);
-  const optional = ["businessDate", "proof", ...(ledgerEnabled() ? ["estimateVersion", "confirmationEvidence"] : [])];
+  const optional = ["businessDate", "proof", ...(ledgerEnabled() ? ["estimateVersion", "confirmationEvidence", "lockExceptionReason"] : [])];
   if (Object.keys(body).some(key => !keys.includes(key) && !optional.includes(key)) || keys.some(key => !(key in body)) || body.action !== "confirmation.save"
     || !Number.isSafeInteger(body.expectedVersion) || Number(body.expectedVersion) < 1
     || [body.revisionId, body.priceVersionId].some(value => typeof value !== "string" || !value || value.length > 200)
@@ -42,7 +42,7 @@ export function applyQuoteConfirmation(quote: ServerQuote, command: QuoteConfirm
   const target = next.revisions.find(r => r.revisionId === revision.revisionId)!;
   target.priceVersions.find(p => p.id === pv.id)!.confirmation = {
     laborCurrencyAtConfirmation: pv.pricingParameters.laborCurrency,
-    quotedGarmentPrice: revision.baseInfo.quoteType==='processing'?(pv.confirmation?.quotedGarmentPrice??'0'):canonicalDecimal(String(metrics!.garmentSellingPrice)),
+    quotedGarmentPrice: revision.baseInfo.quoteType==='processing'?(pv.confirmation?.quotedGarmentPrice??'0'):canonicalDecimal(String(metrics!.finalGarmentPrice)),
     quotedLaborPrice: pv.labor.value!, confirmedLaborPrice: command.confirmedLaborPrice,
     confirmedGarmentPrice: revision.baseInfo.quoteType==='processing'?(pv.confirmation?.confirmedGarmentPrice??null):command.confirmedGarmentPrice, note: command.note, confirmedAt: now,
   };

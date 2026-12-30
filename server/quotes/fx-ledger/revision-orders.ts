@@ -86,6 +86,32 @@ async function selectable(c: PoolClient, actor: TrustedIdentity, quoteId: string
   return { options: { orders, token: productHash([quoteId, revisionId, evidence]) }, bindings };
 }
 
+/** Immutable selection at revision creation, not the current adopted price.
+ * Return only order numbers visible to this actor, never the underlying bindings. */
+export async function revisionFollowHistory(c: PoolClient, actor: TrustedIdentity, quoteId: string, revisionId: string) {
+  requirePermission(actor.permissions, "order.view");
+  const adopted = has(actor, "commercial.sale.view");
+  const intent = has(actor, "order.commercial.adopt");
+  if (!adopted) requirePermission(actor.permissions, "order.commercial.adopt");
+  const root = (await c.query(
+    `SELECT q.default_revision_id AS current, f.selections IS NOT NULL AS recorded
+       FROM quote_center_quotes q JOIN quote_center_revisions r ON r.quote_id=q.id
+       LEFT JOIN quote_revision_followups f ON f.quote_id=q.id AND f.revision_id=r.id
+      WHERE q.id=$1 AND r.id=$2 AND q.metadata->>'deletedAt' IS NULL`, [quoteId, revisionId],
+  )).rows[0];
+  if (!root) conflict("找不到该报价版本");
+  revisionAccess(actor, root.current !== revisionId);
+  const orders = (await c.query<{ number: string }>(
+    `SELECT so.order_no AS number FROM quote_revision_followups f
+       CROSS JOIN LATERAL jsonb_each_text(f.selections) s
+       JOIN sales_orders so ON so.id=s.key::uuid
+      WHERE f.quote_id=$1 AND f.revision_id=$2
+        AND (($3 AND s.value LIKE 'adoption:%') OR ($4 AND s.value LIKE 'intent:%'))
+      ORDER BY so.order_no`, [quoteId, revisionId, adopted, intent],
+  )).rows;
+  return { recorded: root.recorded, numbers: orders.map(o => o.number), partial: !adopted || !intent };
+}
+
 export async function revisionOrders(c: PoolClient, actor: TrustedIdentity, quoteId: string, revisionId: string) {
   return (await selectable(c, actor, quoteId, revisionId)).options;
 }

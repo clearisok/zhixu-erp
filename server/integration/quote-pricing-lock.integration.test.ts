@@ -138,6 +138,7 @@ test("shared confirmation locks apply even without an inline price or a quote ve
   });
   const sibling = await estimate(r.priceVersions[1].id);
   const terms = {
+    lockExceptionReason: "本批订单已复核，保留平行方案原资料",
     expectedQuoteVersion: 1,
     expectedVersion: 0,
     confirmedLaborPrice: "0",
@@ -194,4 +195,80 @@ test("the ledger lock never applies to processing quotes", async (t) => {
   record.quote.revisions[1].priceVersions[0].labor.value = "5";
   const saved = await repo.save(record.quote, record.version);
   assert.equal(saved.quote.revisions[1].priceVersions[0].labor.value, "5");
+});
+
+test("first confirmation is checked in the transaction even for older clients and linked terms", async (t) => {
+  const f = await ledgerFixture(t, { unconfirmed: true });
+  const { pool, actor, q, r, pv, repo } = f;
+  const { target, lock, estimate, review } = pricing(f);
+  const ref = { ...target, priceVersionId: pv.id };
+  const sibling = r.priceVersions[1].id;
+  const service = createTrustedQuoteService(pool);
+  const exception = "已核实试样，另一个方案保留原成本";
+  const check = (user = actor) => fxEvent(pool, user, { action: "v5.confirmationReadiness", ...ref }) as
+    Promise<import("../../features/quote-center/model/confirmation-readiness.js").ConfirmationReadiness>;
+  const confirm = (lockExceptionReason?: string, user = actor) => service.confirmationWorkflow(user, q.id, {
+    action: "confirmation.save", revisionId: r.revisionId, priceVersionId: pv.id,
+    expectedVersion: 1, confirmedLaborPrice: "2", confirmedGarmentPrice: "31", note: "approval",
+    businessDate: "2026-12-01", lockExceptionReason,
+  });
+  assert.equal((await check()).first, true);
+  assert.deepEqual((await check()).issues.map(i => i.planId), [pv.id, sibling]);
+  await review(await estimate());
+  const siblingCheck = await check();
+  assert.deepEqual(siblingCheck.issues.map(i => i.planId), [sibling]);
+  assert.ok(siblingCheck.canExcept);
+  const denied = { ...actor, permissions: actor.permissions.filter(p => p !== "estimate.edit") };
+  assert.equal((await check(denied)).canExcept, false);
+  const redacted = await check({ ...actor, permissions: actor.permissions.filter(p => p !== "estimate.view") });
+  assert.equal(redacted.estimateVersion, undefined);
+  assert.ok(!JSON.stringify(redacted).includes(sibling));
+  await assert.rejects(confirm(), { code: "confirmation_review_required" });
+  await assert.rejects(confirm("  "), { code: "confirmation_review_required" });
+  await assert.rejects(confirm(exception, denied), { status: 403, code: "confirmation_exception_denied" });
+  assert.deepEqual(await lock(), { locked: false });
+  assert.equal((await repo.getById(q.id))!.version, 1);
+  for (const table of ["quote_price_records", "quote_plan_estimate_confirmations"])
+    assert.equal((await pool.query("SELECT 1 FROM " + table + " WHERE quote_id=$1", [q.id])).rowCount, 0);
+  await createSalesOrder(pool, {
+    creationSource: "quote", sourceQuoteId: q.id, sourceRevisionId: r.revisionId, sourcePriceVersionId: pv.id,
+  });
+  const linked = { expectedVersion: 0, expectedQuoteVersion: 1, confirmedLaborPrice: "2",
+    customerConfirmedPrice: "31", laborCurrency: "USD" as const };
+  await assert.rejects(updateConfirmedCommercialTermsByQuote(pool, actor, ref, linked), { code: "confirmation_review_required" });
+  await updateConfirmedCommercialTermsByQuote(pool, actor, ref, { ...linked, lockExceptionReason: exception });
+  assert.deepEqual(await lock(), { locked: true });
+  const {rows} = await pool.query(
+    "SELECT actor_user_id::text,after_data,metadata FROM operation_logs WHERE quote_id=$1 AND metadata->>'workflowAction'='estimate.confirmation.lockException'",
+    [q.id],
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].actor_user_id, actor.internalUserId);
+  assert.equal(rows[0].after_data.values["整版锁定例外原因"], exception);
+  assert.deepEqual(rows[0].metadata.issues.map((issue: {planId:string}) => issue.planId), [sibling]);
+  // Once locked, the sibling can still confirm without a second exception.
+  await service.confirmationWorkflow(actor, q.id, {
+    action: "confirmation.save", expectedVersion: 1, revisionId: r.revisionId, priceVersionId: sibling,
+    confirmedLaborPrice: "2", confirmedGarmentPrice: "33", note: "",
+  });
+});
+
+test("even an authorized exception cannot freeze an uncomputable cost", async (t) => {
+  const f = await ledgerFixture(t, { unconfirmed: true });
+  const { pool, actor, q, r, pv, repo } = f;
+  const { lock, estimate } = pricing(f);
+  const { run } = ledgerOperations(f);
+  const d = await estimate();
+  const {quoteId,revisionId,priceVersionId,priceId,estimateVersion,values} = d;
+  values.labor.value = null;
+  await run("savePlanEstimate", { quoteId,revisionId,priceVersionId,priceId,estimateVersion,values,
+    expectedVersion:d.version, requestId:randomUUID() });
+  const service = createTrustedQuoteService(pool);
+  await assert.rejects(service.confirmationWorkflow(actor, q.id, {
+    action:"confirmation.save",expectedVersion:1,revisionId:r.revisionId,priceVersionId:pv.id,
+    confirmedLaborPrice:"2",confirmedGarmentPrice:"31",note:"",lockExceptionReason:"客户已确认",
+  }), { code: "confirmation_cost_incomplete" });
+  assert.deepEqual(await lock(), { locked: false });
+  assert.equal((await repo.getById(q.id))!.version, 1);
+  assert.equal((await estimate()).atConfirmation, null);
 });

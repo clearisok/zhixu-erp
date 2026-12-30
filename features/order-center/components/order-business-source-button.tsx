@@ -6,6 +6,8 @@ import {units} from '@/features/next-desk/model';
 import './order-color-matching.css';
 import {PriceRanges,PriceTotal} from '@/features/quote-center/components/fx-ledger/ranges';
 import {ReviewDialog} from '@/features/quote-center/components/fx-ledger/review';
+import {FollowUpAdoption} from '@/features/quote-center/components/fx-ledger/follow-up-adoption';
+import {OrderSourceError,orderPricingRequest} from './order-business-source-request';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Button,DescriptionList,FormItem,Modal} from '@/components/foundation';
 import {useServerSession} from '@/features/server-auth';
@@ -19,10 +21,9 @@ type Options=Awaited<ReturnType<typeof readOrderSourceOptions>>;
 type QuoteRow=Awaited<ReturnType<typeof listOrderSourceQuotes>>['items'][number];
 type Selection={kind:'quote';quoteId:string;revisionId:string;priceVersionId?:string;priceId?:string;assignments?:{colorId:string;priceVersionId:string;priceId?:string}[]};
 type Command={selection:Selection;requestId:string;expectedVersion:number;fingerprint:string;reason:string};
-export class OrderSourceError extends Error{constructor(readonly status:number,readonly code:string){super(code);}}
-export async function orderPricingRequest<T>(path:string,body?:object):Promise<T>{const r=await fetch(path,{method:body?'POST':'GET',credentials:'include',cache:'no-store',redirect:'error',...(body?{headers:{'Content-Type':'application/json','X-Zhixu-Request':'1'},body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw new OrderSourceError(r.status,data.error?.code??'request_failed');return data;}
+export {OrderSourceError,orderPricingRequest};
 const messages:Record<string,string>={fx_basis_changed:'成交、交期、财务状态或锁价已变化，请重新核对价格。',order_commands_frozen:'当前环境只读。',permission_denied:'没有维护来源或查看价格的权限。',business_source_changed:'报价或颜色已变化，请重新预览。',order_commercial_frozen:'已完成或已取消订单不能更改商业依据。',commercial_confirmation_required:'报价尚未完成价格确认。',order_quote_business_type_conflict:'报价与订单业务类型不一致。',order_color_price_mapping_required:'请为每个颜色选择已确认的价格方案。',order_color_identity_ambiguous:'来源有同名颜色，暂不能唯一匹配，请先核对颜色明细。',source_change_requires_quote_center:'订单已有成交条件，请在报价中心选择关联订单进行调整。',order_colors_changed:'颜色明细已变化，请重新读取。'};
-export function OrderBusinessSourceButton({orderId,businessType,readOnly,onGuardChange,quoteContextId}:{orderId:string;businessType?:string;readOnly:boolean;onGuardChange:(blocked:boolean)=>void;quoteContextId?:string}){
+export function OrderBusinessSourceButton({orderId,businessType,readOnly,onGuardChange,quoteContextId,onSourceSaved}:{orderId:string;businessType?:string;readOnly:boolean;onGuardChange:(blocked:boolean)=>void;quoteContextId?:string;onSourceSaved?:()=>void}){
  const session=useServerSession(),router=useProtectedRouter(),alive=useRef(true),lock=useRef(false),epoch=useRef(0);
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[state,setState]=useState<State|null>(null),[enabled,setEnabled]=useState(false),[step,setStep]=useState(1),[discard,setDiscard]=useState(false);
  const [search,setSearch]=useState(''),[rows,setRows]=useState<QuoteRow[]>([]),[offset,setOffset]=useState(0),[more,setMore]=useState(false),[options,setOptions]=useState<Options|null>(null),[revisionId,setRevisionId]=useState(''),[editedPlans,setAssignments]=useState<Record<string,string>|null>(null),[wholeVersion,setWholeVersion]=useState('');
@@ -39,6 +40,7 @@ export function OrderBusinessSourceButton({orderId,businessType,readOnly,onGuard
  async function searchQuotes(e:number,next=0){const data=await orderPricingRequest<Awaited<ReturnType<typeof listOrderSourceQuotes>>>(`/api/v1/order-source-quotes?${new URLSearchParams({search,offset:String(next),type:businessType==='processing'?'processing':'distribution'})}`);if(e!==epoch.current)return;setRows(data.items);setOffset(next);setMore(data.hasMore);}
  const next=nextDeskEnabled()&&businessType!=='processing'&&session.hasPermission('order.view')&&session.hasPermission('commercial.sale.view');
  const [reviewing,review]=useState(false);
+ const [adopting,setAdopting]=useState(false);
  const intent=useLedger<FxIntentState>('intent',{orderId},next&&editable&&open&&!quoteContextId&&step===1);
  const ranges=useLedger<FxRange>('ranges',{orderId,quoteId:options?.quoteId},next&&open&&!!options&&step>1);
  const price=(id:string)=>ranges.value?.options.find(o=>o.revisionId===revisionId&&o.priceVersionId===id);
@@ -67,6 +69,9 @@ export function OrderBusinessSourceButton({orderId,businessType,readOnly,onGuard
  }
  const selection=():Selection=>({kind:'quote',quoteId:options!.quoteId,revisionId,...(state?.colors.length?{assignments:state.colors.map(c=>({colorId:c.id,priceVersionId:assignments[c.id]??'',...link(assignments[c.id]??'')}))}:{priceVersionId:wholeVersion,...link(wholeVersion)})});
  const selectedPlans=state?.colors.length?state.colors.map(c=>({colorId:c.id,priceVersionId:assignments[c.id]??''})):[{colorId:null,priceVersionId:wholeVersion}];
+ const sameFollowUp=!!quoteContextId&&current?.quoteId===options?.quoteId&&inherited?.revisionId===revisionId&&
+   inherited.version===current?.version&&inherited.assignments.length===selectedPlans.length&&
+   selectedPlans.every(l=>inherited.assignments.some(a=>a.colorId===l.colorId&&a.priceVersionId===l.priceVersionId));
  const complete=selectedPlans.every(l=>!!l.priceVersionId);
  const ambiguous=state?.colors.some(c=>c.ambiguous);
  const canRemember=next&&editable&&businessType==='ainuoke_contract'&&!quoteContextId&&!!state&&!state.commercial.current;
@@ -107,8 +112,29 @@ export function OrderBusinessSourceButton({orderId,businessType,readOnly,onGuard
    initializePlans(choices.length===1&&choices[0].confirmed?choices[0].id:'');
    setStep(2);
  }
- async function save(e:number,command:Command){setPending(command);try{await orderPricingRequest(path,command);}catch(x){if(x instanceof OrderSourceError&&[400,403,409,410,422].includes(x.status)){setPending(null);setPreview(null);}throw x;}if(e!==epoch.current)return;setPending(null);setOptions(null);setPreview(null);setReason('');setNotice('报价来源和订单价格已保存。');setStep(1);await load(e);window.dispatchEvent(new CustomEvent('order-pricing-changed',{detail:orderId}));}
+ async function save(e:number,command:Command){setPending(command);try{await orderPricingRequest(path,command);}catch(x){if(x instanceof OrderSourceError&&[400,403,409,410,422].includes(x.status)){setPending(null);setPreview(null);}throw x;}if(e!==epoch.current)return;setPending(null);setOptions(null);setPreview(null);setReason('');setNotice('报价来源和订单价格已保存。');setStep(1);
+   if(onSourceSaved){setOpen(false);onSourceSaved();}else await load(e);
+   window.dispatchEvent(new CustomEvent('order-pricing-changed',{detail:orderId}));
+ }
  function close(){if(busy||pending){setError('请先核对当前请求结果。');return;}if(dirty){setDiscard(true);return;}setOpen(false);setError('');}
+ async function previewSelection(e:number){
+   if(sameFollowUp){setAdopting(true);return;}
+   try{
+     const p=await orderPricingRequest<Preview>(path+'/preview',selection());
+     if(e===epoch.current){setPreview(p);setStep(3);}
+   }catch(err){
+     if(e===epoch.current&&err instanceof OrderSourceError&&err.code==='follow_up_required'){
+       setAdopting(true);return;
+     }
+     throw err;
+   }
+ }
+ if(adopting&&quoteContextId&&current&&revision)return <FollowUpAdoption
+   order={{id:orderId,number:ranges.value?.contractNo??'',version:current.version,quoteId:quoteContextId}}
+   revisionId={revisionId} from={state?.product?.revisionLabel||'原版'} to={revision.label}
+   onClose={()=>setAdopting(false)}
+   reload={()=>{setAdopting(false);ranges.reload();void run(load);}}
+   onSaved={()=>{setAdopting(false);setOptions(null);setStep(1);setReason('');setPreview(null);setOpen(false);onSourceSaved?.();}}/>;
  const display=(v:{visibility:string;value?:{price:string|null;currency:string}}|undefined)=>!v?'待维护':v.visibility==='restricted'?'无权查看':v.value?.price===null?'按明细／不适用':`${v.value?.price} ${v.value?.currency} / 件`;
  return <><Button variant="secondary" size="compact" onClick={()=>{setOpen(true);setNotice('');void run(async e=>{await load(e);await searchQuotes(e);});}}>{quoteContextId?"更换报价依据":"维护来源"}</Button>
  <Modal open={open} title={matching?(step===2?"按颜色匹配价格方案":"核对逐色成交价"):"维护来源"} description={matching?[ranges.value?.contractNo&&"合同 "+ranges.value.contractNo,options?.quoteCode].filter(Boolean).join(" · "):state?.commercial.current&&!quoteContextId?'查看订单已采用的报价及价格依据。':`第 ${step} / 3 步 · 选择报价、匹配颜色、预览确认`} className={matching?"oc-source-modal oc-color-matching":"oc-source-modal"} onClose={close} footer={<><Button variant="secondary" disabled={busy||!!pending} onClick={close}>关闭</Button>{editable&&step>1&&!pending&&<Button variant="secondary" disabled={busy} onClick={()=>{setStep(step-1);setPreview(null);}}>上一步</Button>}{pending?<Button disabled={busy} onClick={()=>void run(e=>save(e,pending))}>原请求重试</Button>:editable&&step===3&&<Button disabled={busy||!preview||!reason.trim()} onClick={()=>preview&&void run(e=>save(e,{selection:selection(),requestId:crypto.randomUUID(),expectedVersion:preview.version,fingerprint:preview.fingerprint,reason}))}>确认维护来源</Button>}</>}>
@@ -194,8 +220,12 @@ export function OrderBusinessSourceButton({orderId,businessType,readOnly,onGuard
    {next&&(ranges.value?<PriceRanges data={ranges.value} revisionId={revisionId} plans={revision?.versions??[]} onReview={()=>review(true)}/>:<Loading {...ranges}/>)}
    {unconfirmed&&<p role="status">{quoteContextId?"所选方案待客户确认，订单仍按原价计价。":"所选方案待客户确认，尚未采用价格。"}</p>}
    {allowSaveChoice&&<Button variant="secondary" onClick={()=>run(remember)}>暂存方案选择</Button>}
-   <Button disabled={blocked} onClick={()=>void run(async e=>{const p=await orderPricingRequest<Preview>(path+'/preview',selection());if(e===epoch.current){setPreview(p);setStep(3);}})}>预览来源与价格</Button>
+   <Button disabled={blocked} onClick={()=>void run(previewSelection)}>预览来源与价格</Button>
  </>}
+ {step===3&&preview?.resets&&<div role="alert">
+   {preview.resets.some(l=>l.negotiation)&&<p>改配后，<strong>{preview.resets.filter(l=>l.negotiation).map(l=>l.colorName||'全单').join('、')}</strong> 的议价差额将重置，按所选方案确认价成交。</p>}
+   {preview.resets.some(l=>l.labor)&&<p>改配后，<strong>{preview.resets.filter(l=>l.labor).map(l=>l.colorName||'全单').join('、')}</strong> 的独立工价将被所选方案工价替代。</p>}
+ </div>}
  {step===3&&preview&&<>{ranges.value&&<PriceTotal data={ranges.value} lines={preview.lines}/>}<p>{preview.quoteCode} · {preview.revisionLabel} · {businessType==='processing'?'确认工价':next&&new Set(preview.lines.map(l=>l.priceVersionId)).size>1?'按颜色匹配价格方案':preview.pricingMode==='uniform'?'统一成交价':'按颜色定价'}</p><div className="oc-source-table"><table><thead><tr><th>颜色</th><th>方案</th>{next&&<><th>件数</th><th>汇率</th><th>客人确认价</th></>}{businessType!=='processing'&&<th>成交价</th>}{matching&&<th>金额（元）</th>}<th>工价</th></tr></thead><tbody>{preview.lines.map((l,i)=><tr key={i}><td>{l.colorName??'全单'}</td><td>{l.priceVersionName}</td>{next&&<><td>{units(l.quantity??ranges.value?.quantity??null)}</td><td>{rate(price(l.priceVersionId)?.price?.rate)}</td><td>{money(price(l.priceVersionId)?.price?.confirmed??l.sale.value?.price)}</td></>}{businessType!=='processing'&&<td>{quoteContextId?`原成交 ${display(state?.commercial.current?.lines?.find(old=>old.colorId===l.colorId)?.sale??state?.commercial.current?.sale)} → `:""}{display(l.sale)}</td>}{matching&&<td>{l.quantity&&l.sale.value?.price!=null?money(extended(l.sale.value.price,l.quantity)):'—'}</td>}<td>{display(l.labor)}</td></tr>)}</tbody></table></div><FormItem label="维护说明" required><textarea className="qc-control" maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)}/></FormItem></>}
  </fieldset>}
  </Modal>{reviewing&&<ReviewDialog orderId={orderId} fromOrder onSaved={()=>{ranges.reload();setPreview(null);if(step===3)setStep(2)}} onClose={()=>review(false)}/>}<Modal open={discard} title="放弃来源选择" onClose={()=>setDiscard(false)} footer={<><Button variant="secondary" onClick={()=>setDiscard(false)}>继续编辑</Button><Button onClick={()=>{setDiscard(false);setStep(1);setOptions(null);setPreview(null);setReason('');setOpen(false);}}>放弃并关闭</Button></>}><p>尚未保存的选择将被放弃。</p></Modal></>;

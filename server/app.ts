@@ -795,8 +795,12 @@ async function route(
     const terms = request.method === "GET"
       ? await readConfirmedCommercialTermsByQuote(dependencies.pool, provenance)
       : await (async()=>{
-        const {businessDate,proof,estimateVersion,confirmationEvidence,...input}=await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES);
+        const {businessDate,proof,estimateVersion,confirmationEvidence,lockExceptionReason,...input}=await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES);
         const values=confirmedCommercialTermsInput(input,true) as UpdateQuoteConfirmedCommercialTermsInput;
+        if (lockExceptionReason !== undefined) {
+          if (typeof lockExceptionReason !== "string") throw new HttpError(400, "invalid_exception", "请填写有效的例外原因");
+          values.lockExceptionReason = lockExceptionReason;
+        }
         return quoteTransaction(dependencies.pool,false,async client=>{
           const result=await updateQuoteTermsInTransaction(client,identity,provenance,values);
           await recordConfirmation(client,identity,provenance,{businessDate,proof,estimateVersion,confirmationEvidence} as {businessDate?:string;proof?:string;estimateVersion?:number;confirmationEvidence?:string});

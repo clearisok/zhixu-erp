@@ -19,7 +19,7 @@ import { orderHeads, readCandidates } from "./orders.js";
 import { canVerify } from "./reviews.js";
 import { quoteOrders } from "./quote-orders.js";
 import { loadBooks } from "./books.js";
-import { calendars, ordinaryPriceId, planQuote, priceRow } from "./calendar.js";
+import { calendars, ordinaryPriceId, priceRow } from "./calendar.js";
 
 export async function overview(c: PoolClient, a: TrustedIdentity, id: string): Promise<FxOverview> {
   requirePermission(a.permissions, "quote.view");
@@ -85,7 +85,7 @@ export async function overview(c: PoolClient, a: TrustedIdentity, id: string): P
             startsOn: null,
             rate: plan.pricingParameters.usdCnyRate ?? "",
             confirmed: e.revision.baseInfo.quoteType === "distribution" && !e.confirmedComplete ? "" : e.confirmed ?? "",
-            quoted: m.garmentSellingPrice === null ? "" : planQuote(plan, m.garmentSellingPrice),
+            quoted: m.finalGarmentPrice?.toFixed(2) ?? "",
             confirmedOn: plan.confirmation?.confirmedAt?.slice(0, 10) ?? "",
           };
       const confirmation = confirmations.get(row.id);

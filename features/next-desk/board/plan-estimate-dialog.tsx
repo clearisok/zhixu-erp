@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Modal } from "@/components/foundation";
 import { Loading, message, send, useLedger } from "@/features/quote-center/components/fx-ledger/shared";
 import type { QuotePriceGroup } from "@/features/quote-center/model/quote-price-summary";
@@ -28,6 +28,7 @@ type Props = {
     Partial<Pick<QuotePriceGroup, "rows" | "estimateVersion" | "conflict">>;
   version: number;
   edit?: boolean;
+  focusField?: string;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -387,7 +388,16 @@ export function PlanEstimateDialog(props: Props) {
   return <Panel {...props} data={request.value} title={title} />;
 }
 
-function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProps) {
+function Editor({ data, title, group: g, version, onClose, onSaved, focusField }: DetailProps) {
+  const target = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focusField) return;
+    const frame = requestAnimationFrame(() => {
+      target.current?.scrollIntoView({ block: "center" });
+      target.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusField]);
   const choices = versions(data);
   const [edited, set] = useState(data.values);
   const [useSource, adopt] = useState(false);
@@ -463,6 +473,8 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProp
             value = String(item[k] ?? "");
           const caption = k === "value" ? text + "（" + values.pricingParameters.laborCurrency + " / 件）" : text;
           const aria = item.id ? labels[section] + " " + (i + 1) + " " + caption : caption;
+          const focus = section === "labor" ? k === "value" && focusField === "labor.required"
+            : focusField === (section === "fabrics" ? "fabric" : section === "trims" ? "trim" : "other") + "." + item.id + "." + k + ".required";
           const invalid = numeric.has(k) && !!value && !/^\d+(?:\.\d+)?$/.test(value);
           return (
             <div key={k} className="pe-field" data-modified={!!changed}>
@@ -475,7 +487,7 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProp
                   </select>
                 ) : (
                   <input
-                    aria-label={aria}
+                    aria-label={aria} ref={focus ? target : undefined}
                     className="qc-control"
                     inputMode={numeric.has(k) ? "decimal" : "text"}
                     value={value}
@@ -629,7 +641,7 @@ function Editor({ data, title, group: g, version, onClose, onSaved }: DetailProp
                 <b>{yuan(k === "fabrics" ? metrics.fabric : k === "trims" ? metrics.trim : metrics.other)}</b>
               </h3>
               {values[k].map((row, i) => (
-                <details key={row.id} open={values[k].length === 1}>
+                <details key={row.id} open={values[k].length === 1 || !!focusField?.includes("." + row.id + ".")}>
                   <summary>
                     {row.name || labels[k] + " " + (i + 1)}
                     <span>{subtotal(values, k, i)}</span>

@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Button, FormItem, Modal, SearchableSelect, StatusTag } from "@/components/foundation";
-import { summarizeRevisionMetric } from "../model/quote-presentation";
-import { formatFinalGarmentPrice } from "../model/final-quote-format";
+import { summarizeGarmentPrices, summarizeRevisionMetric } from "../model/quote-presentation";
 import { getNextRevisionLabel, revisionLabelParts } from "../model/quote-revision-naming";
 import { confirmationSummaryLabel } from "../model/quote-workflows";
 import { BASE_PRICE_VERSION_NAME, type QuoteRevision, type QuoteRevisionReason, type SelectOption } from "../model/quote-view-model";
@@ -86,6 +85,9 @@ function RevisionManagerDialog({ selectOrders = false, serverMode = false, canVi
   const [formNumber, setFormNumber] = useState(0);
   const [omitted, setOmitted] = useState<Set<string>>(new Set());
   const chooseOrders = !!(selectOrders && mode === "update" && selected?.baseInfo.quoteType === "distribution");
+  const showHistory = selectOrders && mode === "overview" && !estimateSelected && !!selected?.parentRevisionId;
+  const history = useLedger<{ recorded: boolean; numbers: string[]; partial: boolean }>(
+    "revisionFollowHistory", { quoteId: quote.id, revisionId: selected?.revisionId }, showHistory);
   const candidates = useLedger<RevisionOrderOptions>("revisionOrders",
     { quoteId: quote.id, revisionId: selected?.revisionId }, chooseOrders, formNumber);
   const orders = candidates.value?.orders ?? [];
@@ -166,8 +168,17 @@ function RevisionManagerDialog({ selectOrders = false, serverMode = false, canVi
           <div><dt>辅料成本</dt><dd>{summarizeRevisionMetric(selected, (metrics) => metrics.trimCost)} / 件</dd></div>
           <div><dt>工价（折合 RMB）</dt><dd>{summarizeRevisionMetric(selected, (metrics) => metrics.laborRmb)} / 件</dd></div>
           <div><dt>其他费用</dt><dd>{summarizeRevisionMetric(selected, (metrics) => metrics.otherCost)} / 件</dd></div>
-          <div><dt>成衣销售价</dt><dd>{canViewSale ? summarizeRevisionMetric(selected, (metrics) => metrics.garmentSellingPrice, formatFinalGarmentPrice) : "无权查看"} / 件</dd></div>
+          <div><dt>成衣销售价</dt><dd>{canViewSale ? summarizeGarmentPrices(selected) : "无权查看"} / 件</dd></div>
           <div><dt>客户确认</dt><dd>{confirmationText(selected)}</dd></div>
+          {showHistory && <div><dt>创建时跟进订单</dt><dd>
+            {history.error ? <Button variant="text" onClick={history.reload}>读取失败，重试</Button>
+              : !history.value ? "正在读取…"
+              : !history.value.recorded ? "旧版未记录选择"
+              : history.value.numbers.length ? <details>
+                <summary>{history.value.partial ? "可见 " : ""}{history.value.numbers.length} 单</summary>
+                {history.value.numbers.join("、")}
+              </details> : history.value.partial ? "无可见订单" : "未跟进订单"}
+          </dd></div>}
           <div><dt>来源关系</dt><dd>{sourceRevision ? <>基于 <RevisionLabel revision={sourceRevision} /></> : "初始报价版本"}</dd></div>
         </dl>
       </div> : <div className="qc-revision-update-form" data-select-orders={chooseOrders || undefined}>
@@ -183,6 +194,7 @@ function RevisionManagerDialog({ selectOrders = false, serverMode = false, canVi
             placeholder="例如换面料" showError={labelRequired} onComposingChange={setComposing} />}
           <FormItem label="补充说明"><textarea className="qc-control" value={note} onChange={(event) => setNote(event.target.value)} placeholder="可选，例如：客户要求调整面料供应商" /></FormItem>
         </div>
+        {needsShortName && !selectOrders && <p role="status">本次不跟进订单，原成交价保持不变。</p>}
         {loadingOrders && (candidates.error
           ? <div role="alert">无法读取跟进订单。<Button variant="text" onClick={candidates.reload}>重试</Button></div>
           : <div role="status">正在核对关联订单…</div>)}

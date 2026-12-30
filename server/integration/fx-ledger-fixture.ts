@@ -151,7 +151,7 @@ export function confirmFixturePlan(
   amount = "29",
 ) {
   return createTrustedQuoteService(pool).confirmationWorkflow(actor, q.id, {
-    action: "confirmation.save",
+    action: "confirmation.save", lockExceptionReason: "演示已核价，其他方案按原资料锁定",
     expectedVersion,
     revisionId: r.revisionId,
     priceVersionId: r.priceVersions[plan].id,
