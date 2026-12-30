@@ -9,3 +9,5 @@
 [功能提交](https://github.com/clearisok/zhixu-erp/commit/b7f04f02da7696c4693907073be9d42dbca7a11a)已交付到本需求分支。后续核对补充了延迟默认资料的失效处理和超精度输入的局部放弃，继续阻止无效输入写入。
 
 同步 [#305](https://github.com/clearisok/zhixu-erp/pull/305) 后保留[手机主屏幕名称、图标及前序交接](tasks/completed/2026-12-30-before-quote-275-v39/after-305-AI_HANDOFF.md)。本次恢复交互限 Next，原 Server 退出时保存结果不明仍停留在原确认框。
+
+[同步授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8209091118) · 同步提交 `b73bac1e788bc6214f1b7c88c10dcc883c4b4195`。报价规则和决策在主线没有并行修改，发布清单新增该提交的记录，保留前序资料。

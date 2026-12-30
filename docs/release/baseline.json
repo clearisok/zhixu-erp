@@ -7928,6 +7928,24 @@
       "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
       "supersedes": "next-275-v38-business-rules",
       "changeReason": "D275-V3.9 limits recovery to the current editable revision and retries to known non-commits."
+    },
+    {
+      "id": "next-275-v39-decision-log-after-305",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b73bac1e788bc6214f1b7c88c10dcc883c4b4195",
+      "sha256": "3fb4755d41da48d08a6a74b870530d0c5c377d49c99e6077472d972e54f3d8e1",
+      "supersedes": "next-275-v39-decision-log",
+      "changeReason": "Preserve the unchanged V3.9 document from the quote branch at the integration of main after PR #305. Main did not change this document."
+    },
+    {
+      "id": "next-275-v39-business-rules-after-305",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "b73bac1e788bc6214f1b7c88c10dcc883c4b4195",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v39-business-rules",
+      "changeReason": "Preserve the unchanged V3.9 document from the quote branch at the integration of main after PR #305. Main did not change this document."
     }
   ],
   "pages": [
