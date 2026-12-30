@@ -7907,6 +7907,15 @@
       "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
       "supersedes": "issue298-sync-audit-integration-4c934a4e",
       "changeReason": "Preserve the sync records evidence from the branch alongside the quote accuracy evidence imported from PR #303."
+    },
+    {
+      "id": "issue298-sync-audit-filter-validation-20261230",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "7d0be7f2407991bbba529a725ea0f7278d20e041",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-integration-fefd41ae",
+      "changeReason": "Document local filter validation, retained pagination, and accessible correction without changing the read or export API."
     }
   ],
   "pages": [
