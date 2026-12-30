@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>订单中心 · 织序设计体验 v1</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172342;--sub:#5d6e8c;--muted:#7584a0;--line:#e1e7f0;--bg:#f5f7fb;--primary:#4057d9;--wash:#edf1ff;--ok:#157452;--amber:#a75108;--danger:#b4392e;--side:186px;font:14px/1.52 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Arial,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+body,h1,h2,h3,p,figure{margin:0}
+button,input,select{font:inherit;color:inherit;border:0;background:transparent;padding:0;min-width:0}
+button,select,summary{cursor:pointer}
+button{text-align:inherit;line-height:1.4}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #879bff;outline-offset:2px}
+button:disabled{cursor:default;opacity:.42}
+svg{flex:none;vertical-align:middle}
+h1,h2,h3,strong,b{font-weight:600}
+h1{font-size:25px;line-height:1.3;letter-spacing:-.35px}
+h2{font-size:16px}
+h3{font-size:14px}
+small,.small{font-size:12px;color:var(--sub);font-weight:400;line-height:1.6}
+small{display:block}
+.muted{color:var(--sub)}.warn{color:var(--amber)}.green{color:var(--ok)}
+.row,.between,.actions,.btn,.link,.left,.tag,.tool,.navitem,.brand,.who,.crumb,.title,.tile,.ident,.pair,.tabs,.tiny{display:flex;align-items:center;gap:9px}
+.between,.tile{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.wrap,.actions,.between,.tabs{flex-wrap:wrap}
+.actions{gap:8px}
+.divider{height:16px;border-left:1px solid var(--line);margin:0 4px}
+.stack{display:grid;gap:16px;min-width:0;align-content:start}
+.btn,.link,.tiny{display:inline-flex;justify-content:center;gap:6px;font-weight:500}
+.btn,.field,select{font-size:13px;min-height:36px;padding:7px 12px;border:1px solid #d7dfec;border-radius:8px;background:white}
+.btn:hover,.field:hover,select:hover{background:#f6f8ff;border-color:#aebcee}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:white}
+.btn.primary:hover{background:#334bc9}
+.btn.back{min-width:34px;padding:7px}
+.link{font-size:13px;color:var(--primary)}
+.link:hover,.orderLink:hover{text-decoration:underline;text-underline-offset:4px}
+.tag{display:inline-flex;gap:5px;width:fit-content;justify-content:center;color:#52627e;background:#eef2f7;border-radius:6px;padding:4px 8px;line-height:1.4;font-size:12px;font-weight:500;white-space:nowrap}
+.tag.green{background:#e5f5ee;color:var(--ok)}
+.tag.amber{background:#fff1dc;color:var(--amber)}
+.tag.blue{background:var(--wash);color:var(--primary)}
+.tag.red{background:#ffedeb;color:var(--danger)}
+.tiny{background:var(--wash);color:var(--primary);border-radius:7px;font-size:12px;padding:6px 9px}
+.tiny:hover{background:#dbe4ff}
+aside{position:fixed;z-index:10;left:0;top:0;bottom:0;width:var(--side);display:flex;flex-direction:column;background:#151f37;color:#c4cee0;padding:13px 11px 16px;overflow-y:auto}
+.brand{color:white;gap:10px;font-weight:700;font-size:19px;letter-spacing:-.65px;height:43px;padding:0 5px;flex-shrink:0}
+.logo{display:grid;place-items:center;width:33px;height:33px;border-radius:10px;background:linear-gradient(140deg,#6d83fb,#334bcf)}
+.navitem{width:100%;padding:11px 12px;border-radius:8px;gap:12px;font-weight:500;font-size:14px;margin:2px 0}
+.navitem:hover{background:#ffffff13;color:white}
+.navitem.active{color:white;background:#435ade}
+.navitem.find{background:#222e49;border:1px solid #354564;margin:16px 0 20px;font-size:13px;gap:8px}
+.find span:last-child{margin-left:auto;opacity:.72;font-size:12px}
+.sideGap{flex:1;min-height:32px}
+.who{border-top:1px solid #2b3955;margin:12px 5px 0;padding:16px 4px 0;gap:10px}
+.who small{color:#afbad4}
+.avatar{display:grid;place-items:center;background:#374972;color:#f0f4ff;width:32px;height:32px;border-radius:50%}
+main{margin-left:var(--side)}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);min-height:64px;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 26px}
+.crumb{font-size:16px;font-weight:600;min-width:0;gap:10px}
+.crumb .link{font-size:14px;color:var(--sub)}
+.crumb>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumb svg{color:var(--muted)}.tool{gap:10px}
+.tool select{padding:6px 8px;max-width:157px}
+.mobile{display:none}
+.body{margin:auto;padding:20px 26px 42px;max-width:1640px}
+.card,.hero{background:white;border:1px solid var(--line);border-radius:13px;min-width:0}
+.hero{padding:20px 22px 0;overflow:hidden}
+.ident{gap:17px;flex-wrap:wrap}
+.art{display:flex;align-items:center;justify-content:center;background:#eef3f2;width:84px;height:92px;border-radius:10px;padding:5px;flex:none}
+.art.mini{width:44px;height:50px;border-radius:7px;padding:3px}
+.title{flex-wrap:wrap;gap:9px}
+.title h2{font-size:17px}
+.meta{font-size:13px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 14px;margin:7px 0 5px}
+.meta:last-child{margin-bottom:0}
+.vals{display:flex;align-items:center;gap:26px;flex-wrap:wrap}
+.vals>div{min-width:76px}
+.vals b{display:block;font-size:20px;line-height:1.55;letter-spacing:-.25px}
+.vals small{margin-bottom:3px}
+.tabs{gap:23px;border-top:1px solid var(--line);margin:17px -22px 0;padding:0 22px}
+.tabs button{padding:14px 1px 12px;border-bottom:3px solid transparent;color:var(--sub);font-weight:500}
+.tabs button:hover,.tabs button.active{color:var(--primary);border-bottom-color:var(--primary)}
+.tabs .link{margin-left:auto;gap:4px}
+.notice{padding:15px 19px;border:1px solid #f3d4a8;background:#fff8ed;border-radius:11px;display:flex;align-items:center;gap:12px}
+.notice .ico{color:#b75e0b}
+.notice strong{display:block;font-size:15px;color:#884209}
+.notice small{margin-top:3px;color:#895828}
+.notice.ok{border-color:#cde5dd;background:#f2faf6}
+.notice.ok strong,.notice.ok small,.notice.ok .ico{color:#226c55}
+.notice .btn{font-weight:600;color:#954809;border-color:#edca9f}
+.notice.ok .btn{border-color:#bad8cc;color:#226c55}
+.grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(288px,1fr);gap:16px;align-items:start}
+.head{padding:15px 19px;border-bottom:1px solid var(--line)}
+.in{padding:17px 19px}
+.iconbox{background:#f0f4fb;color:#425a92;display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:9px}
+.biz{display:grid;grid-template-columns:minmax(133px,24%) 1fr auto 15px;gap:15px;align-items:center;width:100%;padding:14px 18px;border-bottom:1px solid #edf0f5;min-height:77px;scroll-margin:96px 0}
+.biz:last-child{border:0}
+.biz:hover,.rline:hover,.tile:hover,.pick:hover,.hit:hover,.step:hover{background:#f5f8ff}
+.biz .row{gap:11px}
+.biz .name{font-weight:600}
+.biz small{margin-top:3px}
+.biz>svg,.tile>svg,.hit>svg{color:#8593af}
+.biz .value{font-size:14px;font-weight:500}
+.biz.active,.rline.active,.focus{box-shadow:inset 3px 0 var(--primary);background:#f2f5ff}
+.card>:last-child{border-radius:0 0 12px 12px}
+.step{padding:8px 0;display:flex;align-items:flex-start;width:100%;gap:12px;text-align:left;position:relative}
+.step time{color:var(--sub);font-size:13px;min-width:39px;line-height:22px}
+.bullet{position:relative;display:block;width:10px;height:10px;border-radius:50%;border:2px solid #b5c3da;background:white;margin-top:6px}
+.step:not(:last-child) .bullet:after{content:"";position:absolute;top:11px;left:2px;height:27px;border-left:1px solid #d7dfec}
+.bullet.green{background:#279370;border-color:#279370}
+.bullet.amber{border-color:#d98428;background:#fff0d9}
+.bullet.blue{border-color:var(--primary);background:var(--primary)}
+.step small{font-size:12px;line-height:22px}
+.step b{flex:1}
+.hit{display:flex;width:100%;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.hit:last-child{border:0}
+.hit small{margin-bottom:2px}
+.roads{display:flex;gap:9px;flex-wrap:wrap}
+.roads .btn{flex:auto}
+.pair{justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line);gap:6px}
+.pair:last-child{border:0}
+.pair>span:first-child{color:var(--sub);font-size:13px}
+.seg{display:inline-flex;background:#edf1f8;padding:4px;border-radius:9px;gap:3px;flex-wrap:wrap;max-width:100%}
+.seg button{color:var(--sub);padding:6px 12px;border-radius:6px;font-size:13px}
+.seg .active{background:white;color:var(--primary);font-weight:600;box-shadow:0 1px 3px #18295112}
+.strip{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 17px;background:#eaf0ff;border-radius:10px;color:#254079}
+.strip .link{font-weight:600}
+.field{display:flex;align-items:center;gap:8px;color:var(--muted);min-width:0;flex:1;max-width:450px}
+.field input{width:100%;color:var(--ink);outline:none}
+.field:focus-within{outline:2px solid #879bff}
+.listrow{display:grid;width:100%;grid-template-columns:1.4fr 1fr .75fr 1.16fr .68fr 18px;align-items:center;gap:15px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.listrow.labels{font-size:12px;padding-block:10px;background:#f7f9fc;color:var(--sub)}
+.listrow:last-child{border:0}
+button.listrow:hover{background:#f3f6ff}
+.empty{padding:36px 15px;color:var(--sub);text-align:center}
+.two{display:grid;grid-template-columns:minmax(246px,29%) minmax(0,1fr);align-items:start;gap:16px}
+.rline,.pick{display:flex;gap:10px;align-items:center;padding:13px 16px;width:100%;border-bottom:1px solid var(--line)}
+.rline:last-child,.pick:last-child{border-bottom:0}
+.rline span{min-width:0;overflow-wrap:anywhere}
+.detailTop{padding:19px;border-bottom:1px solid var(--line)}
+.detailTop h2{font-size:19px}
+.subhead{margin-bottom:12px}
+.tablebox{max-width:100%;overflow:auto}
+table{font-size:13px;border-collapse:collapse;width:100%;white-space:nowrap}
+td,th{padding:12px 13px;border-bottom:1px solid var(--line);text-align:left}
+th{background:#f5f8fc;font-weight:500;color:var(--sub);font-size:12px}
+tr:last-child td{border-bottom:0}
+td:first-child,th:first-child{padding-left:19px}
+td:last-child,th:last-child{padding-right:19px}
+.orderLink{display:inline-flex;align-items:center;color:var(--primary);font-weight:600;gap:4px}
+.callout{padding:14px 17px;color:#3e5276;background:#f5f8fc;border-radius:9px;font-size:13px}
+.callout .row{align-items:flex-start;gap:10px}
+.chip{border-radius:7px;background:#f1f4fa;padding:6px 9px;display:inline-flex;font-size:13px;gap:5px;align-items:center}
+.chip:hover{background:#e5ecfd;color:var(--primary)}
+.dot{width:11px;height:11px;display:inline-block;border-radius:50%;margin-right:6px;vertical-align:middle}
+dialog{width:min(565px,94vw);max-height:88dvh;overscroll-behavior:contain;border:none;box-shadow:0 16px 80px #101d4040;padding:0;border-radius:15px;color:var(--ink)}
+dialog::backdrop{background:#111e3759;backdrop-filter:blur(2px)}
+dialog .head{position:sticky;top:0;background:white;z-index:2}
+dialog .field{max-width:100%;flex-basis:100%}
+dialog .pick{padding-inline:8px}
+dialog .pick svg{color:var(--sub)}
+footer{display:flex;justify-content:flex-end;align-items:center;gap:9px;border-top:1px solid var(--line);padding:15px 18px}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#142744;color:white;padding:12px 18px;border-radius:11px;box-shadow:0 8px 23px #15203d21;z-index:30;pointer-events:none;width:max-content;max-width:90%}
+#toast:empty{display:none}
+.soft{color:var(--sub);font-size:12px}
+@media(max-width:1220px){.grid{grid-template-columns:minmax(0,1fr) 284px}.biz{grid-template-columns:114px 1fr auto 14px;gap:9px;padding-inline:14px}.vals{gap:16px}.body{padding:17px}.ident{gap:13px}.art{width:72px;height:80px}.vals b{font-size:18px}}
+@media(max-width:1100px){:root{--side:0px}aside{display:none;--side:196px}aside.open{display:flex}.mobile{display:inline-flex}.shade{position:fixed;inset:0;background:#14204266;z-index:9}header{padding:10px 17px}}
+@media(max-width:940px){.grid{grid-template-columns:1fr}.grid>.stack.side{grid-template-columns:1fr 1fr}.body{padding-inline:14px}.vals>div{min-width:65px}.biz{grid-template-columns:minmax(129px,22%) 1fr auto 15px;gap:12px}.tool .soft,.wide{display:none}.two{grid-template-columns:210px minmax(0,1fr)}.vals b{font-size:17px}.art{width:65px;height:69px}}
+@media(max-width:760px){.two{grid-template-columns:1fr}.two>.card:first-child .records{max-height:213px;overflow:auto}.listrow{grid-template-columns:1.3fr 1fr 1fr}.listrow.labels,.listrow>span:nth-child(2),.listrow>span:nth-child(3),.listrow>svg{display:none}.tabs{gap:14px}.tabs .link{margin-left:0}.ident>.vals{width:100%;justify-content:space-between}.crumb{gap:6px}.tool{gap:6px}.tool .btn{padding:8px}.title h2{font-size:15px}.field{flex-basis:100%;max-width:none}.biz .tag{font-size:11px}}
+@media(max-width:600px){
+.body{padding:11px 10px 30px}.stack{gap:12px}.grid,.two{gap:12px}.grid>.stack.side{grid-template-columns:1fr}
+header{min-height:56px;padding:8px 10px;gap:7px;flex-wrap:wrap}.crumb{font-size:15px}.tool select{padding:7px 4px;font-size:12px}
+.hidephone,.crumb .link,.crumb .link+svg{display:none}.hero{padding:14px 14px 0}.tabs{margin:14px -14px 0;padding:0 14px;gap:14px}.tabs button{font-size:13px}
+h1{font-size:20px}.notice{padding:13px;gap:8px;align-items:flex-start;flex-wrap:wrap}.notice .grow{min-width:74%}.notice .btn{margin-left:29px}.notice strong{font-size:14px}
+.ident .grow{min-width:138px}.ident>.btn{padding:6px}.meta{font-size:12px;gap:3px 8px}.ident{gap:10px}.vals{gap:10px}.vals b{font-size:16px}
+.biz{grid-template-columns:1fr auto 14px;gap:7px 10px;padding:12px 14px}.biz .row{gap:7px}.biz .iconbox{width:auto;height:auto;background:transparent}
+.biz>.desc{grid-column:1/-1;grid-row:2}.biz>.desc .value{font-size:13px}.biz>svg{grid-column:3;grid-row:1}
+.head,.in,.detailTop{padding:13px 14px}.listrow{padding:12px;grid-template-columns:1fr auto;gap:8px}.listrow>span:nth-child(4){grid-row:2;grid-column:1/-1}.listrow>span:nth-child(5){grid-column:2;grid-row:1}
+.crumb .btn,.btn,.pick,.chip,.link{min-height:39px}.tool .btn{min-height:36px}.tabs .link{display:none}.row>.link{flex-shrink:0}.strip{gap:5px 9px;padding:8px 12px}.strip .grow{order:5;flex-basis:100%;font-size:12px}.strip .link{margin-left:auto}
+ .ident{display:grid;grid-template-columns:65px 1fr}.ident .grow{min-width:0}.ident .vals{grid-column:1/-1;grid-row:2;justify-content:start;gap:14px}.ident>.btn{grid-column:2;grid-row:2;justify-self:end;font-size:12px}
+ .meta .link{min-height:18px}.notice .ico{margin-top:2px}.notice small{line-height:1.65}.title h2{font-size:14px}
+ .ident>.vals{padding-right:83px}.ident>.vals>div{min-width:57px}.ident>.vals b{font-size:15px}
+ .ident .title{gap:4px 7px}
+table{font-size:12px}.field input{font-size:16px}.step{gap:9px}.step b{font-size:13px}.step small{font-size:11px}.seg button{padding:9px}
+}
+#recordPane{min-width:0;scroll-margin-top:90px}
+@media(max-width:375px){.ident>.btn{grid-row:3;grid-column:1/-1;justify-self:start}.ident>.vals{padding-right:0}.tool{gap:4px}.crumb{gap:5px}.crumb>span{max-width:94px}.tool select{max-width:81px}.tabs{gap:9px}}
+</style>
+</head>
+<body>
+<div id="app"></div><dialog id="modal" aria-labelledby="modalTitle"></dialog><div id="toast" role="status"></div>
+<script>
+"use strict"
+function garment(kind) {
+  const pair = side => side + '<g transform="translate(100 0) scale(-1 1)">' + side + '</g>';
+  const ink = (d, color, opacity = 1) => '<path d="' + d + '" fill="' + color + '" fill-opacity="' + opacity + '" stroke="none"/>';
+  const seam = (d, opacity = .6) => '<path d="' + d + '" fill="none" stroke-opacity="' + opacity + '" stroke-width=".8"/>';
+  const stitch = d => '<path d="' + d + '" fill="none" stroke="#fff" stroke-width=".65" stroke-dasharray="1.5 1.25" opacity=".62"/>';
+  const outline = d => '<path d="' + d + '" stroke-width="1.1"/>';
+  const button = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="1.55" fill="#efe6d4" stroke-width=".65"/>';
+  let cloth, edge, shape;
+  if (kind === "shirt") {
+    cloth = "#8094ac"; edge = "#394b63";
+    shape = outline("M38 10Q50 16 62 10L83 19L97 45L79 55L76 49L77 98Q50 102 23 98L24 49L21 55L3 45L17 19Z")
+      + pair(ink("M17 19L38 10L31 27L24 49L21 55L3 45Z", "#fff", .1)
+          + ink("M24 44L28 62L26 79L29 97L23 98Z M24 49L21 55L15 52Z", edge, .32)
+          + ink("M26 35L38 18L30 59Z", "#fff", .1)
+          + seam("M24 49Q30 29 22 21M17 19L37 12M5 42L22 51")
+          + stitch("M6 40L23 49M26 49Q32 29 24 20"))
+      + ink("M38 10Q50 15 62 10Q50 31 38 10", edge)
+      + seam("M35 11C39 28 61 28 65 11M38 10C42 24 58 24 62 10M24 95Q50 99 76 95")
+      + stitch("M34 12C38 30 62 30 66 12M24 93Q50 97 76 93")
+      + ink("M27 92Q47 96 74 91L74 94Q44 98 27 92", "#fff", .12);
+  } else if (kind === "skirt") {
+    cloth = "#97abbf"; edge = "#425976";
+    shape = outline("M23 10Q50 13 77 10L79 23Q83 48 96 95Q50 107 4 95Q17 48 21 23Z")
+      + pair([0,1,2].map(i => {
+          const x = 25 + i*8.5, y = 9 + i*14.2;
+          return ink("M"+x+" 22L"+y+" 96L"+(y+6)+" 97Z", edge, .48)
+            + ink("M"+(x+2)+" 22L"+(y+7)+" 97L"+(y+13)+" 98Z", "#fff", .17)
+            + seam("M"+x+" 22L"+y+" "+(96+i*1.45), .75);
+        }).join(""))
+      + ink("M23 10Q50 13 77 10L79 22Q50 25 21 22Z", edge, .17)
+      + seam("M21 22Q50 25 79 22M5 92Q50 104 95 92")
+      + stitch("M23 12Q50 15 77 12M22 20Q50 23 78 20M6 90Q50 102 94 90");
+  } else if (kind === "coat") {
+    cloth = "#ae896f"; edge = "#604e43";
+    shape = outline("M38 7Q50 9 62 7L80 16Q87 24 89 43L98 90L83 94L75 54L77 101Q50 104 23 101L25 54L17 94L2 90L11 43Q13 24 20 16Z")
+      + pair(ink("M25 47L30 96L23 96ZM25 48L17 94L13 94ZM12 41L21 48L10 51Z", edge, .4)
+          + ink("M20 17L26 28L10 75Z M25 33L46 22L44 34Z", "#fff", .13)
+          + seam("M20 16Q26 28 25 54M3 82L18 86M25 32H47M24 94L48 95M30 82L40 67M32 84L42 69")
+          + stitch("M21 16Q28 28 27 54M4 84L17 88M25 34H46M25 92L47 93M34 84L43 70")
+          + outline("M29 38H44V56L36.5 59L29 56ZM29 38V44L36.5 47L44 44V38Z")
+          + button(36.5,43))
+      + ink("M38 7Q50 9 62 7L50 29Z",edge)
+      + pair(outline("M38 7L34 16L40 27L50 19Z") + ink("M38 7L34 16L40 27L50 19Z","#fff",.18))
+      + seam("M47 22V102M53 22V102")
+      + [27,40,53,66,79,95].map(y => button(50,y)).join("");
+  } else {
+    cloth = "#398675"; edge = "#1a5046";
+    shape = outline("M39 4Q50 9 61 4L74 9Q79 11 82 18L89 32L76 39L70 30L67 44Q82 72 91 99Q50 112 9 99Q18 72 33 44L30 30L24 39L11 32L18 18Q21 11 26 9Z")
+      + ink("M39 4Q50 9 61 4Q50 24 39 4Z",edge)
+      + pair(ink("M26 9Q33 21 30 30L24 39L11 32L18 18Q21 11 26 9Z","#fff",.11)
+          + ink("M30 30L24 39L18 36ZM30 28L40 43H33ZM33 46L15 100L9 99ZM39 47L27 103L35 104ZM46 47L42 105L46 105Z",edge,.45)
+          + ink("M39 47L18 101L25 102ZM45 47L36 104L41 104ZM31 13L39 10L42 39Z","#fff",.13)
+          + seam("M26 9Q32 17 30 30M13 29L26 36M42 43L39 26M37 47L23 87M44 47L39 100")
+          + stitch("M28 9Q34 17 32 30M14 27L27 34"))
+      + seam("M39 4Q50 24 61 4M37 5Q50 29 63 5M11 96Q50 108 89 96")
+      + stitch("M36 6Q50 31 64 6M12 94Q50 106 88 94")
+      + outline("M32.7 42Q50 44 67.3 42L68 47Q50 49 32 47Z")
+      + ink("M33 42Q50 44 67 42L68 47Q50 49 32 47Z",edge,.35)
+      + seam("M50 15V43")
+      + [21,29,37].map(y => button(50,y)).join("");
+  }
+  return '<svg viewBox="0 0 100 110" width="100%" height="100%" aria-hidden="true" fill="' + cloth + '" stroke="' + edge + '" stroke-linecap="round" stroke-linejoin="round">' + shape + '</svg>';
+}
+/*
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+const icons={"Layers":[["path",{"d":"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"}],["path",{"d":"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"}],["path",{"d":"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"}]],"LayoutDashboard":[["rect",{"width":"7","height":"9","x":"3","y":"3","rx":"1"}],["rect",{"width":"7","height":"5","x":"14","y":"3","rx":"1"}],["rect",{"width":"7","height":"9","x":"14","y":"12","rx":"1"}],["rect",{"width":"7","height":"5","x":"3","y":"16","rx":"1"}]],"Workflow":[["rect",{"width":"8","height":"8","x":"3","y":"3","rx":"2"}],["path",{"d":"M7 11v4a2 2 0 0 0 2 2h4"}],["rect",{"width":"8","height":"8","x":"13","y":"13","rx":"2"}]],"ClipboardList":[["rect",{"width":"8","height":"4","x":"8","y":"2","rx":"1","ry":"1"}],["path",{"d":"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"}],["path",{"d":"M12 11h4"}],["path",{"d":"M12 16h4"}],["path",{"d":"M8 11h.01"}],["path",{"d":"M8 16h.01"}]],"Calculator":[["rect",{"width":"16","height":"20","x":"4","y":"2","rx":"2"}],["line",{"x1":"8","x2":"16","y1":"6","y2":"6"}],["line",{"x1":"16","x2":"16","y1":"14","y2":"18"}],["path",{"d":"M16 10h.01"}],["path",{"d":"M12 10h.01"}],["path",{"d":"M8 10h.01"}],["path",{"d":"M12 14h.01"}],["path",{"d":"M8 14h.01"}],["path",{"d":"M12 18h.01"}],["path",{"d":"M8 18h.01"}]],"Boxes":[["path",{"d":"M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"}],["path",{"d":"m7 16.5-4.74-2.85"}],["path",{"d":"m7 16.5 5-3"}],["path",{"d":"M7 16.5v5.17"}],["path",{"d":"M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"}],["path",{"d":"m17 16.5-5-3"}],["path",{"d":"m17 16.5 4.74-2.85"}],["path",{"d":"M17 16.5v5.17"}],["path",{"d":"M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"}],["path",{"d":"M12 8 7.26 5.15"}],["path",{"d":"m12 8 4.74-2.85"}],["path",{"d":"M12 13.5V8"}]],"CalendarRange":[["rect",{"width":"18","height":"18","x":"3","y":"4","rx":"2"}],["path",{"d":"M16 2v4"}],["path",{"d":"M3 10h18"}],["path",{"d":"M8 2v4"}],["path",{"d":"M17 14h-6"}],["path",{"d":"M13 18H7"}],["path",{"d":"M7 14h.01"}],["path",{"d":"M17 18h.01"}]],"Ship":[["path",{"d":"M12 10.189V14"}],["path",{"d":"M12 2v3"}],["path",{"d":"M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"}],["path",{"d":"M19.38 20A11.6 11.6 0 0 0 21 14l-8.188-3.639a2 2 0 0 0-1.624 0L3 14a11.6 11.6 0 0 0 2.81 7.76"}],["path",{"d":"M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"}]],"ReceiptText":[["path",{"d":"M13 16H8"}],["path",{"d":"M14 8H8"}],["path",{"d":"M16 12H8"}],["path",{"d":"M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"}]],"BookOpen":[["path",{"d":"M12 7v14"}],["path",{"d":"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"}]],"Shirt":[["path",{"d":"M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"}]],"Search":[["path",{"d":"m21 21-4.34-4.34"}],["circle",{"cx":"11","cy":"11","r":"8"}]],"RotateCcw":[["path",{"d":"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"}],["path",{"d":"M3 3v5h5"}]],"ArrowLeft":[["path",{"d":"m12 19-7-7 7-7"}],["path",{"d":"M19 12H5"}]],"ArrowRight":[["path",{"d":"M5 12h14"}],["path",{"d":"m12 5 7 7-7 7"}]],"ArrowUpRight":[["path",{"d":"M7 7h10v10"}],["path",{"d":"M7 17 17 7"}]],"ChevronDown":[["path",{"d":"m6 9 6 6 6-6"}]],"ChevronRight":[["path",{"d":"m9 18 6-6-6-6"}]],"Check":[["path",{"d":"M20 6 9 17l-5-5"}]],"Menu":[["path",{"d":"M4 5h16"}],["path",{"d":"M4 12h16"}],["path",{"d":"M4 19h16"}]],"X":[["path",{"d":"M18 6 6 18"}],["path",{"d":"m6 6 12 12"}]],"CircleHelp":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"}],["path",{"d":"M12 17h.01"}]],"ArrowLeftRight":[["path",{"d":"M8 3 4 7l4 4"}],["path",{"d":"M4 7h16"}],["path",{"d":"m16 21 4-4-4-4"}],["path",{"d":"M20 17H4"}]],"PackageCheck":[["path",{"d":"M12 22V12"}],["path",{"d":"m16 17 2 2 4-4"}],["path",{"d":"M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753"}],["path",{"d":"M3.29 7 12 12l8.71-5"}],["path",{"d":"m7.5 4.27 8.997 5.148"}]],"Clock3":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 6v6h4"}]],"History":[["path",{"d":"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"}],["path",{"d":"M3 3v5h5"}],["path",{"d":"M12 7v5l4 2"}]],"Lock":[["rect",{"width":"18","height":"11","x":"3","y":"11","rx":"2","ry":"2"}],["path",{"d":"M7 11V7a5 5 0 0 1 10 0v4"}]],"ListFilter":[["path",{"d":"M2 5h20"}],["path",{"d":"M6 12h12"}],["path",{"d":"M9 19h6"}]],"Route":[["circle",{"cx":"6","cy":"19","r":"3"}],["path",{"d":"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"}],["circle",{"cx":"18","cy":"5","r":"3"}]],"TriangleAlert":[["path",{"d":"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"}],["path",{"d":"M12 9v4"}],["path",{"d":"M12 17h.01"}]],"CircleCheck":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m9 12 2 2 4-4"}]],"Truck":[["path",{"d":"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"}],["path",{"d":"M15 18H9"}],["path",{"d":"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"}],["circle",{"cx":"17","cy":"18","r":"2"}],["circle",{"cx":"7","cy":"18","r":"2"}]],"FileText":[["path",{"d":"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"}],["path",{"d":"M14 2v5a1 1 0 0 0 1 1h5"}],["path",{"d":"M10 9H8"}],["path",{"d":"M16 13H8"}],["path",{"d":"M16 17H8"}]],"CalendarDays":[["path",{"d":"M8 2v4"}],["path",{"d":"M16 2v4"}],["rect",{"width":"18","height":"18","x":"3","y":"4","rx":"2"}],["path",{"d":"M3 10h18"}],["path",{"d":"M8 14h.01"}],["path",{"d":"M12 14h.01"}],["path",{"d":"M16 14h.01"}],["path",{"d":"M8 18h.01"}],["path",{"d":"M12 18h.01"}],["path",{"d":"M16 18h.01"}]],"Package":[["path",{"d":"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"}],["path",{"d":"M12 22V12"}],["polyline",{"points":"3.29 7 12 12 20.71 7"}],["path",{"d":"m7.5 4.27 9 5.15"}]],"Factory":[["path",{"d":"M12 16h.01"}],["path",{"d":"M16 16h.01"}],["path",{"d":"M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"}],["path",{"d":"M8 16h.01"}]],"Info":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 16v-4"}],["path",{"d":"M12 8h.01"}]],"List":[["path",{"d":"M3 5h.01"}],["path",{"d":"M3 12h.01"}],["path",{"d":"M3 19h.01"}],["path",{"d":"M8 5h13"}],["path",{"d":"M8 12h13"}],["path",{"d":"M8 19h13"}]],"ChartNoAxesCombined":[["path",{"d":"M12 16v5"}],["path",{"d":"M16 14v7"}],["path",{"d":"M20 10v11"}],["path",{"d":"m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"}],["path",{"d":"M4 18v3"}],["path",{"d":"M8 14v7"}]],"FileClock":[["path",{"d":"M16 22h2a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v2.85"}],["path",{"d":"M14 2v5a1 1 0 0 0 1 1h5"}],["path",{"d":"M8 14v2.2l1.6 1"}],["circle",{"cx":"8","cy":"16","r":"6"}]],"RefreshCw":[["path",{"d":"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"}],["path",{"d":"M21 3v5h-5"}],["path",{"d":"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"}],["path",{"d":"M8 16H3v5"}]],"CircleDot":[["circle",{"cx":"12","cy":"12","r":"10"}],["circle",{"cx":"12","cy":"12","r":"1"}]],"MoveRight":[["path",{"d":"M18 8L22 12L18 16"}],["path",{"d":"M2 12H22"}]],"PanelLeft":[["rect",{"width":"18","height":"18","x":"3","y":"3","rx":"2"}],["path",{"d":"M9 3v18"}]],"FolderOpen":[["path",{"d":"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"}]],"ListChecks":[["path",{"d":"M13 5h8"}],["path",{"d":"M13 12h8"}],["path",{"d":"M13 19h8"}],["path",{"d":"m3 17 2 2 4-4"}],["path",{"d":"m3 7 2 2 4-4"}]],"SlidersHorizontal":[["path",{"d":"M10 5H3"}],["path",{"d":"M12 19H3"}],["path",{"d":"M14 3v4"}],["path",{"d":"M16 17v4"}],["path",{"d":"M21 12h-9"}],["path",{"d":"M21 19h-5"}],["path",{"d":"M21 5h-7"}],["path",{"d":"M8 10v4"}],["path",{"d":"M8 12H3"}]],"MapPin":[["path",{"d":"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"}],["circle",{"cx":"12","cy":"10","r":"3"}]],"ListTree":[["path",{"d":"M8 5h13"}],["path",{"d":"M13 12h8"}],["path",{"d":"M13 19h8"}],["path",{"d":"M3 10a2 2 0 0 0 2 2h3"}],["path",{"d":"M3 5v12a2 2 0 0 0 2 2h3"}]]}
+
+// Local-only design data. The same source records drive both directions.
+const orders=[
+{id:"A",no:"SO-00000003",c:"DEMO-992",s:"DR-992",factory:"IN-3",name:"收腰短袖连衣裙",brand:"西棠",customer:"西棠服饰",art:"dress",qty:2500,date:"2027-01-29",colors:[["墨黑",1000],["松绿",1500]],qt:"QT-004",v:2,price:10930,est:11202,plans:[["梭织二组","01-02","01-08",1500],["梭织三组","01-09","01-14",1000]],done:null,close:[["2027-01",2500,"未确认"]],ship:0,report:"CB-012",purch:8730},
+{id:"B",no:"SO-00000008",c:"DEMO-993",s:"DR-992",factory:"IN-7",name:"收腰短袖连衣裙",brand:"西棠",customer:"西棠服饰",art:"dress",qty:1200,date:"2027-02-09",colors:[["松绿",1200]],qt:"QT-004",v:3,price:11650,est:11050,plans:[["梭织三组","01-16","01-23",1200]],done:null,close:[["2027-02",1200,"未建期间"]],ship:0,report:"CB-012",purch:8910},
+{id:"C",no:"SO-00000001",c:"DEMO-670",s:"FX-670",factory:"IN-0",name:"落肩圆领短袖",brand:"青禾",customer:"青禾服饰",art:"shirt",qty:100,date:"2027-01-17",colors:[["墨黑",40],["松绿",60]],qt:"QT-001",v:1,price:2900,est:2540,plans:[["针织一组","12-17","12-28",100]],done:80,close:[["2026-12",40,"未确认"],["2027-01",60,"未确认"]],ship:40,report:"CB-035",purch:2480},
+{id:"D",no:"SO-00000002",c:"DEMO-222",s:"SK-222",factory:"IN-2",name:"双层百褶短裙",brand:"青禾",customer:"青禾服饰",art:"skirt",qty:6000,date:"2027-01-25",colors:[["松绿",4200],["雾蓝",1800]],qt:"QT-003",v:1,price:9600,est:8650,plans:[],done:null,close:[["2027-01",6000,"未确认"]],ship:0},
+{id:"E",no:"SO-00000004",c:"DEMO-318",s:"JK-318",factory:"IN-4",name:"翻领工装夹克",brand:"澜庭",customer:"澜庭服饰",art:"coat",qty:1800,date:"2026-11-26",colors:[["棕色",1800]],qt:"QT-005",v:1,price:16500,est:14900,plans:[["梭织二组","11-01","11-19",1800]],done:1800,close:[["2026-11",1800,"已锁定"]],ship:1800,report:"CB-022",purch:14500,out:14780}
+]
+const materials=[
+["M01","A","天丝棉斜纹","松绿 · 150 cm","锦和纺织","米",5000,5000,0,0,"CG-108"],
+["M02","A","拉链","墨黑 · 3 号","盛达拉链","条",2500,2500,1250,1250,"CG-116"],
+["M03","A","洗唛","白底黑字","客供","枚",2500,2500,1250,1250,"客户供料"],
+["M04","B","天丝棉斜纹","松绿 · 150 cm","锦和纺织","米",2400,2400,2400,0,"CG-108"],
+["M05","B","拉链","墨黑 · 3 号","盛达拉链","条",1200,1200,1200,1200,"CG-116"],
+["M06","C","棉氨汗布","本白 · 150 cm","锦和纺织","米",200,200,200,200,"CG-128"],
+["M07","D","斜纹布","雾蓝 · 150 cm","锦和纺织","米",12000,9000,0,0,"CG-156"],
+["M08","E","水洗棉布","棕色 · 148 cm","宏源制衣","米",3600,3600,3600,3600,"CG-138"]
+].map(([key,id,name,spec,vendor,unit,need,received,sent,arrived,po])=>({key,id,name,spec,vendor,unit,need,received,sent,arrived,po}))
+const invoices=[
+{key:"NB-26083",date:"12-23",eta:"12-29",mode:"海运",items:[["M02",1250],["M03",1250],["M05",1200]],arrived:true},
+{key:"NB-26108",date:"12-28",eta:"01-07",mode:"海运",items:[["M04",2400]],arrived:false},
+{key:"NB-26041",date:"12-02",eta:"12-14",mode:"陆运",items:[["M06",200]],arrived:true},
+{key:"NB-25912",date:"10-15",eta:"10-29",mode:"海运",items:[["M08",3600]],arrived:true}
+]
+const modules={follow:["跟单台","LayoutDashboard"],flow:["订单流程","Workflow"],quote:["报价中心","Calculator"],orders:["订单中心","ClipboardList"],mat:["物料追踪","Boxes"],prod:["生产排单","CalendarRange"],ship:["出运批次","Ship"],cost:["成本核算","ReceiptText"],close:["关账中心","BookOpen"],style:["款式档案","Shirt"]}
+const labels={quote:"报价与成交",mat:"物料采购",prod:"生产排单",ship:"物流出运",cost:"成本核算",close:"财务关账",follow:"跟单台",flow:"订单流程",style:"款式档案"}
+const get=id=>orders.find(o=>o.id===id)
+const material=k=>materials.find(m=>m.key===k)
+const unique=a=>[...new Set(a)]
+const fmt=n=>Number(n).toLocaleString("en-US")
+const yuan=c=>"¥"+(c/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))
+const I=(key,size=17)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" fill="none">${icons[key].map(([tag,a])=>`<${tag} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(" ")}/>`).join("")}</svg>`
+const btn=(text,a,cl="btn",ic="",title="")=>`<button type="button" class="${cl}" data-a="${a}" ${title?`aria-label="${title}" title="${title}"`:""}>${ic?I(ic,16):""}${text}</button>`
+const jump=(text,a)=>btn(text+" "+I("ArrowUpRight",14),a,"link")
+const badge=(text,c="")=>`<span class="tag ${c}">${text}</span>`
+const card=(h,body,act="",cl="")=>`<section class="card ${cl}"><div class="head between"><h2>${h}</h2>${act}</div>${body}</section>`
+const art=(o,mini=false)=>`<span class="art ${mini?"mini":""}">${garment(o.art)}</span>`
+const metrics=rows=>`<div class="vals">${rows.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join("")}</div>`
+const pairs=rows=>`<div class="in">${rows.map(([k,v])=>`<div class="pair"><span>${k}</span><span>${v}</span></div>`).join("")}</div>`
+const table=(heads,rows)=>`<div class="tablebox" role="region" aria-label="${heads.join('、')}" tabindex="0"><table><thead><tr>${heads.map(k=>`<th>${k}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.mark?'focus':''}">${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+const mark=(row,yes)=>Object.assign(row,{mark:yes})
+const hint=t=>`<div class="callout"><div class="row">${I("Info",16)}<span>${t}</span></div></div>`
+const seg=(rows,key,act)=>`<div class="seg">${rows.map(([id,n])=>btn(n,`${act}:${id}`,id===key?"active":"")).join("")}</div>`
+const people={all:"综合视角",buyer:"跟单视角"}
+const app=document.querySelector("#app"),modal=document.querySelector("#modal")
+let role="all",state={v:"order",id:"A",tab:"overview"},events=[],epoch=0,seq=0,mem={},flash
+const access=k=>role==="all"||!["cost","close"].includes(k)
+const lines=o=>materials.filter(m=>m.id===o.id)
+const linkedOrders=b=>unique(b.items.map(([k])=>material(k).id))
+const bills=o=>invoices.filter(b=>linkedOrders(b).includes(o.id))
+const shortage=o=>lines(o).filter(m=>m.sent<m.need)
+const asAmt=(n,m)=>fmt(n)+" "+m.unit
+const batchState=b=>b.arrived?"全部到厂":"在途"
+const problem=o=>shortage(o)[0]
+function progress(o){
+ if(o.done===o.qty&&o.ship===o.qty)return ["已交货","green"]
+ if(!o.plans.length)return ["待排单","amber"]
+ if(problem(o))return ["备料风险","amber"]
+ if(o.done!==null)return ["生产中","blue"]
+ if(bills(o).some(b=>!b.arrived))return ["待到厂","blue"]
+ return ["已排单","green"]
+}
+function focal(id,m,key=""){return `mod:${m}:${id}:${key}`}
+function orderBtn(id,m="",key=""){
+ const o=get(id)
+ return btn(o.c+I("ArrowUpRight",14),`order:${id}:${m}:${key}`,"orderLink")
+}
+function snap(){
+ if(!mem[seq])return
+ mem[seq]={state:{...state},y:scrollY,focus:document.activeElement?.dataset?.a||"",rs:document.querySelector(".records")?.scrollTop||0}
+}
+history.scrollRestoration="manual"
+function go(next,anchor=""){
+ snap()
+ state=next
+ seq++
+ mem[seq]={state:{...state},y:0}
+ history.pushState({seq,epoch},"","#step-"+seq)
+ render()
+ if(anchor)reveal(anchor)
+ if(innerWidth<=760&&next.key&&next.v!=="order")document.getElementById("recordPane")?.scrollIntoView({block:"start"})
+}
+function reveal(anchor){
+ const target=document.getElementById("anchor-"+anchor)
+ if(target){target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true})}
+}
+function update(patch){
+ state={...state,...patch}
+ mem[seq].state={...state}
+ const y=scrollY
+ render()
+ scrollTo(0,y)
+}
+function back(){if(seq&&mem[seq-1])history.back();else go({v:"orders",q:"",filter:"all",page:1})}
+window.addEventListener("popstate",e=>{
+ modal.close()
+ const data=e.state?.epoch===epoch?mem[e.state?.seq]:null
+ if(!data)return home()
+ seq=e.state.seq
+ state={...data.state}
+ if(!access(state.v))return home()
+ render()
+ if(document.querySelector(".records"))document.querySelector(".records").scrollTop=data.rs||0
+ scrollTo(0,data.y||0)
+ if(data.focus)Array.from(app.querySelectorAll("[data-a]")).find(x=>x.dataset.a===data.focus)?.focus({preventScroll:true})
+})
+function home(){
+ seq=0;state={v:"order",id:"A",tab:"overview"};mem={0:{state:{...state},y:0}}
+ history.replaceState({seq:0,epoch:++epoch},"","#start")
+ render()
+}
+function toast(msg){
+ const el=document.getElementById("toast")
+ el.textContent=msg;clearTimeout(flash);flash=setTimeout(()=>el.textContent="",3100)
+}
+function dialog(title,html,action="",act=""){
+ if(modal.open)modal.close()
+ modal.innerHTML=`<div class="head between"><h2 id="modalTitle">${title}</h2>${btn("","dismiss","btn back","X","关闭")}</div><div class="in stack">${html}</div>${action?`<footer>${btn("取消","dismiss")}${btn(action,act,"btn primary")}</footer>`:""}`
+ modal.showModal()
+}
+function chooseOrder(){
+ dialog("切换订单",`<div>${orders.map(o=>`<button class="pick" data-a="order:${o.id}">${art(o,true)}<span class="grow"><b>${o.s} · ${o.c}</b><small>${o.name} · ${fmt(o.qty)} 件</small></span>${I(o.id===state.id?"Check":"ChevronRight")}</button>`).join("")}</div>`)
+}
+function routes(){
+ const paths=[
+ ["A","订单与开工","核对 5,000 米缺口，在物料页模拟发运，再回订单看变化。","order:A"],
+ ["B","同款两单","在报价 QT-004 对比两份合同的成交版本，点另一份合同返回。","mod:quote:A:QT-004"],
+ ["C","一票多单","从 NB-26083 点不同的合同号，核对各单分配，再返回原票。","mod:ship:A:NB-26083"],
+ ["D","跨年关账","切换 12 月和 1 月，核对两个颜色，点合同号回到对应月份。","mod:close:C:C-2026-12"],
+ ["E","批次来源","查手工寄样 SG-02，再选艾诺科发票，核对两类记录的归属。","mod:ship:A:MAN-02"],
+ ["F","一单多组","从梭织三组返回 DEMO-992，再点生产排单，确认能找到同一段。","mod:prod:A:A-1"],
+ ["G","整款与合同成本","从 CB-012 点两份合同，核对各单的采购成本和出库依据。","mod:cost:A:CB-012"]]
+ dialog("体验路线 · 方案 v1",`<div>${paths.filter(x=>role==="all"||!["D","G"].includes(x[0])).map(([,a,b,c])=>`<button class="pick" data-a="${c}"><span class="grow"><b>${a}</b><small>${b}</small></span>${I("ChevronRight")}</button>`).join("")}</div>${hint("合成样例，演练基准日为 2026 年 12 月 30 日。模拟动作仅在当前页生效。刷新或重置可还原。跟单视角会隐藏金额与财务入口。")}`)
+}
+function nav(){
+ const v=state.v==="order"?"orders":state.v
+ return `<aside><div class="brand"><div class="logo">${I("Layers",24)}</div>WeaveOps</div>
+ ${btn("全局搜索<span>⌘ K</span>","search","navitem find","Search")}
+ <nav aria-label="主导航">${Object.entries(modules).filter(([k])=>access(k)).map(([k,[n,ic]])=>btn(n,"all:"+k,"navitem "+(k===v?"active":""),ic)).join("")}</nav>
+ <div class="sideGap"></div><!--PLAN-LINK-->${btn("重置演示","reset","navitem","RotateCcw")}
+ <div class="who"><span class="avatar">演</span><div>交互设计 v1<small>仅演练数据</small></div></div></aside>`
+}
+function render(){
+ modal.close()
+ const o=get(state.id)
+ const title=state.v==="order"?`${btn("订单中心","all:orders","link")}${I("ChevronRight",14)}<span>${o.c}</span>`:`<span>${modules[state.v][0]}</span>`
+ const rootBack=state.v==="order"?"返回订单列表":"返回上一页"
+ const from=mem[seq-1]?.state
+ const body=state.v==="order"?orderView(o):state.v==="orders"?listView():moduleView()
+ app.innerHTML=nav()+`<main><header><div class="crumb">${btn("","menu","btn back mobile","Menu","主导航")}
+ ${seq||state.v==="order"?btn(from?`<span class="hidephone">返回${from.v==="order"?get(from.id).c:modules[from.v][0]}</span>`:"","back","btn back","ArrowLeft",from?"返回"+(from.v==="order"?get(from.id).c:modules[from.v][0]):rootBack):""}
+ ${title}</div><div class="tool">
+ <span class="soft">设计稿 v1 · 演练数据</span>
+ ${btn('<span class="hidephone">体验路线</span>',"guide","btn","Route","体验路线")}
+ <select id="role" aria-label="演示权限">${Object.entries(people).map(([k,n])=>`<option value="${k}" ${k===role?"selected":""}>${n}</option>`).join("")}</select></div></header>
+ <div class="body stack">${body}</div></main>`
+ const active=document.querySelector(".records .active")
+ if(active&&innerWidth<=760){const box=active.closest(".records");box.scrollTop=active.getBoundingClientRect().top-box.getBoundingClientRect().top}
+ scrollTo(0,0)
+}
+
+
+function orderView(o){
+ const m=state.anchor, amt=role==="all",id=o.id
+ const summary=`<section class="hero"><div class="ident">${art(o)}
+ <div class="grow"><div class="title"><h1>${o.s}</h1><h2>${o.name}</h2>${badge(...progress(o))}</div>
+ <div class="meta"><span>${o.customer}</span><span>合同 ${o.c}</span><span>工厂款 ${o.factory}</span></div>
+ <div class="meta"><span>${o.no}</span> ${jump("款式档案",focal(id,"style"))}</div></div>
+ ${metrics([["订单数量",fmt(o.qty)+" 件"],["合同交期",o.date]])}
+ ${btn("切换订单","choose","btn","ArrowLeftRight")}</div>
+ <div class="tabs">${[["overview","订单总览"],["sizes","分色与交付"],["activity","变更记录"]].map(([k,n])=>btn(n,"tab:"+k,state.tab===k?"active":"")).join("")}${jump("本单履约路径",focal(id,"flow"))}</div></section>`
+ if(state.tab==="sizes"){
+ const row=o.colors.map(([color,n])=>[color,fmt(n*.2),fmt(n*.4),fmt(n*.3),fmt(n*.1),fmt(n)])
+ return summary+card("颜色与尺码",table(["颜色","S","M","L","XL","合计 / 件"],[...row,["整单",...[.2,.4,.3,.1,1].map(x=>fmt(o.qty*x))]]),badge("合同来源只读"))+
+ card("交付计划",table(["计划交付","计划量","已实出","剩余","成衣出货"],[[o.date,fmt(o.qty),fmt(o.ship),fmt(o.qty-o.ship),jump("查看出货",focal(id,"ship","FG-"+id))]]))
+ }
+ if(state.tab==="activity")return summary+card("本单可追溯记录",`<div class="in">${activity(o,20)}</div>`,badge("仅列已关联事件"))
+ const missing=problem(o),inRoute=bills(o).filter(b=>!b.arrived)
+ const picks=lines(o),planned=o.plans.reduce((n,p)=>n+p[3],0)
+ const a=o.plans[0]
+ const headline=missing?`${missing.name}还有 ${asAmt(missing.need-missing.sent,missing)} 未发运`:inRoute.length?`${inRoute.length} 批物料在途，待核对到厂`:(o.ship===o.qty?"成衣已全部出货":"物料已到厂，待跟进生产进度")
+ const msg=missing?`${a?`${a[1].split("-").map(Number).join("月")}日上线`:"尚未排定生产"} · ${shortage(o).length} 项物料未发齐 · 整单齐套日待核实`:
+ inRoute.length?`${inRoute[0].key} · 预计 ${inRoute[0].eta} 到厂`:`成衣已实出 ${fmt(o.ship)} / ${fmt(o.qty)} 件`
+ const late=id==="A"&&inRoute.find(b=>b.key==="NB-26130")
+ const alert=`<section class="notice ${missing?"":"ok"}"><span class="ico">${I(missing?"TriangleAlert":inRoute.length?"Truck":"CircleCheck",21)}</span><div class="grow"><strong>${late?"天丝棉斜纹预计 1 月 4 日到厂，晚于首段上线 2 天":headline}</strong><small>${late?"NB-26130 · 5,000 米在途 · 另有 2 项未发齐":msg}</small></div>${late?btn("核对在途",focal(id,"ship",late.key),"btn","ArrowUpRight"):btn(missing?"核对备料":inRoute.length?"查看在途":o.ship===o.qty?"查看出货":"查看排单",missing?focal(id,"mat",missing.key):inRoute.length?focal(id,"ship",inRoute[0].key):o.ship===o.qty?focal(id,"ship","FG-"+id):focal(id,"prod"),"btn","ArrowUpRight")}</section>`
+ const mod=(k,desc,note,status,tone,key="")=>{
+ if(!access(k))return ""
+ const focus=m===k?state.key:""
+ return `<button class="biz ${m===k?"active":""}" data-a="${focal(id,k,focus||key)}" id="anchor-${k}">
+ <span class="row"><span class="iconbox">${I(modules[k][1],18)}</span><span class="name">${labels[k]}</span></span>
+ <span class="desc"><span class="value">${desc}</span><small>${focus?`已定位 ${esc(displayKey(k,focus))} · `:""}${note}</small></span>
+ ${badge(status,tone)}${I("ChevronRight",15)}</button>`
+ }
+ const deck=mod("quote",`${o.qt} · 已采用 V${o.v}`,amt?`成交 ${yuan(o.price)} / 件 · ${o.colors.length} 个颜色`:`${o.colors.length} 个颜色 · 查看采用依据`,id==="A"?"V3 跟进中":"已采用",id==="A"?"blue":"green")+
+ mod("mat",`入库满足 ${picks.filter(x=>x.received>=x.need).length} / ${picks.length} 项`,missing?`${missing.name} · ${asAmt(missing.need-missing.sent,missing)} 未发`:`已发齐 ${picks.length} 项`,missing?"未发齐":inRoute.length?"待到厂":"已到厂",missing?"amber":inRoute.length?"blue":"green",missing?.key)+
+ mod("prod",a?`${a[0]}${o.plans.length>1?` 等 ${o.plans.length} 个组`:""} · 已排 ${fmt(planned)} 件`:"暂无生产计划",a?`${a[1]} 至 ${o.plans.at(-1)[2]} · ${o.done===null?"实际完成未登记":`已完成 ${fmt(o.done)} 件`}`:"查看本单待排记录",planned?(o.done===o.qty?"已完成":o.done?"生产中":"已排单"):"待排单",planned?"blue":"amber")+
+ mod("ship",`物料 ${bills(o).length} 批 · ${inRoute.length} 批在途`,`成衣实出 ${fmt(o.ship)} / ${fmt(o.qty)} 件`,inRoute.length?"待到厂":missing?"待发运":o.ship===o.qty?"已出清":"到厂已记",missing?"amber":inRoute.length?"blue":"green",inRoute[0]?.key)+
+ (amt?mod("cost",o.report?`采购 ${yuan(o.purch)} / 件`:"暂无本合同核算记录",`报价估算 ${yuan(o.est)} / 件 · ${o.out?`出库 ${yuan(o.out)} / 件`:"出库待核"}`,o.out?"可对比":o.report?"仅采购":"待核算",o.out?"green":""):"")+
+ (amt?mod("close",o.close.map(x=>x[0]).join("、"),`分月安排 ${fmt(o.qty)} 件 · ${o.colors.length} 色`,o.close[0][2],o.close[0][2]==="已锁定"?"green":""):"")
+ const dates=[["12-30","物料发运",missing?"有缺口":inRoute.length?"在途":"已到厂",missing?"amber":inRoute.length?"blue":"green","mat"],[a?.[1]||"待定","首段上线",a?a[0]:"未排单",a?"blue":"","prod"],[o.plans.at(-1)?.[2]||"待定","计划完工",o.done===o.qty?"已完成":"待跟进",o.done===o.qty?"green":"","prod"],[o.date.slice(5),"合同交货",o.ship===o.qty?"已交货":`余 ${fmt(o.qty-o.ship)} 件`,o.ship===o.qty?"green":"","ship"]]
+ const timeline=card("交付节点",`<div class="in">${dates.map(([date,n,d,c,k],i)=>`<button class="step" data-a="${focal(id,k,i===0&&missing?missing.key:i===3?"FG-"+id:i===2&&o.plans.length>1?id+"-1":"")}"><time>${i===0?"当前":date}</time><span class="bullet ${c}"></span><b>${n}</b><small>${d}</small></button>`).join("")}</div>`,jump("订单流程",focal(id,"flow")))
+ return summary+alert+`<div class="grid">${card("本单业务",deck,`<span class="soft">${events.some(e=>e.id===id)?"含模拟记录 · "+events[0].t:"艾诺科快照 · 12-30 10:30"}</span>`)}
+ <div class="stack side">${timeline}
+ ${card("最近变化",`<div class="in">${activity(o,3)}</div>`,btn("全部"+I("ChevronRight",14),"tab:activity","link"))}
+ <div class="roads">${btn("跟单台",focal(id,"follow"),"btn","LayoutDashboard")}${btn("订单列表","all:orders","btn","List")}</div>
+ </div></div>`
+}
+function activity(o,n){
+ const rows=[...events.filter(e=>e.id===o.id),...(o.id==="A"?[{t:"12-29 16:40",name:"NB-26083 已到厂",m:"ship",key:"NB-26083"},{t:"12-28 09:20",name:"报价 V3 开始跟进",m:"quote",key:"QT-004",rev:3},{t:"12-26 14:10",name:"新增梭织三组排单",m:"prod",key:"A-1"}]:[]),{t:o.id==="E"?"11-01":"12-06",name:`采用 ${o.qt} · V${o.v}`,m:"quote"}]
+ return rows.slice(0,n).map(e=>`<button class="hit" data-a="${focal(o.id,e.m,e.key)+(e.rev?":"+e.rev:"")}"><span class="grow"><small>${e.t} · ${labels[e.m]}</small>${e.name}</span>${I("ChevronRight",15)}</button>`).join("")
+}
+function listView(){
+ return `<div class="between"><div class="row"><h2>订单列表</h2>${badge("5 单")}</div>${btn("查关联单据","search","btn","Search")}</div>
+ <div class="card in between">${field("listSearch","合同号、款号、客户或订单号",state.q)}
+ ${seg([["all","全部"],["risk","备料风险"],["pending","待排单"],["sent","已交货"]],state.filter,"filter")}</div>
+ <section class="card" id="ordersRows">${orderRows()}</section>`
+}
+function field(id,placeholder,value=""){return `<label class="field">${I("Search",16)}<input type="search" id="${id}" aria-label="${placeholder}" value="${esc(value)}" placeholder="${placeholder}"></label>`}
+function orderRows(){
+ const q=state.q.trim().toLowerCase()
+ const all=orders.filter(o=>[o.c,o.s,o.factory,o.customer,o.no,o.name].some(s=>s.toLowerCase().includes(q))&&
+ (state.filter==="all"||progress(o)[0]===({risk:"备料风险",pending:"待排单",sent:"已交货"})[state.filter]))
+ const offset=(state.page-1)*3
+ return `<div class="listrow labels"><span>款式 / 合同</span><span>客户 / 工厂款</span><span>订单量</span><span>当前跟进</span><span>交期</span><span></span></div>`+
+ (all.slice(offset,offset+3).map(o=>`<button class="listrow" data-a="order:${o.id}"><span class="row">${art(o,true)}<span><b>${o.s}</b><small>${o.c}</small></span></span>
+ <span>${o.customer}<small>${o.factory}</small></span><span>${fmt(o.qty)} 件</span>
+ <span>${badge(...progress(o))}<small>${problem(o)?problem(o).name+"未发齐":o.done===o.qty?"成衣已出清":o.plans[0][0]}</small></span><span>${o.date}</span>${I("ChevronRight",16)}</button>`).join("")||`<div class="empty">没有符合条件的订单　${btn("清空条件","all:orders","link")}</div>`)+
+ `<footer><span class="muted small">${all.length?offset+1:0}–${Math.min(offset+3,all.length)} / ${all.length} 单</span><button class="btn" data-a="pg:1" ${offset?"":"disabled"}>上一页</button><button class="btn" data-a="pg:2" ${offset+3>=all.length?"disabled":""}>下一页</button></footer>`
+}
+
+
+function records(k){
+ const list=[]
+ function add(key,title,note,ids,data){list.push({key,title,note,ids,data})}
+ if(k==="mat")for(const m of materials)add(m.key,m.name,m.po+" · "+get(m.id).c,[m.id],m)
+ if(k==="ship"){
+  for(const b of invoices)add(b.key,b.key,`${b.mode} · ${batchState(b)} · ${linkedOrders(b).length} 单`,linkedOrders(b),b)
+  add("MAN-02","手工批次 SG-02","手工台账 · 独立登记",["A"],{manual:true})
+ }
+ for(const o of orders){
+  const id=o.id
+  if(k==="prod"){
+   if(!o.plans.length)add(id+"-0",o.s+" · 待排",o.c,[id],null)
+   o.plans.forEach((p,i)=>add(id+"-"+i,p[0]+` · ${p[1]}`,`${o.s} · ${o.c} · ${fmt(p[3])} 件`,[id],p))
+  }
+  if(k==="ship")add("FG-"+id,"成衣 · "+o.c,`${o.s} · 实出 ${fmt(o.ship)} 件`,[id],{garment:true})
+  if(k==="close")for(const row of o.close)add(id+"-"+row[0],`${row[0]} · ${row[2]}`,`${o.c} · ${fmt(row[1])} 件`,[id],row)
+  if(k==="quote"||k==="style"||k==="cost"){
+   const shared=k==="cost"?o.report||"none-"+id:o.qt
+   if(!list.some(r=>r.key===shared)){
+    const ids=orders.filter(x=>k==="cost"?(x.report||"none-"+x.id)===shared:x.qt===shared).map(x=>x.id)
+    add(shared,k==="style"?o.s+" · "+o.name:k==="cost"?o.report||"暂无核算":o.qt,`${o.s} · ${ids.length} 份合同`,ids,o)
+   }
+  }
+  if(k==="flow"||k==="follow")add(id,o.s+" · "+o.c,k==="flow"?o.name:progress(o)[0],[id],o)
+ }
+ return list
+}
+function displayKey(k,key){return records(k).find(r=>r.key===key)?.title||""}
+function scopedRecords(){
+ return records(state.v).filter(r=>!state.id||r.ids.includes(state.id))
+}
+function recOf(){
+ const list=scopedRecords()
+ return state.key?list.find(r=>r.key===state.key):state.id?list[0]:null
+}
+function backContract(id,k,key,text=""){
+ return btn((text||get(id).c)+" "+I("ArrowUpRight",14),`order:${id}:${k}:${key}`,"orderLink")
+}
+function moduleView(){
+ const {v:k,id}=state,scope=get(id),list=scopedRecords(),r=recOf(),obj=r&&get(id||r.ids[0])
+ const related=r&&k==="mat"?unique(materials.filter(x=>x.po===r.data.po).map(m=>m.id)):r?.ids
+ const keyFor=x=>k==="mat"?materials.find(m=>m.id===x&&m.po===r.data.po).key:r.key
+ const association=r?related.map(x=>backContract(x,k,keyFor(x))).join(""):""
+ const reverse=r?card("关联订单",`<div class="in stack">${related.map(x=>{
+ const o=get(x)
+ return `<div class="between ${x===id?"linked":""}"><div class="row">${art(o,true)}<span>${backContract(x,k,keyFor(x))} ${x===id?badge("当前订单","blue"):""}<small>${o.s} · ${o.no} · ${fmt(o.qty)} 件</small></span></div>${btn("查看订单 "+I("ArrowRight",14),`order:${x}:${k}:${keyFor(x)}`,"btn")}</div>`
+ }).join("")}</div>`,badge(related.length+" 单")):""
+ const top=scope?`<div class="strip">${I("ClipboardList")}<span>当前订单</span>${backContract(id,k,r?.key||"")}<span class="grow">${scope.s} · ${scope.factory} · ${fmt(scope.qty)} 件</span>${btn("查看全部","all:"+k,"link")}</div>`:
+ `<div class="between"><span class="row"><h2>${modules[k][0]}</h2>${badge("全部记录")}</span>${btn("查找单据","search","btn","Search")}</div>`
+ const names={mat:"物料需求",ship:"出运记录",prod:"排单段",close:"关账月份",quote:"报价单",cost:"本人核算记录",style:"款式",follow:"跟进订单",flow:"履约订单"}
+ const sidebar=card(names[k],`<div class="records">${list.map(x=>`<button data-a="record:${x.key}" class="rline ${x.key===r?.key?"active":""}"><span class="grow"><b>${x.title}</b><small>${x.note}</small></span>${I("ChevronRight",14)}</button>`).join("")}</div>`,badge(list.length+" 条"))
+ const pane=r?`<div class="stack"><section class="card"><div class="detailTop between"><div><small>${modules[k][0]} · ${scope?"本单定位":"全部范围"}</small><h2>${r.title}</h2></div><div class="actions">${association}</div></div>${recordBody(k,r,obj)}</section>${reverse}</div>`:
+ `<div class="card empty">${I("ListTree",32)}<h2>${state.key?"当前记录已失效":"选择一条记录"}</h2><p class="muted">${state.key?"请重新核对记录归属。":"选择后可查看明细和关联订单。"}</p></div>`
+ return top+`<div class="two">${sidebar}<div id="recordPane" tabindex="-1">${pane}</div></div>`
+}
+function recordBody(k,r,o){
+ const ids=r.ids,data=r.data,id=o.id,key=r.key,amt=role==="all",focus=state.id
+ const sub=(t,html,act="")=>`<div class="in"><div class="between subhead"><h3>${t}</h3>${act}</div>${html}</div>`
+ const moves=items=>!focus&&ids.length>1?`<div class="in">${hint("本记录关联多张订单，点击合同号查看该单的其他板块。")}</div>`:`<div class="in roads">${items.filter(([n,m])=>access(m)).map(([n,m,key])=>btn(n+" "+I("ArrowUpRight",14),focal(id,m,key),"btn")).join("")}</div>`
+ const withOrder=(oid,extra="")=>backContract(oid,k,extra||key)
+ if(k==="quote"||k==="style"){
+  const versions=key==="QT-004"?[3,2]:[o.v]
+  const version=state.rev||(!focus?versions[0]:o.v)
+  const affected=ids.map(get).filter(x=>x.v===version)
+  const head=`<div class="in ident">${art(o)}<div class="grow"><h2>${o.s} · ${o.name}</h2><div class="meta">${o.customer} · ${o.qt}</div>${badge(`${versions.length} 个报价修订`,"blue")}</div></div>`
+  if(k==="style")return head+sub("同款合同",table(["订单","工厂款","数量","采用版"],ids.map(x=>mark([withOrder(x),get(x).factory,fmt(get(x).qty),`V${get(x).v}`],x===focus))))+moves([["查看关联报价","quote"],["本单成本","cost"]])
+  return head+sub("报价版本",`<div class="stack">${seg(versions.map(v=>[v,`V${v} · ${v===versions[0]?"最新":"历史"}`]),version,"revision")}
+  ${hint(`V${version} 已确认 · ${affected.length} 单采用${key==="QT-004"&&version===3?" · DEMO-992 仅跟进新版，仍按 V2 成交":""}`)}</div>`)+
+  table(["关联合同","采用修订","颜色","件数",...(amt?["实际成交 / 件"]:[])],ids.flatMap(x=>get(x).colors.map(([c,n])=>mark([withOrder(x),`V${get(x).v}`,c,fmt(n),...(amt?[yuan(get(x).price)]:[])],x===focus))))+
+  (!focus&&ids.length>1?"":sub("本单成交依据",`<div class="between"><span>${withOrder(id)} · V${o.v} · 合同交期 ${o.date}</span>${amt?badge("整单 "+yuan(o.price*o.qty),"green"):""}</div>`))+moves([["款式档案","style"],["本单成本","cost"],["关账分月","close"]])
+ }
+ if(k==="mat"){
+  const m=data,peers=materials.filter(x=>x.po===m.po),rel=invoices.filter(b=>b.items.some(([x])=>x===key))
+  return sub(m.spec,metrics([["需求",asAmt(m.need,m)],["入库",asAmt(m.received,m)],["已发",asAmt(m.sent,m)],["到厂",asAmt(m.arrived,m)]]),badge(m.sent<m.need?"待发 "+asAmt(m.need-m.sent,m):m.arrived===m.need?"已到厂":"在途",m.sent<m.need?"amber":"blue"))+
+  sub(`${m.po===m.vendor?m.po:m.po+" · "+m.vendor}`,table(["归属合同","物料","需求","入库","待发"],peers.map(x=>mark([withOrder(x.id,x.key),x.name,asAmt(x.need,x),fmt(x.received),fmt(x.need-x.sent)],x.key===key))))+
+  sub("关联出运",`<div class="actions">${rel.map(b=>btn(b.key+" · "+batchState(b),focal(id,"ship",b.key),"btn","Ship")).join("")||'<span class="muted">本行尚未发运</span>'}</div>`,key==="M01"&&!m.sent?btn("模拟发运","dispatch","btn primary","Truck"):"")+
+  moves([["查看本单排单","prod"],["出运批次","ship"],["跟单台","follow"]])
+ }
+ if(k==="ship"){
+  if(data.manual)return sub("手工台账 · SG-02",pairsLocal([["记录归属",withOrder("A")],["记录内容","样衣色卡 · 1 份"],["状态","已寄出，待核对"]])+hint("独立的手工寄样记录，不计入艾诺科物料发运或成衣交付。"))+moves([["本单物料","mat"]])
+  if(data.garment)return sub("成衣出货 · 合同实出",metrics([["订单",fmt(o.qty)+" 件"],["已实出",fmt(o.ship)+" 件"],["未出",fmt(o.qty-o.ship)+" 件"]]))+sub("出货记录",o.ship?table(["出货单","合同","实出件数"],[["CK-"+o.c.slice(-3),withOrder(id),fmt(o.ship)]]):hint("尚无成衣出货记录。物料批次签收不计入成衣交付。"))+moves([["关账分月","close"],["本单排单","prod"]])
+  const rows=data.items.map(([mk,q])=>[material(mk),q])
+  return sub("艾诺科 · "+data.mode,metrics([["发运日",data.date],[data.arrived?"到厂日":"预计到厂",data.eta],["关联订单",`${ids.length} 单`]]),badge(batchState(data),data.arrived?"green":"blue"))+
+  sub("整票分配",table(["合同","需求行","本行分配","状态"],rows.map(([m,q])=>mark([withOrder(m.id),jump(m.name,focal(m.id,"mat",m.key)),asAmt(q,m),batchState(data)],m.id===focus))))+
+  sub("操作范围",hint(ids.length>1?(focus?"整票包含多份合同。高亮行属于当前订单，查看其他合同可点击对应合同号。":"以上合同共用此票，各项按分配行分别核对。"):"本票仅关联一张订单。"),key==="NB-26130"&&!data.arrived?btn("模拟登记到厂","arrive","btn primary","PackageCheck"):"")+
+  moves([["本单备料","mat",rows.find(([m])=>m.id===id)[0].key],["成衣出货","ship","FG-"+id]])
+ }
+ if(k==="prod"){
+  const risk=problem(o)
+  return sub("订单排单",`<div class="between">${withOrder(id)}<span>${o.s} · ${o.factory}</span>${badge(data?"有效排单":"未排单",data?"blue":"amber")}</div>`)+
+  (data?sub("计划与执行",metrics([["生产组",data[0]],["计划起止",data[1]+" — "+data[2]],["本段计划",fmt(data[3])+" 件"],["整单实际完成",o.done===null?"未登记":fmt(o.done)+" 件"]])):sub("本单待排",hint("尚未安排生产组，计划日期待定。")))+
+  sub("整单备料",table(["物料","未发","未到厂","关联记录"],lines(o).map(m=>[m.name,asAmt(m.need-m.sent,m),asAmt(m.need-m.arrived,m),jump("查需求",focal(id,"mat",m.key))])),badge(risk?"开工前待核实":"按需求核对",risk?"amber":"blue"))+
+  moves([["查看出运","ship"],["订单流程","flow"]])
+ }
+ if(k==="close"){
+  const [month,num,status]=data
+  const subset=o.id==="C"?o.colors.filter((_,i)=>i===(month==="2026-12"?0:1)):o.colors
+  return sub("本单分月",`<div class="stack">${seg(o.close.map(x=>[id+"-"+x[0],x[0]]),key,"record")}${metrics([["归属月份",month],["计划数量",fmt(num)+" 件"],["确认数量",status==="已锁定"?fmt(num)+" 件":"未确认"]])}</div>`,badge(status,status==="已锁定"?"green":"blue"))+
+  table(["订单","颜色","分月数量","确认数量","成衣单价"],subset.map(([c,n])=>[withOrder(id),c,fmt(n),status==="已锁定"?fmt(n):"—",yuan(o.price)]))+
+  sub("财务依据",hint(status==="已锁定"?"已锁定期间仅展示该月冻结记录。":"本页展示本单的分月计划，确认产值以财务关账记录为准。"))+
+  moves([["成交依据","quote"],["生产记录","prod"],["成本核算","cost"]])
+ }
+ if(k==="cost"){
+  if(!o.report)return sub("当前合同",hint("没有能核实到本合同的本人核算记录。保留待核状态，未触发同步。"))+moves([["查看报价","quote"]])
+  return sub("整款核算 · "+o.s,table(["合同","工厂款","采购 / 件","出库 / 件","范围"],ids.map(x=>{
+   const v=get(x)
+   return mark([withOrder(x),v.factory,yuan(v.purch),v.out?yuan(v.out):"待核",v.out?"可对比":"仅采购"],x===focus)
+  })),badge("本人报告"))+
+  (!focus&&ids.length>1?"":sub(o.c+" · 本合同",metrics([["报价估算 / 件",yuan(o.est)],["采购 / 件",yuan(o.purch)],["出库 / 件",o.out?yuan(o.out):"待核"]])))+
+  sub("金额范围",hint("采购按合同件数，出库按满足条件的成衣实出件数。未取得完整依据时不计算实际利润。"))+
+  moves([["查成交版","quote"],["成衣出货","ship","FG-"+id],["本单关账","close"]])
+ }
+ const todos=lines(o).filter(x=>x.arrived<x.need)
+ if(k==="follow")return sub("当前跟进",todos.map(m=>btn(`<span class="grow"><b>${m.name}</b><small>${m.sent<m.need?"未发 "+asAmt(m.need-m.sent,m):"有在途分配"}</small></span>`+I("ChevronRight"),focal(id,"mat",m.key),"pick")).join("")||hint("物料到厂已覆盖。可继续核对生产和交货。"))+moves([["查看履约路径","flow"],["核对出运","ship"],["生产排单","prod"]])
+ return sub("本单履约路径",["quote","mat","prod","ship","cost","close"].filter(access).map((m,i)=>btn(`<span class="iconbox">${I(modules[m][1])}</span><span class="grow"><b>${labels[m]}</b><small>${[o.qt+" · V"+o.v,todos.length+" 项未到齐",o.plans.length+" 段排单",bills(o).length+" 批物料",o.report||"待核算",o.close.map(x=>x[0]).join(" / ")][i]}</small></span>`+I("ChevronRight"),focal(id,m),"pick")).join(""))+
+  (amt?sub("经营试算 · 采用报价方案",metrics([["订单成交",yuan(o.price*o.qty)],["报价估算",yuan(o.est*o.qty)],["预估毛利",yuan((o.price-o.est)*o.qty)]])):"")
+}
+function pairsLocal(rows){return rows.map(([k,v])=>`<div class="pair"><span>${k}</span><b>${v}</b></div>`).join("")}
+
+
+function searchPanel(){
+ dialog("全局搜索",`${field("searchAll","合同、款号、报价、采购单、发票或月份")}<div id="results"></div>`)
+ modal.querySelector("input").focus()
+ hits("")
+}
+function hits(str){
+ const q=str.trim().toLowerCase()
+ const matches=t=>t.toLowerCase().includes(q)
+ const found=[]
+ for(const o of orders)if(matches([o.no,o.c,o.s,o.name,o.factory,o.brand].join(" ")))found.push(["orders",`${o.s} · ${o.c}`,o.name,"order:"+o.id])
+ for(const m of ["ship","quote","mat","prod","close","cost","style"].filter(access)){
+  for(const r of records(m)){
+   if(matches(`${r.title} ${r.note} ${r.ids.map(x=>get(x).c).join(" ")}`))found.push([m,r.title,r.note,focal("",m,r.key)])
+  }
+ }
+ document.getElementById("results").innerHTML=found.slice(0,35).map(([m,title,note,act])=>btn(`${I(modules[m][1])}<span class="grow"><b>${title}</b><small>${modules[m][0]} · ${note}</small></span>${I("ChevronRight",15)}`,act,"pick")).join("")||`<div class="empty">没有匹配记录</div>`
+}
+function confirmMove(type){
+ if(type==="dispatch")dialog("模拟发运",pairsLocal([["来源","DEMO-992 · 需求 M01"],["物料","天丝棉斜纹 · 5,000 米"],["演练批次","NB-26130 · 陆运"],["预计到厂","2027-01-04 · 晚于首段上线 2 天"]])+hint("仅修改当前演练。将联动订单总览、物料、出运、排单备料和跟单台。"),"确认模拟发运","doDispatch")
+ else dialog("模拟登记到厂",pairsLocal([["批次","NB-26130"],["影响范围","DEMO-992 · 1 份合同"],["数量","天丝棉斜纹 · 5,000 米"]])+hint("仅在演练中把本票标记为今天到厂。其他物料缺口和成衣出货数量保持原样。"),"确认模拟到厂","doArrive")
+}
+function move(type){
+ const m=material("M01")
+ if(type==="doDispatch"){
+  if(m.sent||state.v!=="mat"||recOf()?.key!==m.key)return
+  m.sent=m.need
+  invoices.unshift({key:"NB-26130",date:"12-30",eta:"01-04",mode:"陆运",items:[[m.key,m.need]],arrived:false})
+  events.unshift({id:"A",t:"12-30 10:36",name:"天丝棉斜纹已发 5,000 米",m:"ship",key:"NB-26130"})
+  update({});toast("模拟发运完成 · 总览、批次与备料已更新")
+ }else{
+  const batch=invoices.find(b=>b.key==="NB-26130")
+  if(!batch||batch.arrived||state.v!=="ship"||recOf()?.key!==batch.key)return
+  batch.arrived=true;batch.eta="12-30";m.arrived=m.sent
+  events.unshift({id:"A",t:"12-30 10:42",name:"NB-26130 已登记到厂",m:"ship",key:batch.key})
+  update({});toast("已模拟到厂 · 仍需核对其他物料")
+ }
+}
+function homeRole(){
+ events=[];material("M01").sent=material("M01").arrived=0
+ if(invoices[0].key==="NB-26130")invoices.shift()
+ home()
+}
+function run(action){
+ const [cmd,k,arg,key,rev]=action.split(":")
+ modal.close()
+ document.querySelector("aside")?.classList.remove("open")
+ document.querySelector(".shade")?.remove()
+ if(cmd==="menu"){
+  document.querySelector("aside").classList.add("open")
+  app.insertAdjacentHTML("beforeend",'<div class="shade" data-a="dismiss"></div>')
+  return
+ }
+ if(cmd==="back")return back()
+ if(cmd==="reset")return dialog("重置演练",`<p>将清除本次模拟发运、到厂和选中记录，返回初始样例。不会影响正式系统。</p>`,"重置演示","restart")
+ if(cmd==="restart"){role="all";homeRole();toast("已恢复演练数据");return}
+ if(cmd==="guide")return routes()
+ if(cmd==="choose")return chooseOrder()
+ if(cmd==="search")return searchPanel()
+ if(cmd==="order"){
+  const tab=["mat","quote","prod","close","cost","ship"].includes(arg)&&access(arg)?arg:""
+  return go({v:"order",id:k,tab:"overview",anchor:tab,key:tab?key:""},tab)
+ }
+ if(cmd==="all"&&access(k))return go(k==="orders"?{v:"orders",q:"",filter:"all",page:1}:{v:k})
+ if(cmd==="mod"&&access(k))return go({v:k,id:arg,rev:rev?+rev:null,key:key||records(k).find(r=>r.ids.includes(arg))?.key})
+ if(cmd==="record"){
+  update({key:k,rev:null})
+  const pane=document.getElementById("recordPane")
+  if(innerWidth<=760)pane.scrollIntoView({block:"start"})
+  else if(pane.getBoundingClientRect().top<0)scrollTo(0,0)
+  return
+ }
+ if(cmd==="tab")return update({tab:k,anchor:"",key:""})
+ if(cmd==="filter")return update({filter:k,page:1})
+ if(cmd==="pg")return update({page:+k})
+ if(cmd==="revision")return update({rev:+k})
+ if(cmd==="dispatch"||cmd==="arrive")return confirmMove(cmd)
+ if(cmd==="doDispatch"||cmd==="doArrive")return move(cmd)
+}
+document.addEventListener("click",e=>{
+ const el=e.target.closest("[data-a]")
+ if(el)run(el.dataset.a)
+})
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&!e.isComposing){e.preventDefault();run("dismiss");return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();searchPanel()}
+})
+document.addEventListener("input",e=>{
+ if(e.target.id==="listSearch"){
+  state.q=e.target.value;state.page=1;document.querySelector("#ordersRows").innerHTML=orderRows()
+ }
+ if(e.target.id==="searchAll")hits(e.target.value)
+})
+document.addEventListener("change",e=>{
+ if(e.target.id==="role"){
+  role=e.target.value;const id=state.id||"A"
+  seq=0;state={v:"order",id,tab:"overview"};mem={0:{state:{...state},y:0}}
+  history.replaceState({seq:0,epoch:++epoch},"","#role-"+role)
+  render();toast("已切换至"+people[role])
+ }
+})
+home()
+
+</script>
+</body>
+</html>

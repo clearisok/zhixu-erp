@@ -1,4 +1,10 @@
-# 织序 Next · 开票记录与本人草稿
+# 织序 Next · 当前状态
+
+2026-12-30 · main **c397116beb0f54e674bcaeaa7a39a980a27c6d14** · [#306 订单中心双向联动方案 v1](tasks/active/issue306/README.md) · [离线交互稿](tasks/active/issue306/preview.html) · [需求](https://github.com/clearisok/zhixu-erp/issues/306)
+
+订单中心处于方案评审阶段。交互稿用五张合成订单演示九个板块的定位与反查，未连接正式应用。建议先处理排单定位、跨年关账与报价采用版本。关联口径与实施批次待用户评审。
+
+## 前序开票记录与本人草稿 · #296 合入前记录
 
 2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658)
 

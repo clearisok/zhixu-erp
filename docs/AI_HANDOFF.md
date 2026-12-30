@@ -1,4 +1,10 @@
-# Next · #296 集成与发布
+# 织序 Next · 订单中心设计评审
+
+2026-12-30 · main **c397116beb0f54e674bcaeaa7a39a980a27c6d14** · [#306 订单中心双向联动方案 v1](tasks/active/issue306/README.md) · [离线交互稿](tasks/active/issue306/preview.html) · [需求](https://github.com/clearisok/zhixu-erp/issues/306)
+
+设计分支 `chore/order-center-design-306` 仅含设计材料和文档基线。用合成页面核对多单反查、跨年分月与备料变化。#306 停在 Design，尚无应用开发、数据变更或发布授权。下一步核实该 Issue 的方案版本、获批范围及后续决定。
+
+## 前序 #296 集成与发布记录 · 已纳入主线
 
 2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658)
 
