@@ -56,15 +56,38 @@ class EdgeGuardTests(TestCase):
             with self.assertRaises(ValueError):
                 guard.check(url, method, body, 12)
         self.issue("personal")
-        with self.assertRaises(ValueError):
-            guard.check(login,"GET",args,12)
+        self.assertEqual(guard.check(login, "GET", args, 12), 12)
         self.assertEqual(guard.check(login,"GET",{**args,"userName":"other"},12),12)
         self.assertEqual((self.folder / "0.attempts").read_text().splitlines(), [
-            "100000 public login", "100000 public directory", "100000 personal login"])
+            "100000 public login", "100000 public directory",
+            "100000 personal login", "100000 personal login"])
         for params in [dict(until=99000),dict(issued=69999),dict(until=200000)]:
             self.issue(**params)
             with self.assertRaises(ValueError):
                 guard.check(login,"GET",args,12)
+
+    def test_personal_username_overlap_does_not_relax_login_guards(self):
+        login = self.base + AinuokeClient.LOGIN_PATH
+        args = dict(userName="ＰＵＢ", isCoverLogin="false")
+        self.issue("personal")
+        self.assertEqual(guard.check(login, "GET", args, 12), 12)
+        for delta in [dict(isCoverLogin="true"), dict(userName=""), dict(userName=1)]:
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                guard.check(login, "GET", {**args, **delta}, 12)
+        for role in ["public", "cost", "verify", "verify-cost"]:
+            self.issue(role)
+            with self.subTest(role=role), self.assertRaisesRegex(ValueError, "edge_login"):
+                guard.check(login, "GET", {**args, "userName": "other"}, 12)
+        self.issue("personal", until=99000)
+        with self.assertRaisesRegex(ValueError, "edge_lease"):
+            guard.check(login, "GET", args, 12)
+        self.issue("personal")
+        lease = json.loads(self.lease.read_text())
+        del lease["publicUser"]
+        self.lease.write_text(json.dumps(lease))
+        with self.assertRaisesRegex(ValueError, "edge_lease"):
+            guard.check(login, "GET", args, 12)
+        self.assertEqual((self.folder / "0.attempts").read_text(), "100000 personal login\n")
 
     def test_persistent_probe_budget(self):
         self.issue("verify")

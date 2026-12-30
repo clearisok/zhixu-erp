@@ -83,6 +83,7 @@ def check(url, method, body, timeout, *, draft=None):
     lease = json.loads(LEASE.read_bytes())
     pin = os.environ.get("WEAVEOPS_EDGE_GRANT", "")
     if (not re.fullmatch("[0-9a-f]{64}", pin) or lease["grant"] != pin
+            or not re.fullmatch("[0-9a-f]{64}", lease.get("publicUser", ""))
             or lease["role"] != role or not now < lease["until"] <= now + 90_000
             or not lease["issued"] <= now < lease["issued"] + 30_000
             or Path("/private/revoked").exists()):
@@ -98,8 +99,11 @@ def check(url, method, body, timeout, *, draft=None):
             raise ValueError("edge_plan")
         kind = "plan-" + draft.consume(method, url[len(base):], body, lease)
     elif method == "GET" and url == base + AinuokeClient.LOGIN_PATH:
-        if (body.get("isCoverLogin") != "false" or not body.get("userName")
-                or (account(body["userName"]) == lease["publicUser"]) == (role == "personal")):
+        # The collector identity pins non-personal roles. Personal logins use
+        # their own credentials even when the ERP username is the same.
+        username = body.get("userName")
+        if (body.get("isCoverLogin") != "false" or not isinstance(username, str) or not username.strip()
+                or (role != "personal" and account(username) != lease["publicUser"])):
             raise ValueError("edge_login")
         kind = "login"
     elif role == "personal" and url.startswith(base + "/kaijin/"):

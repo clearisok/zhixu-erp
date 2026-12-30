@@ -8,7 +8,7 @@ import time
 
 from . import edge_guard
 from .edge_reads import describe, build, require
-from .plan_draft import process_plan_draft, valid_request_id, validate_plan
+from .plan_draft import payment_header, process_plan_draft, valid_request_id, validate_plan
 
 CLAIMS = Path("/edge-state/plan-drafts")
 
@@ -64,6 +64,7 @@ class Draft:
         self.request_id = cmd["requestId"]
         self.claim = CLAIMS / hashlib.sha256(self.request_id.encode("ascii")).hexdigest()
         self.owner = owner
+        self.session = owner.session
         self.deadline = time.monotonic() + min(seconds, 180)
         self.authorize = authorize
         self.profile = {}
@@ -79,8 +80,8 @@ class Draft:
         step, verb, target, packet = self.pending
         self.pending = None
         require(method == verb and path == target and body is packet and self.owner.valid()
+                and lease["role"] == "personal" and self.owner.session is self.session
                 and self.owner.identity[0] == edge_guard.origin()
-                and edge_guard.account(self.owner.identity[1]) != lease["publicUser"]
                 and time.monotonic() < self.deadline)
         if step == "generate":
             _claim(self.claim)
@@ -104,7 +105,8 @@ class Draft:
         require(len(rows) == len(amounts) and {bill.ident(r, "DocumentID") for r in rows} == set(amounts))
         changes = {bill.ident(r): amounts[bill.ident(r, "DocumentID")] for r in rows}
         require(len(changes) == len(rows))
-        fixed = draft_form.build_payment_save(data["formObj"], child["formObj"], main, rows,
+        header = payment_header(main, self.plan)
+        fixed = draft_form.build_payment_save(data["formObj"], child["formObj"], header, rows,
                                               changes, self.plan["domestic"])
         # The engine timestamps the main and child envelopes at serialization.
         stamp = body["beginTime"]
@@ -182,7 +184,7 @@ class Draft:
         erp.ORIGIN = edge_guard.origin()
         erp._exchange = self.exchange
         try:
-            result = process_plan_draft({"token": self.owner.session.jwt_token}, self.plan, self.request_id)
+            result = process_plan_draft({"token": self.session.jwt_token}, self.plan, self.request_id)
             require((result["state"] != "draft" or self.stage == "done") and
                     (result["state"] != "rejected" or self.stage == "generate"))
             return result

@@ -1,9 +1,9 @@
-# 织序 Next · 报价精度与确认保护
+# Next · #296 集成与发布
 
-2026-12-29 · main **4c934a4ee527980686261ee379856b504fb24250** · `feat/quote-accuracy-275` · [#275](https://github.com/clearisok/zhixu-erp/issues/275)
+2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658)
 
-[开发授权与分阶段范围](tasks/active/issue275/quote-accuracy-v38.md)。v3.7 已实现金额、成本复核、对比与内部导出，v3.8 覆盖首次确认及跟进订单的逐色采用。v3.7 提交为 `69fb20e7a097d167a0fc58eec2f37d8592f9e089`，v3.8 提交为 `625cd3a6410824ee182da7f5c036e8d681eeb89a`。保留既有 0083，禁止改写历史成交。仅交付 PR，不合并、不部署。
+从已核实的 eab00b0576e0883b15ef89f648441215e1b32ae6 同步主线，保留双亲发布证据。沿用已绑定的 feat/module-289，继续前执行 `module verify --issue 289`。仅在精确候选 CI 通过后合并，复核前序报价发布和实际运行版本。
 
-[PR #303](https://github.com/clearisok/zhixu-erp/pull/303) 追加[报价页布局调整](tasks/active/issue275/quote-accuracy-v38.md#方案对比布局调整)。当前方案的「配置成本」在成本价下方，历史版本保留只读入口。
+先备份、演练恢复、排空在途并关闭专用入口。按 [内网规则](features/NEXT_EDGE.md) 逐项切换个人读取、接收、个人服务及网页。保持公共采集及成本服务运行。只读核实更正件，保留原件与回执，不重复追加。不得代登录、建单、送审或付款。
 
-[前序订单详情、采集与分码记录及限制](tasks/completed/2026-12-29-before-quote-275-v37/AI_HANDOFF.md)
+[#289 同号修订](tasks/completed/2026-12-30-289-296-integration/289-AI_HANDOFF.md) · [主线报价、订单与采集](tasks/completed/2026-12-30-289-296-integration/main-AI_HANDOFF.md)

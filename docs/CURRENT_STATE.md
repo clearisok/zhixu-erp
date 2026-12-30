@@ -1,9 +1,9 @@
-# 织序 Next · 报价中心
+# 织序 Next · 开票记录与本人草稿
 
-2026-12-29 · main **4c934a4ee527980686261ee379856b504fb24250** · [#275 v3.7 与 v3.8](tasks/active/issue275/quote-accuracy-v38.md) · `feat/quote-accuracy-275`
+2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658)
 
-报价中心统一普通报价十进制截位，在最新价格、所选历史价格和订单实际采用价格之间保持各自取价。经销报价首次确认前核对整版，补全缺项或在权限内说明例外。创建修订可回看跟进订单，采用新版按颜色逐一处理议价与独立工价。
+本分支保留 [#275 报价精度与确认保护](tasks/active/issue275/quote-accuracy-v38.md)及 [#300 订单同步与待定颜色](tasks/active/issue300-orders.md)。开票历史支持更正件与原件对照，内销和退税候选可合并为一张付款申请草稿。个人与采集账号可以同名，各自登录，个人申请逐步核实起始会话。沿用现有数据库，无新增迁移。
 
-沿用既有报价台账及 0083，无数据库迁移。历史偏差工具仅验证合成文件，未扫描或改写正式报价。本机编译、通用与权限测试、隔离数据库、Next 浏览器及发布基线检查通过。PR 供审核，未合并、未发布、未完成人工业务验收。
+v1 已单独开启指定员工的草稿权限。v2.1 需经 CI、合并和配对发布。新旧版本混用时关闭专用入口，复核后只允许指定本人确认。真实席位、来源可用性及回执待本人办理时核实。
 
-[原订单详情、分码接收及采集限制](tasks/completed/2026-12-29-before-quote-275-v37/CURRENT_STATE.md) · [本次验证](tasks/active/issue275/quote-accuracy-v38.md)
+[#289 同号修订](tasks/completed/2026-12-30-289-296-integration/289-CURRENT_STATE.md) · [主线报价、订单与采集](tasks/completed/2026-12-30-289-296-integration/main-CURRENT_STATE.md)
