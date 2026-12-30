@@ -1,0 +1,127 @@
+import json
+import os
+from time import monotonic
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+from ainuoke_bridge.next_ledger import read_ledger
+from ainuoke_bridge.next_issues import DOMESTIC, EXPORT, permitted
+
+FLAG = "WEAVEOPS_NEXT_DOMESTIC_ISSUES"
+
+
+class TestIssueReads(unittest.TestCase):
+    def setUp(self):
+        self.requests = []
+        self.owner = SimpleNamespace(valid=lambda: True, stopped=False,
+                                     session=SimpleNamespace(jwt_token="synthetic-session"))
+        self.window = SimpleNamespace(owner=self.owner, numbers={"TEST": "TEST"}, expires=monotonic()+30,
+                                      lookup={"TEST": dict(id="1", inside="F", style="S")})
+        self.request_id = str(uuid4())
+        self.lines = [dict(ExpContractNo="TEST", insideorderno="F", styleno="S", lx=kind, id=i,
+                           CnName="N", CnColor="red", QtyUnit="m", ckmxid=i, ckdh="O", ckrq="2026-01-02",
+                           cgdh="P", rkdh="R", OutStoreNum=10, ckhdyc=11)
+                      for kind, i in (("面料", 31), ("辅料", 32))]
+        self.detail = dict(id=32, MainID=999, InsideOrderNo="F", StyleNo="S", BillNo="O", FDate="2026-01-02",
+                           InStoreNo="R", PurContractNo="P", Status="生效", CnName="N", CnColor="red",
+                           Num=10, num_dyc=1, TotalNum=11, QtyUnit="m", cgprice="DO-NOT-KEEP")
+        self.fabric = [self.detail]
+        self.export = [dict(self.detail, BillNo="E")]
+        self.trim = [dict(self.detail, CKType=DOMESTIC), dict(self.detail, id=33, CKType=EXPORT)]
+        self.change = lambda report, query, rows: None
+        self.overflow = False
+        ctx = patch.dict(os.environ, {FLAG: "1"})
+        ctx.start()
+        self.addCleanup(ctx.stop)
+
+    def request(self, **args):
+        body = args["body"]
+        report = body["reportId"]
+        query = {c["fieldName"]: c["compareValue"] for c in body["sqlCdtn"]["conditionList"]}
+        self.requests.append((report, query))
+        if report == 6087051:
+            rows = self.lines
+        else:
+            self.assertTrue(permitted(body))
+            if report == 6086913:
+                self.assertEqual(query["InsideOrderNo"], "F")
+                rows = {None: self.fabric + self.export, DOMESTIC: self.fabric,
+                        EXPORT: self.export}[query.get("CKType")]
+            else:
+                self.assertEqual(report, 6086356)
+                self.assertEqual(query["StyleNo"], "S")
+                self.assertNotIn("CKType", query)
+                rows = self.trim
+        rows = [dict(r) for r in rows]
+        self.change(report, query, rows)
+        large = report == 6086356 and (self.overflow == "always" or self.overflow and "FDate" not in query)
+        if large:
+            rows = [rows[0]] * 750
+        return dict(reObj={"isOk": True}, reportId=report, dataCount=751 if large else len(rows),
+                    pageIndex=1, pageSize=750, dataList=json.dumps({"rows": rows}))
+
+    def run_pair(self, legacy=False):
+        spec = dict(report="6087051", contracts=["TEST"])
+        if not legacy:
+            spec["issueRequest"] = self.request_id
+        return read_ledger(spec, {"TEST": set()}, dict(baseUrl="https://example.invalid", password="fake-password"),
+                           self.owner, monotonic(), self, numbers=self.window.numbers,
+                           lookup=self.window.lookup, window=self.window)
+
+    def found(self):
+        return [r[2] for r in self.run_pair()["issues"]["rows"]]
+
+    def test_limited_scope_and_projection(self):
+        self.lines.append(dict(self.lines[1], ckmxid=33))
+        result = self.run_pair()
+        self.assertEqual(len(self.requests), 10)
+        self.assertEqual(result["issues"]["requestId"], self.request_id)
+        self.assertEqual([(r[:5], r[-1], len(r)) for r in result["issues"]["rows"]],
+                         [([0, "TEST", "31", "6086913", "32"], DOMESTIC, 22),
+                          ([1, "TEST", "32", "6086356", "32"], DOMESTIC, 22)])
+        self.assertNotIn("DO-NOT-KEEP", json.dumps(result))
+        self.assertNotIn("999", json.dumps(result["issues"]["rows"]))
+
+    def test_legacy_opt_in_and_directory(self):
+        os.environ[FLAG] = "0"
+        self.assertNotIn("issues", self.run_pair(True))
+        self.assertIn("problem", self.run_pair())
+        os.environ[FLAG] = "1"
+        self.window.lookup["TEST"]["inside"] = "OTHER"
+        self.assertEqual(self.found(), [])
+        self.window.expires = 0
+        self.assertIn("problem", self.run_pair())
+        self.assertEqual({r for r, _ in self.requests}, {6087051})
+
+    def test_conflicting_duplicate_unknown_and_reversal(self):
+        self.export = [dict(self.detail)]
+        self.assertEqual(self.found(), ["32"])
+        self.export = []
+        self.fabric *= 2
+        self.assertEqual(self.found(), ["32"])
+        for delta in (dict(id=1, MainID=32), dict(CKType=""), dict(Status="草拟"), dict(Num=-10),
+                      dict(num_dyc=0), dict(QtyUnit=""), dict(InStoreNo="X"), dict(CnColor="blue")):
+            self.trim = [{**self.detail, "CKType": DOMESTIC, **delta}]
+            self.assertEqual(self.found(), [])
+        self.trim = [dict(self.detail, CKType=DOMESTIC), dict(self.detail, CKType=EXPORT)]
+        self.assertEqual(self.found(), [])
+
+    def test_same_count_and_total_but_different_rows_rejects_whole_generation(self):
+        def change(report, query, rows):
+            if report == 6086356 and len(self.requests) % 2 == 0:
+                rows[0]["id"] += 1
+        self.change = change
+        self.assertEqual(self.run_pair(), {"problem": "logistics_ledger_changed"})
+
+    def test_bad_partition_and_oversize(self):
+        def change(report, query, rows):
+            if report == 6086913 and query.get("CKType") == EXPORT:
+                rows.clear()
+        self.change = change
+        self.overflow = True
+        self.assertEqual(self.found(), ["32"])
+        self.assertEqual(sum("FDate" in q for _, q in self.requests), 2)
+        self.overflow = "always"
+        self.assertEqual(self.found(), [])

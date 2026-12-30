@@ -708,6 +708,12 @@ test("Next wire limits hold only the affected order and preserve the paired scop
     /source_scope_mismatch/,
   );
 
+  const evidence = { version: 1 as const, requestId: frame.value.requestId, rows: [] };
+  const secured = { ...frame.value, materials: { ...frame.value.materials, issues: evidence } };
+  await verifyFreightDirectory(paired, secured, frame.link.checked);
+  evidence.requestId = randomUUID();
+  await assert.rejects(verifyFreightDirectory(paired, secured, frame.link.checked), /direct_report_invalid/);
+
   // No history round. An app restart must still use the paired directory,
   // even if a newer directory-only tick has already moved the pointer.
   const detached = restart(),

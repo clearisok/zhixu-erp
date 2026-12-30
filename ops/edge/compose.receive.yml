@@ -9,6 +9,7 @@ services:
     environment:
       NODE_ENV: production
       WEAVEOPS_NEXT_ORDER_DETAILS: "${WEAVEOPS_NEXT_ORDER_DETAILS:-0}"
+      WEAVEOPS_NEXT_DOMESTIC_ISSUES: "${WEAVEOPS_NEXT_DOMESTIC_ISSUES:-0}"
       WEAVEOPS_REVISION: ${NEXT_RECEIVER_REVISION:-${EDGE_REVISION:?required}}
     entrypoint: ["/bin/sh", "-ec", "umask 077; exec 9>/material-feed/worker.lock; flock -n 9; exec node dist/server/server/edge/receiver.js"]
     command: []
@@ -54,6 +55,7 @@ services:
   app:
     environment:
       WEAVEOPS_NEXT_ORDER_DETAILS: "${WEAVEOPS_NEXT_ORDER_DETAILS:-0}"
+      WEAVEOPS_NEXT_DOMESTIC_ISSUES: "${WEAVEOPS_NEXT_DOMESTIC_ISSUES:-0}"
       WEAVEOPS_TOOLBOX_WRITES: "0"
       WEAVEOPS_EDGE_ONLY: "1"
       WEAVEOPS_EDGE_OBSERVE: "1"
