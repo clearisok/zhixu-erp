@@ -1,5 +1,9 @@
 # 决策日志
 
+### D289-V2.2 · 只读检查独立于建单确认
+
+2026-12-30 · Active · [用户决定与范围](tasks/active/issue289-precheck.md)。补充 D289-V2.1。核平预览和本人可办理历史可以独立检查。仅查本人当前内网可见范围，报表未返回、查询不完整、已占用分别提示。[检查](../server/toolbox-plan-records.ts)不生成授权或占用，结果不随供应商稿发送。[实际生成](../tools/ainuoke-bridge/ainuoke_bridge/plan_draft.py)仍保留逐次确认及实时复核。
+
 ### D275-V3.7 与 V3.8 · 统一报价计算，分别确认锁版和成交变更
 
 2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8187635108) · [范围与证据](tasks/active/issue275/quote-accuracy-v38.md)

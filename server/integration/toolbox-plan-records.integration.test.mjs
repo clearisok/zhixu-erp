@@ -13,6 +13,15 @@ import { nextToolbox } from "../toolbox.ts";
 const options = { skip: missing, timeout: 100000 };
 const base = "/api/v1/toolbox/plan-records";
 
+async function preflight(user, body, changes = {}) {
+  const { checkedAt, ...result } = await user.api("/check", body);
+  assert.equal(new Date(checkedAt).toISOString(), checkedAt);
+  assert.deepEqual(result, {
+    available: 3, occupied: 0, missing: 0, changed: 0, extra: false,
+    payables: "checked", sameAmount: "clear", permission: "allowed", ...changes,
+  });
+}
+
 async function setup(t) {
   const f = await startFulfillment(t);
   const tools = await isolatedTools(t, { planDrafts: true });
@@ -138,6 +147,16 @@ test(
     assert.equal(first.reason, "");
     assert.ok(first.preview);
     assert.equal(first.sourceCount, 3);
+    const preview = { preview: first.preview };
+    await b.api("/check", preview, 409);
+    await a.api("/check", { ...preview, id: first.preview }, 400);
+    await a.api("/check", { ...preview, plan: {} }, 400);
+    await a.api("/check", preview, 400, { "X-Tool-Revision": "" });
+    await a.api("/check", preview, 409, { "X-Tool-Revision": "0".repeat(64) });
+    await a.api("/api/v1/toolbox/tasks/plan-check", { plan: {} }, 404, { "X-Plan-Check": "1" });
+    await preflight(a, preview);
+    assert.deepEqual((await a.api()).items, []);
+    assert.deepEqual(await a.events(), []);
     await b.api("", { preview: first.preview }, 409);
     await a.api("", { preview: first.preview, supplier: "fake" }, 400);
     const settled = await a.calculate(
@@ -152,6 +171,7 @@ test(
     assert.equal(settled.reason, "");
     assert.equal(settled.difference, "0.00");
     await a.api("", { preview: first.preview }, 409);
+    await a.api("/check", preview, 409);
     const detail = await a.api("", { preview: settled.preview });
     assert.equal(detail.state, "saved");
     assert.equal(detail.target, "29.99");
@@ -161,6 +181,9 @@ test(
     assert.equal((await a.api()).items.length, 1);
     assert.deepEqual((await b.api()).items, []);
     await b.api("/" + detail.id, undefined, 404);
+    await b.api("/check", { id: detail.id }, 404);
+    await preflight(a, { id: detail.id });
+    assert.equal((await f.pool.query("SELECT count(*)::int AS n FROM toolbox_plan_events")).rows[0].n, 0);
     await b.api("/" + detail.id + "/confirm", {}, 404);
     await a.api("/api/v1/toolbox/tasks/plan-draft", { plan: {} }, 404, { "X-Plan-Drafts": "1" });
     const c = await a.confirm(detail);
@@ -184,6 +207,7 @@ test(
     assert.equal((await a.api()).items[0].state, "draft");
     await a.api("/" + detail.id + "/confirm", {}, 409);
     const other = await b.api("", { preview: (await b.calculate()).preview });
+    await b.api("/check", { id: other.id }, 409);
     await b.send(other, await b.confirm(other), 409);
     assert.deepEqual(await b.events(), []);
     assert.deepEqual(await a.events(), ["1 draft-create", "1 draft-save", "1 draft-after-save"]);
@@ -212,9 +236,26 @@ test(
   "invoice plans · rejection may be rechecked, unknown outcome permanently reserves sources",
   options,
   async (t) => {
-    const { employee } = await setup(t);
+    const { f, employee } = await setup(t);
     const a = await employee("finance", "sample-one");
     const record = await a.api("", { preview: (await a.calculate()).preview });
+    const body = { id: record.id };
+    for (const [fault, expected] of [
+      ["already claimed", { available: 2, occupied: 1 }],
+      ["absent payable", { available: 2, missing: 1 }],
+      ["changed payable", { available: 2, changed: 1 }],
+      ["same total", { sameAmount: "found", permission: "unknown" }],
+      ["no grant", { permission: "denied" }],
+    ]) {
+      await a.fault(fault);
+      await preflight(a, body, expected);
+    }
+    await a.fault("");
+    await preflight(a, body);
+    assert.equal((await a.api("/" + record.id)).state, "saved");
+    assert.equal((await f.pool.query("SELECT count(*)::int AS n FROM toolbox_plan_events")).rows[0].n, 0);
+    assert.deepEqual(await a.events(), []);
+    // A later confirmation must still query the current permission.
     await a.fault("no grant");
     const before = await a.confirm(record);
     const r = await a.send(record, await a.confirm(record));
@@ -227,6 +268,7 @@ test(
     await a.api("/" + record.id + "/confirm", {}, 409);
     await a.fault("");
     const again = await a.api("", { preview: (await a.calculate()).preview });
+    await a.api("/check", { id: again.id }, 409);
     await a.send(again, await a.confirm(again), 409);
     assert.deepEqual(await a.events(), ["1 draft-create"]);
   },
@@ -251,6 +293,8 @@ test("linked correction · revoke stale confirmations and support a v1 replaceme
   assert.equal((await a.api()).items[0].corrects, previous.id);
   await b.api("/" + id, undefined, 404);
   await a.send(previous, stale, 409);
+  await a.api("/check", { id: previous.id }, 409);
+  await preflight(a, { id });
   await a.api("/" + previous.id + "/confirm", {}, 409);
   assert.deepEqual(await a.events(), []);
   assert.equal((await a.send(corrected, await a.confirm(corrected))).state, "draft");
@@ -287,6 +331,7 @@ test("mixed tickets · reopen, match saved rows and reject a swapped use", optio
   }
   assert.deepEqual(await a.events(), []);
   await a.fault("mixed");
+  await preflight(a, { id: record.id });
   const response = await a.send(record, await a.confirm(record));
   assert.equal(response.state, "draft", response.message);
   assert.deepEqual(await a.events(), ["1 draft-create", "1 draft-save", "1 draft-after-save"]);
@@ -354,6 +399,22 @@ test(
         await new Promise((resolve) => setTimeout(resolve, 100));
         await command("Page.handleJavaScriptDialog", { accept: true });
         await has("试算待确认");
+        const inspect = async () => {
+          await click("#planPrecheck");
+          await until("document.querySelector('#planCheckResult').innerText.includes('3/3')", "read-only check");
+          const report = await evaluate("document.querySelector('#planCheckResult').innerText");
+          assert.match(report, /同额付款单/);
+          assert.match(report, /建单权限/);
+          assert.equal(await evaluate("document.querySelector('#planPayment').open"), false);
+          assert.equal(await evaluate("performance.getEntriesByType('resource').some(r=>r.name.endsWith('/confirm')||r.name.endsWith('/draft'))"), false);
+          assert.deepEqual(await a.events(), []);
+        };
+        await inspect();
+        assert.equal((await a.api()).items.length, 0);
+        await screen("plan-check-preview");
+        await command("Emulation.setEmulatedMedia", { media: "print" });
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /建单前检查|同额付款单|建单权限|3\/3/);
+        await command("Emulation.setEmulatedMedia", { media: "screen" });
         await click("#planDraft");
         await until("document.querySelector('#planPayment').open", "payment details");
         await has("29.99");
@@ -370,6 +431,13 @@ test(
         assert.deepEqual(await a.events(), []);
         await click("#planBack");
         await click("#planRecords a");
+        await size(390);
+        await until("!!document.querySelector('#planPrecheck').offsetHeight", "history check");
+        assert.equal(await evaluate("document.querySelector('#planCheckResult').getClientRects().length"), 0);
+        await inspect();
+        await screen("plan-check-history-mobile");
+        assert.equal((await a.api()).items[0].state, "saved");
+        await size(1440);
         await click("#planDraft");
         await until("document.querySelector('#planPayment').open", "confirm saved");
         await screen("plan-draft-confirm");
@@ -426,8 +494,10 @@ test(
     policy.planDraftUsers.clear();
     const result = await a.calculate();
     assert.equal(result.drafts, false);
+    await a.api("/check", { preview: result.preview }, 403, { "X-Plan-Check": "1" });
     const saved = await a.api("", { preview: result.preview });
     await a.api("/" + saved.id + "/confirm", {}, 403, { "X-Plan-Drafts": "1" });
+    await a.api("/check", { id: saved.id }, 403, { "X-Plan-Check": "1" });
     assert.deepEqual(await a.events(), []);
     await f.pool.query(
       `INSERT INTO toolbox_plan_records(id,owner_id,supplier,target,invoice_count,calculation,rule,application)
@@ -444,6 +514,12 @@ test(
     assert.equal(new Set([...first.items, ...second.items].map((x) => x.id)).size, 32);
     assert.ok(!first.items.some((item) => item.data || item.plan || item.rule));
     assert.equal((await a.api("/" + saved.id)).data.text, result.text);
+    policy.planDraftUsers.add(a.id);
+    await f.pool.query(
+      "INSERT INTO toolbox_plan_rules(version,exchange_rate,tax_factor,uplift_factor,actor_id) SELECT 1,7,1,1,id FROM app_users LIMIT 1",
+    );
+    await a.api("/check", { id: saved.id }, 409);
+    await a.api("/check", { preview: result.preview }, 409);
   },
 );
 
