@@ -1,0 +1,18 @@
+{
+  "baselineSha": "fefd41aec172722c895932db692087c7029133bb",
+  "level": "V2",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue304-home-screen.md"
+  },
+  "pages": ["login", "navigation"],
+  "paths": [
+    "app/layout.tsx",
+    "public/branding/jingwei-180.png",
+    "public/branding/jingwei-192.png",
+    "public/branding/jingwei-512.png",
+    "public/branding/weaveops-home.json"
+  ],
+  "visibleDifference": "Next 从手机浏览器添加到主屏幕时使用白底蓝色经纬图标和 Weaveops 名称。页面内标志和标签页图标不变。",
+  "evidence": ["docs/tasks/active/issue304-home-screen.md"]
+}

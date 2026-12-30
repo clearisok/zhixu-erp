@@ -1,9 +1,7 @@
-# 织序 Next · 报价中心
+# 织序 Next · 手机主屏幕
 
-2026-12-29 · main **4c934a4ee527980686261ee379856b504fb24250** · [#275 v3.7 与 v3.8](tasks/active/issue275/quote-accuracy-v38.md) · `feat/quote-accuracy-275`
+2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#304 v1](tasks/active/issue304-home-screen.md) · `fix/304-next-home-screen`
 
-报价中心统一普通报价十进制截位，在最新价格、所选历史价格和订单实际采用价格之间保持各自取价。经销报价首次确认前核对整版，补全缺项或在权限内说明例外。创建修订可回看跟进订单，采用新版按颜色逐一处理议价与独立工价。
+Next 登录页和业务页向手机浏览器提供 B 款经纬图标与默认名称 `Weaveops`。本机构建和 Chrome 隔离登录测试通过。未合并、未部署，手机系统的添加弹窗与实际主屏幕待验。
 
-沿用既有报价台账及 0083，无数据库迁移。历史偏差工具仅验证合成文件，未扫描或改写正式报价。本机编译、通用与权限测试、隔离数据库、Next 浏览器及发布基线检查通过。PR 供审核，未合并、未发布、未完成人工业务验收。
-
-[原订单详情、分码接收及采集限制](tasks/completed/2026-12-29-before-quote-275-v37/CURRENT_STATE.md) · [本次验证](tasks/active/issue275/quote-accuracy-v38.md)
+[前序报价中心及数据限制](tasks/completed/2026-12-30-before-home-screen-304/CURRENT_STATE.md)

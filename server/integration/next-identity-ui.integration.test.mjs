@@ -23,6 +23,11 @@ test("Next shares the tab mark, keeps the rail aligned and discloses logout on r
       assert.equal(await evaluate(icon + ".getAttribute('href')"), "/branding/weaveops-next.svg");
       assert.ok(await evaluate("getComputedStyle(document.querySelector('.wn-brand i')).backgroundImage.includes(" + icon + ".href)"));
       assert.ok(await evaluate("(()=>{const i=new Image();i.src=" + icon + ".href;return i.decode().then(()=>i.naturalWidth>0)})()"));
+      for (const name of ["apple-mobile-web-app-title", "application-name"]) {
+        assert.equal(await evaluate(`document.head.querySelector('meta[name="${name}"]').content`), "Weaveops");
+      }
+      assert.equal(await evaluate("document.head.querySelector('link[rel=apple-touch-icon]').href"), f.origin + "/branding/jingwei-180.png");
+      assert.equal(await evaluate("document.head.querySelector('link[rel=manifest]').href"), f.origin + "/branding/weaveops-home.json");
     };
     const rail = async (width, collapsed) => {
       await until("document.querySelector('.ops-sidebar')?.offsetWidth===" + width, "rail size");
@@ -44,10 +49,29 @@ test("Next shares the tab mark, keeps the rail aligned and discloses logout on r
       if (expanded) assert.equal(width, anchor);
       await screen(name);
     };
-    await resize(1440);
-    await visit("/login");
+    // A phone must be able to resolve the full identity before receiving any login cookie.
+    await resize(390);
+    await visit("/login?returnTo=%2Fquote-center");
     await until("!!document.querySelector('input[name=username]')","login ready");
     await brand();
+    const manifest = await command("Page.getAppManifest");
+    assert.deepEqual(manifest.errors, []);
+    const { name, short_name, start_url, icons } = JSON.parse(manifest.data);
+    assert.equal(name, "Weaveops");
+    assert.equal(short_name, name);
+    assert.equal(start_url, "/");
+    const sizes = await evaluate(`Promise.all([
+      document.head.querySelector('link[rel=apple-touch-icon]').href,
+      ...${JSON.stringify(icons.map(i => new URL(i.src, manifest.url).href))}
+    ].map(async src => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return image.naturalWidth + "x" + image.naturalHeight;
+    }))`);
+    assert.deepEqual(sizes, ["180x180", ...icons.map(i => i.sizes)]);
+    assert.ok(sizes.includes("192x192") && sizes.includes("512x512"));
+    await resize(1440);
     await screen("w18-login");
     await login("finance");
     await visit("/quote-center");
