@@ -160,7 +160,7 @@ window.deskClient = (() => {
       });
     return checking;
   }
-  async function requireConnection() {
+  async function requireConnection(allowLogin = true) {
     if (identityLost) throw Error("账号已切换");
     const before = profile?.revision;
     let value = await statusOnly();
@@ -175,6 +175,7 @@ window.deskClient = (() => {
       );
     if (before && before !== value.revision) throw Error("账号配置已变化，请确认账号后重新操作。");
     if (!value.connected) {
+      if (!allowLogin) throw Error("请先连接本人的艾诺科账号，再检查。");
       notice("正在连接本人的艾诺科账号…");
       value = await readAccount(value.revision);
     }
@@ -204,7 +205,7 @@ window.deskClient = (() => {
         ...(revision ? { "X-Tool-Revision": revision } : {}),
       },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(suffix.endsWith("/draft") ? 255000 : 30000),
+      signal: AbortSignal.timeout(suffix.endsWith("/draft") ? 255000 : suffix === "/check" ? 200000 : 30000),
     });
     if (res.status === 401) clearIdentity();
     const value = await res.json();
@@ -329,9 +330,9 @@ window.deskClient = (() => {
     acceptPlan,
     showRule,
     records,
-    planConnection: async () => {
+    planConnection: async (allowLogin = true) => {
       try {
-        return await requireConnection();
+        return await requireConnection(allowLogin);
       } catch (e) {
         connectionError(e.message);
         throw e;

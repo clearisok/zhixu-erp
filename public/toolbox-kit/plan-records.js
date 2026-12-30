@@ -29,7 +29,55 @@ window.deskRecords = (() => {
   const isCurrent = (token) => deskClient.active() && token === generation;
   const error = (msg) => { el("RecordError").textContent = msg; };
 
+  let checkEpoch = 0;
+  function clearCheck() {
+    ++checkEpoch;
+    el("CheckResult").replaceChildren();
+    el("CheckResult").hidden = true;
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && deskClient.active()) clearCheck();
+  });
+  function showCheck(data, count) {
+    const issues = [];
+    if (data.payables !== "checked") issues.push("未能核实待应付明细");
+    if (data.occupied) issues.push("已占用 " + data.occupied + " 行");
+    if (data.missing) issues.push("未返回 " + data.missing + " 行，请核对可用范围");
+    if (data.changed) issues.push("明细有变化 " + data.changed + " 行");
+    if (data.extra) issues.push("请核实整组范围、采购类别及币种");
+    if (data.sameAmount === "found") issues.push("已有同额付款单，请先回查原单");
+    if (data.sameAmount === "unknown") issues.push("未能核实同额付款单");
+    if (data.permission === "denied") issues.push("未取得生成付款单权限");
+    if (data.permission === "unknown") issues.push("未能核实建单权限");
+    const fields = [
+      ["待应付", data.payables === "checked" ? data.available + "/" + count + " 行可用" : "待核实"],
+      ["同额付款单", { clear: "未发现", found: "已发现", unknown: "待核实" }[data.sameAmount]],
+      ["建单权限", { allowed: "已核实", denied: "无权限", unknown: "待核实" }[data.permission]],
+    ];
+    const output = el("CheckResult");
+    for (const [name, value] of fields) {
+      const field = document.createElement("span");
+      const result = document.createElement("strong");
+      result.textContent = value;
+      field.append(name, result);
+      output.append(field);
+    }
+    const time = document.createElement("time");
+    time.dateTime = data.checkedAt;
+    time.textContent = "检查于 " + stamp(data.checkedAt);
+    output.append(time);
+    if (issues.length) {
+      const reasons = document.createElement("div");
+      reasons.className = "planWhy";
+      reasons.textContent = issues.join("。");
+      output.append(reasons);
+    }
+    output.hidden = false;
+  }
+
   function clear() {
+    clearCheck();
+    el("Precheck").hidden = true;
     current = pending = undefined;
     if (dialog.open) dialog.close();
     el("Save").hidden = el("Draft").hidden = el("Reason").hidden = true;
@@ -43,6 +91,8 @@ window.deskRecords = (() => {
     el("Save").classList.toggle("primary", !info.drafts || !!info.reason);
     el("Draft").hidden = !available || !info.drafts;
     el("Draft").disabled = !!info.reason;
+    el("Precheck").hidden = el("Draft").hidden || el("Draft").disabled;
+    if (el("Precheck").hidden) clearCheck();
     const reason = info.reason || (!info.drafts ? "艾诺科建单未开放。" : "");
     el("Reason").hidden = !available || !reason || reason === record?.message;
     el("Reason").textContent = reason || "";
@@ -170,6 +220,7 @@ window.deskRecords = (() => {
   };
 
   function lock(on, label) {
+    if (on) clearCheck();
     working = on;
     el("Form").inert = el("Result").inert = on;
     el("Back").disabled = on;
@@ -192,9 +243,11 @@ window.deskRecords = (() => {
       g.id, g.purpose, g.lines.map(l => [l.id, l.value]),
     ]),
   ]);
-  async function prepare(payment) {
-    if (working || !current || dialog.open || (!payment && saved)) return;
-    lock(true, payment ? "正在核对本人连接…" : "正在保存开票需求…");
+  async function prepare(mode) {
+    if (working || !current || dialog.open || (mode === "save" && saved)) return;
+    const checking = mode === "check";
+    if (checking && el("Precheck").hidden) return;
+    lock(true, checking ? "正在检查待应付、同额付款单和建单权限…" : mode === "draft" ? "正在核对本人连接…" : "正在保存开票需求…");
     try {
       if (current.trial) {
         const trial = selection(current);
@@ -211,12 +264,22 @@ window.deskRecords = (() => {
         return;
       }
       const snapshot = current;
-      if (!payment) {
+      if (mode === "save") {
         saved = await deskClient.records("", { preview: snapshot.preview });
         return;
       }
       const info = saved || snapshot;
       if (!info.drafts || info.reason) return;
+      if (checking) {
+        const epoch = checkEpoch;
+        const revision = await deskClient.planConnection(false);
+        const valid = () => deskClient.active() && current === snapshot && epoch === checkEpoch && !info.reason;
+        if (!valid()) return;
+        const body = saved ? { id: saved.id } : { preview: snapshot.preview };
+        const result = await deskClient.records("/check", body, revision);
+        if (valid()) showCheck(result, info.sourceCount);
+        return;
+      }
       const revision = await deskClient.planConnection();
       if (!deskClient.active() || current !== snapshot || info.reason) return;
       pending = { snapshot, revision };
@@ -237,13 +300,15 @@ window.deskRecords = (() => {
       dialog.showModal();
     } catch (e) {
       if (!deskClient.active()) return;
-      if (!payment) error(typeof e.code === "string" ? e.message : "保存结果不明，请先返回开票记录查看。");
+      if (checking) error(e.code ? e.message : "建单前检查未完成，请核实连接后重试。");
+      if (mode === "save") error(typeof e.code === "string" ? e.message : "保存结果不明，请先返回开票记录查看。");
     } finally {
       if (deskClient.active()) lock(false);
     }
   }
-  el("Save").onclick = () => prepare(false);
-  el("Draft").onclick = () => prepare(true);
+  el("Save").onclick = () => prepare("save");
+  el("Precheck").onclick = () => prepare("check");
+  el("Draft").onclick = () => prepare("draft");
   el("Cancel").onclick = () => dialog.close();
   dialog.onclose = () => { pending = undefined; };
   el("Confirm").onclick = async () => {

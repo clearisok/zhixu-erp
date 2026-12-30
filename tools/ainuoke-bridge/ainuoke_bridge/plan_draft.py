@@ -210,22 +210,148 @@ def payment_header(main, plan):
     return {**main, "Remark": text}
 
 
-def _preflight(session, actor, plan):
-    """Match open payables without pretending a declaration is a VAT invoice."""
+def _match_line(row, expected, supplier):
     import billing_remote as bill
+    import erp
+    import review_remote as review
+
+    fresh = review._line(row)
+    sample = not expected["item"]
+    if sample:
+        _sample_fields(row)
+        for field in ("bgQty", "bgAmount"):
+            fresh[field] = fresh[field] or "0"
+    require(bill.same(erp.value(row, "CompanyName"), bill.COMPANY)
+            and bill.same(erp.value(row, "SupplierName"), supplier)
+            and fresh["currency"] in ("RMB", "CNY") and fresh["category"] in ("面料", "辅料"),
+            "付款主体、供应商、采购类别或币种不符，请重新导出待应付。")
+    require(not fresh["other"] and erp.value(row, "DZType") == "未对账"
+            and erp.value(row, "xzzt") in ("未限制", "否")
+            and valid_id(fresh["source"]),
+            "待应付已占用、已调整或状态和来源不完整，请重新核对。")
+    require(all(bill.same(fresh[k], expected[field]) for k, field in (
+                ("contract", "contract"), ("declaration", "declaration"), ("item", "item"),
+                ("name" if sample else "bgName", "name"), ("unit" if sample else "bgUnit", "unit")))
+            and all(erp.decimal(fresh[k]) == Decimal(expected[field]) for k, field in (
+                ("qty", "qty"), ("bgQty", "bgQty"), ("bgAmount", "declared"),
+                ("base", "base"), ("invoiced", "base")))
+            and erp.decimal(fresh["outQty"]) > 0,
+            "采购合同、报关信息、数量或原额已变化，请重新导出待应付。")
+    return fresh
+
+
+def _check_template(session, actor, heads):
+    import billing_remote as bill
+    import draft_remote as draft
+
+    if heads:
+        _, _, meta, child, _ = bill.payment_form(
+            session, next(iter(heads.values())), actor, for_draft=True)
+        draft._pp_template(meta, child)
+
+
+def _same_amount(heads, plan):
+    import billing_remote as bill
+    return any(bill.money(h, "TotalMoney") == Decimal(plan["expected"]) for h in heads.values())
+
+
+def _group_extra(extras, wanted, category):
+    import erp
+    return any((erp.norm(r["declaration"]), category) in extras for r in wanted.values() if r["item"])
+
+
+def _remaining(extras, row):
+    import billing_remote as bill
+    import erp
+    if (bill.same(erp.value(row, "CompanyName"), bill.COMPANY)
+            and erp.value(row, "CurrencyName") in ("RMB", "CNY")):
+        extras.add((erp.norm(erp.value(row, "InvoiceNo")), erp.value(row, "lx")))
+
+
+def check_plan(session, plan):
+    """Report existing evidence only. Never reserve a source or issue a payment command."""
+    import billing_remote as bill
+    import confirmation
     import draft_action
     import draft_remote as draft
     import erp
     import review_remote as review
 
+    require(getattr(erp._exchange, "__module__", None) != erp.__name__)
+    actor = confirmation.operator(session)
+    supplier = plan["supplier"]
+    result = dict(available=0, occupied=0, missing=0, changed=0, extra=False,
+                  payables="unknown", permission="unknown", sameAmount="unknown")
+    template = False
+    try:
+        heads = draft._pp_heads(session, actor, supplier)
+        result["sameAmount"] = "found" if _same_amount(heads, plan) else "clear"
+        _check_template(session, actor, heads)
+        template = True
+    except erp.Expired:
+        raise
+    except (erp.Stop, ValueError, KeyError, TypeError, ArithmeticError):
+        pass  # Keep unknown fields explicit. The independent report can still succeed.
+
+    grants = []
+
+    def button(page):
+        try:
+            draft_action.check_generate_button(page)
+            grants.append(True)
+        except ValueError:
+            grants.append(False)
+
+    try:
+        rows = review._query(session, actor, review.PAYABLES, [supplier], validate_page=button)
+    except erp.Expired:
+        raise
+    except (erp.Stop, ValueError, KeyError, TypeError, ArithmeticError):
+        return result
+    if grants and not all(grants):
+        result["permission"] = "denied"
+    elif grants and template:
+        result["permission"] = "allowed"
+
+    wanted = {r["id"]: r for r in plan["scope"]}
+    seen, categories, extras = set(), set(), set()
+    for row in rows:
+        key = bill.ident(row)
+        if key not in wanted:
+            _remaining(extras, row)
+            continue
+        require(key not in seen)
+        seen.add(key)
+        if erp.value(row, "BillNo"):
+            result["occupied"] += 1
+            continue
+        try:
+            fresh = _match_line(row, wanted[key], supplier)
+        except erp.Expired:
+            raise
+        except (erp.Stop, ValueError, KeyError, TypeError, ArithmeticError):
+            result["changed"] += 1
+            continue
+        categories.add((fresh["category"], fresh["currency"]))
+        result["available"] += 1
+    # The report excludes restricted or already reconciled items. Absence
+    # alone cannot tell us which of those conditions applies.
+    result.update(payables="checked", missing=len(wanted) - len(seen),
+                  extra=len(categories) > 1 or any(_group_extra(extras, wanted, c) for c, _ in categories))
+    return result
+
+
+def _preflight(session, actor, plan):
+    """Re-read every prerequisite at actual application time, even after a successful check."""
+    import billing_remote as bill
+    import draft_action
+    import draft_remote as draft
+    import review_remote as review
+
     supplier = plan["supplier"]
     before = draft._pp_heads(session, actor, supplier)
-    require(not any(bill.money(head, "TotalMoney") == Decimal(plan["expected"])
-                    for head in before.values()), "已有同额货款申请，请先回查原单。")
-    if before:
-        _, _, meta, child, _ = bill.payment_form(
-            session, next(iter(before.values())), actor, for_draft=True)
-        draft._pp_template(meta, child)
+    require(not _same_amount(before, plan), "已有同额货款申请，请先回查原单。")
+    _check_template(session, actor, before)
 
     def check_button(page):
         try:
@@ -241,40 +367,17 @@ def _preflight(session, actor, plan):
     for row in current:
         key = bill.ident(row)
         if key not in wanted:
-            if (bill.same(erp.value(row, "CompanyName"), bill.COMPANY)
-                    and erp.value(row, "CurrencyName") in ("RMB", "CNY")):
-                extras.add((erp.norm(erp.value(row, "InvoiceNo")), erp.value(row, "lx")))
+            _remaining(extras, row)
             continue
         expected = wanted[key]
         require(key not in selected)
-        fresh = review._line(row)
-        sample = not expected["item"]
-        if sample:
-            _sample_fields(row)
-            for field in ("bgQty", "bgAmount"):
-                fresh[field] = fresh[field] or "0"
-        require(bill.same(erp.value(row, "CompanyName"), bill.COMPANY)
-                and bill.same(erp.value(row, "SupplierName"), supplier)
-                and fresh["currency"] in ("RMB", "CNY") and fresh["category"] in ("面料", "辅料"),
-                "付款主体、供应商、采购类别或币种不符，请重新导出待应付。")
+        fresh = _match_line(row, expected, supplier)
         categories.add((fresh["category"], fresh["currency"]))
-        require(not fresh["other"] and erp.value(row, "DZType") == "未对账"
-                and erp.value(row, "xzzt") in ("未限制", "否")
-                and valid_id(fresh["source"]),
-                "待应付已占用、已调整或状态和来源不完整，请重新核对。")
-        require(all(bill.same(fresh[k], expected[field]) for k, field in (
-                    ("contract", "contract"), ("declaration", "declaration"), ("item", "item"),
-                    ("name" if sample else "bgName", "name"), ("unit" if sample else "bgUnit", "unit")))
-                and all(erp.decimal(fresh[k]) == Decimal(expected[field]) for k, field in (
-                    ("qty", "qty"), ("bgQty", "bgQty"), ("bgAmount", "declared"),
-                    ("base", "base"), ("invoiced", "base")))
-                and erp.decimal(fresh["outQty"]) > 0,
-                "采购合同、报关信息、数量或原额已变化，请重新导出待应付。")
         selected[key] = dict(row=fresh, adjustment=expected["adjustment"], pay=expected["pay"])
     require(set(selected) == set(wanted), "所选待应付已占用或不在可用范围，请重新导出。")
     require(len(categories) == 1, "采购类别或币种不一致，请分批核对。")
     category, _ = next(iter(categories))
-    require(not any((erp.norm(r["declaration"]), category) in extras for r in wanted.values() if r["item"]),
+    require(not _group_extra(extras, wanted, category),
             "同一报关号还有未选待应付，请核实整组范围。")
     return before, dict(supplier=supplier, expected=plan["expected"],
                         domestic=plan["domestic"], selected=selected, plan=plan)

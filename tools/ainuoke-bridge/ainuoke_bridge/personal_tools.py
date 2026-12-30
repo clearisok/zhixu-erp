@@ -19,7 +19,7 @@ import threading
 from .personal_session import PersonalSessions, local_sessions
 from .edge_sessions import RemoteSessions
 from .plan_limits import mount_plan, parse_rule
-from .plan_draft import process_plan_draft, rejected, valid_request_id, validate_plan
+from .plan_draft import check_plan, process_plan_draft, rejected, valid_request_id, validate_plan
 from .server_source import APPROVED_HTTP_ORIGIN
 
 
@@ -286,7 +286,7 @@ class PersonalDesk:
                 except (erp.Stop, billing_remote.Issue):
                     raise queue.Problem("未能完成个人对账查询，请核对单据和权限。", 422) from None
 
-        def draft_login():
+        def bound_session():
             with self.lock:
                 try:
                     check_login()
@@ -296,7 +296,7 @@ class PersonalDesk:
 
         class PersonalSource:
             def ensure_session(inner, _progress):
-                draft_login()
+                bound_session()
 
         def save_draft(plan, progress):
             if not can_write():
@@ -307,7 +307,7 @@ class PersonalDesk:
                 if not acquired:
                     return {"state": "blocked", "message": "有单据正在提交，未生成草稿。请稍后重新对账。"}
                 try:
-                    active, generation = draft_login()
+                    active, generation = bound_session()
                 except ValueError as exc:
                     return {"state": "blocked", "message": str(exc)}
                 with connected(active, generation):
@@ -336,6 +336,44 @@ class PersonalDesk:
         review.mount(api)
         mount_plan(api, invoice_plan)
 
+        @api.post("/api/plan-check")
+        def plan_check():
+            # Unlike the draft route, all traffic goes through the existing
+            # read adapter. No request id, writing slot, permit or form action.
+            remote = self.remote and os.environ.get("WEAVEOPS_EDGE_ONLY") == "1"
+            simulation = not self.remote and exchange is not None and os.environ.get("WEAVEOPS_EDGE_ONLY") != "1"
+            if (os.environ.get("TOOL_READ_ONLY") != "1" or os.environ.get("TOOL_PLAN_DRAFTS") != "1"
+                    or request.headers.get("X-Plan-Check") != "1" or not (remote or simulation)
+                    or "X-Plan-Drafts" in request.headers or "X-Tool-Writes" in request.headers):
+                raise queue.Problem("未开放建单前检查。", 403)
+            if not request.content_length or request.content_length > 512 * 1024:
+                raise queue.Problem("请核实待应付明细数量。", 400)
+            body = request.get_json(silent=True)
+            if type(body) is not dict or set(body) != {"plan"}:
+                raise queue.Problem("请重新核对开票记录。", 400)
+            plan = body["plan"]
+            try:
+                version, factor = parse_rule(request.headers.get("X-Plan-Rule"))
+                validate_plan(plan, factor)
+                if version != plan["version"]:
+                    raise ValueError
+            except (ValueError, TypeError, KeyError, ArithmeticError):
+                raise queue.Problem("开票明细或上限已变化，请重新核算。", 409) from None
+            try:
+                active, generation = bound_session()
+                with connected(active, generation):
+                    result = check_plan(active, plan)
+                with self.lock:
+                    check_login()
+                    if self.session() != active:
+                        raise queue.Problem("本人连接已变化，请重新检查。", 409)
+                return result
+            except erp.Expired:
+                self.expire_if_current(active, generation)
+                raise queue.Problem("本人连接已失效，请重新连接。", 409) from None
+            except (erp.Stop, ValueError, TypeError, KeyError, ArithmeticError):
+                raise queue.Problem("未能核实建单条件，请稍后重试。", 422) from None
+
         @api.post("/api/plan-draft")
         def plan_draft():
             # Independent capability. General writes stay disabled and this
@@ -363,7 +401,7 @@ class PersonalDesk:
                 if not acquired:
                     return rejected("有单据正在提交，请稍后重新确认。")
                 try:
-                    active, generation = draft_login()
+                    active, generation = bound_session()
                 except ValueError:
                     return rejected("本人连接已变化，请重新核对。")
                 if remote:

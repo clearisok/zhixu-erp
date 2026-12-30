@@ -235,9 +235,11 @@ function planResult() {
           <button id="planCopy">复制开票需求</button>
         </div>
         <button id="planSave" hidden>仅保存开票需求</button>
+        <button type="button" id="planPrecheck" aria-controls="planCheckResult" hidden>建单前检查</button>
         <button id="planDraft" class="primary" hidden>确认并生成付款单</button>
       </div>
     </div>
+    <div id="planCheckResult" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     <p id="planNote" role="status"></p>
     <p id="planReason" hidden></p>
     <textarea id="planText" aria-label="开票需求文字" readonly rows="8" hidden></textarea>

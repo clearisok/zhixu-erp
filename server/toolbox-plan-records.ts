@@ -6,15 +6,15 @@ import { HttpError } from "./http/errors.js";
 import { readJsonBody } from "./http/request.js";
 import { readPlanRule, type PlanRule } from "./toolbox-plan-rules.js";
 import { accountPort } from "./personal-ainuoke/route.js";
-import { issueDraft, type PaymentPlan, type Receipt } from "./toolbox-plan-draft.js";
+import { checkPayables, issueDraft, type PaymentPlan, type Receipt } from "./toolbox-plan-draft.js";
 
 const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const route = new RegExp(
-  "^/api/v1/toolbox/plan-records(?:[?]before=(" + uuid + ")|/(" + uuid + ")(/draft|/confirm)?)?$",
+  "^/api/v1/toolbox/plan-records(?:[?]before=(" + uuid + ")|/(" + uuid + ")(/draft|/confirm)?|(/check))?$",
 );
 export function recordsRoute(raw: string) {
   const match = route.exec(raw);
-  return match && { before: match[1], id: match[2], action: match[3] };
+  return match && { before: match[1], id: match[2], action: match[3] ?? match[4] };
 }
 type Context = { pool: Pool; actor: TrustedIdentity; socket: string; drafts: boolean };
 type Snapshot = { rule: PlanRule; data: Record<string, unknown>; plan: PaymentPlan };
@@ -147,7 +147,7 @@ function quantity(value: unknown) {
 
 // Bind the user-visible tickets to the exact, ordered payable rows again at
 // confirmation and at reservation. A v1 payload may only express one purpose.
-function problem(row: Row, version: number) {
+function problem(row: Pick<Row, "rule" | "data" | "plan" | "supplier" | "target" | "count" | "correctedBy">, version: number) {
   const { plan, data } = row;
   if (row.correctedBy) return "原记录已更正，请使用更正记录。";
   if (row.rule.version !== version || plan.version !== version)
@@ -252,14 +252,75 @@ async function transact<T>(pool: Pool, work: (client: PoolClient, version: numbe
   }
 }
 
+function selectedGroups(data: Record<string, unknown>) {
+  const groups = data.groups as { selected: boolean; issue: string }[];
+  return groups.filter((g) => g.selected && !g.issue);
+}
+
+async function requireFree(db: Pool | PoolClient, plan: PaymentPlan) {
+  const held = await db.query(
+    `SELECT 1 FROM toolbox_plan_records r ${latest}
+    WHERE (r.application->'ids') ?| $1::text[] AND e.state IN ('processing','draft','uncertain')
+    LIMIT 1`,
+    [plan.ids],
+  );
+  if (held.rowCount) conflict("所选待应付明细已有付款申请或正在核实，请先查单。");
+}
+
+async function requireConnection(ctx: Context, revision: string) {
+  const view = await accountPort(ctx.socket)(ctx.actor.userId, { action: "view" });
+  if ("error" in view || view.revision !== revision || view.state !== "enabled" || !view.connected)
+    conflict("本人连接已变化，请重新核对。");
+}
+
+// Inspect an existing owned record or the live preview. No save, advisory
+// lock, confirmation grant, reservation or call to the draft endpoint.
+async function precheck(ctx: Context, body: Record<string, unknown>, revision: string) {
+  if (!ctx.drafts) throw new HttpError(403, "plan_check_disabled", "当前未开放内网建单检查。");
+  const { actor, pool } = ctx;
+  const preview = Object.hasOwn(body, "preview");
+  const id = preview ? body.preview : body.id;
+  if (Object.keys(body).length !== 1 || typeof id !== "string" || !new RegExp("^" + uuid + "$").test(id))
+    invalid();
+  const generation = storeFor(pool).calculations.get(actor.userId);
+  async function snapshot() {
+    if (!preview) {
+      const row = await find(pool, actor, id as string);
+      if (!["saved", "rejected"].includes(row.state)) conflict("办理状态已变化，请先核对记录。");
+      return row;
+    }
+    const value = storeFor(pool).current.get(actor.userId);
+    if (!value || value.id !== id) conflict("核算结果已失效，请重新核算。");
+    const groups = selectedGroups(value.data);
+    return {
+      ...value, data: { ...value.data, groups }, count: groups.length, correctedBy: null,
+      supplier: String(value.data.supplier), target: String(value.data.target), attempt: 0,
+    };
+  }
+  async function verify() {
+    const row = await snapshot();
+    const rule = await readPlanRule(pool);
+    const reason = problem(row, rule.version);
+    if (reason) conflict(reason);
+    await requireFree(pool, row.plan);
+    await requireConnection(ctx, revision);
+    if (generation !== storeFor(pool).calculations.get(actor.userId)) conflict("核算结果已变化，请重新检查。");
+    return { plan: row.plan, rule, attempt: row.attempt };
+  }
+  const before = await verify();
+  const result = await checkPayables(ctx.socket, actor.userId, revision, before.rule, before.plan);
+  // A read may take several report pages. Recheck state after the last page.
+  const after = await verify();
+  if (after.attempt !== before.attempt) conflict("办理状态已变化，请重新检查。");
+  return { ...result, checkedAt: new Date().toISOString() };
+}
+
 async function save(ctx: Context, id: string) {
   const { actor, pool } = ctx;
   const value = storeFor(pool).current.get(actor.userId);
   if (!value || value.id !== id) conflict("核算结果已失效，请重新核算。");
   const { data, rule, plan } = value;
-  const groups = data.groups as { selected: boolean; issue: string }[];
-  // Leave unselected supplier lines out of the permanent history.
-  const selected = groups.filter((g) => g.selected && !g.issue);
+  const selected = selectedGroups(data);
   const count = selected.length;
   if (!count || !data.text || !plan || !Number.isSafeInteger(plan.count) || plan.count < 1) invalid();
   await transact(pool, async (db, version) => {
@@ -307,13 +368,7 @@ async function draft(ctx: Context, id: string, token: string, revision: string) 
     if (reason) conflict(reason);
     // The lookup spans owners deliberately. Do not disclose who holds a
     // conflicting source or which document it belongs to.
-    const held = await db.query(
-      `SELECT 1 FROM toolbox_plan_records r ${latest}
-      WHERE (r.application->'ids') ?| $1::text[] AND e.state IN ('processing','draft','uncertain')
-      LIMIT 1`,
-      [plan.ids],
-    );
-    if (held.rowCount) conflict("所选待应付明细已有付款申请或正在核实，请先查单。");
+    await requireFree(db, plan);
     await db.query(
       `INSERT INTO toolbox_plan_events(record_id, attempt, request_id, state)
       VALUES($1,$2,$3,'processing')`,
@@ -351,20 +406,15 @@ export async function planRecords(
     }
   } else if (request.method === "POST" && !path.before && (!id || path.action)) {
     const body = await readJsonBody(request, 512);
-    if (id) {
+    if (id || path.action === "/check") {
       const revision = request.headers["x-tool-revision"];
       if (typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision)) invalid();
+      if (path.action === "/check") return precheck(ctx, body, revision);
+      if (!id) invalid();
       if (path.action === "/confirm") {
         if (Object.keys(body).length) invalid();
         if (!ctx.drafts) throw new HttpError(403, "plan_draft_disabled", "当前未开放内网生成付款单。");
-        const view = await accountPort(ctx.socket)(actor.userId, { action: "view" });
-        if (
-          "error" in view ||
-          view.revision !== revision ||
-          view.state !== "enabled" ||
-          !view.connected
-        )
-          conflict("本人连接已变化，请重新核对。");
+        await requireConnection(ctx, revision);
         binding = revision;
       } else {
         if (
