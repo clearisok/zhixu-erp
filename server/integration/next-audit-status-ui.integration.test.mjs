@@ -366,12 +366,37 @@ test(
         }
         assert.equal(await evaluate("window.exportCalls"), 2);
         await evaluate("window.demoLimit=0");
-        const filter = async (value) => {
-          await evaluate(
-            "(()=>{const input=document.querySelector('.asa-filters label:last-of-type input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input," +
-              JSON.stringify(value) +
-              ");input.dispatchEvent(new Event('input',{bubbles:true}))})()",
+        const setInput = (name, value) =>
+          evaluate(`(() => {
+            const input = document.querySelector('.asa-filters input[name="${name}"]');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+            input.dispatchEvent(new Event('input', {bubbles:true}));
+          })()`);
+        for (const [name, value, message, button] of [
+          ["end", "2026-12-01", "结束日期不能早于开始日期", "查询"],
+          ["batch", "B".repeat(41), "最多 40", "仅失败"],
+          ["report", "R".repeat(81), "最多 80", "查询"],
+          ["contract", "C".repeat(81), "最多 80", "查询"],
+        ]) {
+          const requests = await evaluate("window.observed.length");
+          if (name === "end") await setInput("start", "2026-12-02");
+          await setInput(name, value);
+          await click(button);
+          await has(message);
+          await until(
+            `document.activeElement.matches('.asa-filters input[name="${name}"][aria-invalid="true"]') &&
+             document.activeElement.getAttribute('aria-describedby') === ${live}.id`,
+            `focus invalid ${name}`,
           );
+          assert.equal(await evaluate("window.observed.length"), requests);
+          assert.equal(await evaluate(`${excel}.disabled`), true);
+          assert.match(await evaluate(first + ".ariaLabel"), /DEMO-670/);
+          if (name === "contract") break; // Correct in place with the next query.
+          await click("清除");
+          await until(`!${excel}.disabled && !document.querySelector('.asa-filters [aria-invalid=true]')`, "reset filters");
+        }
+        const filter = async (value) => {
+          await setInput("contract", value);
           await click("查询");
         };
         await filter("NO-MATCH");

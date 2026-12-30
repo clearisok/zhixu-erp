@@ -34,6 +34,21 @@ const normalize = (values: Filters) => ({
   batch: values.batch.trim(),
   contract: values.contract.trim(),
 });
+function filterProblem(values: Filters) {
+  for (const field of ["start", "end"] as const) {
+    if (values[field] && !/^\d{4}-\d{2}-\d{2}$/.test(values[field]))
+      return { field, message: fieldNames[field] + "请使用四位年份。" };
+  }
+  if (values.start && values.end && values.start > values.end)
+    return { field: "end" as const, message: "结束日期不能早于开始日期。" };
+  for (const field of ["report", "batch", "contract"] as const) {
+    const max = field === "batch" ? 40 : 80;
+    if (values[field].length > max)
+      return { field, message: fieldNames[field] + "最多 " + max + " 个字符。" };
+    if (Array.from(values[field]).some((ch) => ch.charCodeAt(0) < 32))
+      return { field, message: "请移除" + fieldNames[field] + "中的制表符或其他控制字符。" };
+  }
+}
 function describe(values: Filters) {
   return (
     filterKeys
@@ -170,6 +185,14 @@ function AuditLedger() {
   const [downloadNote, setDownloadNote] = useState("");
   const draft = normalize(filters);
   const dirty = filterKeys.some((key) => draft[key] !== applied[key]);
+  const problem = filterProblem(draft);
+  function fieldFeedback(field: keyof Filters) {
+    const invalid = problem?.field === field;
+    return {
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": invalid || (field === "contract" && dirty) ? feedbackId : undefined,
+    };
+  }
   const canExport = !!result && result.total > 0 && !dirty && !exporting;
   const count = result ? `共 ${result.total} 批次` : "";
   const range = !result
@@ -184,7 +207,7 @@ function AuditLedger() {
             ? `当前第 ${offset + 1} 批。`
             : `当前第 ${offset + 1} 至 ${offset + result.rows.length} 批。`);
   const feedback = dirty
-    ? "筛选待应用，请查询后导出。" + (result ? "当前结果按「" + describe(applied) + "」显示。" : "")
+    ? (problem?.message ?? "筛选待应用，请查询后导出。") + (result ? "当前结果按「" + describe(applied) + "」显示。" : "")
     : downloadNote;
   const exportScope = `共 ${result?.total ?? 0} 批，${describe(applied)}，包含所有分页，可能包含同批次的其他合同。`;
   const stopDownload = useCallback(() => {
@@ -208,10 +231,16 @@ function AuditLedger() {
   }
   function apply(next: Filters, selector: string) {
     if (busy) return;
+    const normalized = normalize(next);
+    const invalid = filterProblem(normalized);
+    if (invalid) {
+      form.current?.querySelector<HTMLInputElement>(`input[name="${invalid.field}"]`)?.focus();
+      return;
+    }
     begin(selector);
     setFilters(next);
     setOffset(0);
-    setApplied(normalize(next));
+    setApplied(normalized);
   }
   function refreshRecords() {
     begin('[data-audit="refresh"]');
@@ -415,6 +444,7 @@ function AuditLedger() {
               name="start"
               tabIndex={0}
               type="date"
+              {...fieldFeedback("start")}
               value={filters.start}
               onChange={(e) => edit({ ...filters, start: e.target.value })}
             />
@@ -425,6 +455,7 @@ function AuditLedger() {
               name="end"
               tabIndex={0}
               type="date"
+              {...fieldFeedback("end")}
               value={filters.end}
               onChange={(e) => edit({ ...filters, end: e.target.value })}
             />
@@ -439,6 +470,7 @@ function AuditLedger() {
               enterKeyHint="search"
               aria-label="数据表名称或报表ID"
               placeholder="名称或报表ID"
+              {...fieldFeedback("report")}
               value={filters.report}
               onChange={(e) => edit({ ...filters, report: e.target.value })}
             />
@@ -481,6 +513,7 @@ function AuditLedger() {
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="search"
+              {...fieldFeedback("batch")}
               value={filters.batch}
               onChange={(e) => edit({ ...filters, batch: e.target.value })}
             />
@@ -493,7 +526,7 @@ function AuditLedger() {
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="search"
-              aria-describedby={dirty ? feedbackId : undefined}
+              {...fieldFeedback("contract")}
               value={filters.contract}
               onChange={(e) => edit({ ...filters, contract: e.target.value })}
             />

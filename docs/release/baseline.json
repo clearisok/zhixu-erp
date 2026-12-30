@@ -7898,6 +7898,15 @@
       "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
       "supersedes": "issue298-sync-audit-integration-84a18c28",
       "changeReason": "Retain the previously integrated sync records v1 evidence when importing the order size corrections from main after PR #302."
+    },
+    {
+      "id": "issue298-sync-audit-integration-fefd41ae",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "2918f9761597dfa1db1b3b8d6ee23b67cedaa895",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-integration-4c934a4e",
+      "changeReason": "Preserve the sync records evidence from the branch alongside the quote accuracy evidence imported from PR #303."
     }
   ],
   "pages": [
