@@ -204,10 +204,11 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     if (current.has(id) === unsafe) return current;
     const next = new Set(current); if (unsafe) next.add(id); else next.delete(id); return next;
   }), []);
-  const precision = useMemo(() => ({ unsafe: precisionUnsafe, valid: (draft: string) => {
+  const [discardInvalid, setDiscardInvalid] = useState(0);
+  const precision = useMemo(() => ({ discardInvalid, unsafe: precisionUnsafe, valid: (draft: string) => {
     if (!draft.trim()) return true;
     try { browserNumberFromExactDecimal(draft.endsWith(".") ? `${draft}0` : draft, "editor.input"); return true; } catch { return false; }
-  } }), [precisionUnsafe]);
+  } }), [discardInvalid, precisionUnsafe]);
   const quoteFrozen = isBrowserQuoteFrozen();
   const router = useRouter();
   const listParams = useSearchParams();
@@ -817,6 +818,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   // Validation and failed draft saves stop the original intent. In particular
   // an unrelated later upload must never resume a cancelled plan change.
   const stopDraftIntent = () => {
+    cancelMasterSwitch();
     setToast("");
     setQueuedPlan(null);
     pendingDraftSave.current = null;
@@ -1459,6 +1461,8 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
 
   const performMasterSwitch = async (intent: Exclude<MasterSwitchIntent, null>, mode: "keep" | "apply", sourceState = masterData) => {
     const sequence = ++masterSwitchSequenceRef.current;
+    const generation = editGeneration.current;
+    const version = persistence?.getVersion();
     const brandId = intent.kind === "brand" ? intent.value : revision.baseInfo.brandId;
     const salespersonId = intent.kind === "brand" ? "" : intent.value;
     const baseInfo = intent.kind === "brand"
@@ -1478,6 +1482,11 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
           });
         }
         if (sequence !== masterSwitchSequenceRef.current) return;
+        if (generation !== editGeneration.current || version !== persistence?.getVersion()) {
+          cancelMasterSwitch();
+          notify("报价已变化，请重新选择品牌或业务员。");
+          return;
+        }
       } catch (error) {
         if (sequence !== masterSwitchSequenceRef.current) return;
         if (error instanceof QuoteMasterServerError && error.status === 401) serverSession.invalidate();
@@ -1786,9 +1795,14 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       }} />}
     {serverError && (recoverable && persistence && !isHistorical && canEditQuote && can("quote.cost.view")
       ? <DraftRecovery persistence={persistence} message={serverError} draft={quote} planId={activeVersion.id}
-          unsafe={unsafeNumbers.size > 0 || serverBusy} attachments={recoverable === "attachment" ? attachmentController : undefined}
+          busy={serverBusy} unsafe={unsafeNumbers.size > 0} onDiscardInvalid={() => {
+            if (!window.confirm("仅放弃无法精确保存的数值，恢复为上一次有效值？其他草稿会保留。")) return;
+            setDiscardInvalid(value => value + 1);
+            setUnsafeNumbers(new Set());
+          }} attachments={recoverable === "attachment" ? attachmentController : undefined}
           onDiscard={discardAndReload} onApply={(snapshot, result) => {
             snapshot.accept();
+            cancelMasterSwitch();
             savedQuoteRef.current = structuredClone(snapshot.latest.quote);
             setQuote(result.merged);
             setIsDirty(result.changed);

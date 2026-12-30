@@ -7910,6 +7910,24 @@
         "next-plan-289-v2-decisions-20261229"
       ],
       "changeReason": "Preserve quote and order decisions alongside grouped invoicing and independent personal sessions for matching ERP usernames."
+    },
+    {
+      "id": "next-275-v39-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b7f04f02da7696c4693907073be9d42dbca7a11a",
+      "sha256": "3fb4755d41da48d08a6a74b870530d0c5c377d49c99e6077472d972e54f3d8e1",
+      "supersedes": "next-289-275-300-decisions-20261230",
+      "changeReason": "D275-V3.9 records explicit three-way review, version checks and handling of uncertain upload outcomes."
+    },
+    {
+      "id": "next-275-v39-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "b7f04f02da7696c4693907073be9d42dbca7a11a",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v38-business-rules",
+      "changeReason": "D275-V3.9 limits recovery to the current editable revision and retries to known non-commits."
     }
   ],
   "pages": [

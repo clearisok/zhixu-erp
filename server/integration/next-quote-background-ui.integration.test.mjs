@@ -48,7 +48,7 @@ test("Next serially saves edits made during a draft save, while image uploads ke
         try {
           if (upload) await pause(kind);
           const response = await send(input, options);
-          if (save && saves <= 3) await pause(kind);
+          if (save && (saves <= 3 || saves === 7)) await pause(kind);
           if (save && window.dropNextAck) {
             window.dropNextAck = false;
             throw new TypeError("Connection lost after commit");
@@ -270,6 +270,30 @@ test("Next serially saves edits made during a draft save, while image uploads ke
     await expectValue(note, "响应丢失");
     assert.equal((await repo.getById(id)).version, merged.version + 1);
     assert.deepEqual(await evaluate("window.writes"), ["save1", "save2", "save3", "save4", "save5", "save6"]);
+    // Precision errors entered while the conflict response is in flight are
+    // not serializable. Discard only the bad input and recover the valid wage.
+    await switchTo("成本");
+    await fill(labor, "2.99");
+    const ahead = await repo.getById(id);
+    ahead.quote.revisions[0].baseInfo.note = "同时修改备注";
+    await repo.save(ahead.quote, ahead.version);
+    await click("保存草稿");
+    await until("window.waitingFor === 'save7'", "blocked by concurrent edit");
+    await fill(labor, "1.0000000000000001");
+    await evaluate("window.releaseWrite()");
+    await has("仅放弃无效数值");
+    assert.equal(await evaluate(button("恢复草稿") + "?.disabled"), true);
+    await evaluate("window.confirm = () => false");
+    await click("仅放弃无效数值");
+    await expectValue(labor, "1.0000000000000001");
+    await evaluate("window.confirm = () => true");
+    await click("仅放弃无效数值");
+    await expectValue(labor, "2.99");
+    await click("恢复草稿", ".qd-recovery");
+    await click("恢复到编辑页", ".qd-review");
+    await click("保存草稿");
+    await until(button("已最新") + "?.disabled", "valid draft saved after discarding unsafe input");
+    await checkSaved("同时修改备注", "2.99");
     assert.deepEqual(errors, []);
   });
 });

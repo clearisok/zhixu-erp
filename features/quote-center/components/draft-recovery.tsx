@@ -18,11 +18,13 @@ type Props = {
   attachments?: Pick<QuoteAttachmentController, "load">;
   message: string;
   unsafe: boolean;
+  busy: boolean;
+  onDiscardInvalid: () => void;
   onApply: (snapshot: Snapshot, result: DraftMerge) => void;
   onDiscard: () => void;
 };
 
-export function DraftRecovery({ persistence, draft, planId, message, attachments, unsafe, onApply, onDiscard }: Props) {
+export function DraftRecovery({ persistence, draft, planId, message, attachments, unsafe, busy, onDiscardInvalid, onApply, onDiscard }: Props) {
   const session = useServerSession();
   const [open, setOpen] = useState(false);
   const [reading, setReading] = useState(false);
@@ -32,7 +34,7 @@ export function DraftRecovery({ persistence, draft, planId, message, attachments
   const [choices, setChoices] = useState<Record<string, DraftChoice>>({});
   const revision = draft.revisions.find(r => r.revisionId === draft.defaultRevisionId)!;
   const review = async () => {
-    if (reading || unsafe) return;
+    if (reading || unsafe || busy) return;
     setReading(true);
     setOpen(true);
     setError("");
@@ -85,7 +87,7 @@ export function DraftRecovery({ persistence, draft, planId, message, attachments
   });
   const remaining = result?.conflicts.filter(row => !choices[row.id]).length ?? 0;
   const apply = () => {
-    if (!snapshot || !result || remaining || error || unsafe) return;
+    if (!snapshot || !result || remaining || error || unsafe || busy) return;
     try { onApply(snapshot, result); }
     catch { setError("核对结果已过期，请重新核对。"); }
   };
@@ -97,7 +99,9 @@ export function DraftRecovery({ persistence, draft, planId, message, attachments
       </div>
       <div>
         <Button size="compact" variant="text" onClick={onDiscard} disabled={reading}>放弃草稿并重读</Button>
-        <Button size="compact" onClick={review} disabled={reading || unsafe}>{label}</Button>
+        {unsafe && <Button size="compact" variant="secondary" disabled={busy || reading}
+          onClick={onDiscardInvalid}>仅放弃无效数值</Button>}
+        <Button size="compact" onClick={review} disabled={reading || unsafe || busy}>{label}</Button>
       </div>
     </div>
     <Modal open={open} title={label} className="qd-review" onClose={() => setOpen(false)} closeDisabled={reading}
