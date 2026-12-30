@@ -1,0 +1,36 @@
+{
+  "baselineSha": "676542daff0fbd03bdf0091bbaf065b951b7a935",
+  "level": "V3",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue275/quote-prices-v36.md"
+  },
+  "pages": [
+    "quote-list",
+    "quote-detail"
+  ],
+  "paths": [
+    "features/next-desk/board/plan-estimate-dialog.tsx",
+    "features/next-desk/board/price-actions.tsx",
+    "features/next-desk/board/price-selection.ts",
+    "features/next-desk/board/quote-price-inspector.css",
+    "features/next-desk/board/quote-price-inspector.tsx",
+    "features/next-desk/quote-studio.tsx",
+    "features/quote-center/components/fx-ledger/overview.css",
+    "features/quote-center/components/fx-ledger/overview.tsx",
+    "features/quote-center/components/fx-ledger/shared.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/components/quote-entry-flow.css",
+    "features/quote-center/components/quote-entry-flow.tsx",
+    "features/quote-center/components/quote-pricing-settings.tsx",
+    "features/quote-center/components/server-summary-modal.tsx",
+    "features/quote-center/model/fx-ledger.ts",
+    "features/quote-center/model/quote-business-view.ts",
+    "features/quote-center/model/quote-price-summary.ts",
+    "features/quote-center/server/quote-server-client.ts"
+  ],
+  "visibleDifference": "工作台和报价版本页分列成本价、报价、确认价及单件差额，展示调价与订单信息并提供受保护的删除入口。填写报价合并金额和构成，报价加成率移入报价设置。普通保存和附件上传期间可继续编辑并切换三个页签。v3.6.1 在保存成功后自动续存等待期间的新修改，出错或冲突时保留输入并停止。",
+  "evidence": [
+    "docs/tasks/active/issue275/quote-prices-v36.md"
+  ]
+}

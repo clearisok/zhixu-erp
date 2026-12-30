@@ -1,9 +1,9 @@
-# Next · 开票需求与付款申请
+# 织序 Next · 开票记录与本人草稿
 
-2026-12-29 · main **67667661787497482d7fc5a32dd9eab7acb0a4cc** · [#289 v2](tasks/active/issue289-mixed-drafts.md) · [原状态](tasks/completed/2026-12-29-before-289-v2/CURRENT_STATE.md)
+2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658)
 
-正式站已保存指定的更正记录，旧记录仍在。v1 已[单独启用指定员工的草稿权限](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8181473135)，原内网端仍拦截个人与采集账号同名的请求。保留 [#284 内网观察与权限条件](features/NEXT_EDGE.md)。
+本分支保留 [#275 报价精度与确认保护](tasks/active/issue275/quote-accuracy-v38.md)及 [#300 订单同步与待定颜色](tasks/active/issue300-orders.md)。开票历史支持更正件与原件对照，内销和退税候选可合并为一张付款申请草稿。个人与采集账号可以同名，各自登录，个人申请逐步核实起始会话。沿用现有数据库，无新增迁移。
 
-[#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) 本机候选移除跨角色同名限制，沿用本人独立登录。隔离回归通过，尚未发布。实际席位、会话并存和来源占用需在本人办理时核实。
+v1 已单独开启指定员工的草稿权限。v2.1 需经 CI、合并和配对发布。新旧版本混用时关闭专用入口，复核后只允许指定本人确认。真实席位、来源可用性及回执待本人办理时核实。
 
-本机候选可在同一份开票需求中合并内销和退税候选，确认页和一张草稿的备注分列两种金额。历史记录显示更正关系并保护原件。新协议要求网页、个人服务和内网两端兼容。本机测试通过，送交评审，暂未发布。
+[#289 同号修订](tasks/completed/2026-12-30-289-296-integration/289-CURRENT_STATE.md) · [主线报价、订单与采集](tasks/completed/2026-12-30-289-296-integration/main-CURRENT_STATE.md)

@@ -137,7 +137,7 @@ export function mapPriceVersionForExport(priceVersion: PriceVersion, revision: Q
     estimatedCost: otherCostOrNull(line),
     actualCost: null,
   }));
-  const garmentSellingPrice = metrics.garmentSellingPrice;
+  const garmentSellingPrice = metrics.finalGarmentPrice;
   return {
     priceVersion,
     fabricRows,
@@ -153,7 +153,8 @@ export function mapPriceVersionForExport(priceVersion: PriceVersion, revision: Q
       preMarkupTotal: metrics.preMarkupTotal,
       markupRate: priceVersion.pricingParameters.markupRate,
       garmentSellingPrice,
-      finalQuote: formatFinalQuote(garmentSellingPrice),
+      finalQuote: priceVersion.pricingParameters.fxOffset !== undefined && garmentSellingPrice !== null
+        ? "FOB RMB " + garmentSellingPrice.toFixed(2) : formatFinalQuote(garmentSellingPrice),
       customerTargetPrice: null,
       customerConfirmedPrice: revision.baseInfo.quoteType === "distribution"
         ? priceVersion.confirmation?.confirmedGarmentPrice ?? null

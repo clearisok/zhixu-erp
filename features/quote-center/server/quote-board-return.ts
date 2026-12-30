@@ -1,6 +1,17 @@
 import type { ServerSessionState } from "../../server-auth/server-session-model";
 
+export type PricePosition = {
+  tab?: "main" | "all" | "history" | "orders";
+  revisionId: string;
+  planKey: string;
+  selectedKey: string;
+  expanded: string[];
+  rowId: string;
+  scrollTop: number;
+};
+
 export type QuoteBoardPosition = {
+  price?: PricePosition;
   selectedId: string;
   filter: string;
   scrollTop: number;
@@ -30,6 +41,15 @@ export function readQuoteBoard(session: ServerSessionState, params: Params) {
   if (params.get("view") !== "board") return;
   const state = returns.get(session)?.get(params.get("back") ?? "");
   return state?.archived === (params.get("filing") === "archived") ? state : undefined;
+}
+
+// A newly created revision keeps the list selection, not the old price focus.
+export function resetQuotePriceFocus(session: ServerSessionState, params: Params, quoteId: string) {
+  const state = readQuoteBoard(session, params);
+  if (state?.position.selectedId !== quoteId || !state.position.price) return;
+  const position = { ...state.position };
+  delete position.price;
+  returns.get(session)?.set(params.get("back")!, { ...state, position });
 }
 
 export function quoteListReturn(session: ServerSessionState, params: Params, id: string) {

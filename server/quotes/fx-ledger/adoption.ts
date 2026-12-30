@@ -3,10 +3,10 @@ import type { TrustedIdentity } from "../../auth/session.js";
 import type { CommercialLine } from "../../sales-orders/color-commercial.js";
 import { difference, eligiblePrice, sourceKey, total } from "../../../features/quote-center/model/fx-ledger.js";
 import { productHash } from "../../sales-orders/product-snapshot.js";
-import { loadBooks } from "./books.js";
+import { loadBooks, type Books } from "./books.js";
 import { assignment } from "./orders.js";
 import { conflict, revisionAccess } from "./common.js";
-import { deliveryBases, protectCommercialChange, pricedDay } from "./delivery.js";
+import { deliveryBases, protectCommercialChange, pricedDay, type DateBasis } from "./delivery.js";
 
 export type PriceSelection = { priceId?: string; assignments?: { colorId: string; priceId?: string }[] };
 export async function selectPrices(
@@ -15,9 +15,10 @@ export async function selectPrices(
   id: string,
   selection: PriceSelection,
   lines: CommercialLine[],
+  verified?: { books: Books; basis: DateBasis },
 ) {
-  const books = await loadBooks(c, [lines[0].source.quoteId]);
-  const basis = (await deliveryBases(c, [id])).get(id);
+  const books = verified?.books ?? await loadBooks(c, [lines[0].source.quoteId]);
+  const basis = verified?.basis ?? (await deliveryBases(c, [id])).get(id);
   await protectCommercialChange(
     c,
     id,

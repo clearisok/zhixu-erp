@@ -89,9 +89,15 @@ test("详情顶部价格摘要、吸顶操作与列表页面设置符合当前�
   assert.ok(detail.indexOf("<QuoteCockpit") >= 0);
   assert.ok(detail.indexOf("<QuoteCockpit") < detail.indexOf("<QuoteBaseInfo"));
   assert.doesNotMatch(detail, /qc-price-version-context/);
-  assert.ok(detail.indexOf("<QuoteBaseInfo") < detail.indexOf("<PriceVersionSelector"));
-  assert.ok(detail.indexOf("<PriceVersionSelector") < detail.indexOf("<CostTable"));
-  assert.match(detail, /qc-sticky-header/);
+  assert.match(editor, /const planSelector = revision\.priceVersions\.length >= 2 && <PriceVersionSelector/);
+  const existing = detail.indexOf("{!entryPages && planSelector}");
+  assert.ok(detail.indexOf("<QuoteBaseInfo") < existing && existing < detail.indexOf("<CostTable"));
+  const guided = detail.indexOf("{planSelector || <div className=\"qe-plan-name\"");
+  assert.ok(guided >= 0 && guided < detail.indexOf("<QuoteEntryFlow"));
+  assert.ok(detail.indexOf("<QuoteEntryFlow") < detail.indexOf("<QuoteEntryAmounts"));
+  assert.match(detail, /!entryPages && <div className=\{.qc-sticky-header/);
+  assert.match(detail, /!entryPages && <div className=\{.qc-quick-navigation-normal/);
+  assert.match(detail, /<QuotePageActions .*orders=\{orderEntry\}/);
   assert.doesNotMatch(detail, /页面设置/);
   assert.match(editor, /IntersectionObserver/);
   assert.match(list, /页面设置|ListFieldSettingsModal/);

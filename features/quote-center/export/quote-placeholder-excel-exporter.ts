@@ -3,7 +3,6 @@ import { calculateContainedImageLayout } from "./quote-image-layout.ts";
 import { excelDate, quoteExportFileName, uniqueSheetName } from "./quote-export-formatters.ts";
 import { mapPriceVersionForExport, type ExportCostRow, type ExportPriceVersionData } from "./quote-export-mappers.ts";
 import { placeholdersInText, validateQuoteCustomerTemplate } from "../../template-settings/model/template-definition.ts";
-import { truncateFinalQuoteValue } from "../model/final-quote-format.ts";
 import type { PriceVersion } from "../model/quote-view-model.ts";
 import type { QuoteExcelBuildInput, QuoteExcelBuildResult } from "./quote-excel-core.ts";
 
@@ -112,7 +111,7 @@ function scalarValue(placeholder: string, input: QuoteExcelBuildInput, version: 
     "priceVersion.quantity": version.quantity,
     "summary.totalCost": data.summary.preMarkupTotal,
     "summary.markupRate": data.summary.markupRate === null ? null : data.summary.markupRate / 100,
-    "summary.garmentSalesPrice": data.summary.garmentSellingPrice === null ? null : truncateFinalQuoteValue(data.summary.garmentSellingPrice),
+    "summary.garmentSalesPrice": data.summary.garmentSellingPrice,
     "summary.finalQuote": data.summary.finalQuote,
     "customer.confirmedPrice": data.summary.customerConfirmedPrice,
     "styleImage": null,
@@ -214,6 +213,9 @@ function cloneTemplateSheet(source: Worksheet, target: Worksheet, data: ExportPr
       });
       if (placeholders.some((placeholder) => placeholder === "fabric.consumptionKg" || placeholder === "fabric.consumptionMeter")) {
         cell.numFmt = "0.0000";
+      }
+      if (placeholders.includes("summary.garmentSalesPrice") && typeof cell.value === "number") {
+        cell.numFmt = version.pricingParameters.fxOffset === undefined ? "0.0" : "0.00";
       }
     }
   });

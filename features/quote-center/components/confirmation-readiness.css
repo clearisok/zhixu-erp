@@ -1,0 +1,10 @@
+.qc-first-check {
+  display:grid;gap:8px;grid-column:1/-1;padding:12px 14px;
+  border:1px solid var(--line);border-radius:9px;background:var(--cream);font-size:14px;
+}
+.qc-first-check ul {list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:210px;overflow:auto}
+.qc-first-check li {display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+.qc-first-check li button {flex:none}
+.qc-first-check > label {display:flex;align-items:center;gap:8px;cursor:pointer}
+.qc-first-check > label input[type=checkbox] {width:16px;height:16px;flex:none;margin:0}
+.qc-first-check p[role=alert] {margin:0;color:var(--danger)}

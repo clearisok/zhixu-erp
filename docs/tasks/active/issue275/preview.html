@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>方案速览 · 版本与调价 · 设计 v2</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  color: #182745; background: #f4f6fa; --line: #dfe6f1; --muted: #596b87;
+  --brand: #4056d6; --wash: #eef2ff; --green: #126349;
+  font: 14px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums
+}
+body { margin: 0 }
+button, select { font: inherit; color: inherit; cursor: pointer }
+button { background: none; padding: 0; border: 0 }
+button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px }
+small { display: block; font-size: 12px; color: var(--muted); font-weight: 400 }
+h1, h2, p { margin: 0 }
+h1 { font-size: 18px }
+h2 { font-size: 16px }
+main { max-width: 942px; margin: 0 auto; padding: 28px 24px 60px }
+header, .line, .tools, .plan, .price-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+header, .line, .tools, .plan { justify-content: space-between }
+header { margin-bottom: 18px }
+header small { font-size: 13px }
+.layout { display: grid; grid-template-columns: 238px minmax(0,1fr); gap: 20px; align-items: start }
+aside { min-width: 0 }
+nav, article, dialog, .trial {
+  background: white; border: 1px solid var(--line); border-radius: 13px;
+  box-shadow: 0 2px 7px #20335d05; min-width: 0
+}
+nav { overflow: hidden }
+nav button {
+  display: block; width: 100%; text-align: left; border-left: 3px solid transparent;
+  padding: 10px 15px 10px 17px; font-weight: 600
+}
+nav small { margin-top: 4px }
+nav button + button { border-top: 1px solid var(--line) }
+nav button:hover, tr:has([data-id]):hover { background: #f7f9fc }
+nav button[aria-pressed=true], tr:has(button[aria-pressed=true]) { background: var(--wash) }
+nav button[aria-pressed=true] { color: var(--brand); border-left-color: var(--brand) }
+nav button:focus-visible { outline-offset: -4px }
+article { padding: 19px 20px 20px; container-type: inline-size }
+.identity { display: flex; align-items: center; gap: 14px; margin: 14px 0 16px }
+.identity svg { width: 64px; height: 67px; padding: 6px; background: #f0f3f7; border-radius: 8px }
+.identity strong { display: block; font-size: 20px }
+.identity span { color: var(--muted); font-size: 13px }
+.totals { display: grid; grid-template-columns: 36% minmax(0,1fr); font-size: 13px; color: var(--muted) }
+.estimate, .choice { padding: 13px 15px; min-width: 0; overflow-wrap: anywhere }
+.estimate { background: #eff8f4; border: 1px solid #cbe2d9; border-radius: 9px 0 0 9px }
+.choice { background: #f3f5ff; border-radius: 0 9px 9px 0; display: grid; gap: 0 12px; grid-template-columns: 1fr 1fr }
+.choice small { grid-column: 1 / -1 }
+.totals strong { display: block; color: var(--brand); font-size: 19px; line-height: 1.7 }
+.estimate strong { color: var(--green) }
+.trial { margin-top: 12px; padding: 11px 15px 15px }
+.trial .text { min-height: 26px }
+.field { margin-top: 10px }
+.field label { font-size: 13px; display: block; margin-bottom: 4px }
+.control { display: flex; align-items: center; padding: 6px 9px; gap: 5px; border: 1px solid #cdd7e7; border-radius: 7px }
+.control:focus-within { border-color: var(--brand); box-shadow: 0 0 0 2px #4155d61a }
+.control input { color: inherit; min-width: 0; width: 100%; font: inherit; outline: none; border: 0; padding: 0 }
+.control:has([aria-invalid=true]) { border-color: #b3312b }
+.control:has([aria-invalid=true]) small, .error { color: #aa2d2d }
+.control small { white-space: nowrap }
+.tools { margin: 11px 0 8px; justify-content: flex-start; gap: 6px 12px }
+.tools [data-action] { margin-left: auto }
+.tools strong { overflow-wrap: anywhere }
+.tools select { max-width: 48% }
+.tools small { line-height: 1.4 }
+.plan-heading b { color: #182745 }
+.plan-heading .plan { padding-inline: 9px }
+.tools, .plan { font-size: 13px }
+.tools strong { font-size: 15px }
+select { max-width: 100%; padding: 6px 8px; border-radius: 7px; border: 1px solid #ccd6e7; background: white }
+.text { color: #364fcf; font-size: 13px; font-weight: 500; min-height: 32px }
+.text:hover { text-decoration: underline }
+#groups { max-height: 424px; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 45px 8px }
+.plan-heading { position: static; background: white; padding: 0; border-top: 1px solid var(--line) }
+.plan-heading small { margin-left: 8px }
+.together { display: inline-block }
+.plan { padding: 9px 2px; gap: 4px 10px }
+.plan b { font-size: 14px; overflow-wrap: anywhere }
+.plan small { display: inline-block }
+.plan .text { margin-left: auto }
+table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; font-size: 14px }
+th, td { text-align: right; padding: 9px 10px; overflow-wrap: anywhere }
+th:first-child, td:first-child { text-align: left; width: 32% }
+th { color: var(--muted); font-size: 12px; font-weight: 500; background: #f6f8fc; position: sticky; top: 0; z-index: 1 }
+td { border-top: 1px solid #e9edf5; font-weight: 550; vertical-align: top }
+tbody tr:has([data-id]) { cursor: pointer }
+td small { margin-top: 2px }
+td button { text-align: left; font-weight: 600; min-height: 30px; width: 100% }
+tr:has(button[aria-pressed=true]) td:first-child { box-shadow: inset 3px 0 var(--brand) }
+td button[aria-pressed=true] { color: #3148c6 }
+.up { color: #94450c }
+.down { color: #07674e }
+details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px }
+summary { cursor: pointer; font-size: 13px; color: #334c79; overflow-wrap: anywhere }
+dl { display: grid; grid-template-columns: 1fr minmax(0, 55%); margin: 8px 0 0; gap: 7px; font-size: 13px }
+dt { color: var(--muted) }
+dd { margin: 0; text-align: right; overflow-wrap: anywhere; max-width: 54cqw }
+footer { display: flex; gap: 10px; margin-top: 16px }
+footer button, dialog button { border-radius: 8px; min-height: 40px; padding: 8px 14px; border: 1px solid #d1daeb }
+.primary { flex: 1; background: var(--brand); color: white; border: 0; font-weight: 600 }
+dialog { color: inherit; padding: 20px; width: min(400px,90vw) }
+dialog::backdrop { background: #18274550 }
+dialog p { margin: 10px 0 20px; overflow-wrap: anywhere }
+dialog button { width: 100% }
+@container (max-width: 460px) {
+  .totals { grid-template-columns: 1fr }
+  .estimate { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 12px; border-radius: 9px 9px 0 0 }
+  .estimate small { margin-left: auto }
+  .choice { border-radius: 0 0 9px 9px }
+  .estimate, .choice { padding: 8px 11px }
+  th, td { padding: 8px 4px; font-size: 12px }
+  th { font-size: 11px; vertical-align: bottom }
+  td:first-child { padding-left: 8px }
+  td:nth-child(2) small { font-size: 10px }
+  td small { font-size: 11px }
+  .tools { gap: 6px }
+  .tools select { max-width: 100% }
+  .tools #filter { max-width: 52% }
+  th .together { display: block }
+  .plan-heading small { margin-left: 0 }
+  .plan b { display: block }
+  .plan div { max-width: 100% }
+}
+@media (max-width: 785px) {
+  main { max-width: 660px; padding: 12px 8px }
+  header { margin: 3px 4px 12px }
+  .layout { grid-template-columns: 1fr; gap: 12px }
+  nav { display: grid; grid-template-columns: repeat(3,1fr); padding: 4px; gap: 3px }
+  nav button, nav button + button { text-align: center; padding: 8px 1px; font-size: 13px; font-weight: 500; border: none; border-radius: 7px }
+  nav small { display: none }
+  .trial { padding: 7px 10px 10px; margin-top: 8px }
+  .trial > small { display: none }
+  #inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px,1fr)); gap: 6px }
+  .field { margin-top: 4px }
+  .control { padding: 6px 4px; gap: 1px; flex-wrap: wrap }
+  .control input { font-size: 14px; width: 100% }
+  .control small { font-size: 10px }
+  .field label { font-size: 12px }
+  article { padding: 13px 12px }
+}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>报价中心 · 方案工作台</h1><small>设计 v2　/　合成数据</small></header>
+  <div class="layout">
+    <aside>
+      <nav aria-label="切换演示场景"></nav>
+      <div class="trial">
+        <div class="line"><b>试填短名</b><button id="reset" class="text">还原示例</button></div>
+        <small>分别在新建或调价时填写。</small>
+        <div id="inputs"></div>
+      </div>
+    </aside>
+    <article aria-label="方案速览">
+      <div class="line"><h2>方案速览</h2><small id="code"></small></div>
+      <div class="identity">
+        <svg viewBox="0 0 60 60" fill="none" stroke="#52667e" stroke-linejoin="round" stroke-width="1.4" aria-hidden="true">
+          <path fill="#d7e0eb" d="m19 6 5 1q6 6 12 0l5-1 14 10-6 12-7-4v29H18V24l-7 4-6-12Z"/>
+          <path d="M20 6q10 16 20 0M18 24q2-8-1-16m25 16q-2-8 1-16M18 49h24M7 15l6 12m40-12-6 12"/>
+          <path d="M18 31h24m-24 4h24m-24 4h24" stroke="#96a9c4"/>
+        </svg>
+        <div><strong id="style"></strong><span>条纹短袖　·　经销</span></div>
+      </div>
+      <div class="totals" aria-live="polite">
+        <div class="estimate">估算总成本<strong id="estimate"></strong><small id="source"></small></div>
+        <div class="choice">
+          <div>成衣报价<strong id="quote"></strong></div>
+          <div>客户确认<strong id="confirmed"></strong></div>
+          <small id="selection"></small>
+        </div>
+      </div>
+      <div class="tools" id="tools"></div>
+      <div id="groups" role="region" aria-label="版本与调价"></div>
+      <details>
+        <summary id="basis"></summary>
+        <dl id="breakdown"></dl>
+      </details>
+      <footer>
+        <button data-action="归档报价">归档报价</button>
+        <button class="primary" data-action="打开报价">打开报价 ↗</button>
+      </footer>
+    </article>
+  </div>
+</main>
+<dialog aria-labelledby="title">
+  <h2 id="title"></h2><p id="message"></p>
+  <form method="dialog"><button class="primary">返回速览</button></form>
+</dialog>
+<script>
+// All figures are fixed review examples. The data never leaves this page.
+// Columns: USD/CNY, marked-up plan cost, quoted price, confirmation, delivery start.
+const base = [
+  [7.20, 40.19, 40.10, 40.00, null],
+  [7.10, 39.95, 39.80, 39.75, "2027-03-01"],
+  [7.00, 39.71, 39.60, 39.50, "2027-04-01"],
+  [7.05, 39.83, 39.70, 39.55, "2027-05-01"],
+  [7.18, 40.14, 39.70, 39.55, "2027-05-01"],
+  [7.21, 40.21, 39.90, 39.80, "2027-06-01"],
+  [7.25, 40.30, 40.00, 39.90, "2027-07-01"],
+];
+const basic = (count, name = "常规款") => ({
+  name, quantity: "6,000", target: 39, fabric: 18, rows: base.slice(0, count + 1)
+});
+const stripe = {
+  name: "宽条纹", quantity: "2,500", target: 41, fabric: 19,
+  rows: [[7.20, 41.24, 41.20, 41, null], [7.10, 41.00, 41.00, 40.95, "2027-02-01"]]
+};
+const extras = ["细条纹", "撞色领", "加长款", "落肩款", "双面针织长款 · 加宽袖口及立体刺绣"].map((name, i) => ({
+  name, shortName: i === 4 ? "刺绣长款" : name, quantity: "1,200", target: 42 + i, fabric: 20 + i,
+  rows: [[7.20, [42.29, 43.34, 44.39, 45.44, 46.49][i], [42.2, 43.3, 44.3, 45.4, 46.4][i], null, null]]
+}));
+const scenarios = [
+  ["单版单方案", "常规款 · 未确认", { V1: [{ ...basic(0), rows: [[7.20, 40.19, 40.1, null, null]] }] }],
+  ["一次调价", "原价与调整价直接对照", { V1: [basic(1)] }],
+  ["连续调价", "同一方案 · 三次调价", { V1: [basic(3)] }],
+  ["单版多方案", "三套方案 · 部分已确认", { V1: [basic(2, "纯色"), stripe, extras[0]] }],
+  ["多版多方案", "四个版本 · 含同日两次调价", {
+    V4: [basic(6, "纯色"), stripe, ...extras], V3: [stripe, extras[1]], V2: [basic(1)], V1: [basic(0)]
+  }],
+  ["未生成估算", "保留报价与方案成本", { V1: [basic(1)] }]
+];
+// The controls beside the mock inspector represent three separate entry points.
+// Every edit belongs to one sample only, and the system keys stay unchanged.
+const shortNames = new Map();
+const segmenter = new Intl.Segmenter("zh-CN", { granularity: "grapheme" });
+const count = text => Array.from(segmenter.segment(text)).length;
+const normalize = text => text.trim().normalize("NFC");
+const escapeText = text => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+  .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+const sampleRevision = { V1: "首轮打样", V2: "改领口", V3: "换面料", V4: "大货核价" };
+const sampleReasons = ["", "汇率下调", "客户议价", "汇率回升", "维持原价", "工价联动", "补单核价"];
+const el = id => document.getElementById(id);
+const money = n => n == null ? "—" : "¥" + n.toFixed(2);
+const data = () => scenarios[scene][2];
+const revisions = () => Object.keys(data());
+const key = (v, i) => v + "-" + i;
+let scene, revision, filter, selected;
+const openPlans = new Set();
+
+const revisionKey = v => scene + "/rev/" + v;
+const planKey = p => scene + "/plan/" + p.id;
+// In these fixtures each adjustment represents a different publication batch.
+const reasonKey = (p, i) => scene + "/batch/" + p.id + "/" + i;
+const revisionName = v => shortNames.get(revisionKey(v)) ?? sampleRevision[v];
+const planName = p => shortNames.get(planKey(p)) ?? p.shortName ?? p.name;
+const reasonName = (p, i) => shortNames.get(reasonKey(p, i)) ?? sampleReasons[i];
+function revisionTitle(v) {
+  const name = revisionName(v);
+  return revisions().filter(k => revisionName(k) === name).length > 1 ? name + " · " + v : name;
+}
+function planTitle(p) {
+  const name = planName(p);
+  const names = data()[p.v].map((plan, i) => planName({ ...plan, id: key(p.v, i) }));
+  return names.filter(n => n === name).length > 1 ? name + " · " + (p.pos + 1) : name;
+}
+function plans() {
+  const groups = [];
+  for (const v of revision === "*" ? revisions() : [revision]) {
+    data()[v].forEach((plan, i) => groups.push({ ...plan, v, pos: i, id: key(v, i) }));
+  }
+  return groups;
+}
+function visible() {
+  return plans().filter(p => filter === "*" || filter === p.id);
+}
+function firstRow() {
+  const plan = visible()[0];
+  selected = { id: plan.id, index: plan.rows.length - 1 };
+}
+function chooseScenario(i) {
+  scene = i;
+  revision = revisions()[0];
+  filter = "*";
+  openPlans.clear();
+  firstRow();
+  document.querySelector("details").open = false;
+  document.querySelectorAll("nav button").forEach((b, j) => b.setAttribute("aria-pressed", i === j));
+  el("style").textContent = "DEMO-10" + (i + 1);
+  el("code").textContent = "QT-DEMO-0" + (i + 1);
+  el("estimate").textContent = i === 5 ? "—" : "¥39.66";
+  refresh();
+}
+function refresh(keepInput = false) {
+  const choices = (list, value) => list.map(([id, label]) =>
+    `<option value="${id}" ${id === value ? "selected" : ""}>${escapeText(label)}</option>`).join("");
+  const versions = revisions().length === 1 ? "<strong>" + escapeText(revisionName(revision)) + "</strong>" :
+    `<select id="revision" aria-label="选择报价修订">${choices([
+      ...revisions().map((v, i) => [v, revisionTitle(v) + (i ? "" : " · 默认")]), ["*", "全部修订"]
+    ], revision)}</select>`;
+  const options = plans();
+  const byPlan = options.length > 4 ?
+    `<select id="filter" aria-label="价格方案">${choices([
+      ["*", "全部方案 (" + options.length + ")"], ...options.map(p => [p.id, (revision === "*" ? revisionTitle(p.v) + " · " : "") + planTitle(p)])
+    ], filter)}</select>` : "";
+  const single = options.length === 1 && revisions().length === 1 ? options[0] : null;
+  const brief = single ? `<b>${escapeText(planTitle(single))}</b><small>${single.quantity} 件　目标 ${money(single.target)}</small>` : "";
+  el("tools").innerHTML = `${versions}${brief}${byPlan}${revision === revisions()[0] ?
+    '<button class="text" data-action="维护目标价">维护目标价</button>' : ""}`;
+  const scroll = keepInput ? el("groups").scrollTop : 0;
+  renderGroups(keepInput);
+  el("groups").scrollTop = scroll;
+}
+function slot(p, i) {
+  return i ? reasonName(p, i) : p.rows.length > 1 ? "原价" : p.rows[0][3] == null ? "草稿" : "初报";
+}
+function period(rows, i) {
+  const start = rows[i][4], end = rows[i + 1]?.[4];
+  if (!start) return end ? end + " 前" : "";
+  if (start === end) return start + " 同日已替代";
+  if (!end) return start + " 起";
+  const until = new Date(Date.parse(end) - 86400000).toISOString().slice(0, 10);
+  return start === until ? start : start + " 至 " + (until.slice(0, 4) === start.slice(0, 4) ? until.slice(5) : until);
+}
+function delta(value, before) {
+  const cents = Math.round(value * 100) - Math.round(before * 100);
+  if (!cents) return "<small>持平</small>";
+  return `<small class="${cents > 0 ? "up" : "down"}">${cents > 0 ? "+" : "−"}${(Math.abs(cents) / 100).toFixed(2)}</small>`;
+}
+function priceRow(p, i) {
+  const [rate, cost, quoted] = p.rows[i];
+  const prev = p.rows[i - 1];
+  const label = escapeText(slot(p, i)), date = period(p.rows, i);
+  return `<tr>
+    <td><button data-id="${p.id}" data-index="${i}" aria-label="查看 ${escapeText(revisionTitle(p.v))} ${escapeText(planTitle(p))} ${label} ${date}">${label}<small>${date}</small></button></td>
+    <td>${rate.toFixed(2)}${prev ? "<small>上档 " + prev[0].toFixed(2) + "</small>" : ""}</td>
+    <td>${money(cost)}${prev ? delta(cost, prev[1]) : ""}</td>
+    <td>${i === 0 && p.rows.length === 1 ? "¥" + quoted.toFixed(1) : money(quoted)}${prev ? delta(quoted, prev[2]) : ""}</td>
+  </tr>`;
+}
+function renderGroups(keepInput = false) {
+  const groups = visible();
+  const tables = groups.map(p => {
+    const last = p.rows.length - 1;
+    const canFold = last && (groups.length > 1 || last > 3);
+    const expanded = !canFold || openPlans.has(p.id);
+    const toggle = canFold ?
+      `<button class="text" id="expand-${p.id}" data-expand="${p.id}" aria-expanded="${expanded}" aria-controls="rows-${p.id}">${expanded ? "收起历史" : "历史 (" + last + ")"}</button>` : "";
+    const ids = expanded ? p.rows.map((_, i) => i).reverse() : [last];
+    const name = escapeText((revision === "*" ? revisionTitle(p.v) + " · " : "") + planTitle(p));
+    const target = p.v === revisions()[0] ? "　目标 " + money(p.target) : "";
+    const compact = revisions().length === 1 && plans().length === 1 && !canFold;
+    const heading = compact ? "" : `<tr><th scope="rowgroup" colspan="4" class="plan-heading">
+        <div class="plan">
+          <div><b>${name}</b><small>${p.quantity} 件${target}</small></div>${toggle}
+        </div>
+      </th></tr>`;
+    return `<tbody id="rows-${p.id}">${heading}
+      ${ids.map(i => priceRow(p, i)).join("")}
+    </tbody>`;
+  }).join("");
+  el("groups").innerHTML = `<table aria-label="价格方案与调价对照">
+    <thead><tr>
+      <th scope="col">${groups.some(p => p.rows.length > 1) ? "事由 / 成衣交期" : "状态"}</th>
+      <th scope="col">USD/CNY</th><th scope="col">方案成本<span class="together">（含加成）</span></th>
+      <th scope="col">成衣报价</th>
+    </tr></thead>${tables}
+  </table>`;
+  renderSelection(keepInput);
+}
+function renderSelection(keepInput = false) {
+  const p = visible().find(group => group.id === selected.id);
+  const i = selected.index;
+  const [rate, cost, quote, confirmed] = p.rows[i];
+  const label = [revisions().length > 1 ? revisionTitle(p.v) : "", planTitle(p), slot(p, i)].filter(Boolean).join(" · ");
+  const origin = scene === 4 ? "V2" : "V1";
+  const sourcePlan = scene === 3 ? " · " + planTitle({ ...data().V1[0], pos: 0, v: "V1", id: "V1-0" }) : "";
+  el("source").textContent = scene === 5 ? "尚未生成" :
+    "来源 " + revisionTitle(origin) + sourcePlan + (scene === 4 ? "（旧来源）" : "");
+  el("quote").textContent = p.rows.length === 1 ? "¥" + quote.toFixed(1) : money(quote);
+  el("confirmed").textContent = money(confirmed);
+  el("selection").textContent = label;
+  el("basis").textContent = "方案成本构成";
+  if (!keepInput) renderInputs(p, i);
+  el("breakdown").innerHTML = [
+    ["系统编号", p.v], ["方案全名", p.name], ["面料", money(p.fabric)], ["辅料", "¥3.60"], ["原币工价", "$2.00"],
+    ["折合工价", money(2 * rate * 1.13)], ["其他费用", "¥0.40"], ["成本加成率", "5%"], ["方案成本（含加成）", money(cost)]
+  ].map(([text, amount]) => `<dt>${text}</dt><dd>${amount}</dd>`).join("");
+  for (const b of document.querySelectorAll("[data-id]")) {
+    b.setAttribute("aria-pressed", b.dataset.id === p.id && Number(b.dataset.index) === i);
+  }
+}
+function renderInputs(p, i) {
+  const fields = [
+    ["revisionName", "报价简称", revisionKey(p.v), revisionName(p.v)],
+    ["planName", "方案简称", planKey(p), planName(p)],
+  ];
+  if (i > 0) fields.push(["reason", "调价原因", reasonKey(p, i), reasonName(p, i)]);
+  el("inputs").replaceChildren();
+  for (const [id, title, field, value] of fields) {
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    wrap.innerHTML = `<label for="${id}">${title}</label>
+      <div class="control">
+        <input id="${id}" aria-describedby="${id}-count ${id}-error" required autocomplete="off">
+        <small id="${id}-count"></small>
+      </div>
+      <small id="${id}-error" class="error" role="alert"></small>`;
+    el("inputs").append(wrap);
+    const input = el(id);
+    input.value = value;
+    el(id + "-count").textContent = count(value) + " / 5";
+    function update() {
+      const next = normalize(input.value);
+      const n = count(next);
+      const error = !next ? "请填写 1–5 字" : n > 5 ? "最多 5 字" :
+        /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(next.replaceAll("\u200d", "")) || !/[\p{L}\p{N}\p{S}]/u.test(next)
+          ? "请填写可见文字" : "";
+      el(id + "-count").textContent = n + " / 5";
+      el(id + "-error").textContent = error;
+      input.setAttribute("aria-invalid", Boolean(error));
+      input.setCustomValidity(error);
+      if (!error && next !== shortNames.get(field)) {
+        shortNames.set(field, next);
+        refresh(true);
+      }
+    }
+    input.addEventListener("input", e => { if (!e.isComposing) update(); });
+    input.addEventListener("compositionend", update);
+    input.addEventListener("blur", () => {
+      if (input.validity.valid) input.value = normalize(input.value);
+    });
+  }
+}
+el("reset").addEventListener("click", () => {
+  for (const key of shortNames.keys()) if (key.startsWith(scene + "/")) shortNames.delete(key);
+  refresh(true);
+  renderSelection();
+});
+document.querySelector("nav").innerHTML = scenarios.map(([title, desc], i) =>
+  `<button data-scene="${i}">${title}<small>${desc}</small></button>`).join("");
+el("tools").addEventListener("change", event => {
+  if (event.target.id === "revision") {
+    revision = event.target.value;
+    filter = "*";
+  } else filter = event.target.value;
+  openPlans.clear();
+  firstRow();
+  refresh();
+  el(event.target.id).focus({ preventScroll: true });
+});
+document.addEventListener("click", event => {
+  const b = event.target.closest("button") || event.target.closest("tbody tr:has([data-id])")?.querySelector("button");
+  if (!b) return;
+  const { scene, expand, id, index, action } = b.dataset;
+  if (scene != null) chooseScenario(Number(scene));
+  if (expand) {
+    if (openPlans.has(expand)) {
+      openPlans.delete(expand);
+      if (selected.id === expand) selected.index = visible().find(p => p.id === expand).rows.length - 1;
+    } else openPlans.add(expand);
+    const y = b.getBoundingClientRect().top;
+    renderGroups();
+    const next = el("expand-" + expand);
+    el("groups").scrollTop += next.getBoundingClientRect().top - y;
+    next.focus({ preventScroll: true });
+  }
+  if (id) {
+    selected = { id, index: Number(index) };
+    renderSelection();
+  }
+  if (action) {
+    el("title").textContent = action + " · 设计示意";
+    el("message").textContent = {
+      "打开报价": "正式入口将进入价格明细，定位到 " + el("selection").textContent + "。本页只演示速览。",
+      "归档报价": "保留现有个人归档入口。此演示不会归档或保存数据。",
+      "维护目标价": "仅示意默认修订的目标价入口，未修改目标价。"
+    }[action];
+    document.querySelector("dialog").showModal();
+  }
+});
+chooseScenario(2);
+</script>
+</body>
+</html>

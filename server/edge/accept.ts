@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { hash, sourceUuidValid } from "../ainuoke-source/contract.js";
+import { validateOrderBatch } from "../ainuoke-source/next-order-batch.js";
 import { previewCatalog } from "../ainuoke-source/catalog.js";
 import {
   checkDirectoryScope,
@@ -202,6 +203,14 @@ export async function accept(
           next.requestId !== prev.value.requestId,
       );
       checkDirectoryScope(grant, next.bundle);
+      if (next.orders !== undefined) {
+        ensure(
+          grant.phase === "live" &&
+            process.env.WEAVEOPS_NEXT_ORDER_DETAILS === "1",
+          "edge_orders_disabled",
+        );
+        validateOrderBatch(next.orders, checked, h.created);
+      }
       const priorTime = instant(
         prev.value.bundle.discoveryAfter.at(-1)!.fetchedAt,
       );

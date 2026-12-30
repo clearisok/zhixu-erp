@@ -26,9 +26,12 @@ import {
   uuid,
 } from "./common.js";
 import { deliveryBases, protectDeal, lockAdoptionInputs } from "./delivery.js";
-import { orderHeads, readCandidates, propose, type Candidate } from "./orders.js";
+import { orderHeads, readCandidates, type Candidate } from "./orders.js";
+import { matchingColors } from "./intent.js";
+import { currentPlan, quoteOrders } from "./quote-orders.js";
 import { writePrice, decide } from "./write.js";
 
+export { currentPlan };
 export const canVerify = (a: TrustedIdentity) => canAdjust(a) && has(a, "quote.confirm", "commercial.labor.view");
 export const directoryAdoption = () => process.env.WEAVEOPS_FX_CATALOG_PRICING === "1";
 function inspect(a: TrustedIdentity) {
@@ -37,12 +40,33 @@ function inspect(a: TrustedIdentity) {
 function access(a: TrustedIdentity, head: { head: string | null }) {
   return head.head ? canAdjust(a) : has(a, "order.commercial.adopt", "commercial.labor.view");
 }
+async function inheritedPlans(c: PoolClient, candidate: Candidate, books: Books): Promise<FxRange["inherited"]> {
+  const { head, lines, colors } = candidate;
+  if (candidate.problem || !matchingColors(colors, lines)) return;
+  // A domestic base price can establish the adoption evidence for a follow-up,
+  // but must not add a new price choice to the existing exchange-rate ranges.
+  const source = lines.some(l => l.source.laborCurrency === "CNY" && !books.book.has(sourceKey(l.source)))
+    ? await loadBooks(c, [head.quoteId], { published: true, allowDomestic: true, fullSnapshot: true })
+    : books;
+  const [order] = await quoteOrders(c, head.quoteId, [candidate], source);
+  if (!order.followUp) return;
+  return {
+    version: head.version,
+    revisionId: order.followUp.revisionId,
+    assignments: lines.map(({ colorId, priceVersionId }) => ({ colorId, priceVersionId })),
+  };
+}
 export async function ranges(c: PoolClient, a: TrustedIdentity, orderId: string, quoteId: string): Promise<FxRange> {
   inspect(a);
   const h = (await orderHeads(c, { orders: [orderId] }))[0];
-  const basis = (await deliveryBases(c, [orderId])).get(orderId);
-  if (!basis || !h || h.business !== "ainuoke_contract") conflict("有效成衣合同已变化");
+  if (!h || h.business !== "ainuoke_contract") conflict("有效成衣合同已变化");
+  const canInherit = h.head && h.quoteId === quoteId && !ledgerReadOnly() && canAdjust(a)
+    && has(a, "order.commercial.adopt", "commercial.labor.view", "quote.revision.view");
+  const candidate = canInherit ? (await readCandidates(c, [h]))[0] : undefined;
+  const basis = canInherit ? candidate?.basis : (await deliveryBases(c, [orderId])).get(orderId);
+  if (!basis) conflict("有效成衣合同已变化");
   const books = await loadBooks(c, [quoteId]);
+  const inherited = candidate && await inheritedPlans(c, candidate, books);
   const entries = [...books.entries.values()].filter((e) => !e.deleted && (e.current || has(a, "quote.revision.view")));
   const options = entries.flatMap((e) => {
     const prices = books.book.get(sourceKey(e)) ?? [];
@@ -66,19 +90,12 @@ export async function ranges(c: PoolClient, a: TrustedIdentity, orderId: string,
   return {
     date: basis.date,
     quantity: basis.quantity,
+    contractNo: basis.contractNo,
+    ...(inherited && { inherited }),
     options,
     canDate: access(a, h) && !ledgerReadOnly(),
     directoryAdoption: directoryAdoption(),
   };
-}
-export function currentPlan(candidate: Candidate, books: Books) {
-  const p = propose(candidate, books.book);
-  const changed = candidate.lines.some((l) => l.source && books.entries.get(sourceKey(l.source))?.conflict);
-  if (changed) {
-    p.proposal.reason = "原确认或成本已变更，请先核实新来源";
-    p.proposal.pending = false;
-  }
-  return p;
 }
 type History = {
   kind: string;

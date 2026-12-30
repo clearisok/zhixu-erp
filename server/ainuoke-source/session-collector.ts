@@ -22,10 +22,15 @@ export function createSessionCollector(start:typeof spawn=spawn, leased=false){
   if(active){clearTimeout(active.timer);active.reject(new SourceError(code));}
   child?.kill();
  };
- const collect=async(config:CollectorConfig,request:SelectedSourceRequest,options?:CatalogCollectionOptions & {nextCost?:string;nextWindow?:string;nextDemands?:boolean;nextLogistics?:'materials'|'invoices'|'declarations';nextLedger?:{report:string;contracts:string[]}}):Promise<unknown>=>{
+ const collect=async(config:CollectorConfig,request:SelectedSourceRequest,options?:CatalogCollectionOptions & {nextCost?:string;nextWindow?:string;nextOrderOnly?:true;nextDemands?:boolean;nextLogistics?:'materials'|'invoices'|'declarations';nextLedger?:{report:string;contracts:string[]}}):Promise<unknown>=>{
   const cfg=parseCollectorConfig(config);
   const grant=grantFor(cfg);
   const cost=options?.nextCost;
+  const order=options?.nextOrderOnly;
+  if(order!==undefined && (order!==true||grant?.phase!=='live'||!options?.nextWindow||
+     request.mode!=='catalog-contracts'||request.contracts.length!==1||options.nextDemands!==undefined||
+     cost!==undefined||options.nextLedger||options.nextLogistics||options.recapturePages||options.resumePages))
+   throw new SourceError('selected_source_scope_invalid');
   if(cost!==undefined&&(grant?.phase!=="live"||request.mode!=="catalog-discovery"||!cost||cost.length>100||
      options?.nextWindow||options?.nextLedger||options?.nextLogistics||options?.nextDemands||options?.onPage||options?.onRequest))
     throw new SourceError("selected_source_scope_invalid");
@@ -38,7 +43,7 @@ export function createSessionCollector(start:typeof spawn=spawn, leased=false){
     ||request.contracts.some(c=>typeof c!=='string'||!/^[A-Z0-9][A-Z0-9/._-]{0,79}$/u.test(c))))throw new SourceError('selected_source_scope_invalid');
   if(options?.nextWindow!==undefined&&(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(options.nextWindow)
     ||cfg.operatorUsername!=='next-material'||cfg.materialReport!=='6087051'||options.capturePolicy!=='integrity-v2'||options.onPage||options.onRequest||options.nextLogistics
-    ||(request.mode==='catalog-contracts'&&(!options.nextDemands||!child))))throw new SourceError('selected_source_scope_invalid');
+    ||(request.mode==='catalog-contracts'&&(!(options.nextDemands||order)||!child))))throw new SourceError('selected_source_scope_invalid');
   if(options?.nextDemands&&(options.capturePolicy!=='integrity-v2'||cfg.materialReport!=='6087051'||request.mode!=='catalog-contracts'||request.contracts.length!==1||cfg.operatorUsername!=='next-material'))throw new SourceError('selected_source_scope_invalid');
   if(options?.nextLogistics && (!['materials','invoices','declarations'].includes(options.nextLogistics)||options.capturePolicy!=='integrity-v2'||cfg.materialReport!=='6087051'||cfg.operatorUsername!=='next-material'||request.mode!=='catalog-discovery'||!child||options.onPage||options.onRequest))throw new SourceError('selected_source_scope_invalid');
   if(options?.nextLedger&&(options.nextLogistics!=='materials'||!['6087051','6086257','6086259','6087047','6086875','6086354','6086930'].includes(options.nextLedger.report)
@@ -108,7 +113,7 @@ export function createSessionCollector(start:typeof spawn=spawn, leased=false){
     onRecapturePage:options?.onRecapturePage?AsyncResource.bind(options.onRecapturePage):undefined,
     targets:[...targets],recaptured:[],requests:[],requestOpen:null,requestEvents:0,progressCount:0,progressBytes:0,finalReceived:false};
    child!.stdin.write(JSON.stringify({baseUrl:cfg.baseUrl,username:cfg.username,password:cfg.password,contracts:request.contracts,
-    mode:request.mode,...(cost?{nextCost:cost}:{}),...(options?.nextWindow?{nextWindow:options.nextWindow}:{}),...(options?.nextLogistics?{nextLogistics:options.nextLogistics}:{}),...(options?.nextLedger?{nextLedger:options.nextLedger}:{}),...(options?.nextDemands?{nextDemands:true}:{}),...(options?.capturePolicy?{capturePolicy:options.capturePolicy}:{}),...(cfg.materialReport&&request.mode==='catalog-contracts'?{materialReport:cfg.materialReport}:{}),
+    mode:request.mode,...(order?{nextOrderOnly:true}:{}),...(cost?{nextCost:cost}:{}),...(options?.nextWindow?{nextWindow:options.nextWindow}:{}),...(options?.nextLogistics?{nextLogistics:options.nextLogistics}:{}),...(options?.nextLedger?{nextLedger:options.nextLedger}:{}),...(options?.nextDemands?{nextDemands:true}:{}),...(options?.capturePolicy?{capturePolicy:options.capturePolicy}:{}),...(cfg.materialReport&&request.mode==='catalog-contracts'?{materialReport:cfg.materialReport}:{}),
     ...(options?.onPage?{catalogProgress:true,catalogResume:options.resumePages??[]}:{}),
     ...(options?.onRequest?{auditProgress:true}:{}),
     ...(targets.length?{recapturePages:targets}:{}),

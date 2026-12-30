@@ -106,6 +106,20 @@ test('built source-context draft uses existing editor and receipt recovery with 
       };` });
     const order = '/order-center/server-detail?id=' + x.orderId, fromOrder = '/quote-center/new?sourceOrderId=' + x.orderId;
     const count = async () => (await x.pool.query('SELECT count(*)::int n FROM quote_center_quotes')).rows[0].n;
+    // Verify the saved draft and its exact contract instead of the retired success banner.
+    async function hasCreatedDraft() {
+      await until(() => evaluate(`(() => {
+        const origin = document.querySelector('[data-quote-creation-origin]');
+        return !!origin?.innerText.includes('创建时参考') &&
+          origin.dataset.quoteCreationOrigin === new URLSearchParams(location.search).get('id');
+      })()`), 'draft editor with matching creation context');
+      const id = await evaluate("new URLSearchParams(location.search).get('id')");
+      const saved = await x.pool.query(`SELECT q.quote_code FROM quote_center_quotes q
+        JOIN quote_creation_order_contexts s ON s.quote_id=q.id
+        WHERE q.id=$1 AND s.sales_order_id=$2`, [id, x.orderId]);
+      assert.equal(saved.rowCount, 1);
+      assert.ok(saved.rows[0].quote_code);
+    }
     const posts = () => requests.filter(r => r.method === 'POST' && r.path === '/api/v1/quotes/creation-defaults').length;
     const frozen = async () => (await x.pool.query("SELECT row_to_json(t) row FROM sales_orders t ORDER BY id")).rows;
     const originalOrders = await frozen();
@@ -183,7 +197,7 @@ test('built source-context draft uses existing editor and receipt recovery with 
     await t.test('explicit double click creates one numbered draft in original Editor and never adopts it', async () => {
       await navigate(fromOrder); await has('创建经销报价草稿'); const n = await count(), p = posts();
       await evaluate("(()=>{const n=[...document.querySelectorAll('button')].find(n=>n.textContent==='创建经销报价草稿');n.click();n.click()})()");
-      await has('草稿已创建并保留'); await has('创建时参考');
+      await hasCreatedDraft();
       createdId = await evaluate("new URLSearchParams(location.search).get('id')");
       assert.ok(createdId); assert.equal(await count(), n + 1); assert.equal(posts(), p + 1);
       await shot('created-editor-1440'); await click('返回订单维护来源'); await has('维护来源');
@@ -194,7 +208,7 @@ test('built source-context draft uses existing editor and receipt recovery with 
       await evaluate("createMode='delay200';receiptMode='pending'"); await click('创建经销报价草稿');
       await until(() => evaluate('creationWaiters.length===1'), 'actual committed reply held'); assert.equal(await count(), n + 1);
       const recovery = await evaluate('location.pathname+location.search'); assert.ok(recovery.includes('sourceOrderId=' + x.orderId));
-      await navigate(recovery); await has('草稿已创建并保留'); assert.equal(await count(), n + 1); assert.equal(posts(), p + 1);
+      await navigate(recovery); await hasCreatedDraft(); assert.equal(await count(), n + 1); assert.equal(posts(), p + 1);
     });
     await t.test('old create success and401 survive real A to B to A logins without navigating or expiring the new session', async () => {
       for (const mode of ['delay200', 'delay401']) {
@@ -208,7 +222,7 @@ test('built source-context draft uses existing editor and receipt recovery with 
         assert.equal(await evaluate('creationWaiters.length'), 1, 'the original old-owner reply survives all SPA identity transitions');
         await evaluate('creationWaiters.splice(0).forEach(done=>done())'); await wait(200);
         assert.equal(await evaluate('location.pathname'), '/quote-center/new'); assert.equal(await evaluate("Boolean(document.querySelector('input[name=username]'))"), false);
-        await evaluate("receiptMode='ready'"); await click('核对创建结果'); await has('草稿已创建并保留');
+        await evaluate("receiptMode='ready'"); await click('核对创建结果'); await hasCreatedDraft();
         assert.equal(await count(), n + 1); assert.equal(posts(), p + 1);
       }
     });

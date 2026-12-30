@@ -26,10 +26,10 @@ function differenceValue(quote: Quote, priceVersionId?: string): string | number
   const revision = getDefaultRevision(quote);
   if (priceVersionId) {
     const version = revision.priceVersions.find((item) => item.id === priceVersionId);
-    const sales = version ? nullablePriceVersionMetrics(version).garmentSellingPrice : null;
+    const sales = version ? nullablePriceVersionMetrics(version).finalGarmentPrice : null;
     return sales === null ? null : sales - total;
   }
-  const values = revision.priceVersions.map((version) => nullablePriceVersionMetrics(version).garmentSellingPrice).filter((value): value is number => value !== null).map((value) => value - total);
+  const values = revision.priceVersions.map((version) => nullablePriceVersionMetrics(version).finalGarmentPrice).filter((value): value is number => value !== null).map((value) => value - total);
   if (!values.length) return null;
   const min = Math.min(...values), max = Math.max(...values);
   return min === max ? min : `${min.toFixed(2)} - ${max.toFixed(2)}`;

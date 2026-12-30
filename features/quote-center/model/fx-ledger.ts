@@ -97,8 +97,18 @@ export type FxDraft = {
   version: number;
   rate: string;
   startsOn: string;
+  shortReason?: string;
   reason: string;
   lines: FxInput[];
+};
+/** A single plan shares the immutable price ledger, not the brand defaults. */
+export type PlanAdjustmentBasis = {
+  option: PriceOption;
+  currency: "CNY" | "USD";
+  estimateVersion?: number;
+  values?: import("./plan-estimate.ts").PlanEstimateInputs;
+  draft?: FxDraft;
+  readOnly: boolean;
 };
 export type FxChange = FxSource & {
   brand: string;
@@ -163,6 +173,8 @@ export type OrderProposal = {
 export type FxExclusion = FxSource & { label: string };
 export type FxPreviewV5 = {
   fingerprint: string;
+  shortReason: string;
+  reason: string;
   changes: FxChange[];
   excluded: FxExclusion[];
   orders: OrderProposal[];
@@ -175,6 +187,7 @@ export type FxBatch = {
   seq: number;
   rate: string;
   startsOn: string;
+  shortReason?: string;
   reason: string;
   at: string;
   actor: string;
@@ -202,6 +215,16 @@ export type FxAssignment = {
   cost: string | null;
 };
 export type PriceSummary = FxSource & {
+  confirmedStatus?: boolean;
+  target?: string | null;
+  estimateVersion?: number;
+  costNeedsReview?: boolean;
+  revisionShortName?: string;
+  shortName?: string;
+  quantity?: string | null;
+  shortReason?: string | null;
+  estimateTotal?: number | null;
+  frozenEstimate?: number | null;
   revision: string;
   name: string;
   price: CalendarRow;
@@ -218,18 +241,58 @@ export type PriceSummary = FxSource & {
   eligible: boolean;
   conflict?: string;
 };
+export type QuoteOrder = OrderProposal & {
+  /** Related successor only. revisionId and lines still describe the actual deal. */
+  followUp?: { revisionId: string; awaitingConfirmation: boolean };
+};
+export type FollowUpChoice = { colorId: string | null; mode: "new" | "keep" };
+export type FollowUpSelection = {
+  kind: "quote";
+  quoteId: string;
+  revisionId: string;
+  followUp: { version: number; choices: FollowUpChoice[]; laborChoices?: FollowUpChoice[] };
+};
+export type FollowUpPreview = {
+  day: string | null;
+  lines: {
+    colorId: string | null;
+    colorName: string | null;
+    quantity: string;
+    name: string;
+    before: string;
+    basis: string;
+    confirmed: string;
+    /** A negotiated line has no new deal until the user chooses a pricing rule. */
+    after: string | null;
+    labor: {
+      before: { price: string; currency: "CNY" | "USD" };
+      proposed: { price: string; currency: "CNY" | "USD" };
+      independent: boolean;
+      mode: FollowUpChoice["mode"] | null;
+      canReplace: boolean;
+    };
+    /** Only production and material specifications. Never raw cost snapshots. */
+    changes?: { field: string; before: string[]; after: string[] }[];
+  }[];
+};
 export type FxOverview = {
+  quoteType: import("./quote-view-model.ts").QuoteType;
+  revisionDates: Record<string, string | null>;
+  styleName?: string;
+  styleImage?: { attachmentId: string; mimeType: string; byteSize: number; sha256: string } | null;
   prices: PriceSummary[];
   quoteCode: string;
   version: number;
   style: string;
   brand: string;
   canSeeOrders: boolean;
-  orders: OrderProposal[];
+  orders: QuoteOrder[];
+  activeOrderIds: string[];
   canAdjust: boolean;
   canEdit: boolean;
   canVerify: boolean;
   readOnly: boolean;
+  deleteBlocked?: boolean;
 };
 export type FxReview = {
   proposal: OrderProposal;
@@ -287,9 +350,15 @@ export type FxIntent = {
   revisionId: string;
   assignments: { colorId: string | null; priceVersionId: string }[];
 };
+export type FxIntentState = {
+  selection: FxIntent | null;
+  followUp?: { originalLabel: string; revisionId: string; revisionLabel: string };
+};
 export type FxRange = {
+  contractNo: string | null;
   quantity: string | null;
   date: FxDate;
+  inherited?: { version: number; revisionId: string; assignments: FxIntent["assignments"] };
   options: (FxSource & { price: PriceChoice | null; all: CalendarRow[]; reason: string | null })[];
   canDate: boolean;
   directoryAdoption: boolean;
@@ -330,3 +399,22 @@ export function pricePeriod(row: CalendarRow, until: string | null) {
   if (!row.startsOn) return until ? until + " 前" : "全部交期";
   return row.startsOn + " 起" + (until ? "，至 " + until + " 前" : "");
 }
+
+export type RevisionOrderOptions = {
+  token: string;
+  orders: {
+    id: string;
+    number: string;
+    contractNo: string | null;
+    kind: "adoption" | "intent";
+    quantity: string | null;
+    lines: {
+      colorId: string | null;
+      colorName: string | null;
+      quantity: string | null;
+      priceVersionId: string;
+      planName: string;
+    }[];
+  }[];
+};
+export type RevisionOrderSelection = { token: string; ids: string[] };

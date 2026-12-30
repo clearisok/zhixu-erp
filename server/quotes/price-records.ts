@@ -1,3 +1,5 @@
+import { freezeConfirmationEstimate } from "./plan-estimates.js";
+import { ledgerEnabled, assertLedgerWrite } from "./fx-ledger/common.js";
 import type { Pool, PoolClient } from "pg";
 import type { TrustedIdentity } from "../auth/session.js";
 import { requirePermission } from "../auth/permissions.js";
@@ -7,7 +9,7 @@ import { appendOperationLog } from "../operation-logs/repository.js";
 import { validateImage } from "./customer-export.js";
 
 type Ref = { quoteId: string; revisionId: string; priceVersionId: string };
-type Evidence = { businessDate?: string; proof?: string };
+type Evidence = { businessDate?: string; proof?: string; estimateVersion?: number; confirmationEvidence?: string };
 const invalid = () => new HttpError(400, "invalid_quote_price_record", "请核对日期、金额和图片格式");
 function checkProof(value: unknown) {
   if (value === undefined) return null;
@@ -26,7 +28,21 @@ function checkProof(value: unknown) {
   }
 }
 export async function recordConfirmation(client: PoolClient, actor: TrustedIdentity, ref: Ref, input: Evidence) {
-  if (input.businessDate === undefined && input.proof === undefined) return;
+  const { estimateVersion, confirmationEvidence } = input;
+  if (estimateVersion !== undefined || confirmationEvidence !== undefined) {
+    if (!ledgerEnabled()) throw invalid();
+    assertLedgerWrite();
+  }
+  if (estimateVersion !== undefined) {
+    for (const key of ["quote.cost.view", "estimate.view", "commercial.labor.view"] as const)
+      requirePermission(actor.permissions, key);
+  }
+  if ((estimateVersion !== undefined && (!Number.isSafeInteger(estimateVersion) || estimateVersion < 0)) ||
+      (confirmationEvidence !== undefined && (typeof confirmationEvidence !== "string" ||
+        !confirmationEvidence.trim() || confirmationEvidence.length > 256 ||
+        /[\u0000-\u001f]|^(data:|javascript:)/i.test(confirmationEvidence.trim()) || input.businessDate === undefined))) throw invalid();
+  if (input.businessDate === undefined && input.proof === undefined)
+    return freezeConfirmationEstimate(client, actor.internalUserId, ref, estimateVersion);
   const d = input.businessDate;
   if (
     typeof d !== "string" ||
@@ -35,9 +51,9 @@ export async function recordConfirmation(client: PoolClient, actor: TrustedIdent
     new Date(d).toISOString().slice(0, 10) !== d
   )
     throw invalid();
-  await client.query(
+  const record = await client.query(
     `INSERT INTO quote_price_records(quote_id,revision_id,price_version_id,kind,business_date,proof,actor_id,actor_name)
-    VALUES($1,$2,$3,'confirmation',$4,$5,$6,$7)`,
+    VALUES($1,$2,$3,'confirmation',$4,$5,$6,$7) RETURNING id::text`,
     [
       ref.quoteId,
       ref.revisionId,
@@ -48,6 +64,7 @@ export async function recordConfirmation(client: PoolClient, actor: TrustedIdent
       actor.userName,
     ],
   );
+  await freezeConfirmationEstimate(client, actor.internalUserId, ref, estimateVersion, record.rows[0].id, confirmationEvidence?.trim());
 }
 export function priceRecords(pool: Pool, actor: TrustedIdentity, id: string, body: Record<string, unknown>) {
   requirePermission(actor.permissions, "quote.view");
@@ -80,6 +97,9 @@ export function priceRecords(pool: Pool, actor: TrustedIdentity, id: string, bod
       (
         await c.query(
           `SELECT id::text, business_date::text AS date,target::text,actor_name AS actor,recorded_at AS time,proof
+      ${ledgerEnabled() && kind === "confirmation"
+        ? ', (SELECT evidence FROM quote_plan_estimate_confirmations WHERE record_id=quote_price_records.id) AS "confirmationEvidence"'
+        : ""}
       FROM quote_price_records WHERE quote_id=$1 AND revision_id=$2 AND price_version_id=$3 AND kind=$4 ORDER BY quote_price_records.id DESC`,
           params,
         )

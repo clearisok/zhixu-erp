@@ -286,7 +286,7 @@ module.exports = async ({ pool, m, storage }) => {
           .createTrustedQuoteService(pool)
           .confirmationWorkflow(actor, id, {
             ...ref,
-            action: "confirmation.save",
+            action: "confirmation.save", lockExceptionReason: "演示已核价，其他方案按原资料锁定",
             expectedVersion: version,
             confirmedGarmentPrice: k ? "116.50" : String(confirmed),
             confirmedLaborPrice: String(pv.labor.value),

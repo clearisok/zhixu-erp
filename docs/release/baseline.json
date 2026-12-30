@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "67667661787497482d7fc5a32dd9eab7acb0a4cc",
-  "verifiedAt": "2026-12-29",
+  "baselineSha": "fefd41aec172722c895932db692087c7029133bb",
+  "verifiedAt": "2026-12-30",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -7053,7 +7053,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "3df3acef446cc99c3d6b6309f3f00469685da232",
       "sha256": "a8ca6a7c85805b1b1b59af61089416d9c450abf5a4a413a2e0319ea584ee9435",
-      "mergeOf": ["next-material-changes-main-sync-20261225", "next-sync-resilience-20261226"],
+      "mergeOf": [
+        "next-material-changes-main-sync-20261225",
+        "next-sync-resilience-20261226"
+      ],
       "changeReason": "Preserve D230-B publication history and D236-B scoped retries from the two parents of the integration with #246."
     },
     {
@@ -7092,7 +7095,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "2d05981588cd3f52a5c738962bbc2be23f446af1",
       "sha256": "44f30b9bcbd4012282312a9436fa94078cab84bb53987ff83196743df0b2ac20",
-      "mergeOf": ["next-material-fields-20261225", "cost-v1-next-decisions-merge-20261223"],
+      "mergeOf": [
+        "next-material-fields-20261225",
+        "cost-v1-next-decisions-merge-20261223"
+      ],
       "changeReason": "Keep both decision histories for the local Next presentation of #217. Only local presentation changes, with the same ledger and costing rules."
     },
     {
@@ -7110,7 +7116,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "c27968859f24d0db85994f796ac61a1eac0f234a",
       "sha256": "f7c77e0d0d79569b7702f480f12a87a90ba8858d9d8daa4113395004a97f7e1b",
-      "mergeOf": ["next-sync-resilience-main-20261226", "cost-next-integration-decisions-20261225"],
+      "mergeOf": [
+        "next-sync-resilience-main-20261226",
+        "cost-next-integration-decisions-20261225"
+      ],
       "changeReason": "Preserve the worker and costing decision lineages and record approval for a Next release restricted to system administrators."
     },
     {
@@ -7155,7 +7164,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "3a8b3312db4f3bc3805e96f8f65146c5209e8c9e",
       "sha256": "f22552db6e876e14cf1fce8b34e8ecc6a817e6c1bfd1fb69c0ffc6750a497cc7",
-      "mergeOf": ["cost-next-v11-20261226", "next-business-sync-main-20261226"],
+      "mergeOf": [
+        "cost-next-v11-20261226",
+        "next-business-sync-main-20261226"
+      ],
       "changeReason": "Retain D217-11 costing and D236-C recovery decisions at the integration of #248 into #245."
     },
     {
@@ -7182,7 +7194,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "dcec715720ffa6f3cde6c5a5e5c4f82c8902e618",
       "sha256": "f33df0251a61cbeafd67cdc19e515b7eac6e893aee4e766799c782231f3ee3b0",
-      "mergeOf": ["next-business-sync-main-20261226", "next-shipment-merges-20261226"],
+      "mergeOf": [
+        "next-business-sync-main-20261226",
+        "next-shipment-merges-20261226"
+      ],
       "changeReason": "Preserve D236-C sync recovery and D252 shipment merge evidence from both parents of the integration with #248."
     },
     {
@@ -7191,7 +7206,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "23983404a0a4a17ed4aec1b9ada50c7bf4ea398c",
       "sha256": "623348968cef948e5b37561978cac4f03e4ff9c2ddb097d7a20dcccb0c2e7788",
-      "mergeOf": ["next-contract-isolation-20261226", "next-shipment-merges-main-20261226"],
+      "mergeOf": [
+        "next-contract-isolation-20261226",
+        "next-shipment-merges-main-20261226"
+      ],
       "changeReason": "Keep contract isolation D236-D and the reviewed D252 history across the integration of #256."
     },
     {
@@ -7209,7 +7227,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "5c18742d1d6f67f2001d7006d4e63c576767be01",
       "sha256": "5337cd02c7ede18ebff92aeca6e69ac4fe005d9dc6d7887746d047ce66ceef4c",
-      "mergeOf": ["cost-next-v11-sync-v5-20261226", "next-shipment-merges-isolation-20261226"],
+      "mergeOf": [
+        "cost-next-v11-sync-v5-20261226",
+        "next-shipment-merges-isolation-20261226"
+      ],
       "changeReason": "Preserve the costing, shipment merge and source isolation decisions from both parents of the #255 integration."
     },
     {
@@ -7218,7 +7239,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "b5545a491ee6ce60cb5fee26efef15b858b980f5",
       "sha256": "f8f0d500a258d14cc95f964be12067f353ff4c2bf165ebe3c20e6c275ccd3c71",
-      "mergeOf": ["next-weaveops-accepted-material-20261226", "cost-next-shipment-isolation-20261226"],
+      "mergeOf": [
+        "next-weaveops-accepted-material-20261226",
+        "cost-next-shipment-isolation-20261226"
+      ],
       "changeReason": "Retain D254-A and the live costing decisions from both parents along with D252 and D236-D. No quantity, costing or access rule changes."
     },
     {
@@ -7281,7 +7305,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "c9f4313bb0f52978909e3a39b50360a2092bc8a9",
       "sha256": "04826bdba61b55d439674bab6b25155b164c95378b84f80cdda113d787f03e4b",
-      "mergeOf": ["next-204-fx-decision-log-20261226", "next-start-shipping-risk-20261226"],
+      "mergeOf": [
+        "next-204-fx-decision-log-20261226",
+        "next-start-shipping-risk-20261226"
+      ],
       "changeReason": "Retain the approved C1 shipping and planning decisions with the material ledger and FX rules from #261 and #262."
     },
     {
@@ -7290,7 +7317,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "910e7e83eb1946872b2b0c7ec5bb95022c265146",
       "sha256": "31a4d8e84ed4b5ce833332026dd20b81b53c4d49aed996e0ad3d22e9515cb9f9",
-      "mergeOf": ["cost-fabric-requisition-states-20261226", "next-start-shipping-risk-main-20261226"],
+      "mergeOf": [
+        "cost-fabric-requisition-states-20261226",
+        "next-start-shipping-risk-main-20261226"
+      ],
       "changeReason": "Retain D217-F alongside D204-V5, D230-C1 and D230-C1.1 when bringing #262 and #260 into #245. No change to costing or access rules."
     },
     {
@@ -7308,7 +7338,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "dcc9eaa2b4166474a091e8cc511a464bb24ece1c",
       "sha256": "d04b7009c6b1b428ee8cc784979c40f9512ac9ce1f96892efe2378224cec3a05",
-      "mergeOf": ["next-start-shipping-risk-main-20261226", "next-direct-transit-20261226"],
+      "mergeOf": [
+        "next-start-shipping-risk-main-20261226",
+        "next-direct-transit-20261226"
+      ],
       "changeReason": "Keep both the D258 transit navigation decision and the material, FX and start risk decisions from #261, #262 and #260."
     },
     {
@@ -7317,7 +7350,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "b258225d1194f2c1c8175259d0197ee3bd1b339e",
       "sha256": "4d95c296342157c9fee48f62c8a1edafcfe8e773915ef8bd50688c16f4a5624c",
-      "mergeOf": ["cost-245-fx-shipping-risk-sync-20261226", "next-direct-transit-main-20261226"],
+      "mergeOf": [
+        "cost-245-fx-shipping-risk-sync-20261226",
+        "next-direct-transit-main-20261226"
+      ],
       "changeReason": "Retain D217-F and D258 across the integration of #245 with the approved #259 navigation."
     },
     {
@@ -7371,7 +7407,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "dcbb3835b2e033c1735bf37e9eaa5732655b018b",
       "sha256": "74a104827cae38fad5174c98bb1ef3adc0014c37dfa1c5ebe435be15a9668924",
-      "mergeOf": ["next-planning-arrivals-20261227", "next-price-plan-266-20261227"],
+      "mergeOf": [
+        "next-planning-arrivals-20261227",
+        "next-price-plan-266-20261227"
+      ],
       "changeReason": "Retain the main price plan decision and add the authenticated planning and whole-ticket arrival decisions for #270."
     },
     {
@@ -7389,7 +7428,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "25cd07d7d68fd998c0338b4ac2dc0b40379c29d6",
       "sha256": "fcf965c9e2ec5084d773669837c4ab7abedc3b49ebb23cb00f646ffc57f7a142",
-      "mergeOf": ["next-arrival-calendar-269-20261227", "next-planning-arrivals-pr271"],
+      "mergeOf": [
+        "next-arrival-calendar-269-20261227",
+        "next-planning-arrivals-pr271"
+      ],
       "changeReason": "Preserve D269 alongside D270 and D266. Apply the same whole-shipment evidence checks to the arrival calendar and transit history."
     },
     {
@@ -7443,7 +7485,10 @@
       "path": "docs/DECISION_LOG.md",
       "recordedAtSha": "41071e01ec68c67298bedab6e8e0dcf7073b6cf0",
       "sha256": "4264269259c7053037c456cc098236cc04866d4b0e8d6207cb6393ef84c2a728",
-      "mergeOf": ["next-edge-284-20261228", "next-invoice-plan-286-20261228"],
+      "mergeOf": [
+        "next-edge-284-20261228",
+        "next-invoice-plan-286-20261228"
+      ],
       "changeReason": "Keep D284 read-only intranet controls and D286 invoice planning together. Retain both original decision histories."
     },
     {
@@ -7507,6 +7552,90 @@
       "changeReason": "Retain D283 warehouse verification together with D286 invoice planning and the shared D284 source boundaries from both parents."
     },
     {
+      "id": "next-quote-price-inspector-275-v2",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ea7271363b819e83f3271e87412a693509b14319",
+      "sha256": "c8767939cc4b3ffcdb4e2a68b2f3825fb241b7484d30c4103a6c66ecc97e0cae",
+      "supersedes": "next-arrival-calendar-pr272",
+      "changeReason": "D275 applies the approved Next quote preview v2 to the dealer workbench. Preserve prior decision versions and D218 outside the estimate display."
+    },
+    {
+      "id": "next-quote-plan-estimates-275-v3",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ba732d51c67383934b34b17471944cc927b98e8a",
+      "sha256": "bab039232d67a924ba7059d8eb5a5ad0237371f2551bfbceb76fb0b12ab59b65",
+      "mergeOf": [
+        "next-quote-price-inspector-275-v2",
+        "next-toolbox-v2-279-20261228"
+      ],
+      "changeReason": "Integrate D275-V3 with D279-V2. Keep independent per-plan cost reviews, confirmation history and commercial adjustments within the Next dealer workbench."
+    },
+    {
+      "id": "next-quote-plan-rules-275-v3",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "ba732d51c67383934b34b17471944cc927b98e8a",
+      "sha256": "ce8df00597f6cc74980fb34d337db44d882ee091b98e2cbd6ffaed4602a7f030",
+      "supersedes": "next-204-fx-business-rules-20261226",
+      "changeReason": "Record per-plan estimates, frozen confirmation costs and single-plan adjustments, keeping D204 order adoption and delivery pricing in place."
+    },
+    {
+      "id": "next-quote-lock-275-v31",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5294554b388cbb2843a9a4a2977f320b29545231",
+      "sha256": "9d4fb971a742f1cf8a718f1f7edb6bcbcb25f894c705e724124843dbbb18c00d",
+      "mergeOf": [
+        "next-quote-plan-estimates-275-v3",
+        "next-edge-and-invoice-plan-287-20261228"
+      ],
+      "changeReason": "Keep the intranet and supplier invoice decisions alongside D275-V3.1. Lock the confirmed quote revision and retain separate pricing events."
+    },
+    {
+      "id": "next-quote-rules-275-v31",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "5294554b388cbb2843a9a4a2977f320b29545231",
+      "sha256": "b8cd9527369e29594457353a2ad902826af5c7a1db76e86aa87cf5fd0d4a3f6e",
+      "supersedes": "next-quote-plan-rules-275-v3",
+      "changeReason": "Clarify the shared confirmation lock, separate estimate configuration and read-only Excel export for the selected plan."
+    },
+    {
+      "id": "next-quote-steps-275-v32",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "91073a648db0c6f14d9785df2b484e7dc203f1fd",
+      "sha256": "598ad71e6a0355b90d654b980b2b36bc3b2a0bd045cac236e50fc52dcf6e0368",
+      "supersedes": "next-quote-lock-275-v31",
+      "changeReason": "Record the staged entry workflow, separate cost review and order follow-up without changing adopted prices or confirmation protection."
+    },
+    {
+      "id": "next-quote-header-275-283-decisions",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a813c8aa34bca62ccce166866e8737a2f0cf758d",
+      "sha256": "4c17736079837f8c47b361ea54c4e1b951cd28791a3a9436f17c652a03ef1520",
+      "mergeOf": [
+        "next-quote-steps-275-v32",
+        "next-283-287-integration-decisions-20261228"
+      ],
+      "changeReason": "Preserve staged quote entry, price protection and the outbound review rules from both parents."
+    },
+    {
+      "id": "next-quote-header-275-283-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "a813c8aa34bca62ccce166866e8737a2f0cf758d",
+      "sha256": "598c7e32dc80d935f39a63e9f094b728048965d6de225081b69621ad9d86aa46",
+      "mergeOf": [
+        "next-quote-rules-275-v31",
+        "next-283-287-integration-rules-20261228"
+      ],
+      "changeReason": "Preserve staged quote entry, price protection and the outbound review rules from both parents."
+    },
+    {
       "id": "next-plan-records-289-20261229",
       "kind": "document",
       "path": "docs/DECISION_LOG.md",
@@ -7514,6 +7643,36 @@
       "sha256": "a71ae5e27ba0b5eb1b3d44719dd4295d2e5c46670a1f400038ab253e8cc91631",
       "supersedes": "next-283-287-integration-decisions-20261228",
       "changeReason": "Record D289 personal plan history and independently authorized intranet PP drafts while preserving the D284 default restrictions."
+    },
+    {
+      "id": "next-quote-orders-275-289-decisions",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "f1d190168507abb2b4d1d009d49858056edd1269",
+      "sha256": "ea1a2c3526059660020945150ebc57925fa59280e49543ca36aa2982b6468da8",
+      "mergeOf": [
+        "next-quote-header-275-283-decisions",
+        "next-plan-records-289-20261229"
+      ],
+      "changeReason": "Preserve invoice records and PP draft boundaries alongside explicit revision order choices and unchanged adopted prices."
+    },
+    {
+      "id": "next-quote-orders-275-v34-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "f1d190168507abb2b4d1d009d49858056edd1269",
+      "sha256": "5743c0d7264ccb9c8837eddc1d5f9108cdd27ce3c795da514ba1e56aba31595b",
+      "supersedes": "next-quote-header-275-283-rules",
+      "changeReason": "Keep adopted pricing immutable while allowing individual orders to remain with the prior revision."
+    },
+    {
+      "id": "next-275-color-order-business-source-20261229",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "c440705f5a3926ecadca55c4f8873d8d9da99e1c",
+      "sha256": "b9e6624d3eda38b7c7a1d11497fe59bda67ab2f594f0fec4a9b5769116c62a4f",
+      "supersedes": "next-204-fx-order-business-source-20261226",
+      "changeReason": "Document per-color price plans on a single contract, with a separate whole-order follow-up choice and unchanged adoption safeguards."
     },
     {
       "id": "next-283-historical-rules-20261229",
@@ -7553,6 +7712,183 @@
         "next-283-historical-decisions-20261229"
       ],
       "changeReason": "Keep both D283-V3 archived receipt verification and D289 invoice records with separately controlled intranet draft permissions."
+    },
+    {
+      "id": "next-quote-colors-275-290-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "7efd11b063ae884b42f89bca5de2058547a8f20f",
+      "sha256": "78327d1d365a09fa11db52a84105c8cbc340ea487a92869b3af8258aee81a14d",
+      "mergeOf": [
+        "next-quote-orders-275-v34-rules",
+        "next-283-291-history-rules-20261229"
+      ],
+      "changeReason": "Preserve per-order follow-up choices and the independently verified archived receipt scope."
+    },
+    {
+      "id": "next-quote-colors-275-290-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7efd11b063ae884b42f89bca5de2058547a8f20f",
+      "sha256": "d3a063a3f8f6e5e4a831b79973ca21515102d9a713637305f8d5532f7ad01550",
+      "mergeOf": [
+        "next-quote-orders-275-289-decisions",
+        "next-283-291-history-decisions-20261229"
+      ],
+      "changeReason": "Preserve D275-V3.4 and D283-V3 together with the previously recorded personal invoice history decisions."
+    },
+    {
+      "id": "next-275-290-color-order-source",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "7efd11b063ae884b42f89bca5de2058547a8f20f",
+      "sha256": "b9e6624d3eda38b7c7a1d11497fe59bda67ab2f594f0fec4a9b5769116c62a4f",
+      "supersedes": "next-275-color-order-business-source-20261229",
+      "changeReason": "Verify the unchanged per-color matching and whole-contract follow-up rules after integrating the archived shipment baseline."
+    },
+    {
+      "id": "next-275-293-revision-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "5f35d3d28c012633cde8e38e26bf4b2456d314c3",
+      "sha256": "78327d1d365a09fa11db52a84105c8cbc340ea487a92869b3af8258aee81a14d",
+      "supersedes": "next-quote-colors-275-290-business-rules",
+      "changeReason": "Preserve approved quote and order rules after the material export integration. New revisions still require separate customer confirmation."
+    },
+    {
+      "id": "next-275-293-revision-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5f35d3d28c012633cde8e38e26bf4b2456d314c3",
+      "sha256": "d3a063a3f8f6e5e4a831b79973ca21515102d9a713637305f8d5532f7ad01550",
+      "supersedes": "next-quote-colors-275-290-decision-log",
+      "changeReason": "Preserve approved quote and order rules after the material export integration. New revisions still require separate customer confirmation."
+    },
+    {
+      "id": "next-275-293-revision-order-business-source",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "5f35d3d28c012633cde8e38e26bf4b2456d314c3",
+      "sha256": "b9e6624d3eda38b7c7a1d11497fe59bda67ab2f594f0fec4a9b5769116c62a4f",
+      "supersedes": "next-275-290-color-order-source",
+      "changeReason": "Preserve approved quote and order rules after the material export integration. New revisions still require separate customer confirmation."
+    },
+    {
+      "id": "next-275-adopt-revision-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "50be4bf66cdff9b315205e9b46b96fdb9fd120e3",
+      "sha256": "32552a239196af920dacc37a7ee79b9979315cf6c0016f65a3b62764730554a8",
+      "supersedes": "next-275-293-revision-business-rules",
+      "changeReason": "Record the approved per-color price choices and explicit whole-order adoption for followed revisions (D275-V3.5)."
+    },
+    {
+      "id": "next-275-adopt-revision-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "50be4bf66cdff9b315205e9b46b96fdb9fd120e3",
+      "sha256": "a6fbad6dfb749f45db263cc525e57af6e382560e63e5ece00b902a625d471d3d",
+      "supersedes": "next-275-293-revision-decision-log",
+      "changeReason": "Record the approved per-color price choices and explicit whole-order adoption for followed revisions (D275-V3.5)."
+    },
+    {
+      "id": "next-275-adopt-revision-order-business-source",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "50be4bf66cdff9b315205e9b46b96fdb9fd120e3",
+      "sha256": "a16086994734330485ec857130379c309491502f5674a6dafcc8046a46c0e8a6",
+      "supersedes": "next-275-293-revision-order-business-source",
+      "changeReason": "Record the approved per-color price choices and explicit whole-order adoption for followed revisions (D275-V3.5)."
+    },
+    {
+      "id": "next-275-295-adopt-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "aeb573282f4df1446c12482bc5f4fa6ea2079816",
+      "sha256": "32552a239196af920dacc37a7ee79b9979315cf6c0016f65a3b62764730554a8",
+      "supersedes": "next-275-adopt-revision-business-rules",
+      "changeReason": "Preserve the unchanged D275-V3.5 adoption rules after integrating shipping advice export from main (PR 295)."
+    },
+    {
+      "id": "next-275-295-adopt-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "aeb573282f4df1446c12482bc5f4fa6ea2079816",
+      "sha256": "a6fbad6dfb749f45db263cc525e57af6e382560e63e5ece00b902a625d471d3d",
+      "supersedes": "next-275-adopt-revision-decision-log",
+      "changeReason": "Preserve the unchanged D275-V3.5 adoption rules after integrating shipping advice export from main (PR 295)."
+    },
+    {
+      "id": "next-275-295-adopt-order-business-source",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "aeb573282f4df1446c12482bc5f4fa6ea2079816",
+      "sha256": "a16086994734330485ec857130379c309491502f5674a6dafcc8046a46c0e8a6",
+      "supersedes": "next-275-adopt-revision-order-business-source",
+      "changeReason": "Preserve the unchanged D275-V3.5 adoption rules after integrating shipping advice export from main (PR 295)."
+    },
+    {
+      "id": "next-275-v36-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "bca5504c576171455624214c1484291ea6b3da3a",
+      "sha256": "a39d7b4b50a8f3ed13ef9ceed6e11ef0b7ffd3ba5bafa368462a877218dd6587",
+      "supersedes": "next-275-295-adopt-business-rules",
+      "changeReason": "Record the approved Next pricing definitions, quote deletion protections and background editing workflow (D275-V3.6)."
+    },
+    {
+      "id": "next-275-v36-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bca5504c576171455624214c1484291ea6b3da3a",
+      "sha256": "36b4beca22f84ffefd731b6d1af061fab906a740943a465850e79f290af8efd4",
+      "supersedes": "next-275-295-adopt-decision-log",
+      "changeReason": "Record the approved Next pricing definitions, quote deletion protections and background editing workflow (D275-V3.6)."
+    },
+    {
+      "id": "next-275-v361-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "557d421e5d6408e10bdfb89ec139abd70baf2b52",
+      "sha256": "15ad9b07e8a50d73f3b3444e0ceda43d5ee78c9e2834f716b4a09ef52274b560",
+      "supersedes": "next-275-v36-decision-log",
+      "changeReason": "Record the approved serial save of new edits after a successful draft write and the stop conditions (D275-V3.6.1)."
+    },
+    {
+      "id": "next-300-order-details-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "aba7a6b290462bfdc3416c62f1a1baef6005c3e0",
+      "sha256": "0cb14b7a671233c3454ef4cca642cfabc1aa3fd1c744276c68a4acd72264cff5",
+      "supersedes": "next-275-v361-decision-log",
+      "changeReason": "D300 records paired intranet order reads and transactional confirmation with preserved historical decisions."
+    },
+    {
+      "id": "next-275-v38-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "625cd3a6410824ee182da7f5c036e8d681eeb89a",
+      "sha256": "20460ac22597e9952edcca3f4fe658ac206eb8ddd22aa956e9003851ed83ede3",
+      "supersedes": "next-300-order-details-decision-log",
+      "changeReason": "D275-V3.7 and V3.8 record decimal quote calculation, first-confirmation checks and explicit order follow-up with separate deal and labor choices."
+    },
+    {
+      "id": "next-275-v38-order-business-source",
+      "kind": "document",
+      "path": "docs/features/ORDER_BUSINESS_SOURCE.md",
+      "recordedAtSha": "625cd3a6410824ee182da7f5c036e8d681eeb89a",
+      "sha256": "3c81e098b0e7636b23159a31b640f2cf8d2c4686580055247ef9f30cc2c8b4fe",
+      "supersedes": "next-275-295-adopt-order-business-source",
+      "changeReason": "D275-V3.7 and V3.8 record decimal quote calculation, first-confirmation checks and explicit order follow-up with separate deal and labor choices."
+    },
+    {
+      "id": "next-275-v38-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "625cd3a6410824ee182da7f5c036e8d681eeb89a",
+      "sha256": "be9abf329791a22e1d5b40f929ad426929a0d0506c8a1818cd7c0588d82e537c",
+      "supersedes": "next-275-v36-business-rules",
+      "changeReason": "D275-V3.7 and V3.8 record decimal quote calculation, first-confirmation checks and explicit order follow-up with separate deal and labor choices."
     },
     {
       "id": "next-plan-289-v2-decisions-20261229",
