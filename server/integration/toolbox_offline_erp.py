@@ -59,7 +59,11 @@ class OfflineERP:
         # Reject unknown identities even if a test accidentally tries a real one.
         token = headers.get("Token") or kwargs.get("params", {}).get("token")
         account = {"test-sample-one": 1, "test-sample-two": 2}[token]
-        plan = has_request_context() and request.path == "/api/plan-draft"
+        checking = has_request_context() and request.path == "/api/plan-check"
+        plan = checking or has_request_context() and request.path == "/api/plan-draft"
+        if checking and path not in (confirmation.PROFILE, confirmation.DEPT, erp.REPORT_PATH, invoice.LOAD):
+            self.record(account, "draft-forbidden")
+            raise AssertionError("non_read_in_plan_check")
         is_review = plan or has_request_context() and request.path.startswith("/api/review")
         if plan:
             assert path not in (invoice.UPLOAD, fabric.UPLOAD_PATH)
@@ -101,6 +105,14 @@ class OfflineERP:
                 data["rows"][0]["TotalMoney"] = "30.00"
                 reply["dataList"] = json.dumps(data)
             if path == erp.REPORT_PATH and reply["reportId"] == 6086934:
+                if fault == "absent payable":
+                    data = json.loads(reply["dataList"])
+                    data["rows"].pop()
+                    reply.update(dataCount=len(data["rows"]), dataList=json.dumps(data))
+                if fault == "changed payable":
+                    data = json.loads(reply["dataList"])
+                    data["rows"][0]["kpamount"] = "99.00"
+                    reply["dataList"] = json.dumps(data)
                 if fault == "already claimed":
                     data = json.loads(reply["dataList"])
                     data["rows"][0]["BillNo"] = "PP9900022"

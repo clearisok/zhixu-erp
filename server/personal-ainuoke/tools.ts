@@ -60,10 +60,13 @@ export class PersonalTools implements Owner {
     const path = req.url!.slice("/tasks/".length);
     // Internal RPC only. Never add this to the browser toolOperation allowlist.
     const draft = req.method === "POST" && path === "plan-draft";
-    if (draft && (!this.options.planDrafts || !this.options.readOnly ||
-        req.headers["x-plan-drafts"] !== "1" || req.headers["content-type"] !== "application/json"))
-      return sendJson(res, 403, { error: "开票建单未启用。", beforeDispatch: true });
-    const operation = draft ? { id: "plan", needsAccount: true, file: false } : toolOperation(req.method, path);
+    const check = req.method === "POST" && path === "plan-check";
+    if ((draft || check) && (!this.options.planDrafts || !this.options.readOnly ||
+        req.headers[check ? "x-plan-check" : "x-plan-drafts"] !== "1" ||
+        req.headers[check ? "x-plan-drafts" : "x-plan-check"] !== undefined ||
+        req.headers["content-type"] !== "application/json"))
+      return sendJson(res, 403, { error: "开票操作未启用。", beforeDispatch: true });
+    const operation = draft || check ? { id: "plan", needsAccount: true, file: false } : toolOperation(req.method, path);
     if (typeof actor !== "string" || !actorPattern.test(actor) || !operation)
       return sendJson(res, 403, { error: "无权使用该工具" });
     // A new login, pause or unbind invalidates an already open form. Session
@@ -89,6 +92,7 @@ export class PersonalTools implements Owner {
         return sendJson(res, 409, { error: "本人连接已变化。请核对系统设置中的艾诺科账号。", ...(draft ? {beforeDispatch:true} : {}) });
       headers["X-Tool-Generation"] = generation;
       if (draft) headers["X-Plan-Drafts"] = "1";
+      if (check) headers["X-Plan-Check"] = "1";
       if (!this.options.readOnly && req.headers["x-tool-writes"] === "1")
         headers["X-Tool-Writes"] = "1";
     }

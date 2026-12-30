@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "c397116beb0f54e674bcaeaa7a39a980a27c6d14",
+  "baselineSha": "63114b38fadbd5ad1f308b1d17ff2714fe22bc8b",
   "verifiedAt": "2026-12-30",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7910,6 +7910,15 @@
         "next-plan-289-v2-decisions-20261229"
       ],
       "changeReason": "Preserve quote and order decisions alongside grouped invoicing and independent personal sessions for matching ERP usernames."
+    },
+    {
+      "id": "next-289-precheck-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "90956b3c65b6ca3b50a02c2d7bf0299b62e5b943",
+      "sha256": "03a1ffbd501f39dc93af46a45f8fb1ee0c53eb99d1e19cb4a020e49232fb5a0d",
+      "supersedes": "next-289-275-300-decisions-20261230",
+      "changeReason": "Separate read-only invoice prechecks from the existing explicit draft confirmation."
     }
   ],
   "pages": [
