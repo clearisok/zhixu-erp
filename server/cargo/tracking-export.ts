@@ -2,7 +2,7 @@ import { coverage } from "./follow-coverage.ts";
 import { adviceRows } from "./tracking-advice.ts";
 import { fieldColumns, fieldModes } from "./material-fields.ts";
 import {
-  draft, iname, missing, purchaseReceipts, spec, values, ways,
+  domesticMismatch, draft, iname, missing, purchaseReceipts, spec, values, ways,
   type Material, type Options,
 } from "./tracking-values.ts";
 
@@ -25,7 +25,7 @@ export function quantityDisplay(
     j === 11 && x === null && r.demand?.issue
       ? r.demand.issue
       : typeof x === "string" ? x : fmt(x);
-  const check = j === 18 && missing(r).length > 0;
+  const check = j === 18 && (missing(r).length > 0 || domesticMismatch(r, day));
   const hasDraft = (j === 15 || (normal && j === 19)) && draft(r).length > 0;
   const shortage = j === 20 && text === "已发批次均到厂"
     ? coverage(r, day, "").arrivalGap

@@ -21,7 +21,7 @@ class TestIssueReads(unittest.TestCase):
                                       lookup={"TEST": dict(id="1", inside="F", style="S")})
         self.request_id = str(uuid4())
         self.lines = [dict(ExpContractNo="TEST", insideorderno="F", styleno="S", lx=kind, id=i,
-                           CnName="N", CnColor="red", QtyUnit="m", ckmxid=i, ckdh="O", ckrq="2026-01-02",
+                           CnName="N", CnColor="red", QtyUnit="m", cgmxid=21, rkmxid=22, ckmxid=i, ckdh="O", ckrq="2026-01-02",
                            cgdh="P", rkdh="R", OutStoreNum=10, ckhdyc=11)
                       for kind, i in (("面料", 31), ("辅料", 32))]
         self.detail = dict(id=32, MainID=999, InsideOrderNo="F", StyleNo="S", BillNo="O", FDate="2026-01-02",
@@ -107,6 +107,17 @@ class TestIssueReads(unittest.TestCase):
             self.assertEqual(self.found(), [])
         self.trim = [dict(self.detail, CKType=DOMESTIC), dict(self.detail, CKType=EXPORT)]
         self.assertEqual(self.found(), [])
+
+    def test_reversals_hold_only_the_affected_receipt_and_invalid_keys_are_not_queried(self):
+        self.fabric.append(dict(self.detail, id=801, Num=-1, TotalNum=-1, num_dyc=0))
+        self.assertEqual(self.found(), ["32"])
+        self.fabric[-1]["InStoreNo"] = "other"
+        self.assertEqual(self.found(), ["31", "32"])
+        self.requests.clear()
+        self.lines[0]["ckdh"] = ""
+        self.lines[1]["ckmxid"] = "0"
+        self.assertEqual(self.found(), [])
+        self.assertEqual(len(self.requests), 2)
 
     def test_same_count_and_total_but_different_rows_rejects_whole_generation(self):
         def change(report, query, rows):

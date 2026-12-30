@@ -3,8 +3,8 @@ from collections import Counter, defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation
 import os
-from time import monotonic
 import re
+from time import monotonic
 from uuid import UUID
 
 from .ainuoke_client import AinuokeClient, AuthExpiredError
@@ -137,10 +137,16 @@ def capture(request_id, materials, window, owner, data, budget, account):
 
     check()
     candidates = defaultdict(list)
+    required = ("ckdh", "cgdh", "rkdh", "QtyUnit", "CnName")
     for index, values in enumerate(materials["rows"]):
         r = dict(zip(materials["fields"], values))
         kind, bill = r["lx"], r["ExpContractNo"]
-        if kind not in REPORT or not r["ckmxid"] or r["cymxid"] or text(r["cydh"]):
+        if (kind not in REPORT or not all(re.fullmatch("[1-9][0-9]*", text(r[k]))
+                                          for k in ("ckmxid", "cgmxid", "rkmxid", "id"))
+                or not all(text(r[k]) for k in required) or text(r["cymxid"]) or text(r["cydh"])
+                or text(r["cyrq"]) or r["CYNum"] not in (None, 0)
+                or any(type(r[k]) not in (int, float) for k in ("OutStoreNum", "ckhdyc"))
+                or not 0 < r["OutStoreNum"] <= r["ckhdyc"] <= 10**12):
             continue
         factory, style = text(r["insideorderno"]), text(r["styleno"])
         directory = window.lookup[bill]
@@ -158,14 +164,19 @@ def capture(request_id, materials, window, owner, data, budget, account):
                 details.extend(classified(kind, scope, on) or [])
         by_bill = defaultdict(list)
         ids = Counter(d["id"] for d in details)
+        reversals = set()
         for d in details:
             by_bill[d["billno"]].append(d)
+            if any(d[k].startswith("-") for k in ("num", "num_dyc", "totalnum")):
+                reversals.add((d["insideorderno"], d["purcontractno"], d["instoreno"], d["cnname"], d["cncolor"]))
         for index, r in items:
             matches = [d for d in by_bill[text(r["ckdh"])] if matches_issue(kind, r, d)]
             if len(matches) != 1:
                 continue
             d, = matches
-            if (d["cktype"] == DOMESTIC and d["status"] == "生效" and d["id"]
+            source = (d["insideorderno"], d["purcontractno"], d["instoreno"], d["cnname"], d["cncolor"])
+            if (source not in reversals and d["cktype"] == DOMESTIC and d["status"] == "生效" and d["id"]
+                    and all(len(value) <= 500 for value in d.values())
                     and (kind == "面料" or ids[d["id"]] == 1)):
                 rows.append([index, r["ExpContractNo"], text(r["ckmxid"]), REPORT[kind][0],
                              *(d[k] for k in COLUMNS)])

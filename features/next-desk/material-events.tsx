@@ -11,6 +11,9 @@ import { coverage, effectiveNeed } from "../../server/cargo/follow-coverage";
 import { fmt, gapTone } from "./material-settings";
 import {
   customer,
+  domesticIssue,
+  domesticMismatch,
+  domesticTotal,
   fabric,
   spec,
   iname,
@@ -25,6 +28,7 @@ import {
   type Options,
 } from "../../server/cargo/tracking-values";
 
+const domesticLabel = "国内领料 · 无需出运";
 const tabs = [
   "需求",
   "原始申购",
@@ -132,7 +136,7 @@ function timeline(r: Material, opt: Options) {
       "出库",
       t.no,
       quantity(t, true),
-      t.sid ? "含多余仓" : "未关联出运",
+      domesticIssue(t) ? domesticLabel : t.sid ? "含多余仓" : "未关联出运",
     ]),
   ];
   for (const t of r.b) {
@@ -216,6 +220,7 @@ export function Events({
   const { tab, source } = detail,
     { opt } = settings,
     po = purchaseReceipts(r),
+    domestic = domesticTotal(r, opt.extra),
     v = values(r, opt, day, po);
   const unit = r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
   const n = "数量（" + unit + "）";
@@ -438,7 +443,7 @@ export function Events({
               fmt(t.e),
               fmt(quantity(t, true)),
               r.i.find((i) => i.id === t.rid)?.no || "待核",
-              r.b.find((b) => b.id === t.sid)?.no || "未关联",
+              domesticIssue(t) ? domesticLabel : r.b.find((b) => b.id === t.sid)?.no || "未关联",
             ]),
           )}
         </>
@@ -449,11 +454,20 @@ export function Events({
               ["出运数", fmt(v[15]) + " " + unit],
               ["预约出运数", fmt(v[16])],
               ["已出运", fmt(v[17])],
+              ...(domestic ? [["国内领料",
+                <button key="domestic" className="wn-link" aria-label="查看国内领料出库明细"
+                  onClick={() => select({ ...detail, tab: "出库", source: "" })}>
+                  {fmt(domestic)} {unit}
+                </button>,
+              ] as [string, ReactNode]] : []),
               ["未出运", fmt(v[18])],
               ["已到厂数量", fmt(v[19])],
               ["预计到柬日期", v[20]],
             ]}
           />
+          {domesticMismatch(r, day) && (
+            <p className="wg-warning">已出运与国内领料合计超过入库，数量待核。</p>
+          )}
           {startContext?.stale ? <p className="wg-warning">快照已过期，显示上次记录，暂停风险判断。</p>
             : tab === "到厂" && <ArrivalCoverage r={r} day={day} />}
           {!startContext?.stale && r.demand && (

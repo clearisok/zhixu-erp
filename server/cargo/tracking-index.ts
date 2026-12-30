@@ -1,7 +1,8 @@
+import { issueKey, verifiedIssues } from "../local-edition/issue-evidence.js";
 import type { Dataset, Freight } from "../local-edition/direct-sync.js";
 import type { GpsItem, GpsTrack } from "./gps-source.js";
 import { isVoidedReceipt } from "./demand-exceptions.js";
-import { allocationId, round, sum, type Material } from "./tracking-values.js";
+import { allocationId, missing, round, sum, type Material } from "./tracking-values.js";
 
 type Raw = Record<string, unknown>;
 type Origin = { track: GpsTrack; item: GpsItem; entries: Raw[] };
@@ -218,6 +219,7 @@ function combine(rows: Material[]) {
 // Keep the new ledgers out of the legacy serialized GPS detail and shipment APIs.
 export function bindTracking(f: Freight, origins: Origin[], observe?: (track: GpsTrack, material: Material, entries: Raw[]) => void) {
   const l = f.ledgers;
+  const issues = verifiedIssues(f);
   const byId = (r: Raw) => key(r.ExpContractNo, r.id);
   const fabric = lookup(l?.["6086257"], byId),
     trim = lookup(l?.["6086259"], byId);
@@ -415,7 +417,17 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
       "cymxid",
     ])) {
       const n = qty(a.OutStoreNum) ?? 0;
+      const proof = issues.get(issueKey(r.kind, a.ckmxid));
+      const receipt = proof && r.i.find(i => i.id === str(a.rkmxid));
+      const domestic = proof && receipt && !r.unitMixed && r.unit &&
+        receipt.unit === r.unit && r.unit === str(a.QtyUnit) &&
+        receipt.no === str(a.rkdh) && receipt.buy === str(a.cgdh) &&
+        (cloth
+          ? !proof.lot || !receipt.lot || proof.lot === receipt.lot
+          : (!proof.spec || !str(a.ProductSpec) || proof.spec === str(a.ProductSpec)) &&
+            (!proof.size || !size || proof.size === size));
       r.o.push({
+        ...(domestic ? { domestic: true as const } : {}),
         id: str(a.ckmxid),
         no: str(a.ckdh),
         date: date(a.ckrq),
@@ -499,7 +511,7 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
         review: b.review,
       });
     });
-    if (r.o.some((o) => !o.sid))
+    if (missing(r).some(o => !o.sid))
       r.review.push("已出库未关联出运，排除出运建议");
     observe?.(track, r, entries);
     const list = groups.get(track) ?? [];

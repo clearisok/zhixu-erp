@@ -1,3 +1,5 @@
+2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · `feat/module-309` · [#309 v1](tasks/active/issue309-domestic.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2026-12-30 · main **c397116beb0f54e674bcaeaa7a39a980a27c6d14** · [#304 v1 手机主屏幕图标与名称](tasks/active/issue304-home-screen.md) · [Next](features/NEXT_DESK.md)
 
 2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)

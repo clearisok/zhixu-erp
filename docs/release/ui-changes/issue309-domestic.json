@@ -1,0 +1,12 @@
+{
+  "baselineSha": "63114b38fadbd5ad1f308b1d17ff2714fe22bc8b",
+  "level": "V2",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue309-domestic.md"
+  },
+  "pages": ["material"],
+  "paths": ["features/next-desk/material-events.tsx"],
+  "visibleDifference": "国内领料在原出库行和全部事件标明无需出运，出运汇总可点击对应数量回看出库。未出运和待核排除已核实的国内领料，保留其他异常和批次。",
+  "evidence": ["docs/tasks/active/issue309-domestic.md", "server/integration/next-domestic.integration.test.mjs"]
+}

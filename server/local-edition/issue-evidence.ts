@@ -88,8 +88,10 @@ export function checkIssueEvidence(
       !owner ||
       !factory ||
       !style ||
-      ("insideOrderNo" in owner && text(owner.insideOrderNo) !== factory) ||
-      text(owner.styleNo) !== style ||
+      ("insideOrderNo" in owner &&
+        text(owner.insideOrderNo) !==
+          factory.normalize("NFKC").toUpperCase()) ||
+      text(owner.styleNo) !== style.normalize("NFKC") ||
       value("ExpContractNo") !== bill ||
       value("insideorderno") !== factory ||
       value("styleno") !== style ||
@@ -130,7 +132,7 @@ export function checkIssueEvidence(
 // rows, before applying any user/contract filters or merging materials.
 export function verifiedIssues(f: Freight) {
   const data = f.materials,
-    evidence = data.issues;
+    evidence = data?.issues;
   const result = new Map<string, { lot: string; spec: string; size: string }>();
   if (evidence === undefined) return result;
   checkIssueEvidence(
@@ -145,6 +147,9 @@ export function verifiedIssues(f: Freight) {
   const claims = new Map<string, string>(),
     owners = new Map<string, string>();
   const blocked = new Set<string>();
+  const reversed = new Set<string>();
+  const receipt = (r: Source) =>
+    key(r.lx, r.insideorderno, r.cgdh, r.rkdh, r.CnName, r.CnColor);
   const source = (row: unknown[]): Source =>
     Object.fromEntries(data.fields.map((k, i) => [k, row[i]]));
   const unique = (
@@ -164,6 +169,11 @@ export function verifiedIssues(f: Freight) {
     const r = source(row),
       bill = text(r.ExpContractNo),
       id = issueKey(r.lx, r.ckmxid);
+    if (
+      Number(r.OutStoreNum) < 0 ||
+      (Number(r.ckhdyc) < Number(r.OutStoreNum) && r.ckhdyc != null)
+    )
+      reversed.add(receipt(r));
     const factory = text(r.insideorderno);
     const claim = key(
       r.lx,
@@ -211,7 +221,7 @@ export function verifiedIssues(f: Freight) {
   for (const row of evidence.rows) {
     const r = source(data.rows[row[0]]),
       id = issueKey(r.lx, r.ckmxid);
-    if (!blocked.has(id))
+    if (!blocked.has(id) && !reversed.has(receipt(r)))
       result.set(id, { lot: row[18], spec: row[19], size: row[20] });
   }
   return result;

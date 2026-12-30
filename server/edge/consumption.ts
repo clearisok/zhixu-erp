@@ -1,3 +1,4 @@
+import { domesticEnabled } from "../local-edition/issue-evidence.js";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
@@ -22,6 +23,7 @@ export function acknowledgement(path: string, binding: string) {
       freight,
       material,
       orderDetails,
+      domesticIssues: domesticEnabled() ? freight : undefined,
     });
     if (record === last) return;
     await atomic(join(path, "observed.json"), Buffer.from(record), 0o640);
@@ -59,6 +61,8 @@ export async function consumed(
       "edge_ack_invalid",
     );
     if (data[p.channel] !== envelope.hash) return false;
+    if (p.channel === "freight" && (await unpack(p)).value.materials?.issues !== undefined)
+      return domesticEnabled() && data.domesticIssues === envelope.hash;
     if (
       p.channel === "directory" &&
       (await unpack(p)).value.orders !== undefined

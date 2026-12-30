@@ -30,7 +30,7 @@ export type Purchase = AmountLine & {
   supplier: string;
   due: string;
 };
-export type Issue = AmountLine & { e: number | null; rid: string; sid: string };
+export type Issue = AmountLine & { e: number | null; rid: string; sid: string; domestic?: true };
 // Keep the paired GPS allocation through request-local copies without
 // adding internal keys to material events or legacy serialized responses.
 export const allocationId = Symbol("shipment-allocation");
@@ -112,8 +112,21 @@ export function sum<T extends { n: number }>(
 ) {
   return round(rows.reduce((s, r) => s + value(r), 0));
 }
+export const domesticIssue = (o: Issue) => o.domestic === true && !o.sid;
+export const domesticTotal = (r: Material, extra: boolean) =>
+  total(r.o.filter(domesticIssue), extra);
 export const missing = (r: Material) =>
-  r.o.filter((o) => !o.sid || !r.b.some((b) => b.id === o.sid));
+  r.o.filter((o) => !domesticIssue(o) && (!o.sid || !r.b.some((b) => b.id === o.sid)));
+
+// Preserve a warning even when the displayed balance floors to zero.
+export function domesticMismatch(r: Material, day: string) {
+  if (!r.o.some(domesticIssue)) return false;
+  const sent = r.b.filter(b => sentShipment(b, day));
+  return [false, true].some(extra => {
+    const used = domesticTotal(r, extra), stock = total(r.i, extra), shipped = total(sent, extra);
+    return used !== null && stock !== null && shipped !== null && round(stock - shipped - used) < 0;
+  });
+}
 // Older unpaired ledgers have no warehouse proof. Do not promote them on
 // the strength of a date or quantity alone.
 export const shipped = (b: Shipment) =>
@@ -267,10 +280,12 @@ export function values(
   const stocked = r.incomplete ? null : total(r.i, extra);
   const mismatch =
     r.unitStatus === "shipment" || r.review.includes("出库与出运单位不统一");
+  const domestic = domesticTotal(r, extra);
   const remain =
-    mismatch || sent === null || stocked === null
+    mismatch || sent === null || stocked === null || domestic === null
       ? null
-      : Math.max(0, round(stocked - sent));
+      : Math.max(0, round(stocked - sent - domestic));
+  const localOnly = !r.b.length && !!domestic && remain === 0 && !missing(r).length;
   const eta = pending.length
     ? pending.some((b) => !b.eta)
       ? "待核"
@@ -279,7 +294,7 @@ export function values(
           .sort()
           .at(-1)!
     : !r.b.length
-      ? "—"
+      ? domesticMismatch(r, today) ? "待核" : localOnly ? "无需出运" : "—"
       : remain === null
         ? "待核"
         : remain > 0
@@ -368,6 +383,7 @@ export function available(r: Material, opt: Options, day: string) {
     // An unallocated reversal is not a new receipt. Keep it in the
     // reconciliation list until we know which issue it reverses.
     unresolved.some((o) => o.n < 0 || (quantity(o, opt.extra) ?? 0) < 0) ||
+    domesticMismatch(r, day) ||
     pending === null ||
     v[18] === null ||
     v[16] === null ||
