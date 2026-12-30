@@ -818,6 +818,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
   // Validation and failed draft saves stop the original intent. In particular
   // an unrelated later upload must never resume a cancelled plan change.
   const stopDraftIntent = () => {
+    if (!nextPlans) return;
     cancelMasterSwitch();
     setToast("");
     setQueuedPlan(null);
@@ -946,7 +947,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       } else notify(`版本操作已保存到 Server · v${result.expectedVersion}`);
       return true;
     } catch (cause) {
-      if (!savedFirst && isDirty) { reportServerSaveFailure(cause); return false; }
+      if (nextPlans && !savedFirst && isDirty) { reportServerSaveFailure(cause); return false; }
       const status = cause && typeof cause === "object" && "status" in cause ? `HTTP ${String(cause.status)}` : "结果不确定";
       if (command?.action === "revision.create" && command.followOrders && cause instanceof QuoteServerError &&
           cause.code === "fx_basis_changed") {
@@ -981,7 +982,7 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
       notify(`估算操作已保存到 Server · v${saved.expectedVersion}`);
       return true;
     } catch (error) {
-      if (!savedFirst && isDirty) { reportServerSaveFailure(error); return false; }
+      if (nextPlans && !savedFirst && isDirty) { reportServerSaveFailure(error); return false; }
       const status = error && typeof error === "object" && "status" in error ? `HTTP ${String(error.status)}` : "结果不确定";
       const partiallySaved = savedFirst || (error && typeof error === "object" && "quoteSavedVersion" in error);
       setServerError(`${partiallySaved ? "前一步报价草稿已保存；" : "草稿与选择保留；"}估算操作未确认（${status}），请显式核对 Server，不自动再次生成或恢复。`);
@@ -1191,7 +1192,11 @@ export function QuoteEditor({ initialQuote, isNew = false, persistence }: { init
     }
     try { await requestPersist("navigate"); } catch (error) {
       if (!serverMode) throw error;
-      reportServerSaveFailure(error);
+      // The original Server editor reconciles in its departure dialog.
+      // Only Next can cancel departure and review the draft on the page.
+      if (nextPlans) reportServerSaveFailure(error);
+      else if (isCorrectableDraftRejection(error)) notify(error.message);
+      else setServerError("Server 保存未确认，未保存草稿保留；请显式核对。未离开页面、未写 Browser。");
     }
   };
 
