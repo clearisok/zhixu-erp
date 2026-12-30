@@ -39,3 +39,9 @@
 # 使用本机构建的 Next 页面及隔离测试环境
 ./node_modules/.bin/tsx --test --test-concurrency=1 server/integration/next-quote-tasks-ui.integration.test.mjs
 ```
+
+### 本次结果
+
+功能提交 `7f3ff997ef7ea15b5d060fcb4ee416cb4e56c593`。TypeScript、ESLint、服务端编译、默认构建、显式 Server 和 Next 构建通过。通用测试 1,168 项、发布基线回归 192 项、会话与报价客户端 178 项通过。基线按本次 main 核实，覆盖 8 个 UI 文件。
+
+待办逻辑与接口 7 项、报价列表及确认等 22 项、权限与成本隔离 9 项、Server 报价浏览器回归 89 项通过。各组存在重复覆盖，未合并计数。Next 报价浏览器测试 14 项整组复跑通过。首轮原有五字简称测试在中文输入法组词期间出现一次提示断言失败，同一构建单独连续复测 3 次和整组复测通过，未改动该测试或输入组件。

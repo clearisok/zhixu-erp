@@ -7994,6 +7994,24 @@
       "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
       "supersedes": "next-275-v39-business-rules-after-310",
       "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
+    },
+    {
+      "id": "next-275-v310-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7f3ff997ef7ea15b5d060fcb4ee416cb4e56c593",
+      "sha256": "0abc30250b42f587321f7082712d03a3e7f8e2f5ceb2d5b27b5c49af7cb18841",
+      "supersedes": "next-275-v39-decision-log-after-312",
+      "changeReason": "记录报价工作台按权限先统计再分页的读取决策，保留 v3.9 和后续主线决策。"
+    },
+    {
+      "id": "next-275-v310-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "7f3ff997ef7ea15b5d060fcb4ee416cb4e56c593",
+      "sha256": "772fd4c9bc7b8abe0dd8b10a4b0eccd3e56ede7660c876a7410acc6c9e96a7bc",
+      "supersedes": "next-275-v39-business-rules-after-312",
+      "changeReason": "记录报价工作台按款去重、按方案和逐色订单判断待办的规则，保留原成交与成本口径。"
     }
   ],
   "pages": [
