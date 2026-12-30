@@ -1,4 +1,12 @@
-# Next · #296 集成与发布
+# 织序 Next · 主屏幕图标
+
+2026-12-30 · main **c397116beb0f54e674bcaeaa7a39a980a27c6d14** · `fix/304-next-home-screen` · [#304](https://github.com/clearisok/zhixu-erp/issues/304)
+
+[范围与验证](tasks/active/issue304-home-screen.md)。仅调整 Next 主屏幕名称和图标。[已获授权](https://github.com/clearisok/zhixu-erp/issues/304#issuecomment-8208020815)，精确候选通过检查后合并，待前一版本完成切换再单独发布 Next 应用。既有站内品牌、登录控制和数据不变。
+
+[前序报价中心接力](tasks/completed/2026-12-30-before-home-screen-304/AI_HANDOFF.md)
+
+## 上一版交接记录 · #296
 
 2026-12-30 · main **fefd41aec172722c895932db692087c7029133bb** · [#289 v2.1](tasks/active/issue289-mixed-drafts.md#v21-个人账号与采集账号同名) · [#296 发布范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8207488658)
 
