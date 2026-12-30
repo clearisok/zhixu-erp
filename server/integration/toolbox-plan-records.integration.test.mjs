@@ -197,6 +197,8 @@ test(
     const old = await a.confirm(detail);
     await a.calculate();
     await a.send(detail, old, 409);
+    await a.fault("filtered statuses");
+    await preflight(a, { id: detail.id });
     const key = await a.confirm(detail);
     const attempts = await Promise.all([1, 2].map(() => a.send(detail, key, [200, 409])));
     assert.deepEqual(attempts.map((x) => x.status).sort(), [200, 409]);
@@ -244,8 +246,10 @@ test(
       ["already claimed", { available: 2, occupied: 1 }],
       ["absent payable", { available: 2, missing: 1 }],
       ["changed payable", { available: 2, changed: 1, reasons: [{ label: "开票金额不符", count: 1 }] }],
-      ["multiple differences", { available: 0, changed: 3, reasons: [
-        { label: "已关联发票", count: 1 }, { label: "开票金额不符", count: 1 }, { label: "限制状态为空", count: 3 },
+      ["filtered statuses", {}],
+      ["filtered claimed", { available: 2, occupied: 1 }],
+      ["multiple differences", { available: 2, changed: 1, reasons: [
+        { label: "已关联发票", count: 1 }, { label: "开票金额不符", count: 1 },
       ] }],
       ["same total", { sameAmount: "found", permission: "unknown" }],
       ["no grant", { permission: "denied" }],
@@ -257,6 +261,13 @@ test(
     await preflight(a, body);
     assert.equal((await a.api("/" + record.id)).state, "saved");
     assert.equal((await f.pool.query("SELECT count(*)::int AS n FROM toolbox_plan_events")).rows[0].n, 0);
+    assert.deepEqual(await a.events(), []);
+    // A successful read cannot authorize a claim that has since become occupied.
+    await a.fault("filtered statuses");
+    await preflight(a, body);
+    const recheck = await a.confirm(record);
+    await a.fault("filtered claimed");
+    assert.equal((await a.send(record, recheck)).state, "rejected");
     assert.deepEqual(await a.events(), []);
     // A later confirmation must still query the current permission.
     await a.fault("no grant");
@@ -441,19 +452,19 @@ test(
         await screen("plan-check-history-mobile");
         await a.fault("multiple differences");
         await click("#planPrecheck");
-        await until("document.querySelector('#planCheckResult').innerText.includes('限制状态为空 3 行')", "field diagnostics");
+        await until("document.querySelector('#planCheckResult').innerText.includes('开票金额不符 1 行')", "field diagnostics");
         const reasons = await evaluate("document.querySelector('#planCheckResult').innerText");
-        assert.match(reasons, /0\/3/);
+        assert.match(reasons, /2\/3/);
         assert.match(reasons, /开票金额不符 1 行/);
         assert.match(reasons, /已关联发票 1 行/);
-        assert.doesNotMatch(reasons, /SYN-DO-NOT-RETURN|99\.00/);
+        assert.doesNotMatch(reasons, /限制状态|对账状态|SYN-DO-NOT-RETURN|99\.00/);
         await screen("plan-check-reasons-mobile");
         await command("Emulation.setEmulatedMedia", { media: "print" });
         assert.doesNotMatch(await evaluate("document.body.innerText"), /限制状态为空|已关联发票|开票金额不符/);
         await command("Emulation.setEmulatedMedia", { media: "screen" });
         await a.fault("");
         await inspect();
-        assert.doesNotMatch(await evaluate("document.body.innerText"), /限制状态为空/);
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /限制状态为空|已关联发票|开票金额不符/);
         assert.equal((await a.api()).items[0].state, "saved");
         await size(1440);
         await click("#planDraft");
