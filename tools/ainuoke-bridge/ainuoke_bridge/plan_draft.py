@@ -292,6 +292,79 @@ def _check_heads(rows, plan):
     return heads, "found" if found else "unknown" if incomplete else "clear"
 
 
+def _line_reasons(row, expected, supplier):
+    """Explain a rejected match only. Never grant eligibility or return row contents."""
+    import billing_remote as bill
+    import erp
+
+    reasons = set()
+
+    def value(key, code=None):
+        try:
+            return erp.value(row, key, None)
+        except erp.Expired:
+            raise
+        except erp.Stop:
+            reasons.add(code + ".invalid" if code else "schema")
+            return None
+
+    def check(key, code, accepts):
+        raw = value(key, code)
+        if code + ".invalid" in reasons:
+            return
+        if raw is None:
+            reasons.add(code + ".missing")
+        elif not raw:
+            reasons.add(code + ".blank")
+        else:
+            try:
+                if not accepts(raw):
+                    reasons.add(code)
+            except erp.Expired:
+                raise
+            except (erp.Stop, ArithmeticError, ValueError):
+                reasons.add(code + ".invalid")
+
+    check("CompanyName", "company", lambda v: bill.same(v, bill.COMPANY))
+    check("SupplierName", "supplier", lambda v: bill.same(v, supplier))
+    check("CurrencyName", "currency", lambda v: v in ("RMB", "CNY"))
+    check("lx", "category", lambda v: v in ("面料", "辅料"))
+    check("DZType", "reconciliation", lambda v: v == "未对账")
+    check("xzzt", "restriction", lambda v: v in ("未限制", "否"))
+    check("SourceID", "source", valid_id)
+    check("OutStoreNum", "outQty", lambda v: erp.decimal(v) > 0)
+    if value("fpNo", "invoice"):
+        reasons.add("invoice")
+    if value("BillNo"):
+        reasons.add("bill")
+    for key in ("tzjg", "dycamt", "cdamtounts", "AdditionalPrice", "tzamount",
+                "YFAmount", "PaidAmount", "PrePayAmount", "PayBankCharge"):
+        if value(key, key):
+            check(key, key, lambda v: erp.decimal(v) == 0)
+
+    sample = not expected["item"]
+    if sample:
+        try:
+            _sample_fields(row)
+        except erp.Expired:
+            raise
+        except (erp.Stop, ValueError, ArithmeticError):
+            reasons.add("sample")
+    else:
+        check("itemno", "item", lambda v: bill.same(v, expected["item"]))
+    for key, field in (("PurContractNo", "contract"), ("InvoiceNo", "declaration"),
+                       ("bgName", "name"), ("bgQtyUnit", "unit")):
+        if sample and key in ("bgName", "bgQtyUnit") and not value(key):
+            key = "CnName" if field == "name" else "QtyUnit"
+        check(key, field, lambda v: bill.same(v, expected[field]))
+    for key, code, field in (("kpNum", "qty", "qty"), ("GoodsAmount", "base", "base"),
+                             ("kpamount", "invoiced", "base"), ("bgNum", "bgQty", "bgQty"),
+                             ("BGAmount", "declared", "declared")):
+        if not sample or code not in ("bgQty", "declared"):
+            check(key, code, lambda v: erp.decimal(v) == Decimal(expected[field]))
+    return reasons or {"schema"}
+
+
 def check_plan(session, plan):
     """Report existing evidence only. Never reserve a source or issue a payment command."""
     import billing_remote as bill
@@ -338,6 +411,13 @@ def check_plan(session, plan):
 
     wanted = {r["id"]: r for r in plan["scope"]}
     seen, categories, extras = set(), set(), set()
+    reasons = defaultdict(int)
+
+    def explain(row, expected):
+        result["changed"] += 1
+        for code in _line_reasons(row, expected, supplier):
+            reasons[code] += 1
+
     for row in rows:
         key = bill.ident(row)
         if key not in wanted:
@@ -350,17 +430,22 @@ def check_plan(session, plan):
                        and bill.same(erp.value(row, "CompanyName"), bill.COMPANY)
                        and bill.same(erp.value(row, "SupplierName"), supplier)
                        and erp.value(row, "CurrencyName") in ("RMB", "CNY"))
-            result["occupied" if claimed else "changed"] += 1
+            if claimed:
+                result["occupied"] += 1
+            else:
+                explain(row, wanted[key])
             continue
         try:
             fresh = _match_line(row, wanted[key], supplier)
         except erp.Expired:
             raise
         except (erp.Stop, ValueError, KeyError, TypeError, ArithmeticError):
-            result["changed"] += 1
+            explain(row, wanted[key])
             continue
         categories.add((fresh["category"], fresh["currency"]))
         result["available"] += 1
+    if reasons:
+        result["reasons"] = dict(reasons)
     # The report excludes restricted or already reconciled items. Absence
     # alone cannot tell us which of those conditions applies.
     result.update(payables="checked", missing=len(wanted) - len(seen),

@@ -1,15 +1,11 @@
-# 织序 Next · 报价编辑恢复
+# 织序 Next · 建单前检查分项原因
 
-2026-12-30 · main **45d18e72404f773425f6a88b5b88016ea207b596** · [#275 v3.9](tasks/active/issue275/quote-recovery-v39.md) · `feat/quote-edit-recovery-275`
+2026-12-30 · main **9b28a0b0177ce714e10e5622ebf6ca9f796ebe62** · [#289 v2.3 分项原因](tasks/active/issue289-reasons.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210172279)
 
-本次交付限报价明细。同一报价并发保存时，保留当前页的输入，按字段核对后手动保存。品牌汇率和空辅料用量可在原页纠正，切换方案可取消。多文件上传按文件反馈，只有明确未上传的文件可以重试。
+[#310 已发布](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210087442)，当前增量在原异常区显示失败字段和影响行数，检查保持只读。不变更数据库、采集、接收、开票分摊或建单条件。
 
-沿用 v3.8 的报价计算、确认锁版及订单规则。无数据库变更。恢复只限当前页面，刷新或关闭将丢失未提交输入和待传文件。开发验证仅使用本机隔离数据，正式 Next 发布结果和人工验收分别记录。
+先核实 CI 和合并版本，配对备份和隔离恢复后切换网页与个人服务。由本人重新连接后只读复核，用户验收另记。[前序记录](tasks/completed/2026-12-30-before-289-reasons/CURRENT_STATE.md)
 
-[主线开票、报价和订单限制](tasks/completed/2026-12-30-before-quote-275-v39/CURRENT_STATE.md) · [本次验收步骤](tasks/active/issue275/quote-recovery-v39.md)
+## 主线整合
 
-同步 [#305](https://github.com/clearisok/zhixu-erp/pull/305) 后保留[手机主屏幕名称、图标及前序交接](tasks/completed/2026-12-30-before-quote-275-v39/after-305-CURRENT_STATE.md)。本次恢复交互限 Next，原 Server 退出时保存结果不明仍停留在原确认框。
-
-[本次授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8209988523)包括合并 #308 和发布正式 Next。已同步 [#310 建单前检查](tasks/completed/2026-12-30-before-quote-275-v39/after-310-CURRENT_STATE.md)。独立保留个人服务版本，报价恢复只需切换网页应用。发布和验证结果见 [#275](https://github.com/clearisok/zhixu-erp/issues/275)。
-
-[同步 #312 后的品牌和开票交接](tasks/completed/2026-12-30-before-quote-275-v39/after-312-CURRENT_STATE.md)。保留新标志、个人服务和原主屏幕配置，报价编辑功能范围不变。
+[整合授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8211795527) · [主线完整记录](tasks/completed/2026-12-30-before-289-reasons/after-308-CURRENT_STATE.md)。保留 [#311 经纬标志](tasks/active/issue311-jingwei.md) 与 [#275 报价恢复](tasks/active/issue275/quote-recovery-v39.md)。报价编辑恢复仍只限当前页面，保存或上传结果不明时先核对。#312 和 #308 均已独立发布。本次仅按原范围更新开票检查，使用整合后的 CI 结果。

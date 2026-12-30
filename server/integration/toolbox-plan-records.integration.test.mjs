@@ -18,7 +18,7 @@ async function preflight(user, body, changes = {}) {
   assert.equal(new Date(checkedAt).toISOString(), checkedAt);
   assert.deepEqual(result, {
     available: 3, occupied: 0, missing: 0, changed: 0, extra: false,
-    payables: "checked", sameAmount: "clear", permission: "allowed", ...changes,
+    payables: "checked", sameAmount: "clear", permission: "allowed", reasons: [], ...changes,
   });
 }
 
@@ -243,7 +243,10 @@ test(
     for (const [fault, expected] of [
       ["already claimed", { available: 2, occupied: 1 }],
       ["absent payable", { available: 2, missing: 1 }],
-      ["changed payable", { available: 2, changed: 1 }],
+      ["changed payable", { available: 2, changed: 1, reasons: [{ label: "开票金额不符", count: 1 }] }],
+      ["multiple differences", { available: 0, changed: 3, reasons: [
+        { label: "已关联发票", count: 1 }, { label: "开票金额不符", count: 1 }, { label: "限制状态为空", count: 3 },
+      ] }],
       ["same total", { sameAmount: "found", permission: "unknown" }],
       ["no grant", { permission: "denied" }],
     ]) {
@@ -436,6 +439,21 @@ test(
         assert.equal(await evaluate("document.querySelector('#planCheckResult').getClientRects().length"), 0);
         await inspect();
         await screen("plan-check-history-mobile");
+        await a.fault("multiple differences");
+        await click("#planPrecheck");
+        await until("document.querySelector('#planCheckResult').innerText.includes('限制状态为空 3 行')", "field diagnostics");
+        const reasons = await evaluate("document.querySelector('#planCheckResult').innerText");
+        assert.match(reasons, /0\/3/);
+        assert.match(reasons, /开票金额不符 1 行/);
+        assert.match(reasons, /已关联发票 1 行/);
+        assert.doesNotMatch(reasons, /SYN-DO-NOT-RETURN|99\.00/);
+        await screen("plan-check-reasons-mobile");
+        await command("Emulation.setEmulatedMedia", { media: "print" });
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /限制状态为空|已关联发票|开票金额不符/);
+        await command("Emulation.setEmulatedMedia", { media: "screen" });
+        await a.fault("");
+        await inspect();
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /限制状态为空/);
         assert.equal((await a.api()).items[0].state, "saved");
         await size(1440);
         await click("#planDraft");

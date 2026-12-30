@@ -43,7 +43,10 @@ window.deskRecords = (() => {
     if (data.payables !== "checked") issues.push("未能核实待应付明细");
     if (data.occupied) issues.push("已占用 " + data.occupied + " 行");
     if (data.missing) issues.push("未返回 " + data.missing + " 行，请核对可用范围");
-    if (data.changed) issues.push("明细有变化 " + data.changed + " 行");
+    if (data.changed) {
+      const details = (data.reasons || []).map(({ label, count }) => label + " " + count + " 行");
+      issues.push(details.length ? details.join("、") : "未通过明细校验 " + data.changed + " 行");
+    }
     if (data.extra) issues.push("请核实整组范围、采购类别及币种");
     if (data.sameAmount === "found") issues.push("已有同额付款单，请先回查原单");
     if (data.sameAmount === "unknown") issues.push("未能核实同额付款单");

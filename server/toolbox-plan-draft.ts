@@ -47,14 +47,52 @@ function planCall(
   });
 }
 
+// Only fixed labels and bounded counts may leave the personal service.
+// A row can fail several comparisons, but contributes once to 'changed'.
+const fields = new Map(Object.entries({
+  company: "付款主体", supplier: "供应商", currency: "采购币种", category: "采购类别",
+  reconciliation: "对账状态", restriction: "限制状态", source: "来源 ID", outQty: "出库数量",
+  contract: "采购合同号", declaration: "报关发票号", item: "报关项号", name: "报关品名",
+  unit: "报关单位", qty: "开票数量", base: "采购金额", invoiced: "开票金额",
+  bgQty: "报关数量", declared: "报关金额", AdditionalPrice: "额外费用", tzamount: "调整金额",
+  YFAmount: "YFAmount", PaidAmount: "已付金额", PrePayAmount: "预付金额",
+  PayBankCharge: "银行手续费", tzjg: "tzjg", dycamt: "dycamt", cdamtounts: "cdamtounts",
+}));
+const messages = new Map(Object.entries({
+  schema: "报表字段异常", invoice: "已关联发票", "invoice.invalid": "发票号格式异常", bill: "付款单关联信息异常",
+  reconciliation: "对账状态不符", restriction: "限制状态未通过", source: "来源 ID 格式异常",
+  sample: "样衣报关信息异常", outQty: "出库数量非正数", currency: "采购币种非人民币",
+  category: "采购类别非面料或辅料",
+}));
+for (const [key, name] of fields) {
+  messages.set(key + ".missing", name + "字段缺失");
+  messages.set(key + ".blank", name + "为空");
+  messages.set(key + ".invalid", name + "格式异常");
+  if (!messages.has(key)) messages.set(key, name + "不符");
+}
+
+function checkReasons(input: unknown, changed: number) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("check_reasons");
+  let total = 0;
+  const reasons = Object.entries(input).sort(([a], [b]) => a.localeCompare(b, "en")).map(([code, count]) => {
+    const label = messages.get(code);
+    if (!label || !Number.isSafeInteger(count) || count < 1 || count > changed)
+      throw new Error("check_reason");
+    total += count;
+    return { label, count: count as number };
+  });
+  if (total < changed) throw new Error("incomplete_check_reasons");
+  return reasons;
+}
+
 export async function checkPayables(
   socketPath: string, actor: string, revision: string, rule: PlanRule, plan: PaymentPlan,
 ) {
   const unavailable = new HttpError(503, "plan_check_unavailable", "未能完成内网检查，请核对连接后重试。");
   try {
     const response = await planCall(socketPath, actor, revision, rule, { kind: "check", plan });
-    const result = await readJsonBody(response, 2048);
-    if (response.statusCode !== 200 || Object.keys(result).length !== 8) throw unavailable;
+    const result = await readJsonBody(response, 4096);
+    if (response.statusCode !== 200 || Object.keys(result).length !== (result.changed ? 9 : 8)) throw unavailable;
     // A partial or malformed reply must not be interpreted as a green light.
     const { available, occupied, missing, changed, extra, sameAmount, permission, payables } = result;
     const counts = [available, occupied, missing, changed];
@@ -64,7 +102,8 @@ export async function checkPayables(
         (permission !== "allowed" && permission !== "denied" && permission !== "unknown") ||
         counts.reduce((sum, n) => sum + n, 0) !== (payables === "checked" ? plan.count : 0) ||
         (payables === "unknown" && extra)) throw unavailable;
-    return { available, occupied, missing, changed, extra, sameAmount, permission, payables };
+    const reasons = changed ? checkReasons(result.reasons, changed as number) : [];
+    return { available, occupied, missing, changed, extra, sameAmount, permission, payables, reasons };
   } catch {
     throw unavailable;
   }

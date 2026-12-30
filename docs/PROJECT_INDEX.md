@@ -1,3 +1,5 @@
+2026-12-30 · main **9b28a0b0177ce714e10e5622ebf6ca9f796ebe62** · [#289 v2.3 分项原因](tasks/active/issue289-reasons.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210172279)
+
 2026-12-30 · main **45d18e72404f773425f6a88b5b88016ea207b596** · [#275 v3.9](tasks/active/issue275/quote-recovery-v39.md) · `feat/quote-edit-recovery-275`
 
 2026-12-30 · main **e099e4bff46b813c3df82f43defacee7aa72a615** · [#311 v1](tasks/active/issue311-jingwei.md) · `fix/311-next-jingwei`
