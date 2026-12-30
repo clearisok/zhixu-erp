@@ -1,5 +1,9 @@
 # 决策日志
 
+### D289-V2.6 · 付款单的报关金额精度
+
+2026-12-30 · Active · [决定和验证](tasks/active/issue289-first-save.md)。补充 D289-V2.5。仅对付款申请明细的报关金额，允许精确原值或原值十进制四舍五入到两位。原始报关金额、上限和所有结算字段不变。[新单保存前后](../tools/ainuoke-bridge/ainuoke_bridge/plan_draft.py)与[历史只读回查](../tools/ainuoke-bridge/ainuoke_bridge/plan_readback.py)共用判断。任何已发起但结果不明的申请都不得自动重发。
+
 ### D289-V2.5 · 回查保留原回执
 
 2026-12-30 · Active · [授权与范围](tasks/active/issue289-readback.md)。本人只能[按自己的记录](../server/toolbox-plan-records.ts)查已知单号。[个人工具](../tools/ainuoke-bridge/ainuoke_bridge/plan_readback.py)按 DocumentID 核实来源。即使当前分摊核平，也不追认此前的保存回执，不清除来源占用，不补写或重发。

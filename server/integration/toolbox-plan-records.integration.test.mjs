@@ -253,6 +253,7 @@ test(
     const snapshot = (
       await f.pool.query("SELECT application FROM toolbox_plan_records WHERE id=$1", [detail.id])
     ).rows[0].application;
+    assert.equal(snapshot.scope[1].declared, "25.004999");
     assert.deepEqual(
       snapshot.scope.map((row) => [row.id, row.pay]),
       [

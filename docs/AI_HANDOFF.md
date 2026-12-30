@@ -1,7 +1,7 @@
-# 织序 Next · 本人原单只读回查
+# 织序 Next · 首次建单保存与回查
 
-2026-12-30 · main **db55896c006914e7fe00cd9e95adcd8f7fb859e5** · [#289 v2.5 本人原单只读回查](tasks/active/issue289-readback.md) · [授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8214282523)
+2026-12-30 · main **79ced2a95990bfb4aeb9077ef556b0b69c08f6ae** · [#289 v2.6 首次建单保存与回查](tasks/active/issue289-first-save.md) · [授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8215900620)
 
-[#317 已上线](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8213972669)。本次只增加后台回查。按本人已知付款单号的历史记录，核实单头、状态、付款方式、逐行关联、分摊和金额。禁止代登、生成、补保存和改回执。回查不能释放原占用。界面和数据库不变。
+[#319 已上线](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8215763938)。本次修复只让付款申请明细的报关金额匹配原值或按两位小数四舍五入后的值。开票上限和待应付仍按原值核对。本人明确确认的新申请才可保存电汇与分摊，自动回读核实。已有回执和占用不变。
 
-完成 CI 后按批准范围合并、备份、隔离恢复、排空，再更新 Next 个人服务和应用。内网端使用原有只读协议，无需切换。通过本人连接只读查证，结果和用户验收分别记录。[上阶段](tasks/completed/2026-12-30-before-289-readback/AI_HANDOFF.md)
+隔离验证通过。CI 全通过后按授权合并，备份并演练恢复，排空后更新内网个人执行服务、Next 个人服务及应用。只对原单人名单开放，不拿真实单据试写。实际新单验收待本人后续办理。[上阶段](tasks/completed/2026-12-30-before-289-first-save/AI_HANDOFF.md)

@@ -1,3 +1,5 @@
+2026-12-30 · main **79ced2a95990bfb4aeb9077ef556b0b69c08f6ae** · [#289 v2.6 首次建单保存与回查](tasks/active/issue289-first-save.md) · [授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8215900620)
+
 2026-12-30 · main **db55896c006914e7fe00cd9e95adcd8f7fb859e5** · [#289 v2.5 本人原单只读回查](tasks/active/issue289-readback.md) · [授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8214282523)
 
 2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#289 v2.4 待应付状态兼容](tasks/active/issue289-filtered-status.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8212787462)

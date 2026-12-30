@@ -1,7 +1,7 @@
 """A PP draft before VAT invoices exist. Only source keys from the ERP can be submitted."""
 
 from collections import defaultdict
-from decimal import Decimal, ROUND_DOWN, localcontext
+from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP, localcontext
 import re
 from unicodedata import normalize
 from uuid import UUID
@@ -524,6 +524,32 @@ def _preflight(session, actor, plan):
                         domestic=plan["domestic"], selected=selected, plan=plan)
 
 
+def pp_declared_matches(actual, source):
+    """Only PP.BGAmount has scale 2. Never round the payable, cap or a value read from the PP."""
+    return actual == source or actual == source.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def pp_unsubmitted(head, main):
+    """In addition to the form reader's workflow checks, inspect both sets of status fields."""
+    import billing_remote as bill
+    import erp
+
+    flags = {"wfisstart", "wfisfinish", "wfrunid", "wfprcsid",
+             "cwdate", "fkdate", "kpdate", "kddate", "prepaymentid", "payableid"}
+    return (bill.field(main, "Status") == "草拟"
+            and all(v in (None, False, 0, "", "0") for record in (head, main)
+                    for k, v in record.items() if k.casefold() in flags)
+            and all(erp.decimal(erp.value(record, "PaidAmount") or "0") == 0
+                    for record in (head, main)))
+
+
+def pp_no_extras(row):
+    import erp
+
+    return all(erp.decimal(erp.value(row, k) or "0") == 0
+               for k in ("AdditionalPrice", "YFAmount", "PaidAmount", "PrePayAmount", "PayBankCharge"))
+
+
 def _changes(plan, main, rows):
     """Keep the engine's checks on all declared goods, including mixed PPs."""
     import billing_remote as bill
@@ -537,9 +563,10 @@ def _changes(plan, main, rows):
     changes = {}
     for key, row in zip(docs, rows, strict=True):
         expected = selected[key]["row"]
+        require(pp_no_extras(row))
         if key in ordinary:
             require(bill.money(row, "bgNum") == erp.decimal(expected["bgQty"])
-                    and bill.money(row, "BGAmount") == erp.decimal(expected["bgAmount"]))
+                    and pp_declared_matches(bill.money(row, "BGAmount"), erp.decimal(expected["bgAmount"])))
             regular.append(row)
             continue
         _sample_fields(row)
@@ -568,7 +595,7 @@ def _verify(plan, packet, changes, remark):
     import draft_remote as draft
     import erp
     head, main, rows, _, _ = packet
-    require(_changes(plan, main, rows) == changes)
+    require(pp_unsubmitted(head, main) and _changes(plan, main, rows) == changes)
     if all(v["row"]["item"] for v in plan["selected"].values()):
         draft._pp_verify(plan, packet, changes, remark, {})
         return
@@ -580,9 +607,7 @@ def _verify(plan, packet, changes, remark):
         item = plan["selected"][bill.ident(row, "DocumentID")]
         amount = Decimal(item["pay"])
         require(erp.decimal(erp.value(row, "tzamount") or "0") == Decimal(item["adjustment"])
-                and all(bill.money(row, k) == amount for k in ("PayAmount", "GoodsAmount", "kpamount"))
-                and all(erp.decimal(erp.value(row, k) or "0") == 0
-                        for k in ("AdditionalPrice", "YFAmount", "PaidAmount", "PrePayAmount", "PayBankCharge")))
+                and all(bill.money(row, k) == amount for k in ("PayAmount", "GoodsAmount", "kpamount")))
         total += amount
     require(total == Decimal(plan["expected"]) == bill.money(main, "TotalMoney") == bill.money(head, "TotalMoney")
             and (not erp.value(head, "PayAmount") or bill.money(head, "PayAmount") == total)
@@ -596,7 +621,8 @@ def _save_once(session, actor, plan, pp, rid):
     import draft_remote as draft
     import invoice
 
-    _, main, rows, meta, child = draft._pp_read(session, actor, plan, pp, rid)
+    head, main, rows, meta, child = draft._pp_read(session, actor, plan, pp, rid)
+    require(pp_unsubmitted(head, main))
     changes = _changes(plan, main, rows)
     header = payment_header(main, plan["plan"])
     payload = draft_form.build_payment_save(meta, child, header, rows, changes, plan["domestic"])

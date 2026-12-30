@@ -3,7 +3,7 @@
 from decimal import Decimal
 import re
 
-from .plan_draft import require
+from .plan_draft import pp_declared_matches, pp_no_extras, pp_unsubmitted, require
 
 
 def _money(value):
@@ -34,10 +34,15 @@ def _matches(row, part, category):
         raw = erp.value(row, field, None)
         if raw == "" and sample and key in ("bgQty", "declared"):
             raw = "0"
-        if not raw or erp.decimal(raw) != Decimal(part[key]):
+        if not raw:
             return False
-    return all(erp.decimal(erp.value(row, k) or "0") == 0
-               for k in ("AdditionalPrice", "YFAmount", "PaidAmount", "PrePayAmount", "PayBankCharge"))
+        actual, expected = erp.decimal(raw), Decimal(part[key])
+        if key == "declared":
+            if not pp_declared_matches(actual, expected):
+                return False
+        elif actual != expected:
+            return False
+    return pp_no_extras(row)
 
 
 def readback(session, plan, pp):
@@ -59,14 +64,7 @@ def readback(session, plan, pp):
             and bill.field(main, "BillNo") == pp and 1 <= len(rows) <= 1000)
     category = bill.field(main, "PayType")
     require(category in ("面料", "辅料"))
-    # Some ERP deployments use lower-case field names. Never classify a
-    # started workflow or a paid document as a clean unsubmitted draft.
-    flags = {"wfisstart", "wfisfinish", "wfrunid", "wfprcsid",
-             "cwdate", "fkdate", "kpdate", "kddate", "prepaymentid", "payableid"}
-    draft = (bill.field(main, "Status") == "草拟" and not wf.get("runObj") and not wf.get("wfCanProcess")
-             and all(v in (None, False, 0, "", "0") for record in (head, main)
-                     for k, v in record.items() if k.casefold() in flags)
-             and all(erp.decimal(erp.value(record, "PaidAmount") or "0") == 0 for record in (head, main)))
+    draft = pp_unsubmitted(head, main) and not wf.get("runObj") and not wf.get("wfCanProcess")
     wanted = {part["id"]: part for part in plan["scope"]}
     seen = set()
     linked = mismatched = 0
