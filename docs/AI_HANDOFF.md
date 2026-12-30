@@ -13,3 +13,5 @@
 [同步授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8209091118) · 同步提交 `b73bac1e788bc6214f1b7c88c10dcc883c4b4195`。报价规则和决策在主线没有并行修改，发布清单新增该提交的记录，保留前序资料。
 
 [本次授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8209988523)包括合并 #308 和发布正式 Next。已同步 [#310 建单前检查](tasks/completed/2026-12-30-before-quote-275-v39/after-310-AI_HANDOFF.md)。独立保留个人服务版本，报价恢复只需切换网页应用。发布和验证结果见 [#275](https://github.com/clearisok/zhixu-erp/issues/275)。
+
+同步 #310 的提交为 `38d909a201a6f556ea0c306f0fa5c89a2340aa9b`，两个需求的决策均保留。主线未修改报价业务规则和编辑器。
