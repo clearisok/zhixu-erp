@@ -1,11 +1,9 @@
-# 织序 Next · 建单前检查分项原因
+# 织序 Next · 工具箱内网写入 · 本机验收
 
-2026-12-30 · main **9b28a0b0177ce714e10e5622ebf6ca9f796ebe62** · [#289 v2.3 分项原因](tasks/active/issue289-reasons.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210172279)
+2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#315 工具箱内网写入](tasks/active/issue315-toolbox.md) · [开发及隔离测试范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8212771950)
 
-[#310 已发布](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210087442)，当前增量在原异常区显示失败字段和影响行数，检查保持只读。不变更数据库、采集、接收、开票分摊或建单条件。
+上传和收票对账申请按员工独立控制。默认仍可核对，授权后可确认上传或普通保存一张草稿。启用测试仅使用合成单据、隔离数据库和模拟上游。恢复时在原绑定工作树核对授权和本地差异。先按测试说明复查个人权限与测试入口。
 
-先核实 CI 和合并版本，配对备份和隔离恢复后切换网页与个人服务。由本人重新连接后只读复核，用户验收另记。[前序记录](tasks/completed/2026-12-30-before-289-reasons/AI_HANDOFF.md)
+结果不明先回查，不得重复办理。待本人验收、独立合并与部署授权，未开放正式写入。见[操作](features/NEXT_DESK.md)、[通道](features/NEXT_EDGE.md)和[上次记录](tasks/completed/2026-12-30-before-315/AI_HANDOFF.md)。
 
-## 主线整合
-
-[整合授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8211795527) · [主线完整记录](tasks/completed/2026-12-30-before-289-reasons/after-308-AI_HANDOFF.md)。保留 [#311 经纬标志](tasks/active/issue311-jingwei.md) 与 [#275 报价恢复](tasks/active/issue275/quote-recovery-v39.md)。报价编辑恢复仍只限当前页面，保存或上传结果不明时先核对。#312 和 #308 均已独立发布。本次仅按原范围更新开票检查，使用整合后的 CI 结果。
+分支 `feat/module-315`。决策证据 `3f876592f453db43848e2fab0ffa5b02a61257c8`。隔离测试通过，浏览器回查三行和金额一致，详见[测试记录](tasks/active/issue315-toolbox.md#工程验证--2026-12-30)。后续先确认合并版本、真实权限及测试范围。

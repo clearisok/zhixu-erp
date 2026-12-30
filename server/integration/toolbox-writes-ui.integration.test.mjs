@@ -9,14 +9,16 @@ import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
 import { createToolSite } from "../toolbox-site.ts";
 
-test(
-  "Next browser · original upload confirmation and payment draft with a personal offline connection",
+for (const edge of [false, true]) test(
+  (edge ? "Intranet" : "Next") + " browser · original upload confirmation and payment draft with a personal offline connection",
   { skip: missing, timeout: 150000 },
   async (t) => {
     const f = await startFulfillment(t, { withUi: true });
-    const tools = await isolatedTools(t, { writes: true });
-    writeExamples(tools.base);
     const actor = (await f.request("finance", "auth/me")).user.id;
+    const grants = edge ? {edgeUploadUsers: new Set([actor]), edgeReviewUsers: new Set([actor])} : {};
+    const tools = await isolatedTools(t, edge
+      ? {...grants, transport:"toolbox-edge-fixture.py"} : {writes:true});
+    writeExamples(tools.base);
     const view = () => tools.port(actor, { action: "view" });
     const bind = async (username) => {
       tools.advance();
@@ -34,7 +36,8 @@ test(
       "enabled",
       { ...(await syntheticEdition(f.pool)), personalAccount: tools.port },
       {
-        site: createToolSite(source, "public", tools.socket, "simulation"),
+        ...grants,
+        site: createToolSite(source, "public", tools.socket, edge ? "intranet-simulation" : "simulation"),
         audience: { upload: new Set([actor]), reconcile: new Set([actor]) },
         enabled: new Set(["upload", "review", "plan"]),
       },

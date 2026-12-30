@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Accounts, Vault } from "./accounts.js";
 import { createOwner } from "./owner.js";
 import { PersonalTools } from "./tools.js";
+import { edgeToolUsers } from "./tool-port.js";
 import { actorPattern, parseChange, type PersonalPort } from "./contract.js";
 import { readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
@@ -99,6 +100,7 @@ async function serve() {
     root: "/tool-source", storage: "/tool-state", python: "/tool-runtime/bin/python3",
     readOnly: process.env.WEAVEOPS_TOOLBOX_WRITES !== "1",
     planDrafts: edge && process.env.WEAVEOPS_PLAN_DRAFTS === "1",
+    ...edgeToolUsers(process.env),
   }) : undefined;
   const owner = tools ?? createOwner();
   const accounts = new Accounts(vault, owner);

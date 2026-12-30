@@ -86,9 +86,9 @@ body {
 }
 #reviewBilling,
 [data-upload="false"] #reviewUpload,
-[data-limited="true"]
+[data-review-writes="false"] #reviewDraft,
+[data-upload-writes="false"]
   :is(
-    #reviewDraft,
     #uploadSelection,
     #ivBatch,
     #intakeSettings .group,

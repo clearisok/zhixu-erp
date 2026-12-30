@@ -1,0 +1,21 @@
+{
+  "baselineSha": "6216dd56565b7f6d896e1456b6eda8536d4f3543",
+  "level": "V3",
+  "pages": [
+    "navigation"
+  ],
+  "paths": [
+    "public/toolbox-kit/desk.css",
+    "public/toolbox-kit/desk.js"
+  ],
+  "visibleDifference": "按本人分项资格恢复原工具箱 v3 的单份、批量和主动自动上传，以及收票对账草稿确认。无权限仍仅核对。测试页保留模拟标志。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue315-toolbox.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue315-toolbox.md",
+    "server/integration/toolbox-writes-ui.integration.test.mjs",
+    "server/integration/toolbox-edge-permissions.integration.test.mjs"
+  ]
+}

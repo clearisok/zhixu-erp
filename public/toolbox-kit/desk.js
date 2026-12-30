@@ -5,6 +5,9 @@ window.deskClient = (() => {
   const actor = data.actor;
   const limited = data.limited === "true";
   const intranet = data.intranet === "true";
+  const uploadWrites = data.uploadWrites === "true";
+  const reviewWrites = data.reviewWrites === "true";
+  const reviewLimit = intranet ? "仅核对 · 生成草稿已暂停" : "本机验收 · 仅核对";
   const settings = "/system-settings/ainuoke-account";
   const account = "/api/v1/me/ainuoke-account";
   const endpoints = "/api/v1/toolbox/tasks/";
@@ -180,7 +183,8 @@ window.deskClient = (() => {
       value = await readAccount(value.revision);
     }
     if (!value.connected || identityLost) throw Error("本人连接未就绪，请到系统设置中检查账号。");
-    if (!limited) operationRevision = value.revision;
+    if (!limited || (current === "upload" && uploadWrites) || (current === "review" && reviewWrites))
+      operationRevision = value.revision;
     notice("");
     return value.revision;
   }
@@ -267,8 +271,8 @@ window.deskClient = (() => {
     if (section === "plan") return window.deskRecords.route();
     const hash = all ? "#history" : batch ? "#batch-" + batch : "";
     if (location.hash !== hash) history.replaceState(null, "", location.pathname + hash);
-    if (!section && !all) byId("subtitle").textContent = intranet ? "站内上传已暂停，可继续导入和核对。" : "导入后先核对单据信息，仅显示本人的批次。";
-    if (limited && section === "review") byId("subtitle").textContent = "按实票核对跨月待应付。";
+    if (!section && !all) byId("subtitle").textContent = intranet && !uploadWrites ? "站内上传已暂停，可继续导入和核对。" : "导入后先核对单据信息，仅显示本人的批次。";
+    if (!reviewWrites && section === "review") byId("subtitle").textContent = "按实票核对跨月待应付。";
     if (all) byId("pageTitle").textContent = "我的单据";
     byId("pause").hidden = !all && !batch;
   }
@@ -288,11 +292,11 @@ window.deskClient = (() => {
   function ready() {
     status.batch_enabled = true;
     if (planRule) showRule();
-    if (limited) {
-      byId("autoSwitch").disabled = true;
+    if (!uploadWrites || !reviewWrites) {
+      if (!uploadWrites) byId("autoSwitch").disabled = true;
       const limit = () => {
-        byId("modeNote").textContent = intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。";
-        byId("reviewMode").textContent = intranet ? "仅核对 · 生成草稿已暂停" : "本机验收 · 仅核对";
+        if (!uploadWrites) byId("modeNote").textContent = intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。";
+        if (!reviewWrites) byId("reviewMode").textContent = reviewLimit;
       };
       limit();
       window.addEventListener("deskstatus", limit);
@@ -326,6 +330,18 @@ window.deskClient = (() => {
   }
   return {
     active: () => !identityLost,
+    uploadWrites,
+    reviewWrites,
+    reviewLimit,
+    // The edge channel only accepts normal batch confirmations. Retain
+    // history and verification, omitting the independent assistant's legacy actions.
+    limitActions: (job) => {
+      if (!intranet) return;
+      job.repair_method = "";
+      job.replacement_step = "";
+      job.can_upload = false;
+      job.single_trial = false;
+    },
     checkPlan,
     acceptPlan,
     showRule,

@@ -3,9 +3,9 @@ import base64
 import json
 import os
 import re
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from .edge_channel import call
+from .edge_channel import call, PERMISSIONS, message_limit
 from .edge_reads import describe, require
 
 
@@ -69,6 +69,32 @@ class RemoteSessions:
                 and type(reply["message"]) is str and len(reply["message"]) <= 300):
             return reply
         return dict(state="uncertain", pp="", message="未收到内网建单回执，请先核实原单，勿重复生成。")
+
+    def cancel_upload(self, actor, generation, request_id):
+        from .plan_draft import valid_request_id
+        if (os.getenv("TOOL_EDGE_UPLOADS") == "1" and os.getenv("WEAVEOPS_EDGE_ONLY") == "1"
+                and valid_request_id(generation) and valid_request_id(request_id)
+                and self.active.get(actor) == generation):
+            request(dict(action="cancel-upload", actor=actor, generation=generation, requestId=request_id), 3)
+
+    def tool_write(self, actor, generation, action, payload, *, request_id=None):
+        """One non-retriable request, scoped to the session that checked the document."""
+        from .plan_draft import valid_request_id
+        unavailable = {"error": "unavailable"}
+        if (action not in ("review-draft", "upload") or os.getenv(PERMISSIONS[action]) != "1" or
+                os.getenv("WEAVEOPS_EDGE_ONLY") != "1" or not valid_request_id(generation) or
+                self.active.get(actor) != generation):
+            return unavailable
+        require(str(UUID(actor)) == actor and type(payload) is dict)
+        if request_id is not None:
+            require(action == "upload" and valid_request_id(request_id))
+        msg = dict(action=action, actor=actor, generation=generation, requestId=request_id or str(uuid4()), payload=payload)
+        if len(json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode()) > message_limit(action):
+            return unavailable
+        reply = request(msg, 182)
+        if self.active.get(actor) != generation or type(reply) is not dict:
+            return unavailable
+        return reply
 
     def exchange(self, actor, generation, method, path, headers, *, decode=None, **kwargs):
         import erp

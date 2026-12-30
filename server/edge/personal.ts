@@ -6,7 +6,7 @@ import { authority } from "./authority.js";
 import { ensure, directory, MiB } from "./files.js";
 import { field, scratch, state } from "./installation.js";
 import { audit, code, pulse, register } from "./status.js";
-import { receive, type Job } from "./relay.js";
+import { receive, writeGrant, type Job } from "./relay.js";
 import { retry } from "./network.js";
 
 const abort = new AbortController();
@@ -36,16 +36,20 @@ async function main() {
   await directory(scratch);
   const site = await authority("personal", abort, stop);
   await register(state, site.grant, site.cfg);
-  const drafts = process.env.WEAVEOPS_PLAN_DRAFTS === "1";
+  const drafts = !!writeGrant("plan-draft");
+  const uploads = !!writeGrant("upload");
+  const reviews = !!writeGrant("review-draft");
+  const engine = drafts || uploads || reviews;
   async function permit(step: string, active: ChildProcessWithoutNullStreams) {
     const task = pending;
-    ensure(drafts && task?.job && task.job.input.action === "plan-draft" && !task.checking);
+    const permission = writeGrant(task?.job?.input.action);
+    ensure(permission && task?.job && !task.checking);
     const id = task.job.id;
     task.checking = true;
     let allowed = false;
     try {
       await site.check();
-      ensure((await field("allow-plan-drafts")) === hash(site.grant));
+      ensure((await field(permission)) === hash(site.grant));
       const result = await site.post("/plan-permit", { id, step }, 4000) as {
         allowed: boolean; id: string; step: string;
       };
@@ -65,7 +69,7 @@ async function main() {
     ensure(!pending && timeout > 0);
     if (!child) {
       const worker = (child = spawn(
-        drafts ? "/tool-runtime/bin/python3" : "python3",
+        engine ? "/tool-runtime/bin/python3" : "python3",
         ["-B", "-m", "ainuoke_bridge.edge_personal"],
         {
           cwd: resolve("tools/ainuoke-bridge"),
@@ -74,8 +78,10 @@ async function main() {
             NODE_ENV: "production",
             PATH: process.env.PATH,
             PYTHONUTF8: "1",
-            ...(drafts ? {
-              WEAVEOPS_PLAN_DRAFTS: "1",
+            ...(drafts ? { WEAVEOPS_PLAN_DRAFTS: "1" } : {}),
+            ...(uploads ? { WEAVEOPS_EDGE_UPLOADS: "1" } : {}),
+            ...(reviews ? { WEAVEOPS_EDGE_REVIEW_DRAFTS: "1" } : {}),
+            ...(engine ? {
               TOOL_SOURCE: "/tool-source",
               DATA_DIR: "/run/edge",
             } : {}),
