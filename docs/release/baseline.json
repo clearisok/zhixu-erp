@@ -7898,6 +7898,18 @@
       "sha256": "fe880bead8c77fafa0d0d7853f4f841712c9a24c35a4995d5e06390cccd3e4cb",
       "supersedes": "next-283-291-history-decisions-20261229",
       "changeReason": "Record D289-V2 ticket purposes, linked corrections and draft-only intranet checks."
+    },
+    {
+      "id": "next-289-275-300-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "dd178c6089cd3e42c82d8ee5899e1ecd62ad2873",
+      "sha256": "0f3bfaa4d5eb533719fc9756386599687eece165081d9cecaf71f396917342ea",
+      "mergeOf": [
+        "next-275-v38-decision-log",
+        "next-plan-289-v2-decisions-20261229"
+      ],
+      "changeReason": "Preserve quote and order decisions alongside grouped invoicing and independent personal sessions for matching ERP usernames."
     }
   ],
   "pages": [
