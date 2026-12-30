@@ -85,6 +85,7 @@ if (cmd === "serve" || cmd === "test-server") {
       join(here, real ? "local-manual.html" : "manual.html"),
     ],
     ["/branding/weaveops-next.svg", resolve(here,"../public/branding/weaveops-next.svg")],
+    ["/branding/jingwei.svg", resolve(here, "../public/branding/jingwei.svg")],
     ["/mark.png", resolve(here, "../public/branding/weaveops-mark-64.png")],
   ]);
   for (const f of readdirSync(join(dist, "assets")))

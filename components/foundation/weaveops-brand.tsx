@@ -12,5 +12,5 @@ export function WeaveOpsBrand() {
 
 /** Keep the login page and rail on the same asset as the Next browser tab. */
 export function NextBrand() {
-  return <div className="wn-brand"><i aria-hidden="true" /><b>WeaveOps</b></div>;
+  return <div className="wn-brand"><i className="wn-brand-mark" aria-hidden="true" /><b>WeaveOps</b></div>;
 }
