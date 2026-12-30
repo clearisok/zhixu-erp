@@ -187,6 +187,20 @@ class OfflineTests(unittest.TestCase):
         self.last_main = upstream.draft.main
         return receipt, upstream.draft.writes
 
+    def test_check_never_clears_incomplete_history(self):
+        import billing_remote as bill
+        from ainuoke_bridge.plan_draft import _check_heads
+
+        plan = make_plan(*fixture())
+        row = dict(id="23", SupplierShortName=plan["supplier"], CompanyName=bill.COMPANY,
+                   CurrencyName="RMB", TotalMoney=plan["expected"])
+        for key in ("CompanyName", "CurrencyName", "TotalMoney"):
+            bad = dict(row, id="22")
+            del bad[key]
+            self.assertEqual(_check_heads([bad], plan)[1], "unknown")
+            self.assertEqual(_check_heads([bad, row], plan)[1], "found")
+        self.assertEqual(_check_heads([dict(row, CurrencyName="USD")], plan)[1], "clear")
+
     def test_check_uses_only_known_edge_reads(self):
         import erp
         import json

@@ -268,12 +268,35 @@ def _remaining(extras, row):
         extras.add((erp.norm(erp.value(row, "InvoiceNo")), erp.value(row, "lx")))
 
 
+def _check_heads(rows, plan):
+    import billing_remote as bill
+    import erp
+    import review_remote as review
+
+    heads = {}
+    found = incomplete = False
+    for row in rows:
+        if not erp.value(row, "CompanyName") or not erp.value(row, "CurrencyName"):
+            incomplete = True
+            continue
+        if not review._eligible(row, plan["supplier"]):
+            continue
+        heads[bill.ident(row)] = row
+        try:
+            if bill.money(row, "TotalMoney") == Decimal(plan["expected"]):
+                found = True
+        except erp.Expired:
+            raise
+        except (erp.Stop, ValueError, KeyError, TypeError, ArithmeticError):
+            incomplete = True
+    return heads, "found" if found else "unknown" if incomplete else "clear"
+
+
 def check_plan(session, plan):
     """Report existing evidence only. Never reserve a source or issue a payment command."""
     import billing_remote as bill
     import confirmation
     import draft_action
-    import draft_remote as draft
     import erp
     import review_remote as review
 
@@ -284,8 +307,8 @@ def check_plan(session, plan):
                   payables="unknown", permission="unknown", sameAmount="unknown")
     template = False
     try:
-        heads = draft._pp_heads(session, actor, supplier)
-        result["sameAmount"] = "found" if _same_amount(heads, plan) else "clear"
+        rows = review._query(session, actor, bill.PAY_REPORT, [supplier])
+        heads, result["sameAmount"] = _check_heads(rows, plan)
         _check_template(session, actor, heads)
         template = True
     except erp.Expired:
@@ -323,7 +346,11 @@ def check_plan(session, plan):
         require(key not in seen)
         seen.add(key)
         if erp.value(row, "BillNo"):
-            result["occupied"] += 1
+            claimed = (re.fullmatch(r"PP[0-9]{7}", erp.value(row, "BillNo"))
+                       and bill.same(erp.value(row, "CompanyName"), bill.COMPANY)
+                       and bill.same(erp.value(row, "SupplierName"), supplier)
+                       and erp.value(row, "CurrencyName") in ("RMB", "CNY"))
+            result["occupied" if claimed else "changed"] += 1
             continue
         try:
             fresh = _match_line(row, wanted[key], supplier)

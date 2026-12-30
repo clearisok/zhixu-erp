@@ -47,12 +47,12 @@ window.deskRecords = (() => {
     if (data.extra) issues.push("请核实整组范围、采购类别及币种");
     if (data.sameAmount === "found") issues.push("已有同额付款单，请先回查原单");
     if (data.sameAmount === "unknown") issues.push("未能核实同额付款单");
-    if (data.permission === "denied") issues.push("未取得生成付款单权限");
+    if (data.permission === "denied") issues.push("生成付款单权限或表单校验未通过");
     if (data.permission === "unknown") issues.push("未能核实建单权限");
     const fields = [
       ["待应付", data.payables === "checked" ? data.available + "/" + count + " 行可用" : "待核实"],
       ["同额付款单", { clear: "未发现", found: "已发现", unknown: "待核实" }[data.sameAmount]],
-      ["建单权限", { allowed: "已核实", denied: "无权限", unknown: "待核实" }[data.permission]],
+      ["建单权限", { allowed: "已核实", denied: "未通过", unknown: "待核实" }[data.permission]],
     ];
     const output = el("CheckResult");
     for (const [name, value] of fields) {
