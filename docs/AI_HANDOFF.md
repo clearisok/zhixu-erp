@@ -1,11 +1,7 @@
-# 织序 Next · 建单前检查分项原因
+# 织序 Next · 待应付状态兼容
 
-2026-12-30 · main **9b28a0b0177ce714e10e5622ebf6ca9f796ebe62** · [#289 v2.3 分项原因](tasks/active/issue289-reasons.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210172279)
+2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#289 v2.4 待应付状态兼容](tasks/active/issue289-filtered-status.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8212787462)
 
-[#310 已发布](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210087442)，当前增量在原异常区显示失败字段和影响行数，检查保持只读。不变更数据库、采集、接收、开票分摊或建单条件。
+[#314 已上线](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8212529514)。本次统一内网固定待应付报表的两处状态判断。原检查与本人确认独立，保留来源、金额、占用、授权与防重。只对原单人开放，无数据库与页面布局变更。
 
-先核实 CI 和合并版本，配对备份和隔离恢复后切换网页与个人服务。由本人重新连接后只读复核，用户验收另记。[前序记录](tasks/completed/2026-12-30-before-289-reasons/AI_HANDOFF.md)
-
-## 主线整合
-
-[整合授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8211795527) · [主线完整记录](tasks/completed/2026-12-30-before-289-reasons/after-308-AI_HANDOFF.md)。保留 [#311 经纬标志](tasks/active/issue311-jingwei.md) 与 [#275 报价恢复](tasks/active/issue275/quote-recovery-v39.md)。报价编辑恢复仍只限当前页面，保存或上传结果不明时先核对。#312 和 #308 均已独立发布。本次仅按原范围更新开票检查，使用整合后的 CI 结果。
+CI 全部成功后才合并。备份、恢复及排空确认后更新内网个人进程、Next 个人服务与网页。仅通过本人连接做正式只读复核，禁止代为生成。发布证据和用户验收分开记录。[前序记录](tasks/completed/2026-12-30-before-289-status/AI_HANDOFF.md)

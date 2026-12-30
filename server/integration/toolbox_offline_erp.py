@@ -113,11 +113,15 @@ class OfflineERP:
                     data = json.loads(reply["dataList"])
                     data["rows"][0]["kpamount"] = "99.00"
                     reply["dataList"] = json.dumps(data)
-                if fault == "multiple differences":
+                if fault in ("filtered statuses", "filtered claimed", "multiple differences"):
                     data = json.loads(reply["dataList"])
-                    for r in data["rows"]:
-                        r["xzzt"] = ""
-                    data["rows"][0].update(kpamount="99.00", fpNo="SYN-DO-NOT-RETURN")
+                    for index, r in enumerate(data["rows"]):
+                        r.pop("DZType")
+                        r["xzzt"] = "" if index else None
+                    if fault == "filtered claimed":
+                        data["rows"][0]["BillNo"] = "PP9900022"
+                    if fault == "multiple differences":
+                        data["rows"][0].update(kpamount="99.00", fpNo="SYN-DO-NOT-RETURN")
                     reply["dataList"] = json.dumps(data)
                 if fault == "already claimed":
                     data = json.loads(reply["dataList"])

@@ -122,7 +122,14 @@ class DraftTests(TestCase):
         self.assertEqual(self.upstream.draft.writes, [6086198])
         self.assertNotIn("finish", self.steps)
 
+    def test_filtered_payable_with_claim_still_rejected(self):
+        (self.root / "offline-scenario").write_text("filtered claimed")
+        self.assertEqual(self.draft()["state"], "rejected")
+        self.assertFalse(self.upstream.draft.writes)
+        self.assertNotIn("generate", self.steps)
+
     def test_only_one_draft_and_replay_refused(self):
+        (self.root / "offline-scenario").write_text("filtered statuses")
         self.assertEqual(self.draft()["state"], "draft")
         self.assertEqual(self.draft()["state"], "uncertain")
         self.assertEqual([v for v in self.steps if v != "read"], ["generate", "save", "finish"])

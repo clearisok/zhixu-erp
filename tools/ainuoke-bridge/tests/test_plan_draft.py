@@ -214,7 +214,7 @@ class OfflineTests(unittest.TestCase):
         args = (expected, plan["supplier"])
         _match_line(row, *args)
         for edits, codes in [
-            (dict(xzzt="", DZType=None), {"restriction.blank", "reconciliation.blank"}),
+            (dict(xzzt="", DZType=None), {"reconciliation.blank"}),
             (dict(xzzt=True), {"restriction.invalid"}),
             (dict(SourceID=0, OutStoreNum=0), {"source", "outQty"}),
             (dict(tzamount=1, fpNo="private"), {"tzamount", "invoice"}),
@@ -226,8 +226,41 @@ class OfflineTests(unittest.TestCase):
                 _match_line(changed, *args)
             self.assertEqual(_line_reasons(changed, *args), codes)
         absent = {k: v for k, v in row.items() if k not in ("xzzt", "DZType")}
-        self.assertEqual(_line_reasons(absent, *args), {"restriction.missing", "reconciliation.missing"})
+        self.assertEqual(_line_reasons(absent, *args), {"restriction.missing"})
         self.assertEqual(up.draft.writes, [])
+
+    def test_filtered_status_exception_is_narrow(self):
+        from ainuoke_bridge.plan_draft import _status_issues
+        for reconciliation in ({}, {"DZType": "未对账"}):
+            for value in (None, "", "  ", "未限制", "否"):
+                self.assertEqual(_status_issues(dict(reconciliation, xzzt=value)), set())
+        for status in ("", None, "已对账", "部分对账", "未知", True):
+            self.assertTrue(_status_issues(dict(DZType=status, xzzt="")))
+        for limit in ("已限制", "未知", "是", False, []):
+            self.assertTrue(_status_issues(dict(xzzt=limit)))
+        self.assertEqual(_status_issues({}), {"restriction.missing"})
+        self.assertEqual(_status_issues(dict(xzzt="", XZZT="否")), {"restriction.invalid"})
+        self.assertEqual(_status_issues(dict(DZType="未对账", dztype="已对账", xzzt="")), {"reconciliation.invalid"})
+
+    def test_filtered_draft_keeps_other_guards(self):
+        def compatible(rows):
+            for row in rows:
+                del row["DZType"]
+                row["xzzt"] = ""
+
+        result, calls = self.submit(change=compatible)
+        self.assertEqual((result["state"], len(calls)), ("draft", 3))
+        for delta in (dict(DZType="已对账"), dict(xzzt="已限制"), dict(xzzt="未知"), dict(BillNo="PP9900022"),
+                      dict(fpNo="vat"), dict(PrePayAmount=1), dict(tzamount=1), dict(SourceID=""),
+                      dict(kpamount=7), dict(GoodsAmount=7), dict(PurContractNo="B2"), dict(kpNum=0)):
+            def alter(rows):
+                compatible(rows)
+                rows[0].update(delta)
+            result, calls = self.submit(change=alter)
+            self.assertEqual((result["state"], calls), ("rejected", []), delta)
+        for fault in ("same total", "no grant", "absent payable"):
+            result, calls = self.submit(fault, change=compatible)
+            self.assertEqual((result["state"], calls), ("rejected", []), fault)
 
     def test_check_uses_only_known_edge_reads(self):
         import erp
@@ -236,7 +269,7 @@ class OfflineTests(unittest.TestCase):
         from ainuoke_bridge.plan_draft import check_plan
         from ainuoke_bridge.edge_reads import describe, build
         from toolbox_offline_erp import OfflineERP
-        for fault in ("", "already claimed", "same total", "no grant", "absent payable", "changed payable", "partial"):
+        for fault in ("", "filtered statuses", "already claimed", "same total", "no grant", "absent payable", "changed payable", "partial"):
             up = OfflineERP()
             up.start(plan_only=True)
             plan = make_plan(*fixture())
@@ -252,6 +285,16 @@ class OfflineTests(unittest.TestCase):
                 op, args = describe(method, path, body)
                 self.assertEqual(build(op, args), (method, path, body))
                 self.assertIn(op, ("profile", "department", "report", "form"))
+                if args.get("report") == 6086934:
+                    filters = body["sqlCdtn"]["conditionList"]
+                    self.assertEqual([(c["fieldName"], c["compareType"], c["compareValue"]) for c in filters],
+                                     [("SupplierName", "is", plan["supplier"]),
+                                      ("DZType", "contains", "未对账"), ("xzzt", "is not", "已限制")])
+                    for index in (1, 2):
+                        incomplete = deepcopy(body)
+                        incomplete["sqlCdtn"]["conditionList"].pop(index)
+                        with self.assertRaises(ValueError):
+                            describe(method, path, incomplete)
                 seen.append(args.get("report", op))
                 if fault == "partial" and seen[-1] == 6086359:
                     raise erp.Stop("internal error")

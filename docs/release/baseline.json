@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "9b28a0b0177ce714e10e5622ebf6ca9f796ebe62",
+  "baselineSha": "6216dd56565b7f6d896e1456b6eda8536d4f3543",
   "verifiedAt": "2026-12-30",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7994,6 +7994,15 @@
       "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
       "supersedes": "next-275-v39-business-rules-after-310",
       "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
+    },
+    {
+      "id": "next-289-filtered-status-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "826468d68e496453b4ab760bbb5c85ed1ea320fa",
+      "sha256": "6f752ea4780a689c14c2a273f2a31d459004249d5b83175d57f618e9576d022b",
+      "supersedes": "next-275-v39-decision-log-after-312",
+      "changeReason": "Keep existing decisions and record the narrowly filtered payable status compatibility for both prechecks and draft validation."
     }
   ],
   "pages": [

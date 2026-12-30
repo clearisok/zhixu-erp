@@ -210,6 +210,39 @@ def payment_header(main, plan):
     return {**main, "Remark": text}
 
 
+def _filtered_payables(session, actor, supplier, validate_page):
+    import review_remote as review
+    # Both edge adapters enforce the full query on every page. Only this
+    # report supplies the status evidence used by _status_issues below.
+    require(review.PAYABLES == 6086934)
+    return review._query(session, actor, review.PAYABLES, [supplier], validate_page=validate_page)
+
+
+def _status_issues(row):
+    """Only for rows returned by _filtered_payables, never uploaded data."""
+    import erp
+
+    problems = set()
+    # The fixed query selects 未对账 and excludes 已限制. The ERP may omit
+    # DZType or return an empty xzzt. Missing and explicitly blank differ:
+    # erp.value(..., None) returns None only when the column is absent.
+    for field, code, allowed in (
+        ("DZType", "reconciliation", (None, "未对账")),
+        ("xzzt", "restriction", ("", "未限制", "否")),
+    ):
+        try:
+            value = erp.value(row, field, None)
+        except erp.Expired:
+            raise
+        except erp.Stop:
+            problems.add(code + ".invalid")
+            continue
+        if value not in allowed:
+            suffix = ".missing" if value is None else ".blank" if value == "" else ""
+            problems.add(code + suffix)
+    return problems
+
+
 def _match_line(row, expected, supplier):
     import billing_remote as bill
     import erp
@@ -225,9 +258,7 @@ def _match_line(row, expected, supplier):
             and bill.same(erp.value(row, "SupplierName"), supplier)
             and fresh["currency"] in ("RMB", "CNY") and fresh["category"] in ("面料", "辅料"),
             "付款主体、供应商、采购类别或币种不符，请重新导出待应付。")
-    require(not fresh["other"] and erp.value(row, "DZType") == "未对账"
-            and erp.value(row, "xzzt") in ("未限制", "否")
-            and valid_id(fresh["source"]),
+    require(not fresh["other"] and not _status_issues(row) and valid_id(fresh["source"]),
             "待应付已占用、已调整或状态和来源不完整，请重新核对。")
     require(all(bill.same(fresh[k], expected[field]) for k, field in (
                 ("contract", "contract"), ("declaration", "declaration"), ("item", "item"),
@@ -329,8 +360,7 @@ def _line_reasons(row, expected, supplier):
     check("SupplierName", "supplier", lambda v: bill.same(v, supplier))
     check("CurrencyName", "currency", lambda v: v in ("RMB", "CNY"))
     check("lx", "category", lambda v: v in ("面料", "辅料"))
-    check("DZType", "reconciliation", lambda v: v == "未对账")
-    check("xzzt", "restriction", lambda v: v in ("未限制", "否"))
+    reasons.update(_status_issues(row))
     check("SourceID", "source", valid_id)
     check("OutStoreNum", "outQty", lambda v: erp.decimal(v) > 0)
     if value("fpNo", "invoice"):
@@ -399,7 +429,7 @@ def check_plan(session, plan):
             grants.append(False)
 
     try:
-        rows = review._query(session, actor, review.PAYABLES, [supplier], validate_page=button)
+        rows = _filtered_payables(session, actor, supplier, button)
     except erp.Expired:
         raise
     except (erp.Stop, ValueError, KeyError, TypeError, ArithmeticError):
@@ -458,7 +488,6 @@ def _preflight(session, actor, plan):
     import billing_remote as bill
     import draft_action
     import draft_remote as draft
-    import review_remote as review
 
     supplier = plan["supplier"]
     before = draft._pp_heads(session, actor, supplier)
@@ -471,7 +500,7 @@ def _preflight(session, actor, plan):
         except ValueError:
             raise PlanError("未取得待应付报表的生成付款单权限，请核实角色和表单。") from None
 
-    current = review._query(session, actor, review.PAYABLES, [supplier], validate_page=check_button)
+    current = _filtered_payables(session, actor, supplier, check_button)
     wanted = {r["id"]: r for r in plan["scope"]}
     selected = {}
     categories = set()
