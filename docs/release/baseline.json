@@ -7976,6 +7976,24 @@
       "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
       "supersedes": "next-275-v39-business-rules-after-305",
       "changeReason": "Record the unchanged D275-V3.9 business rules on the integration tree based on main after PR #310."
+    },
+    {
+      "id": "next-275-v39-decision-log-after-312",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6013dbd91b1dadf7b722376488b8e05b1bcf92b6",
+      "sha256": "2d23d2ad6c2efc9c0a7ebc08454868e98b46550cee2f6d4d22e1f1c388936792",
+      "supersedes": "next-275-v39-decision-log-after-310",
+      "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
+    },
+    {
+      "id": "next-275-v39-business-rules-after-312",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "6013dbd91b1dadf7b722376488b8e05b1bcf92b6",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v39-business-rules-after-310",
+      "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
     }
   ],
   "pages": [
