@@ -9,12 +9,19 @@ import { indexedDbAttachmentRepository } from "../repository/indexeddb-attachmen
 import { quoteAttachmentClient, QuoteAttachmentServerError, type ServerAttachment } from "../server/quote-attachment-client";
 
 export type AttachmentSnapshot = { revision: QuoteRevision; attachments: AttachmentViewModel[]; version?: number };
+/** A Next batch may continue past a proven pre-write rejection. Other callers
+ * retain the original fail-fast behavior. Unknown outcomes always stop the batch. */
+export type AttachmentBatch = {
+  tokens: readonly string[];
+  onStart(index: number): void;
+  onRejected(index: number, message: string): void;
+};
 export type QuoteAttachmentController = {
   readonly mode: "browser" | "server";
   load(revision: QuoteRevision): Promise<AttachmentViewModel[]>;
   get(attachmentId: string): Promise<AttachmentViewModel | null>;
   blob(attachmentId: string): Promise<Blob | null>;
-  upload(revision: QuoteRevision, files: File[], kind: AttachmentKind, createdBy: string, onProgress: (snapshot: AttachmentSnapshot) => void): Promise<number>;
+  upload(revision: QuoteRevision, files: File[], kind: AttachmentKind, createdBy: string, onProgress: (snapshot: AttachmentSnapshot) => void, batch?: AttachmentBatch): Promise<number>;
   rename(revision: QuoteRevision, attachment: AttachmentViewModel, name: string): Promise<AttachmentSnapshot>;
   unlink(revision: QuoteRevision, attachmentId: string): Promise<AttachmentSnapshot>;
   style(revision: QuoteRevision, attachmentId: string | null): Promise<AttachmentSnapshot>;
@@ -104,6 +111,7 @@ const uploadRejections: Record<string, { status: number; message: string }> = {
 
 export class PartialAttachmentBatchError extends Error {
   readonly needsReconciliation: boolean;
+  readonly rejectionMessage?: string;
   constructor(readonly completed: number, cause: unknown, readonly phase: "upload" | "refresh" = "upload") {
     const rejection = phase === "upload" && cause instanceof QuoteAttachmentServerError
       && Object.hasOwn(uploadRejections, cause.code) && uploadRejections[cause.code].status === cause.status
@@ -117,6 +125,7 @@ export class PartialAttachmentBatchError extends Error {
     this.name = "PartialAttachmentBatchError";
     this.cause = cause;
     this.needsReconciliation = !rejection;
+    this.rejectionMessage = rejection?.message;
   }
 }
 
@@ -152,13 +161,16 @@ export function createServerQuoteAttachmentController(options: {
     async load() { return (await list()).map(view); },
     async get(id) { return view(await client.read(options.quoteId, options.revisionId, id)); },
     blob: (id) => client.download(options.quoteId, options.revisionId, id),
-    async upload(revision, files, kind, _createdBy, onProgress) {
+    async upload(revision, files, kind, _createdBy, onProgress, batch) {
       latestVersion = Math.max(latestVersion, options.getVersion());
       let current = revision;
       let completed = 0;
+      if (batch && (batch.tokens.length !== files.length || new Set(batch.tokens).size !== files.length))
+        throw new Error("请重新核对附件列表。");
       // Each File receives one token before its request. Never mint another token for a network retry.
-      for (const file of files) {
-        const uploadToken = token();
+      for (const [index, file] of files.entries()) {
+        const uploadToken = batch?.tokens[index] ?? token();
+        batch?.onStart(index);
         let phase: "upload" | "refresh" = "upload";
         try {
           const result = await client.upload(options.quoteId, options.revisionId, latestVersion, file, kind, uploadToken);
@@ -167,7 +179,11 @@ export function createServerQuoteAttachmentController(options: {
           current = snapshot.revision;
           onProgress(snapshot);
           completed += 1;
-        } catch (error) { throw new PartialAttachmentBatchError(completed, error, phase); }
+        } catch (error) {
+          const failed = new PartialAttachmentBatchError(completed, error, phase);
+          if (!batch || failed.needsReconciliation || !failed.rejectionMessage) throw failed;
+          batch.onRejected(index, failed.rejectionMessage);
+        }
       }
       return completed;
     },

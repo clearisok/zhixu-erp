@@ -54,6 +54,10 @@ test(
           if (web) {
             await has("权限");
             await title("网页版使用帮助");
+            assert.equal(
+              await evaluate("document.head.querySelector('link[rel=icon]').getAttribute('href')"),
+              "/branding/jingwei.svg",
+            );
             for (const label of ["网页登录", "本站登记", "Cargo-GPS 快照"])
               await has(label);
             await screen("guide-" + width);

@@ -9,7 +9,6 @@ import {
   imageFilesFromDrop,
   pastedImageFilesFromClipboard,
   isSupportedImageAttachment,
-  isVideoAttachment,
   legacyAttachmentViewModel,
   renamedAttachmentFileName,
   type AttachmentKind,
@@ -20,6 +19,7 @@ import { browserQuoteAttachmentController, uploadStyleImage, type AttachmentSnap
 import { isBrowserQuoteFrozen } from "../authority/quote-writer-mode";
 import { nextDeskEnabled } from "../authority/quote-authority";
 import { NextAttachmentPreview } from "./attachment-preview";
+import { AttachmentUploadQueue, invalidUpload, type UploadQueueHandle } from "./attachment-upload-queue";
 
 type AttachmentAsset = { attachment: AttachmentViewModel; url: string };
 
@@ -149,12 +149,13 @@ type QuoteAttachmentPanelProps = {
   onAttachmentRemoved: (attachmentId: string) => void;
   notify: (message: string) => void;
   controller?: QuoteAttachmentController;
+  reloadId?: number;
   onServerSnapshot?: (snapshot: AttachmentSnapshot) => void;
   onMutationError?: (error: unknown) => void;
   onBusyChange?: (busy: boolean) => void;
 };
 
-export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: requestedReadOnly, pendingEdit = false, createdBy, previewAttachmentId, onPreviewAttachmentIdChange, onChange, onAttachmentRemoved, notify, controller = browserQuoteAttachmentController, onServerSnapshot, onMutationError, onBusyChange }: QuoteAttachmentPanelProps) {
+export function QuoteAttachmentPanel({ reloadId = 0, stylePasteRef, revision, readOnly: requestedReadOnly, pendingEdit = false, createdBy, previewAttachmentId, onPreviewAttachmentIdChange, onChange, onAttachmentRemoved, notify, controller = browserQuoteAttachmentController, onServerSnapshot, onMutationError, onBusyChange }: QuoteAttachmentPanelProps) {
   const readOnly = requestedReadOnly || (controller.mode === "browser" && isBrowserQuoteFrozen());
   const [tab, setTab] = useState<AttachmentKind>("image");
   const [attachments, setAttachments] = useState<AttachmentViewModel[]>([]);
@@ -164,6 +165,8 @@ export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: reques
   const [pasteFeedback, setPasteFeedback] = useState("");
   const [pasteDragActive, setPasteDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const queueRef = useRef<UploadQueueHandle>(null);
+  const useQueue = nextDeskEnabled() && controller.mode === "server";
   const imageInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -174,7 +177,7 @@ export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: reques
   useEffect(() => { notifyRef.current = notify; }, [notify]);
 
   // Unrelated edits replace the revision object. Only reload when its attachment references change.
-  const attachmentKey = attachmentListKey(revision);
+  const attachmentKey = reloadId + ":" + attachmentListKey(revision);
   const appliedList = useRef<{controller: QuoteAttachmentController; key: string} | null>(null);
   const loadAttachments = useEffectEvent(() => controller.load(revision));
   const loadGeneration = useRef(0);
@@ -198,7 +201,7 @@ export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: reques
 
   const applySnapshot = (snapshot: AttachmentSnapshot) => {
     loadGeneration.current++;
-    appliedList.current = { controller, key: attachmentListKey(snapshot.revision) };
+    appliedList.current = { controller, key: reloadId + ":" + attachmentListKey(snapshot.revision) };
     setAttachments(snapshot.attachments);
     if (controller.mode === "browser") onChange(snapshot.revision);
     else onServerSnapshot?.(snapshot);
@@ -235,11 +238,15 @@ export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: reques
 
   const saveAttachments = async (kind: AttachmentKind, selected: File[]): Promise<number> => {
     if (!selected.length || readOnly || savingRef.current) return 0;
+    if (useQueue && queueRef.current) {
+      const count = await queueRef.current.add(kind, selected);
+      if (count === selected.length) notify("已上传 " + count + " 个" + (kind === "image" ? "图片" : "文件") + "附件");
+      return count;
+    }
     const accepted = selected.filter((file) => {
-      if (isVideoAttachment(file)) { notify(`不支持视频附件：${file.name}`); return false; }
-      if (kind === "image" && !isSupportedImageAttachment(file)) { notify(`图片仅支持 JPG、JPEG、PNG、WEBP：${file.name}`); return false; }
-      if (kind === "file" && isSupportedImageAttachment(file)) { notify(`图片请在“图片”页签上传：${file.name}`); return false; }
-      return true;
+      const message = invalidUpload(kind, file);
+      if (message) notify(message + "：" + file.name);
+      return !message;
     });
     if (!accepted.length) return 0;
     savingRef.current = true;
@@ -278,7 +285,7 @@ export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: reques
     }
     setPasteFeedback(`检测到 ${files.length} 张图片，正在保存…`);
     const saved = await saveAttachments("image", files);
-    setPasteFeedback(saved === files.length ? `已直接加入 ${saved} 张图片。` : "部分图片保存失败，请重试。");
+    setPasteFeedback(saved === files.length ? `已直接加入 ${saved} 张图片。` : useQueue ? "" : "部分图片保存失败，请重试。");
   };
 
   const enterPasteArea = (event: DragEvent<HTMLDivElement>) => {
@@ -299,6 +306,11 @@ export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: reques
     pasteDragDepthRef.current = 0;
     setPasteDragActive(false);
     if (readOnly || uploading) return;
+    if (useQueue && event.dataTransfer.files.length) {
+      setPasteFeedback("");
+      await saveAttachments("image", Array.from(event.dataTransfer.files));
+      return;
+    }
     const { images: droppedImages, rejected } = imageFilesFromDrop(event.dataTransfer.files);
     if (droppedImages.length) {
       setPasteFeedback(`正在保存 ${droppedImages.length} 张图片…`);
@@ -354,6 +366,9 @@ export function QuoteAttachmentPanel({ stylePasteRef, revision, readOnly: reques
     <input ref={imageInputRef} hidden tabIndex={-1} type="file" accept="image/*" multiple onChange={(event) => upload("image", event)} />
     <input ref={cameraInputRef} hidden tabIndex={-1} type="file" accept="image/*" capture="environment" onChange={(event) => upload("image", event)} />
     <input ref={fileInputRef} hidden tabIndex={-1} type="file" multiple onChange={(event) => upload("file", event)} />
+    {useQueue && <AttachmentUploadQueue key={revision.revisionId} queueRef={queueRef} revision={revision} reloadId={reloadId}
+      controller={controller} createdBy={createdBy} blocked={readOnly || uploading} run={singleCommand}
+      onProgress={applySnapshot} onError={onMutationError ?? (() => notify("请核对附件上传结果。"))} />}
     {uploading && <p className="qc-attachment-upload-status" role="status" aria-live="polite">正在保存附件，请勿重复操作…</p>}
     <div className="qc-attachment-content">
       {tab === "image" && (!readOnly || pendingEdit) && <div inert={readOnly} ref={pasteAreaRef} className={`qc-direct-paste-area ${pasteDragActive ? "is-drag-active" : ""}`} tabIndex={0} role="region" aria-label="图片直接粘贴区域" onPaste={(event) => void pasteImage(event)} onDragEnter={enterPasteArea} onDragOver={(event) => event.preventDefault()} onDragLeave={leavePasteArea} onDrop={(event) => void dropImages(event)}><strong>{uploading ? "正在保存图片…" : "粘贴或拖入图片"}</strong><span>Ctrl + V 粘贴图片</span>{pasteFeedback && <small role="status">{pasteFeedback}</small>}</div>}

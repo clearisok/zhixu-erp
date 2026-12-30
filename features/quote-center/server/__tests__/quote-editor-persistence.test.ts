@@ -278,3 +278,157 @@ for (const completed of [0, 1]) test(`known upload rejection after ${completed} 
   assert.equal(persistence.getVersion(), 8 + completed);
   assert.equal(calls, completed + 1);
 });
+
+test("草稿恢复只在写入失败并阻断后读取，核对与接受均不写入，下次显式保存使用核对后的版本", async () => {
+  const quote = createQuoteDraft("review-draft", "QT-REVIEW", "2026-12-28");
+  const draft = structuredClone(quote);
+  getDefaultRevision(draft).baseInfo.note = "我的备注";
+  const response = { quote: structuredClone(quote), expectedVersion: 10 };
+  getDefaultRevision(response.quote).fileAttachmentIds = ["server-file"];
+  const expected = structuredClone(response);
+  const writes: number[] = [], reads: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(done => { release = done; });
+  const persistence = createQuoteEditorPersistence({ quote, expectedVersion: 7 }, {
+    async load(id) { reads.push(id); return response; },
+    async save(value, version) {
+      writes.push(version);
+      if (writes.length === 1) { await gate; throw new Error("模拟版本冲突"); }
+      return { quote: value, expectedVersion: version + 1 };
+    },
+  });
+  await assert.rejects(persistence.readRecovery(), /没有待核对/);
+  const pending = persistence.save(draft);
+  await assert.rejects(persistence.readRecovery(), /没有待核对/);
+  release();
+  await assert.rejects(pending, /模拟版本冲突/);
+  assert.deepEqual(reads, []);
+  const review = await persistence.readRecovery();
+  assert.deepEqual(reads, [quote.id]);
+  assert.deepEqual(review.base, quote);
+  assert.deepEqual(review.latest, expected);
+  getDefaultRevision(review.base).baseInfo.note = "修改比较副本";
+  getDefaultRevision(review.latest.quote).fileAttachmentIds.push("not-saved");
+  review.latest.expectedVersion = 77;
+  getDefaultRevision(response.quote).fileAttachmentIds = [];
+  response.expectedVersion = 88;
+  await assert.rejects(persistence.save(draft), /待核对/);
+  assert.equal(persistence.getVersion(), 7);
+  assert.deepEqual(persistence.getBaseline(), quote);
+  review.accept();
+  assert.deepEqual(persistence.getBaseline(), expected.quote);
+  assert.equal(persistence.getVersion(), expected.expectedVersion);
+  assert.throws(review.accept, /过期/);
+  await assert.rejects(persistence.readRecovery(), /没有待核对/);
+  assert.deepEqual(reads, [quote.id]);
+  assert.deepEqual(writes, [7]);
+  const restored = persistence.getBaseline();
+  getDefaultRevision(restored).baseInfo.note = getDefaultRevision(draft).baseInfo.note;
+  await persistence.save(restored);
+  assert.deepEqual(writes, [7, 10]);
+  assert.equal(persistence.getVersion(), 11);
+  assert.deepEqual(persistence.getBaseline(), restored);
+});
+
+test("重读立即作废先前核对结果，较早请求晚到时也不能解锁或覆盖最新选择", async () => {
+  const quote = createQuoteDraft("review-race", "QT-RACE", "2026-12-28");
+  let release!: () => void;
+  const gate = new Promise<void>(done => { release = done; });
+  let reads = 0, writes = 0;
+  const persistence = createQuoteEditorPersistence({ quote, expectedVersion: 2 }, {
+    async load() {
+      const attempt = ++reads;
+      if (attempt === 2) await gate;
+      return { quote, expectedVersion: 2 + attempt };
+    },
+    async save() { writes++; throw new Error("写入结果未知"); },
+  });
+  await assert.rejects(persistence.save(quote), /写入结果未知/);
+  const first = await persistence.readRecovery();
+  const delayed = persistence.readRecovery();
+  assert.throws(first.accept, /过期/);
+  await assert.rejects(persistence.save(quote), /待核对/);
+  const latest = await persistence.readRecovery();
+  release();
+  await assert.rejects(delayed, /报价版本或可见范围已变化/);
+  assert.equal(persistence.getVersion(), 2);
+  await assert.rejects(persistence.save(quote), /待核对/);
+  latest.accept();
+  assert.equal(persistence.getVersion(), 5);
+  assert.throws(first.accept, /过期/);
+  assert.equal(writes, 1);
+});
+
+test("核对失败、报价身份不符、可见范围变化或版本无效时保持阻断，同版重读成功仍需显式接受", async () => {
+  const quote = createQuoteDraft("review-scope", "QT-SCOPE", "2026-12-28");
+  const initial = { quote, expectedVersion: 7 };
+  type Record = Awaited<ReturnType<QuoteServerEditorAdapter["load"]>>;
+  const restricted: Record = { quote: structuredClone(quote), expectedVersion: 7, estimateVisibility: "restricted" };
+  delete restricted.quote.activeEstimateCost;
+  delete restricted.quote.estimateCostHistory;
+  let result: Record | undefined;
+  let writes = 0;
+  const adapter: QuoteServerEditorAdapter = {
+    async load() { if (!result) throw new Error("网络中断"); return result; },
+    async save() { writes++; throw new Error("未获回执"); },
+  };
+  for (const [start, differentScope] of [[initial, restricted], [restricted, initial]] as const) {
+    const persistence = createQuoteEditorPersistence(start, adapter);
+    await assert.rejects(persistence.save(start.quote), /未获回执/);
+    result = undefined;
+    await assert.rejects(persistence.readRecovery(), /网络中断/);
+    for (result of [
+      differentScope, { ...start, quote: { ...start.quote, id: "different-quote" } },
+      ...[6, 7.1, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1].map(expectedVersion => ({ ...start, expectedVersion })),
+    ]) {
+      await assert.rejects(persistence.readRecovery(), /报价版本或可见范围已变化/);
+      await assert.rejects(persistence.save(start.quote), /待核对/);
+      assert.deepEqual(persistence.getBaseline(), start.quote);
+      assert.equal(persistence.getVersion(), 7);
+    }
+    result = start;
+    const review = await persistence.readRecovery();
+    await assert.rejects(persistence.save(start.quote), /待核对/);
+    review.accept();
+    assert.equal(persistence.getVersion(), 7);
+    assert.equal(persistence.canReadEstimate(), start === initial);
+    assert.deepEqual(persistence.getBaseline(), start.quote);
+    await assert.rejects(persistence.readRecovery(), /没有待核对/);
+  }
+  assert.equal(writes, 2);
+});
+
+test("附件回执更新基线后，不能接受基于旧附件状态的核对结果", async () => {
+  const quote = createQuoteDraft("review-attachment", "QT-ATTACHMENT", "2026-12-28");
+  const persistence = createQuoteEditorPersistence({ quote, expectedVersion: 4 }, {
+    async load() { return { quote, expectedVersion: 5 }; },
+    async save() { throw new Error("网络中断"); },
+  });
+  await assert.rejects(persistence.save(quote), /网络中断/);
+  const review = await persistence.readRecovery();
+  const revision = { ...getDefaultRevision(quote), fileAttachmentIds: ["confirmed-file"] };
+  persistence.acceptAttachment({ revision, attachments: [], version: 5 });
+  assert.throws(review.accept, /过期/);
+  assert.deepEqual(getDefaultRevision(persistence.getBaseline()).fileAttachmentIds, ["confirmed-file"]);
+  assert.equal(persistence.getVersion(), 5);
+  await assert.rejects(persistence.save(quote), /待核对/);
+});
+
+test("已明确拒绝且可修正的保存错误不开放核对，也不阻断修正后的正常提交", async () => {
+  const { QuoteServerError } = await import("../quote-server-client");
+  const quote = createQuoteDraft("review-correctable", "QT-CORRECT", "2026-12-28");
+  const writes: number[] = [];
+  const persistence = createQuoteEditorPersistence({ quote, expectedVersion: 4 }, {
+    async load() { throw new Error("不应读取"); },
+    async save(value, version) {
+      writes.push(version);
+      if (writes.length === 1) throw new QuoteServerError(400, "trim_usage_required", "请填写辅料用量");
+      return { quote: value, expectedVersion: version + 1 };
+    },
+  });
+  await assert.rejects(persistence.save(quote), /请填写辅料用量/);
+  await assert.rejects(persistence.readRecovery(), /没有待核对/);
+  await persistence.save(quote);
+  assert.deepEqual(writes, [4, 4]);
+  assert.equal(persistence.getVersion(), 5);
+});
