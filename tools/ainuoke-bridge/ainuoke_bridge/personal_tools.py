@@ -20,6 +20,7 @@ from .personal_session import PersonalSessions, local_sessions
 from .edge_sessions import RemoteSessions
 from .plan_limits import mount_plan, parse_rule
 from .plan_draft import check_plan, process_plan_draft, rejected, valid_request_id, validate_plan
+from .plan_readback import readback
 from .server_source import APPROVED_HTTP_ORIGIN
 
 
@@ -336,20 +337,24 @@ class PersonalDesk:
         review.mount(api)
         mount_plan(api, invoice_plan)
 
+        @api.post("/api/plan-readback")
         @api.post("/api/plan-check")
         def plan_check():
+            reading = request.path == "/api/plan-readback"
+            granted, excluded = (("X-Plan-Readback", "X-Plan-Check") if reading else
+                                 ("X-Plan-Check", "X-Plan-Readback"))
             # Unlike the draft route, all traffic goes through the existing
             # read adapter. No request id, writing slot, permit or form action.
             remote = self.remote and os.environ.get("WEAVEOPS_EDGE_ONLY") == "1"
             simulation = not self.remote and exchange is not None and os.environ.get("WEAVEOPS_EDGE_ONLY") != "1"
             if (os.environ.get("TOOL_READ_ONLY") != "1" or os.environ.get("TOOL_PLAN_DRAFTS") != "1"
-                    or request.headers.get("X-Plan-Check") != "1" or not (remote or simulation)
+                    or request.headers.get(granted) != "1" or excluded in request.headers or not (remote or simulation)
                     or "X-Plan-Drafts" in request.headers or "X-Tool-Writes" in request.headers):
                 raise queue.Problem("未开放建单前检查。", 403)
             if not request.content_length or request.content_length > 512 * 1024:
                 raise queue.Problem("请核实待应付明细数量。", 400)
             body = request.get_json(silent=True)
-            if type(body) is not dict or set(body) != {"plan"}:
+            if type(body) is not dict or set(body) != ({"plan", "pp"} if reading else {"plan"}):
                 raise queue.Problem("请重新核对开票记录。", 400)
             plan = body["plan"]
             try:
@@ -362,7 +367,7 @@ class PersonalDesk:
             try:
                 active, generation = bound_session()
                 with connected(active, generation):
-                    result = check_plan(active, plan)
+                    result = readback(active, plan, body["pp"]) if reading else check_plan(active, plan)
                 with self.lock:
                     check_login()
                     if self.session() != active:
@@ -381,7 +386,9 @@ class PersonalDesk:
             remote = self.remote and os.environ.get("WEAVEOPS_EDGE_ONLY") == "1"
             simulation = not self.remote and exchange is not None and os.environ.get("WEAVEOPS_EDGE_ONLY") != "1"
             if (os.environ.get("TOOL_READ_ONLY") != "1" or os.environ.get("TOOL_PLAN_DRAFTS") != "1"
-                    or request.headers.get("X-Plan-Drafts") != "1" or not (remote or simulation)):
+                    or request.headers.get("X-Plan-Drafts") != "1" or "X-Plan-Readback" in request.headers
+                    or "X-Plan-Check" in request.headers or "X-Tool-Writes" in request.headers
+                    or not (remote or simulation)):
                 return rejected("未启用开票付款单专用通道。")
             if not request.content_length or request.content_length > 512 * 1024:
                 return rejected("开票来源明细过多或为空，请核对办理范围。")

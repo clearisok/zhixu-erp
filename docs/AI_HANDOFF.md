@@ -1,7 +1,7 @@
-# 织序 Next · 待应付状态兼容
+# 织序 Next · 本人原单只读回查
 
-2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#289 v2.4 待应付状态兼容](tasks/active/issue289-filtered-status.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8212787462)
+2026-12-30 · main **db55896c006914e7fe00cd9e95adcd8f7fb859e5** · [#289 v2.5 本人原单只读回查](tasks/active/issue289-readback.md) · [授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8214282523)
 
-[#314 已上线](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8212529514)。本次统一内网固定待应付报表的两处状态判断。原检查与本人确认独立，保留来源、金额、占用、授权与防重。只对原单人开放，无数据库与页面布局变更。
+[#317 已上线](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8213972669)。本次只增加后台回查。按本人已知付款单号的历史记录，核实单头、状态、付款方式、逐行关联、分摊和金额。禁止代登、生成、补保存和改回执。回查不能释放原占用。界面和数据库不变。
 
-CI 全部成功后才合并。备份、恢复及排空确认后更新内网个人进程、Next 个人服务与网页。仅通过本人连接做正式只读复核，禁止代为生成。发布证据和用户验收分开记录。[前序记录](tasks/completed/2026-12-30-before-289-status/AI_HANDOFF.md)
+完成 CI 后按批准范围合并、备份、隔离恢复、排空，再更新 Next 个人服务和应用。内网端使用原有只读协议，无需切换。通过本人连接只读查证，结果和用户验收分别记录。[上阶段](tasks/completed/2026-12-30-before-289-readback/AI_HANDOFF.md)

@@ -144,6 +144,25 @@ class DraftTests(TestCase):
         self.assertEqual(self.steps.count("save"), 1)
         self.assertNotIn("finish", self.steps)
 
+    def test_readback_uses_existing_read_channel_no_write_permit(self):
+        from ainuoke_bridge.plan_readback import readback
+        import erp
+        from flask import Flask
+
+        (self.root / "offline-scenario").write_text("")
+        self.upstream.draft.created = True
+        def exchange(*args, **kwargs):
+            return self.remote.exchange(self.actor, self.key, *args, **kwargs)
+
+        with Flask("readback").test_request_context("/api/plan-readback", method="POST",
+                                                    headers={"X-Plan-Readback": "1"}), patch.object(erp, "_exchange", exchange):
+            result = readback({"token": self.key}, example(), "PP9900001")
+        self.assertEqual((result["rows"], result["linked"], result["header"]), (3, 3, None))
+        self.assertEqual(self.steps, [])
+        self.assertFalse(self.upstream.draft.writes)
+        self.assertFalse(edge_plan.CLAIMS.exists())
+        self.assertEqual(self.logins, ["Example"])
+
     def test_no_generate_permission_or_expired_lease(self):
         (self.root / "offline-scenario").write_text("no grant")
         self.assertEqual(self.draft()["state"], "rejected")
