@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "e099e4bff46b813c3df82f43defacee7aa72a615",
+  "baselineSha": "45d18e72404f773425f6a88b5b88016ea207b596",
   "verifiedAt": "2026-12-30",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -7919,6 +7919,81 @@
       "sha256": "03a1ffbd501f39dc93af46a45f8fb1ee0c53eb99d1e19cb4a020e49232fb5a0d",
       "supersedes": "next-289-275-300-decisions-20261230",
       "changeReason": "Separate read-only invoice prechecks from the existing explicit draft confirmation."
+    },
+    {
+      "id": "next-275-v39-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b7f04f02da7696c4693907073be9d42dbca7a11a",
+      "sha256": "3fb4755d41da48d08a6a74b870530d0c5c377d49c99e6077472d972e54f3d8e1",
+      "supersedes": "next-289-275-300-decisions-20261230",
+      "changeReason": "D275-V3.9 records explicit three-way review, version checks and handling of uncertain upload outcomes."
+    },
+    {
+      "id": "next-275-v39-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "b7f04f02da7696c4693907073be9d42dbca7a11a",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v38-business-rules",
+      "changeReason": "D275-V3.9 limits recovery to the current editable revision and retries to known non-commits."
+    },
+    {
+      "id": "next-275-v39-decision-log-after-305",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b73bac1e788bc6214f1b7c88c10dcc883c4b4195",
+      "sha256": "3fb4755d41da48d08a6a74b870530d0c5c377d49c99e6077472d972e54f3d8e1",
+      "supersedes": "next-275-v39-decision-log",
+      "changeReason": "Preserve the unchanged V3.9 document from the quote branch at the integration of main after PR #305. Main did not change this document."
+    },
+    {
+      "id": "next-275-v39-business-rules-after-305",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "b73bac1e788bc6214f1b7c88c10dcc883c4b4195",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v39-business-rules",
+      "changeReason": "Preserve the unchanged V3.9 document from the quote branch at the integration of main after PR #305. Main did not change this document."
+    },
+    {
+      "id": "next-275-v39-decision-log-after-310",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "38d909a201a6f556ea0c306f0fa5c89a2340aa9b",
+      "sha256": "2d23d2ad6c2efc9c0a7ebc08454868e98b46550cee2f6d4d22e1f1c388936792",
+      "changeReason": "Retain D289-V2.2 and D275-V3.9 together following the integration of main after PR #310.",
+      "mergeOf": [
+        "next-289-precheck-decisions-20261230",
+        "next-275-v39-decision-log-after-305"
+      ]
+    },
+    {
+      "id": "next-275-v39-business-rules-after-310",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "38d909a201a6f556ea0c306f0fa5c89a2340aa9b",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v39-business-rules-after-305",
+      "changeReason": "Record the unchanged D275-V3.9 business rules on the integration tree based on main after PR #310."
+    },
+    {
+      "id": "next-275-v39-decision-log-after-312",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6013dbd91b1dadf7b722376488b8e05b1bcf92b6",
+      "sha256": "2d23d2ad6c2efc9c0a7ebc08454868e98b46550cee2f6d4d22e1f1c388936792",
+      "supersedes": "next-275-v39-decision-log-after-310",
+      "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
+    },
+    {
+      "id": "next-275-v39-business-rules-after-312",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "6013dbd91b1dadf7b722376488b8e05b1bcf92b6",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v39-business-rules-after-310",
+      "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
     }
   ],
   "pages": [

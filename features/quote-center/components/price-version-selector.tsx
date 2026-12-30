@@ -13,6 +13,7 @@ type PriceVersionSelectorProps = {
   revision: QuoteRevision;
   activeId: string;
   nextPlans?: boolean;
+  queuedId?: string | null;
   savedComparison?: { quoteId: string; version: number; dirty: boolean };
   canViewCost?: boolean;
   readOnly?: boolean;
@@ -88,7 +89,7 @@ function SavedPlanComparison({ revision, activeId, select, source }: {
 
 function NextPricePlans({
   revision, activeId, readOnly, canEdit, canViewSale, canViewCost, sectionId,
-  activeConfirmation, snapshotLabels, onSelect, onEdit, beforeEdit, savedComparison,
+  activeConfirmation, snapshotLabels, onSelect, onEdit, beforeEdit, savedComparison, queuedId,
 }: PriceVersionSelectorProps) {
   const [compare, setCompare] = useState(false);
   const plans = revision.priceVersions;
@@ -97,7 +98,7 @@ function NextPricePlans({
   const processing = revision.baseInfo.quoteType === "processing";
   const compact = plans.length > 3 || plans.some(plan => plan.name.length > 7);
   const choose = (id: string) => {
-    if (id !== activeId) onSelect(id);
+    if (id !== activeId || queuedId) onSelect(id);
   };
   return <section id={sectionId} className="qc-version-section qc-page-section-anchor plan-pick" data-validation-anchor="price-versions">
     <div className="plan-bar">
@@ -114,6 +115,7 @@ function NextPricePlans({
         </select>
       </div>
       <div className="plan-tools">
+        {queuedId && <Button variant="text" onClick={() => onSelect(activeId)}>取消切换</Button>}
         <Button variant="text" aria-expanded={compare} onClick={() => setCompare(!compare)}>
           {compare ? "收起对比" : "对比方案"}
         </Button>
