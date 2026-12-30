@@ -12,7 +12,8 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from ainuoke_bridge.plan_draft import (
-    PlanError, make_plan, payment_header, process_plan_draft, shares, valid_request_id, validate_plan,
+    PlanError, make_plan, payment_header, pp_declared_matches, process_plan_draft, shares,
+    valid_request_id, validate_plan,
 )
 
 
@@ -41,6 +42,25 @@ def mixed_fixture():
 
 
 class PlanTests(unittest.TestCase):
+    def test_only_exact_or_decimal_half_up_pp_declaration(self):
+        for source, rounded in (("25.004999", "25.00"), ("25.005000", "25.01"),
+                                ("9.999998", "10.00"), ("25.010000", "25.01")):
+            self.assertTrue(pp_declared_matches(D(source), D(source)))
+            self.assertTrue(pp_declared_matches(D(rounded), D(source)))
+            for drift in ("-.01", ".01", ".000001", "-.000001"):
+                self.assertFalse(pp_declared_matches(D(rounded) + D(drift), D(source)))
+        # A different high-precision number in the same cent bucket is not equivalent.
+        self.assertFalse(pp_declared_matches(D("25.004998"), D("25.004999")))
+        self.assertFalse(pp_declared_matches(D("25.004999"), D("25.00")))
+
+    def test_cap_uses_original_declaration_before_pp_rounding(self):
+        rows, data = fixture()
+        rows[-1]["declared"] = D("19.975")
+        plan = make_plan(rows, data)
+        self.assertTrue(pp_declared_matches(D("19.98"), D(plan["scope"][-1]["declared"])))
+        with self.assertRaisesRegex(PlanError, "上限"):
+            validate_plan(plan, D("1"))
+
     def test_stable_proportional_shares_and_genuine_ids(self):
         rows, result = fixture()
         plan = make_plan(rows, result)
@@ -371,6 +391,17 @@ class OfflineTests(unittest.TestCase):
         with patch.dict(draft.main, PaymentType="现金"):
             self.assertEqual(check()["payment"], "other")
         row = draft.details[0]
+        with patch.dict(plan["scope"][-1], declared="25.004999"):
+            self.assertEqual(check()["mismatched"], 0)
+            for change in (dict(BGAmount="25.004998"), dict(BGAmount="25.01"),
+                           dict(tzamount="-0.03"), dict(PayAmount="19.99"),
+                           dict(kpamount="19.979999"), dict(bgNum="4.001")):
+                with patch.dict(row, change):
+                    self.assertEqual(check()["mismatched"], 1)
+            # Sub-cent totals are rejected even before a result can be returned.
+            for change in (dict(tzamount="-0.020001"), dict(PayAmount="19.980001")):
+                with patch.dict(row, change), self.assertRaises(PlanError):
+                    check()
         with patch.dict(row, DocumentID=999):
             self.assertEqual(check()["linked"], 2)
         for delta in (dict(kpNum=44), dict(tzamount="0.00"), dict(GoodsAmount=9),
@@ -421,10 +452,15 @@ class OfflineTests(unittest.TestCase):
 
     def test_new_draft_must_match_selected_payables_and_declaration_limits(self):
         for delta in (dict(DocumentID=44), dict(SourceID=56), dict(BGAmount=24),
+                      dict(BGAmount="25.000001"), dict(PrePayAmount="0.01"),
                       dict(bgNum=12), dict(fpNo="12345678")):
             receipt, calls = self.submit(change_draft=lambda rows: rows[0].update(delta))
             self.assertEqual((receipt["state"], receipt["pp"]), ("uncertain", "PP9900001"))
             self.assertEqual(calls, [6086198])
+
+    def test_preflight_never_rounds_payable_report(self):
+        receipt, calls = self.submit(change=lambda rows: rows[0].update(BGAmount="25.000001"))
+        self.assertEqual((receipt["state"], calls), ("rejected", []))
 
     def test_uncertain_after_dispatch_never_replayed(self):
         for fault in ("generation timeout", "two new bills", "lost response", "after failed",

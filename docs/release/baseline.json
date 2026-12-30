@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "db55896c006914e7fe00cd9e95adcd8f7fb859e5",
+  "baselineSha": "79ced2a95990bfb4aeb9077ef556b0b69c08f6ae",
   "verifiedAt": "2026-12-30",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8012,6 +8012,15 @@
       "sha256": "a2dcce4cf67777d6afbbeaa2e09a4356b4583fa7c7413b518359b681227941b9",
       "supersedes": "next-289-filtered-status-decisions-20261230",
       "changeReason": "Keep earlier decisions and record the restricted receipt-bound readback of an existing payment application."
+    },
+    {
+      "id": "next-289-first-save-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "84d6e288d80e10008c8817452c7997ab61552540",
+      "sha256": "b0421fa728fb54b9cd5a33c9464614facf9091f02c825e9de6915179809b285c",
+      "supersedes": "next-289-readback-decisions-20261230",
+      "changeReason": "Keep prior decisions and limit the two-place declaration comparison to payment detail checks before and after ordinary draft save and during historical readback."
     }
   ],
   "pages": [

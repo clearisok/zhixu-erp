@@ -43,6 +43,10 @@ class OfflineERP:
 
         for row in self.draft.payable:
             row.update(DZType="未对账", xzzt="未限制")
+            # The browser fixture's source and workbook have six places.
+            # The newly generated PP exposes two. Keep the raw snapshot intact.
+            if not plan_only and row["DocumentID"] == 42:
+                row["BGAmount"] = "25.004999"
 
     def record(self, account, action):
         with (self.root / "offline-events").open("a") as out:
@@ -186,7 +190,7 @@ def examples(dest):
     # allocation back to individual source rows before the single PP is built.
     items = [
         row(key, supplier="Vendor", declaration="A1", item="2" if key == 43 else "1",
-            contract="F0000011", name="Fabric", unit="kg", declared="25",
+            contract="F0000011", name="Fabric", unit="kg", declared="25.004999" if key == 42 else "25",
             quantity=str(qty), invoice_quantity=str(qty), amount=str(qty * 5), base=str(qty * 5))
         for key, qty in ((41, 1), (42, 1), (43, 4))
     ]
