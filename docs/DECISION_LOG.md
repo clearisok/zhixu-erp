@@ -1,5 +1,11 @@
 # 决策日志
 
+### D315 · 工具箱按业务动作独立开放内网写入
+
+2026-12-30 · Active · [用户指定的开发与测试范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8212771950) · [本机验收](tasks/active/issue315-toolbox.md)
+
+保留 D284 的默认只读与 D289 的开票专用权限。按原 D279-V3 业务范围分别设置[上传](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)与[收票草稿](../tools/ainuoke-bridge/ainuoke_bridge/edge_review.py)的专用操作。原引擎负责本人确认和回执，内网端独立复核，按[当前任务逐步放行](../server/edge/relay.ts)。只普通保存，结果不明保留占位。此次不启用正式写入。
+
 ### D275-V3.9 · 核对草稿后显式保存
 
 2026-12-30 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8207922024) · [验收范围](tasks/active/issue275/quote-recovery-v39.md)
