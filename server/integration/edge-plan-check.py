@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import time
+from decimal import Decimal
 from unittest import TestCase, main
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -122,12 +123,97 @@ class DraftTests(TestCase):
         self.assertEqual(self.upstream.draft.writes, [6086198])
         self.assertNotIn("finish", self.steps)
 
+    def test_filtered_payable_with_claim_still_rejected(self):
+        (self.root / "offline-scenario").write_text("filtered claimed")
+        self.assertEqual(self.draft()["state"], "rejected")
+        self.assertFalse(self.upstream.draft.writes)
+        self.assertNotIn("generate", self.steps)
+
     def test_only_one_draft_and_replay_refused(self):
+        (self.root / "offline-scenario").write_text("filtered statuses")
         self.assertEqual(self.draft()["state"], "draft")
         self.assertEqual(self.draft()["state"], "uncertain")
         self.assertEqual([v for v in self.steps if v != "read"], ["generate", "save", "finish"])
         self.assertEqual(self.upstream.draft.load_count, 2)
         self.assertEqual(len(list((self.root / "claims").iterdir())), 1)
+
+    def test_first_save_with_rounded_declarations_and_reordered_lines(self):
+        """Synthetic 67-row PP. Only the generated form uses two-place declarations."""
+        import confirmation
+        import invoice
+        from test_draft_action import receipt
+
+        up = self.upstream.draft
+        up.main.update(Remark="", PaymentType=None)
+        up.head.update(up.main)
+        source, detail = up.payable[0], up.details[-1]
+        up.payable, up.details = [], []
+        plan = example()
+        scope = []
+        for i in range(67):
+            doc = 101 + i
+            ticket = 1 + i // 10
+            number = f"SYN-{ticket}"
+            change = Decimal("-0.03" if ticket % 2 else "0.02")
+            declared, form_amount = ("10.01", "10.01")
+            if i < 63:
+                declared, form_amount = ("10.004999", "10.00") if i % 2 else ("10.005000", "10.01")
+            up.payable.append(dict(source, id=doc, DocumentID=doc, InvoiceNo=number, BGAmount=declared))
+            up.details.insert(0, dict(detail, id=1001+i, DocumentID=doc, InvoiceNo=number,
+                                      BGAmount=form_amount))
+            scope.append(dict(plan["scope"][0], id=str(doc), declaration=number, ticket=ticket,
+                              declared=declared, adjustment=str(change), pay=str(5 + change)))
+        total = sum(Decimal(line["pay"]) for line in scope)
+        plan.update(scope=scope, ids=[line["id"] for line in scope], count=len(scope),
+                    expected=str(total), domestic=False)
+        # The installed three-line fixture hard-codes its three IDs at generation.
+        # Adapt only that synthetic ERP response, keeping the actual save and readback.
+        original = up.exchange
+
+        def respond(method, path, headers, **kwargs):
+            if path == confirmation.PATH:
+                action = json.loads(kwargs["data"])["sqlCdtnList"][0]
+                if action["targetId"] == 6086198:
+                    self.assertEqual(action["urlParmList"][0]["value"], ",".join(plan["ids"]))
+                    self.assertFalse(up.created)
+                    up.created = True
+                    up.writes.append(6086198)
+                    return receipt({"id": 0, "newId": 77, "TTableID": 6087488})
+            return original(method, path, headers, **kwargs)
+
+        with patch.object(up, "exchange", respond):
+            result = self.remote.plan_draft(self.actor, self.key, self.request, plan)
+            self.assertEqual((result["state"], result["pp"]), ("draft", "PP9900001"), result)
+            self.assertEqual(self.remote.plan_draft(self.actor, self.key, self.request, plan)["state"],
+                             "uncertain")
+        self.assertEqual(up.writes, [6086198, invoice.SAVE, 6086414])
+        self.assertEqual(self.steps[-4:], ["save", "finish", "read", "read"])
+        self.assertEqual(up.load_count, 2)
+        self.assertEqual((up.main["Status"], up.main["PaymentType"]), ("草拟", "电汇"))
+        self.assertEqual(Decimal(str(up.main["TotalMoney"])), total)
+        for row, line in zip(reversed(up.details), scope, strict=True):
+            self.assertEqual(str(row["DocumentID"]), line["id"])
+            self.assertEqual(Decimal(str(row["tzamount"])), Decimal(line["adjustment"]))
+            for key in ("PayAmount", "GoodsAmount", "kpamount"):
+                self.assertEqual(Decimal(str(row[key])), Decimal(line["pay"]))
+
+    def test_readback_rejects_shifted_allocations_despite_same_total(self):
+        def on_step(step):
+            self.steps.append(step)
+            if self.steps[-2:] == ["finish", "read"]:
+                for row in self.upstream.draft.details:
+                    if row["DocumentID"] in (41, 42):
+                        change = "-0.99" if row["DocumentID"] == 41 else "-1.01"
+                        amount = str(5 + Decimal(change))
+                        row.update(tzamount=change, PayAmount=amount, GoodsAmount=amount, kpamount=amount)
+
+        self.site.authorize = on_step
+        result = self.draft()
+        self.assertEqual((result["state"], result["pp"]), ("uncertain", "PP9900001"))
+        self.assertEqual(self.upstream.draft.load_count, 2)
+        self.assertEqual(self.steps[-4:], ["save", "finish", "read", "read"])
+        self.assertEqual(self.draft()["state"], "uncertain")
+        self.assertEqual(self.steps.count("save"), 1)
 
     def test_lost_save_never_reissued(self):
         (self.root / "offline-scenario").write_text("lost response")
@@ -136,6 +222,25 @@ class DraftTests(TestCase):
         self.assertEqual(self.draft()["state"], "uncertain")
         self.assertEqual(self.steps.count("save"), 1)
         self.assertNotIn("finish", self.steps)
+
+    def test_readback_uses_existing_read_channel_no_write_permit(self):
+        from ainuoke_bridge.plan_readback import readback
+        import erp
+        from flask import Flask
+
+        (self.root / "offline-scenario").write_text("")
+        self.upstream.draft.created = True
+        def exchange(*args, **kwargs):
+            return self.remote.exchange(self.actor, self.key, *args, **kwargs)
+
+        with Flask("readback").test_request_context("/api/plan-readback", method="POST",
+                                                    headers={"X-Plan-Readback": "1"}), patch.object(erp, "_exchange", exchange):
+            result = readback({"token": self.key}, example(), "PP9900001")
+        self.assertEqual((result["rows"], result["linked"], result["header"]), (3, 3, None))
+        self.assertEqual(self.steps, [])
+        self.assertFalse(self.upstream.draft.writes)
+        self.assertFalse(edge_plan.CLAIMS.exists())
+        self.assertEqual(self.logins, ["Example"])
 
     def test_no_generate_permission_or_expired_lease(self):
         (self.root / "offline-scenario").write_text("no grant")

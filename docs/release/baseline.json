@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "6216dd56565b7f6d896e1456b6eda8536d4f3543",
-  "verifiedAt": "2026-12-30",
+  "baselineSha": "529a4bafb0681fb005a3557d83c598089f59895b",
+  "verifiedAt": "2026-12-31",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -7994,6 +7994,33 @@
       "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
       "supersedes": "next-275-v39-business-rules-after-310",
       "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
+    },
+    {
+      "id": "next-289-filtered-status-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "826468d68e496453b4ab760bbb5c85ed1ea320fa",
+      "sha256": "6f752ea4780a689c14c2a273f2a31d459004249d5b83175d57f618e9576d022b",
+      "supersedes": "next-275-v39-decision-log-after-312",
+      "changeReason": "Keep existing decisions and record the narrowly filtered payable status compatibility for both prechecks and draft validation."
+    },
+    {
+      "id": "next-289-readback-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bd5a79c9dda199f618a2033e7e9b695bdde686bb",
+      "sha256": "a2dcce4cf67777d6afbbeaa2e09a4356b4583fa7c7413b518359b681227941b9",
+      "supersedes": "next-289-filtered-status-decisions-20261230",
+      "changeReason": "Keep earlier decisions and record the restricted receipt-bound readback of an existing payment application."
+    },
+    {
+      "id": "next-289-first-save-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "84d6e288d80e10008c8817452c7997ab61552540",
+      "sha256": "b0421fa728fb54b9cd5a33c9464614facf9091f02c825e9de6915179809b285c",
+      "supersedes": "next-289-readback-decisions-20261230",
+      "changeReason": "Keep prior decisions and limit the two-place declaration comparison to payment detail checks before and after ordinary draft save and during historical readback."
     },
     {
       "id": "next-315-toolbox-decisions-20261230",

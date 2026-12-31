@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { IncomingMessage } from "node:http";
 import type { Pool, PoolClient } from "pg";
 import type { TrustedIdentity } from "./auth/session.js";
@@ -6,11 +7,11 @@ import { HttpError } from "./http/errors.js";
 import { readJsonBody } from "./http/request.js";
 import { readPlanRule, type PlanRule } from "./toolbox-plan-rules.js";
 import { accountPort } from "./personal-ainuoke/route.js";
-import { checkPayables, issueDraft, type PaymentPlan, type Receipt } from "./toolbox-plan-draft.js";
+import { checkPayables, issueDraft, readPayment, type PaymentPlan, type Receipt } from "./toolbox-plan-draft.js";
 
 const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const route = new RegExp(
-  "^/api/v1/toolbox/plan-records(?:[?]before=(" + uuid + ")|/(" + uuid + ")(/draft|/confirm)?|(/check))?$",
+  "^/api/v1/toolbox/plan-records(?:[?]before=(" + uuid + ")|/(" + uuid + ")(/draft|/confirm|/readback)?|(/check))?$",
 );
 export function recordsRoute(raw: string) {
   const match = route.exec(raw);
@@ -273,6 +274,27 @@ async function requireConnection(ctx: Context, revision: string) {
     conflict("本人连接已变化，请重新核对。");
 }
 
+// The original receipt and calculation are immutable. Use their historical
+// rule and keep every reservation, even if the ERP now matches the plan.
+async function readback(ctx: Context, id: string, revision: string) {
+  if (!ctx.drafts) throw new HttpError(403, "plan_readback_disabled", "当前未开放内网原单回查。");
+  const { actor, pool, socket } = ctx;
+  const row = await find(pool, actor, id);
+  if (!["draft", "uncertain"].includes(row.state) || !/^PP[0-9]{7}$/.test(row.pp))
+    conflict("当前记录没有可回查的付款单号。");
+  const reason = problem(row, row.rule.version);
+  if (reason) conflict(reason);
+  await requireConnection(ctx, revision);
+  const result = await readPayment(socket, actor.userId, revision, row.rule, row.plan, row.pp);
+  await requireConnection(ctx, revision);
+  if (!isDeepStrictEqual(row, await find(pool, actor, id)))
+    conflict("办理状态已变化，请重新核对记录。");
+  const matches = result.draft && result.payment === "wire" && result.rows === row.plan.count &&
+    result.linked === row.plan.count && result.mismatched === 0 &&
+    result.header === row.target && result.total === row.target && result.adjustment === row.data.net;
+  return { ...result, pp: row.pp, matches, checkedAt: new Date().toISOString() };
+}
+
 // Inspect an existing owned record or the live preview. No save, advisory
 // lock, confirmation grant, reservation or call to the draft endpoint.
 async function precheck(ctx: Context, body: Record<string, unknown>, revision: string) {
@@ -411,6 +433,10 @@ export async function planRecords(
       if (typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision)) invalid();
       if (path.action === "/check") return precheck(ctx, body, revision);
       if (!id) invalid();
+      if (path.action === "/readback") {
+        if (Object.keys(body).length) invalid();
+        return readback(ctx, id, revision);
+      }
       if (path.action === "/confirm") {
         if (Object.keys(body).length) invalid();
         if (!ctx.drafts) throw new HttpError(403, "plan_draft_disabled", "当前未开放内网生成付款单。");

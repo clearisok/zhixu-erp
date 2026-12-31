@@ -65,12 +65,16 @@ export class PersonalTools implements Owner {
     // Internal RPC only. Never add this to the browser toolOperation allowlist.
     const draft = req.method === "POST" && path === "plan-draft";
     const check = req.method === "POST" && path === "plan-check";
-    if ((draft || check) && (!this.options.planDrafts || !this.options.readOnly ||
-        req.headers[check ? "x-plan-check" : "x-plan-drafts"] !== "1" ||
-        req.headers[check ? "x-plan-drafts" : "x-plan-check"] !== undefined ||
+    const readback = req.method === "POST" && path === "plan-readback";
+    const internal = draft || check || readback;
+    if (internal && (!this.options.planDrafts || !this.options.readOnly ||
+        req.headers["x-plan-check"] !== (check ? "1" : undefined) ||
+        req.headers["x-plan-drafts"] !== (draft ? "1" : undefined) ||
+        req.headers["x-plan-readback"] !== (readback ? "1" : undefined) ||
+        req.headers["x-tool-writes"] !== undefined ||
         req.headers["content-type"] !== "application/json"))
       return sendJson(res, 403, { error: "开票操作未启用。", beforeDispatch: true });
-    const operation: Operation | undefined = draft || check ? { id: "plan", needsAccount: true } : toolOperation(req.method, path);
+    const operation: Operation | undefined = internal ? { id: "plan", needsAccount: true } : toolOperation(req.method, path);
     if (typeof actor !== "string" || !actorPattern.test(actor) || !operation)
       return sendJson(res, 403, { error: "无权使用该工具" });
     const upload = req.headers["x-tool-upload"];
@@ -78,6 +82,7 @@ export class PersonalTools implements Owner {
     if (upload !== undefined || review !== undefined) {
       if (!this.options.readOnly || req.headers["x-tool-writes"] !== undefined ||
           req.headers["x-plan-drafts"] !== undefined || req.headers["x-plan-check"] !== undefined ||
+          req.headers["x-plan-readback"] !== undefined ||
           (upload !== undefined && (upload !== "1" || operation.edgeWrite !== "upload" ||
             !this.options.edgeUploadUsers?.has(actor))) ||
           (review !== undefined && (review !== "1" || operation.edgeWrite !== "review" ||
@@ -110,6 +115,7 @@ export class PersonalTools implements Owner {
       if (check) headers["X-Plan-Check"] = "1";
       if (upload === "1") headers["X-Tool-Upload"] = "1";
       if (review === "1") headers["X-Tool-Review"] = "1";
+      if (readback) headers["X-Plan-Readback"] = "1";
       if (!this.options.readOnly && req.headers["x-tool-writes"] === "1")
         headers["X-Tool-Writes"] = "1";
     }

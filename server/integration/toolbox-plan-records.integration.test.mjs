@@ -22,6 +22,25 @@ async function preflight(user, body, changes = {}) {
   });
 }
 
+async function readback(f, user, record, changes = {}) {
+  const path = "/" + record.id;
+  const evidence = async () => ({
+    detail: await user.api(path),
+    events: (await f.pool.query(
+      "SELECT * FROM toolbox_plan_events WHERE record_id=$1 ORDER BY attempt,receipt", [record.id],
+    )).rows,
+    writes: await user.events(),
+  });
+  const before = await evidence();
+  const { checkedAt, ...result } = await user.api(path + "/readback", {});
+  assert.equal(new Date(checkedAt).toISOString(), checkedAt);
+  assert.deepEqual(result, {
+    pp: "PP9900001", draft: true, rows: 3, linked: 3, mismatched: 0, payment: "wire",
+    header: "29.99", total: "29.99", adjustment: "-0.01", matches: true, ...changes,
+  });
+  assert.deepEqual(await evidence(), before);
+}
+
 async function setup(t) {
   const f = await startFulfillment(t);
   const tools = await isolatedTools(t, { planDrafts: true });
@@ -183,6 +202,7 @@ test(
     await b.api("/" + detail.id, undefined, 404);
     await b.api("/check", { id: detail.id }, 404);
     await preflight(a, { id: detail.id });
+    await a.api("/" + detail.id + "/readback", {}, 409);
     assert.equal((await f.pool.query("SELECT count(*)::int AS n FROM toolbox_plan_events")).rows[0].n, 0);
     await b.api("/" + detail.id + "/confirm", {}, 404);
     await a.api("/api/v1/toolbox/tasks/plan-draft", { plan: {} }, 404, { "X-Plan-Drafts": "1" });
@@ -197,6 +217,8 @@ test(
     const old = await a.confirm(detail);
     await a.calculate();
     await a.send(detail, old, 409);
+    await a.fault("filtered statuses");
+    await preflight(a, { id: detail.id });
     const key = await a.confirm(detail);
     const attempts = await Promise.all([1, 2].map(() => a.send(detail, key, [200, 409])));
     assert.deepEqual(attempts.map((x) => x.status).sort(), [200, 409]);
@@ -205,6 +227,23 @@ test(
     assert.equal(result.pp, "PP9900001");
     assert.equal((await a.api("/" + detail.id)).pp, result.pp);
     assert.equal((await a.api()).items[0].state, "draft");
+    const checkOriginal = "/" + detail.id + "/readback";
+    await b.api(checkOriginal, {}, 404);
+    await a.api(checkOriginal, undefined, 405);
+    for (const input of [{ pp: "PP9900002" }, { plan: {} }, { confirm: true }])
+      await a.api(checkOriginal, input, 400);
+    await a.api(checkOriginal, {}, 400, { "X-Tool-Revision": "" });
+    await a.api(checkOriginal, {}, 409, { "X-Tool-Revision": "0".repeat(64) });
+    await a.api("/api/v1/toolbox/tasks/plan-readback", {}, 404, { "X-Plan-Readback": "1" });
+    policy.planDraftUsers.delete(a.id);
+    await a.api(checkOriginal, {}, 403, { "X-Plan-Readback": "1" });
+    policy.planDraftUsers.add(a.id);
+    await readback(f, a, detail);
+    await a.fault("readback shifted payment");
+    await readback(f, a, detail, { mismatched: 2, matches: false });
+    await a.fault("readback other bill");
+    await a.api(checkOriginal, {}, 503);
+    await a.fault("");
     await a.api("/" + detail.id + "/confirm", {}, 409);
     const other = await b.api("", { preview: (await b.calculate()).preview });
     await b.api("/check", { id: other.id }, 409);
@@ -214,6 +253,7 @@ test(
     const snapshot = (
       await f.pool.query("SELECT application FROM toolbox_plan_records WHERE id=$1", [detail.id])
     ).rows[0].application;
+    assert.equal(snapshot.scope[1].declared, "25.004999");
     assert.deepEqual(
       snapshot.scope.map((row) => [row.id, row.pay]),
       [
@@ -227,7 +267,10 @@ test(
     );
     await b.api("/" + other.id + "/confirm", {}, 409);
     assert.equal((await a.api("/" + detail.id)).rule.version, 0);
+    // A new pricing rule cannot retroactively change the old application's evidence.
+    await readback(f, a, detail);
     policy.audience.reconcile.delete(a.id);
+    await a.api(checkOriginal, {}, 403);
     await a.api("/" + detail.id, undefined, 403);
   },
 );
@@ -244,8 +287,10 @@ test(
       ["already claimed", { available: 2, occupied: 1 }],
       ["absent payable", { available: 2, missing: 1 }],
       ["changed payable", { available: 2, changed: 1, reasons: [{ label: "开票金额不符", count: 1 }] }],
-      ["multiple differences", { available: 0, changed: 3, reasons: [
-        { label: "已关联发票", count: 1 }, { label: "开票金额不符", count: 1 }, { label: "限制状态为空", count: 3 },
+      ["filtered statuses", {}],
+      ["filtered claimed", { available: 2, occupied: 1 }],
+      ["multiple differences", { available: 2, changed: 1, reasons: [
+        { label: "已关联发票", count: 1 }, { label: "开票金额不符", count: 1 },
       ] }],
       ["same total", { sameAmount: "found", permission: "unknown" }],
       ["no grant", { permission: "denied" }],
@@ -258,16 +303,29 @@ test(
     assert.equal((await a.api("/" + record.id)).state, "saved");
     assert.equal((await f.pool.query("SELECT count(*)::int AS n FROM toolbox_plan_events")).rows[0].n, 0);
     assert.deepEqual(await a.events(), []);
+    // A successful read cannot authorize a claim that has since become occupied.
+    await a.fault("filtered statuses");
+    await preflight(a, body);
+    const recheck = await a.confirm(record);
+    await a.fault("filtered claimed");
+    assert.equal((await a.send(record, recheck)).state, "rejected");
+    assert.deepEqual(await a.events(), []);
     // A later confirmation must still query the current permission.
     await a.fault("no grant");
     const before = await a.confirm(record);
     const r = await a.send(record, await a.confirm(record));
     assert.equal(r.state, "rejected", r.message);
+    await a.api("/" + record.id + "/readback", {}, 409);
     await a.send(record, before, 409);
     assert.deepEqual(await a.events(), []);
     await a.fault("generation timeout");
     const uncertain = await a.send(record, await a.confirm(record));
     assert.equal(uncertain.state, "uncertain", uncertain.message);
+    assert.equal(uncertain.pp, "PP9900001");
+    // The linked rows exist, but generation stopped before header save.
+    await readback(f, a, record, {
+      payment: "empty", header: null, total: "30.00", adjustment: "0.00", matches: false,
+    });
     await a.api("/" + record.id + "/confirm", {}, 409);
     await a.fault("");
     const again = await a.api("", { preview: (await a.calculate()).preview });
@@ -441,19 +499,19 @@ test(
         await screen("plan-check-history-mobile");
         await a.fault("multiple differences");
         await click("#planPrecheck");
-        await until("document.querySelector('#planCheckResult').innerText.includes('限制状态为空 3 行')", "field diagnostics");
+        await until("document.querySelector('#planCheckResult').innerText.includes('开票金额不符 1 行')", "field diagnostics");
         const reasons = await evaluate("document.querySelector('#planCheckResult').innerText");
-        assert.match(reasons, /0\/3/);
+        assert.match(reasons, /2\/3/);
         assert.match(reasons, /开票金额不符 1 行/);
         assert.match(reasons, /已关联发票 1 行/);
-        assert.doesNotMatch(reasons, /SYN-DO-NOT-RETURN|99\.00/);
+        assert.doesNotMatch(reasons, /限制状态|对账状态|SYN-DO-NOT-RETURN|99\.00/);
         await screen("plan-check-reasons-mobile");
         await command("Emulation.setEmulatedMedia", { media: "print" });
         assert.doesNotMatch(await evaluate("document.body.innerText"), /限制状态为空|已关联发票|开票金额不符/);
         await command("Emulation.setEmulatedMedia", { media: "screen" });
         await a.fault("");
         await inspect();
-        assert.doesNotMatch(await evaluate("document.body.innerText"), /限制状态为空/);
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /限制状态为空|已关联发票|开票金额不符/);
         assert.equal((await a.api()).items[0].state, "saved");
         await size(1440);
         await click("#planDraft");
