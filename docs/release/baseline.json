@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "529a4bafb0681fb005a3557d83c598089f59895b",
+  "baselineSha": "43a0fc44b539f2e423fcd7d910337cacbead383d",
   "verifiedAt": "2026-12-31",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8042,6 +8042,15 @@
         "next-315-toolbox-decisions-20261230"
       ],
       "changeReason": "Retain the complete main and #315 decision histories and record the manual-only synthetic upload trial."
+    },
+    {
+      "id": "next-315-linked-review-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "292b39490f448460eebe03fcfea82ac7b17dfa74",
+      "sha256": "7a58e905915e33857d28d37d5ef7fe790775b0ca2bd0c8b437a1f08fcf593b25",
+      "supersedes": "next-315-merge-decisions-20261231",
+      "changeReason": "Keep independent personal write grants and record read-only selection of verified invoice uploads before separate draft confirmation."
     }
   ],
   "pages": [

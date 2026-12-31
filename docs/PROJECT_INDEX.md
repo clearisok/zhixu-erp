@@ -1,3 +1,5 @@
+2026-12-31 · main **43a0fc44b539f2e423fcd7d910337cacbead383d** · [#315 已上传发票发起对账](tasks/active/issue315-toolbox.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · `feat/module-315` · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)
+
 2026-12-31 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#315 合同和发票手动上传](tasks/active/issue315-toolbox.md) · [整合与隔离验收授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8246369339)
 
 2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#315 工具箱内网写入](tasks/active/issue315-toolbox.md) · [开发及隔离测试范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8212771950) · [工具箱](features/NEXT_DESK.md) · [内网](features/NEXT_EDGE.md)

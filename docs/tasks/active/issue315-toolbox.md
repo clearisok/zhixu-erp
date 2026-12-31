@@ -1,5 +1,21 @@
 # 工具箱内网写入 · #315
 
+## 2026-12-31 · v3.1 已上传发票对账
+
+[用户批准范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395)。[本人手动上传](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247486744)与[本人收票建单](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247998351)已有独立开通记录。此前测试文档中的关闭状态仅描述当时环境。本阶段分支 `feat/module-315`。原绑定初始基线 6216dd56565b7f6d896e1456b6eda8536d4f3543。恢复时 bc427c3ca8cb6e30050c2ccd3e9e11a299d7e7d7，工作区干净。核实 #318 合并树内容一致后快进至 43a0fc44b539f2e423fcd7d910337cacbead383d。决策提交 292b39490f448460eebe03fcfea82ac7b17dfa74，功能与验收提交 3c715559bb32901f275025c2b5fc903ed6e9e3cf。本次发布核验基线 `43a0fc44b539f2e423fcd7d910337cacbead383d`。开发期间主线另合入 #323，以下验收仅基于 #318。待确认在原任务分支整合后复测。
+
+在上传结果勾选发票，或从对账页选择本人已上传的同一供应商发票，直接发起核对。只有有效回执和可校验原件可用。已有付款申请先回查，禁止重复建单。仅允许本人再次手动确认，经固定 192 内网保存草稿，不自动提交、送审或付款。同时要求两个工具的访问权限。按上传回执分页，每次 50 条。一次选 1 至 30 张、总文件不超过 60 MB。重复票号、处理中、回执不齐、已换票、原件损坏、跨账号、跨供应商及版本变更均停止。选择信息只留在当前页，发起时传任务 ID 与版本，服务端按页段还原，不再次上传附件。
+
+### 隔离验收
+
+使用测试运行时执行 `node --import tsx server/integration/toolbox-edge-preview.mjs --offline --linked`，打开显示的本机地址。只用合成资料。
+
+1. 下载合并样例或两份单张。进入「测试上传」，导入、核对并手动确认模拟上传。
+2. 在结果勾选两张后点「发起对账」，或从「选择已上传发票」跨批选择。确认 10 元与 20 元合计 30 元。取消草稿确认，验证没有新增写入。
+3. 手动确认，验证只有一份草稿且回查通过。再次对账只回查历史，不能重建。
+
+[浏览器](../../../server/integration/toolbox-writes-ui.integration.test.mjs)覆盖 1440、390、320 像素选票、拆页、取消和确认。修复首次 320 像素提示条遮挡后复测通过。[接口](../../../server/integration/toolbox-writes.integration.test.mjs)覆盖跨批次、权限、历史单、重复票、过期版本和损坏原件。[范围](../../../server/integration/toolbox-edge-permissions.integration.test.mjs)覆盖工具隔离。最初并行启动多个临时数据库遇到共享内存限制，在 #318 上改为串行后 68/68 通过，补充两项回查与异常路径复测 2/2 通过。本次选票功能只作隔离验证，未部署、未操作真实单据，尚待现场与用户验收。
+
 [需求](https://github.com/clearisok/zhixu-erp/issues/315) · [开发与隔离测试决定](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8212771950) · [原 v3](issue279-toolbox-v3.md) · [内网切换](issue284-next-intranet.md)
 
 2026-12-30。分支 `feat/module-315`，开工时工作树干净，HEAD 与 main 基线 `6216dd56565b7f6d896e1456b6eda8536d4f3543` 相同。此次恢复本人上传和收票对账草稿。无需改变开票前申请、原助手、业务库结构或既有数据。未授权合并、部署、生产权限调整或真实业务写入。
