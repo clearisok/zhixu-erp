@@ -370,6 +370,9 @@ class PersonalDesk:
                 api.url_map.add(rule.empty())
                 api.view_functions[rule.endpoint] = source.app.view_functions[rule.endpoint]
         review.mount(api)
+        if restricted:
+            from .uploaded_review import mount_uploaded_review
+            mount_uploaded_review(api)
         mount_plan(api, invoice_plan)
 
         @api.post("/api/plan-readback")

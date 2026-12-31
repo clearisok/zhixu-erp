@@ -141,6 +141,15 @@ test("real tool pages and task headers follow the employee and original tool per
   assert.deepEqual(await post(b, "batches"), {});
   assert.deepEqual(await post(a, "lookup"), {});
   assert.deepEqual(await post(b, "review/recalculate"), {});
+  assert.deepEqual(await post(b, "review/uploaded"), {});
+  assert.deepEqual(await post(a, "review/uploaded"), {});
+  assert.equal(toolOperation("GET", "review/uploaded?before=50")?.fromUploads, true);
+  for (const path of ["review/uploaded?before=-1", "review/uploaded?user=x", "review/uploaded?before=1&before=2"])
+    assert.equal(toolOperation("GET", path), undefined);
+  policy.audience.upload.delete(b);
+  await post(b, "review/uploaded", 403);
+  assert.doesNotMatch(await page(b,"reconcile"), /id="reviewUploaded"/);
+  policy.audience.upload.add(b);
   await post(b, submit, 403);
   await post(a, draft, 403);
   policy.edgeUploadUsers.delete(a);

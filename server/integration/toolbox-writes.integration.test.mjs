@@ -11,16 +11,18 @@ import { isolatedTools, missing, source, writeExamples } from "./toolbox-persona
 
 const options = { skip: missing, timeout: 120000 };
 
-async function setup(t, manualEdge = false) {
+async function setup(t, manualEdge = false, withDraft = false) {
   const f = await startFulfillment(t);
   const tools = await isolatedTools(t, manualEdge ? {
     edgeUploadUsers: new Set([(await f.request("finance", "auth/me")).user.id]),
+    ...(withDraft ? { edgeReviewUsers: new Set([(await f.request("finance", "auth/me")).user.id]) } : {}),
     transport: "toolbox-edge-fixture.py",
   } : { writes: true });
   writeExamples(tools.base);
   const policy = {
     site: createToolSite(source, "public", tools.socket, manualEdge ? "intranet-simulation" : "write"),
     ...(manualEdge ? { edgeUploadUsers: new Set() } : {}),
+    ...(withDraft ? { edgeReviewUsers: new Set() } : {}),
     audience: { upload: new Set(), reconcile: new Set() },
     enabled: new Set(["upload", "plan", "review"]),
   };
@@ -434,3 +436,80 @@ test(
     assert.deepEqual(await a.writes(), ["1 draft-create", "1 draft-save", "1 draft-after-save"]);
   },
 );
+
+test("uploaded invoices across batches give one personal read-only preview before explicit confirmation", options, async t => {
+  const { employee, policy } = await setup(t, true, true);
+  const a = await employee("finance", "sample-one");
+  const b = await employee("buyer", "sample-two");
+  policy.edgeUploadUsers.add(a.id);
+  const route = "review/uploaded";
+  await a.scenario("paired invoices");
+  for (const n of [1, 2]) {
+    const path = await a.upload("linked-" + n + ".pdf");
+    const doc = await a.wait(path, ["checked", "ready"]);
+    assert.equal((await a.task(route)).items.length, n - 1);
+    await a.task(route, {jobs:[{id:doc.id,revision:doc.revision}]}, 409);
+    await a.task(path + "/submit", confirmed(doc));
+    await a.wait(path, ["done"]);
+  }
+  const writes = await a.writes();
+  assert.equal(writes.filter(x => x.endsWith("invoice-file")).length, 2);
+  const { items } = await a.task(route);
+  assert.equal(items.length, 2);
+  const jobs = items.map(({id,revision})=>({id,revision}));
+  assert.deepEqual((await b.task(route)).items, []);
+  await b.task(route, {jobs}, 409);
+  await a.task(route, {jobs:[jobs[0],jobs[0]]}, 400);
+  await a.task(route, {jobs:[{...jobs[0],revision:0}]}, 409);
+  await a.task(route, {jobs, path:"other"}, 400);
+  policy.audience.upload.delete(a.id);
+  await a.task(route, {jobs}, 403);
+  policy.audience.upload.add(a.id);
+  policy.audience.reconcile.delete(a.id);
+  await a.task(route, null, 403);
+  policy.audience.reconcile.add(a.id);
+  const result = await a.task(route, {jobs});
+  assert.ok(result.complete && result.draft?.allowed, JSON.stringify([result.warnings,result.draft?.reason,result.totals]));
+  assert.equal(result.invoices.length, 2);
+  const confirm = {id:result.id,confirmation:result.draft.confirmation};
+  await a.task("review/draft",confirm,403);
+  policy.edgeReviewUsers.add(a.id);
+  await a.task("review/draft",{...confirm, confirmation:"stale"},409);
+  assert.deepEqual(await a.writes(),writes);
+  const receipt = await a.task("review/draft",confirm);
+  assert.equal(receipt.state, "verified", receipt.message);
+  await a.task("review/draft",confirm,409);
+  const history = await a.task(route, {jobs});
+  assert.equal(history.mode, "history");
+  assert.equal(history.id, "");
+  assert.ok(!history.draft?.allowed);
+  assert.deepEqual(await a.writes(),[...writes,"1 draft-create","1 draft-save","1 draft-after-save"]);
+});
+
+test("linked review rejects a mixed supplier and changed original without sending either again", options, async t => {
+  const { employee, policy, tools } = await setup(t, true);
+  const a = await employee("finance", "sample-one");
+  policy.edgeUploadUsers.add(a.id);
+  for (const file of ["invoice.pdf", "linked-1.pdf"]) {
+    if (file.startsWith("linked")) await a.scenario("paired invoices");
+    const path = await a.upload(file);
+    const doc = await a.wait(path, ["checked","ready"]);
+    await a.task(path+"/submit",confirmed(doc));
+    await a.wait(path, ["done"]);
+  }
+  const route = "review/uploaded";
+  const {items} = await a.task(route);
+  assert.equal(new Set(items.map(r => r.supplierKey)).size,2);
+  const jobs = items.map(({id,revision}) => ({id,revision}));
+  const writes = await a.writes();
+  const problem = await a.task(route, {jobs}, 400);
+  assert.match(problem.error, /同一供应商/);
+  const { createHash } = await import("node:crypto");
+  const raw = await readFile(join(tools.base, "linked-1.pdf"));
+  const name = createHash("sha256").update(raw).digest("hex") + ".pdf";
+  const file = join(tools.storage, a.id, "files", name);
+  assert.ok(raw.equals(await readFile(file)));
+  await writeFile(file, "isolated corruption");
+  await a.task(route, {jobs:[jobs[0]]}, 409);
+  assert.deepEqual(await a.writes(), writes);
+});
