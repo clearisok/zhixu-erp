@@ -10,14 +10,14 @@ import {
 import { readShipmentActions } from "../cargo/shipment-actions.ts";
 import { startGroupFixture } from "./personal-groups-fixture.mjs";
 
-test("Fields use the visible 23 columns, ordered by stable keys with a detail entry", () => {
-  assert.equal(materialFields.length, 23);
+test("Fields use the visible 26 columns, ordered by stable keys with a detail entry", () => {
+  assert.equal(materialFields.length, 26);
   assert.deepEqual(
     fieldColumns(
       materialFields.map((f) => f.id),
       true,
     ),
-    [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 22, 12, 13, 23, 14, 15, 16, 17, 18, 19, 20, 21],
+    [0, 1, 2, 3, 4, 5, 24, 25, 26, 6, 7, 9, 10, 11, 22, 12, 13, 23, 14, 15, 16, 17, 18, 19, 20, 21],
   );
   assert.deepEqual(fieldColumns(["name", "eta", "color"], true), [1, 2, 20, 5]);
   assert.deepEqual(fieldColumns(["name", "style", "color"], true), [2, 1, 5]);

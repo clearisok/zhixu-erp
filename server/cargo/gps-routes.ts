@@ -241,7 +241,7 @@ export async function routeGps(
       .map((o) => o.id);
     if (planning) planScope = await readPlanningScope(c);
     if (v4 || planning)
-      view = await readDemandView(c, ids);
+      view = await readDemandView(c, ids, v4 && !follow && p.get("advice") !== "1");
     if (v4 && (follow || p.get("advice") === "1") && schedule)
       plans = await trackingPlans(c, ids);
     await c.query("COMMIT");
