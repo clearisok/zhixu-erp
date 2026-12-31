@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "79ced2a95990bfb4aeb9077ef556b0b69c08f6ae",
-  "verifiedAt": "2026-12-30",
+  "baselineSha": "529a4bafb0681fb005a3557d83c598089f59895b",
+  "verifiedAt": "2026-12-31",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -8021,6 +8021,15 @@
       "sha256": "b0421fa728fb54b9cd5a33c9464614facf9091f02c825e9de6915179809b285c",
       "supersedes": "next-289-readback-decisions-20261230",
       "changeReason": "Keep prior decisions and limit the two-place declaration comparison to payment detail checks before and after ordinary draft save and during historical readback."
+    },
+    {
+      "id": "next-289-existing-pp-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8c3b0e928e5bee56f72866fdd19c189724528fff",
+      "sha256": "61c8dc10051f31cae86929947fb3945017add395d27cdf25483f4ce82e419458",
+      "supersedes": "next-289-first-save-decisions-20261230",
+      "changeReason": "Record the approved second source for authenticated employees, a separate confirmation to update the same owned draft, and verification before and after saving."
     }
   ],
   "pages": [
