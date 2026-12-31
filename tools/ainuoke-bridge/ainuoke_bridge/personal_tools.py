@@ -244,10 +244,15 @@ class PersonalDesk:
                 check_login()
                 return original_snapshot(key, value)
 
+        def current_check(job):
+            return bool(self.generation) and self.checked.get(job["id"]) == (self.generation, job["revision"])
+
         def require_check(job):
             check_login()
-            if not (can_write() or edge_authorized()) or self.checked.get(job["id"]) != (self.generation, job["revision"]):
-                raise queue.Problem("请用当前艾诺科账号重新核对单据后再确认。", 409)
+            if not (can_write() or edge_authorized()):
+                raise queue.Problem("上传权限已变化，请刷新后核实。", 403)
+            if not current_check(job):
+                raise queue.Problem("本次未上传。核对结果已过期，请在「更多」中重新核对本批后再确认。", 409)
 
         def grant(c, b, job, info, epoch, mode):
             if mode == "auto" and self.remote and not auto_uploads:
@@ -378,6 +383,42 @@ class PersonalDesk:
                     rule.rule.startswith(("/api/batches", "/api/jobs"))):
                 api.url_map.add(rule.empty())
                 api.view_functions[rule.endpoint] = source.app.view_functions[rule.endpoint]
+        if uploads:
+            # Use the existing reviewed/ready controls. A saved report isn't
+            # evidence of an online check in the current employee session.
+            # Project this only for live views, never rewrite history or exports.
+            from flask import has_request_context
+            import reports
+            original_row = reports.row
+
+            def stale_contract(job):
+                return job["kind"] == "contract" and not current_check(job)
+
+            def live_row(c, job, detail=False):
+                row = original_row(c, job, detail)
+                if (has_request_context() and request.endpoint == "batch_detail"
+                        and (row["state"] == "ready" or row["can_review"])
+                        and stale_contract(row)):
+                    row.update(state="review", status="待复核", can_review=False,
+                               note="核对已过期，请复核本份或在「更多」中重新核对本批。")
+                return row
+
+            def live_item(job):
+                data = source.item(job)
+                if data["batch_review"] and stale_contract(data):
+                    data.update(state="review", batch_review=False, batch_ready=False,
+                                note="核对已过期，请点「加入核对队列」，核对完成后再确认上传。")
+                return data
+
+            def live_selection(bid):
+                result = source.batch_selection(bid)
+                result["jobs"] = [job for job in result["jobs"] if not stale_contract(job)]
+                return result
+
+            reports.row = live_row
+            api.view_functions["item"] = live_item
+            api.view_functions["batch_selection"] = live_selection
+
         review.mount(api)
         mount_plan(api, invoice_plan)
 
