@@ -7,13 +7,13 @@ import { HttpError } from "./http/errors.js";
 import { sendJson } from "./http/responses.js";
 import { assertMutationBoundary, readJsonBody } from "./http/request.js";
 import { actorPattern } from "./personal-ainuoke/contract.js";
-import { sendTool, taskPrefix, toolOperation } from "./personal-ainuoke/tool-port.js";
+import { edgeToolUsers, sendTool, taskPrefix, toolOperation, type EdgeToolUsers } from "./personal-ainuoke/tool-port.js";
 import { configuredToolSite, type ToolSite, siteUnavailable } from "./toolbox-site.js";
 import { readPlanRule, requirePlanAdmin, savePlanRule } from "./toolbox-plan-rules.js";
 
 import { planRecords, planResult, recordsRoute } from "./toolbox-plan-records.js";
 
-export type ToolboxPolicy = {
+export type ToolboxPolicy = EdgeToolUsers & {
   // A test installation may narrow its synthetic audience. Live sites use the intranet gate.
   planDraftUsers?: ReadonlySet<string>;
   allPlanUsers?: boolean;
@@ -43,8 +43,9 @@ export function nextToolbox(
       reconcile: list(env.WEAVEOPS_TOOLBOX_RECONCILE_USERS),
     },
     enabled: list(env.WEAVEOPS_TOOLBOX_ACTIONS),
+    ...(site?.intranet && !site.writes ? edgeToolUsers(env) : {}),
     ...(env.WEAVEOPS_EDGE_ONLY === "1" && env.WEAVEOPS_PLAN_DRAFTS === "1" &&
-      env.WEAVEOPS_TOOLBOX_WRITES === "0" && site && !site.writes
+      env.WEAVEOPS_TOOLBOX_WRITES === "0" && site?.intranet && !site.writes
       ? { allPlanUsers: true } : {}),
     origin: site === undefined ? env.WEAVEOPS_TOOLBOX_ORIGIN : undefined,
     site,
@@ -149,8 +150,15 @@ export async function routeToolbox(
       response.end();
       return;
     }
+    // A dedicated grant does not imply access to the tool or the other action.
+    // This is evaluated again for every task, including already-open pages.
+    const edge = {
+      autoUpload: !!policy.edgeAutoUploadUsers?.has(actor.userId),
+      upload: site.intranet && !site.writes && allowed.includes("upload") && !!policy.edgeUploadUsers?.has(actor.userId),
+      review: site.intranet && !site.writes && allowed.includes("review") && !!policy.edgeReviewUsers?.has(actor.userId),
+    };
     if (page) {
-      if (page.id !== "plan") return site.render(request, response, actor.userId, page, allowed);
+      if (page.id !== "plan") return site.render(request, response, actor.userId, page, allowed, undefined, edge);
       let administrator = false;
       try {
         await requirePlanAdmin(deps.pool, actor);
@@ -183,6 +191,15 @@ export async function routeToolbox(
     }
     if (!operation) throw new HttpError(404, "not_found", "未找到工具");
     const headers: Record<string, string> = { "X-Tool-Actor": actor.userId };
+    if (operation.edgeWrite && site.intranet) {
+      if (edge[operation.edgeWrite] && (path !== "batches" || edge.autoUpload)) {
+        headers[operation.edgeWrite === "upload" ? "X-Tool-Upload" : "X-Tool-Review"] = "1";
+      } else if (path !== "batches") {
+        // Batch creation also supports check-only imports. The private
+        // engine rejects auto mode when the upload grant is absent.
+        throw new HttpError(403, "toolbox_write_disabled", "当前未开放这项写入，请重新核对。");
+      }
+    }
     let transform: ReturnType<typeof planResult> | undefined;
     if (operation.id === "plan") {
       const rule = await readPlanRule(deps.pool);

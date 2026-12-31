@@ -6,9 +6,9 @@ import { sendJson } from "../http/responses.js";
 import type { Owner } from "./accounts.js";
 import { actorPattern, type PersonalPort } from "./contract.js";
 import { createOwner } from "./owner.js";
-import { sendTool, toolOperation } from "./tool-port.js";
+import { sendTool, toolOperation, type EdgeToolUsers, type Operation } from "./tool-port.js";
 
-type Options = { root: string; python: string; storage: string; readOnly: boolean; planDrafts?: boolean };
+type Options = EdgeToolUsers & { root: string; python: string; storage: string; readOnly: boolean; planDrafts?: boolean };
 type Instance = { owner: ReturnType<typeof createOwner>; socket: string };
 
 function requirePrivateDirectory(path: string) {
@@ -38,7 +38,12 @@ export class PersonalTools implements Owner {
     // macOS has a short sockaddr_un limit. The socket is under a private root.
     const socket = join(this.options.storage, "d-" + randomUUID().slice(0, 13));
     if (Buffer.byteLength(socket) > 101) throw Error("tool_socket_path");
-    const owner = createOwner(undefined, { ...this.options, directory, socket, actor });
+    const owner = createOwner(undefined, {
+      ...this.options, directory, socket, actor,
+      edgeUploads: this.options.edgeUploadUsers?.has(actor),
+      edgeAutoUploads: this.options.edgeAutoUploadUsers?.has(actor),
+      edgeReviewDrafts: this.options.edgeReviewUsers?.has(actor),
+    });
     this.users.set(actor, { socket, owner });
     return { socket, owner };
   }
@@ -72,9 +77,22 @@ export class PersonalTools implements Owner {
         req.headers["x-tool-writes"] !== undefined ||
         req.headers["content-type"] !== "application/json"))
       return sendJson(res, 403, { error: "开票操作未启用。", beforeDispatch: true });
-    const operation = internal ? { id: "plan", needsAccount: true, file: false } : toolOperation(req.method, path);
+    const operation: Operation | undefined = internal ? { id: "plan", needsAccount: true } : toolOperation(req.method, path);
     if (typeof actor !== "string" || !actorPattern.test(actor) || !operation)
       return sendJson(res, 403, { error: "无权使用该工具" });
+    const upload = req.headers["x-tool-upload"];
+    const review = req.headers["x-tool-review"];
+    if (upload !== undefined || review !== undefined) {
+      if (!this.options.readOnly || req.headers["x-tool-writes"] !== undefined ||
+          req.headers["x-plan-drafts"] !== undefined || req.headers["x-plan-check"] !== undefined ||
+          req.headers["x-plan-readback"] !== undefined || req.headers["x-plan-existing"] !== undefined ||
+          (upload !== undefined && (upload !== "1" || operation.edgeWrite !== "upload" ||
+            !this.options.edgeUploadUsers?.has(actor) ||
+            (path === "batches" && !this.options.edgeAutoUploadUsers?.has(actor)))) ||
+          (review !== undefined && (review !== "1" || operation.edgeWrite !== "review" ||
+            !this.options.edgeReviewUsers?.has(actor))))
+        return sendJson(res, 403, { error: "当前账号未获此操作授权。" });
+    }
     // A new login, pause or unbind invalidates an already open form. Session
     // creation is always via the existing consent, revision and rate checks.
     const headers: Record<string, string> = {};
@@ -100,6 +118,8 @@ export class PersonalTools implements Owner {
       if (draft) headers["X-Plan-Drafts"] = "1";
       if (check) headers["X-Plan-Check"] = "1";
       if (existing) headers["X-Plan-Existing"] = "1";
+      if (upload === "1") headers["X-Tool-Upload"] = "1";
+      if (review === "1") headers["X-Tool-Review"] = "1";
       if (readback) headers["X-Plan-Readback"] = "1";
       if (!this.options.readOnly && req.headers["x-tool-writes"] === "1")
         headers["X-Tool-Writes"] = "1";
@@ -109,6 +129,8 @@ export class PersonalTools implements Owner {
       return sendJson(res, draft ? 409 : 503, {
         error: "本人工具未就绪，请稍后重试", ...(draft ? { beforeDispatch:true } : {}),
       });
+    if (operation.needsAccount && owner.generation !== headers["X-Tool-Generation"])
+      return sendJson(res, 409, { error: "本人连接已变化，请重新核对。", ...(draft ? { beforeDispatch: true } : {}) });
     await sendTool(req, res, socket, "/api/" + path, headers, !!operation.file);
   }
 }

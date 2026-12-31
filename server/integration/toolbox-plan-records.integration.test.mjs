@@ -147,11 +147,12 @@ test("separate PP permission requires intranet-only mode without general writes"
     WEAVEOPS_PLAN_DRAFTS: "1",
     WEAVEOPS_PLAN_DRAFT_USERS: "a",
   };
-  const site = { writes: false };
+  const site = { intranet: true, writes: false };
   assert.equal(nextToolbox(env, site).allPlanUsers, true);
+  assert.equal(nextToolbox(env, { ...site, intranet: false }).allPlanUsers, undefined);
   for (const key of ["WEAVEOPS_EDGE_ONLY", "WEAVEOPS_TOOLBOX_WRITES", "WEAVEOPS_PLAN_DRAFTS"])
     assert.equal(nextToolbox({ ...env, [key]: undefined }, site).allPlanUsers, undefined);
-  assert.equal(nextToolbox(env, { writes: true }).allPlanUsers, undefined);
+  assert.equal(nextToolbox(env, { ...site, writes: true }).allPlanUsers, undefined);
 });
 
 test(

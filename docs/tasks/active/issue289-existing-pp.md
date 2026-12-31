@@ -34,4 +34,10 @@ Codex 转录用户决定，2026-12-31 14:16 北京时间，开票需求对话。
 
 临时合并预检发现，#315 的另一种草稿会独立校验请求，复用内网传输时没有初始化原单标志。共享传输默认不更新原单，只有经过校验的开票命令能指定原 PP。[断网回归](../../../server/integration/edge-plan-check.py)验证了独立构造的命令仍能读取指定供应商的待应付，跨供应商查询仍被拒绝。此修复不增加上传或收票对账权限。
 
-后合入的一方须整合 `server/edge/relay.ts`、`server/personal-ainuoke/tools.ts` 和 `server/toolbox.ts`，保留两套独立的许可和请求头，并重新核对共享文档和发布清单。临时联测不代表两个分支已合并或正式站已开通。
+### 2026-12-31 · 同步主线
+
+[用户授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8247405228)只限处理 #323 冲突和复测。同步前分支 `feat/module-289` 工作区干净，提交 `296d92f140b2113a84af4b95761c2f7f45f58c24`。新基线 `43a0fc44b539f2e423fcd7d910337cacbead383d` 已包含 #318 的手动上传。此前的测试和 CI 对应原基线，不替代本次复测。
+
+保留 [中继](../../../server/edge/relay.ts) 对每种指令的独立许可，已有 PP 的许可仍从保存开始。[工具入口](../../../server/toolbox.ts)仅在内网模式和专用开关生效时扩展开票权限，上传、自动上传和收票草稿的名单保持独立。[个人服务](../../../server/personal-ainuoke/tools.ts)与[内网助手](../../../tools/ainuoke-bridge/ainuoke_bridge/personal_tools.py)拒绝将读取原 PP 的请求标记和其他工具许可混用。[权限回归](../../../server/integration/toolbox-edge-permissions.integration.test.mjs)验证这些组合。
+
+两个父提交的决策和发布记录均保留。正式站上传进度见 [#315](https://github.com/clearisok/zhixu-erp/issues/315)。本次不将 #323 合入主线，不部署或操作真实单据。

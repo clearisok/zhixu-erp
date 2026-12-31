@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "529a4bafb0681fb005a3557d83c598089f59895b",
+  "baselineSha": "43a0fc44b539f2e423fcd7d910337cacbead383d",
   "verifiedAt": "2026-12-31",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8021,6 +8021,27 @@
       "sha256": "b0421fa728fb54b9cd5a33c9464614facf9091f02c825e9de6915179809b285c",
       "supersedes": "next-289-readback-decisions-20261230",
       "changeReason": "Keep prior decisions and limit the two-place declaration comparison to payment detail checks before and after ordinary draft save and during historical readback."
+    },
+    {
+      "id": "next-315-toolbox-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3f876592f453db43848e2fab0ffa5b02a61257c8",
+      "sha256": "237375275a0c1fc9ab7a0fd25e252611c68cfcef1510b2bfa18a0980a69e77d3",
+      "supersedes": "next-275-v39-decision-log-after-312",
+      "changeReason": "Record D315 and keep the earlier decision history. The scoped intranet upload and reconciled draft operations remain disabled by default."
+    },
+    {
+      "id": "next-315-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "58152a369d25485962065e97efd46ca518e53a31",
+      "sha256": "ced7dc0571bfc5a26376073400be36509a6f20eb7966d5910556d00c85d5e0d3",
+      "mergeOf": [
+        "next-289-first-save-decisions-20261230",
+        "next-315-toolbox-decisions-20261230"
+      ],
+      "changeReason": "Retain the complete main and #315 decision histories and record the manual-only synthetic upload trial."
     },
     {
       "id": "next-289-existing-pp-decisions-20261231",

@@ -196,6 +196,30 @@ class PersonalDesk:
         def can_write():
             return not self.read_only and request.headers.get("X-Tool-Writes") == "1"
 
+        restricted = (self.remote and os.getenv("WEAVEOPS_EDGE_ONLY") == "1"
+                      and os.getenv("TOOL_READ_ONLY") == "1")
+        uploads = restricted and os.getenv("TOOL_EDGE_UPLOADS") == "1"
+        auto_uploads = uploads and os.getenv("TOOL_EDGE_AUTO_UPLOADS") == "1"
+        reviews = restricted and os.getenv("TOOL_EDGE_REVIEW_DRAFTS") == "1"
+
+        def edge_authorized():
+            # No generic override. Capabilities are issued by both services and
+            # scoped to the exact request. Queue grants retain their own epoch.
+            if request.method != "POST" or any(key in request.headers for key in (
+                    "X-Tool-Writes", "X-Plan-Drafts", "X-Plan-Check", "X-Plan-Readback", "X-Plan-Existing")):
+                return False
+            upload = request.headers.get("X-Tool-Upload") == "1"
+            review_cap = request.headers.get("X-Tool-Review") == "1"
+            if upload == review_cap:
+                return False
+            if review_cap:
+                return reviews and request.path == "/api/review/draft"
+            if not uploads:
+                return False
+            if request.path == "/api/batches":
+                return auto_uploads and request.get_json().get("mode") == "auto"
+            return bool(re.fullmatch(r"/api/batches/[0-9a-f]{32}/(?:invoice-review/)?submit", request.path))
+
         def check_login():
             if not self.generation or request.headers.get("X-Tool-Generation") != self.generation:
                 raise queue.Problem("本人连接已改变，请重新核对。", 409)
@@ -217,10 +241,14 @@ class PersonalDesk:
 
         def require_check(job):
             check_login()
-            if not can_write() or self.checked.get(job["id"]) != (self.generation, job["revision"]):
+            if not (can_write() or edge_authorized()) or self.checked.get(job["id"]) != (self.generation, job["revision"]):
                 raise queue.Problem("请用当前艾诺科账号重新核对单据后再确认。", 409)
 
         def grant(c, b, job, info, epoch, mode):
+            if mode == "auto" and self.remote and not auto_uploads:
+                # A batch created under an older grant can finish checking,
+                # but must never schedule an upload on the new connection.
+                return
             if mode != "auto":
                 require_check(job)
             return original_grant(c, b, job, info, epoch, mode)
@@ -240,6 +268,7 @@ class PersonalDesk:
             action = task["action"] if task else None
             writing = action in ("deliver", "repair")
             if task and not (action in ("check", "verify", "batch_check") or
+                             (uploads and action == "deliver") or
                              (not self.read_only and (writing or action == "inspect_replacement"))):
                 queue.interrupt(task["id"], "当前环境未开放该操作")
                 return {"error": "当前环境未开放该操作"}
@@ -260,7 +289,7 @@ class PersonalDesk:
                 result = worker._child({**message, "session": active})
             if result.get("expired"):
                 self.expire_if_current(active, generation)
-            elif task and not writing and not result.get("error") and not self.read_only:
+            elif task and not writing and not result.get("error") and (uploads or not self.read_only):
                 with queue.db() as c:
                     current = queue.get(c, task["id"])
                 with self.lock:
@@ -300,7 +329,7 @@ class PersonalDesk:
                 bound_session()
 
         def save_draft(plan, progress):
-            if not can_write():
+            if not (can_write() or edge_authorized()):
                 raise ValueError("未开放写入")
             with write_slot(wait=False) as acquired:
                 # Only preflight rejections can release the engine's claim.
@@ -311,12 +340,18 @@ class PersonalDesk:
                     active, generation = bound_session()
                 except ValueError as exc:
                     return {"state": "blocked", "message": str(exc)}
+                if self.remote:
+                    from .edge_review import submit
+                    return submit(self, generation, plan, progress)
                 with connected(active, generation):
                     return draft_remote.process_payment_draft(active, plan, progress)
 
         # Adapt only the installed library's transport hooks in this private
         # interpreter. Keep its receipt, duplicate and confirmation logic.
         erp._exchange = guarded_exchange
+        if uploads:
+            from .edge_upload import install
+            install(self, connection)
         source.scope = scope
         batch.grant = grant
         contract_repair.authorize = repair
@@ -451,10 +486,13 @@ class PersonalDesk:
         def guard():
             if request.method not in ("GET", "POST"):
                 raise queue.Problem("不支持的请求", 405)
+            if (request.path in ("/api/plan-draft", "/api/plan-check", "/api/plan-readback", "/api/plan-existing")
+                    and ("X-Tool-Upload" in request.headers or "X-Tool-Review" in request.headers)):
+                raise queue.Problem("开票操作与工具权限不匹配。", 403)
             if request.method == "GET" or request.path in ("/api/instructions", "/api/plan-draft"):
                 return
             path = request.path
-            if not can_write():
+            if not (can_write() or edge_authorized()):
                 if (path.endswith(("/draft", "/submit")) or
                         (path == "/api/batches" and request.get_json().get("mode") != "check") or
                         (path.startswith("/api/jobs/") and request.get_json().get("op") not in

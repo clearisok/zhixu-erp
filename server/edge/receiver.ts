@@ -65,9 +65,8 @@ async function main() {
         if (!plan || freshness(plan, Date.now()).status === "protected")
           throw new Temporary("edge_disabled");
       }
-    }, async () => {
-      ensure(live && role === "personal" && process.env.WEAVEOPS_PLAN_DRAFTS === "1" &&
-        (await field("allow-plan-drafts")) === hash(grant));
+    }, async (permission) => {
+      ensure(live && role === "personal" && (await field(permission)) === hash(grant));
     });
   }
   const hosts = { public: service("public"), personal: service("personal") };
