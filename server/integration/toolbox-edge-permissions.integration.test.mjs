@@ -39,6 +39,12 @@ test("edge upload and review require independent grants and never enable plan or
   assert.deepEqual([...policy.edgeUploadUsers], [a]);
   assert.deepEqual([...policy.edgeReviewUsers], [b]);
   assert.equal(policy.planDraftUsers, undefined);
+  assert.equal(policy.allPlanUsers, undefined);
+  const withPP = nextToolbox({ ...config, WEAVEOPS_PLAN_DRAFTS: "1" }, site);
+  assert.equal(withPP.allPlanUsers, true);
+  assert.deepEqual([...withPP.edgeUploadUsers], [a]);
+  assert.deepEqual([...withPP.edgeReviewUsers], [b]);
+  assert.equal(withPP.edgeAutoUploadUsers.size, 0);
   assert.equal(policy.edgeAutoUploadUsers.size, 0);
   assert.deepEqual(edgeToolUsers({ ...config, WEAVEOPS_EDGE_ONLY: "0" }), {});
   assert.deepEqual(edgeToolUsers({ ...config, WEAVEOPS_TOOLBOX_WRITES: "1" }), {});
@@ -54,7 +60,7 @@ test("edge upload and review require independent grants and never enable plan or
   assert.equal(toolOperation("POST", draft).edgeWrite, "review");
   for (const path of [
     "lookup", "instructions", "jobs/" + "f".repeat(32), "review", "review/recalculate",
-    "plan-draft", "plan-check", batch + "/recheck", batch + "/invoice-review/check",
+    "plan-draft", "plan-check", "plan-existing", "plan-readback", batch + "/recheck", batch + "/invoice-review/check",
     batch + "/files/" + "f".repeat(32) + "?offset=0", submit + "?extra=1",
   ]) assert.equal(toolOperation("POST", path)?.edgeWrite, undefined);
   for (const path of ["batches", submit, draft]) assert.equal(toolOperation("GET", path)?.edgeWrite, undefined);
@@ -66,7 +72,7 @@ test("private account service rejects mixed, stale and out-of-scope grants befor
   const a = randomUUID(), b = randomUUID();
   const tools = new PersonalTools({
     root: join(storage, "source"), python: join(storage, "unused"), storage,
-    readOnly: true, ...edgeToolUsers(env(a, b)),
+    readOnly: true, planDrafts: true, ...edgeToolUsers(env(a, b)),
   });
   const probe = async (actor, path, headers) => {
     const response = { setHeader() {}, end() {} };
@@ -85,6 +91,12 @@ test("private account service rejects mixed, stale and out-of-scope grants befor
   assert.equal(await probe(a, submit, { ...uploadHeader, "x-tool-writes": "1" }), 403);
   assert.equal(await probe(a, submit, { ...uploadHeader, "x-plan-drafts": "1" }), 403);
   assert.equal(await probe(a, submit, { ...uploadHeader, "x-plan-readback": "1" }), 403);
+  assert.equal(await probe(a, submit, { ...uploadHeader, "x-plan-existing": "1" }), 403);
+  assert.equal(await probe(b, draft, { ...reviewHeader, "x-plan-existing": "1" }), 403);
+  const existing = { "content-type": "application/json", "x-plan-existing": "1", "x-plan-rule": "{}" };
+  assert.equal(await probe(a, "plan-existing", existing), 409);
+  assert.equal(await probe(a, "plan-existing", { ...existing, ...uploadHeader }), 403);
+  assert.equal(await probe(b, "plan-existing", { ...existing, ...reviewHeader }), 403);
   assert.equal(await probe(a, "batches", uploadHeader), 403);
   assert.equal(await probe(a, submit, { "x-tool-upload": "1, 1" }), 403);
 });
@@ -99,7 +111,7 @@ test("real tool pages and task headers follow the employee and original tool per
   const service = createServer((req, res) => {
     req.resume();
     sendJson(res, 200, Object.fromEntries(Object.entries(req.headers).filter(([key]) =>
-      ["x-tool-upload", "x-tool-review", "x-tool-writes", "x-plan-drafts"].includes(key))));
+      ["x-tool-upload", "x-tool-review", "x-tool-writes", "x-plan-drafts", "x-plan-existing"].includes(key))));
   });
   t.after(async () => {
     await new Promise((done) => service.close(done));
@@ -120,7 +132,7 @@ test("real tool pages and task headers follow the employee and original tool per
       headers: {
         origin, cookie: cookies.get(actor), "content-type": "application/json",
         "X-Zhixu-Request": "1", "X-Zhixu-Current-User": actor,
-        ...uploadHeader, ...reviewHeader, "X-Tool-Writes": "1", "X-Plan-Drafts": "1",
+        ...uploadHeader, ...reviewHeader, "X-Tool-Writes": "1", "X-Plan-Drafts": "1", "X-Plan-Existing": "1",
       },
     });
     assert.equal(res.status, expected);

@@ -64,7 +64,8 @@ class OfflineERP:
         token = headers.get("Token") or kwargs.get("params", {}).get("token")
         account = {"test-sample-one": 1, "test-sample-two": 2}[token]
         readback = has_request_context() and request.path == "/api/plan-readback"
-        checking = readback or has_request_context() and request.path == "/api/plan-check"
+        importing = has_request_context() and request.path == "/api/plan-existing"
+        checking = readback or importing or has_request_context() and request.path == "/api/plan-check"
         plan = checking or has_request_context() and request.path == "/api/plan-draft"
         if checking and path not in (confirmation.PROFILE, confirmation.DEPT, erp.REPORT_PATH, invoice.LOAD):
             self.record(account, "draft-forbidden")
@@ -87,7 +88,29 @@ class OfflineERP:
                 assert json.loads(kwargs["data"])["reportId"] in (6086359, 6086934)
         scenario = self.root / "offline-scenario"
         fault = scenario.read_text().strip() if scenario.exists() else ""
-        if plan and fault == "mixed":
+        if importing:
+            assert request.headers.get("X-Plan-Existing") == "1"
+            assert "X-Plan-Drafts" not in request.headers
+            if fault.startswith("manual"):
+                self.draft.created = True
+            if fault == "manual large" and len(self.draft.details) == 3:
+                first = self.draft.details[-1]
+                self.draft.details = [dict(first, id=3000+i, DocumentID=2000+i, InvoiceNo=f"TEST-{1+i//10}",
+                                           BGAmount="10.00") for i in reversed(range(67))]
+            if fault == "manual adjusted":
+                for d in self.draft.details:
+                    if d["DocumentID"] in (41, 42):
+                        adjust, pay = ("1.00", "6.00") if d["DocumentID"] == 41 else ("-1.00", "4.00")
+                        d.update(tzamount=adjust, PayAmount=pay, kpamount=pay, GoodsAmount=pay, UnPaidAmount=pay)
+                self.draft.main.update(TotalMoney="30.00", PaymentType="电汇")
+                self.draft.head.update(self.draft.main)
+            if fault == "manual other":
+                self.draft.main.update(creatorId=3)
+            if fault == "manual method":
+                self.draft.main.update(PaymentType="支票")
+        if plan and fault == "manual changed":
+            self.draft.main.update(Remark="Updated")
+        if plan and fault in ("mixed", "manual mixed"):
             for row in self.draft.payable + self.draft.details:
                 if row["DocumentID"] == 43:
                     row.update(InvoiceNo="样衣", itemno=None, bgNum="", BGAmount=None)

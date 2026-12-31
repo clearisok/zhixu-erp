@@ -1,11 +1,13 @@
-# 织序 Next · 本人手动上传隔离测试
+# 织序 Next · 开票需求与手动上传
 
-2026-12-31 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#315 合同和发票手动上传](tasks/active/issue315-toolbox.md) · [整合与隔离验收授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8246369339) · `feat/module-315`
+2026-12-31 · main **43a0fc44b539f2e423fcd7d910337cacbead383d** · [#289 双入口](tasks/active/issue289-existing-pp.md) · [#315 合同和发票](tasks/active/issue315-toolbox.md) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8247405228)
 
-原任务提交 `967a186aecb143c4b0d7320ce226278c178ff5e4`，恢复时干净。保留主线 #317 的固定报表筛选、#319 的本人原单回查与 #320 的首次电汇分摊保存和精度校验。保留 #315 原有独立权限。仅在临时环境用合成资料测试本人手动上传，收票建单与自动上传保持关闭。未连接真实内网，未授权合并 PR 或部署。测试通过不代表本人验收。
+[主线 #318](https://github.com/clearisok/zhixu-erp/pull/318) 已合入。[手动上传独立部署](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247486744)仅为指定本人开放，保留防重，不自动补传旧批次。收票对账建单仍关闭。该部署未包含 #323。
 
-[操作](features/NEXT_DESK.md) · [权限](features/NEXT_EDGE.md) · [原分支记录](tasks/completed/2026-12-31-before-315-integration/315-AI_HANDOFF.md) · [主线记录](tasks/completed/2026-12-31-before-315-integration/main-AI_HANDOFF.md)
+[PR #323](https://github.com/clearisok/zhixu-erp/pull/323) 仅同步主线及隔离复测。内网开票专用开关生效时，所有登录用户可选表格或本人草拟 PP。原单整单核平，经本人确认才更新并回查，不签发生成许可。上限设置仍限管理员。未验证真实 ERP 权限与单据。合并及上线另需授权。
 
-整合提交 `58152a369d25485962065e97efd46ca518e53a31`。按[本机操作](tasks/active/issue315-toolbox.md#本机操作)恢复测试，切勿沿用旧双入口预览。进入后续阶段前重新确认授权、PR 基线与权限范围。
+从 `feat/module-289` 的 `296d92f140b2113a84af4b95761c2f7f45f58c24` 整合。按[本机验收说明](tasks/active/issue289-existing-pp.md#隔离验收)只使用合成资料，核对两侧权限和浏览器回执。
 
-本机手动上传与防重验收用例通过。单份确认和批量确认各自保留排他检查，旧自动授权不能触发本轮上传。详见[测试记录](tasks/active/issue315-toolbox.md#整合验证--2026-12-31)。等待用户验收。
+整合提交 `8ede881d358828fbf3b5ed975d813d721f0ccd92` 已完成[本机复测](tasks/active/issue289-existing-pp.md#2026-12-31--同步主线)。以 PR 最新提交的检查状态为准，保留独立评审和用户验收。
+
+[上阶段开票需求](tasks/completed/2026-12-31-before-323-sync/289-AI_HANDOFF.md) · [主线手动上传](tasks/completed/2026-12-31-before-323-sync/main-AI_HANDOFF.md)

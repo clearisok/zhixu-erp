@@ -14,7 +14,9 @@ import { readPlanRule, requirePlanAdmin, savePlanRule } from "./toolbox-plan-rul
 import { planRecords, planResult, recordsRoute } from "./toolbox-plan-records.js";
 
 export type ToolboxPolicy = EdgeToolUsers & {
+  // A test installation may narrow its synthetic audience. Live sites use the intranet gate.
   planDraftUsers?: ReadonlySet<string>;
+  allPlanUsers?: boolean;
   audience: Record<Tool["group"], ReadonlySet<string>>;
   enabled: ReadonlySet<string>;
   origin?: string;
@@ -43,8 +45,8 @@ export function nextToolbox(
     enabled: list(env.WEAVEOPS_TOOLBOX_ACTIONS),
     ...(site?.intranet && !site.writes ? edgeToolUsers(env) : {}),
     ...(env.WEAVEOPS_EDGE_ONLY === "1" && env.WEAVEOPS_PLAN_DRAFTS === "1" &&
-      env.WEAVEOPS_TOOLBOX_WRITES === "0" && site && !site.writes
-      ? { planDraftUsers: list(env.WEAVEOPS_PLAN_DRAFT_USERS) } : {}),
+      env.WEAVEOPS_TOOLBOX_WRITES === "0" && site?.intranet && !site.writes
+      ? { allPlanUsers: true } : {}),
     origin: site === undefined ? env.WEAVEOPS_TOOLBOX_ORIGIN : undefined,
     site,
   };
@@ -119,7 +121,8 @@ export async function routeToolbox(
   }
   const origin = trustedOrigin(policy?.origin, deps.allowedOrigins);
   const entries: ToolEntry[] = toolbox
-    .filter((t) => policy?.audience[t.group].has(actor.userId))
+    .filter((t) => policy?.audience[t.group].has(actor.userId) ||
+      (t.id === "plan" && policy?.allPlanUsers && policy.enabled.has(t.id)))
     .map((t) => ({
       id: t.id,
       state: !policy?.enabled.has(t.id)
@@ -177,7 +180,7 @@ export async function routeToolbox(
     )
       throw new HttpError(409, "toolbox_changed", "织序账号已切换，请刷新后重试。");
     const context = {
-      pool: deps.pool, actor, socket: site.socket, drafts: !!policy.planDraftUsers?.has(actor.userId),
+      pool: deps.pool, actor, socket: site.socket, drafts: !!policy.allPlanUsers || !!policy.planDraftUsers?.has(actor.userId),
     };
     if (records) return sendJson(response, 200, await planRecords(context, request, records));
     if (ruleApi) {

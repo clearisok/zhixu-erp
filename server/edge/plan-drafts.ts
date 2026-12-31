@@ -22,13 +22,20 @@ export function checkPlan(input: Record<string, unknown>) {
     uuid4(input.generation) && uuid4(input.requestId) &&
     Buffer.byteLength(JSON.stringify(input)) <= planLimit &&
     (exact(plan, "count domestic expected ids reason scope supplier version") ||
-      exact(plan, "count domestic expected ids purposes reason scope supplier version")) &&
+      exact(plan, "count domestic expected ids purposes reason scope supplier version") ||
+      exact(plan, "count domestic existing expected ids reason scope supplier version") ||
+      exact(plan, "count domestic existing expected ids purposes reason scope supplier version")) &&
     plan.reason === "" && Number.isSafeInteger(plan.version) &&
     Number(plan.version) >= 0 && label(plan.supplier) && decimal(plan.expected) &&
     typeof plan.domestic === "boolean" && Array.isArray(plan.ids) && Array.isArray(plan.scope) &&
     plan.ids.length === plan.count && plan.scope.length === plan.count &&
     plan.count > 0 && plan.count <= 1000,
   );
+  if (Object.hasOwn(plan, "existing")) {
+    const source = plan.existing;
+    ensure(exact(source, "pp stamp") && typeof source.pp === "string" && /^PP[0-9]{7}$/.test(source.pp)
+      && typeof source.stamp === "string" && /^[a-f0-9]{64}$/.test(source.stamp));
+  }
   const ids = new Set(plan.ids);
   ensure(ids.size === plan.count);
   const purposes = plan.purposes;
@@ -63,8 +70,8 @@ export function checkPlan(input: Record<string, unknown>) {
 
 // A receiver issues each mutating permit once and only for the currently
 // outstanding job. A timeout, dropped session or lost answer is never retried.
-export function planSteps() {
-  const steps = ["generate", "save", "finish"];
+export function planSteps(existing?: string) {
+  const steps = existing ? ["save", "finish"] : ["generate", "save", "finish"];
   let next = 0, reads = 0;
   return {
     permit(step: unknown) {
@@ -72,10 +79,11 @@ export function planSteps() {
         reads++;
         return;
       }
-      // The engine reads profile, department, old applications and payables
-      // before generation. The generated PP header and form precede save.
+      // A manual PP starts at save after profile, department, supplier
+      // report, exact PP and form reads. It has no generate permit.
       ensure(next < steps.length && steps[next] === step);
-      ensure(next === 0 ? reads >= 4 : next !== 1 || reads >= 2);
+      if (next === 0) ensure(reads >= (existing ? 5 : 4));
+      else if (step === "save") ensure(reads >= 2);
       reads = 0;
       next++;
     },
@@ -84,8 +92,11 @@ export function planSteps() {
       if (!exact(result, "message pp state") || typeof result.message !== "string" ||
           result.message.length > 300 || typeof result.pp !== "string" ||
           !/^(?:PP[0-9]{7})?$/.test(result.pp)) return false;
-      if (result.state === "draft")
+      if (existing && result.pp && result.pp !== existing) return false;
+      if (result.state === "draft") {
+        if (existing && next === 0) return reads >= 5 && result.pp === existing;
         return next === steps.length && reads >= 2 && !!result.pp;
+      }
       if (result.state === "rejected") return next === 0 && !result.pp;
       return result.state === "uncertain";
     },

@@ -1,3 +1,7 @@
+2026-12-31 · main **43a0fc44b539f2e423fcd7d910337cacbead383d** · [#323 兼容主线手动上传](tasks/active/issue289-existing-pp.md) · [复测范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8247405228)
+
+2026-12-31 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#289 v2.7 A 双入口与原草稿更新](tasks/active/issue289-existing-pp.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8246216114)
+
 2026-12-31 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#315 合同和发票手动上传](tasks/active/issue315-toolbox.md) · [整合与隔离验收授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8246369339)
 
 2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#315 工具箱内网写入](tasks/active/issue315-toolbox.md) · [开发及隔离测试范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8212771950) · [工具箱](features/NEXT_DESK.md) · [内网](features/NEXT_EDGE.md)

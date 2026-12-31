@@ -210,7 +210,7 @@ window.deskClient = (() => {
         ...(revision ? { "X-Tool-Revision": revision } : {}),
       },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(suffix.endsWith("/draft") ? 255000 : suffix === "/check" ? 200000 : 30000),
+      signal: AbortSignal.timeout(["/draft", "/update"].some(s => suffix.endsWith(s)) ? 255000 : ["/check", "/existing"].includes(suffix) ? 200000 : 30000),
     });
     if (res.status === 401) clearIdentity();
     const value = await res.json();
@@ -346,6 +346,7 @@ window.deskClient = (() => {
     },
     checkPlan,
     acceptPlan,
+    ruleVersion: () => planRule.version,
     showRule,
     records,
     planConnection: async (allowLogin = true) => {

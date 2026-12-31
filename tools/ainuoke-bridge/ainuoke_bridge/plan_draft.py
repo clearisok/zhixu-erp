@@ -47,13 +47,15 @@ def _money(value):
     return format(value, ".2f")
 
 
-def make_plan(rows, result):
+def make_plan(rows, result, existing=None):
     """Trusted internal snapshot. The website strips this object before responding."""
     groups = [g for g in result["groups"] if g["selected"]]
     purposes = [g["purpose"] for g in groups]
     plan = dict(ids=[], count=0, reason="", version=result["ruleVersion"],
                 supplier=result["supplier"], expected=result["target"],
                 domestic=set(purposes) == {"内销"}, scope=[])
+    if existing is not None:
+        plan["existing"] = existing
     try:
         require(groups and result["difference"] == "0.00", "请先核平开票金额。")
         # invoice_plan combines multiple sheet rows into one declaration item.
@@ -85,7 +87,10 @@ def make_plan(rows, result):
             base = [r["base"] for r in part]
             require(sum(base) == Decimal(line["original"]))
             amount = Decimal(line["value"])
-            for row, pay in zip(part, shares(base, amount), strict=True):
+            # Preserve a user's exact row allocation if the line is already balanced.
+            current = [r["current"] for r in part] if existing else []
+            payments = current if current and sum(current) == amount else shares(base, amount)
+            for row, pay in zip(part, payments, strict=True):
                 plan["scope"].append(dict(
                     id=row["id"], ticket=ticket, contract=row["contract"],
                     declaration=row["declaration"], item=row["item"],
@@ -123,7 +128,14 @@ def _purpose(plan, row):
 def validate_plan(plan, factor=None):
     """Closed command, also validated at the intranet boundary before any read."""
     keys = {"ids", "count", "reason", "version", "supplier", "expected", "domestic", "scope"}
-    require(type(plan) is dict and set(plan) in (keys, keys | {"purposes"}))
+    require(type(plan) is dict)
+    if "existing" in plan:
+        keys.add("existing")
+        source = plan["existing"]
+        require(type(source) is dict and set(source) == {"pp", "stamp"}
+                and type(source["pp"]) is str and re.fullmatch(r"PP[0-9]{7}", source["pp"])
+                and type(source["stamp"]) is str and re.fullmatch(r"[a-f0-9]{64}", source["stamp"]))
+    require(set(plan) in (keys, keys | {"purposes"}))
     if "purposes" in plan:
         labels = plan["purposes"]
         require(type(labels) is list and 1 <= len(labels) <= 1000
@@ -173,7 +185,10 @@ def validate_plan(plan, factor=None):
         require(len({r["ticket"] for r in part}) == 1)
         payments = [Decimal(r["pay"]) for r in part]
         amount = sum(payments)
-        require(shares([Decimal(r["base"]) for r in part], amount) == payments)
+        # Non-proportional amounts are allowed only when they match every
+        # existing PP row. The edge verifies this against its own fresh read.
+        if "existing" not in plan:
+            require(shares([Decimal(r["base"]) for r in part], amount) == payments)
         if _purpose(plan, part[0]) == "退税候选":
             require(all(Decimal(r["qty"]) == Decimal(r["bgQty"]) for r in part))
             if factor is not None:
@@ -659,6 +674,9 @@ def process_plan_draft(session, plan, request_id):
         # Never let a missing adapter reach the standalone engine's network.
         require(getattr(erp._exchange, "__module__", None) != erp.__name__, "未启用专用内网连接。")
         actor = confirmation.operator(session)
+        if "existing" in plan:
+            from .plan_existing import update
+            return update(session, actor, plan)
         before, payment = _preflight(session, actor, plan)
         draft_action._act_payload(actor, ",".join(plan["ids"]), generate=True)
     except PlanError as exc:

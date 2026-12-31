@@ -7,11 +7,11 @@ import { HttpError } from "./http/errors.js";
 import { readJsonBody } from "./http/request.js";
 import { readPlanRule, type PlanRule } from "./toolbox-plan-rules.js";
 import { accountPort } from "./personal-ainuoke/route.js";
-import { checkPayables, issueDraft, readPayment, type PaymentPlan, type Receipt } from "./toolbox-plan-draft.js";
+import { calculateExisting, checkPayables, issueDraft, readPayment, type PaymentPlan, type Receipt } from "./toolbox-plan-draft.js";
 
 const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const route = new RegExp(
-  "^/api/v1/toolbox/plan-records(?:[?]before=(" + uuid + ")|/(" + uuid + ")(/draft|/confirm|/readback)?|(/check))?$",
+  "^/api/v1/toolbox/plan-records(?:[?]before=(" + uuid + ")|/(" + uuid + ")(/draft|/update|/confirm|/readback)?|(/check|/existing))?$",
 );
 export function recordsRoute(raw: string) {
   const match = route.exec(raw);
@@ -27,6 +27,7 @@ type Grant = {
   owner: string;
   expires: number;
   attempt: number;
+  update: boolean;
 };
 type Row = Snapshot & {
   id: string;
@@ -54,9 +55,11 @@ function invalid(): never {
 class PlanStore {
   current = new Map<string, Preview>();
   calculations = new Map<string, symbol>();
+  originals = new Map<string, { pp: string; stamp: string; revision: string; expires: number }>();
   grants = new Map<string, Grant>();
   sweep() {
     const now = Date.now();
+    for (const [key, item] of this.originals) if (item.expires <= now) this.originals.delete(key);
     for (const [key, item] of this.current) if (item.expires <= now) this.current.delete(key);
     for (const [key, item] of this.grants) if (item.expires <= now) this.grants.delete(key);
   }
@@ -78,6 +81,7 @@ export function planResult(ctx: Context, rule: PlanRule) {
   const generation = Symbol();
   store.calculations.set(owner, generation);
   store.current.delete(owner);
+  store.originals.delete(owner);
   for (const [token, grant] of store.grants) if (grant.owner === owner) store.grants.delete(token);
   return (body: Record<string, unknown>) => {
     const { _plan, ...data } = body;
@@ -119,7 +123,8 @@ const summary = `r.id, r.created_at AS "createdAt", r.supplier, r.target::text, 
      ORDER BY fixed.created_at DESC, fixed.id DESC LIMIT 1) AS "correctedBy",
   CASE WHEN e.state='processing' AND e.created_at < now() - interval '5 minutes' THEN 'uncertain'
     ELSE COALESCE(e.state,'saved') END AS state,
-  COALESCE(e.pp,'') AS pp, COALESCE(e.message,'') AS message`;
+  r.application ? 'existing' AS "fromPP",
+  COALESCE(NULLIF(e.pp,''), r.application->'existing'->>'pp','') AS pp, COALESCE(e.message,'') AS message`;
 const latest = `LEFT JOIN LATERAL (
     SELECT * FROM toolbox_plan_events ev WHERE ev.record_id=r.id
     ORDER BY attempt DESC, receipt DESC LIMIT 1
@@ -166,6 +171,12 @@ function problem(row: Pick<Row, "rule" | "data" | "plan" | "supplier" | "target"
     (plan.purposes !== undefined &&
       (!Array.isArray(plan.purposes) || plan.purposes.length !== row.count))
   ) return mismatch;
+  const pp = data.originalPP as Record<string, unknown> | undefined;
+  if (pp || plan.existing) {
+    if (!pp || !plan.existing || pp.pp !== plan.existing.pp ||
+        !/^PP[0-9]{7}$/.test(plan.existing.pp) || !/^[a-f0-9]{64}$/.test(plan.existing.stamp) ||
+        data.count !== plan.count) return mismatch;
+  }
   const cents = (value: unknown) =>
     typeof value === "string" && /^-?\d{1,14}\.\d{2}$/.test(value)
       ? Number(value.replace(".", ""))
@@ -229,6 +240,7 @@ function publicDetail(ctx: Context, row: Row, version: number, revision?: string
       id: row.id,
       owner: ctx.actor.userId,
       attempt,
+      update: !!plan.existing,
       expires: Date.now() + 5 * 60_000,
     });
   }
@@ -258,14 +270,63 @@ function selectedGroups(data: Record<string, unknown>) {
   return groups.filter((g) => g.selected && !g.issue);
 }
 
-async function requireFree(db: Pool | PoolClient, plan: PaymentPlan) {
+async function requireFree(db: Pool | PoolClient, plan: PaymentPlan, current?: string) {
   const held = await db.query(
     `SELECT 1 FROM toolbox_plan_records r ${latest}
-    WHERE (r.application->'ids') ?| $1::text[] AND e.state IN ('processing','draft','uncertain')
+    WHERE r.id IS DISTINCT FROM $3::uuid AND (
+      ((r.application->'ids') ?| $1::text[] AND
+        (e.state IN ('processing','draft','uncertain') OR r.application ? 'existing'))
+      OR ($2::text IS NOT NULL AND (r.application->'existing'->>'pp'=$2 OR e.pp=$2)))
     LIMIT 1`,
-    [plan.ids],
+    [plan.ids, plan.existing?.pp ?? null, current ?? null],
   );
   if (held.rowCount) conflict("所选待应付明细已有付款申请或正在核实，请先查单。");
+}
+
+// Only a lookup key, target and whole-ticket edits come from the browser.
+async function existing(ctx: Context, body: Record<string, unknown>, revision: string) {
+  if (!ctx.drafts) throw new HttpError(403, "plan_existing_disabled", "未启用内网草稿核算。");
+  const { pp, target, choices = null, trial = false, version } = body;
+  const money = (a: unknown) => typeof a === "string" && /^\d{1,12}(?:\.\d{1,2})?$/.test(a) && Number(a) > 0;
+  if (Object.keys(body).some(k => !["pp", "target", "choices", "trial", "version"].includes(k)) ||
+      typeof pp !== "string" || !/^PP[0-9]{7}$/.test(pp) || !money(target) ||
+      typeof trial !== "boolean" || !Number.isSafeInteger(version)) invalid();
+  if (choices !== null) {
+    if (typeof choices !== "object" || Array.isArray(choices)) invalid();
+    for (const [key, edits] of Object.entries(choices)) {
+      if (!/^[1-9]\d{0,3}$/.test(key) || !edits || typeof edits !== "object" || Array.isArray(edits)) invalid();
+      for (const [index, amount] of Object.entries(edits))
+        if (!/^[1-9]\d{0,3}$/.test(index) || !money(amount)) invalid();
+    }
+  }
+  const { pool, actor } = ctx;
+  const rule = await readPlanRule(pool);
+  const store = storeFor(pool);
+  const prior = store.originals.get(actor.userId);
+  if (choices !== null && (!prior || prior.pp !== pp || prior.revision !== revision))
+    conflict("请先读取本人原单，再调整分摊。");
+  const finish = planResult(ctx, rule);
+  const generation = store.calculations.get(actor.userId);
+  if (rule.version !== version) throw new HttpError(409, "plan_rule_conflict", "上限规则已变化，请重新读取。");
+  const linked = await pool.query<{ id: string }>(
+    `SELECT r.id FROM toolbox_plan_records r ${latest}
+     WHERE r.owner_id=$1 AND (r.application->'existing'->>'pp'=$2 OR e.pp=$2) LIMIT 1`,
+    [actor.internalUserId, pp],
+  );
+  if (linked.rows.length) return { related: linked.rows[0].id };
+  await requireConnection(ctx, revision);
+  const result = await calculateExisting(ctx.socket, actor.userId, revision, rule, { pp, target, trial, choices });
+  await requireConnection(ctx, revision);
+  const plan = result._plan as PaymentPlan;
+  if (plan.existing?.pp !== pp || !Array.isArray(plan.ids) || result.count !== plan.count ||
+      Number(result.target) !== Number(target) || result.ruleVersion !== (await readPlanRule(pool)).version)
+    conflict("原单明细或上限已变化，请重新读取。");
+  await requireFree(pool, plan);
+  if (generation !== store.calculations.get(actor.userId) ||
+      (choices !== null && plan.existing.stamp !== prior?.stamp))
+    conflict("草稿或核算范围有变化，请重新读取原单。");
+  store.originals.set(actor.userId, { ...plan.existing, revision, expires: Date.now() + 15 * 60_000 });
+  return finish(result);
 }
 
 async function requireConnection(ctx: Context, revision: string) {
@@ -322,6 +383,7 @@ async function precheck(ctx: Context, body: Record<string, unknown>, revision: s
   async function verify() {
     const row = await snapshot();
     const rule = await readPlanRule(pool);
+    if (row.plan.existing) conflict("原单无需建单前检查。");
     const reason = problem(row, rule.version);
     if (reason) conflict(reason);
     await requireFree(pool, row.plan);
@@ -348,6 +410,11 @@ async function save(ctx: Context, id: string) {
   await transact(pool, async (db, version) => {
     if (version !== rule.version || storeFor(pool).current.get(actor.userId) !== value)
       conflict("上限规则或明细已更新，请重新核算。");
+    if (plan.existing) {
+      if (!ctx.drafts || plan.reason || !plan.ids.length || plan.count !== data.count)
+        conflict("无法保存原单核算，请重新读取。");
+      await requireFree(db, plan, id);
+    }
     await db.query(
       `INSERT INTO toolbox_plan_records
       (id, owner_id, supplier, target, invoice_count, calculation, rule, application)
@@ -366,12 +433,12 @@ async function save(ctx: Context, id: string) {
   });
 }
 
-async function draft(ctx: Context, id: string, token: string, revision: string) {
+async function draft(ctx: Context, id: string, token: string, revision: string, update: boolean) {
   const { actor, pool } = ctx;
   if (!ctx.drafts) throw new HttpError(403, "plan_draft_disabled", "当前未开放内网生成付款单。");
   const store = storeFor(pool);
   const grant = store.grants.get(token);
-  if (!grant || grant.id !== id || grant.revision !== revision || grant.owner !== actor.userId)
+  if (!grant || grant.id !== id || grant.revision !== revision || grant.owner !== actor.userId || grant.update !== update)
     conflict("确认已失效，请重新打开记录核对。");
   store.grants.delete(token);
   const requestId = randomUUID();
@@ -380,7 +447,7 @@ async function draft(ctx: Context, id: string, token: string, revision: string) 
     const { plan } = item;
     if (
       store.calculations.get(actor.userId) !== grant.generation ||
-      grant.attempt !== item.attempt ||
+      update !== !!plan.existing || grant.attempt !== item.attempt ||
       item.rule.version !== version ||
       grant.expires <= Date.now() ||
       !["saved", "rejected"].includes(item.state)
@@ -390,7 +457,7 @@ async function draft(ctx: Context, id: string, token: string, revision: string) 
     if (reason) conflict(reason);
     // The lookup spans owners deliberately. Do not disclose who holds a
     // conflicting source or which document it belongs to.
-    await requireFree(db, plan);
+    await requireFree(db, plan, id);
     await db.query(
       `INSERT INTO toolbox_plan_events(record_id, attempt, request_id, state)
       VALUES($1,$2,$3,'processing')`,
@@ -427,10 +494,11 @@ export async function planRecords(
       return { items: rows.slice(0, 30), more: rows.length > 30, drafts: ctx.drafts };
     }
   } else if (request.method === "POST" && !path.before && (!id || path.action)) {
-    const body = await readJsonBody(request, 512);
-    if (id || path.action === "/check") {
+    const body = await readJsonBody(request, path.action === "/existing" ? 65536 : 512);
+    if (id || path.action === "/check" || path.action === "/existing") {
       const revision = request.headers["x-tool-revision"];
       if (typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision)) invalid();
+      if (path.action === "/existing") return existing(ctx, body, revision);
       if (path.action === "/check") return precheck(ctx, body, revision);
       if (!id) invalid();
       if (path.action === "/readback") {
@@ -449,7 +517,7 @@ export async function planRecords(
           typeof body.confirmation !== "string"
         )
           invalid();
-        await draft(ctx, id, body.confirmation, revision);
+        await draft(ctx, id, body.confirmation, revision, path.action === "/update");
       }
     } else {
       if (Object.keys(body).length !== 1 || typeof body.preview !== "string") invalid();

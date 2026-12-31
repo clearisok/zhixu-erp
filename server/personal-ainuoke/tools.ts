@@ -67,8 +67,10 @@ export class PersonalTools implements Owner {
     const draft = req.method === "POST" && path === "plan-draft";
     const check = req.method === "POST" && path === "plan-check";
     const readback = req.method === "POST" && path === "plan-readback";
-    const internal = draft || check || readback;
+    const existing = req.method === "POST" && path === "plan-existing";
+    const internal = draft || check || readback || existing;
     if (internal && (!this.options.planDrafts || !this.options.readOnly ||
+        req.headers["x-plan-existing"] !== (existing ? "1" : undefined) ||
         req.headers["x-plan-check"] !== (check ? "1" : undefined) ||
         req.headers["x-plan-drafts"] !== (draft ? "1" : undefined) ||
         req.headers["x-plan-readback"] !== (readback ? "1" : undefined) ||
@@ -83,7 +85,7 @@ export class PersonalTools implements Owner {
     if (upload !== undefined || review !== undefined) {
       if (!this.options.readOnly || req.headers["x-tool-writes"] !== undefined ||
           req.headers["x-plan-drafts"] !== undefined || req.headers["x-plan-check"] !== undefined ||
-          req.headers["x-plan-readback"] !== undefined ||
+          req.headers["x-plan-readback"] !== undefined || req.headers["x-plan-existing"] !== undefined ||
           (upload !== undefined && (upload !== "1" || operation.edgeWrite !== "upload" ||
             !this.options.edgeUploadUsers?.has(actor) ||
             (path === "batches" && !this.options.edgeAutoUploadUsers?.has(actor)))) ||
@@ -115,6 +117,7 @@ export class PersonalTools implements Owner {
       headers["X-Tool-Generation"] = generation;
       if (draft) headers["X-Plan-Drafts"] = "1";
       if (check) headers["X-Plan-Check"] = "1";
+      if (existing) headers["X-Plan-Existing"] = "1";
       if (upload === "1") headers["X-Tool-Upload"] = "1";
       if (review === "1") headers["X-Tool-Review"] = "1";
       if (readback) headers["X-Plan-Readback"] = "1";

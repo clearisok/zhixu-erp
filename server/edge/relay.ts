@@ -202,7 +202,7 @@ export function relay(
       signal.addEventListener("abort", cancel, { once: true });
       pending = {
         job, finish, taken: false,
-        step: draft ? planSteps() : input.action === "upload" ? uploadSteps(input) :
+        step: draft ? planSteps((input.plan as { existing?: { pp: string } }).existing?.pp) : input.action === "upload" ? uploadSteps(input) :
           input.action === "review-draft" ? reviewSteps(input) : undefined,
       };
       wake?.();
