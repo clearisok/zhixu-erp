@@ -1,4 +1,8 @@
-2026-12-31 · main **43a0fc44b539f2e423fcd7d910337cacbead383d** · [#315 已上传发票发起对账](tasks/active/issue315-toolbox.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · `feat/module-315` · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)
+2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#315 已上传发票发起对账](tasks/active/issue315-toolbox.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · `feat/module-315` · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)
+
+2026-12-31 · main **43a0fc44b539f2e423fcd7d910337cacbead383d** · [#323 兼容主线手动上传](tasks/active/issue289-existing-pp.md) · [复测范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8247405228)
+
+2026-12-31 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#289 v2.7 A 双入口与原草稿更新](tasks/active/issue289-existing-pp.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8246216114)
 
 2026-12-31 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#315 合同和发票手动上传](tasks/active/issue315-toolbox.md) · [整合与隔离验收授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8246369339)
 

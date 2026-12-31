@@ -206,7 +206,7 @@ class PersonalDesk:
             # No generic override. Capabilities are issued by both services and
             # scoped to the exact request. Queue grants retain their own epoch.
             if request.method != "POST" or any(key in request.headers for key in (
-                    "X-Tool-Writes", "X-Plan-Drafts", "X-Plan-Check", "X-Plan-Readback")):
+                    "X-Tool-Writes", "X-Plan-Drafts", "X-Plan-Check", "X-Plan-Readback", "X-Plan-Existing")):
                 return False
             upload = request.headers.get("X-Tool-Upload") == "1"
             review_cap = request.headers.get("X-Tool-Review") == "1"
@@ -375,12 +375,19 @@ class PersonalDesk:
             mount_uploaded_review(api)
         mount_plan(api, invoice_plan)
 
+        @api.post("/api/plan-existing")
         @api.post("/api/plan-readback")
         @api.post("/api/plan-check")
         def plan_check():
+            existing = request.path == "/api/plan-existing"
             reading = request.path == "/api/plan-readback"
             granted, excluded = (("X-Plan-Readback", "X-Plan-Check") if reading else
                                  ("X-Plan-Check", "X-Plan-Readback"))
+            if existing:
+                granted, excluded = "X-Plan-Existing", "X-Plan-Check"
+            if ((existing and "X-Plan-Readback" in request.headers) or
+                    (not existing and "X-Plan-Existing" in request.headers)):
+                raise queue.Problem("核算请求不匹配。", 403)
             # Unlike the draft route, all traffic goes through the existing
             # read adapter. No request id, writing slot, permit or form action.
             remote = self.remote and os.environ.get("WEAVEOPS_EDGE_ONLY") == "1"
@@ -392,6 +399,25 @@ class PersonalDesk:
             if not request.content_length or request.content_length > 512 * 1024:
                 raise queue.Problem("请核实待应付明细数量。", 400)
             body = request.get_json(silent=True)
+            if existing:
+                from .plan_existing import preview
+                from .plan_draft import PlanError
+                try:
+                    active, generation = bound_session()
+                    with connected(active, generation):
+                        result = preview(active, body, request.headers.get("X-Plan-Rule"))
+                    with self.lock:
+                        check_login()
+                        if self.session() != active:
+                            raise queue.Problem("本人连接已变化，请重新核算。", 409)
+                    return result
+                except erp.Expired:
+                    self.expire_if_current(active, generation)
+                    raise queue.Problem("本人连接已失效，请重新连接。", 409) from None
+                except PlanError as exc:
+                    raise queue.Problem(str(exc), 422) from None
+                except (erp.Stop, ValueError, TypeError, KeyError, ArithmeticError):
+                    raise queue.Problem("无法核实本人草稿的状态、来源或金额。", 422) from None
             if type(body) is not dict or set(body) != ({"plan", "pp"} if reading else {"plan"}):
                 raise queue.Problem("请重新核对开票记录。", 400)
             plan = body["plan"]
@@ -425,7 +451,8 @@ class PersonalDesk:
             simulation = not self.remote and exchange is not None and os.environ.get("WEAVEOPS_EDGE_ONLY") != "1"
             if (os.environ.get("TOOL_READ_ONLY") != "1" or os.environ.get("TOOL_PLAN_DRAFTS") != "1"
                     or request.headers.get("X-Plan-Drafts") != "1" or "X-Plan-Readback" in request.headers
-                    or "X-Plan-Check" in request.headers or "X-Tool-Writes" in request.headers
+                    or "X-Plan-Check" in request.headers or "X-Plan-Existing" in request.headers
+                    or "X-Tool-Writes" in request.headers
                     or not (remote or simulation)):
                 return rejected("未启用开票付款单专用通道。")
             if not request.content_length or request.content_length > 512 * 1024:
@@ -462,7 +489,7 @@ class PersonalDesk:
         def guard():
             if request.method not in ("GET", "POST"):
                 raise queue.Problem("不支持的请求", 405)
-            if (request.path in ("/api/plan-draft", "/api/plan-check", "/api/plan-readback")
+            if (request.path in ("/api/plan-draft", "/api/plan-check", "/api/plan-readback", "/api/plan-existing")
                     and ("X-Tool-Upload" in request.headers or "X-Tool-Review" in request.headers)):
                 raise queue.Problem("开票操作与工具权限不匹配。", 403)
             if request.method == "GET" or request.path in ("/api/instructions", "/api/plan-draft"):

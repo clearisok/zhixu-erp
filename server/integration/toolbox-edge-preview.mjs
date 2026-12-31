@@ -13,6 +13,8 @@ import { nextToolbox } from "../toolbox.ts";
 
 assert(!missing && process.argv[2] === "--offline", "Use the offline QA installation");
 const linked = process.argv[3] === "--linked";
+const port = Number(process.argv[4] ?? 0);
+assert(port === 0 || (linked && Number.isInteger(port) && port >= 1024 && port <= 65535));
 const cleanups = [];
 const t = {after: (fn) => cleanups.unshift(fn)};
 let stopping = false;
@@ -80,7 +82,7 @@ ${linked ? `<section><h2>两张同供应商发票</h2><p>选择合并样例，�
       res.writeHead(503).end("Offline preview unavailable");
     }
   });
-  await new Promise((ok,fail)=>server.once("error",fail).listen(0,"127.0.0.1",ok));
+  await new Promise((ok,fail)=>server.once("error",fail).listen(port,"127.0.0.1",ok));
   t.after(()=>new Promise(ok=>server.close(ok)));
   console.log("Toolbox QA http://127.0.0.1:"+server.address().port+"/");
   for (const sig of ["SIGTERM","SIGINT"]) process.once(sig,close);

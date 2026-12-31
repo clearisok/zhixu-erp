@@ -162,7 +162,9 @@ for (const [edge, linked] of [[false, false], [true, false], [true, true]]) test
             await screen("linked-picker-" + width);
           }
           await click("#uploadedRows input:not(:checked)");
-          await click("#sendUploaded");
+          await click("#closeUploaded");
+          assert.equal(await evaluate("document.querySelectorAll('#resultRows [data-pick-invoice]:checked').length"), 2);
+          await click("#reviewChecked");
           await until("location.pathname==='/toolbox/reconcile' && !!(document.querySelector('#reviewDraft') || document.querySelector('#reviewError').innerText)", "linked preview");
           assert.equal(await evaluate("document.querySelector('#reviewError').innerText"), "");
           await has("已选 2 张已上传发票");
@@ -181,6 +183,13 @@ for (const [edge, linked] of [[false, false], [true, false], [true, true]]) test
           await click("#reviewUploaded");
           await until("document.querySelectorAll('#uploadedRows input').length===2","reopen from reconciliation");
           assert.equal(await evaluate("document.querySelectorAll('#uploadedRows :checked').length"), 0);
+          await click("#uploadedRows input");
+          await click("#uploadedRows input:not(:checked)");
+          await click("#sendUploaded");
+          await has("历史回查");
+          assert.equal(await evaluate("!!document.getElementById('reviewDraft')"), false);
+          assert.deepEqual(await ledger(),[...uploaded,"1 draft-create","1 draft-save","1 draft-after-save"]);
+          await verifyRequests();
           assert.deepEqual(errors, []);
           return;
         }

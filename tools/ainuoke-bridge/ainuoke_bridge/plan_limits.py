@@ -155,7 +155,7 @@ def mount_plan(api, engine):
             if result["trial"]:
                 result["note"] = _trial_note(result["groups"])
             result["ruleVersion"] = version
-            result["_plan"] = make_plan(rows, result)
+            result["_plan"] = make_plan(rows, result, getattr(g, "plan_existing", None))
             return result
 
     # Bind once inside this private worker, never change a global Decimal for

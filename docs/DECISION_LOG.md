@@ -6,6 +6,10 @@
 
 沿用[本人上传](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247486744)和[本人收票建单](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247998351)的分别授权。前两项正式开通记录取代此前两项未开放的运行状态，保留历史隔离验证范围。仅可从本人同时有资格访问的上传和对账工具选票。复核成功回执、原件及页段，一次仅核对同一供应商，重新读取待应付。选票不重发附件、不授权付款单。仍由本人对当前预览手动二次确认，只经固定 192 内网普通保存草稿，不送审或付款。此次仅开发与隔离验证。
 
+### D289-V2.7 A · 双入口和原草稿独立确认
+
+2026-12-31 · Active · [用户决定与验证](tasks/active/issue289-existing-pp.md)。替代单人限制。保留 D289-V2.5 的按回执回查及 D289-V2.6 的新单精度规则。新增[本人 PP 整单读取与更新](../tools/ainuoke-bridge/ainuoke_bridge/plan_existing.py)，内网开票专用权限面向所有登录用户。原单按来源唯一对应，核平确认后只补电汇与调整金额，保留原备注。已有分摊一致时保留，不重复保存。沿用[持久意图](../server/toolbox-plan-records.ts)及[内网逐步许可](../server/edge/plan-drafts.ts)，不给已有 PP 签发生成许可。禁止送审、付款及回执不明时重试。历史、个人账号及其他功能权限隔离不变。
+
 ### D315 · 手动上传隔离验收
 
 2026-12-31 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8246369339) · [隔离验证](tasks/active/issue315-toolbox.md)
