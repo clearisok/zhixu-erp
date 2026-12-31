@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, request } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { sendJson } from "../http/responses.ts";
+import { edgeToolUsers, toolOperation } from "../personal-ainuoke/tool-port.ts";
+import { PersonalTools } from "../personal-ainuoke/tools.ts";
+import { nextToolbox } from "../toolbox.ts";
+import { createToolSite } from "../toolbox-site.ts";
+import { startFulfillment } from "./next-fulfillment-fixture.mjs";
+import { isolatedTools, missing, source } from "./toolbox-personal-fixture.mjs";
+
+const batch = "batches/" + "d".repeat(32);
+const submit = batch + "/submit";
+const draft = "review/draft";
+const uploadHeader = { "x-tool-upload": "1" };
+const reviewHeader = { "x-tool-review": "1" };
+const env = (upload, review) => ({
+  WEAVEOPS_NEXT_TOOLBOX: "1",
+  WEAVEOPS_EDGE_ONLY: "1",
+  WEAVEOPS_TOOLBOX_WRITES: "0",
+  WEAVEOPS_TOOLBOX_ACTIONS: "upload,review,plan",
+  WEAVEOPS_TOOLBOX_UPLOAD_USERS: upload + "," + review,
+  WEAVEOPS_TOOLBOX_RECONCILE_USERS: upload + "," + review,
+  WEAVEOPS_EDGE_UPLOADS: "1",
+  WEAVEOPS_EDGE_REVIEW_DRAFTS: "1",
+  WEAVEOPS_EDGE_UPLOAD_USERS: upload,
+  WEAVEOPS_EDGE_REVIEW_USERS: review,
+});
+
+test("edge upload and review require independent grants and never enable plan or legacy writes", () => {
+  const a = randomUUID(), b = randomUUID();
+  const config = env(a, b);
+  const site = { intranet: true, writes: false };
+  const policy = nextToolbox(config, site);
+  assert.deepEqual([...policy.edgeUploadUsers], [a]);
+  assert.deepEqual([...policy.edgeReviewUsers], [b]);
+  assert.equal(policy.planDraftUsers, undefined);
+  assert.equal(policy.edgeAutoUploadUsers.size, 0);
+  assert.deepEqual(edgeToolUsers({ ...config, WEAVEOPS_EDGE_ONLY: "0" }), {});
+  assert.deepEqual(edgeToolUsers({ ...config, WEAVEOPS_TOOLBOX_WRITES: "1" }), {});
+  assert.deepEqual(edgeToolUsers({ ...config, WEAVEOPS_TOOLBOX_WRITES: undefined }), {});
+  assert.equal(edgeToolUsers({ ...config, WEAVEOPS_EDGE_UPLOADS: "0" }).edgeUploadUsers, undefined);
+  assert.equal(edgeToolUsers({ ...config, WEAVEOPS_EDGE_REVIEW_DRAFTS: "true" }).edgeReviewUsers, undefined);
+  assert.equal(edgeToolUsers({ ...config, WEAVEOPS_EDGE_UPLOAD_USERS: "*" }).edgeUploadUsers.size, 0);
+  assert.equal(edgeToolUsers({ ...config, WEAVEOPS_EDGE_REVIEW_USERS: undefined }).edgeReviewUsers.size, 0);
+  assert.equal(nextToolbox(config, { ...site, intranet: false }).edgeUploadUsers, undefined);
+  assert.equal(nextToolbox(config, { ...site, writes: true }).edgeReviewUsers, undefined);
+  for (const path of ["batches", submit, batch + "/invoice-review/submit"])
+    assert.equal(toolOperation("POST", path).edgeWrite, "upload");
+  assert.equal(toolOperation("POST", draft).edgeWrite, "review");
+  for (const path of [
+    "lookup", "instructions", "jobs/" + "f".repeat(32), "review", "review/recalculate",
+    "plan-draft", "plan-check", batch + "/recheck", batch + "/invoice-review/check",
+    batch + "/files/" + "f".repeat(32) + "?offset=0", submit + "?extra=1",
+  ]) assert.equal(toolOperation("POST", path)?.edgeWrite, undefined);
+  for (const path of ["batches", submit, draft]) assert.equal(toolOperation("GET", path)?.edgeWrite, undefined);
+});
+
+test("private account service rejects mixed, stale and out-of-scope grants before dispatch", async (t) => {
+  const storage = await mkdtemp(join(tmpdir(), "wo-rights-"));
+  t.after(() => rm(storage, { recursive: true, force: true }));
+  const a = randomUUID(), b = randomUUID();
+  const tools = new PersonalTools({
+    root: join(storage, "source"), python: join(storage, "unused"), storage,
+    readOnly: true, ...edgeToolUsers(env(a, b)),
+  });
+  const probe = async (actor, path, headers) => {
+    const response = { setHeader() {}, end() {} };
+    await tools.serve({
+      method: "POST", url: "/tasks/" + path, headers: { "x-tool-actor": actor, ...headers },
+    }, response, async () => ({ state: "enabled", connected: false }));
+    return response.statusCode;
+  };
+  assert.equal(await probe(a, submit, uploadHeader), 409);
+  assert.equal(await probe(b, draft, reviewHeader), 409);
+  assert.equal(await probe(b, submit, uploadHeader), 403);
+  assert.equal(await probe(a, draft, reviewHeader), 403);
+  assert.equal(await probe(b, "review", reviewHeader), 403);
+  assert.equal(await probe(a, draft, uploadHeader), 403);
+  assert.equal(await probe(a, submit, { ...uploadHeader, ...reviewHeader }), 403);
+  assert.equal(await probe(a, submit, { ...uploadHeader, "x-tool-writes": "1" }), 403);
+  assert.equal(await probe(a, submit, { ...uploadHeader, "x-plan-drafts": "1" }), 403);
+  assert.equal(await probe(a, submit, { ...uploadHeader, "x-plan-readback": "1" }), 403);
+  assert.equal(await probe(a, "batches", uploadHeader), 403);
+  assert.equal(await probe(a, submit, { "x-tool-upload": "1, 1" }), 403);
+});
+
+test("real tool pages and task headers follow the employee and original tool permissions", { skip: missing }, async (t) => {
+  const f = await startFulfillment(t);
+  const a = (await f.request("buyer", "auth/me")).user.id;
+  const b = (await f.request("finance", "auth/me")).user.id;
+  const root = await mkdtemp(join(tmpdir(), "wo-grant-"));
+  const socket = join(root, "account.sock");
+  // Observe exactly what the website sent, without any upstream connection.
+  const service = createServer((req, res) => {
+    req.resume();
+    sendJson(res, 200, Object.fromEntries(Object.entries(req.headers).filter(([key]) =>
+      ["x-tool-upload", "x-tool-review", "x-tool-writes", "x-plan-drafts"].includes(key))));
+  });
+  t.after(async () => {
+    await new Promise((done) => service.close(done));
+    await rm(root, { recursive: true, force: true });
+  });
+  await new Promise((ok, fail) => service.once("error", fail).listen(socket, ok));
+  const site = createToolSite(source, "public", socket, "intranet-simulation");
+  assert.equal(site.writes, false);
+  const policy = nextToolbox(env(a, b), site);
+  const origin = await f.serve("enabled", undefined, policy);
+  const cookies = new Map([[a, await f.login("buyer", origin)], [b, await f.login("finance", origin)]]);
+  const page = async (actor, path) => (await fetch(origin + "/toolbox/" + path, {
+    headers: { cookie: cookies.get(actor) },
+  })).text();
+  const post = async (actor, path, expected = 200) => {
+    const res = await fetch(origin + "/api/v1/toolbox/tasks/" + path, {
+      method: "POST", body: "{}",
+      headers: {
+        origin, cookie: cookies.get(actor), "content-type": "application/json",
+        "X-Zhixu-Request": "1", "X-Zhixu-Current-User": actor,
+        ...uploadHeader, ...reviewHeader, "X-Tool-Writes": "1", "X-Plan-Drafts": "1",
+      },
+    });
+    assert.equal(res.status, expected);
+    return res.json();
+  };
+  for (const path of ["upload", "reconcile"]) {
+    const buyer = await page(a, path);
+    assert.match(buyer, /本机验收 · 模拟艾诺科/);
+    assert.match(buyer, /data-upload-writes="true" data-review-writes="false"/);
+    assert.match(await page(b, path), /data-upload-writes="false" data-review-writes="true"/);
+  }
+  assert.deepEqual(await post(a, "batches"), {});
+  policy.edgeAutoUploadUsers.add(a);
+  assert.deepEqual(await post(a, "batches"), uploadHeader);
+  policy.edgeAutoUploadUsers.delete(a);
+  assert.deepEqual(await post(a, submit), uploadHeader);
+  assert.deepEqual(await post(b, draft), reviewHeader);
+  assert.deepEqual(await post(b, "batches"), {});
+  assert.deepEqual(await post(a, "lookup"), {});
+  assert.deepEqual(await post(b, "review/recalculate"), {});
+  await post(b, submit, 403);
+  await post(a, draft, 403);
+  policy.edgeUploadUsers.delete(a);
+  await post(a, submit, 403);
+  policy.audience.reconcile.delete(b);
+  await post(b, draft, 403);
+});
+
+test("manual edge worker refuses auto intake, mixed grants, stale tabs and legacy operations", {
+  skip: missing, timeout: 45000,
+}, async (t) => {
+  const a = randomUUID(), b = randomUUID();
+  const tools = await isolatedTools(t, {
+    ...edgeToolUsers(env(a, b)), transport: "toolbox-edge-fixture.py",
+  });
+  async function bind(actor, username) {
+    const saved = await tools.port(actor, {
+      action: "save", username, password: randomUUID(), consent: true,
+      revision: (await tools.port(actor, { action: "view" })).revision,
+    });
+    assert.equal(saved.connected, true);
+    return saved.revision;
+  }
+  const ra = await bind(a, "sample-one");
+  const rb = await bind(b, "sample-two");
+  function task(actor, revision, path, body, headers = {}) {
+    const data = Buffer.from(JSON.stringify(body));
+    return new Promise((resolve, reject) => {
+      const req = request({
+        socketPath: tools.socket, method: "POST", path: "/tasks/" + path,
+        headers: {
+          "X-Tool-Actor": actor, "X-Tool-Revision": revision, ...headers,
+          "Content-Type": "application/json", "Content-Length": data.length,
+        },
+      }, (response) => {
+        response.resume();
+        response.on("end", () => resolve(response.statusCode));
+      });
+      req.on("error", reject);
+      req.end(data);
+    });
+  }
+  const batchInfo = () => ({
+    request_id: randomUUID(), kind: "auto", mode: "auto", exclusive: true,
+    files: [{ name: "synthetic.pdf", size: 300 }],
+  });
+  assert.equal(await task(b, rb, "batches", { ...batchInfo(), mode: "check", exclusive: false }), 200);
+  assert.equal(await task(b, rb, "batches", batchInfo(), uploadHeader), 403);
+  assert.equal(await task(a, ra, "batches", batchInfo(), { "x-tool-writes": "1" }), 403);
+  assert.equal(await task(a, rb, submit, {}, uploadHeader), 409);
+  assert.equal(await task(a, ra, "batches", batchInfo()), 403);
+  assert.equal(await task(a, ra, "batches", batchInfo(), uploadHeader), 403);
+  assert.equal(await task(a, ra, "batches", { ...batchInfo(), mode: "check", exclusive: false }), 200);
+  for (const op of ["inspect_replacement", "replace_invoice", "repair", "upload_fabric"]) {
+    assert.equal(await task(a, ra, "jobs/" + "a".repeat(32), { op }), 403);
+  }
+  assert.equal((await tools.port(a, { action: "pause", revision: ra })).state, "paused");
+  assert.equal(await task(a, ra, submit, {}, uploadHeader), 409);
+});

@@ -1,5 +1,17 @@
 # 决策日志
 
+### D315 · 手动上传隔离验收
+
+2026-12-31 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8246369339) · [隔离验证](tasks/active/issue315-toolbox.md)
+
+本轮仅在隔离测试中给本人手动确认权限。保留 #289 的独立开票、回查及精度规则。上传资格本身不授予自动处理、补办旧批次或收票建单。导入只做核对，按本人当前连接和单据版本确认后才可提交。沿用[个人通道](../server/personal-ainuoke/tools.ts)和[内网复核](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)。测试替换内网传输与上游，不连接真实服务。
+
+### D315 · 工具箱按业务动作独立开放内网写入
+
+2026-12-30 · Active · [用户指定的开发与测试范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8212771950) · [本机验收](tasks/active/issue315-toolbox.md)
+
+保留 D284 的默认只读与 D289 的开票专用权限。按原 D279-V3 业务范围分别设置[上传](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)与[收票草稿](../tools/ainuoke-bridge/ainuoke_bridge/edge_review.py)的专用操作。原引擎负责本人确认和回执，内网端独立复核，按[当前任务逐步放行](../server/edge/relay.ts)。只普通保存，结果不明保留占位。此次不启用正式写入。
+
 ### D289-V2.6 · 付款单的报关金额精度
 
 2026-12-30 · Active · [决定和验证](tasks/active/issue289-first-save.md)。补充 D289-V2.5。仅对付款申请明细的报关金额，允许精确原值或原值十进制四舍五入到两位。原始报关金额、上限和所有结算字段不变。[新单保存前后](../tools/ainuoke-bridge/ainuoke_bridge/plan_draft.py)与[历史只读回查](../tools/ainuoke-bridge/ainuoke_bridge/plan_readback.py)共用判断。任何已发起但结果不明的申请都不得自动重发。

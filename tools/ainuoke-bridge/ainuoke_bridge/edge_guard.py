@@ -12,6 +12,8 @@ from .ainuoke_client import AinuokeClient
 POLICY = "next-intranet-284-v1"
 PIN = "691d89ae50b811e85ea315abfae0f4e4b8c5b3cecfaaced7296fd4391adfa92d"
 ROLE = "WEAVEOPS_EDGE_ROLE"
+UPLOAD_GRANT = Path("/private/allow-uploads")
+REVIEW_GRANT = Path("/private/allow-review-drafts")
 DRAFT_GRANT = Path("/private/allow-plan-drafts")
 LEASE = Path("/run/edge/lease.json")
 BUDGET = Path("/edge-state/probe")
@@ -93,11 +95,20 @@ def check(url, method, body, timeout, *, draft=None):
         raise ValueError("edge_lease")
     if draft is not None:
         from .edge_plan import Draft
-        if (role != "personal" or os.environ.get("WEAVEOPS_PLAN_DRAFTS") != "1" or
-                type(draft) is not Draft or DRAFT_GRANT.read_text().strip() != pin or
+        from .edge_review import ReviewDraft
+        from .edge_upload import Upload
+        # Each command owns a separate permission, even when two commands
+        # use the same upstream form. A subclass cannot claim another grant.
+        capability = {
+            Draft: ("WEAVEOPS_PLAN_DRAFTS", DRAFT_GRANT, "plan-"),
+            ReviewDraft: ("WEAVEOPS_EDGE_REVIEW_DRAFTS", REVIEW_GRANT, "review-"),
+            Upload: ("WEAVEOPS_EDGE_UPLOADS", UPLOAD_GRANT, "upload-"),
+        }.get(type(draft))
+        if (role != "personal" or not capability or os.getenv(capability[0]) != "1" or
+                capability[1].read_text().strip() != pin or
                 not url.startswith(base + "/kaijin/") or not exact(base)):
-            raise ValueError("edge_plan")
-        kind = "plan-" + draft.consume(method, url[len(base):], body, lease)
+            raise ValueError("edge_write")
+        kind = capability[2] + draft.consume(method, url[len(base):], body, lease)
     elif method == "GET" and url == base + AinuokeClient.LOGIN_PATH:
         # The collector identity pins non-personal roles. Personal logins use
         # their own credentials even when the ERP username is the same.
@@ -128,7 +139,7 @@ def check(url, method, body, timeout, *, draft=None):
     try:
         if os.fstat(fd).st_size >= 8 * 1024 * 1024 or os.write(fd, record) != len(record):
             raise ValueError("edge_audit")
-        if kind == "login" or kind.startswith("plan-"):
+        if kind == "login" or draft is not None:
             os.fsync(fd)
     finally:
         os.close(fd)
