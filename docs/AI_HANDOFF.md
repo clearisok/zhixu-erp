@@ -1,13 +1,9 @@
-# 织序 Next · 开票需求与手动上传
+# 织序 Next · 工具箱权限
 
-2026-12-31 · main **43a0fc44b539f2e423fcd7d910337cacbead383d** · [#289 双入口](tasks/active/issue289-existing-pp.md) · [#315 合同和发票](tasks/active/issue315-toolbox.md) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8247405228)
+2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#326 v1 A 工具箱按用户授权](tasks/active/issue326-toolbox-grants.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8250021376)
 
-[主线 #318](https://github.com/clearisok/zhixu-erp/pull/318) 已合入。[手动上传独立部署](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247486744)仅为指定本人开放，保留防重，不自动补传旧批次。收票对账建单仍关闭。该部署未包含 #323。
+`feat/module-326` 仅开发和隔离测试。已在 PostgreSQL 16、Chromium 和断网模拟传输中验证原权限继承、两项分开勾选、本人确认、撤权、重启后旧任务失效及对账草稿防重。按[隔离验证和切换条件](tasks/active/issue326-toolbox-grants.md)复查。
 
-[PR #323](https://github.com/clearisok/zhixu-erp/pull/323) 仅同步主线及隔离复测。内网开票专用开关生效时，所有登录用户可选表格或本人草拟 PP。原单整单核平，经本人确认才更新并回查，不签发生成许可。上限设置仍限管理员。未验证真实 ERP 权限与单据。合并及上线另需授权。
+等待评审。禁止将本机结果计作真实 ERP 验收。保留 #289 和 #315 的独立行为。未修改正式站，未合并，未代用户办理业务。
 
-从 `feat/module-289` 的 `296d92f140b2113a84af4b95761c2f7f45f58c24` 整合。按[本机验收说明](tasks/active/issue289-existing-pp.md#隔离验收)只使用合成资料，核对两侧权限和浏览器回执。
-
-整合提交 `8ede881d358828fbf3b5ed975d813d721f0ccd92` 已完成[本机复测](tasks/active/issue289-existing-pp.md#2026-12-31--同步主线)。以 PR 最新提交的检查状态为准，保留独立评审和用户验收。
-
-[上阶段开票需求](tasks/completed/2026-12-31-before-323-sync/289-AI_HANDOFF.md) · [主线手动上传](tasks/completed/2026-12-31-before-323-sync/main-AI_HANDOFF.md)
+[上阶段交接](tasks/completed/2026-12-31-before-326/AI_HANDOFF.md)

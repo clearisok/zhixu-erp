@@ -1,0 +1,22 @@
+{
+  "baselineSha": "a483099138238d9b3edc5bcabf2ececc1e8e5776",
+  "level": "V2",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue326-toolbox-grants.md"
+  },
+  "pages": [
+    "user-permissions"
+  ],
+  "paths": [
+    "features/permissions/admin-settings.css",
+    "features/permissions/components/server-user-permission-page.tsx",
+    "features/permissions/server/team-access-client.ts"
+  ],
+  "visibleDifference": "启用管理模式的 Next 用户新建与编辑窗口在角色下方增加两项独立工具箱权限，标明将授予或收回以及草稿会占用待应付明细。沿用原保存操作。",
+  "evidence": [
+    "docs/tasks/active/issue326-toolbox-grants.md",
+    "server/integration/team-access-ui.integration.test.mjs",
+    "server/integration/toolbox-writes-ui.integration.test.mjs"
+  ]
+}

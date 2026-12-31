@@ -18,6 +18,7 @@ import threading
 
 from .personal_session import PersonalSessions, local_sessions
 from .edge_sessions import RemoteSessions
+from .tool_grants import permitted
 from .plan_limits import mount_plan, parse_rule
 from .plan_draft import check_plan, process_plan_draft, rejected, valid_request_id, validate_plan
 from .plan_readback import readback
@@ -55,11 +56,13 @@ class PersonalDesk:
         self.remote = isinstance(sessions, RemoteSessions)
         self.read_only = self.remote or os.environ["TOOL_READ_ONLY"] != "0"
         self.lock = threading.RLock()
+        self.upload_grants = {}  # only live, manually confirmed jobs in this employee's session
         self.checked = {}  # local job -> (connection generation, checked revision)
 
     def invalidate(self):
         self.generation = None
         self.checked.clear()
+        self.upload_grants.clear()
         if self.service:
             with self.service.lock:
                 self.service.disconnect()
@@ -199,7 +202,8 @@ class PersonalDesk:
         restricted = (self.remote and os.getenv("WEAVEOPS_EDGE_ONLY") == "1"
                       and os.getenv("TOOL_READ_ONLY") == "1")
         uploads = restricted and os.getenv("TOOL_EDGE_UPLOADS") == "1"
-        auto_uploads = uploads and os.getenv("TOOL_EDGE_AUTO_UPLOADS") == "1"
+        managed = "TOOL_GRANT_SOCKET" in os.environ
+        auto_uploads = uploads and not managed and os.getenv("TOOL_EDGE_AUTO_UPLOADS") == "1"
         reviews = restricted and os.getenv("TOOL_EDGE_REVIEW_DRAFTS") == "1"
 
         def edge_authorized():
@@ -210,7 +214,8 @@ class PersonalDesk:
                 return False
             upload = request.headers.get("X-Tool-Upload") == "1"
             review_cap = request.headers.get("X-Tool-Review") == "1"
-            if upload == review_cap:
+            if upload == review_cap or not permitted(
+                    self.actor, "upload" if upload else "review", request.headers.get("X-Tool-Grant")):
                 return False
             if review_cap:
                 return reviews and request.path == "/api/review/draft"
@@ -251,7 +256,11 @@ class PersonalDesk:
                 return
             if mode != "auto":
                 require_check(job)
-            return original_grant(c, b, job, info, epoch, mode)
+            result = original_grant(c, b, job, info, epoch, mode)
+            if managed and mode != "auto":
+                row = c.execute("SELECT epoch, revision, granted FROM delivery WHERE job=?", (job["id"],)).fetchone()
+                self.upload_grants[job["id"]] = (tuple(row), request.headers.get("X-Tool-Grant"))
+            return result
 
         def repair(c, job, data, epoch):
             require_check(job)

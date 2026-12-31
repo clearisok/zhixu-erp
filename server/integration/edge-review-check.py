@@ -41,6 +41,15 @@ class ReviewTests(TestCase):
             (self.f.root / "offline-scenario").write_text(fault)
         return edge_review.submit(self.desk, self.f.key, self.plan, self.progress.append)
 
+    def test_managed_permission_must_still_be_valid_before_dispatch(self):
+        with patch.dict(os.environ, TOOL_GRANT_SOCKET="private"), \
+                patch("ainuoke_bridge.tool_grants.permitted", return_value=False) as permission, \
+                patch.object(self.desk.sessions, "tool_write") as send:
+            self.assertEqual(self.submit()["state"], "blocked")
+            permission.assert_called_once_with(self.desk.actor, "review", None)
+            send.assert_not_called()
+        self.assertFalse(self.progress)
+
     def test_verified_ordinary_save_and_readback(self):
         import invoice
         result = self.submit()

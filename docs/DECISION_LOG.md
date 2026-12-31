@@ -1,5 +1,11 @@
 # 决策日志
 
+### D326 · 工具箱逐人授权和本人确认
+
+2026-12-31 · Active · [v1 A 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8250021376) · [验证与切换边界](tasks/active/issue326-toolbox-grants.md)
+
+启用此模式的 Next 站点由系统管理员在用户管理中独立授权合同及发票上传、发票对账生成付款单草稿。沿用 D315 的先核对再确认，禁用导入即上传。保留原两人的有效权限。角色、开票需求权限及普通工具访问均不授予新写入。[用户事务](../server/auth/team-access.ts)记录增减和版本，[工作进程](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)在交付前校验当前版本。仅限本人连接及指定内网。D289 的开票规则保持独立。仅开发和隔离验证，无正式切换。
+
 ### D289-V2.7 A · 双入口和原草稿独立确认
 
 2026-12-31 · Active · [用户决定与验证](tasks/active/issue289-existing-pp.md)。替代单人限制。保留 D289-V2.5 的按回执回查及 D289-V2.6 的新单精度规则。新增[本人 PP 整单读取与更新](../tools/ainuoke-bridge/ainuoke_bridge/plan_existing.py)，内网开票专用权限面向所有登录用户。原单按来源唯一对应，核平确认后只补电汇与调整金额，保留原备注。已有分摊一致时保留，不重复保存。沿用[持久意图](../server/toolbox-plan-records.ts)及[内网逐步许可](../server/edge/plan-drafts.ts)，不给已有 PP 签发生成许可。禁止送审、付款及回执不明时重试。历史、个人账号及其他功能权限隔离不变。

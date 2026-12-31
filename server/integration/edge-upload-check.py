@@ -176,6 +176,34 @@ class UploadCheck(TestCase):
         self.assertFalse(self.client.fake.last_save["isFlow"])
         self.assertNotIn("/dfc/", json.dumps(self.sent))
 
+    def queued_contract(self):
+        import queue_db as q
+        self.client.prepare([("one.pdf", self.samples.source(["F26000012"]))])
+        self.client.run_one()
+        doc = self.client.get_doc()
+        self.assertEqual(self.client.grant(True, [{k: doc[k] for k in ("id", "revision", "number")}]).status_code, 200)
+        with q.db() as c:
+            identity = c.execute("SELECT epoch, revision, granted FROM delivery WHERE job=?", (doc["id"],)).fetchone()
+        self.desk.upload_grants = {doc["id"]: (tuple(identity), str(uuid4()))}
+
+    def test_revocation_after_reservation_blocks_dispatch(self):
+        self.queued_contract()
+        with patch.dict(os.environ, TOOL_GRANT_SOCKET="private"), \
+                patch.object(edge_upload, "permitted", side_effect=[True, True, False]) as permission:
+            self.client.run_one()
+        self.assertEqual(permission.call_count, 3)
+        self.assertFalse(self.desk.upload_grants)
+        self.assertEqual(self.client.get_doc()["state"], "failed")
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_worker_restart_cannot_replay_queued_consent(self):
+        self.queued_contract()
+        self.desk.upload_grants.clear()
+        with patch.dict(os.environ, TOOL_GRANT_SOCKET="private"):
+            stop = self.client.run_one(ok=False)
+        self.assertIn("授权已过期", stop["error"])
+        self.assertFalse(self.sent or self.client.fake.writes)
+
     def test_contract_manual_and_replay(self):
         self.client.prepare([("one.pdf", self.samples.source(["F26000012"]))])
         self.client.run_one()

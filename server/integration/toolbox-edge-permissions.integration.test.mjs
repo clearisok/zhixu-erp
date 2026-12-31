@@ -74,13 +74,24 @@ test("private account service rejects mixed, stale and out-of-scope grants befor
     root: join(storage, "source"), python: join(storage, "unused"), storage,
     readOnly: true, planDrafts: true, ...edgeToolUsers(env(a, b)),
   });
-  const probe = async (actor, path, headers) => {
+  const probe = async (actor, path, headers, port = tools) => {
     const response = { setHeader() {}, end() {} };
-    await tools.serve({
+    await port.serve({
       method: "POST", url: "/tasks/" + path, headers: { "x-tool-actor": actor, ...headers },
     }, response, async () => ({ state: "enabled", connected: false }));
     return response.statusCode;
   };
+  const managed = new PersonalTools({
+    root: join(storage,"source"), python: join(storage,"unused"), storage,
+    readOnly:true, ...edgeToolUsers(env(a,b)), grantSocket:join(storage,"absent.sock"),
+  });
+  const token = { "x-tool-grant":randomUUID() };
+  // Never downgrade on a missing authority, stale release or injected header.
+  assert.equal(await probe(a, submit, uploadHeader, managed), 403);
+  assert.equal(await probe(a, submit, {...uploadHeader,...token}, managed), 403);
+  assert.equal(await probe(b, draft, {...reviewHeader,...token}, managed), 403);
+  assert.equal(await probe(a, "batches", {...uploadHeader,...token}, managed), 403);
+  assert.equal(await probe(a, submit, {...uploadHeader,...token}), 403);
   assert.equal(await probe(a, submit, uploadHeader), 409);
   assert.equal(await probe(b, draft, reviewHeader), 409);
   assert.equal(await probe(b, submit, uploadHeader), 403);
