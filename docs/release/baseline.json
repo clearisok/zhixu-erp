@@ -8051,6 +8051,18 @@
       "sha256": "61c8dc10051f31cae86929947fb3945017add395d27cdf25483f4ce82e419458",
       "supersedes": "next-289-first-save-decisions-20261230",
       "changeReason": "Record the approved second source for authenticated employees, a separate confirmation to update the same owned draft, and verification before and after saving."
+    },
+    {
+      "id": "next-289-existing-pp-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8ede881d358828fbf3b5ed975d813d721f0ccd92",
+      "sha256": "355df8ab590c634bdaab2f3186c294810578ba60f4c5eae61f47faa8a2464540",
+      "mergeOf": [
+        "next-315-merge-decisions-20261231",
+        "next-289-existing-pp-decisions-20261231"
+      ],
+      "changeReason": "Preserve both reviewed decision histories and keep existing PP updates separate from manual uploads and invoice reconciliation."
     }
   ],
   "pages": [
