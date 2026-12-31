@@ -120,7 +120,7 @@ async function exercise(t, nativeZoom) {
             Math.abs(innerWidth * devicePixelRatio - outerWidth) < 2`, "native window size");
           if (path === "materials") {
             await has("常规跟料");
-            await click("全部 23 列");
+            await click("全部 26 列");
             await until("!!document.querySelector('.mt-wide table')", "wide material ledger");
           }
           await check(name, path === "materials");
@@ -202,7 +202,7 @@ async function exercise(t, nativeZoom) {
     await screen("w25-stock");
     await click("按款分组");
     await has("1–2 / 4");
-    await click("全部 23 列");
+    await click("全部 26 列");
     await until("document.querySelectorAll('.mt-wide table').length === 2", "two styles");
     await check("wide", true);
     await screen("w28-materials-grouped");
@@ -275,6 +275,15 @@ async function exercise(t, nativeZoom) {
       assert.deepEqual(await pageRows(), secondPage, "export keeps the active page");
       return sheet.getSheetValues();
     };
+    await click("全部 26 列");
+    const complete = await download();
+    assert.deepEqual(complete.getRow(1).values.slice(7, 10), ["大身颜色", "对应色订单数", "单耗（含损耗）"]);
+    const multi = complete.getRows(2, 48).find(row => row.getCell(2).value === "IN-0");
+    assert.deepEqual(multi.values.slice(7, 10), ["墨黑\n松绿", "40 件\n60 件", "0.525 米/件\n0.525 米/件"]);
+    assert.equal(multi.getCell(9).alignment.wrapText, true);
+    const single = complete.getRows(2, 48).find(row => row.getCell(2).value === "IN-2");
+    assert.equal(single.getCell(9).value, 0.5);
+    assert.match(single.getCell(9).numFmt, /米\/件/);
     await click("常规跟料");
     await until("!!document.querySelector('.mt-custom tbody')", "personal columns");
     await evaluate("document.querySelector('[aria-label=按入库数排序]').click()");

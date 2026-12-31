@@ -230,7 +230,7 @@
   .wn .mt-wide .wg-track-table tr td:first-child::before {
     display: block;
   }
-  .wn .mt-wide .wg-track-table tr td:is(:nth-child(5), :nth-child(23)) {
+  .wn .mt-wide .wg-track-table tr td:is(:nth-child(5), :last-child) {
     grid-column: span 2;
   }
   .wn .mt-grid .wg-track-table tr {
@@ -1215,7 +1215,7 @@
   .wn .mt-grid:not(.mt-wide) .wg-track-table tr td:last-child {
     grid-column: span 1;
   }
-  .wn .mt-grid.mt-wide .wg-track-table tr td:nth-child(22) {
+  .wn .mt-grid.mt-wide .wg-track-table tr td:nth-last-child(2) {
     grid-column: 1/-1;
   }
   .wn .mt-grid.mt-flat:not(.mt-wide) .wg-track-table tr td:first-child {
@@ -1552,7 +1552,16 @@
   }
 }
 
-/* The 21-column preset has fixed sticky offsets. Personal groups can place
+.wn .mt-grid .mt-garment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+@container logistics (min-width: 881px) {
+  .wn .mt-grid .mt-garment { white-space: pre; }
+}
+
+/* The full preset has fixed sticky offsets. Personal groups can place
    any field at any position, so keep the header sticky only vertically. */
 @container logistics (min-width: 881px) {
   .wn .mt-workspace .mt-grid.mt-wide.mt-custom .wg-track-table table {

@@ -10,6 +10,7 @@ import type {
 import type { GpsTrack } from "./gps-source.js";
 import { approvedPurchase, digest } from "./demand-exceptions.js";
 import { colorKey, materialsByTrack } from "./tracking-index.js";
+import { garmentDetails, type readMaterialColors } from "./material-colors.js";
 import {
   round,
   spec,
@@ -118,12 +119,14 @@ function join(sources: Material[]): Material {
   return r;
 }
 
+function conversion(r: Material, from: string, rates: Rates) {
+  return from === r.unit
+    ? 1
+    : rates.get(unitKey(r.kind, r.name, from, r.unit))?.factor;
+}
 function choice(r: Material, d: Demand, rates: Rates): DemandChoice {
   const from = d.requestUnit || d.purchaseUnit || r.unit;
-  const factor =
-    from === r.unit
-      ? 1
-      : rates.get(unitKey(r.kind, r.name, from, r.unit))?.factor;
+  const factor = conversion(r, from, rates);
   const amount =
     from && r.unit && factor && !r.unitMixed ? round(d.n * factor) : null;
   const date = d.createdAt || d.date;
@@ -458,7 +461,11 @@ function apply(b: Basis, record: DecisionRecord | undefined) {
 // Cache only the immutable, unconfirmed projection for one feed and rule set.
 // Never cache an actor, order ownership or a team's saved decisions.
 const cache = new WeakMap<GpsTrack, { signature: string; data: Basis[] }>();
-export function demandView(records: DecisionRecord[], units: UnitRule[]) {
+export function demandView(
+  records: DecisionRecord[],
+  units: UnitRule[],
+  colors?: Awaited<ReturnType<typeof readMaterialColors>>,
+) {
   const rates = new Map(units.map((u) => [ruleKey(u), u]));
   const latest = new Map(records.map((t) => [t.orderId + ":" + t.key, t]));
   const version = digest(units.map((u) => [ruleKey(u), u.factor]));
@@ -489,7 +496,12 @@ export function demandView(records: DecisionRecord[], units: UnitRule[]) {
   function project(track: GpsTrack, orderId: string) {
     return items(track, orderId)?.map(({ material, row }) => {
       const { key, status, quantity, reason, issue } = row;
-      return { ...material, demand: { key, status, quantity, reason, issue } };
+      const result = { ...material, demand: { key, status, quantity, reason, issue } };
+      if (colors) {
+        result.garment = garmentDetails(material, row, colors.get(orderId) ?? [],
+          (from) => conversion(material, from, rates));
+      }
+      return result;
     });
   }
   return { items, project };

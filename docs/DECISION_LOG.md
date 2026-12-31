@@ -1,5 +1,9 @@
 # 决策日志
 
+### D327 · Next 物料详情的成衣分色和含损耗单耗
+
+2026-12-31 · Active · [需求和界面对照](tasks/active/issue327-material-fields.md)。扩展 D239-P、D254-A 至 [26 个可选字段](../server/cargo/material-fields.ts)。保留原物料颜色。按 D226-V5 选用的申购明细，在同一有效订单内[核对适用的成衣色和订单件数](../server/cargo/material-colors.ts)。采用 [申购净单耗与损耗百分比](../server/cargo/tracking-index.ts) 算每件含损用量。单耗只供对照，不以采购或需求总量反推，不改变 D-114、需求确认、库存或齐套。多色在同一行对应展示，三列均不跨物料合计。
+
 ### D289-V2.7 A · 双入口和原草稿独立确认
 
 2026-12-31 · Active · [用户决定与验证](tasks/active/issue289-existing-pp.md)。替代单人限制。保留 D289-V2.5 的按回执回查及 D289-V2.6 的新单精度规则。新增[本人 PP 整单读取与更新](../tools/ainuoke-bridge/ainuoke_bridge/plan_existing.py)，内网开票专用权限面向所有登录用户。原单按来源唯一对应，核平确认后只补电汇与调整金额，保留原备注。已有分摊一致时保留，不重复保存。沿用[持久意图](../server/toolbox-plan-records.ts)及[内网逐步许可](../server/edge/plan-drafts.ts)，不给已有 PP 签发生成许可。禁止送审、付款及回执不明时重试。历史、个人账号及其他功能权限隔离不变。

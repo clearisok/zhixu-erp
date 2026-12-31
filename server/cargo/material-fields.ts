@@ -9,6 +9,9 @@ const positions = new Map<string, number>([
   ["purchaseMode", 3],
   ["spec", 4],
   ["color", 5],
+  ["bodyColor", 24],
+  ["colorQuantity", 25],
+  ["usageWithLoss", 26],
   ["unit", 6],
   ["need", 7],
   ["purchase", 9],
@@ -32,11 +35,14 @@ export const materialFields = Array.from(positions, ([id, index]) => ({
   label: columns[index],
 }));
 export const fieldDefaults = ["name", "color"];
+export function isGarmentField(index: number) {
+  return index === 24 || index === 25 || index === 26;
+}
 export const fieldModes = {
   常用列: [-1, 7, 9, 10, 11, 18, 19, 20],
   入库: [-1, 6, 7, 9, 10, 11, 22, 12, 13, 23, 14],
   出运: [-1, 6, 14, 15, 16, 17, 18, 19, 20],
-  "全部 23 列": [...positions.values()],
+  "全部 26 列": [...positions.values()],
 };
 export function fieldColumns(ids: string[], flat: boolean) {
   if (!ids.includes("name") || new Set(ids).size !== ids.length) return null;

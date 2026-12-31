@@ -1,3 +1,5 @@
+2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#327 物料已选字段排序与成衣分色](tasks/active/issue327-material-fields.md) · [物料详情](features/NEXT_DESK.md) · [D327](DECISION_LOG.md)
+
 2026-12-31 · main **43a0fc44b539f2e423fcd7d910337cacbead383d** · [#323 兼容主线手动上传](tasks/active/issue289-existing-pp.md) · [复测范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8247405228)
 
 2026-12-31 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#289 v2.7 A 双入口与原草稿更新](tasks/active/issue289-existing-pp.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8246216114)
