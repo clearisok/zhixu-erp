@@ -8030,6 +8030,18 @@
       "sha256": "237375275a0c1fc9ab7a0fd25e252611c68cfcef1510b2bfa18a0980a69e77d3",
       "supersedes": "next-275-v39-decision-log-after-312",
       "changeReason": "Record D315 and keep the earlier decision history. The scoped intranet upload and reconciled draft operations remain disabled by default."
+    },
+    {
+      "id": "next-315-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "58152a369d25485962065e97efd46ca518e53a31",
+      "sha256": "ced7dc0571bfc5a26376073400be36509a6f20eb7966d5910556d00c85d5e0d3",
+      "mergeOf": [
+        "next-289-first-save-decisions-20261230",
+        "next-315-toolbox-decisions-20261230"
+      ],
+      "changeReason": "Retain the complete main and #315 decision histories and record the manual-only synthetic upload trial."
     }
   ],
   "pages": [

@@ -7,6 +7,8 @@
 | 合同及发票上传 | `WEAVEOPS_EDGE_UPLOADS` | `WEAVEOPS_EDGE_UPLOAD_USERS` | `allow-uploads` |
 | 收票草稿 | `WEAVEOPS_EDGE_REVIEW_DRAFTS` | `WEAVEOPS_EDGE_REVIEW_USERS` | `allow-review-drafts` |
 
+[本轮隔离验收](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8246369339)只给单名临时测试用户上传资格。内网自动上传还要求网页和个人服务分别核实 `WEAVEOPS_EDGE_AUTO_UPLOAD_USERS` 的交集及原上传资格，默认无名单。本次不配置自动资格。创建批次不签发手动许可，只有本人在当前连接确认对应批次后才签发。旧自动任务在执行前和登记防重记录前都复查权限。通用写、收票草稿和开票专用请求不能相互替代。原助手的独立机制保留。
+
 [中继](../../server/edge/relay.ts)只签发当前任务下一步许可。附件按单份传送，含编码和元数据不超过 16 MiB。内网按业务参数复查并自行构造请求，不接收外来地址、凭据或任意表单。读取权限及开票草稿原有上限保持不变。停止批次撤销该次后续许可，不能撤回上游已收到的请求。保留回执、摘要和未决占位，禁止自动重发。回退时停用对应许可并确认在途状态，保留现场。发布前须另核实四端一致、备份、恢复、业务权限与真实内网环境。
 
 ## 本人内网建单 · #289 v2.6

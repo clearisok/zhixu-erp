@@ -8,6 +8,7 @@ import { actorPattern } from "./contract.js";
 
 export type EdgeToolUsers = {
   edgeUploadUsers?: ReadonlySet<string>;
+  edgeAutoUploadUsers?: ReadonlySet<string>;
   edgeReviewUsers?: ReadonlySet<string>;
 };
 
@@ -19,7 +20,10 @@ export function edgeToolUsers(env: NodeJS.ProcessEnv): EdgeToolUsers {
     new Set(value?.split(",").map((id) => id.trim()).filter((id) => actorPattern.test(id)));
   return {
     ...(env.WEAVEOPS_EDGE_UPLOADS === "1"
-      ? { edgeUploadUsers: users(env.WEAVEOPS_EDGE_UPLOAD_USERS) } : {}),
+      ? {
+          edgeUploadUsers: users(env.WEAVEOPS_EDGE_UPLOAD_USERS),
+          edgeAutoUploadUsers: users(env.WEAVEOPS_EDGE_AUTO_UPLOAD_USERS),
+        } : {}),
     ...(env.WEAVEOPS_EDGE_REVIEW_DRAFTS === "1"
       ? { edgeReviewUsers: users(env.WEAVEOPS_EDGE_REVIEW_USERS) } : {}),
   };

@@ -199,6 +199,7 @@ class PersonalDesk:
         restricted = (self.remote and os.getenv("WEAVEOPS_EDGE_ONLY") == "1"
                       and os.getenv("TOOL_READ_ONLY") == "1")
         uploads = restricted and os.getenv("TOOL_EDGE_UPLOADS") == "1"
+        auto_uploads = uploads and os.getenv("TOOL_EDGE_AUTO_UPLOADS") == "1"
         reviews = restricted and os.getenv("TOOL_EDGE_REVIEW_DRAFTS") == "1"
 
         def edge_authorized():
@@ -216,7 +217,7 @@ class PersonalDesk:
             if not uploads:
                 return False
             if request.path == "/api/batches":
-                return request.get_json().get("mode") == "auto"
+                return auto_uploads and request.get_json().get("mode") == "auto"
             return bool(re.fullmatch(r"/api/batches/[0-9a-f]{32}/(?:invoice-review/)?submit", request.path))
 
         def check_login():
@@ -244,6 +245,10 @@ class PersonalDesk:
                 raise queue.Problem("请用当前艾诺科账号重新核对单据后再确认。", 409)
 
         def grant(c, b, job, info, epoch, mode):
+            if mode == "auto" and self.remote and not auto_uploads:
+                # A batch created under an older grant can finish checking,
+                # but must never schedule an upload on the new connection.
+                return
             if mode != "auto":
                 require_check(job)
             return original_grant(c, b, job, info, epoch, mode)

@@ -99,17 +99,22 @@ for (const edge of [false, true]) test(
         const auto = () =>
           evaluate("document.querySelector('#autoSwitch').getAttribute('aria-checked')");
         assert.equal(await auto(), "false");
-        await click("#autoSwitch");
-        await has("开启自动上传");
-        assert.ok(await evaluate("document.querySelector('#approve').disabled"));
-        await click("#exclusiveBatch");
-        await click("#approve");
-        await until(
-          "document.querySelector('#autoSwitch').getAttribute('aria-checked')==='true'",
-          "enable automatic upload",
-        );
-        await visit("/toolbox/upload");
-        assert.equal(await auto(), "false");
+        if (edge) {
+          await has("核对后手动确认单份或批量上传");
+          assert.ok(await evaluate("document.querySelector('#autoSwitch').disabled && !document.querySelector('#autoSwitch').getClientRects().length"));
+        } else {
+          await click("#autoSwitch");
+          await has("开启自动上传");
+          assert.ok(await evaluate("document.querySelector('#approve').disabled"));
+          await click("#exclusiveBatch");
+          await click("#approve");
+          await until(
+            "document.querySelector('#autoSwitch').getAttribute('aria-checked')==='true'",
+            "enable automatic upload",
+          );
+          await visit("/toolbox/upload");
+          assert.equal(await auto(), "false");
+        }
         await select("#files", "invoice.pdf");
         await until(
           "!document.querySelector('#uploadSelection').disabled && location.hash.startsWith('#batch-')",

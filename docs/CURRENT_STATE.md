@@ -5,3 +5,5 @@
 原任务提交 `967a186aecb143c4b0d7320ce226278c178ff5e4`，恢复时干净。保留主线 #317 的固定报表筛选、#319 的本人原单回查与 #320 的首次电汇分摊保存和精度校验。保留 #315 原有独立权限。仅在临时环境用合成资料测试本人手动上传，收票建单与自动上传保持关闭。未连接真实内网，未授权合并 PR 或部署。测试通过不代表本人验收。
 
 [操作](features/NEXT_DESK.md) · [权限](features/NEXT_EDGE.md) · [原分支记录](tasks/completed/2026-12-31-before-315-integration/315-CURRENT_STATE.md) · [主线记录](tasks/completed/2026-12-31-before-315-integration/main-CURRENT_STATE.md)
+
+本机手动上传与防重验收用例通过。单份确认和批量确认各自保留排他检查，旧自动授权不能触发本轮上传。详见[测试记录](tasks/active/issue315-toolbox.md#整合验证--2026-12-31)。等待用户验收。

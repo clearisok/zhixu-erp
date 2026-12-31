@@ -6,6 +6,7 @@ window.deskClient = (() => {
   const limited = data.limited === "true";
   const intranet = data.intranet === "true";
   const uploadWrites = data.uploadWrites === "true";
+  const autoUploads = uploadWrites && data.autoUploads === "true";
   const reviewWrites = data.reviewWrites === "true";
   const reviewLimit = intranet ? "仅核对 · 生成草稿已暂停" : "本机验收 · 仅核对";
   const settings = "/system-settings/ainuoke-account";
@@ -292,9 +293,10 @@ window.deskClient = (() => {
   function ready() {
     status.batch_enabled = true;
     if (planRule) showRule();
-    if (!uploadWrites || !reviewWrites) {
-      if (!uploadWrites) byId("autoSwitch").disabled = true;
+    if (!autoUploads || !reviewWrites) {
+      if (!autoUploads) byId("autoSwitch").disabled = true;
       const limit = () => {
+        if (uploadWrites && !autoUploads) byId("modeNote").textContent = "核对后手动确认单份或批量上传。";
         if (!uploadWrites) byId("modeNote").textContent = intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。";
         if (!reviewWrites) byId("reviewMode").textContent = reviewLimit;
       };
@@ -330,7 +332,7 @@ window.deskClient = (() => {
   }
   return {
     active: () => !identityLost,
-    uploadWrites,
+    autoUploads,
     reviewWrites,
     reviewLimit,
     // The edge channel only accepts normal batch confirmations. Retain

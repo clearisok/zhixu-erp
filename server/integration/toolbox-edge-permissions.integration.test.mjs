@@ -39,6 +39,7 @@ test("edge upload and review require independent grants and never enable plan or
   assert.deepEqual([...policy.edgeUploadUsers], [a]);
   assert.deepEqual([...policy.edgeReviewUsers], [b]);
   assert.equal(policy.planDraftUsers, undefined);
+  assert.equal(policy.edgeAutoUploadUsers.size, 0);
   assert.deepEqual(edgeToolUsers({ ...config, WEAVEOPS_EDGE_ONLY: "0" }), {});
   assert.deepEqual(edgeToolUsers({ ...config, WEAVEOPS_TOOLBOX_WRITES: "1" }), {});
   assert.deepEqual(edgeToolUsers({ ...config, WEAVEOPS_TOOLBOX_WRITES: undefined }), {});
@@ -83,6 +84,8 @@ test("private account service rejects mixed, stale and out-of-scope grants befor
   assert.equal(await probe(a, submit, { ...uploadHeader, ...reviewHeader }), 403);
   assert.equal(await probe(a, submit, { ...uploadHeader, "x-tool-writes": "1" }), 403);
   assert.equal(await probe(a, submit, { ...uploadHeader, "x-plan-drafts": "1" }), 403);
+  assert.equal(await probe(a, submit, { ...uploadHeader, "x-plan-readback": "1" }), 403);
+  assert.equal(await probe(a, "batches", uploadHeader), 403);
   assert.equal(await probe(a, submit, { "x-tool-upload": "1, 1" }), 403);
 });
 
@@ -129,7 +132,10 @@ test("real tool pages and task headers follow the employee and original tool per
     assert.match(buyer, /data-upload-writes="true" data-review-writes="false"/);
     assert.match(await page(b, path), /data-upload-writes="false" data-review-writes="true"/);
   }
+  assert.deepEqual(await post(a, "batches"), {});
+  policy.edgeAutoUploadUsers.add(a);
   assert.deepEqual(await post(a, "batches"), uploadHeader);
+  policy.edgeAutoUploadUsers.delete(a);
   assert.deepEqual(await post(a, submit), uploadHeader);
   assert.deepEqual(await post(b, draft), reviewHeader);
   assert.deepEqual(await post(b, "batches"), {});
@@ -143,7 +149,7 @@ test("real tool pages and task headers follow the employee and original tool per
   await post(b, draft, 403);
 });
 
-test("disposable edge worker permits opt-in auto intake only on the authorized connection", {
+test("manual edge worker refuses auto intake, mixed grants, stale tabs and legacy operations", {
   skip: missing, timeout: 45000,
 }, async (t) => {
   const a = randomUUID(), b = randomUUID();
@@ -184,11 +190,13 @@ test("disposable edge worker permits opt-in auto intake only on the authorized c
   assert.equal(await task(b, rb, "batches", { ...batchInfo(), mode: "check", exclusive: false }), 200);
   assert.equal(await task(b, rb, "batches", batchInfo(), uploadHeader), 403);
   assert.equal(await task(a, ra, "batches", batchInfo(), { "x-tool-writes": "1" }), 403);
-  assert.equal(await task(a, rb, "batches", batchInfo(), uploadHeader), 409);
-  assert.equal(await task(a, ra, "batches", batchInfo(), uploadHeader), 200);
+  assert.equal(await task(a, rb, submit, {}, uploadHeader), 409);
+  assert.equal(await task(a, ra, "batches", batchInfo()), 403);
+  assert.equal(await task(a, ra, "batches", batchInfo(), uploadHeader), 403);
+  assert.equal(await task(a, ra, "batches", { ...batchInfo(), mode: "check", exclusive: false }), 200);
   for (const op of ["inspect_replacement", "replace_invoice", "repair", "upload_fabric"]) {
     assert.equal(await task(a, ra, "jobs/" + "a".repeat(32), { op }), 403);
   }
   assert.equal((await tools.port(a, { action: "pause", revision: ra })).state, "paused");
-  assert.equal(await task(a, ra, "batches", batchInfo(), uploadHeader), 409);
+  assert.equal(await task(a, ra, submit, {}, uploadHeader), 409);
 });

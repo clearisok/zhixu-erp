@@ -56,6 +56,12 @@ def _validate(doc):
                     and len(set(choice["fields"])) == len(choice["fields"]))
 
 
+def _permitted_mode(mode):
+    return mode in ("review", "batch", "group") or (
+        mode == "auto" and os.getenv("TOOL_EDGE_AUTO_UPLOADS") == "1"
+    )
+
+
 def _reserve(task, epoch, doc):
     import batch
     import erp
@@ -63,7 +69,7 @@ def _reserve(task, epoch, doc):
     job, number, sha = task["id"], task["number"], doc["sha"]
     with q.db(True) as c:
         permit = batch.assert_scope(c, task, epoch)
-        require(permit["mode"] in ("auto", "review", "batch", "group"))
+        require(_permitted_mode(permit["mode"]))
         rows = json.loads(permit["record"])
         require(_hash(rows) == doc["recordsHash"] and permit["file_sha"] is None)
         started = q.now()
@@ -197,7 +203,8 @@ def install(desk, connection):
         current()
         with q.db() as c:
             grant = batch.assert_scope(c, task, epoch)
-            require(grant["mode"] in ("review", "batch", "auto", "group"))
+            if not _permitted_mode(grant["mode"]):
+                raise erp.Stop("当前只允许手动上传。请重新核对后再确认。")
         info = json.loads(task["info"])
         number, records = task["number"], info["api"]["records"]
         content, sha = delivery.artifact(task)

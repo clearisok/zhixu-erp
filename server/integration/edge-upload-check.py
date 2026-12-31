@@ -34,7 +34,7 @@ class UploadCheck(TestCase):
         source = os.environ["WO_ASSIST_ROOT"]
         self.enterContext(patch.dict(os.environ, TOOL_SOURCE=source, DATA_DIR=str(root),
                                      WEAVEOPS_EDGE_ROLE="personal", WEAVEOPS_EDGE_UPLOADS="1",
-                                     WEAVEOPS_EDGE_ONLY="1", TOOL_EDGE_UPLOADS="1",
+                                     WEAVEOPS_EDGE_ONLY="1", TOOL_EDGE_UPLOADS="1", TOOL_EDGE_AUTO_UPLOADS="1",
                                      WEAVEOPS_EDGE_GRANT="e"*64))
         self.erp = _engine()
         sys.path.insert(0, str(Path(source) / "tests"))
@@ -150,6 +150,22 @@ class UploadCheck(TestCase):
         path = seed(self.client, ("total", "total"))
         self.assertFalse(self.client.read(path)["groups"])
         self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_previously_signed_auto_upload_never_runs_under_manual_only_access(self):
+        for kind in ("contract", "invoice"):
+            with self.subTest(kind=kind):
+                if kind == "contract":
+                    self.client.prepare([("one.pdf", self.samples.source(["M2600102"]))], "auto", proof=True)
+                    self.client.run_one()
+                else:
+                    self.invoice()
+                self.assertTrue(self.client.report()["has_grants"])
+                with patch.dict(os.environ, TOOL_EDGE_AUTO_UPLOADS="0"):
+                    stopped = self.client.run_one(ok=False)
+                self.assertIn("只允许手动上传", stopped["error"])
+                self.assertFalse(stopped["expired"])
+                self.assertFalse(self.sent or self.client.fake.writes)
+                self.assertNotIn("file", self.steps)
 
     def test_invoice_auto(self):
         self.invoice()

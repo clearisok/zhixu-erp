@@ -74,8 +74,10 @@ def worker():
     edge_guard.REVIEW_GRANT = root / "review-grant"
     edge_review.CLAIMS = root / "review-claims"
     edge_upload.CLAIMS = root / "upload-claims"
-    for path in (edge_guard.UPLOAD_GRANT, edge_guard.REVIEW_GRANT):
-        path.write_text("e"*64)
+    for flag, path in (("WEAVEOPS_EDGE_UPLOADS", edge_guard.UPLOAD_GRANT),
+                       ("WEAVEOPS_EDGE_REVIEW_DRAFTS", edge_guard.REVIEW_GRANT)):
+        if os.environ.get(flag) == "1":
+            path.write_text("e"*64)
     edge_plan._engine()
     http = SyntheticHttp()
     edge_personal.build_opener = lambda *_: http

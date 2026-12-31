@@ -41,6 +41,7 @@ export class PersonalTools implements Owner {
     const owner = createOwner(undefined, {
       ...this.options, directory, socket, actor,
       edgeUploads: this.options.edgeUploadUsers?.has(actor),
+      edgeAutoUploads: this.options.edgeAutoUploadUsers?.has(actor),
       edgeReviewDrafts: this.options.edgeReviewUsers?.has(actor),
     });
     this.users.set(actor, { socket, owner });
@@ -84,7 +85,8 @@ export class PersonalTools implements Owner {
           req.headers["x-plan-drafts"] !== undefined || req.headers["x-plan-check"] !== undefined ||
           req.headers["x-plan-readback"] !== undefined ||
           (upload !== undefined && (upload !== "1" || operation.edgeWrite !== "upload" ||
-            !this.options.edgeUploadUsers?.has(actor))) ||
+            !this.options.edgeUploadUsers?.has(actor) ||
+            (path === "batches" && !this.options.edgeAutoUploadUsers?.has(actor)))) ||
           (review !== undefined && (review !== "1" || operation.edgeWrite !== "review" ||
             !this.options.edgeReviewUsers?.has(actor))))
         return sendJson(res, 403, { error: "当前账号未获此操作授权。" });

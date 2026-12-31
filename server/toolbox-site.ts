@@ -33,7 +33,7 @@ export type ToolSite = {
     item: Tool,
     allowed: Tool["id"][],
     plan?: { rule: PlanRule; administrator: boolean; settings: boolean },
-    edge?: { upload: boolean; review: boolean },
+    edge?: { upload: boolean; review: boolean; autoUpload?: boolean },
   ) => void;
 };
 
@@ -110,7 +110,7 @@ function adapt(get: (key: string) => string, planView: string) {
       " function route(){deskClient.route(showView,selectBatch,reset)}\n window.addEventListener('hashchange',route);\n",
     )
     .replaceAll("!currentPane()", "!deskClient.pane()")
-    .replace("function mode(value){", "function mode(value){if(!deskClient.uploadWrites)return;")
+    .replace("function mode(value){", "function mode(value){if(!deskClient.autoUploads)return;")
     .replace(
       "function renderTransfer(tx){",
       "function renderTransfer(tx){if(!deskClient.active())return;",
@@ -191,7 +191,7 @@ function adapt(get: (key: string) => string, planView: string) {
     adapted.includes("11443") ||
     adapted.includes("fetch(") ||
     !adapted.includes("deskClient.limitActions(r)") ||
-    !adapted.includes("deskClient.uploadWrites") ||
+    !adapted.includes("deskClient.autoUploads") ||
     !adapted.includes("deskClient.reviewWrites") ||
     !adapted.includes("deskClient.route(") ||
     !adapted.includes("deskRecords.bind(") ||
@@ -366,9 +366,10 @@ export function createToolSite(
     render(req, res, actor, item, allowed, plan, edge) {
       const uploadWrites = !readOnly || (intranet && !!edge?.upload);
       const reviewWrites = !readOnly || (intranet && !!edge?.review);
-      const markup = uploadWrites ? main : main.replace(
+      const autoUploads = uploadWrites && (!intranet || !!edge?.autoUpload);
+      const markup = autoUploads ? main : main.replace(
         "打开自动上传，或核对后批量提交。",
-        intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。",
+        uploadWrites ? "核对后手动确认单份或批量上传。" : intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。",
       );
       const tabs = toolbox
         .filter((t) => allowed.includes(t.id))
@@ -383,7 +384,7 @@ export function createToolSite(
       const content = plan?.settings ? planSettings(plan.rule) :
         `<div hidden>${hidden}<span id="host"></span><button id="connect"><span></span></button></div>
 <main class="wrap"><div id="woNotice" role="alert" hidden></div>${markup.replace('id="pageTitle">发票与合同<', 'id="pageTitle">' + item.title + "<").replace("将文件交给 WeaveOps 处理，随时查看核对和上传结果。", item.detail)}`;
-      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${intranet}" data-simulation="${simulation}" data-upload="${allowed.includes("upload")}" data-upload-writes="${uploadWrites}" data-review-writes="${reviewWrites}"${plan ? ` data-plan-rule='${JSON.stringify(plan.rule)}'` : ""}>
+      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${intranet}" data-simulation="${simulation}" data-upload="${allowed.includes("upload")}" data-upload-writes="${uploadWrites}" data-review-writes="${reviewWrites}" data-auto-uploads="${autoUploads}"${plan ? ` data-plan-rule='${JSON.stringify(plan.rule)}'` : ""}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${plan?.settings ? "开票上限设置" : item.title} · WeaveOps</title><link rel="icon" href="/branding/jingwei.svg" type="image/svg+xml" sizes="any">
 <link rel="stylesheet" href="${base}desk.css"><script defer src="${base}${plan?.settings ? "plan-settings" : "desk"}.js"></script></head>

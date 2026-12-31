@@ -150,6 +150,7 @@ export async function routeToolbox(
     // A dedicated grant does not imply access to the tool or the other action.
     // This is evaluated again for every task, including already-open pages.
     const edge = {
+      autoUpload: !!policy.edgeAutoUploadUsers?.has(actor.userId),
       upload: site.intranet && !site.writes && allowed.includes("upload") && !!policy.edgeUploadUsers?.has(actor.userId),
       review: site.intranet && !site.writes && allowed.includes("review") && !!policy.edgeReviewUsers?.has(actor.userId),
     };
@@ -188,7 +189,7 @@ export async function routeToolbox(
     if (!operation) throw new HttpError(404, "not_found", "未找到工具");
     const headers: Record<string, string> = { "X-Tool-Actor": actor.userId };
     if (operation.edgeWrite && site.intranet) {
-      if (edge[operation.edgeWrite]) {
+      if (edge[operation.edgeWrite] && (path !== "batches" || edge.autoUpload)) {
         headers[operation.edgeWrite === "upload" ? "X-Tool-Upload" : "X-Tool-Review"] = "1";
       } else if (path !== "batches") {
         // Batch creation also supports check-only imports. The private
