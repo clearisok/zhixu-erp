@@ -93,7 +93,7 @@ async function setup(t) {
       const raw = await r.text();
       assert.doesNotMatch(
         raw,
-        /"_plan"|"scope"|"application"|test-sample|sample-one|sample-two|jwtToken|sessionId/,
+        /"_plan"|"scope"|"application"|"stamp"|test-sample|sample-one|sample-two|jwtToken|sessionId/,
       );
       const value = JSON.parse(raw);
       if (Array.isArray(expected)) {
@@ -148,10 +148,10 @@ test("separate PP permission requires intranet-only mode without general writes"
     WEAVEOPS_PLAN_DRAFT_USERS: "a",
   };
   const site = { writes: false };
-  assert.deepEqual([...nextToolbox(env, site).planDraftUsers], ["a"]);
+  assert.equal(nextToolbox(env, site).allPlanUsers, true);
   for (const key of ["WEAVEOPS_EDGE_ONLY", "WEAVEOPS_TOOLBOX_WRITES", "WEAVEOPS_PLAN_DRAFTS"])
-    assert.equal(nextToolbox({ ...env, [key]: undefined }, site).planDraftUsers, undefined);
-  assert.equal(nextToolbox(env, { writes: true }).planDraftUsers, undefined);
+    assert.equal(nextToolbox({ ...env, [key]: undefined }, site).allPlanUsers, undefined);
+  assert.equal(nextToolbox(env, { writes: true }).allPlanUsers, undefined);
 });
 
 test(
@@ -637,3 +637,173 @@ test(
     );
   },
 );
+
+const manual = { pp: "PP9900001", target: "29.99", version: 0 };
+test("existing PP · user-owned whole document, single update, immutable linkage and no generation", options, async t => {
+  const { f, employee, policy } = await setup(t);
+  const a = await employee("finance", "sample-one");
+  const b = await employee("buyer", "sample-two");
+  await a.fault("manual");
+  await a.api("/existing", { ...manual, pp: "PP99" }, 400);
+  await a.api("/existing", { ...manual, ids: ["42"] }, 400);
+  await a.api("/existing", { ...manual, choices: {} }, 409);
+  const initial = await a.api("/existing", manual);
+  const edits = Object.fromEntries(initial.groups.map(group =>
+    [group.id, Object.fromEntries(group.lines.map(line => [line.id, line.value]))]));
+  const result = await a.api("/existing", { ...manual, choices: edits });
+  assert.notEqual(initial.preview, result.preview);
+  assert.equal(result.originalPP.current, "30.00");
+  assert.equal(result.originalPP.delta, "-0.01");
+  assert.equal(result.sourceCount, 3);
+  assert.equal(result.difference, "0.00");
+  assert.ok(result.text && result.preview);
+  await b.api("", { preview: result.preview }, 409);
+  const record = await a.api("", { preview: result.preview });
+  assert.equal(record.pp, manual.pp);
+  assert.equal(record.state, "saved");
+  assert.deepEqual(await a.api("/existing", manual), { related: record.id });
+  await b.api("/" + record.id, undefined, 404);
+  await b.fault("manual");
+  await b.api("/existing", manual, 409);
+  const token = await a.confirm(record);
+  await a.send(record, token, 409);
+  await a.api("/check", { id: record.id }, 409);
+  const update = "/" + record.id + "/update";
+  const send = { confirm: true, confirmation: token };
+  assert.deepEqual(await a.events(), []);
+  policy.planDraftUsers.delete(a.id);
+  await a.api(update, send, 403);
+  policy.planDraftUsers.add(a.id);
+  const receipt = await a.api(update, send);
+  assert.equal(receipt.state, "draft", JSON.stringify(receipt.message));
+  assert.equal(receipt.pp, manual.pp);
+  await a.api(update, send, 409);
+  await readback(f, a, receipt);
+  assert.deepEqual(await a.events(), ["1 draft-save", "1 draft-after-save"]);
+});
+
+test("existing PP · refuse other owners, conflicting payment and changed source", options, async t => {
+  const { employee } = await setup(t);
+  const a = await employee("buyer", "sample-two");
+  await a.fault("manual");
+  const result = await a.api("/existing", { ...manual, target: "31.01" });
+  const record = await a.api("", { preview: result.preview });
+  await a.fault("manual changed");
+  const rejected = await a.api("/" + record.id + "/update", { confirm: true, confirmation: await a.confirm(record) });
+  assert.equal(rejected.state, "rejected");
+  assert.deepEqual(await a.events(), []);
+  const b = await employee("finance", "sample-one");
+  await b.fault("manual method");
+  await b.api("/existing", manual, 409);
+  await b.fault("manual other");
+  await b.api("/existing", manual, 409);
+  assert.deepEqual(await b.events(), []);
+});
+
+test("existing PP browser · switch, preview, cancel, save in Next, reopen and update only original", options, async t => {
+  const { f, origin, employee } = await setup(t);
+  const a = await employee("finance", "sample-one");
+  await a.fault("manual");
+  await withDeskBrowser(t, { ...f, origin }, async ({ command, login, visit, evaluate, screen, has, until, errors }) => {
+    const size = width => command("Emulation.setDeviceMetricsOverride",
+      { width, height: 880, deviceScaleFactor: 1, mobile: width < 600 });
+    const click = id => evaluate("document.getElementById('plan" + id + "').click()");
+    await size(1320);
+    await login("finance");
+    await visit("/toolbox/plan#new");
+    await has("已有付款单");
+    await click("Existing");
+    await has("读取并核算");
+    assert.equal(await evaluate("planDrop.hidden && planFile.disabled"), true);
+    await click("Sheet");
+    await has("生成开票需求");
+    await click("Existing");
+    await evaluate("planPP.value='pp9900001';planTarget.value='29.99';planRun.click()");
+    await has("确认并更新原草稿");
+    assert.equal(await evaluate("planPrecheck.hidden && !planPreview.innerText.includes('PP9900001')"), true);
+    assert.equal(await evaluate("planGroups.querySelector('input[type=checkbox]').disabled"), true);
+    await screen("existing-pp");
+    await size(390);
+    await screen("existing-pp-mobile");
+    await click("Draft");
+    await until("planPayment.open", "original PP confirmation");
+    await screen("existing-pp-confirm");
+    assert.match(await evaluate("planPayment.innerText"), /PP9900001/);
+    await click("Cancel");
+    assert.deepEqual(await a.events(), []);
+    await click("Save");
+    await until("planStatus.innerText.includes('待更新')", "saved PP");
+    assert.deepEqual(await a.events(), []);
+    await click("Back");
+    await until("!!planRecords.querySelector('a')", "saved history");
+    await evaluate("planRecords.querySelector('a').click()");
+    await has("确认并更新原草稿");
+    await click("Draft");
+    await until("planPayment.open", "original PP confirmation from history");
+    await evaluate("planConfirm.click();planConfirm.click()");
+    await until("planStatus.innerText.includes('已核实')", "verified");
+    assert.deepEqual(await a.events(), ["1 draft-save", "1 draft-after-save"]);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test("all authenticated users can access the two plan sources, never another user's history or rule control", options, async t => {
+  const { employee, policy } = await setup(t);
+  const a = await employee("finance", "sample-one");
+  const b = await employee("buyer", "sample-two");
+  policy.audience.reconcile.clear();
+  policy.planDraftUsers.clear();
+  policy.allPlanUsers = true;
+  for (const user of [a, b]) {
+    assert.equal((await user.api()).drafts, true);
+    await user.api("/api/v1/toolbox/plan-rule", { version: 0 }, 403);
+    const entries = (await user.api("/api/v1/toolbox")).entries.map(t => t.id);
+    assert.deepEqual(entries, ["plan"]);
+  }
+  await b.fault("manual mixed");
+  const result = await b.api("/existing", { ...manual, target: "30.01" });
+  assert.deepEqual(result.groups.map(g => g.purpose), ["退税候选", "内销"]);
+  assert.equal(result.originalPP.delta, "0.01");
+  const record = await b.api("", { preview: result.preview });
+  assert.deepEqual((await a.api()).items, []);
+  await a.api("/" + record.id + "/confirm", {}, 404);
+  assert.equal((await a.calculate()).sourceCount, 3);
+  const confirmation = await b.confirm(record);
+  const updated = await b.api("/" + record.id + "/update", { confirm: true, confirmation });
+  assert.equal(updated.state, "draft", updated.message);
+  assert.deepEqual(await b.events(), ["2 draft-save", "2 draft-after-save"]);
+});
+
+test("existing PP · 67 reversed detail rows, seven groups, concurrent confirmations and lost response", options, async t => {
+  const { f, employee } = await setup(t);
+  const a = await employee("finance", "sample-one");
+  await a.fault("manual large");
+  const result = await a.api("/existing", { ...manual, target: "332.41" });
+  assert.equal(result.count, 67);
+  assert.equal(result.groups.length, 7);
+  assert.equal(result.originalPP.delta, "-2.59");
+  const record = await a.api("", { preview: result.preview });
+  const tokens = [await a.confirm(record), await a.confirm(record)];
+  await a.fault("lost response");
+  const replies = await Promise.all(tokens.map(confirmation =>
+    a.api("/" + record.id + "/update", { confirm: true, confirmation }, [200,409])));
+  assert.deepEqual(replies.map(r => r.status).sort(), [200,409]);
+  assert.equal(replies.find(r => r.status === 200).value.state, "uncertain");
+  await a.api("/" + record.id + "/confirm", {}, 409);
+  await readback(f, a, record, {
+    header: "332.41", total: "332.41", adjustment: "-2.59", rows: 67, linked: 67,
+  });
+  assert.deepEqual(await a.events(), ["1 draft-save"]);
+});
+
+test("existing PP · keep balanced, non-proportional manual allocation without a save", options, async t => {
+  const { f, employee } = await setup(t);
+  const a = await employee("finance", "sample-one");
+  await a.fault("manual adjusted");
+  const result = await a.api("/existing", { ...manual, target: "30" });
+  const record = await a.api("", { preview: result.preview });
+  const updated = await a.api("/" + record.id + "/update", { confirm: true, confirmation: await a.confirm(record) });
+  assert.equal(updated.state, "draft", updated.message);
+  await readback(f, a, record, { header: "30.00", total: "30.00", adjustment: "0.00" });
+  assert.deepEqual(await a.events(), []);
+});

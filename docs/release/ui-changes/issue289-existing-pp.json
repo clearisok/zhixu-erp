@@ -1,0 +1,22 @@
+{
+  "baselineSha": "529a4bafb0681fb005a3557d83c598089f59895b",
+  "level": "V2",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue289-existing-pp.md"
+  },
+  "pages": [
+    "navigation"
+  ],
+  "paths": [
+    "public/toolbox-kit/desk.js",
+    "public/toolbox-kit/plan-records.js",
+    "public/toolbox-kit/plan-view.css",
+    "public/toolbox-kit/plan-view.js"
+  ],
+  "visibleDifference": "在新建开票需求的表单顶部切换表格或已有付款单。已有单号只读整单核算，核平后显示原草稿更新确认和历史状态，保留原表格流程与供应商稿。",
+  "evidence": [
+    "docs/tasks/active/issue289-existing-pp.md",
+    "server/integration/toolbox-plan-records.integration.test.mjs"
+  ]
+}

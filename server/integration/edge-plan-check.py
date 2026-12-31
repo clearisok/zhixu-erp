@@ -242,6 +242,85 @@ class DraftTests(TestCase):
         self.assertFalse(edge_plan.CLAIMS.exists())
         self.assertEqual(self.logins, ["Example"])
 
+    def manual(self, adjusted=False):
+        from ainuoke_bridge.plan_existing import _stamp
+        up = self.upstream.draft
+        up.created = True
+        if adjusted:
+            for row in up.details:
+                row.update(tzamount="-1.00", PayAmount="4.00" if row["DocumentID"] != 43 else "19.00")
+                row.update(GoodsAmount=row["PayAmount"], kpamount=row["PayAmount"], UnPaidAmount=row["PayAmount"])
+            up.main.update(PaymentType="电汇", TotalMoney="27.00")
+            up.head.update(up.main)
+        plan = example()
+        # Use the ERP decoder just as the private reader does.
+        import erp
+        stamp = _stamp(erp.loads(json.dumps(up.main, default=str)), erp.loads(json.dumps({"rows": up.details}, default=str))["rows"])
+        plan["existing"] = dict(pp=up.main["BillNo"], stamp=stamp)
+        return plan
+
+    def test_manual_only_save_once(self):
+        import invoice
+        plan = self.manual()
+        old = self.upstream.draft.main["Remark"]
+        self.upstream.draft.details.reverse()
+        submit = lambda: self.remote.plan_draft(self.actor, self.key, self.request, plan)
+        result = submit()
+        self.assertEqual(result["state"], "draft", result)
+        self.assertEqual(self.upstream.draft.main["Remark"], old)
+        self.assertEqual(submit()["state"], "uncertain")
+        self.assertEqual(self.upstream.draft.writes, [invoice.SAVE, 6086414])
+        self.assertEqual([s for s in self.steps if s != "read"], ["save", "finish"])
+        self.assertEqual(self.steps[-2:], ["read", "read"])
+
+    def test_manual_balanced_no_write(self):
+        result = self.remote.plan_draft(self.actor, self.key, self.request, self.manual(True))
+        self.assertEqual(result["state"], "draft", result)
+        self.assertEqual(set(self.steps), {"read"})
+        self.assertFalse(self.upstream.draft.writes)
+
+    def test_manual_replaces_existing_adjustment_once(self):
+        import invoice
+        plan = self.manual(True)
+        plan["scope"][2].update(adjustment="0.00", pay="20.00")
+        plan["expected"] = "28.00"
+        result = self.remote.plan_draft(self.actor, self.key, self.request, plan)
+        self.assertEqual(result["state"], "draft", result)
+        self.assertEqual(self.upstream.draft.writes, [invoice.SAVE, 6086414])
+        self.assertEqual(self.upstream.draft.main["TotalMoney"], 28)
+        self.assertEqual(sum(Decimal(str(row["tzamount"])) for row in self.upstream.draft.details), -2)
+
+    def test_manual_untrusted_source_stops_before_save(self):
+        plan = self.manual()
+        for changes in ({"DocumentID": 99}, {"fpNo": "VAT"}, {"AdditionalPrice": 1},
+                        {"SourceID": 999}, {"MainID": 15}, {"PayAmount": 19}):
+            with patch.dict(self.upstream.draft.details[0], changes):
+                result = self.remote.plan_draft(self.actor, self.key, str(uuid4()), plan)
+                self.assertEqual(result["state"], "rejected")
+        self.assertEqual(self.upstream.draft.writes, [])
+
+    def test_manual_lost_save(self):
+        import invoice
+        plan = self.manual()
+        (self.root / "offline-scenario").write_text("lost response")
+        result = self.remote.plan_draft(self.actor, self.key, self.request, plan)
+        self.assertEqual((result["state"], result["pp"]), ("uncertain", "PP9900001"), result)
+        self.assertEqual(self.steps[-2:], ["read", "read"])
+        self.assertEqual(self.upstream.draft.writes, [invoice.SAVE])
+
+    def test_manual_stale_or_mismatched_refused(self):
+        for k, v in [("creatorId", 13), ("Status", "已提交"), ("wfIsStart", 1),
+                     ("Remark", "changed"), ("PaymentType", "支票")]:
+            plan = self.manual()
+            with patch.dict(self.upstream.draft.main, {k: v}):
+                result = self.remote.plan_draft(self.actor, self.key, str(uuid4()), plan)
+                self.assertEqual(result["state"], "rejected", result)
+        plan["existing"]["pp"] = "PP9900002"
+        self.assertEqual(self.remote.plan_draft(self.actor, self.key, self.request, plan)["state"], "rejected")
+        self.assertFalse(self.upstream.draft.writes)
+        self.assertNotIn("generate", self.steps)
+        self.assertNotIn("save", self.steps)
+
     def test_no_generate_permission_or_expired_lease(self):
         (self.root / "offline-scenario").write_text("no grant")
         self.assertEqual(self.draft()["state"], "rejected")

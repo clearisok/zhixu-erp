@@ -62,8 +62,10 @@ export class PersonalTools implements Owner {
     const draft = req.method === "POST" && path === "plan-draft";
     const check = req.method === "POST" && path === "plan-check";
     const readback = req.method === "POST" && path === "plan-readback";
-    const internal = draft || check || readback;
+    const existing = req.method === "POST" && path === "plan-existing";
+    const internal = draft || check || readback || existing;
     if (internal && (!this.options.planDrafts || !this.options.readOnly ||
+        req.headers["x-plan-existing"] !== (existing ? "1" : undefined) ||
         req.headers["x-plan-check"] !== (check ? "1" : undefined) ||
         req.headers["x-plan-drafts"] !== (draft ? "1" : undefined) ||
         req.headers["x-plan-readback"] !== (readback ? "1" : undefined) ||
@@ -97,6 +99,7 @@ export class PersonalTools implements Owner {
       headers["X-Tool-Generation"] = generation;
       if (draft) headers["X-Plan-Drafts"] = "1";
       if (check) headers["X-Plan-Check"] = "1";
+      if (existing) headers["X-Plan-Existing"] = "1";
       if (readback) headers["X-Plan-Readback"] = "1";
       if (!this.options.readOnly && req.headers["x-tool-writes"] === "1")
         headers["X-Tool-Writes"] = "1";

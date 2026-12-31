@@ -71,7 +71,8 @@ class Draft:
         self.form = None
         self.rid = None
         self.checked = False
-        self.stage = "generate"
+        self.existing = self.plan.get("existing")
+        self.stage = "save" if self.existing else "generate"
         self.pending = None
 
     def consume(self, method, path, body, lease):
@@ -83,7 +84,7 @@ class Draft:
                 and lease["role"] == "personal" and self.owner.session is self.session
                 and self.owner.identity[0] == edge_guard.origin()
                 and time.monotonic() < self.deadline)
-        if step == "generate":
+        if step == "generate" or (step == "save" and self.existing):
             _claim(self.claim)
         if step != "read":
             self.stage = {"generate": "save", "save": "finish", "finish": "done"}[step]
@@ -105,9 +106,14 @@ class Draft:
         require(len(rows) == len(amounts) and {bill.ident(r, "DocumentID") for r in rows} == set(amounts))
         changes = {bill.ident(r): amounts[bill.ident(r, "DocumentID")] for r in rows}
         require(len(changes) == len(rows))
-        header = payment_header(main, self.plan)
-        fixed = draft_form.build_payment_save(data["formObj"], child["formObj"], header, rows,
-                                              changes, self.plan["domestic"])
+        if self.existing:
+            from .plan_existing import save_packet
+            fixed = save_packet(self.plan, main, rows, data["formObj"], child["formObj"])
+            self.checked = True
+        else:
+            header = payment_header(main, self.plan)
+            fixed = draft_form.build_payment_save(data["formObj"], child["formObj"], header, rows,
+                                                  changes, self.plan["domestic"])
         # The engine timestamps the main and child envelopes at serialization.
         stamp = body["beginTime"]
         fixed["beginTime"] = fixed["childList"][0]["beginTime"] = stamp
@@ -132,6 +138,10 @@ class Draft:
         op, args = describe(method, path, body)
         if op == "report":
             require(args["report"] in (6086359, 6086934))
+            if self.existing:
+                require(args["report"] == 6086359)
+                if args["field"] == "BillNo":
+                    require(args["terms"] == [self.existing["pp"]])
             if args["field"] != "BillNo":
                 require(args["terms"] == [self.plan["supplier"]])
         elif op == "form":
@@ -185,8 +195,12 @@ class Draft:
         erp._exchange = self.exchange
         try:
             result = process_plan_draft({"token": self.session.jwt_token}, self.plan, self.request_id)
-            require((result["state"] != "draft" or self.stage == "done") and
-                    (result["state"] != "rejected" or self.stage == "generate"))
+            initial = "save" if self.existing else "generate"
+            if self.existing:
+                require(result["pp"] in ("", self.existing["pp"]))
+            require((result["state"] != "draft" or self.stage == "done" or
+                     (self.existing and self.stage == "save" and self.form)) and
+                    (result["state"] != "rejected" or self.stage == initial))
             return result
         finally:
             erp._exchange = _deny

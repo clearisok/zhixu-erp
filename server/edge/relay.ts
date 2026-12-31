@@ -133,7 +133,7 @@ export function relay(
       signal.addEventListener("abort", cancel, { once: true });
       pending = {
         job, finish, taken: false,
-        step: draft ? planSteps() : undefined,
+        step: draft ? planSteps((input.plan as { existing?: { pp: string } }).existing?.pp) : undefined,
       };
       wake?.();
     });

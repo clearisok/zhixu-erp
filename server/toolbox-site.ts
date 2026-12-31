@@ -144,8 +144,9 @@ function adapt(get: (key: string) => string, planView: string) {
   // lifecycle. Delegate the result and the two export actions to our view.
   const plan = get("plan.js")
     .replace("!count||!ok||sum===target", "!count||!ok")
-    .replace("if(busy||!files.length)", "if(!deskRecords.canEdit()||busy||!files.length)")
+    .replace("if(busy||!files.length)", "if(!deskRecords.canEdit()||deskRecords.isPP()||busy||!files.length)")
     .replace("if(busy)return;", "if(busy||!deskRecords.editing())return;")
+    .replace("if(!file){", "if(deskRecords.isPP())return deskRecords.lookup(clean(el('Target').value),auto?null:current(),trial,display,auto);if(!file){")
     .replace("el('Result').hidden=true;", "el('Result').hidden=true;deskPlan.resetFile();")
     .replace(/ function stale\(\)\{[\s\S]*?(?= function choose\()/, " function stale(){deskPlan.clear()}\n")
     .replace(
@@ -185,6 +186,7 @@ function adapt(get: (key: string) => string, planView: string) {
     adapted.includes("11443") ||
     adapted.includes("fetch(") ||
     !adapted.includes("deskClient.route(") ||
+    !adapted.includes("deskRecords.lookup(") ||
     !adapted.includes("deskRecords.bind(") ||
     !adapted.includes("deskClient.acceptPlan(") ||
     !adapted.includes("deskClient.checkPlan(")
@@ -215,7 +217,14 @@ function planHistory() {
         <button id="planConfirm" class="primary">确认生成草稿</button>
       </div>
     </dialog>
-    <form id="planForm" class="billPanel" hidden>`;
+    <form id="planForm" class="billPanel" hidden>
+      <div id="planInputs" class="group planViews" role="group" aria-label="明细来源">
+        <button type="button" id="planSheet" aria-pressed="true">待应付表格</button>
+        <button type="button" id="planExisting" aria-pressed="false">已有付款单</button>
+      </div>
+      <label id="planPPField" hidden>付款单号
+        <input id="planPP" autocomplete="off" placeholder="输入 PP 号" maxlength="9" disabled>
+      </label>`;
 }
 
 function planResult() {
@@ -239,6 +248,7 @@ function planResult() {
         <button id="planDraft" class="primary" hidden>确认并生成付款单</button>
       </div>
     </div>
+    <div id="planPPInfo" hidden></div>
     <div id="planCheckResult" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     <p id="planNote" role="status"></p>
     <p id="planReason" hidden></p>
