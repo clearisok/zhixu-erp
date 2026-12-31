@@ -33,3 +33,11 @@ WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=1 server/i
 ```
 
 初次遇到临时库共享内存不足，等资源可用后串行复跑。拖动测试在抽屉动画结束后定位，覆盖鼠标双向拖动、触控取消、滚动至末尾、搜索限制、刷新与下载回读。未操作其他进程或真实库。
+
+## 工程结果
+
+实现提交 `9ac4ae5702136b7dd55e84c44267c927d062f1d5` 已核实远端一致。随后只补接力、验收记录及发布清单的 D327 前向版本。原决策与截图证据均保留。
+
+- `npm run typecheck`、`npm run lint`、`npm run build`、Next 环境下的前端构建及 `npm run server:build` 通过。
+- `npm test` 通过 1,168 项，`npm run test:release-baseline` 通过 192 项，均无跳过。套件有重合。
+- `npm run check:release-baseline -- --base-sha a483099138238d9b3edc5bcabf2ececc1e8e5776` 通过，覆盖 4 处界面文件。[界面变更记录](../../release/ui-changes/issue327-material-fields.json)。
