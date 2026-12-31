@@ -146,12 +146,10 @@ function cell(
       <button
         className="mt-qty mt-po-gap"
         data-field={columns[j]}
-        aria-label={[r.style, iname(r), columns[j], po.reason || `欠 ${fmt(po.short)} · 余 ${fmt(po.over)} ${unit}`].join(" ")}
+        aria-label={[r.style, iname(r), columns[j], po.reason].join(" ")}
         onClick={() => open(r, j)}
       >
-        {po.reason ? (po.reason === "未见采购单" ? "无采购单" : "待核") : (
-          <><span className="mt-deficit">欠 {fmt(po.short)}</span> · <span className="mt-met">余 {fmt(po.over)}</span></>
-        )}
+        {po.reason === "未见采购单" ? "无采购单" : "待核"}
       </button>
     );
   }
@@ -176,7 +174,7 @@ function cell(
         r.style,
         iname(r),
         label,
-        gap ? (j === 22 ? (x < 0 ? "未收足" : "已收足") : (x < 0 ? "欠料" : "已满足")) : "",
+        gap && j === 11 ? (x < 0 ? "欠料" : "已满足") : "",
         text,
         j === 20 ? arrivalHint : unit,
         status === "confirmed" ? "已确认" : hint,

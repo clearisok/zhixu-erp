@@ -1,5 +1,9 @@
 # 决策日志
 
+### D330 · Next 采购入库差显示净数
+
+2026-12-31 · Active · [用户确认的展示范围](tasks/active/issue330-net-receipts.md)。替代 D254-A 中 W24 的欠余并列展示。每行按可核对的采购单计算净入库减采购量，将带符号的差额相加，抵平为 0。[列表与排序](../server/cargo/tracking-values.ts)、[本款小计与筛选合计](../server/cargo/tracking-totals.ts)、[Excel](../server/cargo/tracking-export.ts)共用这一数值。只在同一单位内汇总。采购单明细和 D230-A 催料保留原归属及逐单判断。需求入库差、多余仓和齐套不变。
+
 ### D327 · Next 物料详情的成衣分色和含损耗单耗
 
 2026-12-31 · Active · [需求和界面对照](tasks/active/issue327-material-fields.md)。扩展 D239-P、D254-A 至 [26 个可选字段](../server/cargo/material-fields.ts)。保留原物料颜色。按 D226-V5 选用的申购明细，在同一有效订单内[核对适用的成衣色和订单件数](../server/cargo/material-colors.ts)。采用 [申购净单耗与损耗百分比](../server/cargo/tracking-index.ts) 算每件含损用量。单耗只供对照，不以采购或需求总量反推，不改变 D-114、需求确认、库存或齐套。多色在同一行对应展示，三列均不跨物料合计。
@@ -263,6 +267,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 [订单成交](../server/quotes/fx-ledger/orders.ts)按目标确认价加实际议价计算。未选、保价、锁价和目录核实分别记录。改期不自动改成交。新增或更正以[同事务批次](../server/quotes/fx-ledger/events.ts)追加，任何冻结月均保护整单。见 [数据结构](../database/migrations/0077_quote_fx_ledger.sql)、[操作与恢复](features/QUOTE_FX_LEDGER.md)及[财务核验](../server/closing/sale-review.ts)。
 
 ### D254-A · 筛选合计与入库数量核对
+
+2026-12-31 · Superseded in part by D330。仅采购入库差的显示、排序和导出改用净数，其余规则继续有效。
 
 2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-weaveops-ok.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。
 

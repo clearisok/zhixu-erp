@@ -211,9 +211,9 @@ export function purchaseReceipts(r: Material) {
     ...allocation,
     short,
     over,
-    // Mixed POs have no single sortable value. Never net a late delivery
-    // against a surplus on another purchase.
-    difference: allocation.reason || (short && over) ? null : round(over - short),
+    // Only the display column nets the signed PO differences. Keep the
+    // individual allocations for receipt inspection and supplier follow-up.
+    difference: allocation.reason ? null : round(over - short),
   };
 }
 

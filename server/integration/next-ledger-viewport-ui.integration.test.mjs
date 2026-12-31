@@ -35,11 +35,19 @@ function populate({ edition, feed }) {
     const fields = Object.keys(records[0]);
     return { report, fields, rows: records.map((r) => fields.map((key) => r[key])) };
   }
-  feed.materials = dataset("6087051", rows);
+  // One demand, two POs. Keep 85 ordered, 83 net and 84 physical while
+  // exercising a surplus of 8 and a deficit of 10 on different orders.
+  const receipts = rows.flatMap(r => r.id !== 137 ? [r] : [
+    { ...r, cgnum: 60, rknum: 68 },
+    { ...r, cgmxid: 501, cgdh: "PO-501", cgnum: 25, rkmxid: 501, rkdh: "IN-501", rknum: 15,
+      ckmxid: null, ckdh: null, ckrq: null, OutStoreNum: null, ckhdyc: null,
+      cymxid: null, cydh: null, cyrq: null, CYNum: null, TransType: null },
+  ]);
+  feed.materials = dataset("6087051", receipts);
   feed.ledgers[6086257] = dataset("6086257", rows);
-  feed.ledgers[6086875] = dataset("6086875", rows.map((r) => ({
-    id: r.id, InsideOrderNo: r.insideorderno, FInStoreNo: r.rkdh, PurContractNo: r.cgdh,
-    Num: r.rknum, TotalNum: r.rknum + 1, QtyUnit: r.QtyUnit,
+  feed.ledgers[6086875] = dataset("6086875", receipts.map((r) => ({
+    id: r.rkmxid, InsideOrderNo: r.insideorderno, FInStoreNo: r.rkdh, PurContractNo: r.cgdh,
+    Num: r.rknum, TotalNum: r.rknum + (r.rkmxid === 501 ? 0 : 1), QtyUnit: r.QtyUnit,
   })));
   feed.ledgers[6086930] = dataset("6086930", rows.map((r) => ({
     id: r.id, ExpContractNo: r.ExpContractNo, lx: r.lx, BillNo: r.cydh,
@@ -174,11 +182,15 @@ async function exercise(t, nativeZoom) {
     assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 2);
     await evaluate("document.querySelector('.mt-subtotal button').click()");
     await has("米 · 12 行");
+    const netTotal = `[...document.querySelectorAll('.mt-total-detail dt')].find(dt => dt.textContent === '采购入库差').nextElementSibling.textContent`;
+    assert.equal(await evaluate(netTotal), "-91");
     await click("返回物料");
     await click("入库");
     await check("w23-stock");
+    assert.match(await evaluate(strip + ".textContent"), /采购入库差 -456/);
     await evaluate(strip + ".querySelector('button').click()");
     await has("米 · 48 行");
+    assert.equal(await evaluate(netTotal), "-456");
     await screen("w23-sums");
     await click("返回物料");
     const gapCell = "document.querySelector('[data-field=采购入库差]')";
@@ -189,6 +201,7 @@ async function exercise(t, nativeZoom) {
     assert.equal(await evaluate("document.querySelector('.mt-sums').scrollWidth === document.querySelector('.mt-sums').clientWidth"), true);
     await evaluate(gapCell + ".click()");
     await has("实物与采购之差");
+    await has("PO-501");
     assert.equal(await evaluate("document.querySelector('.ops-page-actions').innerText.includes('导出数据')"), false);
     await has("实物与需求之差");
     await screen("w24-po");
@@ -277,6 +290,11 @@ async function exercise(t, nativeZoom) {
     };
     await click("全部 26 列");
     const complete = await download();
+    const netColumn = complete.getRow(1).values.indexOf("采购入库差");
+    assert.ok(netColumn > 0);
+    const balances = complete.getRows(2, 48).map(row => row.getCell(netColumn).value);
+    assert.ok(balances.every(Number.isFinite));
+    assert.equal(balances.reduce((a, b) => a + b, 0), -456);
     assert.deepEqual(complete.getRow(1).values.slice(7, 10), ["大身颜色", "对应色订单数", "单耗（含损耗）"]);
     const multi = complete.getRows(2, 48).find(row => row.getCell(2).value === "IN-0");
     assert.deepEqual(multi.values.slice(7, 10), ["墨黑\n松绿", "40 件\n60 件", "0.525 米/件\n0.525 米/件"]);
