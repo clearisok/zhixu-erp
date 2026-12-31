@@ -29,6 +29,12 @@
 - [工具箱模拟](../../../server/integration/toolbox-writes-ui.integration.test.mjs)对照旧版、内网和管理模式，验证连接后新增权限、单份合同、批量发票、取消与确认、换账号、独立草稿及回执。配合 [API](../../../server/integration/toolbox-user-grants.integration.test.ts)、[旧名单与拒绝路径](../../../server/integration/toolbox-edge-permissions.integration.test.mjs)、[排队后撤权](../../../server/integration/edge-upload-check.py)和[草稿下发前撤权](../../../server/integration/edge-review-check.py)。模拟单据不能代替实际业务验收。
 - [迁移回归](../../../server/integration/migration-activation.integration.test.ts)验证旧账本向前升级、旧数据保留、运行角色可保存权限但无权删除或转移归属。其余隔离检查与提交证据回链 #326。
 
+### 2026-12-31 隔离结果
+
+工程提交 `0035cc0342b944f6c47a724ccc01d00af71f11a5`。类型、服务端编译、ESLint、默认构建和显式 Server、Next 构建通过。源码回归 1168 项，桥接服务单元测试 295 项，权限 46 项，用户管理浏览器 9 项，工具箱和专用通道 54 项，存储与迁移 10 项，上传与对账执行端分别 23 和 13 项，发布基线回归 192 项均通过。套件间有交叉，不累计为独立用例总数。
+
+通用站点构建未启用 Next 工具箱首页，首次返回首页断言超时。按 Next 构建标识重建并区分两种登录名称后，完整流程通过。数据库测试遇到本机共享内存名额不足，释放本任务旧模拟实例后串行复测。未修改主机参数。本次未运行正式数据库或容器切换。
+
 ## 未来切换和回退
 
 仅在另行批准后办理。先核对两端原权限交集、备份、排空任务，在隔离副本验证升级和恢复。显式应用 0084 与运行角色列权限，日常启动仍只校验迁移。预建应用专用访问目录，按[配套配置](../../../ops/junto-next/compose.toolbox-grants.yml)同步更新站点与个人服务及桥接代码。启用管理模式，保留两项所需的原四端能力和专用许可，关闭通用写入和无人确认的自动上传。先确认两人的有效项与其他账号默认关闭，再允许员工操作。之后日常授权无需再部署。

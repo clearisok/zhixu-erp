@@ -8063,6 +8063,15 @@
         "next-289-existing-pp-decisions-20261231"
       ],
       "changeReason": "Preserve both reviewed decision histories and keep existing PP updates separate from manual uploads and invoice reconciliation."
+    },
+    {
+      "id": "next-326-user-tool-grants-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "0035cc0342b944f6c47a724ccc01d00af71f11a5",
+      "sha256": "e4bf7723cbaa44416dca13252adcd279075f0ca2388e38491dce4a3d02164218",
+      "supersedes": "next-289-existing-pp-merge-decisions-20261231",
+      "changeReason": "Record independent user grants for confirmed uploads and invoice reconciliation drafts with live authorization checks. Keep invoice planning and existing PP updates independent."
     }
   ],
   "pages": [
