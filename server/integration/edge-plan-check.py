@@ -91,6 +91,22 @@ class DraftTests(TestCase):
     def draft(self):
         return self.remote.plan_draft(self.actor, self.key, self.request, example())
 
+    def test_independent_draft_reuses_payable_reads_without_existing_pp(self):
+        from ainuoke_bridge.edge_reads import build
+
+        # Other draft commands validate their own payload and reuse the PP transport.
+        class SeparateDraft(edge_plan.Draft):
+            def __init__(self):
+                self.plan = {"supplier": "Vendor"}
+
+        draft = SeparateDraft()
+        query = dict(report=6086934, field="SupplierName", terms=["Vendor"], page=1)
+        request = build("report", query)
+        self.assertEqual(draft._command(*request), ("read", request[2]))
+        with self.assertRaises(ValueError):
+            draft._command(*build("report", dict(query, terms=["Another"])))
+        self.assertFalse(self.upstream.draft.writes)
+
     def test_personal_login_and_draft_with_collector_username(self):
         self.key = str(uuid4())
         self.assertEqual(self.remote.dispatch(dict(actor=self.actor, action="login", username="ＰＵＢ",

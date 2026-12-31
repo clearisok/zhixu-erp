@@ -55,6 +55,10 @@ def _deny(*args, **kwargs):
 
 
 class Draft:
+    # Independently validated draft types also reuse this transport. Only
+    # the plan-draft constructor below may opt into an existing PP update.
+    existing = None
+
     def __init__(self, owner, cmd, seconds, authorize):
         require(set(cmd) == {"actor", "generation", "action", "requestId", "plan"}
                 and cmd["action"] == "plan-draft" and valid_request_id(cmd["requestId"])

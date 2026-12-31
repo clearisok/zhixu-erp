@@ -29,3 +29,9 @@ Codex 转录用户决定，2026-12-31 14:16 北京时间，开票需求对话。
 运行 `node --import tsx server/integration/toolbox-plan-preview.mjs --offline`。需锁定的本机助手及临时 PostgreSQL 运行时。仅在回环地址使用页面合成资料。两个入口使用隔离的演示账号，换账号前关闭原页。测试工具禁止上游网络访问。
 
 [浏览器与记录](../../../server/integration/toolbox-plan-records.integration.test.mjs)覆盖两种来源、手机及桌面、取消、仅保存、从历史确认、不同用户与权限、混合用途、先前非等比分摊、67 行反序及并发确认和丢失回执。[内网模拟](../../../server/integration/edge-plan-check.py)覆盖来源变化、付款方式、覆盖已有调整、禁止生成和保存后回查。[许可测试](../../../server/integration/edge-plan-drafts.test.ts)覆盖旧命令及已有单号的许可顺序。真实 ERP 数据、权限与正式业务验收仍待后续核实。
+
+### 与 #315 的兼容性
+
+临时合并预检发现，#315 的另一种草稿会独立校验请求，复用内网传输时没有初始化原单标志。共享传输默认不更新原单，只有经过校验的开票命令能指定原 PP。[断网回归](../../../server/integration/edge-plan-check.py)验证了独立构造的命令仍能读取指定供应商的待应付，跨供应商查询仍被拒绝。此修复不增加上传或收票对账权限。
+
+后合入的一方须整合 `server/edge/relay.ts`、`server/personal-ainuoke/tools.ts` 和 `server/toolbox.ts`，保留两套独立的许可和请求头，并重新核对共享文档和发布清单。临时联测不代表两个分支已合并或正式站已开通。
