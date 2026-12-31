@@ -20,3 +20,11 @@
 4. 切到全部 26 列，下载 Excel 回读全部 48 行，采购入库差单元格均为数值，合计 -456。正负相抵得 0 时仍是数字。未知不补零。
 
 [计算和排序测试](../../../server/integration/next-quantities.test.mjs) · [Chrome 与 Excel 回读](../../../server/integration/next-ledger-viewport-ui.integration.test.mjs) · [改动范围](../../release/ui-changes/issue330-net-receipts.json)。本轮不修改需求入库差和按采购单催料的业务判断。
+
+## 工程验证
+
+实现提交 `202070dfa3b7d71b1ef6847671d587e29b1a17dc` 已核实远端一致。macOS、Node 24.24、Chrome 和隔离 PostgreSQL。类型检查、ESLint、默认和 Next 前端构建、服务端构建均通过。默认测试 1,168 项、发布回归 192 项、专项 47 项分别通过，无跳过，套件存在重叠。以主线 `96773d5bcf346ccc9d6b24c7f087faa8a5fd4726` 运行源码门禁通过，覆盖两个界面文件。
+
+```sh
+WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=1 server/integration/{next-quantities.test,next-tracking-index.test,next-tracking.integration.test,next-follow-up.integration.test,next-field-groups.integration.test,next-group-scope.integration.test,material-field-groups.integration.test,next-ledger-viewport-ui.integration.test}.mjs
+```
