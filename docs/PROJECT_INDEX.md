@@ -1,3 +1,5 @@
+2026-12-31 · main **96773d5bcf346ccc9d6b24c7f087faa8a5fd4726** · [#330 采购入库差净数](tasks/active/issue330-net-receipts.md) · [物料详情](features/NEXT_DESK.md) · [D330](DECISION_LOG.md) · [前一阶段 #327 上线与刷新](https://github.com/clearisok/zhixu-erp/issues/327#issuecomment-8251824673)
+
 2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#327 物料已选字段排序与成衣分色](tasks/active/issue327-material-fields.md) · [物料详情](features/NEXT_DESK.md) · [D327](DECISION_LOG.md)
 
 2026-12-31 · main **43a0fc44b539f2e423fcd7d910337cacbead383d** · [#323 兼容主线手动上传](tasks/active/issue289-existing-pp.md) · [复测范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8247405228)

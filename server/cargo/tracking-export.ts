@@ -99,8 +99,7 @@ export function trackingExport(
       const x = v[j];
       if (j < 7 || j === 21) return x || "—";
       if (j === 22 && x === null)
-        return po.reason ? (po.reason === "未见采购单" ? "无采购单" : "待核")
-          : `欠 ${fmt(po.short)} · 余 ${fmt(po.over)}`;
+        return po.reason === "未见采购单" ? "无采购单" : "待核";
       const d = quantityDisplay(r, x, j, normal, day, fmt);
       const suffix = [
         normal && j === 7 && unitLabel(r),

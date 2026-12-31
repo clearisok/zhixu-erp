@@ -1,9 +1,9 @@
-# 织序 Next · 物料详情
+# 织序 Next · 采购入库差
 
-2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#327 字段排序与成衣分色](tasks/active/issue327-material-fields.md) · [操作说明](features/NEXT_DESK.md)
+2026-12-31 · main **96773d5bcf346ccc9d6b24c7f087faa8a5fd4726** · [#330 采购入库差净数](tasks/active/issue330-net-receipts.md) · [页面口径](features/NEXT_DESK.md)
 
-开发候选。右侧已选栏可拖动排序，支持大身颜色、对应色订单数和单耗（含损耗）。已有字段组保持原顺序。按色读同一有效订单，单耗取申购净值和损耗率，只影响显示与导出。无需数据库迁移。
+本次候选将采购入库差按净入库减采购量显示为单个数值，覆盖列表、排序、按单位小计与合计、Excel。逐单明细和催料保留。净差为零也可能有部分采购单尚未收足，可点开核对。无需迁移或刷新来源，未合并或部署 #330。
 
-当前仅用隔离样例。旧快照缺少净单耗或损耗率会显示待核。实际覆盖率和岗位验收待后续核对，未进行真实采集、合并或部署。
+前一版 [#327 发布](https://github.com/clearisok/zhixu-erp/issues/327#issuecomment-8251319977)、[物料刷新](https://github.com/clearisok/zhixu-erp/issues/327#issuecomment-8251824673) 已分别核实，待用户验收。该版本已包含拖动排序和成衣分色字段。
 
-[上阶段开票与上传](tasks/completed/2026-12-31-before-327/CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+[上一阶段摘要](tasks/completed/2026-12-31-before-330/CURRENT_STATE.md) · [接力](AI_HANDOFF.md)

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "a483099138238d9b3edc5bcabf2ececc1e8e5776",
+  "baselineSha": "96773d5bcf346ccc9d6b24c7f087faa8a5fd4726",
   "verifiedAt": "2026-12-31",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8072,6 +8072,15 @@
       "sha256": "740ab77619d5dcadc7eef05959faedd93ed676321ead26db72dfa3c8db93cd7d",
       "supersedes": "next-289-existing-pp-merge-decisions-20261231",
       "changeReason": "Record D327 for personal material column order, order colour quantities and usage including loss. Preserve existing demand and inventory rules."
+    },
+    {
+      "id": "next-330-net-receipts-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "202070dfa3b7d71b1ef6847671d587e29b1a17dc",
+      "sha256": "e10a6b79db4efc109832705e3c884e82762ddf4b821ab09e3a83812772cdca8a",
+      "supersedes": "next-327-material-field-decisions-20261231",
+      "changeReason": "Record D330 for signed purchase receipt differences in the list, totals and workbook. Preserve individual purchase orders and follow-up rules."
     }
   ],
   "pages": [
