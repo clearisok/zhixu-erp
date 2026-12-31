@@ -406,7 +406,11 @@ class PersonalDesk:
             def live_item(job):
                 data = source.item(job)
                 if data["batch_review"] and stale_contract(data):
+                    # A previous "no attachments" snapshot must not look like a
+                    # live green light. Only change this response, not the job.
+                    data["info"].pop("api", None)
                     data.update(state="review", batch_review=False, batch_ready=False,
+                                can_upload=False, with_confirmation=False, single_trial=False,
                                 note="核对已过期，请点「加入核对队列」，核对完成后再确认上传。")
                 return data
 

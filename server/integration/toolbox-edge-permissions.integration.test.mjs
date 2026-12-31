@@ -262,6 +262,8 @@ test("reconnecting the same user expires single and batch contract confirmation 
   const original = await call(job);
   assert.equal(original.batch_review, false);
   assert.equal(original.batch_ready, false);
+  assert.equal(original.can_upload || original.with_confirmation || original.single_trial, false);
+  assert.equal(original.info.api, undefined);
   assert.match(original.note, /加入核对队列/);
   assert.deepEqual((await call(path + "/selection")).jobs, []);
   const expired = await call(path + "/submit", confirm(doc), 409, uploadHeader);
@@ -273,7 +275,9 @@ test("reconnecting the same user expires single and batch contract confirmation 
   await call(job, recheck);
   await call(job, recheck, 409);
   const single = await checked(path);
-  assert.equal((await call(job)).batch_review, true);
+  const current = await call(job);
+  assert.equal(current.batch_review, true);
+  assert.ok(current.info.api.matched);
   revision = await bind();
   assert.equal((await call(path + "?files=1")).documents[0].state, "review");
   assert.equal((await call(path + "/recheck", {})).queued, 1);
