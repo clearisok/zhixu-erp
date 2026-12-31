@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createApp } from "../app.ts";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 import { syntheticEdition } from "./gps-fixture.mjs";
 import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
@@ -23,10 +24,41 @@ async function close() {
   stopping = true;
   for (const fn of cleanups) await fn();
 }
+// The additional loopback demo needs no ERP database. Its only identity is a
+// random synthetic employee and its only connection is the IP-denied fixture.
+// The integration suites exercise normal PostgreSQL-backed logins separately.
+async function linkedDemo(actor, personalAccount, toolbox, landingPage) {
+  const cookie = "weaveops_trial531_session=" + randomUUID();
+  const allowedOrigins = [];
+  const app = createApp({
+    allowedOrigins, localCargo: true, localEdition: { personalAccount }, toolbox,
+    identityAuthority: {
+      mode: "session",
+      resolve: async req => req.headers.cookie?.split(/;\s*/).includes(cookie) ? {userId:actor} : undefined,
+    },
+  });
+  const server = createServer((req, res) => {
+    const url = req.url;
+    if (req.headers.host !== "127.0.0.1:" + server.address().port) return res.writeHead(403).end();
+    if (req.method === "GET" && (url === "/toolbox" || url === "/system-settings/ainuoke-account"))
+      return res.writeHead(303, {Location: landingPage()}).end();
+    if (!(url === "/toolbox/upload" || url === "/toolbox/reconcile" ||
+          url === "/api/v1/toolbox" || url.startsWith("/api/v1/toolbox/ui/") ||
+          url.startsWith("/api/v1/toolbox/tasks/") ||
+          (req.method === "GET" && url === "/api/v1/me/ainuoke-account")))
+      return res.writeHead(404).end();
+    app(req, res);
+  });
+  await new Promise((ok, fail) => server.once("error", fail).listen(0, "127.0.0.1", ok));
+  t.after(() => new Promise(ok => server.close(ok)));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  allowedOrigins.push(origin);
+  return {origin, cookie};
+}
 async function preview() {
   const cookieScope = linked ? "trial531" : "trial315";
-  const f = await startFulfillment(t, {withUi:true, cookieScope});
-  const actor = (await f.request("finance","auth/me")).user.id;
+  const f = linked ? null : await startFulfillment(t, {withUi:true, cookieScope});
+  const actor = linked ? randomUUID() : (await f.request("finance","auth/me")).user.id;
   const tools = await isolatedTools(t, {
     edgeUploadUsers: new Set([actor]),
     ...(linked ? {edgeReviewUsers:new Set([actor])} : {}),
@@ -44,7 +76,9 @@ async function preview() {
     ...(linked ? {WEAVEOPS_TOOLBOX_RECONCILE_USERS:actor, WEAVEOPS_EDGE_REVIEW_DRAFTS:"1", WEAVEOPS_EDGE_REVIEW_USERS:actor} : {}),
     WEAVEOPS_EDGE_UPLOADS:"1", WEAVEOPS_EDGE_UPLOAD_USERS:actor,
   }, site);
-  const origin = await f.serve("enabled", {...await syntheticEdition(f.pool),personalAccount:tools.port},policy);
+  const demo = linked ? await linkedDemo(actor, tools.port, policy,
+    () => "http://127.0.0.1:" + server.address().port + "/") : null;
+  const origin = demo?.origin ?? await f.serve("enabled", {...await syntheticEdition(f.pool),personalAccount:tools.port},policy);
   const docs = new Set(linked ? ["linked.pdf","linked-1.pdf","linked-2.pdf"] : ["contract.pdf", "invoice.pdf", "split.pdf"]);
   const server = createServer(async (req,res) => {
     try {
@@ -61,7 +95,7 @@ async function preview() {
           "Content-Disposition":'attachment; filename="'+file+'"'}).end(data);
       }
       if (req.method === "POST" && req.headers.origin === "http://" + base && url === "/toolbox/upload") {
-        const cookie = await f.login("finance",origin);
+        const cookie = demo?.cookie ?? await f.login("finance",origin);
         assert(cookie.startsWith(`weaveops_${cookieScope}_session=`));
         return res.writeHead(303,{"Set-Cookie":cookie+"; HttpOnly; SameSite=Strict; Path=/",
           Location:origin+url}).end();

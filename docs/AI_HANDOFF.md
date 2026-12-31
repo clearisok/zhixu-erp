@@ -8,6 +8,8 @@
 
 在上传结果勾选发票，或从对账页选择本人已上传的同一供应商发票，直接发起核对。只有有效回执和可校验原件可用。已有付款申请先回查，禁止重复建单。仅允许本人再次手动确认，经固定 192 内网保存草稿，不自动提交、送审或付款。
 
+整合提交 `485eb8fff91df94c313e5d1d67c30e574bec15f9`。1168 项测试、192 项基线回归、内网与浏览器复测通过。站内工具箱的登录和返回路径使用 Next 站内版构建。执行 `node --import tsx server/integration/toolbox-edge-preview.mjs --offline --linked` 可用两张合成发票验证。
+
 本次选票功能只作隔离验证，未部署、未操作真实单据，尚待现场与用户验收。见[验收记录](tasks/active/issue315-toolbox.md)。
 
 [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md) · [上一阶段记录](tasks/completed/2026-12-31-before-315-review/AI_HANDOFF.md)

@@ -8072,6 +8072,18 @@
       "sha256": "7a58e905915e33857d28d37d5ef7fe790775b0ca2bd0c8b437a1f08fcf593b25",
       "supersedes": "next-315-merge-decisions-20261231",
       "changeReason": "Keep independent personal write grants and record read-only selection of verified invoice uploads before separate draft confirmation."
+    },
+    {
+      "id": "next-315-linked-review-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "485eb8fff91df94c313e5d1d67c30e574bec15f9",
+      "sha256": "57c2eb67ddacd6ba68e7b92898d1708d8f4402a326e103b53fc32593c58dd3fe",
+      "mergeOf": [
+        "next-289-existing-pp-merge-decisions-20261231",
+        "next-315-linked-review-decisions-20261231"
+      ],
+      "changeReason": "Preserve both decision histories. Invoice planning access does not grant personal upload selection or payment draft creation."
     }
   ],
   "pages": [
