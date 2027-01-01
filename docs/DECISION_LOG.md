@@ -1,5 +1,9 @@
 # 决策日志
 
+### D326-E · 旧件删除后的单份合同复核
+
+2027-01-01 · Active · [v1.2 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488)仅涵盖开发和隔离测试。沿用 D326-R，限定本人原批次内获批的一份盖章合同。在报表仍标已上传、192 内网查得唯一生效主单且完整附件清单为空时，允许本人复核后单份确认。保留真实报表与历史提交证据，批量、自动、覆盖及重传均不放行。发出文件前再次核对附件，结果不明时只回查。其他合同规则不变。见[限定条件](../tools/ainuoke-bridge/ainuoke_bridge/removed_contract.py)、[内网执行](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)和[隔离回归](../server/integration/edge-upload-check.py)。
+
 ### D315 · 已上传发票对账与分项授权
 
 2027-01-01 · Active · [整合范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690)。选票沿用 D315 v3.1 的本人回执及双工具访问规则。写入按 D326 和 D326-R 的当前分项权限执行，原手动开通记录只描述当时的名单。选票、开票需求或上传均不授予建单权限。由当前获权人使用本人连接单独确认，仅允许指定内网草稿保存。见[门户](../server/toolbox.ts)、[个人服务](../server/personal-ainuoke/tools.ts)和[浏览器验证](../server/integration/toolbox-writes-ui.integration.test.mjs)。
