@@ -5,7 +5,7 @@ import {AINUOKE_PAGINATION,AINUOKE_PAGE_SIZE,reportPageCount,reportPageRows} fro
 import {parseCollectorConfig,accountFingerprint,type CollectorConfig} from './collector.js';
 import {SourceError,hash,canonical,inspect,pagesValid,sourceIdText,validateBundle} from './contract.js';
 import {previewCatalog} from './catalog.js';
-import {previewAdditions,hasCompleteEmptyColorEvidence,type AdditionBundle} from './additions.js';
+import {bindCollectedAddition,previewAdditions,hasCompleteEmptyColorEvidence,type AdditionBundle} from './additions.js';
 import {captureFailure,sourceWideFailure} from './capture-failure.js';
 import type {SelectedSourceRequest,SelectedSourceMetrics} from './selected-source-once.js';
 
@@ -212,8 +212,8 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
    const {primary,colours,row}=checkContractReports(value,contract,scopedRow,cfg,now,window?.directory?scopedRow?.sourceId:undefined);
    const colourPages=colours[0].pages as unknown as AdditionBundle['colors'][string];
    const addition:AdditionBundle={...directory.bundle,schemaVersion:'ainuoke-order-addition.v1',colors:{[contract]:colourPages}};
-   addition.schemaVersion='ainuoke-order-addition.v1';
-   const candidates=await previewAdditions(addition,[contract],[],now,600000,{allowIncompleteHeader:true});
+   const collected=bindCollectedAddition(addition,{sourceKey:cfg.sourceKey,accountFingerprint:value.sourceFingerprint},contract);
+   const candidates=await previewAdditions(addition,[contract],[],now,600000,{allowIncompleteHeader:true,collected});
    if(candidates.candidates.some(c=>c.colorDetailStatus!=='usable')&&!hasCompleteEmptyColorEvidence(colourPages,contract))throw new SourceError('source_color_incomplete');
    const materialPages=primary.filter(r=>r.reportId!=='6087105').flatMap(r=>r.pages);
    const materials=await validateBundle({schemaVersion:'ainuoke-server-source.v1',discoveryBefore,discoveryAfter,materials:{[contract]:materialPages}},

@@ -11,6 +11,7 @@ import time
 from uuid import UUID, uuid4
 
 from . import edge_guard
+from .tool_grants import permitted
 from .edge_plan import _claim, _deny, _engine
 from .edge_reads import build, describe, require
 from .plan_draft import valid_id, valid_request_id
@@ -205,6 +206,13 @@ def install(desk, connection):
             grant = batch.assert_scope(c, task, epoch)
             if not _permitted_mode(grant["mode"]):
                 raise erp.Stop("当前只允许手动上传。请重新核对后再确认。")
+        managed = "TOOL_GRANT_SOCKET" in os.environ
+        identity, revision = desk.upload_grants.pop(task["id"], (None, None)) if managed else (None, None)
+        if managed and (grant["mode"] == "auto" or identity != (
+                grant["epoch"], grant["revision"], grant["granted"])):
+            raise erp.Stop("本次上传授权已过期，请重新核对并确认。")
+        if not permitted(desk.actor, "upload", revision):
+            raise erp.Stop("上传权限已变化或暂不可用，未上传。")
         info = json.loads(task["info"])
         number, records = task["number"], info["api"]["records"]
         content, sha = delivery.artifact(task)
@@ -231,9 +239,13 @@ def install(desk, connection):
             require(flight is None)
             flight = grant["batch"], generation, request_id
         try:
+            if not permitted(desk.actor, "upload", revision):
+                raise erp.Stop("上传权限已变化或暂不可用，未上传。")
             started = _reserve(task, epoch, doc)
             try:
                 current()
+                if not permitted(desk.actor, "upload", revision):
+                    return _not_dispatched(task, epoch, doc, started)
                 result = desk.sessions.tool_write(desk.actor, generation, "upload", doc, request_id=request_id)
                 current()
                 if (type(result) is dict and result.get("confirmed") is False and

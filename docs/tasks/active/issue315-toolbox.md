@@ -1,5 +1,11 @@
 # 工具箱内网写入 · #315
 
+## 2027-01-01 · 第二批整合
+
+[整合决定](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690) · [PR #325](https://github.com/clearisok/zhixu-erp/pull/325)。`feat/module-315` 原绑定基线 `6216dd56565b7f6d896e1456b6eda8536d4f3543`，从与远端一致且干净的 `3464c73856c3dae802e84bf17efe06b6b40aff3c` 整合 #277 后的主线 `c6543e590498d0c4f66dc4875ee23279e9a023d4`。两侧原有批准、授权及历史记录保留。此前的本人名单和部署描述仅反映当时状态。适用 [#326 当前分项授权](issue326-toolbox-grants.md)，未变更任何正式权限。
+
+保留原内网模式和管理员逐人授权模式。本人选票需要两项工具访问权限，预览不附带写入许可。保留原有只读资格，写入须重新验证相应分项授权。两种内网模式都覆盖拆页上传、同供应商选票、取消确认、本人确认和历史申请回查。管理模式另验证无旧名单时获得两项权限后可选票，撤销任意一项后受限请求被拒绝，未产生额外写入。
+
 ## 2026-12-31 · v3.1 已上传发票对账
 
 [用户批准范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395)。[本人手动上传](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247486744)与[本人收票建单](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247998351)已有独立开通记录。此前测试文档中的关闭状态仅描述当时环境。本阶段分支 `feat/module-315`。原绑定初始基线 6216dd56565b7f6d896e1456b6eda8536d4f3543。恢复时 bc427c3ca8cb6e30050c2ccd3e9e11a299d7e7d7，工作区干净。核实 #318 合并树内容一致后快进至 43a0fc44b539f2e423fcd7d910337cacbead383d。决策提交 292b39490f448460eebe03fcfea82ac7b17dfa74，功能与验收提交 3c715559bb32901f275025c2b5fc903ed6e9e3cf。整合前核验基线 `43a0fc44b539f2e423fcd7d910337cacbead383d`。在该基线上通过类型检查、lint、两端构建、1168 项测试、发布检查和 192 项基线回归。[授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248451043)后从干净提交 `db9d4c3bac73d4f0fa2e61e9380271ccf81bd73a` 整合 #323，基线 `a483099138238d9b3edc5bcabf2ececc1e8e5776`。保留两份决策及对应历史证据，模拟场景分别覆盖开票原单与收票回查。

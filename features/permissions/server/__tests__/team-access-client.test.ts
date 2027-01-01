@@ -7,6 +7,15 @@ test("directory projection never carries server extras or mutable response refer
  const actual=await client.read();assert.equal(JSON.stringify(actual).includes("must-not-cross"),false);
  assert.deepEqual(actual.roles[0].permissions,["quote.view"]);
 });
+test("managed accounts require two explicit choices and never expose the private revision",async()=>{
+ const read=(toolbox:unknown)=>createTeamAccessClient(async()=>Response.json({
+  ...directory,toolboxEnabled:true,users:[{...directory.users[0],toolbox}],
+ })).read();
+ for(const malformed of [undefined,null,{},false,{upload:"true",review:true},{upload:true}])
+  await assert.rejects(()=>read(malformed));
+ const result=await read({upload:false,review:true,revision:"private"});
+ assert.deepEqual(result.users[0].toolbox,{upload:false,review:true});
+});
 test("invalid permissions and role references fail closed",async()=>{
  for(const data of [{...directory,assignableRoleIds:["unknown"]},{...directory,roles:[{...directory.roles[0],permissions:["*"]}]}]){
   await assert.rejects(()=>createTeamAccessClient((async()=>Response.json(data)) as typeof fetch).read());

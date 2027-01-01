@@ -24,7 +24,7 @@ export function writeExamples(directory) {
 }
 
 export async function isolatedTools(t, {
-  writes = false, planDrafts = false, edgeUploadUsers, edgeReviewUsers,
+  writes = false, planDrafts = false, edgeUploadUsers, edgeReviewUsers, grantSocket,
   transport = "toolbox-transport-fixture.py",
 } = {}) {
   if (transport !== "toolbox-transport-fixture.py" && transport !== "toolbox-edge-fixture.py")
@@ -48,7 +48,7 @@ export async function isolatedTools(t, {
   const vault = new Vault(state, randomBytes(32));
   await vault.checkKey();
   const owner = new PersonalTools({
-    root: source, python: exe, storage, readOnly: !writes, planDrafts, edgeUploadUsers, edgeReviewUsers,
+    root: source, python: exe, storage, readOnly: !writes, planDrafts, edgeUploadUsers, edgeReviewUsers, grantSocket,
   });
   let now = Date.now();
   const accounts = new Accounts(vault, owner, () => now);

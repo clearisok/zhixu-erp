@@ -1,5 +1,5 @@
 import type { BusinessCell, BusinessSource } from "../../features/quote-center/model/quote-business-view.js";
-import { browserNumberFromExactDecimal } from "../../features/quote-center/model/exact-decimal-view.js";
+import { browserNumberFromExactDecimal, UnsafeServerQuoteDecimalError } from "../../features/quote-center/model/exact-decimal-view.js";
 import { sourceKey } from "../../features/quote-center/model/fx-ledger.js";
 import { planEstimateMetrics, type PlanEstimateInputs } from "../../features/quote-center/model/plan-estimate.js";
 import { unitGap } from "../../features/quote-center/model/quote-price-summary.js";
@@ -13,7 +13,7 @@ export function planAmountsForSummary(
   source: BusinessSource,
   saved: SavedEstimates,
   latest?: ReadonlyMap<string, { rate: string }>,
-  difference = false,
+  difference: boolean | "when-representable" = false,
 ) {
   return source.versions.map((v) => {
     const id = sourceKey({ quoteId: source.id, revisionId: source.revisionId, priceVersionId: v.id });
@@ -26,12 +26,21 @@ export function planAmountsForSummary(
         : null;
     const total = values ? planEstimateMetrics(values, rate).total : null;
     const confirmation = v.confirmation;
-    const confirmed = difference && confirmation?.linkage !== "unknown" && confirmation?.confirmed
+    let confirmed = difference && confirmation?.linkage !== "unknown" && confirmation?.confirmed
       ? confirmation.garment : null;
-    if (confirmed != null) browserNumberFromExactDecimal(confirmed, "confirmedGarment");
+    if (confirmed != null) {
+      try {
+        browserNumberFromExactDecimal(confirmed, "confirmedGarment");
+      } catch (error) {
+        // Off-page task classification must not round an unsafe sale or prevent
+        // loading unrelated quotes. Export and displayed amounts remain strict.
+        if (difference !== "when-representable" || !(error instanceof UnsafeServerQuoteDecimalError)) throw error;
+        confirmed = null;
+      }
+    }
     const gap = unitGap(confirmed, total);
     const review = total === null ? "待补" : reviewed?.manuallyReviewed ? "已复核" : "报价带入 · 未复核";
-    return { id: v.id, total, gap, review, version: reviewed?.estimateVersion ?? 0 };
+    return { id: v.id, total, gap, review, needsReview: !reviewed?.manuallyReviewed, version: reviewed?.estimateVersion ?? 0 };
   });
 }
 

@@ -2,23 +2,41 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { serveGrantChecks } from "../personal-ainuoke/grant-check.ts";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 import { syntheticEdition } from "./gps-fixture.mjs";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
 import { createToolSite } from "../toolbox-site.ts";
 
-for (const [edge, linked] of [[false, false], [true, false], [true, true]]) test(
-  linked ? "Intranet browser · select two uploaded invoices without another file import" :
-    (edge ? "Intranet" : "Next") + " browser · original upload confirmation and payment draft with a personal offline connection",
+for (const [mode, linked] of [
+  ["Next", false], ["Intranet", false], ["Managed", false],
+  ["Intranet", true], ["Managed", true],
+]) test(
+  mode + (linked ? " browser · select two uploaded invoices without another file import" :
+    " browser · original upload confirmation and payment draft with a personal offline connection"),
   { skip: missing, timeout: 150000 },
   async (t) => {
     const f = await startFulfillment(t, { withUi: true });
     const actor = (await f.request("finance", "auth/me")).user.id;
-    const grants = edge ? {edgeUploadUsers: new Set([actor]), edgeReviewUsers: new Set([actor])} : {};
+    const edge = mode !== "Next", managed = mode === "Managed";
+    const accounts = new Set(managed ? [] : [actor]);
+    const grants = edge ? {edgeUploadUsers: accounts, edgeReviewUsers: accounts} : {};
+    const policy = {enabled:{upload:true,review:true},legacy:{upload:new Set(),review:new Set()}};
+    let grantSocket;
+    if (managed) {
+      const dir = await mkdtemp(join(tmpdir(), "toolg-"));
+      grantSocket = join(dir, "check.sock");
+      const authority = await serveGrantChecks(f.pool, policy, grantSocket);
+      t.after(async () => {
+        await new Promise(resolve => authority.close(resolve));
+        await rm(dir, { recursive: true, force: true });
+      });
+    }
     const tools = await isolatedTools(t, edge
-      ? {...grants, transport:"toolbox-edge-fixture.py"} : {writes:true});
+      ? {...grants, grantSocket, transport:"toolbox-edge-fixture.py"} : {writes:true});
     writeExamples(tools.base);
     const view = () => tools.port(actor, { action: "view" });
     const bind = async (username) => {
@@ -33,13 +51,17 @@ for (const [edge, linked] of [[false, false], [true, false], [true, true]]) test
       assert.ok(rec.connected);
     };
     await bind("sample-one");
+    // Grant both actions after binding, with no entry in any legacy list.
+    if (managed) await f.pool.query(`INSERT INTO toolbox_user_grants(user_id,manual_upload,review_draft)
+      SELECT id,true,true FROM app_users WHERE public_id=$1`, [actor]);
     const origin = await f.serve(
       "enabled",
       { ...(await syntheticEdition(f.pool)), personalAccount: tools.port },
       {
         ...grants,
         site: createToolSite(source, "public", tools.socket, edge ? "intranet-simulation" : "simulation"),
-        audience: { upload: new Set([actor]), reconcile: new Set([actor]) },
+        audience: { upload: accounts, reconcile: accounts },
+        managedGrants: managed ? policy : undefined,
         enabled: new Set(["upload", "review", "plan"]),
       },
     );
@@ -174,6 +196,25 @@ for (const [edge, linked] of [[false, false], [true, false], [true, true]]) test
           await click("#reviewDraft");
           await click("#reviewCancel");
           assert.deepEqual(await ledger(),uploaded);
+          if (managed) {
+            // A linked preview cannot carry the employee's old grants across an admin edit.
+            const cookie = await f.login("finance", origin);
+            const headers = { cookie, origin, "X-Zhixu-Request": "1", "X-Zhixu-Current-User": actor,
+              "X-Tool-Revision": (await view()).revision, "Content-Type": "application/json" };
+            const setGrants = (upload, review) => f.pool.query(
+              `UPDATE toolbox_user_grants SET manual_upload=$2, review_draft=$3, revision=gen_random_uuid()
+               WHERE user_id=(SELECT id FROM app_users WHERE public_id=$1)`, [actor, upload, review]);
+            const route = origin + "/api/v1/toolbox/tasks/review/";
+            await setGrants(false, true);
+            assert.equal((await fetch(route + "uploaded", { headers })).status, 403);
+            await setGrants(true, false);
+            for (const action of ["uploaded", "draft"]) {
+              const res = await fetch(route + action, { method: "POST", headers, body: "{}" });
+              assert.equal(res.status, 403, action);
+            }
+            assert.deepEqual(await ledger(), uploaded);
+            await setGrants(true, true);
+          }
           await size(1440);
           await click("#reviewDraft");
           await click("#reviewAccept");

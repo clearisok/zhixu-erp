@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
+import { setTimeout as wait } from "node:timers/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { sendJson } from "../http/responses.ts";
@@ -11,7 +12,7 @@ import { PersonalTools } from "../personal-ainuoke/tools.ts";
 import { nextToolbox } from "../toolbox.ts";
 import { createToolSite } from "../toolbox-site.ts";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
-import { isolatedTools, missing, source } from "./toolbox-personal-fixture.mjs";
+import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
 
 const batch = "batches/" + "d".repeat(32);
 const submit = batch + "/submit";
@@ -74,13 +75,24 @@ test("private account service rejects mixed, stale and out-of-scope grants befor
     root: join(storage, "source"), python: join(storage, "unused"), storage,
     readOnly: true, planDrafts: true, ...edgeToolUsers(env(a, b)),
   });
-  const probe = async (actor, path, headers) => {
+  const probe = async (actor, path, headers, port = tools) => {
     const response = { setHeader() {}, end() {} };
-    await tools.serve({
+    await port.serve({
       method: "POST", url: "/tasks/" + path, headers: { "x-tool-actor": actor, ...headers },
     }, response, async () => ({ state: "enabled", connected: false }));
     return response.statusCode;
   };
+  const managed = new PersonalTools({
+    root: join(storage,"source"), python: join(storage,"unused"), storage,
+    readOnly:true, ...edgeToolUsers(env(a,b)), grantSocket:join(storage,"absent.sock"),
+  });
+  const token = { "x-tool-grant":randomUUID() };
+  // Never downgrade on a missing authority, stale release or injected header.
+  assert.equal(await probe(a, submit, uploadHeader, managed), 403);
+  assert.equal(await probe(a, submit, {...uploadHeader,...token}, managed), 403);
+  assert.equal(await probe(b, draft, {...reviewHeader,...token}, managed), 403);
+  assert.equal(await probe(a, "batches", {...uploadHeader,...token}, managed), 403);
+  assert.equal(await probe(a, submit, {...uploadHeader,...token}), 403);
   assert.equal(await probe(a, submit, uploadHeader), 409);
   assert.equal(await probe(b, draft, reviewHeader), 409);
   assert.equal(await probe(b, submit, uploadHeader), 403);
@@ -179,6 +191,131 @@ test("real tool pages and task headers follow the employee and original tool per
   await post(b, draft, 403);
 });
 
+function personalTask(socketPath, actor, revision, path, body, headers = {}) {
+  const raw = Buffer.isBuffer(body);
+  const data = raw ? body : body ? Buffer.from(JSON.stringify(body)) : undefined;
+  return new Promise((resolve, reject) => {
+    const req = request({
+      socketPath, path: "/tasks/" + path, method: data ? "POST" : "GET",
+      headers: {
+        "X-Tool-Actor": actor, "X-Tool-Revision": revision, ...headers,
+        ...(data ? {
+          "Content-Type": raw ? "application/octet-stream" : "application/json",
+          "Content-Length": data.length,
+        } : {}),
+      },
+    }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", chunk => { text += chunk; });
+      res.on("error", reject);
+      res.on("end", () => resolve({ status: res.statusCode, text }));
+    });
+    req.on("error", reject);
+    req.end(data);
+  });
+}
+
+test("reconnecting the same user expires single and batch contract confirmation until rechecked", {
+  skip: missing, timeout: 45000,
+}, async (t) => {
+  const actor = randomUUID();
+  const tools = await isolatedTools(t, {
+    edgeUploadUsers: new Set([actor]), transport: "toolbox-edge-fixture.py",
+  });
+  writeExamples(tools.base);
+  const bind = async () => {
+    tools.advance();
+    const rec = await tools.port(actor, {
+      action: "save", username: "sample-one", password: randomUUID(), consent: true,
+      revision: (await tools.port(actor, { action: "view" })).revision,
+    });
+    assert.ok(rec.connected);
+    return rec.revision;
+  };
+  let revision = await bind();
+  async function call(path, body, status = 200, headers = {}) {
+    const r = await personalTask(tools.socket, actor, revision, path, body, headers);
+    const reply = JSON.parse(r.text);
+    assert.equal(r.status, status, path + " " + (reply.error || ""));
+    return reply;
+  }
+  async function uploadSample(name) {
+    const data = await readFile(join(tools.base, name));
+    const batch = await call("batches", {
+      request_id: randomUUID(), kind: "auto", mode: "check", exclusive: false,
+      files: [{ name, size: data.length }],
+    });
+    const path = "batches/" + batch.id;
+    await call(path + "/files/" + batch.files[0].id + "?offset=0", data);
+    return path;
+  }
+  async function checked(path, states = ["ready", "checked"]) {
+    for (let i = 0; i < 100; i++) {
+      const [doc] = (await call(path + "?files=1")).documents ?? [];
+      if (states.includes(doc?.state)) return { id: doc.id, revision: doc.revision, number: doc.number };
+      await wait(120);
+    }
+    assert.fail("check did not settle");
+  }
+  const writes = async () => (await readFile(join(tools.storage, actor, "offline-events"), "utf8"))
+    .trim().split("\n").filter(s => s && !s.endsWith("profile"));
+  const confirm = entry => ({ confirmed: true, exclusive: true, reviewed: true, jobs: [entry] });
+  const path = await uploadSample("contract.pdf");
+  const other = await uploadSample("invoice.pdf");
+  const first = await checked(path), invoice = await checked(other);
+  const job = "jobs/" + first.id;
+  assert.equal((await call(job)).batch_review, true);
+  await call(job, { op: "check", revision: first.revision, number: first.number, reviewed: true });
+  const doc = await checked(path, ["ready"]);
+  assert.deepEqual((await call(path + "/selection")).jobs.map(item => item.id), [doc.id]);
+
+  const previous = revision;
+  revision = await bind();
+  const report = await call(path + "?files=1");
+  assert.equal(report.documents[0].state, "review");
+  assert.equal(report.counts.ready ?? 0, 0);
+  assert.match(report.documents[0].note, /核对已过期/);
+  assert.equal((await call(path + "?view=ready")).documents.length, 0);
+  const original = await call(job);
+  assert.equal(original.batch_review, false);
+  assert.equal(original.batch_ready, false);
+  assert.equal(original.can_upload || original.with_confirmation || original.single_trial, false);
+  assert.equal(original.info.api, undefined);
+  assert.match(original.note, /加入核对队列/);
+  assert.deepEqual((await call(path + "/selection")).jobs, []);
+  const expired = await call(path + "/submit", confirm(doc), 409, uploadHeader);
+  assert.match(expired.error, /核对结果已过期/);
+
+  // Neither the old tab nor a repeated click can refresh or confirm a newer revision.
+  const recheck = { op: "check", revision: doc.revision, number: doc.number };
+  await call(job, recheck, 409, { "X-Tool-Revision": previous });
+  await call(job, recheck);
+  await call(job, recheck, 409);
+  const single = await checked(path);
+  const current = await call(job);
+  assert.equal(current.batch_review, true);
+  assert.ok(current.info.api.matched);
+  revision = await bind();
+  assert.equal((await call(path + "?files=1")).documents[0].state, "review");
+  assert.equal((await call(path + "/recheck", {})).queued, 1);
+  const fresh = await checked(path);
+  assert.notEqual(fresh.revision, single.revision);
+  assert.notEqual(fresh.revision, doc.revision);
+  assert.deepEqual(await checked(other), invoice);
+  assert.equal((await call(job)).batch_review, true);
+  await call(path + "/submit", confirm(doc), 409, uploadHeader);
+  assert.deepEqual(await writes(), []);
+
+  assert.equal((await call(path + "/submit", confirm(fresh), 200, uploadHeader)).queued, 1);
+  await checked(path, ["done"]);
+  revision = await bind();
+  assert.equal((await call(path + "?files=1")).documents[0].state, "done");
+  assert.equal((await call(path + "/recheck", {})).queued, 0);
+  await call(path + "/submit", confirm(fresh), 409, uploadHeader);
+  assert.deepEqual(await writes(), ["1 contract-file", "1 contract-confirm"]);
+});
+
 test("manual edge worker refuses auto intake, mixed grants, stale tabs and legacy operations", {
   skip: missing, timeout: 45000,
 }, async (t) => {
@@ -196,22 +333,8 @@ test("manual edge worker refuses auto intake, mixed grants, stale tabs and legac
   }
   const ra = await bind(a, "sample-one");
   const rb = await bind(b, "sample-two");
-  function task(actor, revision, path, body, headers = {}) {
-    const data = Buffer.from(JSON.stringify(body));
-    return new Promise((resolve, reject) => {
-      const req = request({
-        socketPath: tools.socket, method: "POST", path: "/tasks/" + path,
-        headers: {
-          "X-Tool-Actor": actor, "X-Tool-Revision": revision, ...headers,
-          "Content-Type": "application/json", "Content-Length": data.length,
-        },
-      }, (response) => {
-        response.resume();
-        response.on("end", () => resolve(response.statusCode));
-      });
-      req.on("error", reject);
-      req.end(data);
-    });
+  async function task(actor, revision, path, body, headers = {}) {
+    return (await personalTask(tools.socket, actor, revision, path, body, headers)).status;
   }
   const batchInfo = () => ({
     request_id: randomUUID(), kind: "auto", mode: "auto", exclusive: true,

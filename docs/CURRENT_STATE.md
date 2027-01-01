@@ -1,13 +1,11 @@
-# 织序 Next · 已上传发票对账
+# 织序 Next · 同一供应商已上传发票对账
 
-2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#315 已上传发票发起对账](tasks/active/issue315-toolbox.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · `feat/module-315`
+2027-01-01 · main **c6543e590498d0c4f66dc4875ee23279e9a023d4** · [PR #325](https://github.com/clearisok/zhixu-erp/pull/325) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690) · [已上传发票对账 v3.1](tasks/active/issue315-toolbox.md)
 
-[本人手动上传](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247486744)与[本人收票建单](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247998351)已有独立开通记录。此前测试文档中的关闭状态仅描述当时环境。
+同时有上传与收票工具访问权限的员工可从本人已验证的上传回执勾选同一供应商的发票，无需再导入。按原件与页段复核并查询待应付，已有申请仅回查。保留主线分项授权，建单须有独立权限，由本人经指定 192 内网单独手动确认，只保存草稿，不送审、不付款。
 
-在上传结果勾选发票，或从对账页选择本人已上传的同一供应商发票，直接发起核对。只有有效回执和可校验原件可用。已有付款申请先回查，禁止重复建单。仅允许本人再次手动确认，经固定 192 内网保存草稿，不自动提交、送审或付款。
+保留第一批已发布功能以及 [#277 订单同步](features/AINUOKE_SYNC_RELIABILITY.md) 对有效订单、完整绑定、来源归属和人工交期的保护。已验证来源上限 1,400 行，人工入口 1,000 行。开票需求、重连后合同复核与个人会话规则不变。
 
-整合 #323 后保留开票需求双入口及本人原草稿更新。开票授权与选票、收票建单各自独立。工程检查及合成发票的浏览器验证通过。本次选票功能未部署，未操作真实单据。真实票号的占用、历史申请和保存回执仍待现场验证。
+本阶段仅整合与隔离验证。由整合对话核实 CI、依次完成 #325 与 #337 后统一发布，现场业务验收由用户完成。
 
-[操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md) · [上一阶段记录](tasks/completed/2026-12-31-before-315-review/CURRENT_STATE.md)
-
-[整合范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248451043) · [#323 开票需求](tasks/active/issue289-existing-pp.md) · [整合前主线](tasks/completed/2026-12-31-before-315-linked-sync/main-CURRENT_STATE.md) · [整合前选票分支](tasks/completed/2026-12-31-before-315-linked-sync/315-CURRENT_STATE.md)
+[整合前主线](tasks/completed/2027-01-01-325-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-325-sync/325-CURRENT_STATE.md) · [操作](features/NEXT_DESK.md) · [内网授权](features/NEXT_EDGE.md)
