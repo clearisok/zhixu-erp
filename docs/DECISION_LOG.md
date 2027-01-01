@@ -1,10 +1,26 @@
 # 决策日志
 
+### D326-R · 合同复核与工具箱切换
+
+2027-01-01 · Active · [发布决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8276756893)。D326 的开发范围扩展至 #329 复测及全部 CI 通过后合并、部署 Next。有效个人连接在 D332 下继续使用。重连后历史合同须经本次连接重新核对，由本人独立确认。保留分项授权、原单回查、去重和禁止送审付款的限制。
+
 ### D326 · 工具箱逐人授权和本人确认
 
 2026-12-31 · Active · [v1 A 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8250021376) · [验证与切换边界](tasks/active/issue326-toolbox-grants.md)
 
 启用此模式的 Next 站点由系统管理员在用户管理中独立授权合同及发票上传、发票对账生成付款单草稿。沿用 D315 的先核对再确认，禁用导入即上传。保留原两人的有效权限。角色、开票需求权限及普通工具访问均不授予新写入。[用户事务](../server/auth/team-access.ts)记录增减和版本，[工作进程](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)在交付前校验当前版本。仅限本人连接及指定内网。D289 的开票规则保持独立。仅开发和隔离验证，无正式切换。
+
+### D332 · 个人连接取消空闲清理
+
+2027-01-01 · Active · [用户决定及范围](https://github.com/clearisok/zhixu-erp/issues/332)。移除[内网个人连接](../tools/ainuoke-bridge/ainuoke_bridge/edge_personal.py)原有的 3,600 秒空闲清理条件。有效会话继续保存在内存，不额外请求上游或自动续登。上游声明的有效期、业务请求返回失效、撤销授权、断连和主动解绑仍生效。公共采集与织序自身登录不变。[空闲复用、过期及撤权测试](../tools/ainuoke-bridge/tests/test_edge_personal.py)。
+
+### D330 · Next 采购入库差显示净数
+
+2026-12-31 · Active · [用户确认的展示范围](tasks/active/issue330-net-receipts.md)。替代 D254-A 中 W24 的欠余并列展示。每行按可核对的采购单计算净入库减采购量，将带符号的差额相加，抵平为 0。[列表与排序](../server/cargo/tracking-values.ts)、[本款小计与筛选合计](../server/cargo/tracking-totals.ts)、[Excel](../server/cargo/tracking-export.ts)共用这一数值。只在同一单位内汇总。采购单明细和 D230-A 催料保留原归属及逐单判断。需求入库差、多余仓和齐套不变。
+
+### D327 · Next 物料详情的成衣分色和含损耗单耗
+
+2026-12-31 · Active · [需求和界面对照](tasks/active/issue327-material-fields.md)。扩展 D239-P、D254-A 至 [26 个可选字段](../server/cargo/material-fields.ts)。保留原物料颜色。按 D226-V5 选用的申购明细，在同一有效订单内[核对适用的成衣色和订单件数](../server/cargo/material-colors.ts)。采用 [申购净单耗与损耗百分比](../server/cargo/tracking-index.ts) 算每件含损用量。单耗只供对照，不以采购或需求总量反推，不改变 D-114、需求确认、库存或齐套。多色在同一行对应展示，三列均不跨物料合计。
 
 ### D289-V2.7 A · 双入口和原草稿独立确认
 
@@ -265,6 +281,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 [订单成交](../server/quotes/fx-ledger/orders.ts)按目标确认价加实际议价计算。未选、保价、锁价和目录核实分别记录。改期不自动改成交。新增或更正以[同事务批次](../server/quotes/fx-ledger/events.ts)追加，任何冻结月均保护整单。见 [数据结构](../database/migrations/0077_quote_fx_ledger.sql)、[操作与恢复](features/QUOTE_FX_LEDGER.md)及[财务核验](../server/closing/sale-review.ts)。
 
 ### D254-A · 筛选合计与入库数量核对
+
+2026-12-31 · Superseded in part by D330。仅采购入库差的显示、排序和导出改用净数，其余规则继续有效。
 
 2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-weaveops-ok.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。
 

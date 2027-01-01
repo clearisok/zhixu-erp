@@ -86,7 +86,17 @@ test("personal order scopes precede tracking, shipping, pagination, aggregation 
   assert.deepEqual((await read({ ...download, q: "FX-670" })).rows, [["IN-0", "斜纹布", 90]]);
   assert.deepEqual((await read({ ...download, q: contracts[3] })).rows, []);
   assert.deepEqual((await read({ ...download, orderGroupId: empty.id })).rows, []);
-  assert.equal((await read({ orderId: d, exportFields: "全部 23 列" })).rows[0].length, 23);
+  assert.equal((await read({ orderId: d, exportFields: "全部 26 列" })).rows[0].length, 26);
+  const colors = { orderId: a, exportFields: "name,color,bodyColor,colorQuantity,usageWithLoss" };
+  assert.deepEqual((await read(colors)).rows, [
+    ["IN-0", "斜纹布", "711 藏青", "墨黑\n松绿", "40 件\n60 件", "0.525 米/件\n0.525 米/件"],
+  ]);
+  const singleColor = await read({ ...colors, orderId: b });
+  assert.equal(singleColor.rows[0][3], "松绿");
+  assert.equal(singleColor.rows[0][4], orders.find(o => o.id === b).quantity * 0.6);
+  assert.equal(singleColor.rows[0][5], 0.5);
+  assert.deepEqual(singleColor.suffixes, [{ row: 2, col: 5, text: "件" }, { row: 2, col: 6, text: "米/件" }]);
+  await read(colors, "finance", 403);
   assert.deepEqual((await read({ ...download, review: 1 })).rows, []);
   await read(download, "finance", 403);
   for (const invalid of [{ page: 1 }, { advice: 1 }, { follow: "material" },
