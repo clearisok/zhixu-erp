@@ -58,3 +58,9 @@ WEAVEOPS_TEST_JUNTO=1 node --import tsx --test --test-concurrency=1 server/integ
 ### 同步侧栏切换后复测
 
 [第一轮整合](https://github.com/clearisok/zhixu-erp/commit/66cf200f06e2ee7bd7ab9723d12b3f7d4e41c9c7)送达后，原分支从干净的 `66cf200f06e2ee7bd7ab9723d12b3f7d4e41c9c7` 同步主线 `d53734b2cf7525d6cdc9068258cfd668f0af7c38`。保留 [#339 侧栏切换](issue338-navigation.md) 的实现、测试和截图。沿用第一轮的国内领料实现与跨日冲销回归。网页组增加菜单切换、合同范围、跨模块范围和台账加载用例，核查离开保护和出运来源。
+
+[同步提交](https://github.com/clearisok/zhixu-erp/commit/ccf86674014cd7018b830f6a2fea4310e62684ce) 复测通过。类型、静态检查、默认版、Next 与服务端构建、构建标识和发布基线检查均通过。全量单测 1,168 项、基线测试 192 项（与全量重叠）、Python 49 项、Next 专项 128 项、分项权限 11 项、扩展网页组 8 项均通过，无跳过。基线清单保留第一轮证据，在实际同步提交上复核同一份业务规则和决策日志。网页组命令如下。
+
+```sh
+WEAVEOPS_TEST_JUNTO=1 node --import tsx --test --test-concurrency=1 server/integration/{next-fulfillment-ui.integration.test.mjs,next-help-ui.integration.test.mjs,next-module-navigation-ui.integration.test.mjs,next-contract-scope-ui.integration.test.mjs,next-cross-scope-ui.integration.test.mjs,next-ledger-loading-ui.integration.test.mjs}
+```

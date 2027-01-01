@@ -6,6 +6,6 @@
 
 保留主线的成衣需求计算、订单同步、批次核对、已上传发票对账及按人分项授权。额外补读默认关闭。本次整合仅使用隔离数据，远端检查、合并与统一发布由整合对话负责，用户验收。
 
-主线已合入 [#339 侧栏切换](tasks/active/issue338-navigation.md)。保留页面离开确认、未保存输入保护、加载反馈和出运来源限制。第一轮整合已送达 `66cf200f06e2ee7bd7ab9723d12b3f7d4e41c9c7`，本次沿用同一分支和[验证范围](tasks/active/issue309-domestic.md#同步侧栏切换后复测)。
+主线已合入 [#339 侧栏切换](tasks/active/issue338-navigation.md)。保留页面离开确认、未保存输入保护、加载反馈和出运来源限制。第一轮整合已送达 `66cf200f06e2ee7bd7ab9723d12b3f7d4e41c9c7`，本次在同一分支完成[第二轮复测](tasks/active/issue309-domestic.md#同步侧栏切换后复测)，含侧栏切换和台账加载。
 
 [本次主线](tasks/completed/2027-01-01-313-navigation/main-CURRENT_STATE.md) · [前次整合](tasks/completed/2027-01-01-313-navigation/313-CURRENT_STATE.md) · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)

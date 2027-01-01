@@ -8324,6 +8324,24 @@
         "next-309-issue-decisions"
       ],
       "changeReason": "保留主线分项授权与国内领料决策，跨日冲销核实沿用原采集预算和默认关闭设置。"
+    },
+    {
+      "id": "next-309-313-navigation-rules-20270101",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "ccf86674014cd7018b830f6a2fea4310e62684ce",
+      "sha256": "16f791f11d71fb515eb6f4152e75a8a3482c4eafb6ddb90975cd098f03c84841",
+      "supersedes": "next-309-313-sync-rules-20270101",
+      "changeReason": "同步 #339 侧栏切换后的主线，核实 #313 的业务规则与第一次整合相同，保留两侧历史依据。"
+    },
+    {
+      "id": "next-309-313-navigation-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ccf86674014cd7018b830f6a2fea4310e62684ce",
+      "sha256": "a47e741ba291cc743e75a43ab0eab2b073a5cbe0ff23c5ed25114f8c89bd30c4",
+      "supersedes": "next-309-313-sync-decisions-20270101",
+      "changeReason": "同步 #339 侧栏切换后的主线，核实 #313 的决策记录与第一次整合相同，保留两侧历史依据。"
     }
   ],
   "pages": [
