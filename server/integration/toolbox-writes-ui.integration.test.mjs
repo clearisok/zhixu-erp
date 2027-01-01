@@ -2,22 +2,37 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { readFile } from "node:fs/promises";
+import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { serveGrantChecks } from "../personal-ainuoke/grant-check.ts";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 import { syntheticEdition } from "./gps-fixture.mjs";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
 import { createToolSite } from "../toolbox-site.ts";
 
-for (const edge of [false, true]) test(
-  (edge ? "Intranet" : "Next") + " browser · original upload confirmation and payment draft with a personal offline connection",
+for (const mode of ["Next", "Intranet", "Managed"]) test(
+  mode + " browser · original upload confirmation and payment draft with a personal offline connection",
   { skip: missing, timeout: 150000 },
   async (t) => {
     const f = await startFulfillment(t, { withUi: true });
     const actor = (await f.request("finance", "auth/me")).user.id;
-    const grants = edge ? {edgeUploadUsers: new Set([actor]), edgeReviewUsers: new Set([actor])} : {};
+    const edge = mode !== "Next", managed = mode === "Managed";
+    const accounts = new Set(managed ? [] : [actor]);
+    const grants = edge ? {edgeUploadUsers: accounts, edgeReviewUsers: accounts} : {};
+    const policy = {enabled:{upload:true,review:true},legacy:{upload:new Set(),review:new Set()}};
+    let grantSocket;
+    if (managed) {
+      const dir = await mkdtemp(join(tmpdir(), "toolg-"));
+      grantSocket = join(dir, "check.sock");
+      const authority = await serveGrantChecks(f.pool, policy, grantSocket);
+      t.after(async () => {
+        await new Promise(resolve => authority.close(resolve));
+        await rm(dir, { recursive: true, force: true });
+      });
+    }
     const tools = await isolatedTools(t, edge
-      ? {...grants, transport:"toolbox-edge-fixture.py"} : {writes:true});
+      ? {...grants, grantSocket, transport:"toolbox-edge-fixture.py"} : {writes:true});
     writeExamples(tools.base);
     const view = () => tools.port(actor, { action: "view" });
     const bind = async (username) => {
@@ -32,13 +47,17 @@ for (const edge of [false, true]) test(
       assert.ok(rec.connected);
     };
     await bind("sample-one");
+    // Grant both actions after binding, with no entry in any legacy list.
+    if (managed) await f.pool.query(`INSERT INTO toolbox_user_grants(user_id,manual_upload,review_draft)
+      SELECT id,true,true FROM app_users WHERE public_id=$1`, [actor]);
     const origin = await f.serve(
       "enabled",
       { ...(await syntheticEdition(f.pool)), personalAccount: tools.port },
       {
         ...grants,
         site: createToolSite(source, "public", tools.socket, edge ? "intranet-simulation" : "simulation"),
-        audience: { upload: new Set([actor]), reconcile: new Set([actor]) },
+        audience: { upload: accounts, reconcile: accounts },
+        managedGrants: managed ? policy : undefined,
         enabled: new Set(["upload", "review", "plan"]),
       },
     );

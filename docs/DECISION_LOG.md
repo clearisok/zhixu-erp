@@ -1,5 +1,15 @@
 # 决策日志
 
+### D326-R · 合同复核与工具箱切换
+
+2027-01-01 · Active · [发布决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8276756893)。D326 的开发范围扩展至 #329 复测及全部 CI 通过后合并、部署 Next。有效个人连接在 D332 下继续使用。重连后历史合同须经本次连接重新核对，由本人独立确认。保留分项授权、原单回查、去重和禁止送审付款的限制。
+
+### D326 · 工具箱逐人授权和本人确认
+
+2026-12-31 · Active · [v1 A 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8250021376) · [验证与切换边界](tasks/active/issue326-toolbox-grants.md)
+
+启用此模式的 Next 站点由系统管理员在用户管理中独立授权合同及发票上传、发票对账生成付款单草稿。沿用 D315 的先核对再确认，禁用导入即上传。保留原两人的有效权限。角色、开票需求权限及普通工具访问均不授予新写入。[用户事务](../server/auth/team-access.ts)记录增减和版本，[工作进程](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)在交付前校验当前版本。仅限本人连接及指定内网。D289 的开票规则保持独立。仅开发和隔离验证，无正式切换。
+
 ### D332 · 个人连接取消空闲清理
 
 2027-01-01 · Active · [用户决定及范围](https://github.com/clearisok/zhixu-erp/issues/332)。移除[内网个人连接](../tools/ainuoke-bridge/ainuoke_bridge/edge_personal.py)原有的 3,600 秒空闲清理条件。有效会话继续保存在内存，不额外请求上游或自动续登。上游声明的有效期、业务请求返回失效、撤销授权、断连和主动解绑仍生效。公共采集与织序自身登录不变。[空闲复用、过期及撤权测试](../tools/ainuoke-bridge/tests/test_edge_personal.py)。

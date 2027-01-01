@@ -18,6 +18,7 @@ import threading
 
 from .personal_session import PersonalSessions, local_sessions
 from .edge_sessions import RemoteSessions
+from .tool_grants import permitted
 from .plan_limits import mount_plan, parse_rule
 from .plan_draft import check_plan, process_plan_draft, rejected, valid_request_id, validate_plan
 from .plan_readback import readback
@@ -55,11 +56,13 @@ class PersonalDesk:
         self.remote = isinstance(sessions, RemoteSessions)
         self.read_only = self.remote or os.environ["TOOL_READ_ONLY"] != "0"
         self.lock = threading.RLock()
+        self.upload_grants = {}  # only live, manually confirmed jobs in this employee's session
         self.checked = {}  # local job -> (connection generation, checked revision)
 
     def invalidate(self):
         self.generation = None
         self.checked.clear()
+        self.upload_grants.clear()
         if self.service:
             with self.service.lock:
                 self.service.disconnect()
@@ -199,7 +202,8 @@ class PersonalDesk:
         restricted = (self.remote and os.getenv("WEAVEOPS_EDGE_ONLY") == "1"
                       and os.getenv("TOOL_READ_ONLY") == "1")
         uploads = restricted and os.getenv("TOOL_EDGE_UPLOADS") == "1"
-        auto_uploads = uploads and os.getenv("TOOL_EDGE_AUTO_UPLOADS") == "1"
+        managed = "TOOL_GRANT_SOCKET" in os.environ
+        auto_uploads = uploads and not managed and os.getenv("TOOL_EDGE_AUTO_UPLOADS") == "1"
         reviews = restricted and os.getenv("TOOL_EDGE_REVIEW_DRAFTS") == "1"
 
         def edge_authorized():
@@ -210,7 +214,8 @@ class PersonalDesk:
                 return False
             upload = request.headers.get("X-Tool-Upload") == "1"
             review_cap = request.headers.get("X-Tool-Review") == "1"
-            if upload == review_cap:
+            if upload == review_cap or not permitted(
+                    self.actor, "upload" if upload else "review", request.headers.get("X-Tool-Grant")):
                 return False
             if review_cap:
                 return reviews and request.path == "/api/review/draft"
@@ -239,10 +244,15 @@ class PersonalDesk:
                 check_login()
                 return original_snapshot(key, value)
 
+        def current_check(job):
+            return bool(self.generation) and self.checked.get(job["id"]) == (self.generation, job["revision"])
+
         def require_check(job):
             check_login()
-            if not (can_write() or edge_authorized()) or self.checked.get(job["id"]) != (self.generation, job["revision"]):
-                raise queue.Problem("请用当前艾诺科账号重新核对单据后再确认。", 409)
+            if not (can_write() or edge_authorized()):
+                raise queue.Problem("上传权限已变化，请刷新后核实。", 403)
+            if not current_check(job):
+                raise queue.Problem("本次未上传。核对结果已过期，请在「更多」中重新核对本批后再确认。", 409)
 
         def grant(c, b, job, info, epoch, mode):
             if mode == "auto" and self.remote and not auto_uploads:
@@ -251,7 +261,11 @@ class PersonalDesk:
                 return
             if mode != "auto":
                 require_check(job)
-            return original_grant(c, b, job, info, epoch, mode)
+            result = original_grant(c, b, job, info, epoch, mode)
+            if managed and mode != "auto":
+                row = c.execute("SELECT epoch, revision, granted FROM delivery WHERE job=?", (job["id"],)).fetchone()
+                self.upload_grants[job["id"]] = (tuple(row), request.headers.get("X-Tool-Grant"))
+            return result
 
         def repair(c, job, data, epoch):
             require_check(job)
@@ -369,6 +383,46 @@ class PersonalDesk:
                     rule.rule.startswith(("/api/batches", "/api/jobs"))):
                 api.url_map.add(rule.empty())
                 api.view_functions[rule.endpoint] = source.app.view_functions[rule.endpoint]
+        if uploads:
+            # Use the existing reviewed/ready controls. A saved report isn't
+            # evidence of an online check in the current employee session.
+            # Project this only for live views, never rewrite history or exports.
+            from flask import has_request_context
+            import reports
+            original_row = reports.row
+
+            def stale_contract(job):
+                return job["kind"] == "contract" and not current_check(job)
+
+            def live_row(c, job, detail=False):
+                row = original_row(c, job, detail)
+                if (has_request_context() and request.endpoint == "batch_detail"
+                        and (row["state"] == "ready" or row["can_review"])
+                        and stale_contract(row)):
+                    row.update(state="review", status="待复核", can_review=False,
+                               note="核对已过期，请复核本份或在「更多」中重新核对本批。")
+                return row
+
+            def live_item(job):
+                data = source.item(job)
+                if data["batch_review"] and stale_contract(data):
+                    # A previous "no attachments" snapshot must not look like a
+                    # live green light. Only change this response, not the job.
+                    data["info"].pop("api", None)
+                    data.update(state="review", batch_review=False, batch_ready=False,
+                                can_upload=False, with_confirmation=False, single_trial=False,
+                                note="核对已过期，请点「加入核对队列」，核对完成后再确认上传。")
+                return data
+
+            def live_selection(bid):
+                result = source.batch_selection(bid)
+                result["jobs"] = [job for job in result["jobs"] if not stale_contract(job)]
+                return result
+
+            reports.row = live_row
+            api.view_functions["item"] = live_item
+            api.view_functions["batch_selection"] = live_selection
+
         review.mount(api)
         mount_plan(api, invoice_plan)
 

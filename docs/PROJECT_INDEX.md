@@ -1,3 +1,7 @@
+2027-01-01 · main **07dfbdc9aedeb372cf85b5f698d41f80a7dac073** · [#326 工具箱逐人授权与合同核对](tasks/active/issue326-toolbox-grants.md) · [#329 整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8276756893)
+
+2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#326 v1 A 工具箱按用户授权](tasks/active/issue326-toolbox-grants.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8250021376)
+
 2027-01-01 · main **9719453d6a9cf90d32bd4608353f056895f4fd79** · [#332 个人连接取消空闲清理](https://github.com/clearisok/zhixu-erp/issues/332) · [会话规则](features/NEXT_EDGE.md#个人只读) · [D332](DECISION_LOG.md#d332--个人连接取消空闲清理)
 
 2026-12-31 · main **96773d5bcf346ccc9d6b24c7f087faa8a5fd4726** · [#330 采购入库差净数](tasks/active/issue330-net-receipts.md) · [物料详情](features/NEXT_DESK.md) · [D330](DECISION_LOG.md) · [前一阶段 #327 上线与刷新](https://github.com/clearisok/zhixu-erp/issues/327#issuecomment-8251824673)

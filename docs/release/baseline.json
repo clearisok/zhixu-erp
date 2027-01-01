@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "9719453d6a9cf90d32bd4608353f056895f4fd79",
+  "baselineSha": "07dfbdc9aedeb372cf85b5f698d41f80a7dac073",
   "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8090,6 +8090,27 @@
       "sha256": "c0ae42707cda7625a670f56a3929de207471072f0b150a0540f63ebec3e979ca",
       "supersedes": "next-330-net-receipts-decisions-20261231",
       "changeReason": "Record D332 removing the local idle timeout for valid personal sessions. Preserve expiry, revocation and connection checks."
+    },
+    {
+      "id": "next-326-user-tool-grants-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "0035cc0342b944f6c47a724ccc01d00af71f11a5",
+      "sha256": "e4bf7723cbaa44416dca13252adcd279075f0ca2388e38491dce4a3d02164218",
+      "supersedes": "next-289-existing-pp-merge-decisions-20261231",
+      "changeReason": "Record independent user grants for confirmed uploads and invoice reconciliation drafts with live authorization checks. Keep invoice planning and existing PP updates independent."
+    },
+    {
+      "id": "next-326-toolbox-merge-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a033951aa33345a7f06cb23d94653c3a64937123",
+      "sha256": "c9190eb4335d0ac7246988e346012bd10065b86255360b083f7d319633e046f8",
+      "mergeOf": [
+        "next-332-personal-idle-decisions-20270101",
+        "next-326-user-tool-grants-decisions-20261231"
+      ],
+      "changeReason": "Retain the separate toolbox grants and contract recheck with the material, receipt and personal session decisions from main."
     }
   ],
   "pages": [

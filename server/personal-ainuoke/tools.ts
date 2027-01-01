@@ -5,10 +5,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { sendJson } from "../http/responses.js";
 import type { Owner } from "./accounts.js";
 import { actorPattern, type PersonalPort } from "./contract.js";
+import { verifyGrant } from "./grant-check.js";
 import { createOwner } from "./owner.js";
 import { sendTool, toolOperation, type EdgeToolUsers, type Operation } from "./tool-port.js";
 
-type Options = EdgeToolUsers & { root: string; python: string; storage: string; readOnly: boolean; planDrafts?: boolean };
+type Options = EdgeToolUsers & { root: string; python: string; storage: string; readOnly: boolean; planDrafts?: boolean; grantSocket?: string };
 type Instance = { owner: ReturnType<typeof createOwner>; socket: string };
 
 function requirePrivateDirectory(path: string) {
@@ -40,9 +41,12 @@ export class PersonalTools implements Owner {
     if (Buffer.byteLength(socket) > 101) throw Error("tool_socket_path");
     const owner = createOwner(undefined, {
       ...this.options, directory, socket, actor,
-      edgeUploads: this.options.edgeUploadUsers?.has(actor),
-      edgeAutoUploads: this.options.edgeAutoUploadUsers?.has(actor),
-      edgeReviewDrafts: this.options.edgeReviewUsers?.has(actor),
+      // In managed mode these are service capabilities only. Each action
+      // requires a live grant, even in a worker started before an admin edit.
+      grantSocket: this.options.grantSocket,
+      edgeUploads: this.options.grantSocket ? !!this.options.edgeUploadUsers : this.options.edgeUploadUsers?.has(actor),
+      edgeAutoUploads: !this.options.grantSocket && this.options.edgeAutoUploadUsers?.has(actor),
+      edgeReviewDrafts: this.options.grantSocket ? !!this.options.edgeReviewUsers : this.options.edgeReviewUsers?.has(actor),
     });
     this.users.set(actor, { socket, owner });
     return { socket, owner };
@@ -82,16 +86,23 @@ export class PersonalTools implements Owner {
       return sendJson(res, 403, { error: "无权使用该工具" });
     const upload = req.headers["x-tool-upload"];
     const review = req.headers["x-tool-review"];
+    const managed = this.options.grantSocket;
+    const revision = req.headers["x-tool-grant"];
+    if (revision !== undefined && (!managed || (upload === undefined && review === undefined)))
+      return sendJson(res, 403, { error: "无效的工具箱授权。" });
     if (upload !== undefined || review !== undefined) {
       if (!this.options.readOnly || req.headers["x-tool-writes"] !== undefined ||
           req.headers["x-plan-drafts"] !== undefined || req.headers["x-plan-check"] !== undefined ||
           req.headers["x-plan-readback"] !== undefined || req.headers["x-plan-existing"] !== undefined ||
           (upload !== undefined && (upload !== "1" || operation.edgeWrite !== "upload" ||
-            !this.options.edgeUploadUsers?.has(actor) ||
-            (path === "batches" && !this.options.edgeAutoUploadUsers?.has(actor)))) ||
+            !(managed ? this.options.edgeUploadUsers : this.options.edgeUploadUsers?.has(actor)) ||
+            (path === "batches" && (managed || !this.options.edgeAutoUploadUsers?.has(actor))))) ||
           (review !== undefined && (review !== "1" || operation.edgeWrite !== "review" ||
-            !this.options.edgeReviewUsers?.has(actor))))
+            !(managed ? this.options.edgeReviewUsers : this.options.edgeReviewUsers?.has(actor)))))
         return sendJson(res, 403, { error: "当前账号未获此操作授权。" });
+      if (managed && (typeof revision !== "string" || !operation.edgeWrite ||
+          !(await verifyGrant(managed, actor, operation.edgeWrite, revision))))
+        return sendJson(res, 403, { error: "工具箱授权已变化或暂不可用，请重新核对。" });
     }
     // A new login, pause or unbind invalidates an already open form. Session
     // creation is always via the existing consent, revision and rate checks.
@@ -118,6 +129,7 @@ export class PersonalTools implements Owner {
       if (draft) headers["X-Plan-Drafts"] = "1";
       if (check) headers["X-Plan-Check"] = "1";
       if (existing) headers["X-Plan-Existing"] = "1";
+      if (managed && typeof revision === "string") headers["X-Tool-Grant"] = revision;
       if (upload === "1") headers["X-Tool-Upload"] = "1";
       if (review === "1") headers["X-Tool-Review"] = "1";
       if (readback) headers["X-Plan-Readback"] = "1";

@@ -12,7 +12,7 @@ export function createOwner(
   start: typeof spawn = spawn,
   tools?: {
     root: string; directory: string; socket: string; python: string; actor: string;
-    readOnly: boolean; planDrafts?: boolean; edgeUploads?: boolean; edgeAutoUploads?: boolean; edgeReviewDrafts?: boolean;
+    readOnly: boolean; grantSocket?: string; planDrafts?: boolean; edgeUploads?: boolean; edgeAutoUploads?: boolean; edgeReviewDrafts?: boolean;
   },
 ): Owner & { close(): void; prepare(actor: string): Promise<boolean>; readonly generation?: string } {
   // Local correlation only. An in-flight file may reach the handler after a
@@ -42,6 +42,7 @@ export function createOwner(
               ...(tools.readOnly && tools.edgeUploads ? { TOOL_EDGE_UPLOADS: "1" } : {}),
               ...(tools.readOnly && tools.edgeUploads && tools.edgeAutoUploads ? { TOOL_EDGE_AUTO_UPLOADS: "1" } : {}),
               ...(tools.readOnly && tools.edgeReviewDrafts ? { TOOL_EDGE_REVIEW_DRAFTS: "1" } : {}),
+              ...(tools.grantSocket ? { TOOL_GRANT_SOCKET: tools.grantSocket } : {}),
               TOOL_SOCKET: tools.socket,
               TOOL_READ_ONLY: tools.readOnly ? "1" : "0",
               DATA_DIR: tools.directory,
