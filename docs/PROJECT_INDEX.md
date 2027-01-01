@@ -1,3 +1,7 @@
+2027-01-01 · main **332569c2e39d4ced33095d7512e3bb0cfb57cd63** · [PR #299 · 同步记录 v1](https://github.com/clearisok/zhixu-erp/pull/299) · [第一批整合授权](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8278676745)
+
+2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · [#298 同步记录 v1 本机验收](tasks/active/issue298-sync-audit.md)
+
 2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [PR #316 · 报价中心 v3.10](https://github.com/clearisok/zhixu-erp/pull/316) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8278085295)
 
 2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#275 v3.10](tasks/active/issue275/quote-tasks-v310.md) · `feat/quote-tasks-275`

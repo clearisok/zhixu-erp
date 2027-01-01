@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "4bda2aee2c04236652af3d062c1afaf94f83ef19",
+  "baselineSha": "332569c2e39d4ced33095d7512e3bb0cfb57cd63",
   "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8150,6 +8150,105 @@
       "sha256": "772fd4c9bc7b8abe0dd8b10a4b0eccd3e56ede7660c876a7410acc6c9e96a7bc",
       "supersedes": "next-275-v310-business-rules",
       "changeReason": "在合并主线的提交上核实原 v3.10 报价待办规则，正文与报价分支一致。"
+    },
+    {
+      "id": "issue298-sync-audit-v1-20261229",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "adcd9b32bea75e0ea92807a2ee137ad6a77396c6",
+      "sha256": "e36c3768a2ecc93a1defb62d7193fc299fc9c9b6b247fca9acb63d3841bb1ba5",
+      "supersedes": "next-material-recovery-audit-20261225",
+      "changeReason": "Document applied filters, full batch export confirmation and keyboard focus in Next sync records v1."
+    },
+    {
+      "id": "issue298-sync-audit-voiceover-20261229",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "43d218115e25d88fd39bbdea18c1d97dd77ca632",
+      "sha256": "52eac5900423dbdc50a0e5cc2db2563ce471ea398d8f0a68cc88db203f86ded6",
+      "supersedes": "issue298-sync-audit-v1-20261229",
+      "changeReason": "Document Safari keyboard skip, range announcements, accessible row names and VoiceOver verification limits."
+    },
+    {
+      "id": "issue298-sync-audit-responsive-20261229",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "cea9730cc5afa0e7ab03e21c6540d9e8b23665e8",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-voiceover-20261229",
+      "changeReason": "Document visible row actions, independent table scrolling and responsive input checks for sync records v1."
+    },
+    {
+      "id": "issue298-sync-audit-integration-a0ca346c",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "9a8d5235d0e7c882ff8bdb86670bb89261bf37cb",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-responsive-20261229",
+      "changeReason": "Preserve sync records v1, Safari accessibility and responsive acceptance criteria when integrating main after PR #297."
+    },
+    {
+      "id": "issue298-sync-audit-integration-84a18c28",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "5289e7cb56007c2df6976738032bd7c22dedbf79",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-integration-a0ca346c",
+      "changeReason": "Retain the previously integrated sync records v1 evidence when importing the order refresh changes from main after PR #301."
+    },
+    {
+      "id": "issue298-sync-audit-integration-4c934a4e",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "37804460709ed36f436d02b1c08f2e69a4a043bf",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-integration-84a18c28",
+      "changeReason": "Retain the previously integrated sync records v1 evidence when importing the order size corrections from main after PR #302."
+    },
+    {
+      "id": "issue298-sync-audit-integration-fefd41ae",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "2918f9761597dfa1db1b3b8d6ee23b67cedaa895",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-integration-4c934a4e",
+      "changeReason": "Preserve the sync records evidence from the branch alongside the quote accuracy evidence imported from PR #303."
+    },
+    {
+      "id": "issue298-sync-audit-filter-validation-20261230",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "7d0be7f2407991bbba529a725ea0f7278d20e041",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-integration-fefd41ae",
+      "changeReason": "Document local filter validation, retained pagination, and accessible correction without changing the read or export API."
+    },
+    {
+      "id": "issue298-sync-audit-integration-c397116b",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "c75ab726b95f3efc92f8cfbb20d29d6dc0a63fef",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-filter-validation-20261230",
+      "changeReason": "Preserve the validated filter feedback and audit history alongside the invoice correction records from PR #296."
+    },
+    {
+      "id": "issue298-sync-audit-integration-63114b38",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "2a16488fbed83f6b8225612f9742459500d19f7b",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-integration-c397116b",
+      "changeReason": "Preserve the sync audit evidence when integrating the Next home screen metadata from PR #305."
+    },
+    {
+      "id": "issue298-sync-audit-integration-332569c2",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "49ac2d35b7630fa3b0a41a12a927df84273ce4bc",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-integration-63114b38",
+      "changeReason": "Preserve the unchanged sync audit document and its evidence when integrating the shipping header and quote follow-up tasks from PRs #322 and #316."
     }
   ],
   "pages": [

@@ -1,9 +1,9 @@
-# 织序 Next · 报价中心 v3.10
+# 织序 Next · 同步记录 v1
 
-2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [PR #316 · 报价中心 v3.10](https://github.com/clearisok/zhixu-erp/pull/316) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8278085295)
+2027-01-01 · main **332569c2e39d4ced33095d7512e3bb0cfb57cd63** · [PR #299 · 同步记录 v1](https://github.com/clearisok/zhixu-erp/pull/299) · [第一批整合授权](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8278676745)
 
-`feat/quote-tasks-275` 从原送审提交 `5fcf4f90` 整合主线，保留 #322 的页头和主线工具箱授权。按真实合并提交记录两个分支的决策证据和报价规则。业务代码和待办口径保持原范围。
+`feat/module-298` 从 `a89a1048` 引入 #316 合并提交，保留 #322、#316 与同步审计的历史记录及 UI 证据。与原送审版本相比，同步记录页面、样式、接口和专项测试不变。
 
-[核对步骤与限制](tasks/active/issue275/quote-tasks-v310.md)。本轮按权限、逐色订单、跨页计数及详情返回复测。结果回链 [#275](https://github.com/clearisok/zhixu-erp/issues/275)，本项不包括历史订单批量关联。部署与验收分别记录。
+按上方基线检查[两项 UI 影响路径](release/ui-changes/issue298-sync-audit.json)，重跑构建和[同步回归](tasks/active/issue298-sync-audit.md)。结果回链 [#298](https://github.com/clearisok/zhixu-erp/issues/298)。本次交付到原分支为止，正式鉴权保留，免登录配置限本机。
 
-[上次主线](tasks/completed/2027-01-01-316-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-316-pr/AI_HANDOFF.md)
+[上次主线](tasks/completed/2027-01-01-299-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-299-pr/AI_HANDOFF.md)
