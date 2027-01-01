@@ -1,3 +1,5 @@
+2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [PR #339](https://github.com/clearisok/zhixu-erp/pull/339) · [#338 侧栏切换](https://github.com/clearisok/zhixu-erp/issues/338) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/338#issuecomment-8283403260) · [操作对照与复测](tasks/active/issue338-navigation.md)
+
 2027-01-01 · main **167548f30e04b045d135deea4c160fa00f01c7f0** · [PR #337](https://github.com/clearisok/zhixu-erp/pull/337) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8282516402) · [批次核对 v1.1](tasks/active/issue326-batch-review.md)
 
 2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [#326 v1.1 上传批次核对](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8278347894) · [授权与隔离验证](tasks/active/issue326-batch-review.md)

@@ -1,0 +1,23 @@
+{
+  "baselineSha": "4a1b2e22c2f493934e931bee2cb92ebb5342fe17",
+  "level": "V3",
+  "paths": [
+    "app/foundation.css",
+    "components/foundation/app-shell.tsx",
+    "components/foundation/server-navigation-protection.tsx"
+  ],
+  "pages": ["navigation"],
+  "visibleDifference": "侧栏和移动导航通过离开检查后立即选中目标并显示目标标题及页内加载状态，移除停留在原页时的右上角提示。取消离开保留原内容。菜单入口、权限和最终页面布局保持原样。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue338-navigation.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue338-navigation.md",
+    "docs/tasks/active/evidence/issue338-navigation/before.png",
+    "docs/tasks/active/evidence/issue338-navigation/after.png",
+    "docs/tasks/active/evidence/issue338-navigation/mobile.png",
+    "server/integration/next-module-navigation-ui.integration.test.mjs",
+    "server/integration/server-navigation-continuity.integration.test.mjs"
+  ]
+}

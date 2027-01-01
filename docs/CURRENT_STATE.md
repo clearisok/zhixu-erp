@@ -1,11 +1,11 @@
-# 织序 Next · 上传批次核对与已上传发票对账
+# 织序 Next · 侧栏切换与页面加载
 
-2027-01-01 · main **167548f30e04b045d135deea4c160fa00f01c7f0** · [PR #337](https://github.com/clearisok/zhixu-erp/pull/337) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8282516402) · [批次核对 v1.1](tasks/active/issue326-batch-review.md)
+2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [PR #339](https://github.com/clearisok/zhixu-erp/pull/339) · [#338 侧栏切换](https://github.com/clearisok/zhixu-erp/issues/338) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/338#issuecomment-8283403260) · [操作对照与复测](tasks/active/issue338-navigation.md)
 
-批次报告可直接点「重新核对本批」。有手动上传权限时显示「手动确认上传」。单一供方名称疑似漏一字时并列显示扫描结果和主单并突出差异，仍须本人核实原件。过期结果须重查，标记与附件矛盾时仍拦截。核对不发送附件。
+允许离开当前页后，侧栏立即选中目标，页头更新，原页操作随正文退出，目标页内显示加载状态。连续选择以最后一次为准。未保存时仍须确认，提交中仍拦截，权限和出运来源规则不变。
 
-保留 [#325 已上传发票对账](tasks/active/issue315-toolbox.md)。双工具访问资格允许从本人有效回执选择同一供应商的发票。合同发票上传与收票建草稿各自独立授权，限本人通过指定 192 内网手动确认，已有申请只回查，不送审、不付款。[#277 订单同步](features/AINUOKE_SYNC_RELIABILITY.md) 的完整绑定、来源归属和人工交期保护不变。
+主线保留 [#337 上传批次核对](tasks/active/issue326-batch-review.md) 和 [#325 已上传发票对账](tasks/active/issue315-toolbox.md)。核对不发送附件。手动上传和收票建草稿各自授权，已有申请只回查。工具箱的配套发布和验收由原任务跟进。
 
-本次仅整合、隔离验证和提交分支。整合对话在远端检查全部通过后负责合并并统一部署，用户验收。未处理真实单据。
+本次仅更新修复分支和 PR。待用户在实际网络与设备上核对菜单连续切换、继续编辑与后退。未合入主线或部署。
 
-[整合前主线](tasks/completed/2027-01-01-337-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-337-sync/337-CURRENT_STATE.md) · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)
+[操作说明](features/NEXT_DESK.md) · [接力](AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-01-339-sync/main-CURRENT_STATE.md) · [同步前修复分支](tasks/completed/2027-01-01-339-sync/339-CURRENT_STATE.md)
