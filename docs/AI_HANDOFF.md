@@ -1,9 +1,7 @@
-# 织序 Next · 货款申请观察 v1 A02b
+# 织序 Next · 订单同步 v1
 
-2027-01-01 · main **b526934bbcd1449f5d8cf120f195c274b660e5c5** · [PR #278 · 货款申请观察 v1 A02b](https://github.com/clearisok/zhixu-erp/pull/278) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/274#issuecomment-8279136550)
+2027-01-01 · main **004fc4c17340f001ca15f0937df0213dfd1f7aad** · [PR #277 · 订单同步 v1](https://github.com/clearisok/zhixu-erp/pull/277) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/273#issuecomment-8280533037) · [验证范围](tasks/active/issue273-source.md)
 
-`fix/ainuoke-p1-payment-274` 从 `1b763e67` 合入 #299 之后的主线，保留 #322、#316、#299 以及工具箱授权。不带入 #277 订单同步分支。四项仅需切换 Next 网站应用，保留个人服务、接收端、数据库与采集配置。
+`fix/ainuoke-p1-sync-273` 从 `3e9c773c` 合入第一批发布主线。在绑定刷新中同时保留原始采集证据与明细变更结果。与手工刷新统一订单和镜像的加锁顺序，保留并发双连接回归。复核 #300 已校验订单明细与 #273 目录容量交界、来源归属、部分失败和回滚。测试与发布结果回链 [#273](https://github.com/clearisok/zhixu-erp/issues/273)。后续工具箱分支各自复测，统一发布前核实网站、个人服务与工具箱资源及隔离恢复。
 
-[货款观察隔离验证](tasks/active/issue274-payment.md)覆盖 1,001 笔绑定、指定目标、重复提交、历史快照和权限。按本次主线复核，结果与发布证据回链 [#274](https://github.com/clearisok/zhixu-erp/issues/274)。发布前验证备份、隔离恢复和回退，用户自行验收。
-
-[上次主线](tasks/completed/2027-01-01-278-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-278-pr/AI_HANDOFF.md)
+[上次主线](tasks/completed/2027-01-01-277-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-277-pr/AI_HANDOFF.md)

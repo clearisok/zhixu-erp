@@ -9,7 +9,8 @@ import type { Pool } from 'pg';
 import type { TrustedIdentity } from '../auth/session.js';
 import { appendOperationLog } from '../operation-logs/repository.js';
 import { accountFingerprint, parseCollectorConfig, type CollectorConfig } from './collector.js';
-import { hash, SourceError, validateBundle,sourceIdText } from './contract.js';
+import { hash, SourceError, validateBundle,sourceIdText,sourceUuidValid } from './contract.js';
+import {locateSyncTarget, syncOrder} from './sync-target.js';
 import { boundOrders, sourceActor, publishMaterialSnapshotsInTransaction } from './service.js';
 import { requireAdditionProfile } from './additions.js';
 import { refreshCollectedBoundOrderInTransaction } from './bound-order-refresh.js';
@@ -36,31 +37,35 @@ async function publishContract(pool:Pool,identity:Identity,config:CollectorConfi
   const c=await pool.connect();
   try {
     await c.query('BEGIN');await c.query("SET LOCAL lock_timeout='5s'");await c.query("SET LOCAL statement_timeout='30s'");
-    if(adoptNewOrders)await lockEffectiveAttribution(c);
+    await lockEffectiveAttribution(c);
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['ainuoke-source:'+config.sourceKey]);
     const actor=await sourceActor(c,identity,true);
     await requireAdditionProfile(c,config.sourceKey,accountFingerprint(config),true);
     const settings=(await c.query('SELECT enabled,paused_reason,operator_id::text FROM ainuoke_sync_controls WHERE source_key=$1 FOR SHARE',[config.sourceKey])).rows[0];
     if(!settings?.enabled||settings.paused_reason||settings.operator_id!==actor.internalUserId)throw new SourceError('sync_worker_paused');
-    const current=(await c.query('SELECT status,source_id,sales_contract_no,requested_by::text FROM ainuoke_sync_jobs WHERE id=$1 FOR UPDATE',[job.id])).rows[0];
-    if(current?.status!=='running'||current.source_id!==job.source_id||current.sales_contract_no!==job.sales_contract_no)throw new SourceError('sync_job_changed');
+    const current=(await c.query('SELECT status,source_key,source_id,sales_contract_no,requested_by::text FROM ainuoke_sync_jobs WHERE id=$1 FOR UPDATE',[job.id])).rows[0];
+    if(current?.status!=='running'||current.source_key!==config.sourceKey||current.source_key!==job.source_key||current.source_id!==job.source_id||current.sales_contract_no!==job.sales_contract_no)throw new SourceError('sync_job_changed');
     const requester=(await c.query('SELECT public_id::text FROM app_users WHERE id=$1',[current.requested_by])).rows[0];
     await sourceActor(c,{internalUserId:current.requested_by,userId:requester?.public_id??''},true);
     const observed=captured.directory.rows.find(r=>r.sourceId===job.source_id&&r.salesContractNo===job.sales_contract_no);
     if(!observed)throw new SourceError('source_visibility_changed');
     const saved=(await c.query('SELECT sales_contract_no FROM ainuoke_catalog_entries WHERE source_key=$1 AND source_id=$2 FOR UPDATE',[config.sourceKey,job.source_id])).rows[0];
     if(saved?.sales_contract_no!==job.sales_contract_no)throw new SourceError('catalog_identity_changed');
-    let target=(await boundOrders(c)).find(o=>o.salesContractNo===job.sales_contract_no);
+    let target=await syncOrder(c,job,accountFingerprint(config));
     if(!target&&adoptNewOrders){
       requirePermission(actor.permissions,'ainuoke.bind');
       const candidate=captured.candidates.candidates.find(item=>item.source.salesContractNo===job.sales_contract_no);
       if(!candidate||candidate.source.sourceId!==job.source_id)throw new SourceError('catalog_identity_changed');
       await createAinuokeSalesOrderInTransaction(c,actor,candidate,{materialPublication:'same_transaction',sourceEvidence:()=>saveManualColorEvidence(c,
        {sourceKey:config.sourceKey,accountFingerprint:accountFingerprint(config),sourceId:job.source_id,contract:job.sales_contract_no},captured.addition)});
-      target=(await boundOrders(c)).find(o=>o.salesContractNo===job.sales_contract_no);
+      target=await syncOrder(c,job,accountFingerprint(config));
       if(!target)throw new SourceError('material_recovery_binding_missing');
     }
-    const singleAddition={...captured.addition,colors:{[job.sales_contract_no]:captured.addition.colors[job.sales_contract_no]}};
+    // The collector already validated a single color scope. Preserve the
+    // original object for the private receipt checked by the second preview.
+    const singleAddition=captured.addition;
+    const keys=Object.keys(singleAddition.colors);
+    if(keys.length!==1||keys[0]!==job.sales_contract_no)throw new SourceError('addition_color_scope_mismatch');
     let orderId:string|null=null;
     let publicationRunId:string|null=null;
     let publicationCaptureId:string|null=null;
@@ -71,6 +76,11 @@ async function publishContract(pool:Pool,identity:Identity,config:CollectorConfi
         {sourceKey:config.sourceKey,accountFingerprint:accountFingerprint(config),salesOrderId:target.id},singleAddition,job.id,now,job.kind==='automatic');
       orderId=result.orderId;
       const refreshed=await boundOrders(c,true,[target.id]);
+      const next=refreshed[0];
+      if(refreshed.length!==1||next.sourceLinkId!==target.sourceLinkId||next.sourceOwnerOrderId!==target.sourceOwnerOrderId
+        ||next.salesContractNo!==job.sales_contract_no||next.attributionVersion!==target.attributionVersion
+        ||next.attributionChangeId!==target.attributionChangeId)throw new SourceError('source_binding_conflict');
+      target=next;
       const materialBundle={...captured.materials.bundle,materials:{[job.sales_contract_no]:captured.materials.bundle.materials[job.sales_contract_no]}};
       const materials=await validateBundle(materialBundle,refreshed,now,600000);
       publicationRunId=await publishMaterialSnapshotsInTransaction(c,actor,config.sourceKey,materials,refreshed);
@@ -104,7 +114,7 @@ async function publishContract(pool:Pool,identity:Identity,config:CollectorConfi
     if(shared){
       const stateHash=businessDigest({schemaVersion:'ainuoke-contract-state.v1',scope,materials:materialContent!.contentId,colors:colorContent!.contentId,
        directory:captured.directory.bundle.discoveryAfter.flatMap(p=>p.rows).filter(r=>sourceIdText(r.values.id)===job.source_id).map(r=>r.values),
-       target:target?(await boundOrders(c,false,[target.id]))[0]:null});
+       target:target??null});
       const prior=(await c.query(`SELECT o.business_hash FROM ainuoke_contract_sync_state s JOIN ainuoke_contract_observations o ON o.id=s.observation_id WHERE s.source_key=$1 AND s.source_id=$2`,[config.sourceKey,job.source_id])).rows[0];
       businessChanged=prior?.business_hash!==stateHash;
       await c.query(`INSERT INTO ainuoke_contract_observations(id,source_key,source_id,job_id,captured_at,evidence,content_hash,capture_evidence_id,business_hash,record_kind)
@@ -130,32 +140,61 @@ async function publishContract(pool:Pool,identity:Identity,config:CollectorConfi
     await commitWithSyncAudit(c);return result;
   }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
 }
-async function failJob(pool:Pool,job:SyncJob,code:string,unknown=false,options:{diagnostics?:RequestDiagnostic[]|null;catalogChange?:CatalogChangeDiagnostic;recapturePages?:number[];diagnosticsPersisted?:boolean;retry?:boolean;pauseCapture?:boolean;fault?:CaptureFailure;now?:number}={}) {
+async function failJob(pool:Pool,fingerprint:string,job:SyncJob,code:string,unknown=false,options:{diagnostics?:RequestDiagnostic[]|null;catalogChange?:CatalogChangeDiagnostic;recapturePages?:number[];diagnosticsPersisted?:boolean;retry?:boolean;pauseCapture?:boolean;fault?:CaptureFailure;now?:number}={}) {
+  const fault=options.fault??captureFailure(new SourceError(code),{scope:unknown?'SOURCE':'CONTRACT',ruleId:unknown?'PUBLICATION.COMMIT_UNKNOWN':'CONTRACT.FAILURE',contract:job.sales_contract_no});
   const c=await pool.connect();try {
     await c.query('BEGIN');
+    await c.query("SET LOCAL lock_timeout='5s'");
+    await lockEffectiveAttribution(c);
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['ainuoke-sync-queue:'+job.source_key]);
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['ainuoke-source:'+job.source_key]);
     // A lost COMMIT response is checked before recording failure; a completed
     // job and its business publications share one transaction.
-    const state=(await c.query('SELECT status,result FROM ainuoke_sync_jobs WHERE id=$1 FOR UPDATE',[job.id])).rows[0];
-    if(state?.status==='complete'){await c.query('COMMIT');return state;}
-    const fault=options.fault??captureFailure(new SourceError(code),{scope:unknown?'SOURCE':'CONTRACT',ruleId:unknown?'PUBLICATION.COMMIT_UNKNOWN':'CONTRACT.FAILURE',contract:job.sales_contract_no});
-    const failure={code,failure:fault,...(options.catalogChange?{catalogChange:options.catalogChange}:{}),
+    const state=(await c.query(`SELECT status,result FROM ainuoke_sync_jobs
+      WHERE id=$1 AND source_key=$2 AND source_id=$3 AND sales_contract_no=$4 FOR UPDATE`,
+      [job.id,job.source_key,job.source_id,job.sales_contract_no])).rows[0];
+    if(!state||state.status==='queued')throw new SourceError('sync_job_changed');
+    if(state.status==='complete'){
+      // Acknowledgement loss is rare. Check the original immutable records,
+      // never a head that a later refresh may already have advanced.
+      const receipt=state.result;
+      const published=receipt?.publicationStatus==='published'
+        &&sourceUuidValid(receipt.orderId)&&sourceUuidValid(receipt.publicationRunId);
+      const observedOnly=receipt?.publicationStatus==='catalog_only'
+        &&receipt.orderId===null&&receipt.publicationRunId===null;
+      if(receipt?.contract!==job.sales_contract_no||(!published&&!observedOnly))
+        throw new SourceError('sync_result_unknown');
+      const observed=await c.query(`SELECT 1 FROM ainuoke_contract_observations
+        WHERE job_id=$1 AND source_key=$2 AND source_id=$3`,[job.id,job.source_key,job.source_id]);
+      if(observed.rowCount!==1)throw new SourceError('sync_result_unknown');
+      if(published){
+        const snapshot=await c.query(`SELECT 1 FROM ainuoke_material_source_snapshots
+          WHERE run_id=$1 AND sales_order_id=$2 AND sales_contract_no=$3`,
+          [receipt.publicationRunId,receipt.orderId,job.sales_contract_no]);
+        if(snapshot.rowCount!==1)throw new SourceError('sync_result_unknown');
+      }
+    }
+    if(state.status!=='running'){await c.query('COMMIT');return state;}
+    const target=await locateSyncTarget(c,job,fingerprint);
+    const targetConflict=target.kind==='conflict'?target.code:null;
+    const pause=unknown||!!options.pauseCapture||sourceWideFailure(code)||!!(targetConflict&&sourceWideFailure(targetConflict));
+    const failure={code,failure:fault,...(targetConflict?{targetConflict}:{}),...(options.catalogChange?{catalogChange:options.catalogChange}:{}),
      ...(options.recapturePages?.length?{recapturePages:options.recapturePages,diagnosticPageSize:fault.ruleId==='DIRECTORY.CONCURRENT_BUSINESS_CHANGE'?AINUOKE_PAGE_SIZE:undefined}:{}),
      ...(options.diagnosticsPersisted!==undefined?{diagnosticsPersisted:options.diagnosticsPersisted}:{})};
-    await c.query("UPDATE ainuoke_sync_jobs SET status=$2,finished_at=now(),result=$3::jsonb WHERE id=$1 AND status='running'",[job.id,unknown?'unknown':'failed',JSON.stringify(failure)]);
-    await recordJobFailure(c,job,fault,unknown||!!options.pauseCapture);
+    const updated=await c.query("UPDATE ainuoke_sync_jobs SET status=$2,finished_at=now(),result=$3::jsonb WHERE id=$1 AND status='running'",[job.id,unknown?'unknown':'failed',JSON.stringify(failure)]);
+    if(updated.rowCount!==1)throw new SourceError('sync_job_changed');
+    await recordJobFailure(c,job,fault,pause);
     const now=options.now??Date.now(),transport=diagnosticSummary(options.diagnostics??null);
     const summary=options.catalogChange?{...(transport??{}),catalogChange:options.catalogChange}:transport;
     await c.query(`INSERT INTO ainuoke_contract_sync_state(source_key,source_id,last_error_code,last_attempt_at,last_diagnostic) VALUES($1,$2,$3,$4,$5::jsonb)
-      ON CONFLICT(source_key,source_id) DO UPDATE SET last_error_code=excluded.last_error_code,last_attempt_at=excluded.last_attempt_at,last_diagnostic=excluded.last_diagnostic`,[job.source_key,job.source_id,code,new Date(now),summary?JSON.stringify(summary):null]);
-    const targets=(await boundOrders(c)).filter(o=>o.salesContractNo===job.sales_contract_no);
-    for(const target of targets)await c.query(`INSERT INTO ainuoke_material_order_heads(source_key,sales_order_id,last_error_code) VALUES($1,$2,$3)
-      ON CONFLICT(source_key,sales_order_id) DO UPDATE SET last_error_code=excluded.last_error_code,last_attempt_at=now()`,[job.source_key,target.id,code]);
-    if(unknown||options.pauseCapture||sourceWideFailure(code))await c.query('UPDATE ainuoke_sync_controls SET paused_reason=$2 WHERE source_key=$1',[job.source_key,code]);
+      ON CONFLICT(source_key,source_id) DO UPDATE SET last_error_code=excluded.last_error_code,last_attempt_at=excluded.last_attempt_at,last_diagnostic=excluded.last_diagnostic`,[job.source_key,job.source_id,targetConflict?'source_binding_conflict':code,new Date(now),summary?JSON.stringify(summary):null]);
+    if(target.kind==='bound')await c.query(`INSERT INTO ainuoke_material_order_heads(source_key,sales_order_id,last_error_code) VALUES($1,$2,$3)
+      ON CONFLICT(source_key,sales_order_id) DO UPDATE SET last_error_code=excluded.last_error_code,last_attempt_at=now()`,[job.source_key,target.order.id,code]);
+    if(pause)await c.query('UPDATE ainuoke_sync_controls SET paused_reason=$2 WHERE source_key=$1',
+      [job.source_key,targetConflict&&sourceWideFailure(targetConflict)?targetConflict:code]);
     let retry:null|{jobId:string;at:string;attempt:number}=null;
     const delay=retryDelayMs(job.attempt_number);
-    if(!unknown&&options.retry&&delay!==null){
+    if(!pause&&!targetConflict&&options.retry&&delay!==null){
       const child=randomUUID(),at=new Date(now+delay);
       const inserted=await c.query(`INSERT INTO ainuoke_sync_jobs(id,source_key,source_id,sales_contract_no,kind,status,requested_by,retry_of,root_job_id,attempt_number,available_at,requested_at)
         VALUES($1,$2,$3,$4,$5,'queued',$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING RETURNING id`,
@@ -164,7 +203,12 @@ async function failJob(pool:Pool,job:SyncJob,code:string,unknown=false,options:{
     }
     if(!retry&&!unknown&&fault.scope!=='SOURCE')await c.query('UPDATE ainuoke_contract_sync_state SET quarantined_job_id=$3 WHERE source_key=$1 AND source_id=$2',[job.source_key,job.source_id,job.id]);
     await c.query('COMMIT');return {status:unknown?'unknown':'failed',result:failure,retry};
-  }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
+  }catch(cause){
+    await c.query('ROLLBACK').catch(()=>undefined);
+    // The original incident and the error writing its receipt are distinct.
+    // Never announce an unverified failure as a persisted result.
+    throw new SourceError('sync_result_unknown',fault,{cause});
+  }finally{c.release();}
 }
 /** One wake handles a bounded group. Caller decides when to wake, backs up or
  * stops. No implicit activation, retries, credential changes or infinite loops. */
@@ -182,8 +226,14 @@ export async function runSyncTick(pool:Pool,identity:Identity,raw:CollectorConfi
     // A previous worker died while an upstream call was in flight. Never repeat
     // that call automatically or pretend no response means no side effect.
     const orphaned=(await pool.query("SELECT * FROM ainuoke_sync_jobs WHERE source_key=$1 AND status='running'",[config.sourceKey])).rows as SyncJob[];
-    for(const job of orphaned)await failJob(pool,job,'sync_result_unknown',true);
-    if(orphaned.length)return {status:'paused' as const,jobs:orphaned.map(j=>({id:j.id,status:'unknown'}))};
+    if(orphaned.length){
+      const resolved=[];
+      for(const job of orphaned){
+        const outcome=await failJob(pool,accountFingerprint(config),job,'sync_result_unknown',true);
+        resolved.push({id:job.id,status:outcome.status});
+      }
+      return {status:resolved.some(r=>r.status==='unknown')?'paused' as const:'processed' as const,jobs:resolved};
+    }
     await pool.query('UPDATE ainuoke_sync_controls SET heartbeat_at=$2 WHERE source_key=$1',[config.sourceKey,new Date(now())]);
     const currentControl=(await pool.query('SELECT enabled,paused_reason,catalog_retry_at FROM ainuoke_sync_controls WHERE source_key=$1',[config.sourceKey])).rows[0];
     if(currentControl&&(!currentControl.enabled||currentControl.paused_reason))return {status:'paused' as const,jobs:[]};
@@ -270,16 +320,22 @@ export async function runSyncTick(pool:Pool,identity:Identity,raw:CollectorConfi
       const pause=fault.scope==='SOURCE'||diagnosticsPersisted===false||['sync_audit_progress_failed','catalog_diagnostic_write_failed','failure_evidence_write_failed'].includes(code);
       // Refusing a retry child is insufficient: the next tick could claim a new
       // contract or a new scheduled slot. Unsafe captures require explicit recovery.
-      for(const job of jobs)results.push({id:job.id,...await failJob(pool,job,code,false,{diagnostics,retry,
+      for(const job of jobs)results.push({id:job.id,...await failJob(pool,accountFingerprint(config),job,code,false,{diagnostics,retry,
         catalogChange:change?.catalogChange,recapturePages:change?recapturePagesFor(change.differences):undefined,diagnosticsPersisted,pauseCapture:pause,fault,now:now()})});
       return {status:'failed' as const,retryScheduled:results.some(r=>r.retry),jobs:results};
     }
     const results=[];
     for(const job of jobs) {
       const single=captured.contracts[job.sales_contract_no];
-      if(!single||'code' in single){const fault=single&&'failure'in single?single.failure as CaptureFailure:undefined;await auditPublicationFailure(pool,job.sales_contract_no,single?.code??'source_contract_missing');results.push({id:job.id,...await failJob(pool,job,single?.code??'source_contract_missing',false,{fault,retry:fault?.retryable,now:now()})});continue;}
+      if(!single||'code' in single){const fault=single&&'failure'in single?single.failure as CaptureFailure:undefined;await auditPublicationFailure(pool,job.sales_contract_no,single?.code??'source_contract_missing');results.push({id:job.id,...await failJob(pool,accountFingerprint(config),job,single?.code??'source_contract_missing',false,{fault,retry:fault?.retryable,now:now()})});continue;}
       try{results.push({id:job.id,status:'complete',result:await publishContract(pool,identity,config,job,{...single,directory:captured.directory},now(),options.adoptNewOrders)});}
-      catch(e){const code=e instanceof SourceError||e instanceof HttpError?e.code:'sync_publish_failed';await auditPublicationFailure(pool,job.sales_contract_no,code);const fault=captureFailure(e,{scope:'CONTRACT',ruleId:'PUBLICATION.TRANSACTION',contract:job.sales_contract_no},[config.password,config.username]);const result=await failJob(pool,job,code,fault.ruleId==='PUBLICATION.COMMIT_ACK',{fault,pauseCapture:fault.scope==='SOURCE'});results.push({id:job.id,...result});}
+      catch(e){
+        const code=e instanceof SourceError||e instanceof HttpError?e.code:'sync_publish_failed';
+        const fault=captureFailure(e,{scope:'CONTRACT',ruleId:'PUBLICATION.TRANSACTION',contract:job.sales_contract_no},[config.password,config.username]);
+        const result=await failJob(pool,accountFingerprint(config),job,code,fault.ruleId==='PUBLICATION.COMMIT_ACK',{fault,pauseCapture:fault.scope==='SOURCE'});
+        if(result.status!=='complete')await auditPublicationFailure(pool,job.sales_contract_no,code);
+        results.push({id:job.id,...result});
+      }
     }
     return {status:'processed' as const,jobs:results};
     });

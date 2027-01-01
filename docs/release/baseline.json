@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "b526934bbcd1449f5d8cf120f195c274b660e5c5",
+  "baselineSha": "004fc4c17340f001ca15f0937df0213dfd1f7aad",
   "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
