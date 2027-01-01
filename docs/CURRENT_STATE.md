@@ -1,9 +1,11 @@
-# 织序 Next · 已删旧件的单份复核
+# 织序 Next · 单份复核与侧栏切换
 
-2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [#326 v1.2 单份复核](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488) · [范围与验证](tasks/active/issue326-batch-review.md)
+2027-01-01 · main **d53734b2cf7525d6cdc9068258cfd668f0af7c38** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284386922) · [#326 单份复核](tasks/active/issue326-batch-review.md) · [#338 导航](tasks/active/issue338-navigation.md)
 
-正式站已发布 [#337 批次核对 v1.1](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8283885101)。保留本人权限、手动上传、已上传发票选票、收票草稿和订单同步限制。[原发布范围与证据](tasks/completed/2027-01-01-326-v11/CURRENT_STATE.md)
+仅对已批准的原批次、唯一生效主单及盖章版文件开放单份复核。报表标记保留。本人通过固定 192 内网重新核对，确认清单完整为空后可手动确认这一份。发送前再核验，回执未明禁止补传。其他合同、已上传发票对账、分项授权和草稿防重规则不变。
 
-v1.2 限开发与隔离测试。唯一获批的盖章件须经本人重新核对，192 内网确认原单唯一且附件清单完整为空，才可单份确认。写入前再次核验，禁止批量和自动提交。原报表标记与既有防重证据保留。其他合同不变。
+保留 [#339 侧栏切换](https://github.com/clearisok/zhixu-erp/pull/339)。允许离开后立即切换目标和页头，在正文显示加载状态。连续点击以最后一次为准，保留未保存、提交中、访问权限和出运来源保护。
 
-本次没有启用正式授权或操作真实合同。上线须另行确认，届时核对两端版本、本人范围和原件，只有本人能确认实际上传。见[内网条件](features/NEXT_EDGE.md)和[本轮接力](AI_HANDOFF.md)。
+本次在全部 CI 通过后获准合并和发布 Next。私有授权须单独核对并限时启用，用户自行确认盖章件。以 [#326](https://github.com/clearisok/zhixu-erp/issues/326) 的实际回执为准。工程复测、发布、启用和用户验收分别记录。
+
+[整合前主线](tasks/completed/2027-01-01-340-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-340-sync/340-CURRENT_STATE.md) · [内网条件](features/NEXT_EDGE.md) · [接力](AI_HANDOFF.md)

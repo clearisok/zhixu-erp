@@ -1,5 +1,7 @@
 ## #326 v1.2 · 仅复核指定的已删旧件
 
+[2027-01-01 追加批准](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284386922)允许 #340 整合复测、CI 全部通过后合并和发布 Next，仅启用下述单份条件。不得代为确认、上传或放宽其他合同规则。
+
 2027-01-01 · [用户决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488) · [隔离验收](../tasks/active/issue326-batch-review.md)。沿用本人分项上传权限、当前连接和固定 192 内网。不开公网回退，不改现有数据库或其他合同规则。部署、开通、真实上传分别受控。
 
 默认关闭。[个人服务和内网执行端](../../tools/ainuoke-bridge/ainuoke_bridge/removed_contract.py)各自只读同一份临时授权 `/run/secrets/removed-contract.json`，由服务用户或 root 持有的私有普通文件，建议只读挂载，禁止写入仓库或日志。缺失、过期、内容有变或证据不全时按原规则拦截。使用固定摘要绑定获批的原批次、合同号和主单，无法用新文件指定另一份合同。浏览器不能签发或提供授权。

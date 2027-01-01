@@ -1,5 +1,9 @@
 # #326 · 上传批次复核
 
+## 2027-01-01 · #340 整合与发布
+
+[追加授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284386922)覆盖下方 v1.2 的整合、复测、全部 CI 通过后合并并部署 Next，限原批准单份开通。用户自行确认盖章件。保留 [#339 导航改动](issue338-navigation.md)，将主线 `d53734b2cf7525d6cdc9068258cfd668f0af7c38` 合入原分支 `ce9c00db90a1ee7be1ca595663590589c1b10550`。原始审批、旧部署与隔离记录保留。授权与实际启用分开，发布和只读核对的结果以 [#326 记录](https://github.com/clearisok/zhixu-erp/issues/326)为准。
+
 ## 2027-01-01 · v1.2 指定合同的单份复核
 
 [决定与边界](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488) · [v1.1 发布回执](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8283885101) · [实施条件](../../features/NEXT_EDGE.md)。原任务分支从已发布主线 `4a1b2e22c2f493934e931bee2cb92ebb5342fe17` 开发，仅隔离验证。
