@@ -7,3 +7,5 @@
 两项各自 CI 通过并合入后统一发布 Next。[#309 v1 另行授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284041494) 在读取端、接收端和公共采集端升级后协调启用只读补采、完整同步和样本核对。不得新建采集账号、改变预算或写权限。业务验收待用户确认。
 
 [上次主线](tasks/completed/2027-01-02-257-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-02-257-pr/AI_HANDOFF.md)
+
+[隔离复测](tasks/active/issue257-main.md#2027-01-02-第三批整合)已完成。最终提交核对发布基线、送达及 CI 后再合入，部署和验收分别回链。

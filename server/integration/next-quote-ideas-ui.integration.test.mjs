@@ -106,6 +106,7 @@ test("Next style paste shares concurrent reads, commits one replacement and reta
 });
 
 test("Next distinguishes pre-markup unit cost, source estimate and per-plan targets under separate grants", { timeout: 80000 }, async t => {
+  useLedger(t);
   const f = await startFulfillment(t, { withUi: true });
   await f.pool.query(`INSERT INTO app_role_permissions VALUES
     ('drill-finance','quote.edit'),('drill-finance','quote.cost.edit'),('drill-finance','estimate.view'),('drill-finance','estimate.edit'),
@@ -134,6 +135,7 @@ test("Next distinguishes pre-markup unit cost, source estimate and per-plan targ
       await login(role);
       await visit("/quote-center");
       await select(id);
+      if (role !== "buyer") await until("!!document.querySelector('.wp-prices')", "loaded plan amounts");
       const info = await evaluate(panel+".innerText");
       if (role!=="finance") {
         assert.doesNotMatch(info,/估算成本|目标价|31\.50/);
@@ -141,15 +143,23 @@ test("Next distinguishes pre-markup unit cost, source estimate and per-plan targ
         continue;
       }
       assert.match(info,/加成前单件成本\s*¥30\.00/);
-      assert.match(info,/估算成本（含加成）\s*来源 V1\s*¥31\.50/);
+      assert.match(info,/估算成本（含加成）\s*来源 V1 · 各方案内估\s*¥31\.50/);
       assert.match(info,/目标价 —/);
       await select("JK-318");
-      await until("document.querySelector('.wb-feature img')?.naturalWidth>0","thumbnail");
+      await until("document.querySelector('.wb-feature img')?.naturalWidth>0 && !!document.querySelector('.wp-prices')","thumbnail and plans");
       assert.match(await evaluate(panel+".innerText"),/目标价 ¥68\.00/);
-      await until("document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.naturalWidth>0)", "board images");
+      // Thumbnails are released outside the viewport. Verify each seeded row while in view.
+      for (const style of ["FX-670", "PT-042", "SK-222", "DR-992", "JK-318"]) {
+        const row = `[...document.querySelectorAll('.wb-quote')].find(b=>b.querySelector('b')?.textContent==='${style}')`;
+        await evaluate(row+".scrollIntoView({block:'center',behavior:'instant'})");
+        await until(row+".querySelector('img')?.naturalWidth>0", "board image "+style);
+      }
       await screen("w13-estimate");
       await select("DR-992");
-      assert.ok(await evaluate(panel+".innerText.includes('¥109.30 / ¥116.50')"));
+      await until("!!document.querySelector('.wp-prices')", "confirmed plan rows");
+      const prices = await evaluate(panel+".innerText");
+      assert.match(prices,/¥109\.30/);
+      assert.match(prices,/¥116\.50/);
       await screen("w14-slots");
       await resize(command,390);
       await screen("w13-mobile");
@@ -161,11 +171,12 @@ test("Next distinguishes pre-markup unit cost, source estimate and per-plan targ
       assert.match(detailRow, /¥109\.30\s*\/\s*¥116\.50/);
       await screen("w13-detail");
     }
-    await visit(detail(id));
-    await until("!!"+button("成本版本"), "estimate action");
-    await evaluate(button("成本版本")+".click()");
-    await until("document.querySelector('.qc-estimate-metrics .total')?.innerText.includes('31.50')","estimate amount");
-    const centerMetrics = () => evaluate("document.querySelector('.qc-estimate-metrics').scrollIntoView({block:'center',behavior:'instant'})");
+    await visit("/quote-center?view=board");
+    await select(id);
+    await until("!!"+button("成本明细"), "estimate action");
+    await evaluate(button("成本明细")+".click()");
+    await until("document.querySelector('.pe-view')?.innerText.includes('31.50')","estimate amount");
+    const centerMetrics = () => evaluate("document.querySelector('.pe-view').scrollIntoView({block:'center',behavior:'instant'})");
     await centerMetrics();
     await screen("w01-markup");
     await resize(command,390);
@@ -205,7 +216,7 @@ test("Next missing trim usage selects the hidden line, explicit zero persists an
     await evaluate(row(0)+".click()");
     await until(row(0)+".ariaPressed==='true'", "first trim");
     await evaluate(button("保存草稿")+".click()");
-    await has("请先补齐 1 条辅料用量");
+    await has("缺少数量/用量");
     await until("document.activeElement==="+field+" && "+row(1)+".ariaPressed==='true' && "+field+".value===''", "missing usage focused");
     await evaluate("document.querySelector('#quote-section-trims').scrollIntoView({block:'center',behavior:'instant'})");
     await screen("w05-missing");
@@ -306,7 +317,7 @@ test("Next quote lifecycle gives explicit choices for FX, copy, deletion and the
     };
     await input("目标汇率", "6.25");
     await input("成衣交期起始日", "2026-01-01");
-    await input("调整原因", "确认单一价格方案");
+    await input("调价原因", "单款议价");
     const options = ".fx5-transfer input[aria-label^='选择 '][aria-label*='DR-992']";
     await until("document.querySelectorAll(" + JSON.stringify(options) + ").length>=2", "two price plans");
     await click(target(options + "[aria-label*='加厚款']"));
@@ -358,7 +369,8 @@ test("Next quote lifecycle gives explicit choices for FX, copy, deletion and the
 
     await visit(detail("DR-992"));
     await click(detailMore);
-    await until(button("删除报价") + "?.disabled", "confirmed quote cannot be deleted");
+    await until("!!"+button("报价版本"), "opened price-locked editor menu");
+    assert.equal(await evaluate("!!"+button("删除报价")), false, "locked quotes cannot be deleted");
     await screen("w09-protected");
     await click(button("报价版本"));
     await click("[...document.querySelectorAll('.qc-revision-pill')].find(b=>b.innerText.includes('历史'))");
@@ -379,7 +391,7 @@ test("Next commercial actions retain the chosen plan, evidence and customer expo
   useLedger(t);
   const f = await startFulfillment(t, { withUi:true });
   const permissions = ["quote.edit","quote.cost.edit","quote.revision.view","quote.confirm","quote.export",
-    "commercial.sale.edit","commercial.labor.edit","settings.template.edit","quote.settings.edit","estimate.view"];
+    "commercial.sale.edit","commercial.labor.edit","settings.template.edit","quote.settings.edit","estimate.view","estimate.edit"];
   for (const permission of permissions) {
     await f.pool.query("INSERT INTO app_role_permissions VALUES ('drill-finance',$1)",[permission]);
   }
@@ -440,8 +452,21 @@ test("Next commercial actions retain the chosen plan, evidence and customer expo
     assert.equal(await evaluate(extras),0);
     await click(button("取消"));
 
+    const source = (await read("SK-222")).quote;
+    const revision = source.revisions.find(r => r.revisionId === source.defaultRevisionId);
+    for (const plan of revision.priceVersions) {
+      const ref = { quoteId:"SK-222", revisionId:revision.revisionId, priceVersionId:plan.id };
+      const cost = await f.request("finance","quotes/fx-event",{ action:"v5.planEstimate", ...ref });
+      await f.request("finance","quotes/fx-event",{
+        action:"v5.savePlanEstimate", ...ref, requestId:crypto.randomUUID(), expectedVersion:cost.version,
+        priceId:cost.priceId, estimateVersion:cost.estimateVersion, values:cost.values,
+      });
+    }
     await visit(detail("SK-222"));
     const first = await read("SK-222");
+    const step = label => `[...document.querySelectorAll('.qe-flow nav button')].find(b=>b.innerText.trim()==='${label}')`;
+    await click(step("报价"));
+    await until("!!document.querySelector('#quote-section-confirmation')", "reviewed quote ready to confirm");
     await click(button("客户确认"));
     const inputs = "document.querySelectorAll('[data-validation-anchor=confirmation-fields] input')";
     await until(inputs+".length>=4", "sale, labor, date and evidence");
@@ -469,19 +494,19 @@ test("Next commercial actions retain the chosen plan, evidence and customer expo
     assert.equal(rec[0].price_version_id,first.quote.revisions[0].priceVersions[0].id);
     assert.equal(rec[0].date,"2026-12-07");
     assert.ok(rec[0].proof && rec[0].recorded_at && rec[0].actor_name);
-    await visit(detail("SK-222"));
-    await click(button("客户确认"));
-    await click(button("查看历次确认日期和凭证"));
-    await has("查看凭证");
-    await click(target("[data-validation-anchor=confirmation-fields] details summary"));
-    await until("document.querySelector('img[alt=价格凭证]')?.naturalWidth>0","readback proof");
-    await screen("w07-history");
-    await click(button("取消"));
+    // The confirmed plan is locked. Read back its proof through the same authenticated history endpoint.
+    const request = {action:"history",kind:"confirmation",quoteId:"SK-222",revisionId:rec[0].revision_id,priceVersionId:rec[0].price_version_id};
+    const history = await f.request("finance","quotes/SK-222/price-records", request);
+    const record = history.records.find(x=>x.date===rec[0].date);
+    assert.ok(record?.proof);
+    assert.deepEqual(Buffer.from(record.proof.split(",")[1],"base64"),png);
+    assert.ok(await evaluate(`(async()=>{const img=new Image(); img.src=${JSON.stringify(record.proof)}; await img.decode();return img.naturalWidth>0})()`));
 
     const before = await read("PT-042");
     const current = x => x.quote.revisions.find(r=>r.revisionId===x.quote.defaultRevisionId);
     await visit(detail("PT-042"));
-    await more("报价设置");
+    await click(step("成本"));
+    await click(button("成本设置"));
     const option = text => `[...document.querySelectorAll('.qc-pricing-preset-summary label')].find(n=>n.textContent.includes('${text}')).querySelector('input,select')`;
     await until("!!document.querySelector('.qc-pricing-preset-summary')", "pricing settings");
     await setValue(option("制作国家"),"越南");
