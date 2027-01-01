@@ -27,3 +27,7 @@ Codex 转录用户决定，来源为本次 WeaveOps 修复会话，上海时间 
 - 普通 Server 构建另跑 [导航连续性](../../../server/integration/server-navigation-continuity.integration.test.mjs)，25 项通过，含历史、网络延迟、失败重试、未保存输入、提交中拦截和身份失效。
 
 待用户在实际网络和设备上核对。可从跟单台依次点击报价中心、订单中心，检查等待期间只显示最后所选页，随后用浏览器后退。回退只需撤销本次导航改动，不涉及数据库、业务数据或发布配置。
+
+## 同步主线后复测 · 2027-01-01
+
+[PR #339](https://github.com/clearisok/zhixu-erp/pull/339) 在原基线的 [三项远端检查](https://github.com/clearisok/zhixu-erp/issues/338#issuecomment-8283352739) 通过后，按 [用户授权](https://github.com/clearisok/zhixu-erp/issues/338#issuecomment-8283403260)，从干净的 `c580e4ae85c2a75f904a816c86e91393e4b9b767` 将含 #337 的 main `4a1b2e22c2f493934e931bee2cb92ebb5342fe17` 同步至修复分支。保留双方记录，更新清单与本次 UI 影响记录的基线。导航实现、测试和截图与同步前相同。新基线的验证结果单独记录在 [#338](https://github.com/clearisok/zhixu-erp/issues/338)。
