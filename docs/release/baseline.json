@@ -8465,6 +8465,45 @@
       "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
       "supersedes": "next-ideas-254-review-closing-ui-20261226",
       "changeReason": "Bind the read-only monthly price review to the integrated closing UI without changing financial actions."
+    },
+    {
+      "id": "next-review-257-integrate-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bc05a205e376251fe976084baf73653eb5db4122",
+      "sha256": "4c23f70a97ff7c6b634acf8ad8d6d856bf298f6cef9ee16993c2f88af58ff51a",
+      "mergeOf": [
+        "next-309-313-navigation-decisions-20270101",
+        "next-review-257-decisions-20261227"
+      ],
+      "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
+    },
+    {
+      "id": "next-review-257-integrate-annual-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "bc05a205e376251fe976084baf73653eb5db4122",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "next-review-257-annual-20261227",
+      "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
+    },
+    {
+      "id": "next-review-257-integrate-closing-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "bc05a205e376251fe976084baf73653eb5db4122",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "next-review-257-closing-20261227",
+      "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
+    },
+    {
+      "id": "next-review-257-integrate-workshop-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "bc05a205e376251fe976084baf73653eb5db4122",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "next-review-257-workshop-20261227",
+      "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
     }
   ],
   "pages": [
