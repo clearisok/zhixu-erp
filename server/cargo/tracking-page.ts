@@ -1,10 +1,10 @@
 import { trackingTotals } from "./tracking-totals.js";
+import { adviceParts } from "./tracking-advice.js";
 import type { PoolClient } from "pg";
 import type { GpsSnapshot, GpsTrack } from "./gps-source.js";
 import type { matchContracts } from "./gps-view.js";
 import { colorKey, materialsByTrack } from "./tracking-index.js";
 import {
-  available,
   fabric,
   spec,
   values,
@@ -132,6 +132,7 @@ export function trackingCandidates(
   }
   const words = normalize(p.q).split(/\s+/u).filter(Boolean);
   let pending = false;
+  let adviceCount = 0;
   for (const o of linked) {
     const orderTerms = normalize(o.orderTerms ?? "");
     const stats = (orderStats[o.id] = { fabric: 0, other: 0, source: 0 });
@@ -149,15 +150,12 @@ export function trackingCandidates(
         if (fabric(r)) stats.fabric++;
         else stats.other++;
         if (!matches(r, words, orderTerms)) continue;
-        const remaining = p.advice ? available(r, p, s.day) : 0;
-        if (
-          p.advice &&
-          !(remaining !== null && remaining > 0) &&
-          !r.b.some((b) => b.day > s.day) &&
-          !r.o.some((v) => !v.sid) &&
-          !r.b.some((b) => b.status === "草拟")
-        )
-          continue;
+        if (p.advice) {
+          const { need, held, issues } = adviceParts(r, p, s.day);
+          if (need === null && !held.length && !issues.some(v => !v.sid) &&
+              !r.b.some(b => b.outbound === "conflict")) continue;
+          adviceCount += Number(need !== null) + held.length + issues.length;
+        }
         const assignments = plans ? earliestPlans(r, byOrder.get(o.id) ?? []) : [];
         all.push({
           r,
@@ -169,27 +167,11 @@ export function trackingCandidates(
       }
     }
   }
-  return { all, orderStats, pending };
+  return { all, orderStats, pending, adviceCount };
 }
 
-export function trackingPage(
-  s: GpsSnapshot,
-  linked: ReturnType<typeof matchContracts>,
-  p: TrackingParams,
-  plans: ScheduleHint[] | null,
-  project?: (track: GpsTrack, orderId: string) => Material[] | undefined,
-) {
-  const { all, orderStats, pending } = trackingCandidates(
-    s,
-    linked,
-    p,
-    p.advice ? plans : null,
-    project,
-  );
+export function sortTracking(all: ReturnType<typeof trackingCandidates>["all"], p: TrackingParams) {
   const flat = p.flat || p.advice;
-  // Aggregate the complete filtered set, in source order so sorting a page
-  // cannot change the result. Never present a partial projection as complete.
-  const totals = !pending && !p.advice ? trackingTotals(all, p, s.day) : null;
   const cmp = new Intl.Collator("zh-CN", { numeric: true }).compare;
   const strings = (a: string, b: string) => cmp(a, b) || a.localeCompare(b);
   all.sort((a, b) => {
@@ -218,6 +200,27 @@ export function trackingPage(
       strings(a.r.id, b.r.id)
     );
   });
+}
+
+export function trackingPage(
+  s: GpsSnapshot,
+  linked: ReturnType<typeof matchContracts>,
+  p: TrackingParams,
+  plans: ScheduleHint[] | null,
+  project?: (track: GpsTrack, orderId: string) => Material[] | undefined,
+) {
+  const { all, orderStats, pending, adviceCount } = trackingCandidates(
+    s,
+    linked,
+    p,
+    p.advice ? plans : null,
+    project,
+  );
+  const flat = p.flat || p.advice;
+  // Aggregate the complete filtered set, in source order so sorting a page
+  // cannot change the result. Never present a partial projection as complete.
+  const totals = !pending && !p.advice ? trackingTotals(all, p, s.day) : null;
+  sortTracking(all, p);
   const styles = flat ? [] : [...new Set(all.map((t) => t.r.style))];
   const size = flat ? 25 : 2,
     total = flat ? all.length : styles.length;
@@ -229,6 +232,7 @@ export function trackingPage(
     : all.filter((t) => keys.has(t.r.style));
   return {
     totals,
+    adviceCount: p.advice && !pending ? adviceCount : undefined,
     subtotals: totals && !flat
       ? Object.fromEntries([...keys].map((style) => [
           style, trackingTotals(selected.filter((t) => t.r.style === style), p, s.day),

@@ -5,12 +5,12 @@ import test from "node:test";
 import ExcelJS from "exceljs";
 
 import { buildQuoteExcel } from "../features/quote-center/export/quote-excel-exporter.ts";
+import { buildQuotePlaceholderExcel } from "../features/quote-center/export/quote-placeholder-excel-exporter.ts";
 import { formatFinalQuote, quoteExportFileName, sanitizeSheetName, uniqueSheetName } from "../features/quote-center/export/quote-export-formatters.ts";
 import { calculateContainedImageLayout } from "../features/quote-center/export/quote-image-layout.ts";
 import { fabricDescription, mapPriceVersionForExport } from "../features/quote-center/export/quote-export-mappers.ts";
 import { createExpandedRowPlan, parseQuoteExportTemplateLayout } from "../features/quote-center/export/quote-export-template-layout.ts";
 import { nullablePriceVersionMetrics } from "../features/quote-center/model/quote-presentation.ts";
-import { truncateFinalQuoteValue } from "../features/quote-center/model/final-quote-format.ts";
 import { quoteFixtures } from "../features/quote-center/fixtures/quote-fixtures.ts";
 
 const templateUrl = new URL("../templates/quote-export-template-v1.xlsx", import.meta.url);
@@ -166,12 +166,46 @@ test("R14-R18 null 保持空白、明确 0 保持为 0，并按采购单位逐�
   assert.equal(sheet.getCell(plan.sections.trim.dataStartRow + 9, trimQuantityColumn).value, 0);
 });
 
+test("Excel 数值与 FOB 文字同时使用十进制截位报价，并保留汇率调整的分位", async () => {
+  const revision = stressRevision();
+  for (const [index, version] of revision.priceVersions.entries()) {
+    version.pricingParameters.laborCurrency = "CNY";
+    version.pricingParameters.markupRate = 15;
+    if (index) version.pricingParameters.fxOffset = "-0.03";
+    version.fabrics = [];
+    version.trims = [];
+    version.otherCosts = [];
+    version.labor.value = 22;
+  }
+  const result = await buildQuoteExcel({ template: templateArrayBuffer, quote: quoteFixtures[0], revision, priceVersions: revision.priceVersions });
+  const workbook = await loadWorkbook(result.buffer);
+  const { summary } = await templateLayout();
+  const customerTemplate = await readFile(new URL("../templates/quote-customer-placeholder-v1.xlsx", import.meta.url));
+  const customer = await buildQuotePlaceholderExcel({
+    template: Uint8Array.from(customerTemplate).buffer, quote: quoteFixtures[0], revision, priceVersions: revision.priceVersions,
+  });
+  const placeholder = await loadWorkbook(customer.buffer);
+  for (const [index, expected] of ["25.3", "25.27"].entries()) {
+    const sheet = workbook.worksheets[index];
+    const numeric = sheet.getCell(summary.garmentSellingPrice.row, summary.garmentSellingPrice.column);
+    assert.equal(numeric.value, Number(expected));
+    assert.equal(numeric.numFmt, index ? "0.00" : "0.0");
+    assert.equal(sheet.getCell(summary.finalQuote.row, summary.finalQuote.column).value, "FOB RMB " + expected);
+    const customerSheet = placeholder.worksheets[index];
+    const summaryCell = label => customerSheet.getRows(1, customerSheet.rowCount)
+      .find(row => row.getCell(1).value === label).getCell(3);
+    assert.equal(summaryCell("成衣销售单价").value, Number(expected));
+    assert.equal(summaryCell("成衣销售单价").numFmt, numeric.numFmt);
+    assert.equal(summaryCell("最终报价").value, "FOB RMB " + expected);
+  }
+});
+
 test("R19-R24 汇总沿用系统 Metrics、加成率为百分比、最终报价一位小数且确认价不串版本", async () => {
   const revision = stressRevision();
   const version = revision.priceVersions[0];
   const data = mapPriceVersionForExport(version, revision);
   const metrics = nullablePriceVersionMetrics(version);
-  assert.equal(data.summary.garmentSellingPrice, metrics.garmentSellingPrice);
+  assert.equal(data.summary.garmentSellingPrice, metrics.finalGarmentPrice);
   assert.equal(data.summary.preMarkupTotal, metrics.preMarkupTotal);
   assert.equal(formatFinalQuote(88), "FOB RMB 88.0");
   assert.equal(formatFinalQuote(88.24), "FOB RMB 88.2");
@@ -186,7 +220,7 @@ test("R19-R24 汇总沿用系统 Metrics、加成率为百分比、最终报价�
   const price = plan.rowMap.get(layout.summary.garmentSellingPrice.row);
   const final = plan.rowMap.get(layout.summary.finalQuote.row);
   assert.equal(sheet.getCell(markup, layout.summary.markupRate.column).value, version.pricingParameters.markupRate / 100);
-  assert.equal(sheet.getCell(price, layout.summary.garmentSellingPrice.column).value, truncateFinalQuoteValue(metrics.garmentSellingPrice));
+  assert.equal(sheet.getCell(price, layout.summary.garmentSellingPrice.column).value, metrics.finalGarmentPrice);
   assert.match(String(sheet.getCell(final, layout.summary.finalQuote.column).value), /^FOB RMB \d+\.\d$/);
   assert.equal(sheet.getCell(plan.sections.labor.subtotalRow, layout.sections.labor.columns.actualCost).value, null);
   assert.equal(sheet.getCell(plan.sections.outsourcing.subtotalRow, layout.sections.outsourcing.columns.actualCost).value, null);

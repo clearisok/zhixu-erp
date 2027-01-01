@@ -61,6 +61,27 @@ test(
         };
         const name = ".oge-top input";
         const left = "input[aria-label=搜索可选字段]";
+        const selected = ".oge-pane[aria-label=已选字段]";
+        const settleDrawer = () => evaluate(`Promise.all(document.getAnimations()
+          .filter(a => a.effect?.target?.matches(".oge-drawer, .oge-drawer *") &&
+            Number.isFinite(a.effect.getComputedTiming().endTime))
+          .map(a => a.finished.catch(()=>{}))).then(()=>new Promise(r=>requestAnimationFrame(()=>r(true))))`);
+        async function drag(from, to, after = false) {
+          await settleDrawer();
+          const grip = (label) => `document.querySelector('${selected} [aria-label="勾选 ${label}"]').closest(".oge-record").querySelector(".oge-grip")`;
+          const start = await evaluate(grip(from) + ".getBoundingClientRect().toJSON()");
+          const end = await evaluate(grip(to) + ".getBoundingClientRect().toJSON()");
+          const point = { x: end.x + end.width / 2, y: end.y + end.height * (after ? 0.8 : 0.2) };
+          await command("Input.dispatchMouseEvent", {
+            type: "mousePressed", button: "left", buttons: 1, clickCount: 1,
+            x: start.x + start.width / 2, y: start.y + start.height / 2,
+          });
+          await until("!!document.querySelector('.oge-record[data-dragging]')", "grip of " + from);
+          await command("Input.dispatchMouseEvent", { type: "mouseMoved", buttons: 1, ...point });
+          await until("!!document.querySelector('.oge-record[data-drop]')", "drag insertion mark");
+          await command("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", ...point });
+          await until("!document.querySelector('.oge-record[data-dragging]')", "release grip");
+        }
         const saved = async (label) => {
           await click("保存");
           await until(
@@ -94,6 +115,16 @@ test(
         await click("勾选 入库数");
         await click("移出 1 列");
         await click("上移供应商");
+        for (const field of ["大身颜色", "对应色订单数", "单耗（含损耗）"])
+          await click("勾选 " + field);
+        await click("加入 3 列");
+        await drag("大身颜色", "已到厂数量");
+        await drag("对应色订单数", "已到厂数量");
+        await drag("单耗（含损耗）", "已到厂数量");
+        await drag("已到厂数量", "预计到柬日期", true);
+        await input("input[aria-label=搜索已选字段]", "订单数");
+        assert.equal(await evaluate(find(selected + " .oge-grip") + ".dataset.disabled"), "true");
+        await input("input[aria-label=搜索已选字段]", "");
         await click("勾选 需求");
         await screen("field-editor");
         await evaluate("window.dispatchEvent(new Event('focus'))");
@@ -102,12 +133,17 @@ test(
         const columns = [
           "品名",
           "颜色",
-          "已到厂数量",
+          "大身颜色",
+          "对应色订单数",
+          "单耗（含损耗）",
           "供应商",
           "预计到柬日期",
+          "已到厂数量",
         ];
         assert.equal(await active(), "到厂核对");
         assert.deepEqual(await header(), columns);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('.mt-custom tbody tr:first-child .mt-garment')].map(e=>e.textContent)"),
+          ["墨黑\n松绿", "40 件\n60 件", "0.525 米/件\n0.525 米/件"]);
         assert.equal(
           await evaluate(find(".mt-search input[type=search]") + ".value"),
           "DEMO-670",
@@ -122,18 +158,45 @@ test(
         await has("到厂核对");
         await has("斜纹布");
         assert.deepEqual(await header(), columns);
-        await click("全部 23 列");
-        assert.equal((await header()).length, 23);
+        await click("全部 26 列");
+        assert.equal((await header()).length, 26);
         await click("到厂核对");
         await edit();
+        await drag("品名", "对应色订单数", true);
         await input(name, "放弃修改");
         await click("取消");
         await click("返回物料");
         assert.equal(await active(), "到厂核对");
+        assert.deepEqual(await header(), columns);
         await resize(390);
         await edit();
         await input(name, "到厂进度");
+        await settleDrawer();
+        await evaluate(find(selected + " .oge-list") + ".scrollIntoView({block:'center'})");
+        const grips = await evaluate(`Array.from(document.querySelectorAll('${selected} .oge-grip'), e => {
+          const b = e.getBoundingClientRect();
+          return { x: b.left + b.width/2, y: b.top + b.height/2 };
+        })`);
+        const touch = (type, point) => command("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
+        await touch("touchStart", grips[1]);
+        await touch("touchMove", { ...grips[3], y: grips[3].y + 9 });
+        await until("!!document.querySelector('.oge-record[data-drop]')", "touch insertion mark");
+        await touch("touchCancel");
+        await until("!document.querySelector('.oge-record[data-dragging]')", "touch cancellation");
+        assert.equal(await evaluate(find(selected + " .oge-record:nth-child(2) input") + ".ariaLabel"), "勾选 颜色");
         await screen("field-editor-mobile");
+        const pane = find(selected + " .oge-list");
+        const bottom = await evaluate(pane + ".getBoundingClientRect().bottom");
+        await touch("touchStart", grips[1]);
+        await touch("touchMove", { ...grips[1], y: bottom - 4 });
+        await until(pane + ".scrollTop > 60", "scroll selected fields while dragging");
+        await until("!!document.querySelector('.oge-record[data-drop=after]')", "drop after last field");
+        await touch("touchEnd");
+        await until(find(selected + " .oge-record:last-child input") + ".ariaLabel==='勾选 颜色'", "last field moved by touch");
+        await click("取消");
+        await click("返回物料");
+        await edit();
+        await input(name, "到厂进度");
         await saved("到厂进度");
         await screen("field-view-mobile");
         await login("buyer");

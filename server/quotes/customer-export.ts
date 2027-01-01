@@ -88,7 +88,14 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
         record.quote.defaultRevisionId,source.revisionId,selection.priceVersionIds,wholeQuote);
       const rows=await transaction(pool,true,resolveRows);
       if(rows.size&&selection.fields?.length)throw new HttpError(400,"fx_customer_fields","调价记录仅导出对客信息，请取消内部成本字段");
-      const selected=selection.priceVersionIds.map(id=>rows.get(id)?.price.snapshot.plan??source.priceVersions.find(p=>p.id===id));
+      const selected=selection.priceVersionIds.map(id=>{
+        const plan = rows.get(id)?.price.snapshot.plan ?? source.priceVersions.find(p=>p.id===id);
+        if (!plan) return undefined;
+        // A live plan and a frozen FX snapshot can both contain an internal label.
+        const customer = { ...plan };
+        delete customer.shortName;
+        return customer;
+      });
       if(selected.some(p=>!p))throw new HttpError(404,"quote_price_version_not_found","Selected PriceVersion not found");
       const readBinding=async(client:Pool|PoolClient,pvId:string)=>{
         const partial=await client.query("SELECT 1 FROM sales_orders WHERE source_quote_id=$1 AND (source_revision_id IS NULL OR source_price_version_id IS NULL) LIMIT 1",[quoteId]);
@@ -123,7 +130,7 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
       }
       const template=await templateBytes(pool);
       const result=await buildQuoteExcel({template:Uint8Array.from(template).buffer,quote:{quoteCode:record.quote.quoteCode},revision,priceVersions:revision.priceVersions,styleImage,
-        customerTerms:new Map([...rows].map(([id,{price,period}])=>[id,"成衣交期 "+period+"　汇率 "+price.rate])),
+        customerTerms:new Map([...rows].map(([id,{price,period}])=>[id,"成衣交期 "+period+(price.snapshot.plan.pricingParameters.laborCurrency==="USD"?"　汇率 "+price.rate:"")])),
         mapPriceVersion:(pv,rev)=>{
           const mapped=mapPriceVersionForExport(pv,rev),binding=bindings.get(pv.id);
           const price=rows.get(pv.id)?.price;

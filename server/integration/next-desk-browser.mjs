@@ -39,6 +39,9 @@ export async function withDeskBrowser(t, x, exercise) {
       "--disable-background-networking",
       "--disable-sync",
       "--disable-extensions",
+      // A system proxy can forward the synthetic destination without using
+      // Chrome's resolver. Keep this disposable, loopback-only drill offline.
+      ...(x.offlineToolbox ? ["--no-proxy-server", "--host-resolver-rules=MAP assistant.example.invalid ~NOTFOUND"] : []),
       "--remote-debugging-port=0",
       "--user-data-dir=" + temp,
       ...(process.platform === "darwin" ? ["--use-mock-keychain"] : []),

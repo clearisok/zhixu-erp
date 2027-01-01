@@ -368,9 +368,13 @@ export function LiveMaterials({ orderId }: { orderId: string }) {
               厂供面料按申购行列示。核料和预留需分别确认，未合并数量。
             </div>
           )}
-          {(data.paused || data.stale) && (
-            <div className="wn-notice" role="status">
-              {data.paused ? "采集已暂停" : "超过一小时未更新"}
+          {data.continuity?.status === "delayed" && !data.paused && !data.stale ? (
+            <div role="alert">同步延迟，最近完整更新 {stamp(data.continuity.at)}</div>
+          ) : (data.paused || data.stale) && (
+            <div className="wn-notice" role={data.continuity ? "alert" : "status"}>
+              {data.continuity && data.continuity.status !== "ok"
+                ? "同步异常" + (data.continuity.at ? "，最近完整更新 " + stamp(data.continuity.at) : "")
+                : data.paused ? "采集已暂停" : "超过一小时未更新"}
               ，显示上次记录，暂停催料判断
             </div>
           )}

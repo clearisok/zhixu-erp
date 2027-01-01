@@ -6,6 +6,7 @@ import type { PriceVersion, QuoteBaseInfo } from "./quote-view-model.ts";
 import type { PermissionKey } from "../../permissions/model/permissions.ts";
 
 export type BusinessColumn = ListColumnKey;
+export const planCostLabels = { estimateTotal: "成本价", estimateRevision: "成本来源版本", estimateDifference: "单件差额" };
 export type EstimateColumn = "estimateTotal" | "estimateRevision" | "estimateDifference";
 export type BusinessCell = { value: string | number | null; display: string; numberFormat?: string };
 export type BusinessValues = Partial<Record<BusinessColumn | EstimateColumn, BusinessCell>>;
@@ -27,7 +28,7 @@ export function allowedBusinessColumns(permissions: readonly string[]): Business
 }
 export type CostSlice = Pick<PriceVersion, "pricingParameters" | "fabrics" | "trims" | "labor" | "otherCosts">;
 export type ConfirmationFact = { linkage: "linked" | "unlinked" | "unknown"; labor: string | null; garment: string | null; currency: "CNY" | "USD" | null; confirmed: boolean; termsVersion: number | null };
-export type BusinessVersion = { id: string; name: string; quantity: string | null; cost?: unknown; confirmation?: ConfirmationFact };
+export type BusinessVersion = { id: string; name: string; shortName?: string; quantity: string | null; cost?: unknown; publishedQuote?: string; confirmation?: ConfirmationFact };
 export type BusinessSource = { id: string; quoteCode: string; version: number; revisionId: string; revisionLabel: string; status: string; baseInfo: QuoteBaseInfo; versions: BusinessVersion[] };
 const cell = (value: string | number | null, display = value === null ? "—" : String(value), numberFormat?: string): BusinessCell => ({ value, display, ...(numberFormat ? { numberFormat } : {}) });
 const moneyFormat = (currency: string, final = false) => `${currency === "USD" ? '"$"' : '"¥"'}#,##0.${final ? "0" : "00"}`;
@@ -58,7 +59,7 @@ export function businessValues(source: BusinessSource, keys: BusinessColumn[], v
     if (!v.cost) throw new Error("Missing selected cost slice");
     const raw=v.cost as CostSlice;
     const cost = projectForBrowser(processing?{labor:raw.labor,pricingParameters:{laborCurrency:raw.pricingParameters.laborCurrency}}:v.cost) as CostSlice;
-    return { cost, metrics: processing ? {fabricCost:null,trimCost:null,laborInput:cost.labor.value,garmentSellingPrice:null} : nullablePriceVersionMetrics(cost) };
+    return { cost, metrics: processing ? {fabricCost:null,trimCost:null,laborInput:cost.labor.value,finalGarmentPrice:null} : nullablePriceVersionMetrics(cost) };
   }) : [];
   for (const key of keys) {
     let output: BusinessCell;
@@ -80,9 +81,17 @@ export function businessValues(source: BusinessSource, keys: BusinessColumn[], v
       case "fabricCost": output = range(costs.map(c => c.metrics.fabricCost)); break;
       case "trimCost": output = range(costs.map(c => c.metrics.trimCost)); break;
       case "labor": output = currencyRanges(costs.map(c => ({ value: c.metrics.laborInput, currency: c.cost.pricingParameters.laborCurrency }))); break;
-      case "garmentPrice": output = costs.some(c=>c.cost.pricingParameters.fxOffset!==undefined)
-        ? cell(costs.map(c=>formatFinalGarmentPrice(c.metrics.garmentSellingPrice,"¥",c.cost.pricingParameters.fxOffset===undefined?1:2)).join(" / "))
-        : range(costs.map(c => c.metrics.garmentSellingPrice), "CNY", true); break;
+      case "garmentPrice": {
+        // A ledger row has an exact two-decimal price, including negotiated adjustments.
+        const amounts = costs.map((c, i) => versions[i].publishedQuote == null
+          ? c.metrics.finalGarmentPrice
+          : browserNumberFromExactDecimal(versions[i].publishedQuote!, "published quote"));
+        const exact = versions.some(v => v.publishedQuote != null);
+        output = !exact && costs.some(c => c.cost.pricingParameters.fxOffset !== undefined)
+          ? cell(costs.map((c, i) => formatFinalGarmentPrice(amounts[i], "¥", c.cost.pricingParameters.fxOffset === undefined ? 1 : 2)).join(" / "))
+          : range(amounts, "CNY", !exact);
+        break;
+      }
       case "confirmedLabor": case "confirmedGarment": {
         if (versions.some(v => !v.confirmation || v.confirmation.linkage === "unknown")) { output = cell("关联未核实"); break; }
         const facts = versions.map(v => v.confirmation!);

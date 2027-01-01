@@ -50,6 +50,8 @@ class ProtectedTransport:
         self.last_http_status = None
     def request(self, *, url, method, body, headers, timeout):
         from urllib.parse import urlencode
+        from .edge_guard import check
+        timeout = check(url, method, body, timeout)
         self.last_http_status = None
         data = None
         if method == "GET":
@@ -89,7 +91,9 @@ def validate_input(data):
     url = urlsplit(data["baseUrl"])
     if url.username or url.password or url.query or url.fragment or url.path not in ("", "/"):
         raise ValueError("invalid_source_origin")
-    approved_http = data.get("transportPolicy") == APPROVED_HTTP_POLICY and data["baseUrl"] in (APPROVED_HTTP_ORIGIN, APPROVED_HTTP_ORIGIN + "/")
+    from .edge_guard import allow_input
+    approved_http = allow_input(data) or (data.get("transportPolicy") == APPROVED_HTTP_POLICY
+                                          and data["baseUrl"] in (APPROVED_HTTP_ORIGIN, APPROVED_HTTP_ORIGIN + "/"))
     if "transportPolicy" in data and not approved_http:
         raise ValueError("http_approval_target_mismatch")
     if not url.hostname or not (url.scheme == "https" or url.scheme == "http" and url.hostname in ("127.0.0.1", "::1") or approved_http):

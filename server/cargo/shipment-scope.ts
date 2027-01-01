@@ -21,7 +21,12 @@ export type Line = {
   item: GpsItem;
   batch: GpsBatch;
   receiptIssue: string;
+  compatibleUnit: boolean;
 };
+export function freshCapture(snapshot: GpsSnapshot, now = Date.now()) {
+  const age = now - Date.parse(snapshot.capturedAt);
+  return age >= -60000 && age <= 3600000;
+}
 export function today() {
   return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 }
@@ -41,30 +46,44 @@ function proofIndex(track: GpsTrack) {
 }
 
 function receiptIssue(item: GpsItem, b: GpsBatch, proof?: Allocation) {
-  if (!proof || !b.issue || !b.dispatch) return "缺少唯一出运依据";
+  if (!proof || !b.dispatch) return "缺少唯一出运依据";
+  if (b.ledgerIssue) return b.ledgerIssue;
   const { material: m, shipment: a } = proof;
-  if (a.status !== "生效") return "出运单状态待核";
   if (
-    !item.unit ||
-    item.unitConflict ||
-    m.unitMixed ||
-    m.unitStatus ||
-    item.unit !== m.unit ||
-    a.unit !== m.unit
+    item.stale ||
+    a.no !== b.dispatch ||
+    a.out !== b.issue ||
+    !b.issueProof ||
+    a.outbound !== b.outbound
+  )
+    return "出运依据待核";
+  // The projection must preserve the dispatch ledger's own unit.
+  if (
+    !item.unit || item.unitConflict || !m.unit || m.unitMixed ||
+    !a.unit || a.unit !== b.shipmentUnit
   )
     return "出运单位待核";
+  if (
+    b.outbound === "waiting" &&
+    !m.incomplete &&
+    !item.blocked &&
+    a.n === b.qty &&
+    b.qty > 0
+  )
+    return "待出库";
   if (
     !Number.isFinite(b.qty) ||
     b.qty <= 0 ||
     b.qty !== a.n ||
+    !b.issue ||
     !a.count ||
+    b.outbound !== "shipped" ||
+    b.outQuantity !== b.qty ||
     item.blocked ||
     item.review ||
     m.incomplete
   )
     return "出库与出运数量待核";
-  if (item.stale || a.no !== b.dispatch || a.out !== b.issue)
-    return "出运依据待核";
   return "";
 }
 
@@ -86,12 +105,18 @@ export function batches(
         if (!include(batch.group)) continue;
         const lines = groups.get(batch.group) ?? [];
         proofs ??= proofIndex(track);
+        const proof = proofs.get(batch.id);
         lines.push({
           owner: owners.get(track),
           track,
           item,
           batch,
-          receiptIssue: receiptIssue(item, batch, proofs.get(batch.id)),
+          receiptIssue: receiptIssue(item, batch, proof),
+          compatibleUnit:
+            !!proof &&
+            !proof.material.unitStatus &&
+            proof.material.unit === item.unit &&
+            proof.shipment.unit === item.unit,
         });
         groups.set(batch.group, lines);
       }
@@ -116,13 +141,14 @@ export function evidence(lines: Line[]) {
       originals: b.mergedFrom ? [] : b.originals,
       quantity: b.qty,
       identity: {
-        version: 2,
+        version: 3,
         name: item.name,
         kind: item.kind,
         color: item.color,
         spec: item.spec,
         unit: item.unit,
-        status: "生效",
+        warehouse: b.issueProof,
+        shipmentUnit: b.shipmentUnit,
         shipped: b.shipDay,
       },
     }))
@@ -130,6 +156,26 @@ export function evidence(lines: Line[]) {
   return {
     members,
     fingerprint: digest(members),
+    // Reproduce the immutable v2 encoding only for comparing an old hash.
+    // New receipts never write a fabricated approval state.
+    previous: () =>
+      !lines.every((l) => l.compatibleUnit)
+        ? undefined
+        : digest(
+            members.map(({ identity: i, ...rest }) => ({
+              ...rest,
+              identity: {
+                version: 2,
+                name: i.name,
+                kind: i.kind,
+                color: i.color,
+                spec: i.spec,
+                unit: i.unit,
+                status: "生效",
+                shipped: i.shipped,
+              },
+            })),
+          ),
     legacy: () =>
       digest(
         members.map(({ identity, ...member }) => {

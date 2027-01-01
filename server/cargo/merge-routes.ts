@@ -7,12 +7,14 @@ import { HttpError } from "../http/errors.js";
 import { assertMutationBoundary, readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
 import { readArrivals } from "./batch-arrivals.js";
+import { readShipmentActions } from "./shipment-actions.js";
+import { shipmentView } from "./shipment-review.js";
 import { ownedContracts } from "./contract-scope.js";
 import { invoiceNumber } from "./direct-freight.js";
 import { digest } from "./demand-exceptions.js";
 import type { LocalEdition } from "./gps-routes.js";
 import { gpsShipment, matchContracts } from "./gps-view.js";
-import { batches, evidence } from "./shipment-scope.js";
+import { batches, evidence, freshCapture } from "./shipment-scope.js";
 import {
   complete,
   joinInvoice,
@@ -45,6 +47,7 @@ function prepare(
     )
   )
     conflict();
+  if (source.some(l => l.batch.check?.removedCount)) conflict("请先恢复已移出的物料再归并");
   if (!complete(s, group, source))
     conflict("原单范围或出库日期待核，无法整组归并");
   const matches = [...groups.entries()].filter(([, lines]) =>
@@ -61,6 +64,7 @@ function prepare(
   if (matches.length !== 1)
     conflict("未匹配到唯一可用发票，请核对主号或完整原号");
   const [key, target] = matches[0];
+  if (target.some(l => l.batch.check?.removedCount)) conflict("请先恢复已移出的物料再归并");
   const first = target[0].batch;
   if (
     !complete(s, key, target) ||
@@ -80,7 +84,8 @@ function prepare(
   const receipt = receipts.find((r) => r.group_key === key);
   if (
     receipt &&
-    (receipt.fingerprint !== evidence(target).fingerprint || first.arrived)
+    ((receipt.fingerprint !== evidence(target).fingerprint &&
+      receipt.fingerprint !== evidence(target).previous()) || first.arrived)
   )
     conflict("目标票已有登记且批次有变，请先复核");
   const arrived = receipt?.arrived ?? first.arrived;
@@ -117,6 +122,8 @@ function prepare(
       user,
       invoice,
       record,
+      source.find(l => l.batch.check?.revision)?.batch.check?.revision,
+      target.find(l => l.batch.check?.revision)?.batch.check?.revision,
       sourceItems.lines.map((l) => l.style),
       targetItems.lines.map((l) => l.style),
     ]),
@@ -175,12 +182,13 @@ export async function routeMerge(
     }
     const owners = await ownedContracts(c);
     const snapshot = edition.gps;
-    if (!snapshot.direct || snapshot.capturedAt !== capturedAt) conflict();
-    const view = projectMerges(
+    if (!snapshot.direct || !freshCapture(snapshot) || snapshot.capturedAt !== capturedAt) conflict();
+    const view = shipmentView(
       snapshot,
       owners,
       await readArrivals(c),
       await readMerges(c),
+      await readShipmentActions(c),
     );
     const {
       record: r,

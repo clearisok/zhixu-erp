@@ -1,0 +1,80 @@
+# Last overlay on the existing Next project. Requires explicit service names,
+# an already drained owner and the exact same local worker lock.
+services:
+  receiver:
+    image: "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6"
+    pull_policy: never
+    user: "10001:65534"
+    working_dir: /next
+    environment:
+      NODE_ENV: production
+      WEAVEOPS_NEXT_ORDER_DETAILS: "${WEAVEOPS_NEXT_ORDER_DETAILS:-0}"
+      WEAVEOPS_REVISION: ${NEXT_RECEIVER_REVISION:-${EDGE_REVISION:?required}}
+    entrypoint: ["/bin/sh", "-ec", "umask 077; exec 9>/material-feed/worker.lock; flock -n 9; exec node dist/server/server/edge/receiver.js"]
+    command: []
+    network_mode: host
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 48
+    ulimits:
+      core: 0
+    restart: ${EDGE_RESTART:-no}
+    cpus: 1
+    mem_limit: 512m
+    memswap_limit: 512m
+    tmpfs:
+      - /run/edge:size=1m,uid=10001,gid=65534,mode=0700,noexec,nosuid,nodev
+    logging:
+      driver: local
+      options: {max-size: "4m", max-file: "4"}
+    healthcheck:
+      test: ["CMD", "node", "dist/server/server/edge/health.js"]
+      interval: 20s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    volumes:
+      - ./releases/${NEXT_RECEIVER_REVISION:-${EDGE_REVISION:?required}}:/next:ro
+      - ./material/feed:/material-feed
+      - ./edge/private:/private:ro
+      - ./edge/state:/edge-state
+      - ./edge/observed:/edge-observed:ro
+      - ./edge/status:/edge-status
+      - ./edge/cost:/edge-cost
+      - ./edge/personal:/edge-personal
+  material:
+    profiles: [retired]
+    restart: "no"
+    entrypoint: ["/bin/false"]
+    command: []
+    network_mode: none
+    volumes: !override []
+  app:
+    environment:
+      WEAVEOPS_NEXT_ORDER_DETAILS: "${WEAVEOPS_NEXT_ORDER_DETAILS:-0}"
+      WEAVEOPS_TOOLBOX_WRITES: "0"
+      WEAVEOPS_EDGE_ONLY: "1"
+      WEAVEOPS_EDGE_OBSERVE: "1"
+    volumes:
+      - ./edge/observed:/edge-observed
+      - ./edge/status:/edge-status:ro
+  personal:
+    network_mode: none
+    environment:
+      WEAVEOPS_TOOLBOX_WRITES: "0"
+      WEAVEOPS_EDGE_ONLY: "1"
+    volumes:
+      - ./edge/personal:/edge-link:ro
+  cost-reader:
+    network_mode: none
+    environment:
+      WEAVEOPS_EDGE_ONLY: "1"
+    volumes: !override
+      - ./releases/${EDGE_REVISION:?required}:/next:ro
+      - ./cost/channel:/cost-channel
+      - ./material/feed:/material-feed:ro
+      - ./material/pins.json:/private/pins.json:ro
+      - ./material/install.json:/private/install.json:ro
+      - ./edge/cost:/edge-link:ro

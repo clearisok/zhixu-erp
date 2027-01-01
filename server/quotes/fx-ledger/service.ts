@@ -19,6 +19,12 @@ import {
 import { parseDraft, desk, search, saveDraft, batches } from "./registry.js";
 import { previewBatch, publish } from "./events.js";
 import { overview, frozenSheet } from "./overview.js";
+import { planEstimateAction } from "../plan-estimates.js";
+import { readConfirmationReadiness } from "../confirmation-readiness.js";
+import { pricingLock } from "../pricing-lock.js";
+import { planAdjustment } from "./plan-adjustments.js";
+import { revisionFollowHistory, revisionOrders } from "./revision-orders.js";
+import { priceSummary } from "./price-summary.js";
 import { review, ranges, decision, queue } from "./reviews.js";
 
 type Body = Record<string, unknown>;
@@ -31,6 +37,30 @@ async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
     return action === "v5.intent" ? readIntent(c, a, uuid(b.orderId)) : command(c, a, b, () => rememberIntent(c, a, b));
   }
   if (action === "v5.outputs") return outputGroups(c, a, b.items);
+  if (action === "v5.confirmationReadiness") {
+    exactKeys(b, ["action", "quoteId", "revisionId", "priceVersionId"]);
+    return readConfirmationReadiness(c, a, {
+      quoteId: textField(b.quoteId), revisionId: textField(b.revisionId), priceVersionId: textField(b.priceVersionId),
+    });
+  }
+  if (action === "v5.pricingLock") {
+    exactKeys(b, ["action", "quoteId", "revisionId"]);
+    return pricingLock(c, a, textField(b.quoteId), textField(b.revisionId));
+  }
+  if (action === "v5.planEstimate" || action === "v5.savePlanEstimate") return planEstimateAction(c, a, b);
+  if (action === "v5.revisionFollowHistory") {
+    exactKeys(b, ["action", "quoteId", "revisionId"]);
+    return revisionFollowHistory(c, a, textField(b.quoteId), textField(b.revisionId));
+  }
+  if (action === "v5.revisionOrders") {
+    exactKeys(b, ["action", "quoteId", "revisionId"]);
+    return revisionOrders(c, a, textField(b.quoteId), textField(b.revisionId));
+  }
+  if (action === "v5.priceSummary") {
+    exactKeys(b, ["action", "quoteId", "includeOrders"]);
+    if (b.includeOrders !== undefined && typeof b.includeOrders !== "boolean") invalid("订单读取范围无效");
+    return priceSummary(c, a, textField(b.quoteId), b.includeOrders === true);
+  }
   if (action === "v5.overview") return overview(c, a, textField(b.quoteId));
   if (action === "v5.sheet") return frozenSheet(c, a, textField(b.quoteId), textField(b.priceId));
   if (action === "v5.ranges") return ranges(c, a, uuid(b.orderId), textField(b.quoteId));
@@ -54,10 +84,16 @@ async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
     if (receipt.action === "v5.decide" || receipt.action === "v5.remember") {
       requirePermission(a.permissions, "order.view");
       requirePermission(a.permissions, "commercial.sale.view");
+    } else if (receipt.action === "v5.savePlanEstimate") {
+      for (const key of ["quote.cost.view", "commercial.labor.view", "estimate.view", "estimate.edit", "quote.edit"] as const)
+        requirePermission(a.permissions, key);
     } else requirePublish(a);
     return { found: true, ...receipt.result };
   }
   requirePublish(a);
+  if (action === "v5.planAdjustment" || action === "v5.planAdjustmentPreview") return planAdjustment(c, a, b);
+  if (action === "v5.planAdjustmentSave" || action === "v5.planAdjustmentDiscard" || action === "v5.planAdjustmentPublish")
+    return command(c, a, b, () => planAdjustment(c, a, b));
   switch (action) {
     case "v5.desk":
       return desk(c, a);
@@ -82,7 +118,8 @@ async function handle(c: PoolClient, a: TrustedIdentity, b: Body) {
   }
 }
 export async function ledgerAction(pool: Pool, actor: TrustedIdentity, b: Body): Promise<unknown> {
-  const write = ["v5.publish", "v5.save", "v5.remember", "v5.decide"].includes(String(b.action));
+  const write = ["v5.publish", "v5.save", "v5.remember", "v5.decide", "v5.savePlanEstimate",
+    "v5.planAdjustmentSave", "v5.planAdjustmentDiscard", "v5.planAdjustmentPublish"].includes(String(b.action));
   if (!write) return transaction(pool, true, (c) => handle(c, actor, b));
   try {
     return await retryLedgerTransaction(() =>

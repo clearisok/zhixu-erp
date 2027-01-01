@@ -5,6 +5,7 @@ import { useServerSession } from "./server-session-provider";
 import { ServerAuthError } from "../server-auth-client";
 import { browserIdentityMode } from "../identity-mode";
 import { safeLoginReturnTo } from "../login-route";
+import { toolbox } from "@/features/toolbox/catalog";
 import { buildInfo } from "../../runtime/build-info";
 import { NextBrand } from "../../../components/foundation/weaveops-brand";
 import { nextDeskEnabled, quoteAuthority } from "../../quote-center/authority/quote-authority";
@@ -37,8 +38,11 @@ export function AnimatedLoginPage() {
   }, [junto]);
   const localMode = browserIdentityMode() === "local-single-user" || quoteAuthority() !== "server";
   useEffect(() => {
-    if (session.status === "authenticated" && !localMode) router.replace(safeLoginReturnTo(new URLSearchParams(window.location.search).get("returnTo")));
-  }, [session.status, localMode, router]);
+    if (session.status !== "authenticated" || localMode) return;
+    const target = safeLoginReturnTo(new URLSearchParams(window.location.search).get("returnTo"));
+    if (junto && toolbox.some((tool) => tool.path === target)) window.location.replace(target);
+    else router.replace(target);
+  }, [session.status, localMode, router, junto]);
   useEffect(() => { if (error) errorElement.current?.focus(); }, [error]);
   function look(event: PointerEvent<HTMLElement>) {
     if (event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;

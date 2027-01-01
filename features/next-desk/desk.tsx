@@ -37,7 +37,7 @@ import { StatusDot } from "./board/status-dot";
 import { materialRange } from "./material-range";
 import { Workflow } from "./workflow";
 import { LiveMaterials, showLiveMaterials } from "./live-materials";
-import { GpsProvider, GpsSource } from "./gps-client";
+import { GpsProvider, GpsSource, TransitSync } from "./gps-client";
 import { MaterialDesk } from "./material-desk";
 import { GpsPanel } from "./gps";
 import { stamp } from "./gps-model";
@@ -184,6 +184,8 @@ export function Desk({ page }: { page: Page }) {
 function SessionDesk({ page }: { page: Page }) {
   const { hasPermission: can, refresh: refreshSession } = useServerSession(),
     router = useProtectedRouter();
+  const [syncTarget, setSyncTarget] = useState<HTMLSpanElement | null>(null);
+  const [exportTarget, setExportTarget] = useState<HTMLSpanElement | null>(null);
   const [book, setBook] = useState<Workbook>(),
     [error, setError] = useState(""),
     [pending, refresh] = useState(0),
@@ -356,9 +358,13 @@ function SessionDesk({ page }: { page: Page }) {
     tracking && book?.edition?.tracking && !live && !source &&
     !gpsItem && !gpsAllocation && !query.has("gpsRisk")
   );
+  const continuity = book?.edition?.continuity;
+  const warning = continuity && continuity.status !== "ok" ? continuity : undefined;
   const top = (
     <div className={tracking ? "wn-tools wg-track-actions" : "wn-tools"}>
-      {book?.edition && !tracking && (
+      {materialPage && read && <span ref={setExportTarget} style={{ display: "contents" }} />}
+      {directTransit && hasGps && <span ref={setSyncTarget} />}
+      {book?.edition && !tracking && !directTransit && (
         <small className="wg-edition" title={book.edition.materialSync ? "基础数据副本时间，物料采集时间单独显示" : "独立副本，未连接自动同步"}>
           {buildInfo.buildId === "weaveops-next-junto-v5"
             ? "Junto 副本"
@@ -815,7 +821,7 @@ function SessionDesk({ page }: { page: Page }) {
         }
       >
         <div className={page === "workbench" ? "wn wf-wrap" : "wn"}>
-          {page !== "workbench" && !tracking && (
+          {page !== "workbench" && !tracking && !directTransit && (
             <div className="wn-heading">
               <h1>{title}</h1>
               {!showGps && (
@@ -843,13 +849,14 @@ function SessionDesk({ page }: { page: Page }) {
               )}
             </div>
           )}
-          {hasGps && ledger && !materialPage && (
+          {directTransit && hasGps && <TransitSync target={syncTarget} />}
+          {hasGps && ledger && !materialPage && !directTransit && (
             <GpsSource
               pageLevel
               orderId={scope}
               active={showGps}
               live={live}
-              choose={directTransit ? undefined : setSource}
+              choose={setSource}
               materialGo={page === "materials" ? go : undefined}
             />
           )}
@@ -899,6 +906,12 @@ function SessionDesk({ page }: { page: Page }) {
               <button onClick={() => setNotice("")}>关闭</button>
             </div>
           )}
+          {warning && !tracking && (
+            <div role="alert">
+              {warning.status === "delayed" ? "同步延迟" : "同步异常"}，显示上次记录。
+              {warning.at && <span style={{ whiteSpace: "nowrap" }}>最近完整更新 {stamp(warning.at)}</span>}
+            </div>
+          )}
           {error && <p role="alert">{error}</p>}
           {partial && !updating && (
             <div className="wn-notice" role={retryPages ? "alert" : "status"}>
@@ -917,7 +930,7 @@ function SessionDesk({ page }: { page: Page }) {
           ) : directTransit && !hasGps ? (
             <div className="wn-empty" role="alert">艾诺科出运数据暂不可用</div>
           ) : materialPage ? (
-            <MaterialDesk key={scope+":"+pending} orderId={scope} orders={book.orders}/>
+            <MaterialDesk key={scope+":"+pending} orderId={scope} orders={book.orders} exportTarget={exportTarget}/>
           ) : live ? (
             <LiveMaterials key={sourceKey + pending} orderId={scope} />
           ) : showGps && (page === "materials" || page === "transit") ? (

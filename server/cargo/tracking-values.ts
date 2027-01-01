@@ -1,6 +1,10 @@
 // Shared read-only arithmetic. Source lines never change when a user tries a different convention.
 export type AmountLine = { id: string; no: string; date: string; n: number };
+// Source evidence stays server-side. Only the selected, converted rates are
+// published on the material detail view, never on the shared event ledger.
+export const garmentBasis = Symbol("garment-basis");
 export type Demand = Omit<AmountLine, "no"> & {
+  [garmentBasis]?: { colors: string[]; gross: number | null };
   way: string;
   part: string;
   info: string;
@@ -46,6 +50,7 @@ export type Shipment = AmountLine & {
   arr: string;
   src: string;
   status: string;
+  outbound?: "shipped" | "waiting" | "conflict";
   out: string;
   count: number;
   group: string;
@@ -72,6 +77,7 @@ export type Material = {
   incomplete: boolean;
   unverified: boolean;
   applicable: string;
+  garment?: { color: string; pieces: number | null; usage: number | null }[];
   unitStatus?: "missing" | "conflict" | "shipment";
   unitMixed?: boolean;
   receiptVoids?: string[];
@@ -103,6 +109,9 @@ export const columns = [
   "供应商",
   "采购入库差",
   "实物入库（含多余仓）",
+  "大身颜色",
+  "对应色订单数",
+  "单耗（含损耗）",
 ] as const;
 export const round = (n: number) => Number(n.toFixed(8)) || 0;
 export function sum<T extends { n: number }>(
@@ -113,6 +122,15 @@ export function sum<T extends { n: number }>(
 }
 export const missing = (r: Material) =>
   r.o.filter((o) => !o.sid || !r.b.some((b) => b.id === o.sid));
+// Older unpaired ledgers have no warehouse proof. Do not promote them on
+// the strength of a date or quantity alone.
+export const shipped = (b: Shipment) =>
+  b.outbound ? b.outbound === "shipped" : b.status === "生效";
+type Movement = { outbound?: Shipment["outbound"]; day: string | null; ledgerIssue?: string };
+export const sentShipment = (b: Movement, day: string) =>
+  !b.ledgerIssue && (b.outbound ? b.outbound === "shipped" : !!b.day && b.day <= day);
+export const reservedShipment = (b: Movement, day: string) =>
+  !b.ledgerIssue && (b.outbound ? b.outbound === "waiting" : !!b.day && b.day > day);
 export const draft = (r: Material) => r.b.filter((b) => b.status === "草拟");
 export const base = (r: Material) => r.d.filter((d) => d.way !== "厂供");
 export const main = (r: Material) =>
@@ -193,9 +211,9 @@ export function purchaseReceipts(r: Material) {
     ...allocation,
     short,
     over,
-    // Mixed POs have no single sortable value. Never net a late delivery
-    // against a surplus on another purchase.
-    difference: allocation.reason || (short && over) ? null : round(over - short),
+    // Only the display column nets the signed PO differences. Keep the
+    // individual allocations for receipt inspection and supplier follow-up.
+    difference: allocation.reason ? null : round(over - short),
   };
 }
 
@@ -207,7 +225,7 @@ function arrivalLabel(r: Material) {
     r.b.some(
       (b) =>
         b.review ||
-        b.status !== "生效" ||
+        !shipped(b) ||
         !b.unit ||
         b.unit !== r.unit ||
         b.n <= 0 ||
@@ -238,16 +256,18 @@ export function values(
   const mixedPurchase =
     r.demand && (r.unitMixed || r.ps.some((p) => p.unit && p.unit !== r.unit));
   const received = r.incomplete ? null : sum(r.i);
-  const split = !r.incomplete && r.b.every((t) => t.day);
+  const uncertain = r.incomplete || r.b.some(b => b.outbound &&
+    (b.outbound === "conflict" || !b.unit || b.unit !== r.unit));
+  const split = !uncertain && r.b.every((t) => t.outbound || t.day);
   const sent = split
     ? total(
-        r.b.filter((b) => b.day <= today),
+        r.b.filter((b) => sentShipment(b, today)),
         extra,
       )
     : null;
   const reserved = split
     ? total(
-        r.b.filter((b) => b.day > today),
+        r.b.filter((b) => reservedShipment(b, today)),
         extra,
       )
     : null;
@@ -298,11 +318,11 @@ export function values(
       ? null
       : sum(r.i, (t) => t.e!),
     r.incomplete ? null : total(r.o, true),
-    r.incomplete ? null : total(r.b, extra),
+    uncertain ? null : total(r.b, extra),
     reserved,
     sent,
     remain,
-    r.incomplete
+    uncertain
       ? null
       : total(
           r.b.filter((t) => t.arr && (t.src === "manual" || t.arr <= today)),

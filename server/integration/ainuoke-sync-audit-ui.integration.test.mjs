@@ -22,12 +22,31 @@ test('sync audit menu, filters, report history, detail and readonly permissions 
   const navigate=async path=>{const marker=Date.now()+Math.random();await evaluate('window.navMarker='+marker);await command('Page.navigate',{url:x.base+path});await until('window.navMarker!=='+marker+"&&document.readyState==='complete'",'navigation');};
   const click=async(label,container='document')=>{await until(`[...${container}.querySelectorAll('button')].some(n=>n.textContent.trim()===${JSON.stringify(label)}&&!n.disabled&&n.getClientRects().length)`,label);return evaluate(`(()=>{const n=[...${container}.querySelectorAll('button')].find(n=>n.textContent.trim()===${JSON.stringify(label)}&&!n.disabled&&n.getClientRects().length);if(!n)throw Error('button missing: '+${JSON.stringify(label)});n.click();})()`);};
   const login=async username=>{const cookie=await x.login(username),split=cookie.indexOf('=');await command('Network.setCookie',{name:cookie.slice(0,split),value:cookie.slice(split+1),domain:'127.0.0.1',path:'/',httpOnly:true});};
+  const press = async (key, shift = false) => {
+    const params = {key, code:key, windowsVirtualKeyCode:{Enter:13, Tab:9, Escape:27}[key], modifiers:shift?8:0};
+    await command("Input.dispatchKeyEvent", key==="Enter" ? {...params,type:"keyDown",text:"\r"} : {...params,type:"rawKeyDown"});
+    await command("Input.dispatchKeyEvent", {...params,type:"keyUp"});
+  };
   await login(x.admin);await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   await t.test('authorized route renders actual fixture ledger, filters and batch drawer at desktop widths',async()=>{
    await navigate('/system-settings/ainuoke-sync-records');await has('数据表记录');await has('面辅料');
    assert.equal(await evaluate("document.querySelectorAll('.asa-report-table tbody tr').length>0"),true);
    assert.equal(await evaluate("parseFloat(getComputedStyle(document.querySelector('.asa-report-table tbody td')).fontSize)>=12"),true);
    {const directory=resolve('outputs/sync-audit-ui');await mkdir(directory,{recursive:true});const shot=await command('Page.captureScreenshot',{format:'png'});await writeFile(join(directory,'audit-overview.png'),Buffer.from(shot.data,'base64'));}
+   const firstRowAction = "document.querySelector('.asa-report-table tbody button')";
+   assert.match(await evaluate(firstRowAction+".ariaLabel"), /查看批次，.+，本页第 1 行/);
+   assert.equal(await evaluate(firstRowAction+".getAttribute('aria-haspopup')"),"dialog");
+   await evaluate(firstRowAction+".focus()");
+   await press('Enter');
+   await until("document.activeElement?.getAttribute('aria-label')==='关闭同步批次详情'",'drawer initial focus');
+   await press('Tab',true);
+   await until("document.activeElement?.matches('.asa-drawer summary')",'reverse Tab to last disclosure');
+   await press('Enter');
+   await until("document.activeElement.closest('details')?.open",'keyboard expand');
+   await press('Tab');
+   await until("document.activeElement?.getAttribute('aria-label')==='关闭同步批次详情'",'forward Tab wraps');
+   await press('Escape');
+   await until("!document.querySelector('.asa-drawer') && document.activeElement==="+firstRowAction,'restore exact row');
    for(const width of [1366,1920]){
     await command('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
     assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'),true);

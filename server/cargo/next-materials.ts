@@ -76,6 +76,7 @@ export function trackingIndex(state: LiveState) {
 }
 export type MaterialIndex = ReturnType<typeof materialIndex> & {
   paused?: boolean;
+  continuity?: import("../edge/continuity.js").Continuity;
   tracking?: ReturnType<typeof trackingIndex>;
 };
 export type MaterialReader = () => Promise<MaterialIndex>;
@@ -307,6 +308,7 @@ export function materialPage(
   return {
     checkedAt: index.checkedAt,
     paused: !!index.paused,
+    ...(index.continuity ? { continuity: index.continuity } : {}),
     stale,
     contracts: groups.length,
     counts,

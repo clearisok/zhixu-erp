@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { SourceError } from "../ainuoke-source/contract.js";
-import { DirectoryIssue } from "../ainuoke-source/next-directory.js";
+import type { OrderCycle } from "../edge/order-cycle.js";
+import {
+  DirectoryIssue,
+  type NextWindow,
+} from "../ainuoke-source/next-directory.js";
 import { materialRetry } from "../ainuoke-source/material-recapture.js";
 import { DEFAULT_SYNC_POLICY } from "../ainuoke-source/sync-schedule.js";
 import { retryDelayMs } from "../ainuoke-source/sync-diagnostics.js";
@@ -193,7 +197,9 @@ export async function runNextTick(
   owner: Owner,
   check: () => Promise<void>,
   clock = Date.now,
+  orders?: OrderCycle,
 ) {
+  const window: NextWindow = { key: randomUUID() };
   const started = clock();
   const material = plan.material.due <= started,
     freight = plan.freight.due <= started;
@@ -239,6 +245,10 @@ export async function runNextTick(
       previous,
       clock,
       async (bundle) => {
+        const batch =
+          orders && !material && !freight && (await orders.wake()) <= clock()
+            ? await orders.batch(cfg, owner, window, check)
+            : undefined;
         prepared = await prepareFreight(
           bundle,
           feed,
@@ -246,6 +256,7 @@ export async function runNextTick(
           owner,
           check,
           !!plan.directory.observation?.lastSuccessAt,
+          batch,
         );
         plan.directory = {
           ...slot(clock() + period),
@@ -260,7 +271,7 @@ export async function runNextTick(
         stage = "material";
       },
       {
-        window: { key: randomUUID() },
+        window,
         material,
         check,
         onResult(r) {

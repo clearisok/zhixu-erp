@@ -1,3 +1,4 @@
+import type { PlanEstimateDetail } from "../model/plan-estimate";
 import type {FxOutput,FxOutputItem} from "../model/fx-ledger";
 export type CustomerExportFile = { blob: Blob; fileName: string; sha256: string; warnings: string[] };
 import type { InternalSummarySelection } from "../../../server/quotes/internal-summary";
@@ -15,6 +16,17 @@ export async function customerExport(quoteId: string, selection: { expectedVersi
 export async function internalSummaryExport(selection: InternalSummarySelection): Promise<CustomerExportFile> {
   return readFileResponse(await fetch("/api/v1/quotes/internal-summary", { method: "POST", credentials: "include", cache: "no-store",
     headers: { "Content-Type": "application/json", "X-Zhixu-Request": "1" }, body: JSON.stringify(selection) }));
+}
+export async function downloadPlanEstimate(data: PlanEstimateDetail, choice: "current" | "confirmed" | number): Promise<void> {
+  const { quoteId, revisionId, priceVersionId, priceId, version, estimateVersion } = data;
+  const response = await fetch("/api/v1/quotes/plan-estimate-export", {
+    method: "POST", credentials: "include", cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-Zhixu-Request": "1" },
+    body: JSON.stringify({ quoteId, revisionId, priceVersionId, priceId, expectedVersion: version, estimateVersion, choice }),
+  });
+  if (!response.ok) throw new Error(response.status === 409 ? "成本或价格已变化，请重新打开成本明细。" :
+    response.status === 403 ? "没有导出此方案成本的权限。" : "成本明细导出失败，请稍后重试。");
+  downloadCustomerFile(await readFileResponse(response));
 }
 export type CustomerBatchReport={selected:number;success:number;failed:Array<{index:number;code:string}>;warnings:Array<{index:number;count:number}>};
 export async function customerBatchExport(items:FxOutputItem[]):Promise<{report:CustomerBatchReport;file:CustomerExportFile|null}>{

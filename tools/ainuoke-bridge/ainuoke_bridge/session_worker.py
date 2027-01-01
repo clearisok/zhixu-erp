@@ -71,6 +71,16 @@ def main():
             data = json.loads(line)
             started = monotonic()
             policy = data.pop('capturePolicy', None)
+            order = data.pop("nextOrderOnly", False)
+            if type(order) is not bool or order and (
+                    policy != "integrity-v2" or not data.get("nextWindow") or
+                    data.get("mode") != "catalog-contracts" or
+                    any(k in data for k in ("nextDemands", "nextLogistics", "nextCost", "nextLedger"))):
+                raise ValueError("invalid_order_scope")
+            if "nextCost" in data:
+                from .edge_cost import handle
+                handle(owner, data, policy)
+                continue
             key = data.pop('nextWindow', None)
             logistics = data.pop('nextLogistics', None)
             if key is not None and (policy != 'integrity-v2' or logistics is not None):
@@ -129,7 +139,7 @@ def main():
                 raise ValueError('invalid_mode')
             if data['mode'] == 'catalog-discovery':
                 window = NextWindow(key) if key is not None else None
-            elif key is not None and (not demand or not window or key != window.key):
+            elif key is not None and (not (demand or order) or not window or key != window.key):
                 raise ValueError('invalid_next_window')
             elif key is None:
                 window = None
@@ -163,7 +173,7 @@ def main():
             else:
                 collect = collect_selected
             capture = collect(data, diagnostics=events, session_owner=owner,
-                                       **({'next_window': window} if window else {}),
+                                       **({'next_window': window, 'order_only': order} if window else {}),
                                        catalog_progress=page_saved if progress else None, catalog_resume=resume,
                                        request_progress=request_saved if audit_progress else None,
                                        recapture_pages=targets, recapture_progress=recapture_saved if targets else None)

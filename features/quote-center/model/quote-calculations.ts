@@ -6,6 +6,9 @@ import type {
   OtherCostLine,
   PriceVersion,
 } from "./quote-view-model";
+import { canonicalDecimal } from "../../../server/quotes/decimal-projection.ts";
+import { extended, total } from "./fx-ledger.ts";
+import { truncateFinalQuoteValue } from "./final-quote-format.ts";
 
 export function numberOrZero(value: NullableNumber | undefined): number {
   return value ?? 0;
@@ -108,6 +111,28 @@ export function applyMarkup(cost: number, markupRate: NullableNumber): number {
   return cost * (1 + numberOrZero(markupRate) / 100);
 }
 
+type PriceInputs = Pick<PriceVersion, "pricingParameters" | "fabrics" | "trims" | "labor" | "otherCosts">;
+
+const decimal = (value?: NullableNumber) => canonicalDecimal(String(numberOrZero(value)));
+const multiplier = (rate: NullableNumber) => total("1", extended(decimal(rate), "0.01"));
+const decimalLine = (line: CostLine) =>
+  extended(extended(decimal(line.usage), decimal(line.unitPrice)), multiplier(line.lossRate));
+
+// The established four-place fabric quantity is the only rounded input.
+// Carry the remaining products and sums as decimals up to the single truncation.
+function ordinaryGarmentPrice(version: PriceInputs) {
+  const { laborCurrency, usdCnyRate, markupRate } = version.pricingParameters;
+  const labor = decimal(version.labor.value);
+  const amount = total(
+    ...version.fabrics.map((line: FabricCostLine | CostLine) => "purchaseUnit" in line
+      ? extended(decimal(fabricConsumption(line)), decimal(line.unitPrice)) : decimalLine(line)),
+    ...version.trims.map(decimalLine),
+    ...version.otherCosts.map((line: OtherCostLine | CostLine) => "amount" in line ? decimal(line.amount) : decimalLine(line)),
+    laborCurrency === "USD" ? extended(extended(labor, decimal(usdCnyRate)), decimal(USD_LABOR_RMB_CONVERSION_FACTOR)) : labor,
+  );
+  return truncateFinalQuoteValue(extended(amount, multiplier(markupRate)));
+}
+
 export type PriceVersionMetrics = {
   fabricCost: number;
   fabricWithMarkup: number;
@@ -118,18 +143,23 @@ export type PriceVersionMetrics = {
   laborWithMarkup: number;
   otherCost: number;
   preMarkupTotal: number;
+  /** Untruncated internal basis for estimates and FX offset calculations. */
   garmentSellingPrice: number;
+  /** Customer-facing one-decimal quote, or the two-decimal FX agreement. */
+  finalGarmentPrice: number;
 };
 
 export function calculatePriceVersionMetrics(
-  version: Pick<PriceVersion, "pricingParameters" | "fabrics" | "trims" | "labor" | "otherCosts">,
+  version: PriceInputs,
 ): PriceVersionMetrics {
-  const { laborCurrency, usdCnyRate, markupRate } = version.pricingParameters;
+  const { laborCurrency, usdCnyRate, markupRate, fxOffset } = version.pricingParameters;
   const fabricCost = sumFabricCosts(version.fabrics);
   const trimCost = sumCostLines(version.trims);
   const otherCost = sumOtherCosts(version.otherCosts);
   const laborRmb = convertedLaborRmb(version.labor.value, laborCurrency, usdCnyRate);
   const preMarkupTotal = fabricCost + trimCost + laborRmb + otherCost;
+  const raw = applyMarkup(preMarkupTotal, markupRate);
+  const garmentSellingPrice = fxOffset === undefined ? raw : Number((raw + Number(fxOffset)).toFixed(2));
 
   return {
     fabricCost,
@@ -141,8 +171,8 @@ export function calculatePriceVersionMetrics(
     laborWithMarkup: applyMarkup(laborRmb, markupRate),
     otherCost,
     preMarkupTotal,
-    garmentSellingPrice: version.pricingParameters.fxOffset===undefined ? applyMarkup(preMarkupTotal, markupRate)
-      : Number((applyMarkup(preMarkupTotal, markupRate)+Number(version.pricingParameters.fxOffset)).toFixed(2)),
+    garmentSellingPrice,
+    finalGarmentPrice: fxOffset === undefined ? ordinaryGarmentPrice(version) : garmentSellingPrice,
   };
 }
 

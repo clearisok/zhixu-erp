@@ -17,12 +17,15 @@ import { materialsByTrack } from "./tracking-index.js";
 import {
   batches,
   evidence,
+  freshCapture,
   today,
   type Linked,
   type Line,
   type Receipt,
 } from "./shipment-scope.js";
-import { projectMerges, readMerges, lockShipments } from "./shipment-merges.js";
+import { readMerges, lockShipments } from "./shipment-merges.js";
+import { readShipmentActions } from "./shipment-actions.js";
+import { shipmentView } from "./shipment-review.js";
 
 export type ArrivalOptions = Record<
   string,
@@ -53,8 +56,8 @@ export function blocked(s: GpsSnapshot, lines: Line[], day: string, existing = f
   if (lines.some(({ batch: b }) => b.review)) return "批次待复核";
   return lines.find((l) => l.receiptIssue)?.receiptIssue ?? "";
 }
-const signature = (s: GpsSnapshot, key: string, hash: string, userId: string) =>
-  digest([s.capturedAt, key, hash, userId]);
+const signature = (s: GpsSnapshot, key: string, hash: string, userId: string, lines: Line[]) =>
+  digest([s.capturedAt, key, hash, userId, lines.find(l => l.batch.check?.revision)?.batch.check?.revision]);
 
 // Request-local projections only. Never mutate the shared direct snapshot or
 // the material index, including when a later sync changes a confirmed group.
@@ -77,13 +80,13 @@ export function applyArrivals(
     const receipt = saved.get(key);
     const reason = blocked(s, lines, day, !!receipt);
     if (reason) {
-      if (receipt || lines.some((l) => l.receiptIssue)) applied.set(key, "");
+      if (receipt || (!first.check?.phase && lines.some((l) => l.receiptIssue))) applied.set(key, "");
       if (editor) options[key] = { reason };
       continue;
     }
     if (receipt) {
-      const { fingerprint, legacy } = evidence(lines);
-      if (receipt.fingerprint === fingerprint)
+      const { fingerprint, previous, legacy } = evidence(lines);
+      if (receipt.fingerprint === fingerprint || receipt.fingerprint === previous())
         applied.set(key, receipt.arrived);
       else {
         applied.set(key, "");
@@ -97,7 +100,7 @@ export function applyArrivals(
       }
     } else if (editor)
       options[key] = {
-        signature: signature(s, key, evidence(lines).fingerprint, editor),
+        signature: signature(s, key, evidence(lines).fingerprint, editor, lines),
         today: day,
       };
   }
@@ -185,19 +188,20 @@ export async function routeArrival(
     const snapshot = edition.gps;
     if (!snapshot.direct)
       throw new HttpError(404, "arrival_disabled", "未启用艾诺科出运");
-    const { snapshot: s } = projectMerges(
+    const { snapshot: s } = shipmentView(
       snapshot,
       owners,
       await readArrivals(c),
       await readMerges(c),
+      await readShipmentActions(c),
     );
     const lines = batches(s, matchContracts(s, owners), (k) => k === group).get(
       group,
     );
     const day = today();
-    if (!lines || blocked(s, lines, day)) conflict();
+    if (!lines || !freshCapture(s) || blocked(s, lines, day)) conflict();
     const { members, fingerprint } = evidence(lines);
-    if (signature(s, group, fingerprint, current.userId) !== token) conflict();
+    if (signature(s, group, fingerprint, current.userId, lines) !== token) conflict();
     const departed = lines[0].batch.day!;
     if (arrived < departed || arrived > day)
       throw new HttpError(

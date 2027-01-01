@@ -1,0 +1,94 @@
+# Independent project. All services are opt-in. Do not run verification with
+# a restart policy. Only a signed live grant can start a scheduled worker.
+name: weaveops-collector-284
+x-base: &base
+  image: "sha256:763369c4e8e82de81c84d6a2b599f8e852af2cbcecd575d973667a38d61e60c6"
+  pull_policy: never
+  working_dir: /next
+  environment: &base_env
+    NODE_ENV: production
+    WEAVEOPS_REVISION: ${EDGE_REVISION:?required}
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 48
+  ulimits:
+    core: 0
+  logging:
+    driver: local
+    options: {max-size: "4m", max-file: "4"}
+  healthcheck:
+    test: ["CMD", "node", "dist/server/server/edge/health.js"]
+    interval: 20s
+    timeout: 5s
+    start_period: 20s
+    retries: 3
+x-public: &collector
+  <<: *base
+  user: "10001:65534"
+  networks: [collector]
+  cpus: 1.5
+  mem_limit: 1536m
+  memswap_limit: 1536m
+  tmpfs:
+    - /run/edge:size=1m,uid=10001,gid=65534,mode=0700,noexec,nosuid,nodev
+    - /material-feed:size=256m,uid=10001,gid=65534,mode=0700,noexec,nosuid,nodev
+  volumes:
+    - ./releases/${EDGE_REVISION:?required}:/next:ro
+    - ./public/private:/private:ro
+    - ./public/state:/edge-state
+services:
+  verify:
+    <<: *collector
+    profiles: [verify]
+    entrypoint: ["/bin/sh", "-ec", 'umask 077; exec 9>/edge-state/worker.lock; flock -n 9; exec node dist/server/server/edge/worker.js --verify']
+    command: []
+    restart: "no"
+  collector:
+    <<: *collector
+    environment:
+      <<: *base_env
+      WEAVEOPS_REVISION: ${NEXT_PUBLIC_COLLECTOR_REVISION:-${EDGE_REVISION:?required}}
+      WEAVEOPS_NEXT_ORDER_DETAILS: "${WEAVEOPS_NEXT_ORDER_DETAILS:-0}"
+      WEAVEOPS_NEXT_ORDER_PLAN_SHA256: "${WEAVEOPS_NEXT_ORDER_PLAN_SHA256:-}"
+    volumes:
+      - ./releases/${NEXT_PUBLIC_COLLECTOR_REVISION:-${EDGE_REVISION:?required}}:/next:ro
+      - ./public/private:/private:ro
+      - ./public/state:/edge-state
+    profiles: [live]
+    entrypoint: ["/bin/sh", "-ec", 'umask 077; exec 9>/edge-state/worker.lock; flock -n 9; exec node dist/server/server/edge/worker.js --run']
+    command: []
+    restart: unless-stopped
+  reader:
+    <<: *base
+    profiles: [personal]
+    user: "10002:65534"
+    networks: [reader]
+    entrypoint: ["/bin/sh", "-ec", "umask 077; exec 9>/edge-state/worker.lock; flock -n 9; exec node dist/server/server/edge/personal.js"]
+    command: []
+    cpus: 0.5
+    mem_limit: 512m
+    memswap_limit: 512m
+    tmpfs:
+      - /run/edge:size=1m,uid=10002,gid=65534,mode=0700,noexec,nosuid,nodev
+    volumes:
+      - ./releases/${EDGE_REVISION:?required}:/next:ro
+      - ./personal/private:/private:ro
+      - ./personal/state:/edge-state
+    restart: unless-stopped
+networks:
+  collector:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${EDGE_PUBLIC_SUBNET:?required}
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
+  reader:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${EDGE_READER_SUBNET:?required}
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"

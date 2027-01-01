@@ -1,7 +1,11 @@
 import { planningView, readPlanningScope } from "./planning-view.js";
 import { routeMerge } from "./merge-routes.js";
 import { transitScope, transitTimes } from "./transit-times.js";
-import { projectMerges, readMerges } from "./shipment-merges.js";
+import { readMerges } from "./shipment-merges.js";
+import { readShipmentActions } from "./shipment-actions.js";
+import { routeShipmentAction } from "./shipment-action-routes.js";
+import { freshCapture } from "./shipment-scope.js";
+import { shipmentReview, shipmentView } from "./shipment-review.js";
 import { routeChanges } from "./change-routes.js";
 import { routeFieldGroups } from "./field-groups.js";
 import { applyArrivals, readArrivals, routeArrival } from "./batch-arrivals.js";
@@ -9,7 +13,10 @@ import { startPage } from "./start-page.js";
 import { followPage, followQuery } from "./follow-page.js";
 import { routeOrderGroups, selectedMembers } from "./order-groups.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
+import { adviceExport, exportFields, trackingExport } from "./tracking-export.js";
 import {
+  sortTracking,
+  trackingCandidates,
   trackingPage,
   trackingPlans,
   type ScheduleHint,
@@ -92,6 +99,8 @@ export async function routeGps(
   const changes = /^\/api\/v1\/cargo\/(material-notes|material-changes(?:\/(?:read|[a-f0-9]{64}))?)$/.exec(pathname)?.[1];
   const demand = pathname === "/api/v1/cargo/demand";
   const merge = pathname === "/api/v1/cargo/shipment-merges" || pathname === "/api/v1/cargo/shipment-merges/preview";
+  const action = pathname === "/api/v1/cargo/shipment-actions";
+  const reviewShipment = pathname === prefix + "/shipment-review";
   const arrival = pathname === "/api/v1/cargo/arrivals";
   const fields = pathname === "/api/v1/cargo/field-groups";
   const groups = pathname === "/api/v1/cargo/order-groups";
@@ -100,6 +109,7 @@ export async function routeGps(
     !changes &&
     !demand &&
     !merge &&
+    !action &&
     !arrival &&
     !fields &&
     !groups &&
@@ -115,6 +125,7 @@ export async function routeGps(
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
   if (changes) return routeChanges(request, response, deps, edition, actor, p, changes);
   if (merge) return routeMerge(request,response,deps,edition,actor,p,pathname.endsWith("/preview"));
+  if (action) return routeShipmentAction(request, response, deps, edition, actor, p);
   if (arrival) return routeArrival(request, response, deps, edition, actor, p);
   if (fields) return routeFieldGroups(request, response, deps, edition, actor, p);
   if (groups) return routeOrderGroups(request, response, deps, edition, actor, p);
@@ -148,6 +159,10 @@ export async function routeGps(
         (p.has("set") && !/^C[a-f0-9]{16}(,C[a-f0-9]{16}){0,11}$/.test(p.get("set")!))) bad();
   }
   const follow = v4 && p.has("follow") ? followQuery(p) : null;
+  const selection = v4 ? p.get("exportFields") : null;
+  const exportCols = selection === null || p.has("advice") ? null : exportFields(selection);
+  const exportAdvice = selection === "advice" && p.get("advice") === "1";
+  if (selection !== null && (follow || p.has("page") || (!exportCols && !exportAdvice))) bad();
   const id = p.get("orderId");
   if (id !== null && !identityUuid.test(id)) bad();
   const groupId = p.get("orderGroupId");
@@ -174,7 +189,7 @@ export async function routeGps(
       ...(follow
         ? ["follow", "batch", "filter", "group", "part", "revision", "preview",
            "window", "riskOnly", "shipmentGroup", "focusOrder", "demandKey"]
-        : ["sort", "desc", "flat", "trim", "extra", "advice"]),
+        : ["sort", "desc", "flat", "trim", "extra", "advice", "exportFields"]),
       "review",
       "overseas",
     ]);
@@ -187,6 +202,7 @@ export async function routeGps(
       bad();
   }
   const c = await deps.pool.connect();
+  let actions: Awaited<ReturnType<typeof readShipmentActions>> = [];
   let merges: Awaited<ReturnType<typeof readMerges>> = [];
   let receipts: Awaited<ReturnType<typeof readArrivals>> = [];
   let history = false;
@@ -215,7 +231,8 @@ export async function routeGps(
     if (!material && edition.gps.direct) {
       receipts = await readArrivals(c);
       merges = await readMerges(c);
-      if (pathname === prefix && [actor, current].every(a => a.permissions.includes("style_progress.edit")))
+      actions = await readShipmentActions(c);
+      if ((pathname === prefix || reviewShipment) && [actor, current].every(a => a.permissions.includes("style_progress.edit")))
         editor = current.userId;
     }
     if (groupId) members = await selectedMembers(c, current.internalUserId, groupId, version!, rows);
@@ -224,7 +241,7 @@ export async function routeGps(
       .map((o) => o.id);
     if (planning) planScope = await readPlanningScope(c);
     if (v4 || planning)
-      view = await readDemandView(c, ids);
+      view = await readDemandView(c, ids, v4 && !follow && p.get("advice") !== "1");
     if (v4 && (follow || p.get("advice") === "1") && schedule)
       plans = await trackingPlans(c, ids);
     await c.query("COMMIT");
@@ -252,12 +269,25 @@ export async function routeGps(
     );
     return true;
   }
-  const viewWithMerges = projectMerges(edition.gps,rows,receipts,merges);
+  const viewWithMerges = shipmentView(edition.gps, rows, receipts, merges, actions);
+  if (reviewShipment) {
+    checkQuery(p, ["group"]);
+    const group = p.get("group") ?? "";
+    if (!/^[a-f0-9]{32}$/u.test(group)) bad();
+    const review = shipmentReview(viewWithMerges, group, editor);
+    if (!review) missing();
+    sendJson(response, 200, review);
+    return true;
+  }
   const s = viewWithMerges.snapshot,
     linked = matchContracts(s, rows);
   const projected = s.direct && (pathname === prefix || revision !== null)
     ? new Map<GpsTrack, GpsTrack>() : undefined;
   const arrivals = applyArrivals(s, linked, viewWithMerges.receipts, editor, projected);
+  if (editor && !freshCapture(s)) {
+    for (const [key, entry] of Object.entries(arrivals))
+      if ("signature" in entry) arrivals[key] = { reason: "快照已过期，等待同步" };
+  }
   // Preserve every source row, including unmatched contracts. Only replace the
   // exact objects copied by receipt projection, never another row with the same ID.
   const transit = projected && transitScope(
@@ -307,28 +337,34 @@ export async function routeGps(
     const sort = count(p.get("sort"), -1, 23);
     if (sort === 21 || (sort !== -1 && sort !== 1 && sort < 7)) bad();
     const on = (k: string) => p.get(k) === "1";
-    sendJson(
-      response,
-      200,
-      trackingPage(
-        s,
-        selected,
-        {
-          q: p.get("q") ?? "",
-          sort,
-          page: count(p.get("page"), 0, 999999),
-          flat: on("flat"),
-          desc: on("desc"),
-          trim: on("trim"),
-          extra: on("extra"),
-          advice: on("advice"),
-          review: on("review"),
-          overseas: on("overseas"),
-        },
-        plans,
-        view?.project,
-      ),
-    );
+    const filters = {
+      q: p.get("q") ?? "",
+      sort,
+      page: count(p.get("page"), 0, 999999),
+      flat: on("flat"),
+      desc: on("desc"),
+      trim: on("trim"),
+      extra: on("extra"),
+      advice: on("advice"),
+      review: on("review"),
+      overseas: on("overseas"),
+    };
+    if (exportCols || exportAdvice) {
+      // One authorized read, before pagination. Do not send the underlying
+      // transaction history for every matching material to the browser.
+      const { all, pending } = trackingCandidates(s, selected, filters, plans, view?.project);
+      if (pending) throw new HttpError(409, "tracking_pending", "部分物料明细未就绪，请刷新后重试");
+      sortTracking(all, filters);
+      sendJson(response, 200, {
+        capturedAt: s.capturedAt,
+        day: s.day,
+        ...(exportCols
+          ? trackingExport(all, exportCols, filters, s.day)
+          : adviceExport(all, filters, s.day, plans !== null)),
+      });
+    } else {
+      sendJson(response, 200, trackingPage(s, selected, filters, plans, view?.project));
+    }
   } else if (resource === "") {
     checkQuery(p, []);
     sendJson(response, 200, {

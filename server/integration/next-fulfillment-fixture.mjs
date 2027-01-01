@@ -35,7 +35,7 @@ export const day = (offset = 0) =>
     .toISOString()
     .slice(0, 10);
 
-export async function startFulfillment(t, { withUi = false } = {}) {
+export async function startFulfillment(t, { withUi = false, cookieScope } = {}) {
   const db = await startDisposablePostgres();
   const pool = new pg.Pool({
     connectionString: await db.createDatabase("next_fulfillment"),
@@ -93,17 +93,18 @@ export async function startFulfillment(t, { withUi = false } = {}) {
     )
   ).rows;
   const id = (contract) => orders.find((row) => row.contract === contract).id;
-  async function serve(mode, localEdition) {
+  async function serve(mode, localEdition, toolbox) {
     const allowedOrigins = [];
     const server = createServer(
       createApp({
         pool,
         localCargo: true,
+        toolbox,
         localEdition,
         attachmentStorage: storage,
         orderCommandMode: mode,
         allowedOrigins,
-        security: { secureCookies: false, sessionTtlSeconds: 3600 },
+        security: { secureCookies: false, sessionTtlSeconds: 3600, cookieScope },
         ...(withUi ? { staticDirectory: resolve("dist/client") } : {}),
       }),
     );

@@ -1,0 +1,263 @@
+/* Local to the Next sale dialog. Nested source and labor dialogs are separate portals. */
+.qc-modal.oc-source-modal.qo-prices {
+  width: min(920px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.qo-prices.qc-modal > header {
+  border: 0;
+  padding-bottom: 0;
+}
+.qo-prices.qc-modal > header h2,
+.qo-prices.qc-modal > .qc-modal-body h3 {
+  margin: 0;
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 650;
+}
+.qo-prices.qc-modal > header p {
+  max-width: none;
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.qo-prices .qc-modal-body {
+  min-width: 0;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.qo-prices .qc-modal-body p {
+  margin: 0;
+  font-size: 14px;
+}
+.qo-prices .qc-modal-body > p {
+  padding-block: 8px;
+}
+.qo-prices .qc-modal-body > [role="alert"] {
+  color: var(--amber);
+}
+.qo-prices .qc-modal-body .qo-tabs {
+  display: flex;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.qo-prices .qo-tabs .qc-button[aria-pressed] {
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  font-size: 14px;
+  color: var(--muted);
+}
+.qo-prices .qo-tabs .qc-button[aria-pressed="true"] {
+  color: var(--forest);
+  border-bottom-color: currentColor;
+}
+.qo-prices .qo-tabs .qc-button-secondary {
+  margin-left: auto;
+}
+.qo-prices .oc-source-form,
+.qo-prices section[aria-label="订单调价历史"] {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  border: 0;
+}
+.qo-prices .oc-source-form > .qc-button {
+  justify-self: start;
+}
+.qo-prices .qc-modal-body .qo-search {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qo-prices .qo-search input.qc-control {
+  max-width: 320px;
+  flex: 1 1 140px;
+}
+.qo-prices .qo-search .qo-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.qo-prices .qo-count b {
+  font-size: 15px;
+  color: var(--forest);
+}
+.qo-prices .qc-modal-body .qc-control {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.qo-prices .qc-modal-body .qc-form-item {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+.qo-prices .qc-form-item > span {
+  font-size: 13px;
+}
+.qo-prices .qo-rule {
+  background: var(--qc-soft);
+  border-radius: 9px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.qo-prices .qo-rule .qc-control {
+  background-color: #fff;
+}
+.qo-prices .oc-source-table {
+  min-width: 0;
+  border-color: var(--line);
+  border-radius: 9px;
+}
+.qo-prices .oc-source-table table {
+  table-layout: fixed;
+  min-width: 0;
+  width: 100%;
+  color: var(--ink);
+}
+.qo-prices .oc-source-table :is(th,td) {
+  padding: 11px 14px;
+  text-align: left;
+  white-space: normal;
+  border-color: var(--line);
+  line-height: 1.5;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.qo-prices .oc-source-table th {
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--qc-soft);
+  font-weight: 550;
+}
+.qo-prices .oc-source-table tr:last-child td {
+  border-bottom: 0;
+}
+.qo-prices .qo-orders :is(th,td):first-child {
+  width: 56px;
+  text-align: center;
+}
+.qo-prices .qo-orders td > strong { color: inherit; font-size: inherit; font-weight: 600; }
+.qo-prices .qo-orders th:nth-child(2) { width: 24%; }
+.qo-prices .qo-orders th:nth-child(4) { width: 110px; }
+.qo-prices .qo-orders :is(th,td):last-child {
+  width: 166px;
+  text-align: right;
+}
+.qo-prices .qo-orders tr[data-selected="true"] td { background: var(--mint); }
+.qo-prices .qo-orders input[type="checkbox"] { width: 17px; height: 17px; vertical-align: middle; }
+.qo-prices .qo-orders .qc-status-tag { font-size: 13px; padding: 3px 8px; }
+.qo-prices .qo-orders .qc-button { white-space: normal; }
+.qo-prices .qo-color {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.qo-prices .qo-color + .qo-color { margin-top: 7px; }
+.qo-prices .qo-color small { display: block; color: var(--muted); font-size: 13px; }
+.qo-prices .qo-color b { font-weight: 600; text-align: right; }
+.qo-prices .qo-empty {
+  color: var(--muted);
+  padding: 24px 8px;
+  text-align: center;
+}
+.qo-prices .qo-history th:nth-child(3) { width: 31%; }
+.qo-prices .qo-history th:last-child { width: 102px; }
+.qo-prices .qo-history small {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.qo-prices .qo-pager,
+.qo-prices section[aria-label="订单调价历史"] .oc-business-source-search {
+  justify-content: flex-end;
+  color: var(--muted);
+  font-size: 13px;
+}
+.qo-prices section[aria-label="订单调价历史"][data-history-empty="true"] .oc-business-source-search {
+  display: none;
+}
+.qo-prices.qc-modal > footer {
+  flex-wrap: wrap;
+}
+@media (max-width: 770px) {
+  .qc-modal.oc-source-modal.qo-prices { width: 100%; }
+  .qo-prices .oc-source-table { border-radius: 0; border-inline: 0; }
+  .qo-prices .oc-source-table :is(table,tbody) { display: block; }
+  .qo-prices .oc-source-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .qo-prices .oc-source-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 12px 8px;
+  }
+  .qo-prices .oc-source-table tr + tr { border-top: 1px solid var(--line); }
+  .qo-prices .oc-source-table tbody tr td {
+    min-width: 0;
+    min-height: 0;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .qo-prices .qo-orders tbody tr {
+    grid-template-columns: 22px minmax(0,1fr) max-content;
+  }
+  .qo-prices .qo-orders tbody td:first-child { width: 22px; }
+  .qo-prices .qo-orders tbody td:last-child { width: auto; }
+  .qo-prices .qo-orders tr[data-selected="true"] { background: var(--mint); }
+  .qo-prices .qo-orders td:nth-child(3),
+  .qo-prices .qo-orders td:last-child { grid-column: 1/-1; }
+  .qo-prices .qo-orders td:nth-child(4) { grid-column: 3; grid-row: 1; }
+  .qo-prices .qo-color { max-width: none; }
+  .qo-prices .oc-source-table td[data-label] {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: baseline;
+  }
+  .qo-prices .oc-source-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .qo-prices .oc-source-table td[data-label] > * { grid-column: 2; }
+}
+@media (max-width: 599px) {
+  .qc-modal.oc-source-modal.qo-prices { max-height: calc(100dvh - 12px); }
+  .qo-prices .qc-modal-body { padding: 8px 14px 16px; }
+  .qo-prices .qc-modal-body .qo-tabs { gap: 4px; }
+  .qo-prices .qo-tabs .qc-button[aria-pressed] { padding-inline: 5px; }
+  .qo-prices .qo-tabs .qc-button-secondary { padding-inline: 7px; }
+  .qo-prices .qo-rule { grid-template-columns: minmax(0,1fr); gap: 10px; padding: 12px; }
+  .qo-prices .qc-modal-body .qc-control { font-size: 16px; }
+  .qo-prices .qo-search input.qc-control { max-width: none; }
+  .qo-prices .qo-search .qo-count { flex-basis: 100%; }
+  .qo-prices.qc-modal > footer { gap: 6px; padding-inline: 12px; }
+  .qo-prices.qc-modal > footer .qc-button { white-space: normal; padding-inline: 11px; }
+}

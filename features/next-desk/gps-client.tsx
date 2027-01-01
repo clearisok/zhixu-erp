@@ -1,4 +1,5 @@
 "use client";
+import { createPortal } from "react-dom";
 import { NextHeader } from "@/components/foundation/app-shell";
 import { usePathname, useSearchParams } from "next/navigation";
 import { MaterialRange } from "./material-range";
@@ -199,6 +200,24 @@ export function GpsProvider({
 
 export type GpsKind = "materials" | "transit" | "schedule";
 export type GpsNav = { go: (path: string) => void; orderId: string };
+export function TransitSync({ target }: { target: HTMLSpanElement | null }) {
+  const ctx = useGps();
+  if (!ctx) return null;
+  const at = ctx.data?.capturedAt ?? ctx.edition.gpsAt;
+  const status = ctx.edition.continuity?.status;
+  return (
+    <>
+      {target && at && createPortal(
+        <small className="wg-line">艾诺科同步 · {stamp(at)}</small>,
+        target,
+      )}
+      {ctx.data?.delayed && (!status || status === "ok") && (
+        <div role="alert">同步延迟，显示上次结果</div>
+      )}
+    </>
+  );
+}
+
 export function GpsSource({
   pageLevel = false,
   active,
@@ -275,7 +294,9 @@ export function GpsSource({
         {active ? (
           <>
             <span>{ctx.edition.direct ? "艾诺科同步" : "只读快照"} · {stamp(ctx.data?.capturedAt ?? ctx.edition.gpsAt!)}</span>
-            {ctx.edition.direct && ctx.data?.delayed && <span role="alert">同步延迟，显示上次结果</span>}
+            {ctx.edition.direct && ctx.edition.continuity && ctx.edition.continuity.status !== "ok" ? (
+              <span role="alert">{ctx.edition.continuity.status==="delayed"?"同步延迟":"同步异常"}，显示上次结果</span>
+            ) : ctx.edition.direct && ctx.data?.delayed && <span role="alert">同步延迟，显示上次结果</span>}
             {ctx.data && !(materialGo && ctx.edition.materialSync) && (
               <span>按 {ctx.data.day} 快照日判断</span>
             )}

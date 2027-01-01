@@ -48,6 +48,7 @@ test(
     const draft: FxDraft = {
       id: randomUUID(),
       version: 0,
+      shortReason: "汇率调整",
       reason: "customer evidence 25",
       rate: "6.5",
       startsOn: "2027-01-01",

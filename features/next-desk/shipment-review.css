@@ -1,0 +1,80 @@
+.wg-review-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.qc-modal.wg-review-modal {
+  width: min(880px, 100%);
+}
+.wg-review-modal .wg-facts dd,
+.wg-review-modal td {
+  overflow-wrap: anywhere;
+}
+.wg-review-modal td {
+  vertical-align: top;
+}
+.wg-review-modal summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--forest);
+}
+.wg-review-modal :is(details, td .wn-btn) {
+  margin-top: 6px;
+}
+.wg-review-modal .wg-scroll {
+  overscroll-behavior: contain;
+}
+.wg-review-modal details span {
+  display: inline-block;
+}
+@media (min-width: 661px) {
+  .wg-review-modal td .wn-btn {
+    margin-inline-start: auto;
+  }
+}
+@media (max-width: 660px) {
+  .wg-review-modal .wg-facts div:nth-child(2) dt {
+    display: block;
+  }
+  .wg-review-modal :is(table, tbody) {
+    display: block;
+  }
+  .wg-review-modal thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wg-review-modal tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .wg-review-modal tr td:nth-child(n) {
+    padding: 0;
+    border: none;
+    text-align: left;
+  }
+  .wg-review-modal td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .wg-review-modal .qc-modal-body {
+    gap: 10px;
+  }
+  .wg-review-modal .wg-scroll {
+    max-height: 48dvh;
+  }
+  .wg-review-modal .wn-btn {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+  }
+}

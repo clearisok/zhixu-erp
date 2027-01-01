@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Button, FormItem, Modal } from "@/components/foundation";
 import { Checkbox } from "@/components/foundation/checkbox";
 import { suggestedReduction } from "../../model/fx";
+import { normalizeShortLabel } from "../../model/quote-short-label";
+import { QuoteShortLabelInput } from "../quote-short-label-input";
 import {
   difference,
   shanghaiToday,
@@ -16,7 +18,7 @@ import {
   type FxDesk,
   type FxSave,
 } from "../../model/fx-ledger";
-import { Grid, OrderLines, call, message, money, rate, send } from "./shared";
+import { Facts, Grid, OrderLines, call, message, money, rate, send } from "./shared";
 import { Transfer } from "./transfer";
 
 type Props = {
@@ -57,6 +59,12 @@ function Preview({ data: p, selected, pick }: { data: FxPreviewV5; selected: str
     all = available.length > 0 && available.every((id) => selected.includes(id));
   return (
     <>
+      <Facts
+        items={[
+          ["调价原因", p.shortReason],
+          ...(p.reason === p.shortReason ? [] : [["补充说明", p.reason] as [string, string]]),
+        ]}
+      />
       <h3>生效范围 · {p.changes.length} 个方案</h3>
       {p.excluded.length > 0 && (
         <details open>
@@ -157,6 +165,7 @@ export function EventForm({ initial, options, brands, saved, back }: Props) {
     [dirty, changed] = useState(false);
   const [request, key] = useState(() => crypto.randomUUID());
   const [confirm, ask] = useState(false);
+  const [composing, setComposing] = useState(false);
   function update(patch: Partial<FxDraft>) {
     set({ ...draft, ...patch });
     changed(true);
@@ -219,7 +228,8 @@ export function EventForm({ initial, options, brands, saved, back }: Props) {
     }
   }
   const count = draft.lines.filter((l) => l.ack).length;
-  const canPreview = count > 0 && validRate(draft.rate) && validDay(draft.startsOn) && !!draft.reason.trim();
+  const canPreview =
+    count > 0 && validRate(draft.rate) && validDay(draft.startsOn) && !composing && !!normalizeShortLabel(draft.shortReason);
   const sum = total(...(preview?.orders.filter((o) => selected.includes(o.id)).map((o) => o.delta) ?? []));
   return (
     <Modal
@@ -302,9 +312,17 @@ export function EventForm({ initial, options, brands, saved, back }: Props) {
                 }
               />
             </FormItem>
-            <FormItem label="调整原因" required>
+            <QuoteShortLabelInput
+              label="调价原因"
+              placeholder="例如：汇率回升"
+              value={draft.shortReason ?? ""}
+              onChange={(shortReason) => update({ shortReason })}
+              onComposingChange={setComposing}
+            />
+            <FormItem label="补充说明">
               <input
-                aria-label="调整原因"
+                aria-label="补充说明"
+                placeholder="选填，未填时沿用调价原因"
                 className="qc-control"
                 maxLength={1000}
                 value={draft.reason}

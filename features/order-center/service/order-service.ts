@@ -1,5 +1,4 @@
 import { calculatePriceVersionMetrics } from "../../quote-center/model/quote-calculations.ts";
-import { truncateFinalQuoteValue } from "../../quote-center/model/final-quote-format.ts";
 import type { PriceVersion, Quote, QuoteRevision } from "../../quote-center/model/quote-view-model.ts";
 import {
   activeDeliveryPlans,
@@ -122,7 +121,7 @@ export function createOrderFromQuote(input: { quote: Quote; revision: QuoteRevis
   const metrics = calculatePriceVersionMetrics(priceVersion);
   const initialPrice = createInitialOrderPriceVersion({
     salesOrderId: id,
-    salePrice: header.orderType === "distribution" ? truncateFinalQuoteValue(metrics.garmentSellingPrice, 1) : null,
+    salePrice: header.orderType === "distribution" ? metrics.finalGarmentPrice : null,
     processingUnitPrice: priceVersion.labor.value,
     processingCurrency: priceVersion.pricingParameters.laborCurrency,
     exchangeRateSnapshot: priceVersion.pricingParameters.usdCnyRate,
