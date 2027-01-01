@@ -1,0 +1,23 @@
+{
+  "baselineSha": "c6543e590498d0c4f66dc4875ee23279e9a023d4",
+  "level": "V3",
+  "pages": [
+    "navigation"
+  ],
+  "paths": [
+    "public/toolbox-kit/desk.css",
+    "public/toolbox-kit/desk.js",
+    "public/toolbox-kit/uploaded-invoices.js"
+  ],
+  "visibleDifference": "上传结果中勾选同供应商的已上传发票。对账页也可跨批选择。点击发起对账直接加载预览，保留独立的本人手动草稿确认。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue315-toolbox.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue315-toolbox.md",
+    "server/integration/toolbox-writes-ui.integration.test.mjs",
+    "server/integration/toolbox-writes.integration.test.mjs",
+    "server/integration/toolbox-edge-permissions.integration.test.mjs"
+  ]
+}

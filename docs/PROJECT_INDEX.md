@@ -1,3 +1,7 @@
+2027-01-01 · main **c6543e590498d0c4f66dc4875ee23279e9a023d4** · [PR #325](https://github.com/clearisok/zhixu-erp/pull/325) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690) · [已上传发票对账 v3.1](tasks/active/issue315-toolbox.md)
+
+2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#315 已上传发票发起对账](tasks/active/issue315-toolbox.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · `feat/module-315` · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)
+
 2027-01-01 · main **004fc4c17340f001ca15f0937df0213dfd1f7aad** · [PR #277 · 订单同步 v1](https://github.com/clearisok/zhixu-erp/pull/277) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/273#issuecomment-8280533037) · [验证范围](tasks/active/issue273-source.md)
 
 2027-01-01 · main **b526934bbcd1449f5d8cf120f195c274b660e5c5** · [PR #278 · 货款申请观察 v1 A02b](https://github.com/clearisok/zhixu-erp/pull/278) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/274#issuecomment-8279136550)

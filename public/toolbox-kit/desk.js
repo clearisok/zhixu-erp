@@ -277,17 +277,18 @@ window.deskClient = (() => {
     if (all) byId("pageTitle").textContent = "我的单据";
     byId("pause").hidden = !all && !batch;
   }
-  function toUpload() {
-    if (data.upload !== "true") return false;
-    current = "upload";
-    data.toolboxPage = "upload";
-    history.replaceState(null, "", "/toolbox/upload");
+  function switchTool(page) {
+    if (identityLost || data.upload !== "true") return false;
+    if (page === "review" && !byId("reviewUploaded")) return false;
+    current = page;
+    data.toolboxPage = page;
+    history.replaceState(null, "", page === "upload" ? "/toolbox/upload" : "/toolbox/reconcile");
     for (const a of document.querySelectorAll(".wo-bar nav a")) {
       if (a.pathname === location.pathname) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    document.title = "发票与合同上传 · WeaveOps";
-    dirty = false;
+    document.title = (page === "upload" ? "发票与合同上传" : "发票对账") + " · WeaveOps";
+    dirty = page === "review";
     return true;
   }
   function ready() {
@@ -368,7 +369,8 @@ window.deskClient = (() => {
     pane,
     route,
     show,
-    toUpload,
+    toUpload: () => switchTool("upload"),
+    toReview: () => switchTool("review"),
     ready,
     queueVisible: () =>
       !identityLost &&

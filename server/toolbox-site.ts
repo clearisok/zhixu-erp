@@ -101,6 +101,9 @@ function adapt(get: (key: string) => string, planView: string) {
       "setInterval(()=>{if(!document.hidden&&!modal.open&&status.counts?.busy)refresh()},4000);",
     );
   const batches = get("batches.js")
+    .replace("window.openHistory=", "deskUploaded.bindPage(()=>showView(false,'review'),()=>!!transfer);window.openHistory=")
+    .replace('<div class="resultName">${kindIcon(d.kind)}', '<div class="resultName">${deskUploaded.checkbox(d)}${kindIcon(d.kind)}')
+    .replace("if(task)return detail(task.dataset.task);", "if(e.target.closest('[data-pick-invoice]'))return;if(task)return detail(task.dataset.task);")
     .replace(
       /if\(juntoCompanion\)history\.replaceState.*[\s\S]*?(?=window\.dispatchEvent\(new CustomEvent\('billingview')/,
       "deskClient.show(all,pane,bid);\n    ",
@@ -135,6 +138,12 @@ function adapt(get: (key: string) => string, planView: string) {
   // Losing the account removes the private DOM. Late handlers must finish
   // without restoring the old document, confirmation or receipt.
   const review = get("review.js")
+    .replace("function add(input){", "function add(input){if(files[0]?.job)return error('请先清除已选发票，再添加本地文件。');")
+    .replace("submit.disabled=locked", "deskUploaded.controls(locked,files);submit.disabled=locked")
+    .replace("pick.onclick=", "deskUploaded.bindSelection(list=>{selection(list);el('Form').requestSubmit()});pick.onclick=")
+    .replace("files.forEach(f=>data.append('files',f));", "if(!files[0].job)files.forEach(f=>data.append('files',f));")
+    .replace("const r=await fetch('/api/review',", "const r=files[0].job?await deskUploaded.preview(files,data):await fetch('/api/review',")
+    .replace("juntoCompanion&&history&&r.complete", "!files[0]?.job&&juntoCompanion&&history&&r.complete")
     .replace("function eligible(r){", "function eligible(r){if(!deskClient.reviewWrites)return false;")
     .replace("function actionHint(r){", "function actionHint(r){if(!deskClient.reviewWrites)return r.draft?.reason||deskClient.reviewLimit;")
     .replace("function controls(){", "function controls(){if(!deskClient.active())return;")
@@ -194,6 +203,9 @@ function adapt(get: (key: string) => string, planView: string) {
     !adapted.includes("deskClient.limitActions(r)") ||
     !adapted.includes("deskClient.autoUploads") ||
     !adapted.includes("deskClient.reviewWrites") ||
+    !adapted.includes("deskUploaded.preview(files,data)") ||
+    !adapted.includes("deskUploaded.checkbox(d)") ||
+    !adapted.includes("deskUploaded.bindPage(") ||
     !adapted.includes("deskClient.route(") ||
     !adapted.includes("deskRecords.lookup(") ||
     !adapted.includes("deskRecords.bind(") ||
@@ -323,6 +335,8 @@ export function createToolSite(
   const script =
     local("desk.js") +
     "\n;\n" +
+    local("uploaded-invoices.js") +
+    "\n;\n" +
     (simulation
       ? engine
           .replace("这会在艾诺科写入真实附件。", "本机模拟上传，不写入真实艾诺科。")
@@ -377,7 +391,11 @@ export function createToolSite(
       const uploadWrites = !readOnly || (intranet && !!edge?.upload);
       const reviewWrites = !readOnly || (intranet && !!edge?.review);
       const autoUploads = uploadWrites && (!intranet || !!edge?.autoUpload);
-      const markup = autoUploads ? main : main.replace(
+      const canPick = intranet && allowed.includes("upload") && allowed.includes("review");
+      const withPicker = canPick ? main
+        .replace('<button id="pickBatch"', '<button type="button" id="pickUploaded">已上传发票对账</button><button id="pickBatch"')
+        .replace('<h2>供应商发票</h2>', '<h2>供应商发票</h2><button type="button" id="reviewUploaded">选择已上传发票</button>') : main;
+      const markup = autoUploads ? withPicker : withPicker.replace(
         "打开自动上传，或核对后批量提交。",
         uploadWrites ? "核对后手动确认单份或批量上传。" : intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。",
       );

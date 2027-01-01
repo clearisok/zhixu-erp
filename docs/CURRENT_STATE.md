@@ -1,9 +1,11 @@
-# 织序 Next · 订单同步 v1
+# 织序 Next · 同一供应商已上传发票对账
 
-2027-01-01 · main **004fc4c17340f001ca15f0937df0213dfd1f7aad** · [PR #277 · 订单同步 v1](https://github.com/clearisok/zhixu-erp/pull/277) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/273#issuecomment-8280533037) · [验证范围](tasks/active/issue273-source.md)
+2027-01-01 · main **c6543e590498d0c4f66dc4875ee23279e9a023d4** · [PR #325](https://github.com/clearisok/zhixu-erp/pull/325) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690) · [已上传发票对账 v3.1](tasks/active/issue315-toolbox.md)
 
-[单合同同步](features/AINUOKE_SYNC_RELIABILITY.md)按当前有效订单复查完整绑定，保留首次故障和历史快照。已核实来源的单合同双读与 Next 订单明细共用 1,400 行目录上限，人工入口仍为 1,000 行。保留原有归属、可信尺码与人工交期保护。未扩大批量或采集权限，未恢复历史任务。
+同时有上传与收票工具访问权限的员工可从本人已验证的上传回执勾选同一供应商的发票，无需再导入。按原件与页段复核并查询待应付，已有申请仅回查。保留主线分项授权，建单须有独立权限，由本人经指定 192 内网单独手动确认，只保存草稿，不送审、不付款。
 
-[第一批已发布](https://github.com/clearisok/zhixu-erp/issues/274#issuecomment-8279882796)。第二批先整合 #277，再依次处理 #325 和 #337。三项分别通过 CI 并合入后再统一部署到 Next，业务验收由用户完成。
+保留第一批已发布功能以及 [#277 订单同步](features/AINUOKE_SYNC_RELIABILITY.md) 对有效订单、完整绑定、来源归属和人工交期的保护。已验证来源上限 1,400 行，人工入口 1,000 行。开票需求、重连后合同复核与个人会话规则不变。
 
-[上次主线](tasks/completed/2027-01-01-277-main/CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-277-pr/CURRENT_STATE.md)
+合成发票的浏览器验收通过。真实单据、既有申请占用及保存回执尚待用户核验。本阶段仅整合与隔离验证。由整合对话核实 CI、依次完成 #325 与 #337 后统一发布，现场业务验收由用户完成。
+
+[整合前主线](tasks/completed/2027-01-01-325-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-325-sync/325-CURRENT_STATE.md) · [操作](features/NEXT_DESK.md) · [内网授权](features/NEXT_EDGE.md)

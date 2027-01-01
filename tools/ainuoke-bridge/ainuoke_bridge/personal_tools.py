@@ -424,6 +424,9 @@ class PersonalDesk:
             api.view_functions["batch_selection"] = live_selection
 
         review.mount(api)
+        if restricted:
+            from .uploaded_review import mount_uploaded_review
+            mount_uploaded_review(api)
         mount_plan(api, invoice_plan)
 
         @api.post("/api/plan-existing")

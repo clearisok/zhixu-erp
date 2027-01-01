@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "004fc4c17340f001ca15f0937df0213dfd1f7aad",
+  "baselineSha": "c6543e590498d0c4f66dc4875ee23279e9a023d4",
   "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8249,6 +8249,39 @@
       "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
       "supersedes": "issue298-sync-audit-integration-63114b38",
       "changeReason": "Preserve the unchanged sync audit document and its evidence when integrating the shipping header and quote follow-up tasks from PRs #322 and #316."
+    },
+    {
+      "id": "next-315-linked-review-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "292b39490f448460eebe03fcfea82ac7b17dfa74",
+      "sha256": "7a58e905915e33857d28d37d5ef7fe790775b0ca2bd0c8b437a1f08fcf593b25",
+      "supersedes": "next-315-merge-decisions-20261231",
+      "changeReason": "Keep independent personal write grants and record read-only selection of verified invoice uploads before separate draft confirmation."
+    },
+    {
+      "id": "next-315-linked-review-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "485eb8fff91df94c313e5d1d67c30e574bec15f9",
+      "sha256": "57c2eb67ddacd6ba68e7b92898d1708d8f4402a326e103b53fc32593c58dd3fe",
+      "mergeOf": [
+        "next-289-existing-pp-merge-decisions-20261231",
+        "next-315-linked-review-decisions-20261231"
+      ],
+      "changeReason": "Preserve both decision histories. Invoice planning access does not grant personal upload selection or payment draft creation."
+    },
+    {
+      "id": "next-315-linked-review-managed-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "14f84d325a6f80faf8d63b3030ad881718d231ef",
+      "sha256": "551a924cfd79411fff3aa9dadf0cd5d7a8b232ce1d228f720de44b4a08f233a4",
+      "mergeOf": [
+        "next-275-v310-decision-log-integrate-20270101",
+        "next-315-linked-review-merge-decisions-20261231"
+      ],
+      "changeReason": "保留 #277 主线与 #325 两侧决策，核对已上传发票选票与 #326 按人分项授权的边界。"
     }
   ],
   "pages": [
