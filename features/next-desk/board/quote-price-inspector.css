@@ -1,3 +1,43 @@
+/* Keep global task counts with the search fields, above the current-page rail. */
+.qc-quote-toolbar:has(.wp-task-filter) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 10px;
+}
+.qc-quote-toolbar:has(.wp-task-filter) .qc-toolbar-query {
+  container: quote-query / inline-size;
+}
+@container quote-query (max-width: 660px) {
+  .qc-quote-toolbar .qc-toolbar-desktop-more {
+    display: none;
+  }
+  .qc-quote-toolbar .qc-toolbar-more-filters {
+    display: inline-flex;
+    flex: none;
+  }
+}
+.qc-quote-toolbar .qc-toolbar-actions:has(.wp-task-filter) {
+  grid-column: 1 / -1;
+  display: flex;
+  min-width: 0;
+}
+.wb-filter.wp-task-filter {
+  width: 100%;
+  padding: 0;
+  border: none;
+  overscroll-behavior-x: contain;
+}
+.wp-task-filter button:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+}
+@media (max-width: 599px) {
+  .wp-task-filter button {
+    min-height: 44px;
+    padding-inline: 9px;
+  }
+}
+
 /* Keep the quote rail compact so price, estimate and actions stay together. */
 .wb-split.wp-workspace {
   grid-template-columns: clamp(232px, 22%, 335px) minmax(0, 1fr);
@@ -79,6 +119,13 @@
 }
 .wp-workspace .wb-quote .wn-tag > span {
   display: none;
+}
+.wp-next-action {
+  grid-column: 1 / -1;
+  color: var(--forest-dark);
+  font-size: 12px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
 }
 .wp-workspace .wb-inspector {
   gap: 12px;
@@ -259,10 +306,12 @@
   color: #05694f;
 }
 .wp-state.pending,
-.wp-state.check {
+.wp-state.check,
+.wp-next-action:is([data-task="cost"], [data-task="fx"]) {
   color: #94510c;
 }
-.wp-grid [data-tone="loss"] {
+.wp-grid [data-tone="loss"],
+.wp-next-action[data-task="negative"] {
   color: #aa3a2b;
 }
 .wp-grid .wp-state b {

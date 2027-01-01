@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { QuotePageSettings } from "./quote-page-settings";
 import {useOutputPicker} from "./fx-ledger/outputs";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
-import {Quotes,SwitchView} from "@/features/next-desk/boards";
+import {Quotes, QuoteTaskFilter, SwitchView} from "@/features/next-desk/boards";
 import { Checkbox } from "@/components/foundation/checkbox";
 import { DeferredModule } from "@/components/foundation/deferred-module";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +30,8 @@ import {TargetDialog,workspaceRequest} from "./price-records";
 import {changeQuote} from "../server/quote-server-client";
 import { ServerListCell, serverListHeader } from "./server-list-cell";
 import { createListImageLoader } from "../server/list-image-loader";
-import { readQuoteBoard, rememberQuoteBoard, type QuoteBoardPosition } from "../server/quote-board-return";
+import { readQuoteBoard, rememberQuoteBoard, type QuoteBoardPosition, type QuoteBoardQuery } from "../server/quote-board-return";
+import { boardTasks, type BoardTaskCounts } from "../model/board-tasks";
 
 const loadBrowserList = () => import("./quote-list").then(m => ({ default: m.QuoteList }));
 const loadPricing = () => import("./quote-order-pricing").then(m => ({ default: m.QuoteOrderPricingDialog }));
@@ -75,7 +76,8 @@ function ScopedServerList() {
   const next = nextDeskEnabled();
   const params = useSearchParams();
   const [resume, setResume] = useState(() => next ? readQuoteBoard(session, params) : undefined);
-  const [query, setQuery] = useState(() => resume?.query ?? { search: "", type: "", status: "", offset: 0 });
+  const [query, setQuery] = useState<QuoteBoardQuery>(() => resume?.query ?? { search: "", type: "", status: "", offset: 0 });
+  const [taskCounts, setTaskCounts] = useState<BoardTaskCounts>();
   const [board, setBoard] = useState(() => next && (params.get("view") === "board" ||
     (params.get("view") !== "detail" && preferences.defaultView !== "detail")));
   const [pageSettings, showSettings] = useState(false);
@@ -98,9 +100,18 @@ function ScopedServerList() {
   const [filingBusy, setFilingBusy] = useState(false);
   const filingAction = archived ? "恢复跟进" : "归档";
   const FolderIcon = archived ? ArchiveRestore : Archive;
+  const clearTask = () => {
+    setTaskCounts(undefined);
+    setQuery(q => q.task ? { ...q, task: undefined, offset: 0 } : q);
+  };
+  const changeView = (value: boolean) => {
+    if (!value) clearTask();
+    setBoard(value);
+  };
   const changeRange = (value: boolean) => {
     setArchived(value);
-    setQuery(q => ({ ...q, offset: 0 }));
+    setTaskCounts(undefined);
+    setQuery(q => ({ ...q, task: undefined, offset: 0 }));
     setSelected({});
     setCurrentRow(undefined);
     setBatchMessage("");
@@ -213,13 +224,20 @@ function ScopedServerList() {
     let active = true;
     void Promise.resolve().then(() => { setLoading(true); setError(""); });
     if (!session.hasPermission("quote.view")) return;
-    void quoteServerClient.list({ ...query, limit: 25, ...(next ? { filing: archived ? "archived" as const : "active" as const, board: workbench } : {}), ...(columnSignature ? { columns: columnSignature.split(",") as BusinessColumn[] } : {}) }).then((result) => {
+    void quoteServerClient.list({
+      ...query, limit: 25,
+      ...(next ? { filing: archived ? "archived" as const : "active" as const, board: workbench } : {}),
+      task: workbench && !archived ? query.task ?? "all" : undefined,
+      ...(columnSignature ? { columns: columnSignature.split(",") as BusinessColumn[] } : {}),
+    }).then((result) => {
       if (!active) return;
       if (result.page.total === undefined || result.quotes.some((row) => !row.summary)) throw new Error("Incomplete Server summary");
       if (next && !result.quotes.length && query.offset && query.offset >= result.page.total) {
         setQuery(q => ({ ...q, offset: Math.max(0, Math.ceil(result.page.total! / 25) - 1) * 25 }));
         return;
       }
+      const counts = result.taskCounts;
+      setTaskCounts(counts && boardTasks.some(task => counts[task] !== undefined) ? counts : undefined);
       setRows(result.quotes); setPage(result.page);
     }).catch((cause) => { if (active) { if (cause instanceof QuoteServerError && cause.status === 401) session.invalidate(); setError(safeError(cause)); } }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -232,7 +250,7 @@ function ScopedServerList() {
   const reserved=Object.values(fixedWidths).reduce((sum,value)=>sum+value,0);
   const fittedTable=fittedPresentedTablePreference(preferences,containerWidth,reserved);
   const displayedTable:ReturnType<typeof fittedPresentedTablePreference>={...fittedTable,columnOrder:[...(selectionMode?["select"]:[]),...fittedTable.columnOrder,...extra.map(c=>c.key),"action"],columnWidths:{...fittedTable.columnWidths,...fixedWidths}};
-  const beginSelection=(mode:"zip"|"summary"|"processing"|"copy"|"compare")=>{setSelectionMode(mode);setSelected({});setBatchMessage("");if(mode==="processing")setQuery(q=>({...q,type:"processing",offset:0}));};
+  const beginSelection=(mode:"zip"|"summary"|"processing"|"copy"|"compare")=>{clearTask();setSelectionMode(mode);setSelected({});setBatchMessage("");if(mode==="processing")setQuery(q=>({...q,type:"processing",offset:0}));};
   const modalWidths = (value: ServerListPreferences) => {
     const fitted = fittedPresentedTablePreference(value, containerWidth, reserved);
     return { ...listTablePreference(value).columnWidths, ...Object.fromEntries(presentedListColumns(value).map(({key}) => [presentedWidthKey(value,key),fitted.columnWidths[key]])) };
@@ -273,10 +291,10 @@ function ScopedServerList() {
       </FloatingMenu>
       {next && !selectionMode && <Button variant="secondary" className="wn-compare" onClick={() => beginSelection("compare")}>款式报价对比</Button>}
       <DirectQuoteCreateButton /></>}><PageContainer className="qc-quote-center-page qc-server-business-list">
-    {next && !selectionMode && <SwitchView label="方案工作台" board={board} set={setBoard} />}
+    {next && !selectionMode && <SwitchView label="方案工作台" board={board} set={changeView} />}
     {pageSettings && <QuotePageSettings initial={preferences.defaultView ?? "board"}
       close={() => showSettings(false)}
-      columns={() => { showSettings(false); setBoard(false); setSettingsOpen(true); }}
+      columns={() => { showSettings(false); changeView(false); setSettingsOpen(true); }}
       save={defaultView => {
         setBatchMessage("");
         persistPreferences({ ...preferences, defaultView });
@@ -289,6 +307,8 @@ function ScopedServerList() {
       <p>{archived ? "这份报价将回到你的跟进列表。" : "仅从你的跟进列表移出。可随时在「已归档」中恢复，其他人的列表和关联订单保持不变。"}</p>
     </Modal>}
     <Toolbar className="qc-quote-toolbar" search={<label className="qc-search-field"><span aria-hidden="true">⌕</span><input aria-label="搜索报价" placeholder="全库搜索编号、款号、款名、品牌、业务员" value={query.search} onChange={(event) => setQuery({ ...query, search: event.target.value, offset: 0 })} /></label>}
+      actions={workbench && !archived && taskCounts && <QuoteTaskFilter counts={taskCounts} selected={query.task}
+        onChange={task => setQuery(q => ({ ...q, task, offset: 0 }))} />}
       resultSummary={page ? `${archived ? "已归档 · " : ""}显示 ${page.count} / ${page.total} 条` : ""} mobileFilterTitle="报价筛选"
       moreFilters={<>{next && <FormItem label="报价范围"><select aria-label="报价范围" className="qc-control" value={archived ? "archived" : "active"}
         disabled={!!selectionMode} onChange={e => changeRange(e.target.value === "archived")}>
