@@ -4,7 +4,7 @@
 
 ## 只读证据 v1
 
-- [采集](../../../tools/ainuoke-bridge/ainuoke_bridge/next_issues.py)复用已验证目录窗口、会话、时限及请求和字节预算。只查询存在未关联出库的完整工厂款（面料 6086913）或业务款（辅料 6086356）。面料全部与两个互斥筛选按行和次数对齐，辅料不附加仅出运条件，核对每行 CKType 和明细 id。筛选仅从本轮 6087051 推导。单页双读，超过上限只重读各候选日期，单日仍超限不分类。来源错误或双读变化保留上一完整批，禁止补用旧证据。
+- [采集](../../../tools/ainuoke-bridge/ainuoke_bridge/next_issues.py)复用已验证目录窗口、会话、时限及请求和字节预算。只查询存在未关联出库的完整工厂款（面料 6086913）或业务款（辅料 6086356）。面料全部与两个互斥筛选按行和次数对齐，辅料不附加仅出运条件，核对每行 CKType 和明细 id。筛选仅从本轮 6087051 推导。单页双读，超页后按候选日期双读。整款总行数、首页明细及其出现次数须与分日结果核齐。单日超限、日期缺失或面料分组不完整时整款不分类。来源错误或双读变化保留上一完整批，禁止补用旧证据。
 - [证据](../../../server/local-edition/issue-evidence.ts)作为 6087051 的可选 issues 表随同一快照和摘要保存。版本、请求、源行位置、合同、明细、报表和固定字段关联。只保留匹配依据，无金额、单价、操作者、原始响应或独立写入。传输计入页数和行数，按原目录校验，重放不访问来源。旧包缺依据不分类。目录范围摘要沿用原算法，旧读端忽略扩展，旧接收端不接收扩展包。
 - 新规则由各环境 WEAVEOPS_NEXT_DOMESTIC_ISSUES 控制，默认 0。须另获授权后先升级读取端、接收端及采集端，再在同一环境协调设为 1 并重启。采集与接收配置不一致时拒收。首次完整同步重算，应用端关闭并重启即可恢复原算法，停止补读须将采集与接收同时恢复为 0。保留原始快照和人工记录。
 
@@ -27,7 +27,7 @@
 
 ## 工程复核入口
 
-- 在锁定依赖的 Node 24 环境按 Next 构建配置运行 `npm run build` 与 `npm run server:build`。运行 `npm run typecheck`、`npm run lint`、`npm test`、`npm run test:release-baseline` 和 `npm run check:release-baseline -- --base-sha 63114b38fadbd5ad1f308b1d17ff2714fe22bc8b`。
+- 在锁定依赖的 Node 24 环境按 Next 构建配置运行 `npm run build` 与 `npm run server:build`。运行 `npm run typecheck`、`npm run lint`、`npm test`、`npm run test:release-baseline` 和 `npm run check:release-baseline -- --base-sha 4a1b2e22c2f493934e931bee2cb92ebb5342fe17`。
 - 在 `tools/ainuoke-bridge` 下分别执行 `python3 -B -m unittest discover -s tests -p 'test_next*.py'` 与 `python3 -B -m unittest discover -s tests -p 'test_edge_guard.py'`。完整目录、传输与回执使用 [窗口](../../../server/integration/next-window.test.ts) 和 [内网发布](../../../server/integration/edge-journal.test.ts) 隔离用例。仅开启开关的同版本应用可确认已消费新增证据。
 - 构建后用 `node --import tsx --test --test-concurrency=1 server/integration/next-domestic.integration.test.mjs` 复核专项用例，使用仓库自带的一次性数据库和浏览器测试工具。可另设 `WEAVEOPS_DRILL_EVIDENCE=1` 留存隔离截图。
 
@@ -36,3 +36,9 @@
 ```sh
 node --import tsx --test --test-concurrency=1 server/integration/{next-domestic.integration.test.mjs,next-quantities.test.mjs,next-tracking-index.test.mjs,direct-freight.test.mjs,next-window.test.ts,next-direct.integration.test.ts,edge-journal.test.ts,edge-policy.test.ts,edge-runtime.test.ts,next-tracking.integration.test.mjs,next-ledger-viewport-ui.integration.test.mjs,next-start-follow.integration.test.mjs,next-follow-up.integration.test.mjs,next-material-changes.integration.test.mjs,cost-permission.integration.test.mjs}
 ```
+
+## 2027-01-01 · 第三批整合
+
+[整合授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284024317) · [#313](https://github.com/clearisok/zhixu-erp/pull/313) · 主线 `4a1b2e22c2f493934e931bee2cb92ebb5342fe17` · 原分支 `712f9ef8d10827d772ded2de869ad8202977758d`。首段为原开发授权记录。本次只做整合、隔离验证和分支交付。启用、完整同步与样本核对按[另项授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284041494)由整合对话处理。
+
+[跨日冲销](https://github.com/clearisok/zhixu-erp/pull/313#discussion_r5094302530)在原提交可复现。整款超过 750 行后，仅取候选日期会漏掉其他日期的负数。新增[面辅料回归](../../../tools/ainuoke-bridge/tests/test_next_issues.py)覆盖分日完整、非候选日冲销、已知日期冲销、单日超限、总数变化、等量替换和类型分组缺失。按日期精确核对并保留重复次数。未扩大预算，默认关闭。

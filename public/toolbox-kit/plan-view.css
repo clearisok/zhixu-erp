@@ -18,6 +18,10 @@ html[data-toolbox-page="plan"] main:has(#plan) .intro { display:flex; align-item
 #planMore { margin:10px auto; display:flex }
 #planRecordError:not(:empty), #planStatus { margin:0 0 14px }
 #planStatus { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; overflow-wrap:anywhere }
+#planCheckResult:not([hidden]) { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 20px; margin-top:14px; overflow-wrap:anywhere }
+#planCheckResult time { color:var(--muted); font-size:13px; margin-left:auto }
+#planCheckResult strong { margin-left:6px; font-weight:600 }
+#planCheckResult .planWhy { flex-basis:100%; color:#975905 }
 #planStatus strong { color:#1b273f }
 #planReason:not([hidden]) { margin-top:8px }
 #plan #planReason, #planConsequence { color:#975905 }
@@ -194,3 +198,10 @@ html[data-toolbox-page="plan"] .intro { margin: 20px 0 14px }
   #planPreview thead th, #planPreview tbody th span, #planPreview small, #planResult #planPreview p { font-size:8.5pt }
   #planPreview td, #planPreview th { padding:10px 6px }
 }
+
+#planInputs { grid-column:1/-1; justify-self:start; margin-bottom:16px }
+#plan #planForm #planPPField[hidden], #plan #planDrop[hidden] { display:none }
+#planPPField { min-width:0 }
+#planPP { width:100%; min-width:0; text-transform:uppercase }
+#planPPInfo:not([hidden]) { display:flex; gap:2px 16px; flex-wrap:wrap; margin-top:14px; font-size:14px; line-height:1.8; color:var(--muted); font-variant-numeric:tabular-nums }
+@media print { #planPPInfo:not([hidden]) { display:none } }

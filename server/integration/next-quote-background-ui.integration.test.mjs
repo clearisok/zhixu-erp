@@ -21,7 +21,7 @@ test("Next serially saves edits made during a draft save, while image uploads ke
   const initial = await repo.getById(id);
   const original = initial.quote.revisions[0];
   const filename = "sample-seam.png";
-  await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, errors, temp }) => {
+  await withDeskBrowser(t, f, async ({ command, evaluate, login, visit, until, has, errors, temp, screen }) => {
     // Hold real PUT responses after commit, and the upload before sending its
     // bytes. Never fabricate an API result. Record overlaps before any awaits.
     await command("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
@@ -48,7 +48,11 @@ test("Next serially saves edits made during a draft save, while image uploads ke
         try {
           if (upload) await pause(kind);
           const response = await send(input, options);
-          if (save && saves <= 3) await pause(kind);
+          if (save && (saves <= 3 || saves === 7)) await pause(kind);
+          if (save && window.dropNextAck) {
+            window.dropNextAck = false;
+            throw new TypeError("Connection lost after commit");
+          }
           return response;
         } finally {
           busy = false;
@@ -165,6 +169,21 @@ test("Next serially saves edits made during a draft save, while image uploads ke
     await click("确认创建", ".qc-modal");
     const selectedPlan = "document.querySelector('.plan-switch [aria-pressed=true]')?.textContent";
     await until(selectedPlan + "?.includes('春季加内衬')", "new plan selected");
+    await fill(note, "取消切换的说明");
+    await click("保存草稿");
+    await until("window.waitingFor === 'save1'", "save while cancelling plan switch");
+    await evaluate("document.querySelector('.plan-switch button').click()");
+    await has("取消切换");
+    await evaluate("document.querySelector('.plan-switch [aria-pressed=true]').click()");
+    await until("!" + button("取消切换"), "current plan cancels the outstanding switch");
+    await evaluate("window.releaseWrite()");
+    await until(button("已最新") + "?.disabled", "ack after cancellation");
+    assert.ok((await evaluate(selectedPlan)).includes("春季加内衬"));
+    await visit(page);
+    await switchTo("基础资料");
+    await evaluate("document.querySelectorAll('.plan-switch button')[1].click()");
+    await until(selectedPlan + "?.includes('春季加内衬')", "select second plan again");
+    await switchTo("基础资料");
     await fill(note, "切换前的说明");
     await click("保存草稿");
     await until("window.waitingFor === 'save1'", "save while switching plans");
@@ -181,9 +200,14 @@ test("Next serially saves edits made during a draft save, while image uploads ke
     await click("保存草稿");
     await until("window.waitingFor === 'save2'", "committed before concurrent editor");
     await fill(note, "待续存的本地修改");
+    await switchTo("成本");
+    await fill(labor, "2.91");
+    await switchTo("基础资料");
     const concurrent = await repo.getById(id);
     assert.equal(concurrent.quote.revisions[0].baseInfo.note, "冲突前提交");
     concurrent.quote.revisions[0].baseInfo.note = "其他用户已保存";
+    concurrent.quote.revisions[0].baseInfo.styleName = "另一人改款名";
+    concurrent.quote.revisions[0].priceVersions[0].labor.value = "2.96";
     await repo.save(concurrent.quote, concurrent.version);
     await evaluate("window.releaseWrite()");
     await until("window.waitingFor === 'save3'", "stale automatic PUT");
@@ -196,6 +220,80 @@ test("Next serially saves edits made during a draft save, while image uploads ke
     const accepted = await repo.getById(id);
     assert.equal(accepted.version, concurrent.version + 1);
     assert.equal(accepted.quote.revisions[0].baseInfo.note, "其他用户已保存");
+    const review = async () => {
+      await click("恢复草稿", ".qd-recovery");
+      await until("document.querySelector('.qd-row')?.innerText.includes('冲突回包前的最新输入')", "latest client value");
+      assert.ok(await evaluate("document.querySelector('.qd-row').innerText.includes('其他用户已保存')"));
+      assert.ok(await evaluate(button("恢复到编辑页", ".qd-review") + "?.disabled"));
+    };
+    await review();
+    const wage = "document.querySelector('.qd-row[aria-label*=工价]')";
+    assert.equal(await evaluate("document.querySelectorAll('.qd-row').length"), 2);
+    assert.ok(await evaluate(wage + ".innerText.includes('2.91') && " + wage + ".innerText.includes('2.96')"));
+    await screen("draft-review");
+    await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+    await until("document.documentElement.clientWidth === 390", "narrow review");
+    await screen("draft-review-mobile");
+    await command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false });
+    await click("取消", ".qd-review");
+    await expectValue(note, "冲突回包前的最新输入");
+    await review();
+    await evaluate("document.querySelector('.qd-row input[value=local]').click()");
+    assert.ok(await evaluate(button("恢复到编辑页", ".qd-review") + "?.disabled"));
+    await evaluate(wage + ".querySelector('input[value=server]').click()");
+    await click("恢复到编辑页", ".qd-review");
+    await until(button("保存草稿") + "?.matches(':enabled')", "recovered, waiting for manual save");
+    await expectValue(note, "冲突回包前的最新输入");
+    assert.equal((await repo.getById(id)).version, accepted.version);
+    // A third edit between the review and our explicit save must still cause a conflict.
+    accepted.quote.revisions[0].baseInfo.note = "核对后又修改";
+    await repo.save(accepted.quote, accepted.version);
+    await click("保存草稿");
+    await click("恢复草稿", ".qd-recovery");
+    await until("document.querySelector('.qd-row')?.innerText.includes('核对后又修改')", "second CAS protection");
+    await evaluate("document.querySelector('.qd-row input[value=local]').click()");
+    await click("恢复到编辑页", ".qd-review");
+    await click("保存草稿");
+    await until(button("已最新") + "?.disabled", "reviewed draft saved");
+    const merged = await repo.getById(id);
+    assert.equal(merged.version, accepted.version + 2);
+    assert.equal(merged.quote.revisions[0].baseInfo.styleName, "另一人改款名");
+    assert.equal(merged.quote.revisions[0].baseInfo.note, "冲突回包前的最新输入");
+    assert.equal(merged.quote.revisions[0].priceVersions[0].labor.value, "2.96");
+    // Dropping only the response must not duplicate the committed write.
+    await fill(note, "响应丢失");
+    await evaluate("window.dropNextAck = true");
+    await click("保存草稿");
+    await click("恢复草稿", ".qd-recovery");
+    await click("使用最新内容", ".qd-review");
+    await until(button("已最新") + "?.disabled", "lost acknowledgement reconciled");
+    await expectValue(note, "响应丢失");
+    assert.equal((await repo.getById(id)).version, merged.version + 1);
+    assert.deepEqual(await evaluate("window.writes"), ["save1", "save2", "save3", "save4", "save5", "save6"]);
+    // Precision errors entered while the conflict response is in flight are
+    // not serializable. Discard only the bad input and recover the valid wage.
+    await switchTo("成本");
+    await fill(labor, "2.99");
+    const ahead = await repo.getById(id);
+    ahead.quote.revisions[0].baseInfo.note = "同时修改备注";
+    await repo.save(ahead.quote, ahead.version);
+    await click("保存草稿");
+    await until("window.waitingFor === 'save7'", "blocked by concurrent edit");
+    await fill(labor, "1.0000000000000001");
+    await evaluate("window.releaseWrite()");
+    await has("仅放弃无效数值");
+    assert.equal(await evaluate(button("恢复草稿") + "?.disabled"), true);
+    await evaluate("window.confirm = () => false");
+    await click("仅放弃无效数值");
+    await expectValue(labor, "1.0000000000000001");
+    await evaluate("window.confirm = () => true");
+    await click("仅放弃无效数值");
+    await expectValue(labor, "2.99");
+    await click("恢复草稿", ".qd-recovery");
+    await click("恢复到编辑页", ".qd-review");
+    await click("保存草稿");
+    await until(button("已最新") + "?.disabled", "valid draft saved after discarding unsafe input");
+    await checkSaved("同时修改备注", "2.99");
     assert.deepEqual(errors, []);
   });
 });

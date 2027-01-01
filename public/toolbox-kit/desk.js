@@ -5,6 +5,10 @@ window.deskClient = (() => {
   const actor = data.actor;
   const limited = data.limited === "true";
   const intranet = data.intranet === "true";
+  const uploadWrites = data.uploadWrites === "true";
+  const autoUploads = uploadWrites && data.autoUploads === "true";
+  const reviewWrites = data.reviewWrites === "true";
+  const reviewLimit = intranet ? "仅核对 · 生成草稿已暂停" : "本机验收 · 仅核对";
   const settings = "/system-settings/ainuoke-account";
   const account = "/api/v1/me/ainuoke-account";
   const endpoints = "/api/v1/toolbox/tasks/";
@@ -160,7 +164,7 @@ window.deskClient = (() => {
       });
     return checking;
   }
-  async function requireConnection() {
+  async function requireConnection(allowLogin = true) {
     if (identityLost) throw Error("账号已切换");
     const before = profile?.revision;
     let value = await statusOnly();
@@ -175,11 +179,13 @@ window.deskClient = (() => {
       );
     if (before && before !== value.revision) throw Error("账号配置已变化，请确认账号后重新操作。");
     if (!value.connected) {
+      if (!allowLogin) throw Error("请先连接本人的艾诺科账号，再检查。");
       notice("正在连接本人的艾诺科账号…");
       value = await readAccount(value.revision);
     }
     if (!value.connected || identityLost) throw Error("本人连接未就绪，请到系统设置中检查账号。");
-    if (!limited) operationRevision = value.revision;
+    if (!limited || (current === "upload" && uploadWrites) || (current === "review" && reviewWrites))
+      operationRevision = value.revision;
     notice("");
     return value.revision;
   }
@@ -204,7 +210,7 @@ window.deskClient = (() => {
         ...(revision ? { "X-Tool-Revision": revision } : {}),
       },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(suffix.endsWith("/draft") ? 255000 : 30000),
+      signal: AbortSignal.timeout(["/draft", "/update"].some(s => suffix.endsWith(s)) ? 255000 : ["/check", "/existing"].includes(suffix) ? 200000 : 30000),
     });
     if (res.status === 401) clearIdentity();
     const value = await res.json();
@@ -266,32 +272,80 @@ window.deskClient = (() => {
     if (section === "plan") return window.deskRecords.route();
     const hash = all ? "#history" : batch ? "#batch-" + batch : "";
     if (location.hash !== hash) history.replaceState(null, "", location.pathname + hash);
-    if (!section && !all) byId("subtitle").textContent = intranet ? "站内上传已暂停，可继续导入和核对。" : "导入后先核对单据信息，仅显示本人的批次。";
-    if (limited && section === "review") byId("subtitle").textContent = "按实票核对跨月待应付。";
+    if (!section && !all) byId("subtitle").textContent = intranet && !uploadWrites ? "站内上传已暂停，可继续导入和核对。" : "导入后先核对单据信息，仅显示本人的批次。";
+    if (!reviewWrites && section === "review") byId("subtitle").textContent = "按实票核对跨月待应付。";
     if (all) byId("pageTitle").textContent = "我的单据";
     byId("pause").hidden = !all && !batch;
   }
-  function toUpload() {
-    if (data.upload !== "true") return false;
-    current = "upload";
-    data.toolboxPage = "upload";
-    history.replaceState(null, "", "/toolbox/upload");
+  function switchTool(page) {
+    if (identityLost || data.upload !== "true") return false;
+    if (page === "review" && !byId("reviewUploaded")) return false;
+    current = page;
+    data.toolboxPage = page;
+    history.replaceState(null, "", page === "upload" ? "/toolbox/upload" : "/toolbox/reconcile");
     for (const a of document.querySelectorAll(".wo-bar nav a")) {
       if (a.pathname === location.pathname) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    document.title = "发票与合同上传 · WeaveOps";
-    dirty = false;
+    document.title = (page === "upload" ? "发票与合同上传" : "发票对账") + " · WeaveOps";
+    dirty = page === "review";
     return true;
   }
+  // A recheck never reuses a previous upload confirmation. Ignore late responses
+  // if the user navigated away, switched batches or signed out.
+  const rechecking = new Set();
+  function reportStatus(batch) {
+    const button = byId("recheckBatch");
+    const pending = rechecking.has(batch.id);
+    button.disabled = pending || !batch.planned || !!batch.busy;
+    button.textContent = pending ? "正在核对…" : "重新核对本批";
+    if (pending) byId("uploadSelection").disabled = true;
+  }
+  function bindRecheck(selected, reload) {
+    byId("recheckBatch").onclick = async () => {
+      const batch = selected();
+      if (identityLost || !batch?.planned || batch.busy || rechecking.has(batch.id)) return;
+      const currentBatch = () => !identityLost && selected()?.id === batch.id;
+      rechecking.add(batch.id);
+      reportStatus(batch);
+      try {
+        const result = await api("batches/" + batch.id + "/recheck", {});
+        if (currentBatch()) toast(result.queued
+          ? "已加入 " + result.queued + " 份只读核对任务"
+          : "本批暂无需要重新核对的单据");
+      } catch (error) {
+        if (currentBatch()) toast(error.message);
+      } finally {
+        rechecking.delete(batch.id);
+        if (currentBatch()) {
+          reportStatus(selected());
+          await reload();
+        }
+      }
+    };
+  }
+
+  function supplierComparison(job, escape) {
+    const name = job.info.scan.suppliers?.join("、");
+    const scan = "<div>扫描供方　" + (escape(name) || "待核实") + "</div>";
+    const gap = job.supplier_gap;
+    if (!gap) return scan;
+    const master = Array.from(job.info.api.records[0]["供应商"]);
+    const before = escape(master.slice(0, gap.index).join(""));
+    const after = escape(master.slice(gap.index + 1).join(""));
+    return '<div class="wo-supplier">' + scan + "<div>主单供方　" +
+      before + "<mark>" + escape(master[gap.index]) + "</mark>" + after + "</div></div>";
+  }
+
   function ready() {
     status.batch_enabled = true;
     if (planRule) showRule();
-    if (limited) {
-      byId("autoSwitch").disabled = true;
+    if (!autoUploads || !reviewWrites) {
+      if (!autoUploads) byId("autoSwitch").disabled = true;
       const limit = () => {
-        byId("modeNote").textContent = intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。";
-        byId("reviewMode").textContent = intranet ? "仅核对 · 生成草稿已暂停" : "本机验收 · 仅核对";
+        if (uploadWrites && !autoUploads) byId("modeNote").textContent = "核对后手动确认单份或批量上传。";
+        if (!uploadWrites) byId("modeNote").textContent = intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。";
+        if (!reviewWrites) byId("reviewMode").textContent = reviewLimit;
       };
       limit();
       window.addEventListener("deskstatus", limit);
@@ -325,13 +379,30 @@ window.deskClient = (() => {
   }
   return {
     active: () => !identityLost,
+    manualUpload: uploadWrites && !autoUploads,
+    bindRecheck,
+    reportStatus,
+    supplierComparison,
+    autoUploads,
+    reviewWrites,
+    reviewLimit,
+    // The edge channel only accepts normal batch confirmations. Retain
+    // history and verification, omitting the independent assistant's legacy actions.
+    limitActions: (job) => {
+      if (!intranet) return;
+      job.repair_method = "";
+      job.replacement_step = "";
+      job.can_upload = false;
+      job.single_trial = false;
+    },
     checkPlan,
     acceptPlan,
+    ruleVersion: () => planRule.version,
     showRule,
     records,
-    planConnection: async () => {
+    planConnection: async (allowLogin = true) => {
       try {
-        return await requireConnection();
+        return await requireConnection(allowLogin);
       } catch (e) {
         connectionError(e.message);
         throw e;
@@ -348,7 +419,8 @@ window.deskClient = (() => {
     pane,
     route,
     show,
-    toUpload,
+    toUpload: () => switchTool("upload"),
+    toReview: () => switchTool("review"),
     ready,
     queueVisible: () =>
       !identityLost &&

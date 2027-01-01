@@ -1,6 +1,10 @@
 // Shared read-only arithmetic. Source lines never change when a user tries a different convention.
 export type AmountLine = { id: string; no: string; date: string; n: number };
+// Source evidence stays server-side. Only the selected, converted rates are
+// published on the material detail view, never on the shared event ledger.
+export const garmentBasis = Symbol("garment-basis");
 export type Demand = Omit<AmountLine, "no"> & {
+  [garmentBasis]?: { colors: string[]; gross: number | null };
   way: string;
   part: string;
   info: string;
@@ -73,6 +77,7 @@ export type Material = {
   incomplete: boolean;
   unverified: boolean;
   applicable: string;
+  garment?: { color: string; pieces: number | null; usage: number | null }[];
   unitStatus?: "missing" | "conflict" | "shipment";
   unitMixed?: boolean;
   receiptVoids?: string[];
@@ -104,6 +109,9 @@ export const columns = [
   "供应商",
   "采购入库差",
   "实物入库（含多余仓）",
+  "大身颜色",
+  "对应色订单数",
+  "单耗（含损耗）",
 ] as const;
 export const round = (n: number) => Number(n.toFixed(8)) || 0;
 export function sum<T extends { n: number }>(
@@ -216,9 +224,9 @@ export function purchaseReceipts(r: Material) {
     ...allocation,
     short,
     over,
-    // Mixed POs have no single sortable value. Never net a late delivery
-    // against a surplus on another purchase.
-    difference: allocation.reason || (short && over) ? null : round(over - short),
+    // Only the display column nets the signed PO differences. Keep the
+    // individual allocations for receipt inspection and supplier follow-up.
+    difference: allocation.reason ? null : round(over - short),
   };
 }
 

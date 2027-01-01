@@ -1,4 +1,64 @@
+2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [PR #313](https://github.com/clearisok/zhixu-erp/pull/313) · [第三批整合授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284024317) · [#309 v1](tasks/active/issue309-domestic.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · `feat/module-309` · [#309 v1](tasks/active/issue309-domestic.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-01 · main **167548f30e04b045d135deea4c160fa00f01c7f0** · [PR #337](https://github.com/clearisok/zhixu-erp/pull/337) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8282516402) · [批次核对 v1.1](tasks/active/issue326-batch-review.md)
+
+2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [#326 v1.1 上传批次核对](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8278347894) · [授权与隔离验证](tasks/active/issue326-batch-review.md)
+
+2027-01-01 · main **c6543e590498d0c4f66dc4875ee23279e9a023d4** · [PR #325](https://github.com/clearisok/zhixu-erp/pull/325) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690) · [已上传发票对账 v3.1](tasks/active/issue315-toolbox.md)
+
+2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#315 已上传发票发起对账](tasks/active/issue315-toolbox.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · `feat/module-315` · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)
+
+2027-01-01 · main **004fc4c17340f001ca15f0937df0213dfd1f7aad** · [PR #277 · 订单同步 v1](https://github.com/clearisok/zhixu-erp/pull/277) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/273#issuecomment-8280533037) · [验证范围](tasks/active/issue273-source.md)
+
+2027-01-01 · main **b526934bbcd1449f5d8cf120f195c274b660e5c5** · [PR #278 · 货款申请观察 v1 A02b](https://github.com/clearisok/zhixu-erp/pull/278) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/274#issuecomment-8279136550)
+
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#273 订单同步](https://github.com/clearisok/zhixu-erp/issues/273) · [#274 货款观察](https://github.com/clearisok/zhixu-erp/issues/274) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-01 · main **332569c2e39d4ced33095d7512e3bb0cfb57cd63** · [PR #299 · 同步记录 v1](https://github.com/clearisok/zhixu-erp/pull/299) · [第一批整合授权](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8278676745)
+
+2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · [#298 同步记录 v1 本机验收](tasks/active/issue298-sync-audit.md)
+
+2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [PR #316 · 报价中心 v3.10](https://github.com/clearisok/zhixu-erp/pull/316) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8278085295)
+
+2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#275 v3.10](tasks/active/issue275/quote-tasks-v310.md) · `feat/quote-tasks-275`
+
+2027-01-01 · main **cdeb494d55e31be7f618a50083b83401ae4417ad** · [PR #322 · 出运批次页头 v1](https://github.com/clearisok/zhixu-erp/pull/322) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/321#issuecomment-8277646005)
+
+2026-12-30 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#321 出运批次页头 v1](https://github.com/clearisok/zhixu-erp/issues/321) · [用户批准](https://github.com/clearisok/zhixu-erp/issues/321#issuecomment-8221743195)
+
+2027-01-01 · main **07dfbdc9aedeb372cf85b5f698d41f80a7dac073** · [#326 工具箱逐人授权与合同核对](tasks/active/issue326-toolbox-grants.md) · [#329 整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8276756893)
+
+2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#326 v1 A 工具箱按用户授权](tasks/active/issue326-toolbox-grants.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8250021376)
+
+2027-01-01 · main **9719453d6a9cf90d32bd4608353f056895f4fd79** · [#332 个人连接取消空闲清理](https://github.com/clearisok/zhixu-erp/issues/332) · [会话规则](features/NEXT_EDGE.md#个人只读) · [D332](DECISION_LOG.md#d332--个人连接取消空闲清理)
+
+2026-12-31 · main **96773d5bcf346ccc9d6b24c7f087faa8a5fd4726** · [#330 采购入库差净数](tasks/active/issue330-net-receipts.md) · [物料详情](features/NEXT_DESK.md) · [D330](DECISION_LOG.md) · [前一阶段 #327 上线与刷新](https://github.com/clearisok/zhixu-erp/issues/327#issuecomment-8251824673)
+
+2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#327 物料已选字段排序与成衣分色](tasks/active/issue327-material-fields.md) · [物料详情](features/NEXT_DESK.md) · [D327](DECISION_LOG.md)
+
+2026-12-31 · main **43a0fc44b539f2e423fcd7d910337cacbead383d** · [#323 兼容主线手动上传](tasks/active/issue289-existing-pp.md) · [复测范围](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8247405228)
+
+2026-12-31 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#289 v2.7 A 双入口与原草稿更新](tasks/active/issue289-existing-pp.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8246216114)
+
+2026-12-31 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#315 合同和发票手动上传](tasks/active/issue315-toolbox.md) · [整合与隔离验收授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8246369339)
+
+2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#315 工具箱内网写入](tasks/active/issue315-toolbox.md) · [开发及隔离测试范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8212771950) · [工具箱](features/NEXT_DESK.md) · [内网](features/NEXT_EDGE.md)
+
+2026-12-30 · main **79ced2a95990bfb4aeb9077ef556b0b69c08f6ae** · [#289 v2.6 首次建单保存与回查](tasks/active/issue289-first-save.md) · [授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8215900620)
+
+2026-12-30 · main **db55896c006914e7fe00cd9e95adcd8f7fb859e5** · [#289 v2.5 本人原单只读回查](tasks/active/issue289-readback.md) · [授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8214282523)
+
+2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#289 v2.4 待应付状态兼容](tasks/active/issue289-filtered-status.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8212787462)
+
+2026-12-30 · main **9b28a0b0177ce714e10e5622ebf6ca9f796ebe62** · [#289 v2.3 分项原因](tasks/active/issue289-reasons.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8210172279)
+
+2026-12-30 · main **45d18e72404f773425f6a88b5b88016ea207b596** · [#275 v3.9](tasks/active/issue275/quote-recovery-v39.md) · `feat/quote-edit-recovery-275`
+
+2026-12-30 · main **e099e4bff46b813c3df82f43defacee7aa72a615** · [#311 v1](tasks/active/issue311-jingwei.md) · `fix/311-next-jingwei`
+
+2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · [#289 v2.2 建单前检查](tasks/active/issue289-precheck.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/289#issuecomment-8209084689) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-30 · main **c397116beb0f54e674bcaeaa7a39a980a27c6d14** · [#304 v1 手机主屏幕图标与名称](tasks/active/issue304-home-screen.md) · [Next](features/NEXT_DESK.md)
 

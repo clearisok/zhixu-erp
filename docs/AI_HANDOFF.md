@@ -1,7 +1,9 @@
-# 织序 Next · 面辅料国内领料
+# 织序 Next · 面辅料国内领料与跨日冲销
 
-2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · `feat/module-309` · [#309 v1](tasks/active/issue309-domestic.md)
+2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [PR #313](https://github.com/clearisok/zhixu-erp/pull/313) · [第三批整合授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284024317) · [#309 v1](tasks/active/issue309-domestic.md)
 
-[同批证据](https://github.com/clearisok/zhixu-erp/commit/178e721c0e31b0299c3c7393df72706db3fe2af9)及[追踪、建议与明细](https://github.com/clearisok/zhixu-erp/commit/2e2b76270a784f250473790bcd425aaff21026b2)已提交。默认关闭。已核对普通与含余、权限、导出及开工缺口，保留出库数量和成本。查看[浏览器实测及复核入口](tasks/active/issue309-domestic.md#浏览器实测)。真实批量采集、开关启用、合并、部署及用户验收仍待独立决定。
+原绑定 `feat/module-309` 从干净的 `712f9ef8d10827d772ded2de869ad8202977758d` 合入上列主线。保留两侧发布证据、成衣需求和上传、对账、收票的分项授权。按[跨日冲销审查](https://github.com/clearisok/zhixu-erp/pull/313#discussion_r5094302530)核实整款行数与分日覆盖，再处理冲销。任何日期缺失或超限都不能用部分明细解除待核。
 
-[前序交接和限制](tasks/completed/2026-12-30-before-309/AI_HANDOFF.md)
+先构建默认版，再构建 Next 和服务端。在临时数据库、模拟上游与浏览器复测，见[验证入口](tasks/active/issue309-domestic.md#工程复核入口)。默认不开启补采，不操作真实数据。远端检查和发布由整合对话负责，用户验收。
+
+[整合前主线](tasks/completed/2027-01-01-313-sync/main-AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-313-sync/313-AI_HANDOFF.md) · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)

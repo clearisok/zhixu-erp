@@ -1,3 +1,7 @@
+## 2026-12-28 · [#274](https://github.com/clearisok/zhixu-erp/issues/274) 已有目标的单笔读取与发布
+
+[准备、发布与读取](../../server/ainuoke-source/payment-request-store.ts)均按当前生效订单 ID 限定 `boundOrders`，继续核对该订单的全部可信关联与账号、合同、目标版本、归属、代次和时效。累计无关绑定超过 1,000 笔不应阻断原目标。发布沿用原锁与同内容幂等处理。[新启用与停止](../../server/ainuoke-source/payment-targets.ts)的双目标计划、授权和全量门槛不变。货款申请仍只表示来源观察，不推断银行付款。未改金额、币种、只读权限、快照格式或历史数据。[独立工程记录](../tasks/active/issue274-payment.md)
+
 ## 2026-10-26：累计Server CI调用者兼容核验
 
 PR130首次来源CI因浏览器旧位置选择器超时而取消，非完整通过。最小修复只让现有测试选择具名事件按钮、依赖失败即停并核对实际编译来源；不改货款只读面板、金额/权限/DTO或20分钟上限。修后结果以[本阶段](../tasks/active/payment-panel-ci-recovery-2026-10-26.md)实际回执为准；下方2026-10-16的结果仍归原源码，不冒称本轮重跑。

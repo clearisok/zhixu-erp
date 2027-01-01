@@ -1,0 +1,21 @@
+{
+  "baselineSha": "529a4bafb0681fb005a3557d83c598089f59895b",
+  "level": "V3",
+  "pages": [
+    "navigation"
+  ],
+  "paths": [
+    "public/toolbox-kit/desk.css",
+    "public/toolbox-kit/desk.js"
+  ],
+  "visibleDifference": "本轮内网隔离页只开放本人核对后单份或批量手动上传，不显示自动开关与收票建单。保留原工具箱不同权限下的核对、上传和草稿确认。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue315-toolbox.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue315-toolbox.md",
+    "server/integration/toolbox-writes-ui.integration.test.mjs",
+    "server/integration/toolbox-edge-permissions.integration.test.mjs"
+  ]
+}

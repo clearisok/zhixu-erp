@@ -3,6 +3,7 @@ import type { TrustedIdentity } from "../auth/session.js";
 import { HttpError } from "../http/errors.js";
 import { appendOperationLog } from "../operation-logs/repository.js";
 import { adaptAinuokeGarmentColorSizeSnapshots } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.js";
+import { bindCollectedAddition, type AdditionBundle } from "./additions.js";
 import { refreshCollectedBoundOrderInTransaction } from "./bound-order-refresh.js";
 import type { previewCatalog } from "./catalog.js";
 import type { OrderBatch } from "./next-order-batch.js";
@@ -141,11 +142,14 @@ export async function publishOrderDetails(
     }
     await c.query("SAVEPOINT next_order_detail");
     try {
-      const evidence = {
+      const evidence: AdditionBundle = {
         ...directory.bundle,
         schemaVersion: "ainuoke-order-addition.v1",
         colors: { [contract]: read.pages },
       };
+      // Only the checked Next directory and verified order read reach this point.
+      // Register this exact object before the transactional preview clones it.
+      bindCollectedAddition(evidence, { sourceKey, accountFingerprint }, contract);
       const { sourceChanged } = await refreshCollectedBoundOrderInTransaction(
         pool,
         c,

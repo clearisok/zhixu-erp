@@ -4,6 +4,86 @@
 
 2026-12-30 · Active · [批准 v1](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8209351997) · [范围与回退](tasks/active/issue309-domestic.md)。细化 D226 未关联出库口径，保留 D230 的开工需求和 D283 的批次判断。[同批依据](../server/local-edition/issue-evidence.ts)先核合同、款号、单号、物料和明细唯一性，[逐行核实](../server/cargo/tracking-index.ts)后再合并。仅[余额、待核和建议](../server/cargo/tracking-values.ts)排除已核实的国内数量，实发、采购、库存、原始出库、成本及到厂保持原口径。无跨周期分类缓存。
 
+2027-01-01 · [#313 审查](https://github.com/clearisok/zhixu-erp/pull/313#discussion_r5094302530)。整款超页时双读核实总行数与首页，按精确日期双读并核对完整行数和首页明细的出现次数。缺失日期可能有冲销，不能只按候选日的正数解除待核。沿用原请求、时间与字节上限，不扩大采集与分项授权。
+
+### D315 · 已上传发票对账与分项授权
+
+2027-01-01 · Active · [整合范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690)。选票沿用 D315 v3.1 的本人回执及双工具访问规则。写入按 D326 和 D326-R 的当前分项权限执行，原手动开通记录只描述当时的名单。选票、开票需求或上传均不授予建单权限。由当前获权人使用本人连接单独确认，仅允许指定内网草稿保存。见[门户](../server/toolbox.ts)、[个人服务](../server/personal-ainuoke/tools.ts)和[浏览器验证](../server/integration/toolbox-writes-ui.integration.test.mjs)。
+
+### D315 · v3.1 已上传发票发起对账
+
+2026-12-31 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · [范围](tasks/active/issue315-toolbox.md)
+
+沿用[本人上传](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247486744)和[本人收票建单](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247998351)的分别授权。前两项正式开通记录取代此前两项未开放的运行状态，保留历史隔离验证范围。仅可从本人同时有资格访问的上传和对账工具选票。复核成功回执、原件及页段，一次仅核对同一供应商，重新读取待应付。选票不重发附件、不授权付款单。仍由本人对当前预览手动二次确认，只经固定 192 内网普通保存草稿，不送审或付款。此次仅开发与隔离验证。
+
+### D275-V3.10 · 报价跟进待办先统计再分页
+
+2026-12-30 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8212371889) · [方案和验收](tasks/active/issue275/quote-tasks-v310.md)
+
+[列表读取](../server/quotes/list-summary.ts)在个人跟进、搜索、类型和状态范围内，按同一个只读快照分批计算[方案待办](../server/quotes/board-tasks.ts)及[在用订单待办](../server/quotes/board-order-tasks.ts)。计数按报价去重，单行优先展示所选待办。只返回当前页的授权提示，不存储新的业务状态。以现有确认依据、方案成本和逐色成交依据为准，保留原来的确认及订单更新权限。
+
+### D326-R · 合同复核与工具箱切换
+
+2027-01-01 · Active · [发布决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8276756893)。D326 的开发范围扩展至 #329 复测及全部 CI 通过后合并、部署 Next。有效个人连接在 D332 下继续使用。重连后历史合同须经本次连接重新核对，由本人独立确认。保留分项授权、原单回查、去重和禁止送审付款的限制。
+
+### D326 · 工具箱逐人授权和本人确认
+
+2026-12-31 · Active · [v1 A 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8250021376) · [验证与切换边界](tasks/active/issue326-toolbox-grants.md)
+
+启用此模式的 Next 站点由系统管理员在用户管理中独立授权合同及发票上传、发票对账生成付款单草稿。沿用 D315 的先核对再确认，禁用导入即上传。保留原两人的有效权限。角色、开票需求权限及普通工具访问均不授予新写入。[用户事务](../server/auth/team-access.ts)记录增减和版本，[工作进程](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)在交付前校验当前版本。仅限本人连接及指定内网。D289 的开票规则保持独立。仅开发和隔离验证，无正式切换。
+
+### D332 · 个人连接取消空闲清理
+
+2027-01-01 · Active · [用户决定及范围](https://github.com/clearisok/zhixu-erp/issues/332)。移除[内网个人连接](../tools/ainuoke-bridge/ainuoke_bridge/edge_personal.py)原有的 3,600 秒空闲清理条件。有效会话继续保存在内存，不额外请求上游或自动续登。上游声明的有效期、业务请求返回失效、撤销授权、断连和主动解绑仍生效。公共采集与织序自身登录不变。[空闲复用、过期及撤权测试](../tools/ainuoke-bridge/tests/test_edge_personal.py)。
+
+### D330 · Next 采购入库差显示净数
+
+2026-12-31 · Active · [用户确认的展示范围](tasks/active/issue330-net-receipts.md)。替代 D254-A 中 W24 的欠余并列展示。每行按可核对的采购单计算净入库减采购量，将带符号的差额相加，抵平为 0。[列表与排序](../server/cargo/tracking-values.ts)、[本款小计与筛选合计](../server/cargo/tracking-totals.ts)、[Excel](../server/cargo/tracking-export.ts)共用这一数值。只在同一单位内汇总。采购单明细和 D230-A 催料保留原归属及逐单判断。需求入库差、多余仓和齐套不变。
+
+### D327 · Next 物料详情的成衣分色和含损耗单耗
+
+2026-12-31 · Active · [需求和界面对照](tasks/active/issue327-material-fields.md)。扩展 D239-P、D254-A 至 [26 个可选字段](../server/cargo/material-fields.ts)。保留原物料颜色。按 D226-V5 选用的申购明细，在同一有效订单内[核对适用的成衣色和订单件数](../server/cargo/material-colors.ts)。采用 [申购净单耗与损耗百分比](../server/cargo/tracking-index.ts) 算每件含损用量。单耗只供对照，不以采购或需求总量反推，不改变 D-114、需求确认、库存或齐套。多色在同一行对应展示，三列均不跨物料合计。
+
+### D289-V2.7 A · 双入口和原草稿独立确认
+
+2026-12-31 · Active · [用户决定与验证](tasks/active/issue289-existing-pp.md)。替代单人限制。保留 D289-V2.5 的按回执回查及 D289-V2.6 的新单精度规则。新增[本人 PP 整单读取与更新](../tools/ainuoke-bridge/ainuoke_bridge/plan_existing.py)，内网开票专用权限面向所有登录用户。原单按来源唯一对应，核平确认后只补电汇与调整金额，保留原备注。已有分摊一致时保留，不重复保存。沿用[持久意图](../server/toolbox-plan-records.ts)及[内网逐步许可](../server/edge/plan-drafts.ts)，不给已有 PP 签发生成许可。禁止送审、付款及回执不明时重试。历史、个人账号及其他功能权限隔离不变。
+
+### D315 · 手动上传隔离验收
+
+2026-12-31 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8246369339) · [隔离验证](tasks/active/issue315-toolbox.md)
+
+本轮仅在隔离测试中给本人手动确认权限。保留 #289 的独立开票、回查及精度规则。上传资格本身不授予自动处理、补办旧批次或收票建单。导入只做核对，按本人当前连接和单据版本确认后才可提交。沿用[个人通道](../server/personal-ainuoke/tools.ts)和[内网复核](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)。测试替换内网传输与上游，不连接真实服务。
+
+### D315 · 工具箱按业务动作独立开放内网写入
+
+2026-12-30 · Active · [用户指定的开发与测试范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8212771950) · [本机验收](tasks/active/issue315-toolbox.md)
+
+保留 D284 的默认只读与 D289 的开票专用权限。按原 D279-V3 业务范围分别设置[上传](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)与[收票草稿](../tools/ainuoke-bridge/ainuoke_bridge/edge_review.py)的专用操作。原引擎负责本人确认和回执，内网端独立复核，按[当前任务逐步放行](../server/edge/relay.ts)。只普通保存，结果不明保留占位。此次不启用正式写入。
+
+### D289-V2.6 · 付款单的报关金额精度
+
+2026-12-30 · Active · [决定和验证](tasks/active/issue289-first-save.md)。补充 D289-V2.5。仅对付款申请明细的报关金额，允许精确原值或原值十进制四舍五入到两位。原始报关金额、上限和所有结算字段不变。[新单保存前后](../tools/ainuoke-bridge/ainuoke_bridge/plan_draft.py)与[历史只读回查](../tools/ainuoke-bridge/ainuoke_bridge/plan_readback.py)共用判断。任何已发起但结果不明的申请都不得自动重发。
+
+### D289-V2.5 · 回查保留原回执
+
+2026-12-30 · Active · [授权与范围](tasks/active/issue289-readback.md)。本人只能[按自己的记录](../server/toolbox-plan-records.ts)查已知单号。[个人工具](../tools/ainuoke-bridge/ainuoke_bridge/plan_readback.py)按 DocumentID 核实来源。即使当前分摊核平，也不追认此前的保存回执，不清除来源占用，不补写或重发。
+
+### D289-V2.4 · 固定筛选报表的状态证据
+
+2026-12-30 · Active · [授权与验证](tasks/active/issue289-filtered-status.md)。补充 D289-V2.2。仅限逐页校验过未对账且非已限制筛选的待应付报表。允许缺少对账状态列，允许限制状态列值为空。反向缺失、冲突或格式异常拒绝。保留金额、来源、占用和重复检查。[检查及确认规则](../tools/ainuoke-bridge/ainuoke_bridge/plan_draft.py)与[内网执行](../tools/ainuoke-bridge/ainuoke_bridge/edge_plan.py)分别重查，检查结果不能授权写入。
+
+### D275-V3.9 · 核对草稿后显式保存
+
+2026-12-30 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8207922024) · [验收范围](tasks/active/issue275/quote-recovery-v39.md)
+
+[三方比较](../features/quote-center/model/draft-recovery.ts)按修订、方案、行和字段识别修改。关联的单位与单价、工价与币种等在单位变化时一起选择。[写入控制](../features/quote-center/server/quote-editor-persistence.ts)只在用户接受核对结果后替换本页基线，继续使用服务器版本检查。读取失败、未选择、取消均不解锁。确认价、历史、附件清单和独立估算以最新授权记录为准。
+
+[附件队列](../features/quote-center/components/attachment-upload-queue.tsx)只在本页内存保存待传文件。[逐文件上传](../features/quote-center/model/quote-attachment-controller.ts)区分已明确拒绝、未发送和可能已写入三种情况。重试复用原文件令牌，不根据名称推断成功，不自动重发结果不明的命令。
+
+### D289-V2.2 · 只读检查独立于建单确认
+
+2026-12-30 · Active · [用户决定与范围](tasks/active/issue289-precheck.md)。补充 D289-V2.1。核平预览和本人可办理历史可以独立检查。仅查本人当前内网可见范围，报表未返回、查询不完整、已占用分别提示。[检查](../server/toolbox-plan-records.ts)不生成授权或占用，结果不随供应商稿发送。[实际生成](../tools/ainuoke-bridge/ainuoke_bridge/plan_draft.py)仍保留逐次确认及实时复核。
+
 ### D275-V3.7 与 V3.8 · 统一报价计算，分别确认锁版和成交变更
 
 2026-12-29 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8187635108) · [范围与证据](tasks/active/issue275/quote-accuracy-v38.md)
@@ -223,6 +303,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 [订单成交](../server/quotes/fx-ledger/orders.ts)按目标确认价加实际议价计算。未选、保价、锁价和目录核实分别记录。改期不自动改成交。新增或更正以[同事务批次](../server/quotes/fx-ledger/events.ts)追加，任何冻结月均保护整单。见 [数据结构](../database/migrations/0077_quote_fx_ledger.sql)、[操作与恢复](features/QUOTE_FX_LEDGER.md)及[财务核验](../server/closing/sale-review.ts)。
 
 ### D254-A · 筛选合计与入库数量核对
+
+2026-12-31 · Superseded in part by D330。仅采购入库差的显示、排序和导出改用净数，其余规则继续有效。
 
 2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-weaveops-ok.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。
 

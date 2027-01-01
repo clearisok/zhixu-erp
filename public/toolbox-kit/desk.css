@@ -84,11 +84,35 @@ body {
 .wo-stale p {
   margin-top: 16px;
 }
+.wo-supplier {
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.wo-supplier mark {
+  background: #fff1d6;
+  color: #854206;
+  font-weight: 700;
+  padding-inline: 2px;
+}
+#reportActions {
+  flex-wrap: wrap;
+}
+@media (max-width: 520px) {
+  #reportActions:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  [data-upload-writes="false"] #reportActions #xlsx {
+    grid-column: 1 / -1;
+  }
+}
 #reviewBilling,
 [data-upload="false"] #reviewUpload,
-[data-limited="true"]
+[data-review-writes="false"] #reviewDraft,
+[data-auto-uploads="false"] #intakeSettings .group,
+[data-upload-writes="false"]
   :is(
-    #reviewDraft,
     #uploadSelection,
     #ivBatch,
     #intakeSettings .group,
@@ -222,4 +246,56 @@ html[data-toolbox-page="review"] #desk {
   .wo-rules button {
     padding-inline: 10px;
   }
+}
+
+/* Existing upload report and personal, cross-batch invoice selector. */
+.reportTop > .group:has(#pickUploaded) { flex-wrap: wrap; }
+[data-pick-invoice] {
+  width: 17px;
+  min-height: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+#uploadedPicker {
+  width: min(640px, 94vw);
+  padding: 20px;
+  max-height: 90dvh;
+}
+#uploadedPicker[open] { display: flex; flex-direction: column; gap: 12px; }
+#uploadedPicker :is(header,footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#uploadedPicker :is(h2,p) { margin: 0; overflow-wrap: anywhere; }
+#uploadedPicker h2 { font-size: 18px; }
+#uploadedSummary, #uploadedStatus { color: #53617a; font-size: 14px; }
+#uploadedStatus:not(:empty) { padding: 24px 0; text-align: center; }
+.uploadedScroll { overflow: auto; max-height: 54dvh; overscroll-behavior: contain; }
+#uploadedRows label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 6px;
+  border-top: 1px solid #e4e9f1;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#uploadedRows label:has(:checked) { background: #edf2ff; }
+#uploadedRows label:has(:disabled) { color: #62718b; cursor: not-allowed; }
+#uploadedRows label:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: -2px; }
+#uploadedRows small { display: block; margin-top: 3px; color: #62718b; }
+#uploadedRows span:last-child { text-align: right; }
+@media (max-width: 480px) {
+  #uploadedPicker { padding: 14px; }
+  #uploadedRows label { grid-template-columns: auto 1fr; gap: 6px 12px; }
+  #uploadedRows span:last-child { grid-column: 2; text-align: left; }
+  #uploadedRows span:last-child small { display: inline; margin-left: 8px; }
 }

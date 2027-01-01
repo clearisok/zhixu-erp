@@ -1,7 +1,9 @@
-# 织序 Next · 面辅料国内领料
+# 织序 Next · 面辅料国内领料与跨日冲销
 
-2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · `feat/module-309` · [#309 v1](tasks/active/issue309-domestic.md) · [批准范围](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8209351997)
+2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [PR #313](https://github.com/clearisok/zhixu-erp/pull/313) · [第三批整合授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284024317) · [#309 v1](tasks/active/issue309-domestic.md)
 
-已核实的国内领料只从物料追踪未出运和出运关联待核中扣除。保持实际出库、库存、成本、需求及到厂口径。[模拟数据实测](tasks/active/issue309-domestic.md#浏览器实测)覆盖桌面和手机宽度。额外取数与新分类默认关闭。未进行真实批量采集、用户验收、合并或部署。启用前按方案分别验面料、混合辅料与纯出运订单，核对凭据完整性及读端兼容。
+仅已核实的面辅料国内领料从未出运和未关联出运待核中排除。超出单页时，须用候选日期覆盖整款明细，避免遗漏其他日期的冲销。缺少完整依据继续待核。普通和含多余仓分别计算，原出库数、成本、需求与到厂不变。
 
-[前序工作及运行限制](tasks/completed/2026-12-30-before-309/CURRENT_STATE.md)
+保留主线的成衣需求计算、订单同步、批次核对、已上传发票对账及按人分项授权。额外补读默认关闭。本次整合仅使用隔离数据，远端检查、合并与统一发布由整合对话负责，用户验收。
+
+[整合前主线](tasks/completed/2027-01-01-313-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-313-sync/313-CURRENT_STATE.md) · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)

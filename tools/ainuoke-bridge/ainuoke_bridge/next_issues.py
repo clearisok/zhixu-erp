@@ -89,8 +89,8 @@ def capture(request_id, materials, window, owner, data, budget, account):
             raise ValueError("ledger_limit")
 
     def read(report, scope, on="", pick=""):
-        # Never stitch unstable offsets. If a complete style does not fit one
-        # page, only its candidate dates are eligible for fresh paired reads.
+        # Always verify both the count and first page, including for large scopes.
+        total = None
         result = []
         for _ in range(2):
             check()
@@ -103,8 +103,9 @@ def capture(request_id, materials, window, owner, data, budget, account):
             if (page.page_index != 1 or page.page_size != SIZE or page.total < 0 or
                     len(page.rows) != min(SIZE, page.total)):
                 raise ValueError("ledger_page")
-            if page.total > SIZE:
-                return None
+            if total is not None and total != page.total:
+                raise ValueError("ledger_changed")
+            total = page.total
             records = []
             for raw in page.rows:
                 fields = {k.lower(): v for k, v in raw.items() if k.lower() in COLUMNS}
@@ -118,22 +119,49 @@ def capture(request_id, materials, window, owner, data, budget, account):
             result.append(records)
         if row_multiset(result[0]) != row_multiset(result[1]):
             raise ValueError("ledger_changed")
-        return [{k: text(row.get(k)) for k in COLUMNS} for row in result[0]]
+        return total, [{k: text(row.get(k)) for k in COLUMNS} for row in result[0]]
 
-    def classified(kind, scope, on):
-        report = REPORT[kind][0]
-        rows = read(report, scope, on)
-        if rows is None or not rows or kind == "辅料":
+    def classified(kind, scope, on, rows):
+        if kind == "辅料" or not rows:
             return rows
-        domestic = read(report, scope, on, DOMESTIC)
-        export = read(report, scope, on, EXPORT)
-        if domestic is None or export is None:
-            return None
+        report = REPORT[kind][0]
+        n, domestic = read(report, scope, on, DOMESTIC)
+        m, export = read(report, scope, on, EXPORT)
+        if n + m != len(rows):
+            return []
         a, b = row_multiset(domestic), row_multiset(export)
         if a & b or a + b != row_multiset(rows):
             return []  # Unproved partition. No row here can clear a review.
         return [dict(r, cktype=pick if r["cktype"] in ("", pick) else "")
                 for group, pick in ((domestic, DOMESTIC), (export, EXPORT)) for r in group]
+
+    def complete_details(kind, scope, dates):
+        report = REPORT[kind][0]
+        total, first = read(report, scope)
+        if total <= SIZE:
+            return classified(kind, scope, "", first)
+
+        # Candidate dates can omit a reversal. Exact FDate checks make the
+        # partitions disjoint. Prove full coverage before using any of them.
+        if total > SIZE * len(dates):
+            return []
+        parts = {}
+        for on in sorted(dates):
+            count, part = read(report, scope, on)
+            if not 0 < count <= SIZE:
+                return []
+            parts[on] = part
+        if sum(map(len, parts.values())) != total:
+            return []
+        if row_multiset(first) - row_multiset(row for part in parts.values() for row in part):
+            return []
+        details = []
+        for on, part in parts.items():
+            group = classified(kind, scope, on, part)
+            if not group:
+                return []
+            details.extend(group)
+        return details
 
     check()
     candidates = defaultdict(list)
@@ -157,11 +185,7 @@ def capture(request_id, materials, window, owner, data, budget, account):
 
     rows = []
     for (kind, scope), items in candidates.items():
-        details = classified(kind, scope, "")
-        if details is None:
-            details = []
-            for on in sorted({day(r["ckrq"]) for _, r in items}):
-                details.extend(classified(kind, scope, on) or [])
+        details = complete_details(kind, scope, {day(r["ckrq"]) for _, r in items})
         by_bill = defaultdict(list)
         ids = Counter(d["id"] for d in details)
         reversals = set()

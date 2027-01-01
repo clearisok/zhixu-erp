@@ -81,6 +81,15 @@
 .wn-brand i {
   width: 33px;
   height: 33px;
+}
+.wn-brand .wn-brand-mark {
+  background: url("/branding/jingwei.svg") center / contain no-repeat;
+}
+.ops-sidebar .wn-brand-mark {
+  background-color: #fff;
+  background-size: 86%;
+}
+.cost-next .wn-brand i {
   background: url("/branding/weaveops-next.svg") center / contain no-repeat;
   box-shadow: 0 3px 7px #354eb32b;
 }

@@ -76,6 +76,7 @@ dest = pathlib.Path(sys.argv[1])
     assert.match(header.headers.get("cache-control"), /no-store/);
     assert.match(header.headers.get("content-security-policy"), /frame-ancestors 'none'/);
     const html = await header.text();
+    assert.ok(html.includes('<link rel="icon" href="/branding/jingwei.svg"'));
     assert.ok(html.includes("返回 WeaveOps"));
     assert.ok(!html.includes("example.invalid") && !html.includes('type="password"'));
     const prefix = "/api/v1/toolbox/tasks/";
@@ -339,6 +340,8 @@ test("intranet cutover · retains local tools, clearly pauses both types of real
       for (const [tool,message] of [["upload","站内上传已暂停"],["reconcile","草稿已暂停"]]){
         await visit("/toolbox/"+tool);
         await has(message);
+        if (tool === "upload")
+          assert.equal(await evaluate("document.getElementById('modeTitle').textContent"), "仅核对");
         assert.equal(await evaluate("document.body.innerText.includes('本机验收')"),false);
         assert(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"));
         assert(await evaluate("document.getElementById('autoSwitch').disabled"));

@@ -49,8 +49,8 @@ export async function readCurrentBindings(client: PoolClient, roots: Root[], ver
 export async function readBusinessSources(client: PoolClient, roots: Root[], columns: BusinessColumn[], selectedRevisions=false) {
   const sources = roots.map(root => ({ ...root, versions: [] } as BusinessSource));
   if (!roots.length) return { sources, bindings: new Map<string, CurrentBinding>() };
-  const rows = (await client.query<{ quote_id: string; revision_id: string; id: string; name: string; quantity: string | null }>(
-    `SELECT p.quote_id,p.revision_id,p.id,p.metadata->>'name' AS name,p.quantity::text FROM quote_center_price_versions p
+  const rows = (await client.query<{ quote_id: string; revision_id: string; id: string; name: string; short_name: string | null; quantity: string | null }>(
+    `SELECT p.quote_id,p.revision_id,p.id,p.metadata->>'name' AS name,p.metadata->>'shortName' AS short_name,p.quantity::text FROM quote_center_price_versions p
      JOIN quote_center_quotes q ON q.id=p.quote_id AND p.revision_id=COALESCE(($2::jsonb)->>q.id,q.default_revision_id)
      WHERE p.quote_id=ANY($1::text[]) ORDER BY p.quote_id,p.position`, [roots.map(r => r.id),
       selectedRevisions?Object.fromEntries(roots.map(r=>[r.id,r.revisionId])):{}])).rows;
@@ -78,7 +78,7 @@ export async function readBusinessSources(client: PoolClient, roots: Root[], col
         currency: resolved.currency,
         confirmed: !binding.partial && isQuoteConfirmationComplete(root.baseInfo.quoteType, labor, garment), termsVersion: linked ? binding.terms?.version ?? null : null };
     }
-    root.versions.push({ id: v.id, name: v.name, quantity: decimal(v.quantity), ...(costs.has(id) ? { cost: costs.get(id) } : {}), ...(confirmation ? { confirmation } : {}) });
+    root.versions.push({ id: v.id, name: v.name, ...(v.short_name && { shortName: v.short_name }), quantity: decimal(v.quantity), ...(costs.has(id) ? { cost: costs.get(id) } : {}), ...(confirmation ? { confirmation } : {}) });
   }
   return { sources, bindings };
 }

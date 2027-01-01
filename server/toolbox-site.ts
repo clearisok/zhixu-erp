@@ -24,6 +24,7 @@ type Resource = (req: IncomingMessage, res: ServerResponse) => void;
 export type ToolSite = {
   socket: string;
   writes: boolean;
+  intranet: boolean;
   assets: Map<string, Resource>;
   render: (
     req: IncomingMessage,
@@ -32,6 +33,7 @@ export type ToolSite = {
     item: Tool,
     allowed: Tool["id"][],
     plan?: { rule: PlanRule; administrator: boolean; settings: boolean },
+    edge?: { upload: boolean; review: boolean; autoUpload?: boolean },
   ) => void;
 };
 
@@ -80,6 +82,11 @@ export function siteUnavailable(res: ServerResponse, status: number) {
 function adapt(get: (key: string) => string, planView: string) {
   const main = get("main.js")
     .replace(
+      '<div>供方　${esc(info.scan.suppliers?.join(\'、\'))||\'待核实\'}</div>',
+      '${deskClient.supplierComparison(r,esc)}',
+    )
+    .replace("const inv=r.kind==='invoice',info=r.info", "deskClient.limitActions(r);const inv=r.kind==='invoice',info=r.info")
+    .replace(
       /\$\('#guide'\)\.onclick=[\s\S]*?(?=async function detail\()/,
       "function connection(next){deskClient.connect(next)}\n",
     )
@@ -98,6 +105,16 @@ function adapt(get: (key: string) => string, planView: string) {
       "setInterval(()=>{if(!document.hidden&&!modal.open&&status.counts?.busy)refresh()},4000);",
     );
   const batches = get("batches.js")
+    // Keep the engine's batch ID, current view and reload function together.
+    // The direct action only calls the read-only recheck route.
+    .replace(/ +<button id="recheck"[^\n]*\n +<p>重新查询异常[^\n]*\n/, "")
+    .replace(/ +el\('recheck'\)\.onclick=[\s\S]*?(?=    if\(el\('stopUpload'\)\))/, "")
+    .replace("el('moreBatch').onclick=", "deskClient.bindRecheck(()=>last,reload);el('moreBatch').onclick=")
+    .replace("el('uploadSelection').textContent=", "deskClient.reportStatus(b);el('uploadSelection').textContent=")
+    .replace("'导入时仅核对'", "(deskClient.manualUpload?'导入时未自动上传':'导入时仅核对')")
+    .replace("window.openHistory=", "deskUploaded.bindPage(()=>showView(false,'review'),()=>!!transfer);window.openHistory=")
+    .replace('<div class="resultName">${kindIcon(d.kind)}', '<div class="resultName">${deskUploaded.checkbox(d)}${kindIcon(d.kind)}')
+    .replace("if(task)return detail(task.dataset.task);", "if(e.target.closest('[data-pick-invoice]'))return;if(task)return detail(task.dataset.task);")
     .replace(
       /if\(juntoCompanion\)history\.replaceState.*[\s\S]*?(?=window\.dispatchEvent\(new CustomEvent\('billingview')/,
       "deskClient.show(all,pane,bid);\n    ",
@@ -107,6 +124,7 @@ function adapt(get: (key: string) => string, planView: string) {
       " function route(){deskClient.route(showView,selectBatch,reset)}\n window.addEventListener('hashchange',route);\n",
     )
     .replaceAll("!currentPane()", "!deskClient.pane()")
+    .replace("function mode(value){", "function mode(value){if(!deskClient.autoUploads)return;")
     .replace(
       "function renderTransfer(tx){",
       "function renderTransfer(tx){if(!deskClient.active())return;",
@@ -131,6 +149,14 @@ function adapt(get: (key: string) => string, planView: string) {
   // Losing the account removes the private DOM. Late handlers must finish
   // without restoring the old document, confirmation or receipt.
   const review = get("review.js")
+    .replace("function add(input){", "function add(input){if(files[0]?.job)return error('请先清除已选发票，再添加本地文件。');")
+    .replace("submit.disabled=locked", "deskUploaded.controls(locked,files);submit.disabled=locked")
+    .replace("pick.onclick=", "deskUploaded.bindSelection(list=>{selection(list);el('Form').requestSubmit()});pick.onclick=")
+    .replace("files.forEach(f=>data.append('files',f));", "if(!files[0].job)files.forEach(f=>data.append('files',f));")
+    .replace("const r=await fetch('/api/review',", "const r=files[0].job?await deskUploaded.preview(files,data):await fetch('/api/review',")
+    .replace("juntoCompanion&&history&&r.complete", "!files[0]?.job&&juntoCompanion&&history&&r.complete")
+    .replace("function eligible(r){", "function eligible(r){if(!deskClient.reviewWrites)return false;")
+    .replace("function actionHint(r){", "function actionHint(r){if(!deskClient.reviewWrites)return r.draft?.reason||deskClient.reviewLimit;")
     .replace("function controls(){", "function controls(){if(!deskClient.active())return;")
     .replace("showReceipt(r,result);", "if(deskClient.active())showReceipt(r,result);")
     .replace(
@@ -144,8 +170,9 @@ function adapt(get: (key: string) => string, planView: string) {
   // lifecycle. Delegate the result and the two export actions to our view.
   const plan = get("plan.js")
     .replace("!count||!ok||sum===target", "!count||!ok")
-    .replace("if(busy||!files.length)", "if(!deskRecords.canEdit()||busy||!files.length)")
+    .replace("if(busy||!files.length)", "if(!deskRecords.canEdit()||deskRecords.isPP()||busy||!files.length)")
     .replace("if(busy)return;", "if(busy||!deskRecords.editing())return;")
+    .replace("if(!file){", "if(deskRecords.isPP())return deskRecords.lookup(clean(el('Target').value),auto?null:current(),trial,display,auto);if(!file){")
     .replace("el('Result').hidden=true;", "el('Result').hidden=true;deskPlan.resetFile();")
     .replace(/ function stale\(\)\{[\s\S]*?(?= function choose\()/, " function stale(){deskPlan.clear()}\n")
     .replace(
@@ -184,7 +211,18 @@ function adapt(get: (key: string) => string, planView: string) {
     adapted.includes("10443") ||
     adapted.includes("11443") ||
     adapted.includes("fetch(") ||
+    !adapted.includes("deskClient.limitActions(r)") ||
+    !adapted.includes("deskClient.supplierComparison(") ||
+    !adapted.includes("deskClient.bindRecheck(") ||
+    !adapted.includes("deskClient.reportStatus(") ||
+    adapted.includes("el('recheck')") ||
+    !adapted.includes("deskClient.autoUploads") ||
+    !adapted.includes("deskClient.reviewWrites") ||
+    !adapted.includes("deskUploaded.preview(files,data)") ||
+    !adapted.includes("deskUploaded.checkbox(d)") ||
+    !adapted.includes("deskUploaded.bindPage(") ||
     !adapted.includes("deskClient.route(") ||
+    !adapted.includes("deskRecords.lookup(") ||
     !adapted.includes("deskRecords.bind(") ||
     !adapted.includes("deskClient.acceptPlan(") ||
     !adapted.includes("deskClient.checkPlan(")
@@ -215,7 +253,14 @@ function planHistory() {
         <button id="planConfirm" class="primary">确认生成草稿</button>
       </div>
     </dialog>
-    <form id="planForm" class="billPanel" hidden>`;
+    <form id="planForm" class="billPanel" hidden>
+      <div id="planInputs" class="group planViews" role="group" aria-label="明细来源">
+        <button type="button" id="planSheet" aria-pressed="true">待应付表格</button>
+        <button type="button" id="planExisting" aria-pressed="false">已有付款单</button>
+      </div>
+      <label id="planPPField" hidden>付款单号
+        <input id="planPP" autocomplete="off" placeholder="输入 PP 号" maxlength="9" disabled>
+      </label>`;
 }
 
 function planResult() {
@@ -235,9 +280,12 @@ function planResult() {
           <button id="planCopy">复制开票需求</button>
         </div>
         <button id="planSave" hidden>仅保存开票需求</button>
+        <button type="button" id="planPrecheck" aria-controls="planCheckResult" hidden>建单前检查</button>
         <button id="planDraft" class="primary" hidden>确认并生成付款单</button>
       </div>
     </div>
+    <div id="planPPInfo" hidden></div>
+    <div id="planCheckResult" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     <p id="planNote" role="status"></p>
     <p id="planReason" hidden></p>
     <textarea id="planText" aria-label="开票需求文字" readonly rows="8" hidden></textarea>
@@ -288,9 +336,11 @@ export function createToolSite(
   directory: string,
   client: string,
   socket: string,
-  mode: "readonly" | "write" | "simulation" | "intranet" = "readonly",
+  mode: "readonly" | "write" | "simulation" | "intranet" | "intranet-simulation" = "readonly",
 ): ToolSite {
   // Only the disconnected test harness can select the simulation label.
+  const intranet = mode === "intranet" || mode === "intranet-simulation";
+  const simulation = mode === "simulation" || mode === "intranet-simulation";
   const readOnly = mode !== "write" && mode !== "simulation";
   if (!isAbsolute(directory) || !isAbsolute(socket)) throw Error("tool_paths");
   const get = reviewedAssets(directory);
@@ -300,7 +350,9 @@ export function createToolSite(
   const script =
     local("desk.js") +
     "\n;\n" +
-    (mode === "simulation"
+    local("uploaded-invoices.js") +
+    "\n;\n" +
+    (simulation
       ? engine
           .replace("这会在艾诺科写入真实附件。", "本机模拟上传，不写入真实艾诺科。")
           .replace(
@@ -335,6 +387,8 @@ export function createToolSite(
         '<div id="billing" hidden></div>',
       )
       .replace('id="reportBlank" class="batchBlank" hidden', 'id="reportBlank" class="batchBlank"')
+      .replace('<button class="sub" id="moreBatch"',
+        '<button type="button" id="recheckBatch" disabled title="只查询异常和未上传的单据，不发送附件">重新核对本批</button><button class="sub" id="moreBatch"')
       .replace("还没有导入批次", "请导入文件或选择批次")
       .replace("查看以前的单据", "查看本人记录")
       .replace('id="pause"', 'id="pause" hidden')
@@ -343,17 +397,28 @@ export function createToolSite(
         <div class="group" id="deskTools">`)
       .replace('<form id="planForm" class="billPanel">', planHistory())
       .replace(/<section class="billPanel" id="planResult"[\s\S]*?(?=<div id="review" hidden>)/, planResult())
-      .replace(
-        "打开自动上传，或核对后批量提交。",
-        mode === "intranet" ? "站内上传已暂停，原有记录保留。" : readOnly ? "本机验收不向艾诺科写入。" : "打开自动上传，或核对后批量提交。",
-      )
       .replaceAll("Junto", "WeaveOps"),
   );
   return {
     socket,
     writes: !readOnly,
+    intranet,
     assets,
-    render(req, res, actor, item, allowed, plan) {
+    render(req, res, actor, item, allowed, plan, edge) {
+      const uploadWrites = !readOnly || (intranet && !!edge?.upload);
+      const reviewWrites = !readOnly || (intranet && !!edge?.review);
+      const autoUploads = uploadWrites && (!intranet || !!edge?.autoUpload);
+      const canPick = intranet && allowed.includes("upload") && allowed.includes("review");
+      const withPicker = canPick ? main
+        .replace('<button id="pickBatch"', '<button type="button" id="pickUploaded">已上传发票对账</button><button id="pickBatch"')
+        .replace('<h2>供应商发票</h2>', '<h2>供应商发票</h2><button type="button" id="reviewUploaded">选择已上传发票</button>') : main;
+      const markup = autoUploads ? withPicker : withPicker.replace(
+        '<b id="modeTitle">仅核对</b>',
+        uploadWrites ? '<b id="modeTitle">手动确认上传</b>' : '<b id="modeTitle">仅核对</b>',
+      ).replace(
+        "打开自动上传，或核对后批量提交。",
+        uploadWrites ? "核对后手动确认单份或批量上传。" : intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。",
+      );
       const tabs = toolbox
         .filter((t) => allowed.includes(t.id))
         .map(
@@ -366,10 +431,10 @@ export function createToolSite(
         .join("");
       const content = plan?.settings ? planSettings(plan.rule) :
         `<div hidden>${hidden}<span id="host"></span><button id="connect"><span></span></button></div>
-<main class="wrap"><div id="woNotice" role="alert" hidden></div>${main.replace('id="pageTitle">发票与合同<', 'id="pageTitle">' + item.title + "<").replace("将文件交给 WeaveOps 处理，随时查看核对和上传结果。", item.detail)}`;
-      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${mode === "intranet"}" data-simulation="${mode === "simulation"}" data-upload="${allowed.includes("upload")}"${plan ? ` data-plan-rule='${JSON.stringify(plan.rule)}'` : ""}>
+<main class="wrap"><div id="woNotice" role="alert" hidden></div>${markup.replace('id="pageTitle">发票与合同<', 'id="pageTitle">' + item.title + "<").replace("将文件交给 WeaveOps 处理，随时查看核对和上传结果。", item.detail)}`;
+      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${intranet}" data-simulation="${simulation}" data-upload="${allowed.includes("upload")}" data-upload-writes="${uploadWrites}" data-review-writes="${reviewWrites}" data-auto-uploads="${autoUploads}"${plan ? ` data-plan-rule='${JSON.stringify(plan.rule)}'` : ""}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${plan?.settings ? "开票上限设置" : item.title} · WeaveOps</title><link rel="icon" href="${base}mark.svg">
+<title>${plan?.settings ? "开票上限设置" : item.title} · WeaveOps</title><link rel="icon" href="/branding/jingwei.svg" type="image/svg+xml" sizes="any">
 <link rel="stylesheet" href="${base}desk.css"><script defer src="${base}${plan?.settings ? "plan-settings" : "desk"}.js"></script></head>
 <body><header><div class="wrap wo-bar">
 <a class="wo-home" href="/toolbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回 WeaveOps</a>
@@ -377,7 +442,7 @@ export function createToolSite(
 ${plan?.administrator && !plan.settings ? '<a class="wo-account" id="planSettingsLink" href="/toolbox/plan/settings" target="_blank" rel="noopener noreferrer">开票上限设置</a>' : ""}
 <a class="wo-account" id="woAccount" href="/system-settings/ainuoke-account" target="_blank" rel="noopener noreferrer" ${item.id === "plan" ? "hidden" : ""}>艾诺科账号配置</a>
 </div></header>
-${mode === "simulation" && !plan?.settings ? '<div class="wrap wo-simulation" role="status">本机验收 · 模拟艾诺科，仅使用测试文件</div>' : ""}
+${simulation && !plan?.settings ? '<div class="wrap wo-simulation" role="status">本机验收 · 模拟艾诺科，仅使用测试文件</div>' : ""}
 ${content}`;
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("X-Content-Type-Options", "nosniff");

@@ -31,7 +31,6 @@ class TestIssueReads(unittest.TestCase):
         self.export = [dict(self.detail, BillNo="E")]
         self.trim = [dict(self.detail, CKType=DOMESTIC), dict(self.detail, id=33, CKType=EXPORT)]
         self.change = lambda report, query, rows: None
-        self.overflow = False
         ctx = patch.dict(os.environ, {FLAG: "1"})
         ctx.start()
         self.addCleanup(ctx.stop)
@@ -56,11 +55,10 @@ class TestIssueReads(unittest.TestCase):
                 rows = self.trim
         rows = [dict(r) for r in rows]
         self.change(report, query, rows)
-        large = report == 6086356 and (self.overflow == "always" or self.overflow and "FDate" not in query)
-        if large:
-            rows = [rows[0]] * 750
-        return dict(reObj={"isOk": True}, reportId=report, dataCount=751 if large else len(rows),
-                    pageIndex=1, pageSize=750, dataList=json.dumps({"rows": rows}))
+        if "FDate" in query:
+            rows = [r for r in rows if r["FDate"] == query["FDate"]]
+        return dict(reObj={"isOk": True}, reportId=report, dataCount=len(rows),
+                    pageIndex=1, pageSize=750, dataList=json.dumps({"rows": rows[:750]}))
 
     def run_pair(self, legacy=False):
         spec = dict(report="6087051", contracts=["TEST"])
@@ -126,13 +124,68 @@ class TestIssueReads(unittest.TestCase):
         self.change = change
         self.assertEqual(self.run_pair(), {"problem": "logistics_ledger_changed"})
 
-    def test_bad_partition_and_oversize(self):
+    def test_bad_partition(self):
         def change(report, query, rows):
             if report == 6086913 and query.get("CKType") == EXPORT:
                 rows.clear()
         self.change = change
-        self.overflow = True
         self.assertEqual(self.found(), ["32"])
-        self.assertEqual(sum("FDate" in q for _, q in self.requests), 2)
-        self.overflow = "always"
+
+    def fill_first_day(self):
+        for i in range(748):
+            filler = dict(self.detail, id=1000+i, BillNo=f"E{i}")
+            self.export.append(filler)
+            self.trim.append(dict(filler, CKType=EXPORT))
+
+    def test_oversize_does_not_hide_reversal_outside_candidate_dates(self):
+        reversal = dict(self.detail, id=801, FDate="2026-01-03", Num=-1, TotalNum=-1, num_dyc=0)
+        self.fabric.append(reversal)
+        self.trim.append(dict(reversal, CKType=DOMESTIC))
         self.assertEqual(self.found(), [])
+        self.fill_first_day()
+        self.assertEqual(self.found(), [])
+
+    def prepare_split(self):
+        self.fill_first_day()
+        other = dict(self.detail, id=66, BillNo="X", InStoreNo="R2", FDate="2026-01-04")
+        self.fabric.append(other)
+        self.trim.append(dict(other, CKType=DOMESTIC))
+        self.lines.extend([dict(line, id=66, ckmxid=66, ckdh="X", rkdh="R2", ckrq=other["FDate"])
+                           for line in self.lines])
+        return other["FDate"]
+
+    def test_split_dates_must_cover_every_row_before_classification(self):
+        second_day = self.prepare_split()
+        self.assertEqual(self.found(), ["31", "66", "32", "66"])
+        reversal = dict(self.detail, id=801, FDate="2026-01-03", Num=-1, TotalNum=-1, num_dyc=0)
+        self.fabric.append(reversal)
+        self.trim.append(dict(reversal, CKType=DOMESTIC))
+        self.assertEqual(self.found(), [])
+        reversal["FDate"] = self.trim[-1]["FDate"] = second_day
+        self.assertEqual(self.found(), ["66", "66"])
+        reversal["FDate"] = self.trim[-1]["FDate"] = self.detail["FDate"]
+        self.assertEqual(self.found(), [])  # Even one oversized day invalidates the scope.
+
+    def test_split_rejects_changed_total_or_substituted_rows(self):
+        self.prepare_split()
+
+        def changed_total(report, query, rows):
+            if report == 6086356 and not query.get("FDate") and len(self.requests) % 2 == 0:
+                rows.append(dict(self.detail, id=888))
+        self.change = changed_total
+        self.assertEqual(self.run_pair(), {"problem": "logistics_ledger_changed"})
+
+        def substituted(report, query, rows):
+            if report == 6086356 and query.get("FDate"):
+                rows[1]["BillNo"] = "changed"
+        self.change = substituted
+        self.assertEqual(self.found(), ["31", "66"])
+
+    def test_unproven_fabric_day_cannot_clear_other_dates(self):
+        second_day = self.prepare_split()
+
+        def incomplete(report, query, rows):
+            if report == 6086913 and query.get("FDate") == second_day and query.get("CKType") == DOMESTIC:
+                rows.clear()
+        self.change = incomplete
+        self.assertEqual(self.found(), ["32", "66"])

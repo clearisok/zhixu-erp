@@ -52,9 +52,10 @@ export function trackingTotals(
       if (j === 22) {
         // A missing PO is inapplicable, not a zero difference or a missing receipt.
         if (!r.ps.length && !r.incomplete) continue;
-        if (receipts.reason) cell.pending++;
+        if (receipts.difference === null) cell.pending++;
         else {
           cell.known++;
+          cell.sum = round(cell.sum + receipts.difference);
           cell.short = round(cell.short + receipts.short);
           cell.over = round(cell.over + receipts.over);
         }

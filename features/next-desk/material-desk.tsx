@@ -28,12 +28,12 @@ import { MaterialTotals } from "./material-totals";
 import { MaterialFollowUp } from "./material-follow-up";
 import { GroupEditor } from "./order-group-editor";
 import { useMaterialFields } from "./material-field-groups";
-import { fieldColumns, fieldModes as modes } from "../../server/cargo/material-fields";
+import { fieldColumns, fieldModes as modes, isGarmentField } from "../../server/cargo/material-fields";
 import { OrderGroupBar } from "./order-group-bar";
 import { scopeParams, usePersonalGroups } from "./order-group-selection";
 import { MaterialSettings, fmt, gapTone } from "./material-settings";
 import {
-  exportFields, itemDescription, quantityDisplay, unitLabel, type trackingExport,
+  exportFields, garmentCell, itemDescription, quantityDisplay, unitLabel, type trackingExport,
 } from "../../server/cargo/tracking-export";
 import { adviceColumns, adviceRows } from "../../server/cargo/tracking-advice";
 import type { TrackingResult } from "../../server/cargo/tracking-page";
@@ -52,7 +52,7 @@ const gridClass: Record<View, string> = {
   常用列: "mt-main",
   入库: "mt-stock mt-more",
   出运: "mt-sent mt-more",
-  "全部 23 列": "mt-wide",
+  "全部 26 列": "mt-wide",
 };
 type State = Options & {
   view: View;
@@ -85,6 +85,7 @@ function saveWorkbook(
     } else {
       fields.forEach((j, i) => {
         sheet.getColumn(i + 1).width = j === -1 ? 64 : j === 4 || j === 20 ? 40 : 22;
+        if (isGarmentField(j)) sheet.getColumn(i + 1).alignment = { wrapText: true, vertical: "middle" };
       });
     }
     // Excel displays the hint while the underlying quantity remains summable.
@@ -130,6 +131,7 @@ function cell(
       </div>
     );
   if (j === 5) return <strong>{v[j]}</strong>;
+  if (isGarmentField(j)) return <span className="mt-garment">{garmentCell(r, j).text}</span>;
   if (j < 7 || j === 21)
     return (
       <span className={"mt-field f" + j}>{v[j] || (j === 6 ? unit : "—")}</span>
@@ -144,12 +146,10 @@ function cell(
       <button
         className="mt-qty mt-po-gap"
         data-field={columns[j]}
-        aria-label={[r.style, iname(r), columns[j], po.reason || `欠 ${fmt(po.short)} · 余 ${fmt(po.over)} ${unit}`].join(" ")}
+        aria-label={[r.style, iname(r), columns[j], po.reason].join(" ")}
         onClick={() => open(r, j)}
       >
-        {po.reason ? (po.reason === "未见采购单" ? "无采购单" : "待核") : (
-          <><span className="mt-deficit">欠 {fmt(po.short)}</span> · <span className="mt-met">余 {fmt(po.over)}</span></>
-        )}
+        {po.reason === "未见采购单" ? "无采购单" : "待核"}
       </button>
     );
   }
@@ -174,7 +174,7 @@ function cell(
         r.style,
         iname(r),
         label,
-        gap ? (j === 22 ? (x < 0 ? "未收足" : "已收足") : (x < 0 ? "欠料" : "已满足")) : "",
+        gap && j === 11 ? (x < 0 ? "欠料" : "已满足") : "",
         text,
         j === 20 ? arrivalHint : unit,
         status === "confirmed" ? "已确认" : hint,
@@ -357,7 +357,7 @@ export function MaterialDesk({
   }, [inDetail, ready, origin]);
   const area = advice ? "出运建议" : "物料详情";
   const custom = fields.current && fieldColumns(fields.current.ids, flat);
-  const wide = !custom && view === "全部 23 列";
+  const wide = !custom && view === "全部 26 列";
   const normal = !custom && view === "常用列";
   const cols = custom ?? (flat && !wide ? [1, ...modes[view]] : modes[view]);
   const selection = advice ? "advice" : fields.current?.ids.join(",") ?? view;
@@ -425,7 +425,7 @@ export function MaterialDesk({
   );
   const header = (c: string) => {
     const n = columns.findIndex((x) => x === c);
-    if ((n < 7 || n === 21) && !(flat && n === 1)) return { content: c };
+    if ((n < 7 || n === 21 || isGarmentField(n)) && !(flat && n === 1)) return { content: c };
     const Mark = sort === n ? (desc ? ArrowDown : ArrowUp) : ArrowUpDown;
     return {
       sort:

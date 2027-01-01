@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "63114b38fadbd5ad1f308b1d17ff2714fe22bc8b",
-  "verifiedAt": "2026-12-30",
+  "baselineSha": "4a1b2e22c2f493934e931bee2cb92ebb5342fe17",
+  "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -7910,6 +7910,378 @@
         "next-plan-289-v2-decisions-20261229"
       ],
       "changeReason": "Preserve quote and order decisions alongside grouped invoicing and independent personal sessions for matching ERP usernames."
+    },
+    {
+      "id": "next-289-precheck-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "90956b3c65b6ca3b50a02c2d7bf0299b62e5b943",
+      "sha256": "03a1ffbd501f39dc93af46a45f8fb1ee0c53eb99d1e19cb4a020e49232fb5a0d",
+      "supersedes": "next-289-275-300-decisions-20261230",
+      "changeReason": "Separate read-only invoice prechecks from the existing explicit draft confirmation."
+    },
+    {
+      "id": "next-275-v39-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b7f04f02da7696c4693907073be9d42dbca7a11a",
+      "sha256": "3fb4755d41da48d08a6a74b870530d0c5c377d49c99e6077472d972e54f3d8e1",
+      "supersedes": "next-289-275-300-decisions-20261230",
+      "changeReason": "D275-V3.9 records explicit three-way review, version checks and handling of uncertain upload outcomes."
+    },
+    {
+      "id": "next-275-v39-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "b7f04f02da7696c4693907073be9d42dbca7a11a",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v38-business-rules",
+      "changeReason": "D275-V3.9 limits recovery to the current editable revision and retries to known non-commits."
+    },
+    {
+      "id": "next-275-v39-decision-log-after-305",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b73bac1e788bc6214f1b7c88c10dcc883c4b4195",
+      "sha256": "3fb4755d41da48d08a6a74b870530d0c5c377d49c99e6077472d972e54f3d8e1",
+      "supersedes": "next-275-v39-decision-log",
+      "changeReason": "Preserve the unchanged V3.9 document from the quote branch at the integration of main after PR #305. Main did not change this document."
+    },
+    {
+      "id": "next-275-v39-business-rules-after-305",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "b73bac1e788bc6214f1b7c88c10dcc883c4b4195",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v39-business-rules",
+      "changeReason": "Preserve the unchanged V3.9 document from the quote branch at the integration of main after PR #305. Main did not change this document."
+    },
+    {
+      "id": "next-275-v39-decision-log-after-310",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "38d909a201a6f556ea0c306f0fa5c89a2340aa9b",
+      "sha256": "2d23d2ad6c2efc9c0a7ebc08454868e98b46550cee2f6d4d22e1f1c388936792",
+      "changeReason": "Retain D289-V2.2 and D275-V3.9 together following the integration of main after PR #310.",
+      "mergeOf": [
+        "next-289-precheck-decisions-20261230",
+        "next-275-v39-decision-log-after-305"
+      ]
+    },
+    {
+      "id": "next-275-v39-business-rules-after-310",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "38d909a201a6f556ea0c306f0fa5c89a2340aa9b",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v39-business-rules-after-305",
+      "changeReason": "Record the unchanged D275-V3.9 business rules on the integration tree based on main after PR #310."
+    },
+    {
+      "id": "next-275-v39-decision-log-after-312",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6013dbd91b1dadf7b722376488b8e05b1bcf92b6",
+      "sha256": "2d23d2ad6c2efc9c0a7ebc08454868e98b46550cee2f6d4d22e1f1c388936792",
+      "supersedes": "next-275-v39-decision-log-after-310",
+      "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
+    },
+    {
+      "id": "next-275-v39-business-rules-after-312",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "6013dbd91b1dadf7b722376488b8e05b1bcf92b6",
+      "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
+      "supersedes": "next-275-v39-business-rules-after-310",
+      "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
+    },
+    {
+      "id": "next-289-filtered-status-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "826468d68e496453b4ab760bbb5c85ed1ea320fa",
+      "sha256": "6f752ea4780a689c14c2a273f2a31d459004249d5b83175d57f618e9576d022b",
+      "supersedes": "next-275-v39-decision-log-after-312",
+      "changeReason": "Keep existing decisions and record the narrowly filtered payable status compatibility for both prechecks and draft validation."
+    },
+    {
+      "id": "next-289-readback-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bd5a79c9dda199f618a2033e7e9b695bdde686bb",
+      "sha256": "a2dcce4cf67777d6afbbeaa2e09a4356b4583fa7c7413b518359b681227941b9",
+      "supersedes": "next-289-filtered-status-decisions-20261230",
+      "changeReason": "Keep earlier decisions and record the restricted receipt-bound readback of an existing payment application."
+    },
+    {
+      "id": "next-289-first-save-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "84d6e288d80e10008c8817452c7997ab61552540",
+      "sha256": "b0421fa728fb54b9cd5a33c9464614facf9091f02c825e9de6915179809b285c",
+      "supersedes": "next-289-readback-decisions-20261230",
+      "changeReason": "Keep prior decisions and limit the two-place declaration comparison to payment detail checks before and after ordinary draft save and during historical readback."
+    },
+    {
+      "id": "next-315-toolbox-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3f876592f453db43848e2fab0ffa5b02a61257c8",
+      "sha256": "237375275a0c1fc9ab7a0fd25e252611c68cfcef1510b2bfa18a0980a69e77d3",
+      "supersedes": "next-275-v39-decision-log-after-312",
+      "changeReason": "Record D315 and keep the earlier decision history. The scoped intranet upload and reconciled draft operations remain disabled by default."
+    },
+    {
+      "id": "next-315-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "58152a369d25485962065e97efd46ca518e53a31",
+      "sha256": "ced7dc0571bfc5a26376073400be36509a6f20eb7966d5910556d00c85d5e0d3",
+      "mergeOf": [
+        "next-289-first-save-decisions-20261230",
+        "next-315-toolbox-decisions-20261230"
+      ],
+      "changeReason": "Retain the complete main and #315 decision histories and record the manual-only synthetic upload trial."
+    },
+    {
+      "id": "next-289-existing-pp-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8c3b0e928e5bee56f72866fdd19c189724528fff",
+      "sha256": "61c8dc10051f31cae86929947fb3945017add395d27cdf25483f4ce82e419458",
+      "supersedes": "next-289-first-save-decisions-20261230",
+      "changeReason": "Record the approved second source for authenticated employees, a separate confirmation to update the same owned draft, and verification before and after saving."
+    },
+    {
+      "id": "next-289-existing-pp-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8ede881d358828fbf3b5ed975d813d721f0ccd92",
+      "sha256": "355df8ab590c634bdaab2f3186c294810578ba60f4c5eae61f47faa8a2464540",
+      "mergeOf": [
+        "next-315-merge-decisions-20261231",
+        "next-289-existing-pp-decisions-20261231"
+      ],
+      "changeReason": "Preserve both reviewed decision histories and keep existing PP updates separate from manual uploads and invoice reconciliation."
+    },
+    {
+      "id": "next-327-material-field-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9ac4ae5702136b7dd55e84c44267c927d062f1d5",
+      "sha256": "740ab77619d5dcadc7eef05959faedd93ed676321ead26db72dfa3c8db93cd7d",
+      "supersedes": "next-289-existing-pp-merge-decisions-20261231",
+      "changeReason": "Record D327 for personal material column order, order colour quantities and usage including loss. Preserve existing demand and inventory rules."
+    },
+    {
+      "id": "next-330-net-receipts-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "202070dfa3b7d71b1ef6847671d587e29b1a17dc",
+      "sha256": "e10a6b79db4efc109832705e3c884e82762ddf4b821ab09e3a83812772cdca8a",
+      "supersedes": "next-327-material-field-decisions-20261231",
+      "changeReason": "Record D330 for signed purchase receipt differences in the list, totals and workbook. Preserve individual purchase orders and follow-up rules."
+    },
+    {
+      "id": "next-332-personal-idle-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "931b55ab87d8e56156954f7897cd99f1eafe5c9e",
+      "sha256": "c0ae42707cda7625a670f56a3929de207471072f0b150a0540f63ebec3e979ca",
+      "supersedes": "next-330-net-receipts-decisions-20261231",
+      "changeReason": "Record D332 removing the local idle timeout for valid personal sessions. Preserve expiry, revocation and connection checks."
+    },
+    {
+      "id": "next-326-user-tool-grants-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "0035cc0342b944f6c47a724ccc01d00af71f11a5",
+      "sha256": "e4bf7723cbaa44416dca13252adcd279075f0ca2388e38491dce4a3d02164218",
+      "supersedes": "next-289-existing-pp-merge-decisions-20261231",
+      "changeReason": "Record independent user grants for confirmed uploads and invoice reconciliation drafts with live authorization checks. Keep invoice planning and existing PP updates independent."
+    },
+    {
+      "id": "next-326-toolbox-merge-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a033951aa33345a7f06cb23d94653c3a64937123",
+      "sha256": "c9190eb4335d0ac7246988e346012bd10065b86255360b083f7d319633e046f8",
+      "mergeOf": [
+        "next-332-personal-idle-decisions-20270101",
+        "next-326-user-tool-grants-decisions-20261231"
+      ],
+      "changeReason": "Retain the separate toolbox grants and contract recheck with the material, receipt and personal session decisions from main."
+    },
+    {
+      "id": "next-275-v310-decision-log",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7f3ff997ef7ea15b5d060fcb4ee416cb4e56c593",
+      "sha256": "0abc30250b42f587321f7082712d03a3e7f8e2f5ceb2d5b27b5c49af7cb18841",
+      "supersedes": "next-275-v39-decision-log-after-312",
+      "changeReason": "记录报价工作台按权限先统计再分页的读取决策，保留 v3.9 和后续主线决策。"
+    },
+    {
+      "id": "next-275-v310-business-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "7f3ff997ef7ea15b5d060fcb4ee416cb4e56c593",
+      "sha256": "772fd4c9bc7b8abe0dd8b10a4b0eccd3e56ede7660c876a7410acc6c9e96a7bc",
+      "supersedes": "next-275-v39-business-rules-after-312",
+      "changeReason": "记录报价工作台按款去重、按方案和逐色订单判断待办的规则，保留原成交与成本口径。"
+    },
+    {
+      "id": "next-275-v310-decision-log-integrate-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "595384a9ffa51ddecc4e6c7a96cb4a6fc8d7931f",
+      "sha256": "1afabcf03f45f60402ff5f79a42b7278205796ac9ba8ee0c4ef967ac8fdad7ec",
+      "mergeOf": [
+        "next-326-toolbox-merge-decisions-20270101",
+        "next-275-v310-decision-log"
+      ],
+      "changeReason": "合并报价工作台 v3.10 与工具箱授权等主线决策，保留双方历史。"
+    },
+    {
+      "id": "next-275-v310-business-rules-integrate-20270101",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "595384a9ffa51ddecc4e6c7a96cb4a6fc8d7931f",
+      "sha256": "772fd4c9bc7b8abe0dd8b10a4b0eccd3e56ede7660c876a7410acc6c9e96a7bc",
+      "supersedes": "next-275-v310-business-rules",
+      "changeReason": "在合并主线的提交上核实原 v3.10 报价待办规则，正文与报价分支一致。"
+    },
+    {
+      "id": "issue298-sync-audit-v1-20261229",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "adcd9b32bea75e0ea92807a2ee137ad6a77396c6",
+      "sha256": "e36c3768a2ecc93a1defb62d7193fc299fc9c9b6b247fca9acb63d3841bb1ba5",
+      "supersedes": "next-material-recovery-audit-20261225",
+      "changeReason": "Document applied filters, full batch export confirmation and keyboard focus in Next sync records v1."
+    },
+    {
+      "id": "issue298-sync-audit-voiceover-20261229",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "43d218115e25d88fd39bbdea18c1d97dd77ca632",
+      "sha256": "52eac5900423dbdc50a0e5cc2db2563ce471ea398d8f0a68cc88db203f86ded6",
+      "supersedes": "issue298-sync-audit-v1-20261229",
+      "changeReason": "Document Safari keyboard skip, range announcements, accessible row names and VoiceOver verification limits."
+    },
+    {
+      "id": "issue298-sync-audit-responsive-20261229",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "cea9730cc5afa0e7ab03e21c6540d9e8b23665e8",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-voiceover-20261229",
+      "changeReason": "Document visible row actions, independent table scrolling and responsive input checks for sync records v1."
+    },
+    {
+      "id": "issue298-sync-audit-integration-a0ca346c",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "9a8d5235d0e7c882ff8bdb86670bb89261bf37cb",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-responsive-20261229",
+      "changeReason": "Preserve sync records v1, Safari accessibility and responsive acceptance criteria when integrating main after PR #297."
+    },
+    {
+      "id": "issue298-sync-audit-integration-84a18c28",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "5289e7cb56007c2df6976738032bd7c22dedbf79",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-integration-a0ca346c",
+      "changeReason": "Retain the previously integrated sync records v1 evidence when importing the order refresh changes from main after PR #301."
+    },
+    {
+      "id": "issue298-sync-audit-integration-4c934a4e",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "37804460709ed36f436d02b1c08f2e69a4a043bf",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-integration-84a18c28",
+      "changeReason": "Retain the previously integrated sync records v1 evidence when importing the order size corrections from main after PR #302."
+    },
+    {
+      "id": "issue298-sync-audit-integration-fefd41ae",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "2918f9761597dfa1db1b3b8d6ee23b67cedaa895",
+      "sha256": "c4b28058df7a4d01bc0b252766bb08d2cd883477b2b6c112cecdad9cba6a8f55",
+      "supersedes": "issue298-sync-audit-integration-4c934a4e",
+      "changeReason": "Preserve the sync records evidence from the branch alongside the quote accuracy evidence imported from PR #303."
+    },
+    {
+      "id": "issue298-sync-audit-filter-validation-20261230",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "7d0be7f2407991bbba529a725ea0f7278d20e041",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-integration-fefd41ae",
+      "changeReason": "Document local filter validation, retained pagination, and accessible correction without changing the read or export API."
+    },
+    {
+      "id": "issue298-sync-audit-integration-c397116b",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "c75ab726b95f3efc92f8cfbb20d29d6dc0a63fef",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-filter-validation-20261230",
+      "changeReason": "Preserve the validated filter feedback and audit history alongside the invoice correction records from PR #296."
+    },
+    {
+      "id": "issue298-sync-audit-integration-63114b38",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "2a16488fbed83f6b8225612f9742459500d19f7b",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-integration-c397116b",
+      "changeReason": "Preserve the sync audit evidence when integrating the Next home screen metadata from PR #305."
+    },
+    {
+      "id": "issue298-sync-audit-integration-332569c2",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "49ac2d35b7630fa3b0a41a12a927df84273ce4bc",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-integration-63114b38",
+      "changeReason": "Preserve the unchanged sync audit document and its evidence when integrating the shipping header and quote follow-up tasks from PRs #322 and #316."
+    },
+    {
+      "id": "next-315-linked-review-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "292b39490f448460eebe03fcfea82ac7b17dfa74",
+      "sha256": "7a58e905915e33857d28d37d5ef7fe790775b0ca2bd0c8b437a1f08fcf593b25",
+      "supersedes": "next-315-merge-decisions-20261231",
+      "changeReason": "Keep independent personal write grants and record read-only selection of verified invoice uploads before separate draft confirmation."
+    },
+    {
+      "id": "next-315-linked-review-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "485eb8fff91df94c313e5d1d67c30e574bec15f9",
+      "sha256": "57c2eb67ddacd6ba68e7b92898d1708d8f4402a326e103b53fc32593c58dd3fe",
+      "mergeOf": [
+        "next-289-existing-pp-merge-decisions-20261231",
+        "next-315-linked-review-decisions-20261231"
+      ],
+      "changeReason": "Preserve both decision histories. Invoice planning access does not grant personal upload selection or payment draft creation."
+    },
+    {
+      "id": "next-315-linked-review-managed-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "14f84d325a6f80faf8d63b3030ad881718d231ef",
+      "sha256": "551a924cfd79411fff3aa9dadf0cd5d7a8b232ce1d228f720de44b4a08f233a4",
+      "mergeOf": [
+        "next-275-v310-decision-log-integrate-20270101",
+        "next-315-linked-review-merge-decisions-20261231"
+      ],
+      "changeReason": "保留 #277 主线与 #325 两侧决策，核对已上传发票选票与 #326 按人分项授权的边界。"
     },
     {
       "id": "next-309-issue-rules",

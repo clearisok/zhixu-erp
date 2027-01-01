@@ -4,6 +4,7 @@ import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { relay, receive, validate } from "../edge/relay.js";
+import { planSteps } from "../edge/plan-drafts.js";
 
 function packet() {
   const row = {
@@ -29,6 +30,11 @@ test("only the closed personal draft operation is opt-in", (t) => {
   process.env.WEAVEOPS_PLAN_DRAFTS = "1";
   assert.throws(() => validate("public", cmd));
   assert.equal(validate("personal", cmd), 180000);
+  const source = { pp: "PP9900001", stamp: "c".repeat(64) };
+  const original = (existing: object) => validate("personal", { ...cmd, plan: { ...cmd.plan, existing } });
+  assert.equal(original(source), 180000);
+  for (const change of [{ pp: "" }, { pp: 42 }, { stamp: "unknown" }, { generate: true }])
+    assert.throws(() => original({ ...source, ...change }));
   const row = cmd.plan.scope[0];
   const sample = { ...row, id: "42", ticket: 2, declaration: "样衣", item: "", bgQty: "0", declared: "0" };
   const mixed = { ...cmd.plan, count: 2, expected: "10.00", ids: ["41", "42"],
@@ -157,4 +163,23 @@ test("the private relay runs the pinned PP engine offline through the Python per
   });
   assert.deepEqual(steps.filter((step) => step !== "read"), ["generate", "save", "finish"]);
   assert.deepEqual(await pending, { state: "draft", pp: "PP9900001", message: "已保存并回查付款单草稿。" });
+});
+
+test("manual PP permits reads, one ordinary save and verification, never generation", () => {
+  const pp = "PP9900001";
+  const task = planSteps(pp);
+  const receipt = { state: "draft", pp, message: "" };
+  assert.throws(() => task.permit("save"));
+  for (let i = 0; i < 5; i++) task.permit("read");
+  assert.throws(() => task.permit("generate"));
+  assert.equal(task.accepts(receipt), true); // Verified and already balanced.
+  assert.equal(task.accepts({ ...receipt, pp: "PP9900002" }), false);
+  task.permit("save");
+  assert.throws(() => task.permit("save"));
+  task.permit("finish");
+  assert.equal(task.accepts(receipt), false);
+  task.permit("read");
+  task.permit("read");
+  assert.equal(task.accepts(receipt), true);
+  assert.throws(() => task.permit("generate"));
 });

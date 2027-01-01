@@ -11,7 +11,7 @@ from .next_logistics import FixedReport, MATERIAL, transport_problem
 
 # Exact conditions only. Only material events linked back to the same order, kind
 # and primary line are eligible downstream. Do not request prices or user fields.
-BASE = "ExpContractNo id SupplyType CnName CnColor TotalNum QtyUnit createTime "
+BASE = "ExpContractNo id SupplyType CnName CnColor TotalNum QtyUnit createTime Num Lost "
 IN = "InsideOrderNo id Num TotalNum QtyUnit PurContractNo "
 LEDGERS = {
     "6087051": (0, " ".join(MATERIAL)),

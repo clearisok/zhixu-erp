@@ -28,7 +28,7 @@ export function allowedBusinessColumns(permissions: readonly string[]): Business
 }
 export type CostSlice = Pick<PriceVersion, "pricingParameters" | "fabrics" | "trims" | "labor" | "otherCosts">;
 export type ConfirmationFact = { linkage: "linked" | "unlinked" | "unknown"; labor: string | null; garment: string | null; currency: "CNY" | "USD" | null; confirmed: boolean; termsVersion: number | null };
-export type BusinessVersion = { id: string; name: string; quantity: string | null; cost?: unknown; publishedQuote?: string; confirmation?: ConfirmationFact };
+export type BusinessVersion = { id: string; name: string; shortName?: string; quantity: string | null; cost?: unknown; publishedQuote?: string; confirmation?: ConfirmationFact };
 export type BusinessSource = { id: string; quoteCode: string; version: number; revisionId: string; revisionLabel: string; status: string; baseInfo: QuoteBaseInfo; versions: BusinessVersion[] };
 const cell = (value: string | number | null, display = value === null ? "—" : String(value), numberFormat?: string): BusinessCell => ({ value, display, ...(numberFormat ? { numberFormat } : {}) });
 const moneyFormat = (currency: string, final = false) => `${currency === "USD" ? '"$"' : '"¥"'}#,##0.${final ? "0" : "00"}`;
