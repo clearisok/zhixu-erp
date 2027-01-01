@@ -1,9 +1,9 @@
-# 织序 Next · 报价工作台待办
+# 织序 Next · 报价中心 v3.10
 
-2026-12-30 · main **6216dd56565b7f6d896e1456b6eda8536d4f3543** · [#275 v3.10](tasks/active/issue275/quote-tasks-v310.md) · `feat/quote-tasks-275` · [用户授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8212371889)
+2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [PR #316 · 报价中心 v3.10](https://github.com/clearisok/zhixu-erp/pull/316) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8278085295)
 
-跟进中的方案工作台按当前查询范围统计六类待办。筛选后再分页，每款仅展示一条提示。成交订单按颜色匹配，负差额取同方案的确认价减含加成成本价，未确认不显示差额。权限不足时不返回该项计数或提示。沿用原确认、采用和汇率处理流程，没有数据库或写入规则变更。
+在已整合 [#322 出运页头](https://github.com/clearisok/zhixu-erp/pull/322) 的主线上，报价跟进按当前可见范围去重统计六类待办，筛选后分页，详情返回保留筛选。负差额按同一方案的确认价与含加成成本价计算。沿用原权限和写入规则。[范围与截图](tasks/active/issue275/quote-tasks-v310.md)
 
-功能提交 `7f3ff997`。[隔离验证与截图](tasks/active/issue275/quote-tasks-v310.md#验证)使用模拟资料，Next 报价浏览器 14 项和 Server 报价界面 89 项通过。发布前仍需独立授权和人工验收。本次只创建 PR，未合并、未部署。全范围统计按批读取，正式环境大数据量延迟尚未验证。历史订单批量关联不在本次范围。
+[上次 Next 发布](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8277452965) 已完成。第一批四项全部合并后统一发布，用户另行验收。正式库大范围查询的实际延迟仍待观察。
 
-[上次交接和主线整合](tasks/completed/2026-12-30-before-quote-275-v310/CURRENT_STATE.md)保留 #289 建单检查、#311 标志及 #275 报价恢复的记录。
+[上次主线](tasks/completed/2027-01-01-316-main/CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-316-pr/CURRENT_STATE.md)

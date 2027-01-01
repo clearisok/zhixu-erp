@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS wo_edition_install (
   captured_at timestamptz NOT NULL,
   source_digest text NOT NULL CHECK (source_digest ~ '^[a-f0-9]{64}$')
 );
+GRANT SELECT, INSERT (user_id, manual_upload, review_draft),
+  UPDATE (manual_upload, review_draft, legacy, revision) ON toolbox_user_grants TO quote_trial;
 GRANT SELECT ON wo_edition_install, wo_cargo_balance_v3 TO quote_trial;
 GRANT SELECT (version, exchange_rate, tax_factor, uplift_factor),
   INSERT (version, exchange_rate, tax_factor, uplift_factor, actor_id)

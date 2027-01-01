@@ -5,12 +5,25 @@ import socket
 import struct
 
 
+# Operations name only a business intent. All ordinary read requests keep
+# their original 64 KiB budget, including in a write-enabled installation.
+PERMISSIONS = {"plan-draft": "TOOL_PLAN_DRAFTS", "review-draft": "TOOL_EDGE_REVIEW_DRAFTS",
+               "upload": "TOOL_EDGE_UPLOADS"}
+
+
+def message_limit(action):
+    if action == "upload":
+        return 16 * 1024 * 1024
+    return 512 * 1024 if action in PERMISSIONS else 65536
+
+
 def call(message, timeout):
     body = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode()
-    draft = message.get("action") == "plan-draft"
-    if len(body) > (512 * 1024 if draft else 65536) or os.getuid() not in (10001, 10002):
+    action = message.get("action")
+    permission = PERMISSIONS.get("upload" if action == "cancel-upload" else action)
+    if len(body) > message_limit(action) or os.getuid() not in (10001, 10002):
         raise ValueError("edge_input")
-    if draft and (os.getuid() != 10002 or os.environ.get("TOOL_PLAN_DRAFTS") != "1"):
+    if permission and (os.getuid() != 10002 or os.environ.get(permission) != "1"):
         raise ValueError("edge_input")
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(timeout)

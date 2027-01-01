@@ -11,7 +11,7 @@ MATERIAL = ("ExpContractNo id lx insideorderno styleno GoodsNo CnName CnColor "
             "CnComposition ProductSpec SupplyType QtyUnit TotalNum SupplierName "
             "cgmxid cgnum rkmxid rknum ckmxid ckdh ckrq OutStoreNum "
             "cymxid cydh cyrq CYNum TransType Brand StyleColor MenFu KeZhong "
-            "cgdh cgrq cgjq InStorageNum rkdh rkrq ckhdyc").split()
+            "cgdh cgrq cgjq InStorageNum rkdh rkrq ckhdyc StyleColorcy Num Lost").split()
 INVOICE = "ckbillno cybillno invoiceno lx itemno".split()
 REPORTS = {"materials": ("6087051", MATERIAL, 500),
            "invoices": ("6087119", INVOICE, 1000),

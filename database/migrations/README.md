@@ -1,5 +1,9 @@
 # PostgreSQL migrations
 
+## 0084 · Next toolbox user grants
+
+New per-user upload and reconciliation-draft choices. Migration marks the previously active accounts eligible for legacy lookup without granting either action. New accounts start with no grants. Explicit choices replace legacy lookup atomically with team administration. The two operations still require their own service gates. Apply runtime privileges from `scripts/local-edition/access.sql` during authorized provisioning. Startup remains verify-only.
+
 0034 adds empty production calendars, date exceptions, sites, groups and outsource
 factories plus immutable actor/request outcomes. Stable resource identity,
 forward versions and disable-instead-of-delete guards do not import Browser

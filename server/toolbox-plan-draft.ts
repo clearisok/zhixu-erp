@@ -11,6 +11,7 @@ export type PaymentPlan = {
   supplier: string;
   expected: string;
   domestic: boolean;
+  existing?: { pp: string; stamp: string };
   purposes?: ("内销" | "退税候选")[];
   scope: unknown[];
 };
@@ -20,31 +21,55 @@ export type Receipt = {
   pp: string;
 };
 
-// Only the two private RPCs have access to server-owned sources. A check
-// never carries an application request ID or the generation capability.
+// Reads cannot acquire a write permit. The durable server-side snapshot
+// determines whether a confirmed command can create or only update one PP.
 function planCall(
   socketPath: string, actor: string, revision: string, rule: PlanRule,
-  cmd: { kind: "check"; plan: PaymentPlan } | { kind: "draft"; requestId: string; plan: PaymentPlan },
+  cmd:
+    | { kind: "existing"; input: Record<string, unknown> }
+    | { kind: "check"; plan: PaymentPlan }
+    | { kind: "readback"; pp: string; plan: PaymentPlan }
+    | { kind: "draft"; requestId: string; plan: PaymentPlan },
 ) {
-  const checking = cmd.kind === "check";
-  const body = JSON.stringify(checking ? { plan: cmd.plan } : { requestId: cmd.requestId, plan: cmd.plan });
+  const header = { existing: "X-Plan-Existing", check: "X-Plan-Check", readback: "X-Plan-Readback", draft: "X-Plan-Drafts" }[cmd.kind];
+  const body = JSON.stringify(cmd.kind === "existing" ? cmd.input : {
+    plan: cmd.plan,
+    ...(cmd.kind === "draft" ? { requestId: cmd.requestId } : {}),
+    ...(cmd.kind === "readback" ? { pp: cmd.pp } : {}),
+  });
   return new Promise<import("node:http").IncomingMessage>((resolve, reject) => {
     const call = request({
       socketPath, method: "POST", agent: false,
-      path: checking ? "/tasks/plan-check" : "/tasks/plan-draft",
+      path: "/tasks/plan-" + cmd.kind,
       headers: {
         "Content-Type": "application/json",
         "Content-Length": Buffer.byteLength(body),
         "X-Tool-Actor": actor,
         "X-Tool-Revision": revision,
         "X-Plan-Rule": JSON.stringify(rule),
-        [checking ? "X-Plan-Check" : "X-Plan-Drafts"]: "1",
+        [header]: "1",
       },
     }, resolve);
     call.once("error", reject);
-    call.setTimeout(checking ? 185000 : 245000, () => call.destroy(new Error("plan_timeout")));
+    call.setTimeout(cmd.kind === "draft" ? 245000 : 185000, () => call.destroy(new Error("plan_timeout")));
     call.end(body);
   });
+}
+
+export async function calculateExisting(
+  socket: string, actor: string, revision: string, rule: PlanRule, input: Record<string, unknown>,
+) {
+  try {
+    const response = await planCall(socket, actor, revision, rule, { kind: "existing", input });
+    const result = await readJsonBody(response, 12 * 1024 * 1024);
+    if (response.statusCode === 200 && result.originalPP && result._plan) return result;
+    if ([400, 409, 422].includes(response.statusCode ?? 0) &&
+        typeof result.error === "string" && result.error.length < 260)
+      throw new HttpError(409, "plan_existing_changed", result.error);
+  } catch (err) {
+    if (err instanceof HttpError && err.code === "plan_existing_changed") throw err;
+  }
+  throw new HttpError(503, "plan_existing_unavailable", "未能读取本人草稿，请检查内网连接和单号。");
 }
 
 // Only fixed labels and bounded counts may leave the personal service.
@@ -109,6 +134,30 @@ export async function checkPayables(
   }
 }
 
+// Expose only bounded, typed summaries. An empty header is meaningful on a
+// newly generated PP, so do not convert null to zero or to the planned amount.
+export async function readPayment(
+  socketPath: string, actor: string, revision: string, rule: PlanRule, plan: PaymentPlan, pp: string,
+) {
+  const unavailable = new HttpError(503, "plan_readback_unavailable", "未能核实内网原单，请核对连接和单据。");
+  try {
+    const response = await planCall(socketPath, actor, revision, rule, { kind: "readback", plan, pp });
+    const result = await readJsonBody(response, 1024);
+    if (response.statusCode !== 200 || Object.keys(result).length !== 8) throw unavailable;
+    const { draft, rows, linked, mismatched, payment, header, total, adjustment } = result;
+    const count = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+    const money = (v: unknown): v is string | null =>
+      v === null || (typeof v === "string" && /^-?(0|[1-9]\d{0,17})\.\d{2}$/.test(v));
+    if (typeof draft !== "boolean" || !count(rows) || rows < 1 || rows > 1000 ||
+        !count(linked) || linked > Math.min(rows, plan.count) || !count(mismatched) || mismatched > linked ||
+        (payment !== "wire" && payment !== "empty" && payment !== "other") ||
+        !money(header) || !money(total) || !money(adjustment)) throw unavailable;
+    return { draft, rows, linked, mismatched, payment, header, total, adjustment };
+  } catch {
+    throw unavailable;
+  }
+}
+
 // The browser never selects a route, supplies ERP rows or calls the personal
 // worker directly. This call can create an external document. No reconnect,
 // redirects, dispatch on startup, or cancellation/retry on browser disconnect.
@@ -122,8 +171,8 @@ export async function issueDraft(
 ): Promise<Receipt> {
   const unknown: Receipt = {
     state: "uncertain",
-    pp: "",
-    message: "未能确认建单结果，请先在艾诺科核对原单，勿重复生成。",
+    pp: plan.existing?.pp ?? "",
+    message: plan.existing ? "未能确认原草稿保存结果，请先回查原单。" : "未能确认建单结果，请先在艾诺科核对原单，勿重复生成。",
   };
   try {
     const response = await planCall(socketPath, actor, revision, rule, { kind: "draft", requestId, plan });
@@ -152,10 +201,11 @@ export async function issueDraft(
       !/^(?:PP[0-9]{7})?$/.test(pp)
     )
       return unknown;
+    if (plan.existing && pp && pp !== plan.existing.pp) return unknown;
     if (state === "draft" && pp) return { state, pp, message: "" };
     if (state === "rejected" && !pp)
       return { state, pp, message: message || "预检未通过，请核实明细。" };
-    if (state === "uncertain") return { ...unknown, pp, message: message || unknown.message };
+    if (state === "uncertain") return { ...unknown, pp: pp || unknown.pp, message: message || unknown.message };
     return unknown;
   } catch {
     return unknown;

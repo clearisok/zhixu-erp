@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import pg from "pg";
+import type { ToolboxPolicy } from "../toolbox.js";
 import { createApp } from "../app.js";
 import { synchronizePermissionCatalog } from "../auth/permissions.js";
 import { runMigrations } from "../db/migration-runner.js";
@@ -13,7 +14,7 @@ import { createSalesOrder } from "../sales-orders/repository.js";
 import { MemoryAttachmentStorage } from "../attachments/storage.js";
 import type { PermissionKey } from "../../features/permissions/model/permissions.js";
 
-export async function startCommercialSecurityFixture(staticDirectory?: string, prepare?: (quote: ReturnType<typeof createSyntheticQuoteFixture>) => void) {
+export async function startCommercialSecurityFixture(staticDirectory?: string, prepare?: (quote: ReturnType<typeof createSyntheticQuoteFixture>) => void, toolbox?: ToolboxPolicy) {
   const disposable = await startDisposablePostgres();
   const pool = new pg.Pool({ connectionString: await disposable.createDatabase("commercial_security") });
   let server: ReturnType<typeof createServer> | undefined;
@@ -35,7 +36,7 @@ export async function startCommercialSecurityFixture(staticDirectory?: string, p
     let origin="http://127.0.0.1";
     const origins=[origin];
     const errors:Record<string,unknown>[]=[];
-    server=createServer(createApp({pool,attachmentStorage:new MemoryAttachmentStorage(),logger:{error:event=>errors.push(event)},allowedOrigins:origins,staticDirectory,security:{secureCookies:false,sessionTtlSeconds:3600}}));
+    server=createServer(createApp({pool,toolbox,localCargo:!!toolbox,attachmentStorage:new MemoryAttachmentStorage(),logger:{error:event=>errors.push(event)},allowedOrigins:origins,staticDirectory,security:{secureCookies:false,sessionTtlSeconds:3600}}));
     await new Promise<void>(done=>server!.listen(0,"127.0.0.1",done));
     const address=server.address(); assert.ok(address&&typeof address==="object");
     const base=`http://127.0.0.1:${address.port}`;

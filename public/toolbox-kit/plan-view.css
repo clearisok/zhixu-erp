@@ -198,3 +198,10 @@ html[data-toolbox-page="plan"] .intro { margin: 20px 0 14px }
   #planPreview thead th, #planPreview tbody th span, #planPreview small, #planResult #planPreview p { font-size:8.5pt }
   #planPreview td, #planPreview th { padding:10px 6px }
 }
+
+#planInputs { grid-column:1/-1; justify-self:start; margin-bottom:16px }
+#plan #planForm #planPPField[hidden], #plan #planDrop[hidden] { display:none }
+#planPPField { min-width:0 }
+#planPP { width:100%; min-width:0; text-transform:uppercase }
+#planPPInfo:not([hidden]) { display:flex; gap:2px 16px; flex-wrap:wrap; margin-top:14px; font-size:14px; line-height:1.8; color:var(--muted); font-variant-numeric:tabular-nums }
+@media print { #planPPInfo:not([hidden]) { display:none } }

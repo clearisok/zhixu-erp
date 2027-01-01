@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "6216dd56565b7f6d896e1456b6eda8536d4f3543",
-  "verifiedAt": "2026-12-30",
+  "baselineSha": "4bda2aee2c04236652af3d062c1afaf94f83ef19",
+  "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -7994,6 +7994,123 @@
       "sha256": "ad9a8995d2d8d78aa8f6a3e9ffa7ba9b1fb8b0cd426dc1fb3ef9c8457d0cb5d7",
       "supersedes": "next-275-v39-business-rules-after-310",
       "changeReason": "Retain the reviewed v3.9 document in the merge of main after #312, which did not change this file."
+    },
+    {
+      "id": "next-289-filtered-status-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "826468d68e496453b4ab760bbb5c85ed1ea320fa",
+      "sha256": "6f752ea4780a689c14c2a273f2a31d459004249d5b83175d57f618e9576d022b",
+      "supersedes": "next-275-v39-decision-log-after-312",
+      "changeReason": "Keep existing decisions and record the narrowly filtered payable status compatibility for both prechecks and draft validation."
+    },
+    {
+      "id": "next-289-readback-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bd5a79c9dda199f618a2033e7e9b695bdde686bb",
+      "sha256": "a2dcce4cf67777d6afbbeaa2e09a4356b4583fa7c7413b518359b681227941b9",
+      "supersedes": "next-289-filtered-status-decisions-20261230",
+      "changeReason": "Keep earlier decisions and record the restricted receipt-bound readback of an existing payment application."
+    },
+    {
+      "id": "next-289-first-save-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "84d6e288d80e10008c8817452c7997ab61552540",
+      "sha256": "b0421fa728fb54b9cd5a33c9464614facf9091f02c825e9de6915179809b285c",
+      "supersedes": "next-289-readback-decisions-20261230",
+      "changeReason": "Keep prior decisions and limit the two-place declaration comparison to payment detail checks before and after ordinary draft save and during historical readback."
+    },
+    {
+      "id": "next-315-toolbox-decisions-20261230",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3f876592f453db43848e2fab0ffa5b02a61257c8",
+      "sha256": "237375275a0c1fc9ab7a0fd25e252611c68cfcef1510b2bfa18a0980a69e77d3",
+      "supersedes": "next-275-v39-decision-log-after-312",
+      "changeReason": "Record D315 and keep the earlier decision history. The scoped intranet upload and reconciled draft operations remain disabled by default."
+    },
+    {
+      "id": "next-315-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "58152a369d25485962065e97efd46ca518e53a31",
+      "sha256": "ced7dc0571bfc5a26376073400be36509a6f20eb7966d5910556d00c85d5e0d3",
+      "mergeOf": [
+        "next-289-first-save-decisions-20261230",
+        "next-315-toolbox-decisions-20261230"
+      ],
+      "changeReason": "Retain the complete main and #315 decision histories and record the manual-only synthetic upload trial."
+    },
+    {
+      "id": "next-289-existing-pp-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8c3b0e928e5bee56f72866fdd19c189724528fff",
+      "sha256": "61c8dc10051f31cae86929947fb3945017add395d27cdf25483f4ce82e419458",
+      "supersedes": "next-289-first-save-decisions-20261230",
+      "changeReason": "Record the approved second source for authenticated employees, a separate confirmation to update the same owned draft, and verification before and after saving."
+    },
+    {
+      "id": "next-289-existing-pp-merge-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8ede881d358828fbf3b5ed975d813d721f0ccd92",
+      "sha256": "355df8ab590c634bdaab2f3186c294810578ba60f4c5eae61f47faa8a2464540",
+      "mergeOf": [
+        "next-315-merge-decisions-20261231",
+        "next-289-existing-pp-decisions-20261231"
+      ],
+      "changeReason": "Preserve both reviewed decision histories and keep existing PP updates separate from manual uploads and invoice reconciliation."
+    },
+    {
+      "id": "next-327-material-field-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9ac4ae5702136b7dd55e84c44267c927d062f1d5",
+      "sha256": "740ab77619d5dcadc7eef05959faedd93ed676321ead26db72dfa3c8db93cd7d",
+      "supersedes": "next-289-existing-pp-merge-decisions-20261231",
+      "changeReason": "Record D327 for personal material column order, order colour quantities and usage including loss. Preserve existing demand and inventory rules."
+    },
+    {
+      "id": "next-330-net-receipts-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "202070dfa3b7d71b1ef6847671d587e29b1a17dc",
+      "sha256": "e10a6b79db4efc109832705e3c884e82762ddf4b821ab09e3a83812772cdca8a",
+      "supersedes": "next-327-material-field-decisions-20261231",
+      "changeReason": "Record D330 for signed purchase receipt differences in the list, totals and workbook. Preserve individual purchase orders and follow-up rules."
+    },
+    {
+      "id": "next-332-personal-idle-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "931b55ab87d8e56156954f7897cd99f1eafe5c9e",
+      "sha256": "c0ae42707cda7625a670f56a3929de207471072f0b150a0540f63ebec3e979ca",
+      "supersedes": "next-330-net-receipts-decisions-20261231",
+      "changeReason": "Record D332 removing the local idle timeout for valid personal sessions. Preserve expiry, revocation and connection checks."
+    },
+    {
+      "id": "next-326-user-tool-grants-decisions-20261231",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "0035cc0342b944f6c47a724ccc01d00af71f11a5",
+      "sha256": "e4bf7723cbaa44416dca13252adcd279075f0ca2388e38491dce4a3d02164218",
+      "supersedes": "next-289-existing-pp-merge-decisions-20261231",
+      "changeReason": "Record independent user grants for confirmed uploads and invoice reconciliation drafts with live authorization checks. Keep invoice planning and existing PP updates independent."
+    },
+    {
+      "id": "next-326-toolbox-merge-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a033951aa33345a7f06cb23d94653c3a64937123",
+      "sha256": "c9190eb4335d0ac7246988e346012bd10065b86255360b083f7d319633e046f8",
+      "mergeOf": [
+        "next-332-personal-idle-decisions-20270101",
+        "next-326-user-tool-grants-decisions-20261231"
+      ],
+      "changeReason": "Retain the separate toolbox grants and contract recheck with the material, receipt and personal session decisions from main."
     },
     {
       "id": "next-275-v310-decision-log",

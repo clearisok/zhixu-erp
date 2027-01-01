@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bindTracking, materialsByTrack } from "../cargo/tracking-index.ts";
+import { demandView } from "../cargo/demand-model.ts";
+import { garmentDetails } from "../cargo/material-colors.ts";
+import { garmentBasis } from "../cargo/tracking-values.ts";
 
 function dataset(rows) {
   const fields = Object.keys(rows[0] ?? {});
@@ -19,6 +22,10 @@ function sample({
   otherPurchase,
   shipping,
   issued = 10,
+  usage,
+  requestUsage,
+  secondUsage,
+  project,
 } = {}) {
   const track = { contract: "TEST", style: "S" };
   const item = {
@@ -47,6 +54,7 @@ function sample({
     createTime: "2026-01-03 12:13:14",
     StyleColor: "700棕",
     StyleSizeRule: "S,M",
+    ...requestUsage,
   };
   const entry = {
     id: 9000000001,
@@ -60,6 +68,7 @@ function sample({
     rkmxid: 31,
     rkdh: empty ? null : "IN",
     rknum: empty ? null : second ? 50 : 90,
+    ...usage,
   };
   const proof = {
     InsideOrderNo: track.style,
@@ -73,7 +82,7 @@ function sample({
   const entries = [entry],
     receipts = empty ? [] : [proof];
   if (second) {
-    entries.push({ ...entry, rkmxid: 32, rknum: 40 });
+    entries.push({ ...entry, rkmxid: 32, rknum: 40, ...secondUsage });
     receipts.push({ ...proof, id: 32, QtyUnit: second, Num: 40, TotalNum: 40 });
   }
   if (duplicate) receipts.push(proof);
@@ -132,8 +141,61 @@ function sample({
     });
   }
   bindTracking({ ledgers }, origins);
+  if (project) return project(track, "order")[0];
   return materialsByTrack.get(track)[0];
 }
+
+test("Garment quantities are order-scoped, rates include loss once and a joined receipt does not double them", () => {
+  const colors = new Map([["order", [{ name: "700 棕", pieces: 123 }, { name: "810 蓝", pieces: 20 }]]]);
+  const { project } = demandView([], [], colors);
+  const usage = { Num: "0.125", Lost: "5", StyleColorcy: "棕、810" };
+  const r = sample({ project, usage, second: "套" });
+  assert.deepEqual(r.garment, [
+    { color: "700 棕", pieces: 123, usage: 0.13125 },
+    { color: "810 蓝", pieces: 20, usage: 0.13125 },
+  ]);
+  assert.equal(r.demand.quantity, 100);
+  assert.equal(r.i.length, 2);
+  assert.doesNotMatch(JSON.stringify(r), /"gross"|"Lost"|"Num"/);
+  assert.equal(sample({ project, requestUsage: { Num: 2, Lost: 0 } }).garment[0].usage, 2);
+  const converted = demandView([], [
+    { kind: "辅料", name: "洗标", from: "套", to: "个", factor: 3 },
+  ], colors);
+  assert.equal(sample({ project: converted.project, usage, receipt: "个" }).garment[0].usage, 0.39375);
+});
+
+test("Unknown or conflicting evidence stays pending. No material-colour or purchase fallback", () => {
+  const { project } = demandView([], [], new Map());
+  for (const evidence of [
+    {}, { usage: { Num: 0.5 } }, { usage: { Num: 1, Lost: "" } },
+    { usage: { Num: "invalid", Lost: 5 } }, { usage: { Num: -1, Lost: 0 } },
+    { usage: { Num: 1, Lost: 10 }, requestUsage: { Num: 2, Lost: 10 } },
+    { usage: { Num: 1 }, requestUsage: { Lost: 5 } },
+    { usage: { Num: 1, Lost: 5 }, second: "套", secondUsage: { Lost: 10 } },
+    { usage: { Num: 1, Lost: 5 }, request: "", receipt: "个" },
+  ]) {
+    const r = sample({ project, ...evidence });
+    assert.deepEqual(r.garment, [{ color: "700棕", pieces: null, usage: null }]);
+  }
+  const r = sample({ project, usage: { Num: 1, Lost: 0 }, requestUsage: { StyleColor: "" } });
+  assert.deepEqual(r.garment, [{ color: "待核", pieces: null, usage: 1 }]);
+});
+
+test("Selected demands, ambiguous names and conflicting per-size usage remain separate", () => {
+  const line = (id, color, gross) => ({ id, requestUnit: "米", [garmentBasis]: { colors: [color], gross } });
+  const material = { d: [line("a", "蓝", 1), line("b", "711蓝", 2), line("c", "711 蓝", 3)] };
+  const colors = [{ name: "711 蓝", pieces: 10 }, { name: "712 蓝", pieces: 20 }];
+  const read = (saved) => garmentDetails(material, {
+    status: saved ? "confirmed" : "auto", recommended: { kind: "lines", ids: ["a", "b", "c"] },
+    saved: saved && { selection: saved },
+  }, colors, () => 1);
+  assert.deepEqual(read(), [
+    { color: "蓝", pieces: null, usage: 1 },
+    { color: "711 蓝", pieces: 10, usage: null },
+  ]);
+  assert.deepEqual(read({ kind: "lines", ids: ["c"] }), [{ color: "711 蓝", pieces: 10, usage: 3 }]);
+  assert.ok(read({ kind: "purchase" }).every((v) => v.usage === null));
+});
 
 test("A verified receipt agrees with the original request even when the joined report unit differs", () => {
   const r = sample({ second: "套" });

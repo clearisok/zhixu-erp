@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { trackingPage } from "../cargo/tracking-page.ts";
-import { adviceExport } from "../cargo/tracking-export.ts";
+import { adviceExport, exportFields, trackingExport } from "../cargo/tracking-export.ts";
 import { trackingTotals } from "../cargo/tracking-totals.ts";
 import { purchaseReceipts, values } from "../cargo/tracking-values.ts";
 
@@ -60,7 +60,7 @@ test("The same line can cover need and still be short against its PO. Physical q
     }
   }
 });
-test("Each PO uses its own distinct lines and returns. Opposite balances remain separate", () => {
+test("Each PO retains its own lines and returns while the displayed difference nets both signs", () => {
   const r = sample(1, {
     ps: [purchase("1","A",55), purchase("2","A",45), purchase("3","B",80)],
     i: [receipt("1","A",100,2), receipt("2","A",-10), receipt("3","B",85,4)],
@@ -70,10 +70,26 @@ test("Each PO uses its own distinct lines and returns. Opposite balances remain 
     { no:"A", ordered:100, received:90, physical:92 },
     { no:"B", ordered:80, received:85, physical:89 },
   ]);
-  assert.deepEqual([result.short, result.over, nums(r)[22]], [10, 5, null]);
+  assert.deepEqual([result.short, result.over, nums(r)[22]], [10, 5, -5]);
   const a = trackingTotals([{r}], opt, day).units[0].amounts;
-  assert.deepEqual([a[22].short,a[22].over,a[22].known], [10,5,1]);
+  assert.deepEqual([a[22].short,a[22].over,a[22].known,a[22].sum], [10,5,1,-5]);
   assert.equal(a[23].sum,181);
+});
+test("PO net sorts and exports as a number, including cancellation, without netting units or pending rows", () => {
+  const mixed = (id, a, b, unit = "米") => sample(id, {
+    unit, ps: [purchase("1", "A", 20, unit), purchase("2", "B", 20, unit)],
+    i: [receipt("1", "A", a, 6, unit), receipt("2", "B", b, 3, unit)],
+  });
+  const rows = [mixed(1, 17, 30), mixed(2, 10, 23), mixed(3, 16.8, 23.2), mixed(4, 17, 23.5)];
+  const page = trackingPage({day}, [{id:"o",tracks:[{items:[1]}]}], {...opt,sort:22},null,()=>rows);
+  assert.deepEqual(page.items.map(r => nums(r)[22]), [-7, 0, 0.5, 7]);
+  const items = [...rows, mixed(5, 10, 22, "码"), sample(6, {ps:[],i:[]}),
+    sample(7, {i:[receipt("1","not-matched",25)]})].map(r => ({r}));
+  const [meters, yards] = trackingTotals(items, opt, day).units;
+  const balance = meters.amounts[22];
+  assert.deepEqual([balance.sum, balance.known, balance.pending, yards.amounts[22].sum], [0.5, 4, 1, -8]);
+  const sheet = trackingExport(items, exportFields("name,purchaseBalance"), opt, day);
+  assert.deepEqual(sheet.rows.map(row => row.at(-1)), [7, -7, 0, 0.5, -8, "无采购单", "待核"]);
 });
 test("Missing extra, unknown PO, ambiguous unit, void and absent purchase are distinct", () => {
   const noExtra = nums(sample(1,{ i:[receipt("p","PO1",841,null)] }));
@@ -113,6 +129,7 @@ test("Totals use the complete scoped query before paging, per-style subtotals ne
   assert.equal(b.totals.count,26);
   assert.deepEqual(b.totals,a.totals);
   assert.equal(a.totals.units[0].amounts[10].sum,21885);
+  assert.equal(a.totals.units[0].amounts[22].sum,-111);
   assert.equal(page({sort:23}).items[0].id,"26");
   assert.equal(page({overseas:true}).totals.count,27);
   assert.equal(page({q:"白"}).totals.count,1);
@@ -120,6 +137,7 @@ test("Totals use the complete scoped query before paging, per-style subtotals ne
   const g = page({flat:false});
   assert.equal(Object.keys(g.subtotals).length,2);
   assert.equal(g.subtotals["AX-2"].count,9);
+  assert.equal(g.subtotals["AX-2"].units[0].amounts[22].sum, 8 * -2.6 + (800 - 846));
   assert.deepEqual(g.totals,a.totals);
   assert.equal(page({},()=>undefined).totals,null);
   assert.equal(page({advice:true}).totals,null);

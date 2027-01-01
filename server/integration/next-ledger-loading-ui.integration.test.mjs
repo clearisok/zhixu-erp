@@ -103,10 +103,15 @@ test(
         const manualTab = "document.querySelector('[aria-label=记录来源] [aria-pressed=true]')?.textContent";
         const checkTransit = async () => {
           await has("艾诺科同步");
+          assert.match(
+            await evaluate("document.querySelector('[aria-label=刷新记录]').parentElement.innerText"),
+            /艾诺科同步 · \d{4}-\d{2}-\d{2} \d{2}:\d{2}/,
+          );
+          assert.equal(await evaluate("document.querySelector('.wn > .wn-heading, .wn > .wg-source')"), null);
           assert.equal(await evaluate(manualTab), undefined);
           assert.doesNotMatch(
             await evaluate("document.body.innerText"),
-            /手工台账|新建出运批次|核对 Cargo-GPS|NB-260/,
+            /Junto 副本|快照日判断|手工台账|新建出运批次|核对 Cargo-GPS|NB-260/,
           );
         };
         const click = async (selector, label) => {

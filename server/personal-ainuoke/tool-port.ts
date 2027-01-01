@@ -4,11 +4,40 @@ import type { Tool } from "../../features/toolbox/catalog.js";
 import { readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
 import { HttpError } from "../http/errors.js";
+import { actorPattern } from "./contract.js";
+
+export type EdgeToolUsers = {
+  edgeUploadUsers?: ReadonlySet<string>;
+  edgeAutoUploadUsers?: ReadonlySet<string>;
+  edgeReviewUsers?: ReadonlySet<string>;
+};
+
+// The website and account process each read their own deployment grants.
+// Omitted, malformed or general-write configurations grant no edge operation.
+export function edgeToolUsers(env: NodeJS.ProcessEnv): EdgeToolUsers {
+  if (env.WEAVEOPS_EDGE_ONLY !== "1" || env.WEAVEOPS_TOOLBOX_WRITES !== "0") return {};
+  const users = (value?: string) =>
+    new Set(value?.split(",").map((id) => id.trim()).filter((id) => actorPattern.test(id)));
+  return {
+    ...(env.WEAVEOPS_EDGE_UPLOADS === "1"
+      ? {
+          edgeUploadUsers: users(env.WEAVEOPS_EDGE_UPLOAD_USERS),
+          edgeAutoUploadUsers: users(env.WEAVEOPS_EDGE_AUTO_UPLOAD_USERS),
+        } : {}),
+    ...(env.WEAVEOPS_EDGE_REVIEW_DRAFTS === "1"
+      ? { edgeReviewUsers: users(env.WEAVEOPS_EDGE_REVIEW_USERS) } : {}),
+  };
+}
 
 // Both the authenticated website and the private service use this same closed contract.
 // There is no endpoint for managing the assistant's account, raw sessions or billing.
 export const taskPrefix = "/api/v1/toolbox/tasks/";
-export type Operation = { id: Tool["id"]; file?: boolean; needsAccount?: boolean };
+export type Operation = {
+  id: Tool["id"];
+  file?: boolean;
+  needsAccount?: boolean;
+  edgeWrite?: "upload" | "review";
+};
 const read = { id: "upload" } as const;
 const file = { ...read, file: true };
 const online = { ...read, needsAccount: true };
@@ -37,13 +66,17 @@ export function toolOperation(method: string | undefined, resource: string): Ope
     return read;
   if (query !== undefined) return;
   if (path === "instructions") return { id: "plan" };
-  if (/^review(\/(recalculate|draft))?$/.test(path)) return { id: "review", needsAccount: true };
+  if (path === "review/draft") return { id: "review", needsAccount: true, edgeWrite: "review" };
+  if (path === "review" || path === "review/recalculate") return { id: "review", needsAccount: true };
   if (path === "pause" || /^batches\/[a-f0-9]{32}\/(abandon|stop)$/.test(path)) return read;
+  // Creation may request auto mode. Single and bulk confirmations share
+  // the batch submit route. Never authorize legacy repairs or replacements.
+  if (path === "batches" || /^batches\/[a-f0-9]{32}\/(invoice-review\/)?submit$/.test(path))
+    return { ...online, edgeWrite: "upload" };
   if (
     path === "lookup" ||
-    path === "batches" ||
     /^jobs\/[a-f0-9]{32}$/.test(path) ||
-    /^batches\/[a-f0-9]{32}\/(submit|recheck|invoice-review\/(check|submit))$/.test(path)
+    /^batches\/[a-f0-9]{32}\/(recheck|invoice-review\/check)$/.test(path)
   )
     return online;
 }
