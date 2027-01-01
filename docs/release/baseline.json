@@ -8270,6 +8270,18 @@
         "next-315-linked-review-decisions-20261231"
       ],
       "changeReason": "Preserve both decision histories. Invoice planning access does not grant personal upload selection or payment draft creation."
+    },
+    {
+      "id": "next-315-linked-review-managed-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "14f84d325a6f80faf8d63b3030ad881718d231ef",
+      "sha256": "551a924cfd79411fff3aa9dadf0cd5d7a8b232ce1d228f720de44b4a08f233a4",
+      "mergeOf": [
+        "next-275-v310-decision-log-integrate-20270101",
+        "next-315-linked-review-merge-decisions-20261231"
+      ],
+      "changeReason": "保留 #277 主线与 #325 两侧决策，核对已上传发票选票与 #326 按人分项授权的边界。"
     }
   ],
   "pages": [
