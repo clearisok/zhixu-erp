@@ -1,0 +1,49 @@
+.qc-modal.fp-modal{width:min(735px,96vw);color:#182039}
+.fp-modal .qc-modal-body{padding-top:12px;scrollbar-width:thin}
+.fp-modal .qc-modal-body:has(.fp-lookup){display:flex;flex-direction:column;overflow:hidden}
+.fp-modal .fp-lookup{display:flex;gap:10px;align-items:center;padding-bottom:12px;border-bottom:1px solid #e7ebf3}
+.fp-modal .fp-results{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.fp-orders h4{margin:12px 0 6px;font-size:13px;color:#64718b}
+.fp-modal .fp-lookup .qc-search-field{flex:1;min-width:0;max-width:none;border-color:#d9e0f1}
+.fp-modal .fp-lookup select{background:white;border:1px solid #d9e0f1;border-radius:8px;height:40px;padding:0 10px;color:#314166;font-size:13px;max-width:40%}
+.fp-modal .fp-lookup :is(.qc-search-field:focus-within,select:focus-visible){outline:2px solid #8799f2;outline-offset:-2px;box-shadow:none}
+.fp-lookup .qc-search-field input{font-size:13px}
+.fp-modal .fp-info{display:flex;gap:16px;align-items:center;color:#53617c;margin:0 0 14px;font-size:13px}
+.fp-modal .fp-info b{color:#182039;font-size:15px}
+.fp-modal .fp-pair,.fp-orders>button{display:grid;grid-template-columns:1.1fr 1.85fr 1.05fr 16px;align-items:center;gap:10px;padding:11px 12px;width:100%;text-align:left;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+.fp-modal .fp-caps{color:#61718f;font-size:12px;background:#f5f7fb;position:sticky;top:-12px;z-index:1;border-radius:6px}
+.fp-modal button.fp-pair,.fp-modal .fp-orders>button{cursor:pointer;background:white;border:none;color:#182039;box-shadow:inset 0 -1px #e7ebf3}
+.fp-modal .fp-orders>button{grid-template-columns:1.7fr 1fr 100px 16px}
+.fp-modal :is(.fp-times,.fp-orders)>button:hover{background:#f6f8ff}
+.fp-modal :is(.fp-times,.fp-orders)>button[aria-pressed=true]{box-shadow:inset 3px 0 #4057d5;background:#eef1ff;color:#344aca;border-radius:5px}
+.fp-modal :is(.fp-times,.fp-orders)>button>span{min-width:0;overflow-wrap:anywhere}
+.fp-modal :is(.fp-times,.fp-orders)>button b{font-weight:600;line-height:1.45}
+.fp-modal :is(.fp-times,.fp-orders)>button small{display:block;font-size:12px;color:#62718b;line-height:1.55;margin-top:4px}
+.fp-modal :is(.fp-times,.fp-orders)>button .fp-danger{color:#bd3937}
+.fp-modal :is(.fp-times,.fp-orders)>button em{font-size:11px;font-weight:600;font-style:normal;margin-left:8px;color:#4057d5}
+.fp-modal :is(.fp-times,.fp-orders)>button svg{width:16px;height:16px;color:#4057d5}
+@media(max-width:670px){
+ .fp-modal .qc-modal-body{padding:12px}
+ .fp-modal .fp-lookup{flex-wrap:wrap;gap:6px}
+ .fp-modal .fp-lookup .qc-search-field{flex-basis:220px}
+ .fp-modal .fp-lookup select{flex:1 0 auto;max-width:100%}
+ .fp-modal .fp-pair,.fp-modal .fp-orders>button{grid-template-columns:1.2fr 1fr 16px;gap:6px;padding:9px}
+ .fp-modal .fp-caps{display:none}
+ .fp-modal .fp-pair span:nth-child(2),.fp-modal .fp-orders>button span:first-child{grid-row:2;grid-column:1/-1}
+ .fp-modal .fp-orders>button span:first-child small{display:inline;margin-left:6px}
+}
+
+.fp-modal>header h2{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-weight:600;font-size:18px}
+.fp-modal .fp-times button:hover small{color:#475979}
+.fp-modal .fp-times button:hover small.fp-danger{color:#bd3937}
+
+.qc-modal.fp-insert{width:min(770px,96vw);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+.fp-insert .fp-info{margin-bottom:6px;flex-wrap:wrap;gap:5px 18px}
+.fp-insert .fp-intent{font-size:13px;line-height:1.6;color:#53617c;margin:0 0 14px}
+.fp-insert .fp-pair{grid-template-columns:minmax(0,1.5fr) minmax(0,1.12fr) minmax(0,1fr) 16px}
+@media(max-width:670px){
+ .fp-insert .fp-pair{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 16px}
+ .fp-modal.fp-insert .fp-pair span:nth-child(2){grid-column:1/3;grid-row:2}
+ .fp-insert .fp-pair span:nth-child(2) b:before{content:"上线 → 下线　";font-weight:400}
+ .fp-insert .fp-pair span:nth-child(2) small{display:inline;margin-left:8px}
+}

@@ -1,0 +1,153 @@
+.planning-cal {
+  --lc-rule: #e4e8f0;
+  --lc-blue: #4057d5;
+  --lc-text: #182039;
+  --lc-muted: #65718b;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--lc-text);
+  background: white;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.planning-cal * { box-sizing: border-box; }
+.planning-cal button { font: inherit; cursor: pointer; min-width: 0; padding: 0; border: 0; color: inherit; background: none; }
+.planning-cal button:disabled { opacity: .4; cursor: default; }
+.planning-cal button:focus-visible { outline: 2px solid #879af6; outline-offset: -2px; }
+.planning-cal svg { width: 15px; height: 15px; flex: none; pointer-events: none; }
+.planning-cal .lc-tools, .planning-cal .lc-tools > div, .planning-cal .lc-tools button,
+.planning-cal .lc-act, .planning-cal .lc-act button, .planning-cal .lc-id, .planning-cal .lc-tail button {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.planning-cal .lc-tools {
+  flex: none;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 7px 13px;
+  border-block: 1px solid var(--lc-rule);
+}
+.planning-cal .lc-tools b { font-size: 13px; letter-spacing: .05px; }
+.planning-cal .lc-tools button {
+  min-width: 30px;
+  height: 29px;
+  padding: 0 8px;
+  border: 1px solid #dbe0eb;
+  border-radius: 7px;
+  color: #35405f;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.planning-cal .lc-tools button:hover:enabled, .planning-cal .lc-act button:hover:enabled {
+  color: #3046bd; background: #edf0ff;
+}
+.planning-cal .lc-scroll {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  flex: 1 1 0;
+}
+.planning-cal .lc-line {
+  --row: #fff;
+  display: grid;
+  grid-template-columns: 168px minmax(364px, 1fr) 96px 68px;
+  min-width: 696px;
+  border-bottom: 1px solid var(--lc-rule);
+  background: var(--row);
+}
+.planning-cal .lc-line > :first-child { position: sticky; left: 0; z-index: 2; background: var(--row); }
+.planning-cal .lc-head {
+  --row: #f7f8fb;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  text-align: center;
+  color: var(--lc-muted);
+  font-size: 11px;
+}
+.planning-cal .lc-head > span { align-content: center; padding: 5px 0; font-weight: 600; }
+.planning-cal .lc-head > span:first-child { padding-left: 13px; text-align: left; }
+.planning-cal .lc-line > :last-child { border-left: 1px solid var(--lc-rule); }
+.planning-cal .lc-days {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  align-items: center;
+  text-align: center;
+  border-right: 1px solid var(--lc-rule);
+}
+.planning-cal .lc-days > * { grid-row: 1; }
+.planning-cal .lc-head .lc-days > span, .planning-cal .lc-days > i { border-left: 1px solid var(--lc-rule); align-self: stretch; }
+.planning-cal .lc-head .lc-days > span { padding: 4px 0; line-height: 1.35; }
+.planning-cal .lc-days b { display: block; color: var(--lc-text); font-size: 12px; }
+.planning-cal .lc-days [data-sunday=true] { background: #f3f5f9; }
+.planning-cal .lc-days [data-now=true], .planning-cal .lc-days [data-now=true] b { background: #e3e9ff; color: var(--lc-blue); }
+.planning-cal .lc-row { min-height: 46px; }
+.planning-cal .lc-row:hover { --row: #f8faff; }
+.planning-cal .lc-row[data-picked=true] { --row: #f1f4ff; }
+.planning-cal .lc-row[data-picked=true] .lc-id { box-shadow: inset 3px 0 var(--lc-blue); }
+.planning-cal .lc-row[data-trial=true] { --row: #edf1ff; }
+.planning-cal .lc-row[data-trial=true] .lc-id { color: #3046bd; }
+.planning-cal .lc-id { gap: 0; padding-right: 8px; }
+.planning-cal .lc-id button { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; text-align: left; gap: 1px; padding: 5px 0; }
+.planning-cal .lc-id :is(b, small), .planning-cal .lc-track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.planning-cal .lc-id small { display: flex; align-items: baseline; gap: 5px; }
+.planning-cal .lc-id small > span:first-child { flex: none; }
+.planning-cal .lc-id small > span + span { overflow: hidden; text-overflow: ellipsis; color: #44547b; }
+.planning-cal .lc-id small > span + span::before { content: "· "; }
+.planning-cal .lc-id button:hover b { color: var(--lc-blue); }
+.planning-cal .lc-grip { flex: none; display: grid; place-items: center; width: 25px; height: 100%; color: #7885a0; }
+.planning-cal :is(.lc-grip,.lc-track)[draggable=true] { cursor: grab; }
+.planning-cal :is(.lc-grip,.lc-track)[draggable=true]:active { cursor: grabbing; }
+.planning-cal .lc-grip svg { width: 13px; height: 13px; }
+.planning-cal small { display: block; font-size: 11px; line-height: 1.35; color: var(--lc-muted); }
+.planning-cal .lc-track { line-height: 1.35; font-size: 12px; }
+.planning-cal .lc-track > span { z-index: 1; pointer-events: none; }
+.planning-cal .lc-off { grid-column: 1 / 15; color: var(--lc-muted); }
+.planning-cal .lc-track:hover .lc-off { color: var(--lc-blue); text-decoration: underline; }
+.planning-cal .lc-short { padding: 0 6px; color: #405177; font-size: 11px; }
+.planning-cal .lc-bar {
+  height: 24px;
+  line-height: 24px;
+  margin: 0 2px;
+  background: #536be1;
+  color: white;
+  font-weight: 600;
+  font-size: 11px;
+  border-radius: 5px;
+}
+.planning-cal [data-locked=true] .lc-bar { background: #71809e; }
+.planning-cal [data-trial=true] .lc-bar { background: #3046bd; outline: 2px solid #c6d1ff; }
+.planning-cal .lc-stock { display: grid; place-content: center; gap: 2px; text-align: center; }
+.planning-cal .lc-stock span {
+  padding: 3px 7px; border-radius: 6px; background: #fff3e3; color: #a4530d;
+  font-weight: 500; font-size: 11px; white-space: nowrap;
+}
+.planning-cal .lc-stock:hover span { text-decoration: underline; }
+.planning-cal .lc-stock[data-tone=good] span { background: #ecf0ff; color: #3046bd; }
+.planning-cal .lc-stock[data-tone=bad] span { background: #fff0ec; color: #a52d21; }
+.planning-cal .lc-act { gap: 0; color: var(--lc-blue); }
+.planning-cal .lc-act span { font-size: 11px; color: var(--lc-muted); }
+.planning-cal .lc-act button { white-space: nowrap; height: 30px; min-width: 29px; padding: 0 5px; border-radius: 6px; }
+.planning-cal .lc-tail { position: sticky; left: 0; }
+.planning-cal .lc-tail button { width: 100%; min-height: 36px; color: var(--lc-blue); font-size: 12px; }
+.planning-cal .lc-tail button:hover:enabled { background: #eff3ff; }
+.planning-cal .lc-row[data-source=true] { opacity: .55; }
+.planning-cal [data-over=true], .planning-cal [data-over=true] .lc-id { box-shadow: inset 0 2px var(--lc-blue); --row: #eff3ff; }
+.planning-cal .lc-empty { margin: 0; padding: 24px; color: var(--lc-muted); text-align: center; }
+@container (max-width: 696px) {
+  .planning-cal .lc-line { grid-template-columns: 134px minmax(364px,1fr) 92px 66px; min-width: 656px; }
+  .planning-cal .lc-tools { padding-inline: 9px; }
+}
+@container (max-width: 415px) {
+  .planning-cal .lc-tools { gap: 4px; }
+  .planning-cal .lc-tools b { font-size: 12px; }
+  .planning-cal .lc-tools > div { flex: 1; justify-content: flex-start; }
+  .planning-cal .lc-tools button { height: 32px; }
+}

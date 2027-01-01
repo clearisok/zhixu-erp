@@ -4,7 +4,7 @@ export type AmountLine = { id: string; no: string; date: string; n: number };
 // published on the material detail view, never on the shared event ledger.
 export const garmentBasis = Symbol("garment-basis");
 export type Demand = Omit<AmountLine, "no"> & {
-  [garmentBasis]?: { colors: string[]; gross: number | null };
+  [garmentBasis]?: { colors: string[]; gross: number | null; loss?: number | null; pieces?: number | null };
   way: string;
   part: string;
   info: string;

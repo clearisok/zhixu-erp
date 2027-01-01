@@ -46,6 +46,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     const planFile = "0080_toolbox_plan_rules.sql";
     const recordsFile = "0081_toolbox_plan_records.sql";
     const estimatesFile = "0082_quote_plan_estimates.sql";
+    const boardFile = "0084_production_board.sql";
     const followupsFile = "0083_quote_revision_followups.sql";
     const throughFx = CURRENT_MIGRATION_FILES.filter(file => Number(file.slice(0, 4)) <= 77);
     const mergeFile = "0076_shipment_merges.sql";
@@ -64,6 +65,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     for (const [label, files] of [
       ["empty", []], ["main", mainFiles], ["quote", quoteFiles],
       ["integrity", [...quoteFiles, integrityFile]],
+      ["board", [...throughFx, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]],
       ["prior", [...throughFx, actionsFile, planFile, recordsFile, estimatesFile]],
       ["records", [...throughFx, actionsFile, planFile, recordsFile]],
       ["outbound", [...throughFx, actionsFile, planFile]],
@@ -138,20 +140,21 @@ test("server migration activation safety uses only a disposable PG16 container",
         const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
         const before = files.length ? await ledger() : [];
         const pending = CURRENT_MIGRATION_FILES.filter(file => !installed.has(file));
-        if (label === "prior") assert.deepEqual(pending, [followupsFile]);
-        else if (label === "records") assert.deepEqual(pending, [estimatesFile, followupsFile]);
-        else if (label === "outbound") assert.deepEqual(pending, [recordsFile, estimatesFile, followupsFile]);
-        else if (label === "plan") assert.deepEqual(pending, [actionsFile, recordsFile, estimatesFile, followupsFile]);
-        else if (label === "actions") assert.deepEqual(pending, [planFile, recordsFile, estimatesFile, followupsFile]);
-        else if (label === "estimates") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, followupsFile]);
-        else if (label === "fx") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, estimatesFile, followupsFile]);
-        else if (label === "merges") assert.deepEqual(pending, [fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]);
-        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]);
-        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]);
-        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]);
-        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]);
-        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]);
-        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]);
+        if (label === "board") assert.deepEqual(pending,[boardFile]);
+        else if (label === "prior") assert.deepEqual(pending, [followupsFile, boardFile]);
+        else if (label === "records") assert.deepEqual(pending, [estimatesFile, followupsFile, boardFile]);
+        else if (label === "outbound") assert.deepEqual(pending, [recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "plan") assert.deepEqual(pending, [actionsFile, recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "actions") assert.deepEqual(pending, [planFile, recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "estimates") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, followupsFile, boardFile]);
+        else if (label === "fx") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "merges") assert.deepEqual(pending, [fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, boardFile]);
+        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, boardFile]);
         else assert.ok(pending.includes(integrityFile));
         assert.deepEqual((await inspectMigrationStatus(pool, directory)).pending, pending);
         assert.deepEqual((await runMigrations(pool, directory)).applied, pending);

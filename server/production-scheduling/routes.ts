@@ -1,3 +1,4 @@
+import {lineHistory,previewLines,readLines,writeLines,readLineKits} from "./line-session.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pool } from "pg";
 import type { IdentityAuthority } from "../auth/identity-authority.js";
@@ -11,6 +12,7 @@ import { executeOrderTracking, previewOrderTracking, readOrderTracking, readOrde
 import { parseOrderTrackingHistoryQuery } from "./tracking-contract.js";
 
 export async function routeProductionScheduling(request: IncomingMessage, response: ServerResponse, dependencies: {
+  localEdition?: import("../cargo/gps-routes.js").LocalEdition; localCargo?:boolean;
   pool: Pool; identityAuthority: IdentityAuthority; allowedOrigins: readonly string[];
 }): Promise<boolean> {
   const url = new URL(request.url ?? "/", "http://localhost"), prefix = "/api/v1/production-scheduling";
@@ -18,6 +20,30 @@ export async function routeProductionScheduling(request: IncomingMessage, respon
   if (dependencies.identityAuthority.mode !== "session") throw new HttpError(404, "not_found", "Route not found");
   const actor = await dependencies.identityAuthority.resolve(request);
   if (!actor) throw new HttpError(401, "authentication_required", "Authentication required");
+  const edition=dependencies.localCargo?dependencies.localEdition:undefined;
+  if(url.pathname.startsWith(prefix+"/lines")){
+    response.setHeader("Cache-Control","private, no-store");
+    if(url.search&&url.pathname!==prefix+"/lines/kits")throw new HttpError(400,"invalid_production_plan_query","Unexpected query");
+  }
+  if (url.pathname === prefix + "/lines/kits") {
+    if (request.method !== "GET") throw new HttpError(405, "method_not_allowed", "Method not allowed");
+    sendJson(response, 200, await readLineKits(dependencies.pool, actor, url.searchParams,edition));
+    return true;
+  }
+  if(url.pathname===prefix+"/lines/preview"){
+    if(request.method!=="POST")throw new HttpError(405,"method_not_allowed","Method not allowed");
+    assertMutationBoundary(request,dependencies.allowedOrigins);
+    sendJson(response,200,await previewLines(dependencies.pool,actor,await readJsonBody(request,65536),edition));
+    return true;
+  }
+  if(url.pathname===prefix+"/lines"||url.pathname===prefix+"/lines/history"){
+    if(request.method==="GET")sendJson(response,200,url.pathname.endsWith("/history")?await lineHistory(dependencies.pool,actor):await readLines(dependencies.pool,actor,edition));
+    else if(request.method==="POST"&&url.pathname===prefix+"/lines"){
+      assertMutationBoundary(request,dependencies.allowedOrigins);
+      sendJson(response,200,await writeLines(dependencies.pool,actor,await readJsonBody(request,65536),edition));
+    }else throw new HttpError(405,"method_not_allowed","Method not allowed");
+    return true;
+  }
   if ([prefix + "/preview", prefix + "/commands", prefix + "/execution/preview", prefix + "/execution/commands", prefix + "/order-tracking/preview", prefix + "/order-tracking/commands"].includes(url.pathname) && request.method === "POST") {
     if (url.search) throw new HttpError(400, "invalid_production_plan_query", "Unexpected query");
     assertMutationBoundary(request, dependencies.allowedOrigins);

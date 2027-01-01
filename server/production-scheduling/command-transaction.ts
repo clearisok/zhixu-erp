@@ -18,8 +18,10 @@ export const productionRequestLock = (actor: TrustedIdentity, requestId: string)
 export function requireProductionPermissions(actor: TrustedIdentity, permissions: readonly PermissionKey[]) {
   for (const permission of permissions) requirePermission(actor.permissions, permission);
 }
+export const boardPermissions=["order.view","schedule.view","schedule.create","schedule.edit","schedule.complete"] as const;
 export function savedCommandPermissions(raw: unknown): PermissionKey[] {
   const action = (raw as { intent?: { action?: unknown } } | null)?.intent?.action;
+  if (action === "board") return [...boardPermissions];
   if (action === "record_execution") return executionRequiredPermissions(parseExecutionCommand(raw).intent);
   if (action === "set_order_tracking") { parseOrderTrackingCommand(raw); return [...ORDER_TRACKING_WRITE_PERMISSIONS]; }
   const command = parsePlanCommand(raw);

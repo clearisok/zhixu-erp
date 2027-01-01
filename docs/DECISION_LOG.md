@@ -1,5 +1,9 @@
 # 决策日志
 
+### D334 · Next 生产排单 R16
+
+2027-01-01 · Active · [#334 用户决定](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8275841949)。Next 沿用原排单入口和订单、排段、实绩账本。R16 共享草稿与不可改写的操作记录由 [0084](../database/migrations/0084_production_board.sql) 持久化。审批范围仅覆盖迁移和提交 PR。取消练习数据和恢复初始数据功能，保留草稿撤销。订单和物料以服务端当前可见事实为准，缺少可靠日产时由计划员填写。[来源](../server/production-scheduling/line-source.ts) · [事务](../server/production-scheduling/line-session.ts) · [回读用例](../server/integration/production-board.integration.test.ts)
+
 ### D332 · 个人连接取消空闲清理
 
 2027-01-01 · Active · [用户决定及范围](https://github.com/clearisok/zhixu-erp/issues/332)。移除[内网个人连接](../tools/ainuoke-bridge/ainuoke_bridge/edge_personal.py)原有的 3,600 秒空闲清理条件。有效会话继续保存在内存，不额外请求上游或自动续登。上游声明的有效期、业务请求返回失效、撤销授权、断连和主动解绑仍生效。公共采集与织序自身登录不变。[空闲复用、过期及撤权测试](../tools/ainuoke-bridge/tests/test_edge_personal.py)。

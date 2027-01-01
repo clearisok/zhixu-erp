@@ -41,7 +41,10 @@ function garmentEvidence(entries: Raw[], paired: Raw | undefined, applies: strin
   const gross = consistent && net !== null && loss !== null &&
     sources.every((row) => usageNumber(row.Num) === net && usageNumber(row.Lost) === loss)
     ? net * (1 + loss / 100) : null;
-  return { colors, gross };
+  // Keep verified unit evidence on the internal symbol only. Never expose source rows.
+  const counts = [...entries, ...(paired ? [paired] : [])].map(r => usageNumber(r.StyleNum)).filter(n => n !== null);
+  const pieces = consistent && counts.length && counts.every(n => n === counts[0]) ? counts[0] : null;
+  return { colors, gross, loss: gross === null ? null : loss, pieces };
 }
 function lookup(source: Dataset | undefined, by: (r: Raw) => string) {
   // A duplicate key cannot prove a match, but still prevents treating a

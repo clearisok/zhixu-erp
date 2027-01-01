@@ -1,3 +1,5 @@
+2027-01-01 · main **07dfbdc9aedeb372cf85b5f698d41f80a7dac073** · [#334 生产排单 R16](tasks/active/issue334-production-board.md) · [排单](features/SERVER_PRODUCTION_PLANNING.md) · [D334](DECISION_LOG.md#d334--next-生产排单-r16)
+
 2027-01-01 · main **9719453d6a9cf90d32bd4608353f056895f4fd79** · [#332 个人连接取消空闲清理](https://github.com/clearisok/zhixu-erp/issues/332) · [会话规则](features/NEXT_EDGE.md#个人只读) · [D332](DECISION_LOG.md#d332--个人连接取消空闲清理)
 
 2026-12-31 · main **96773d5bcf346ccc9d6b24c7f087faa8a5fd4726** · [#330 采购入库差净数](tasks/active/issue330-net-receipts.md) · [物料详情](features/NEXT_DESK.md) · [D330](DECISION_LOG.md) · [前一阶段 #327 上线与刷新](https://github.com/clearisok/zhixu-erp/issues/327#issuecomment-8251824673)
