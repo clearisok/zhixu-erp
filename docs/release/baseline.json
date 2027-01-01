@@ -8129,6 +8129,27 @@
       "sha256": "772fd4c9bc7b8abe0dd8b10a4b0eccd3e56ede7660c876a7410acc6c9e96a7bc",
       "supersedes": "next-275-v39-business-rules-after-312",
       "changeReason": "记录报价工作台按款去重、按方案和逐色订单判断待办的规则，保留原成交与成本口径。"
+    },
+    {
+      "id": "next-275-v310-decision-log-integrate-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "595384a9ffa51ddecc4e6c7a96cb4a6fc8d7931f",
+      "sha256": "1afabcf03f45f60402ff5f79a42b7278205796ac9ba8ee0c4ef967ac8fdad7ec",
+      "mergeOf": [
+        "next-326-toolbox-merge-decisions-20270101",
+        "next-275-v310-decision-log"
+      ],
+      "changeReason": "合并报价工作台 v3.10 与工具箱授权等主线决策，保留双方历史。"
+    },
+    {
+      "id": "next-275-v310-business-rules-integrate-20270101",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "595384a9ffa51ddecc4e6c7a96cb4a6fc8d7931f",
+      "sha256": "772fd4c9bc7b8abe0dd8b10a4b0eccd3e56ede7660c876a7410acc6c9e96a7bc",
+      "supersedes": "next-275-v310-business-rules",
+      "changeReason": "在合并主线的提交上核实原 v3.10 报价待办规则，正文与报价分支一致。"
     }
   ],
   "pages": [
