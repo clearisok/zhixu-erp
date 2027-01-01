@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "4a1b2e22c2f493934e931bee2cb92ebb5342fe17",
+  "baselineSha": "d53734b2cf7525d6cdc9068258cfd668f0af7c38",
   "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8282,6 +8282,66 @@
         "next-315-linked-review-merge-decisions-20261231"
       ],
       "changeReason": "保留 #277 主线与 #325 两侧决策，核对已上传发票选票与 #326 按人分项授权的边界。"
+    },
+    {
+      "id": "next-309-issue-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "2e2b76270a784f250473790bcd425aaff21026b2",
+      "sha256": "45805fe88226ec1e61c09ce27a3726e924e6cd3e1e2c8df74fbd5066a66eb29c",
+      "supersedes": "next-275-v38-business-rules",
+      "changeReason": "D309 excludes verified domestic material issues once from shipping balances and unlinked issue review."
+    },
+    {
+      "id": "next-309-issue-decisions",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2e2b76270a784f250473790bcd425aaff21026b2",
+      "sha256": "7b6c44c136eeb813a6860cebf6fec1c6306540cfe4edcd65f90bbd3df2afb4f8",
+      "supersedes": "next-289-275-300-decisions-20261230",
+      "changeReason": "D309 binds classification to same-generation issue evidence and preserves shipment, demand, warehouse and cost accounting."
+    },
+    {
+      "id": "next-309-313-sync-rules-20270101",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "bf5a6dba26a7e1a25f4523aac9e6c676ecdc57e8",
+      "sha256": "16f791f11d71fb515eb6f4152e75a8a3482c4eafb6ddb90975cd098f03c84841",
+      "mergeOf": [
+        "next-275-v310-business-rules-integrate-20270101",
+        "next-309-issue-rules"
+      ],
+      "changeReason": "保留主线报价与跟进规则和国内领料口径，明确整款出库明细覆盖不足时继续待核。"
+    },
+    {
+      "id": "next-309-313-sync-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bf5a6dba26a7e1a25f4523aac9e6c676ecdc57e8",
+      "sha256": "a47e741ba291cc743e75a43ab0eab2b073a5cbe0ff23c5ed25114f8c89bd30c4",
+      "mergeOf": [
+        "next-315-linked-review-managed-decisions-20270101",
+        "next-309-issue-decisions"
+      ],
+      "changeReason": "保留主线分项授权与国内领料决策，跨日冲销核实沿用原采集预算和默认关闭设置。"
+    },
+    {
+      "id": "next-309-313-navigation-rules-20270101",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "ccf86674014cd7018b830f6a2fea4310e62684ce",
+      "sha256": "16f791f11d71fb515eb6f4152e75a8a3482c4eafb6ddb90975cd098f03c84841",
+      "supersedes": "next-309-313-sync-rules-20270101",
+      "changeReason": "同步 #339 侧栏切换后的主线，核实 #313 的业务规则与第一次整合相同，保留两侧历史依据。"
+    },
+    {
+      "id": "next-309-313-navigation-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ccf86674014cd7018b830f6a2fea4310e62684ce",
+      "sha256": "a47e741ba291cc743e75a43ab0eab2b073a5cbe0ff23c5ed25114f8c89bd30c4",
+      "supersedes": "next-309-313-sync-decisions-20270101",
+      "changeReason": "同步 #339 侧栏切换后的主线，核实 #313 的决策记录与第一次整合相同，保留两侧历史依据。"
     }
   ],
   "pages": [

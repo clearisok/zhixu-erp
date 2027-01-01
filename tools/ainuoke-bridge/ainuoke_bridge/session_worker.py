@@ -41,7 +41,8 @@ class NextWindow:
                 return
             ids.add(sid)
             numbers[bill] = raw
-            lookup[bill] = {'id': sid, 'inside': str(r.get('InsideOrderNo') or '').strip()}
+            lookup[bill] = {'id': sid, 'inside': str(r.get('InsideOrderNo') or '').strip(),
+                            'style': str(r.get('GoodsDesc') or '').strip()}
         self.numbers = numbers
         self.lookup, self.owner, self.expires = lookup, owner, now + 600
 
@@ -101,7 +102,7 @@ def main():
                     if isinstance(ledger, dict) and ledger.get("report") == "6087051":
                         active = {}
                         result = read_ledger(ledger, directory, data, owner, started, trace=trace, numbers=numbers,
-                                             lookup=window.lookup if window else None)
+                                             lookup=window.lookup if window else None, window=window)
                         active = allowed(result)
                     else:
                         result = read_ledger(ledger, active, data, owner, started, trace=trace, numbers=numbers)

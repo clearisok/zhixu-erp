@@ -107,6 +107,7 @@ export async function describe(p: Publication) {
   if (p.channel === "freight") {
     const tables = [
       value.materials,
+      ...(value.materials.issues ? [value.materials.issues] : []),
       value.invoices,
       value.declarations,
       ...Object.values(value.ledgers ?? {}),

@@ -1,5 +1,11 @@
 # 决策日志
 
+### D309 · Next 面辅料国内领料
+
+2026-12-30 · Active · [批准 v1](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8209351997) · [范围与回退](tasks/active/issue309-domestic.md)。细化 D226 未关联出库口径，保留 D230 的开工需求和 D283 的批次判断。[同批依据](../server/local-edition/issue-evidence.ts)先核合同、款号、单号、物料和明细唯一性，[逐行核实](../server/cargo/tracking-index.ts)后再合并。仅[余额、待核和建议](../server/cargo/tracking-values.ts)排除已核实的国内数量，实发、采购、库存、原始出库、成本及到厂保持原口径。无跨周期分类缓存。
+
+2027-01-01 · [#313 审查](https://github.com/clearisok/zhixu-erp/pull/313#discussion_r5094302530)。整款超页时双读核实总行数与首页，按精确日期双读并核对完整行数和首页明细的出现次数。缺失日期可能有冲销，不能只按候选日的正数解除待核。沿用原请求、时间与字节上限，不扩大采集与分项授权。
+
 ### D315 · 已上传发票对账与分项授权
 
 2027-01-01 · Active · [整合范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690)。选票沿用 D315 v3.1 的本人回执及双工具访问规则。写入按 D326 和 D326-R 的当前分项权限执行，原手动开通记录只描述当时的名单。选票、开票需求或上传均不授予建单权限。由当前获权人使用本人连接单独确认，仅允许指定内网草稿保存。见[门户](../server/toolbox.ts)、[个人服务](../server/personal-ainuoke/tools.ts)和[浏览器验证](../server/integration/toolbox-writes-ui.integration.test.mjs)。

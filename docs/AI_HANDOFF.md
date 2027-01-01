@@ -1,9 +1,13 @@
-# 织序 Next · 侧栏切换与页面加载
+# 织序 Next · 面辅料国内领料与跨日冲销
 
-2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [PR #339](https://github.com/clearisok/zhixu-erp/pull/339) · [#338 侧栏切换](https://github.com/clearisok/zhixu-erp/issues/338) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/338#issuecomment-8283403260) · [操作对照与复测](tasks/active/issue338-navigation.md)
+2027-01-01 · main **d53734b2cf7525d6cdc9068258cfd668f0af7c38** · [PR #313](https://github.com/clearisok/zhixu-erp/pull/313) · [第三批整合授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284024317) · [#309 v1](tasks/active/issue309-domestic.md)
 
-`fix/338-sidebar-navigation` 从干净的 `c580e4ae85c2a75f904a816c86e91393e4b9b767` 同步上述主线。AppShell 按当前可见菜单的完整链接切换选中态。页面有离开弹窗时等用户确认再切换，地址和历史由路由提交。#337 既有分项授权和个人服务配套要求保持不变。
+原绑定 `feat/module-309` 从干净的 `66cf200f06e2ee7bd7ab9723d12b3f7d4e41c9c7` 合入上列主线。保留两侧发布证据、成衣需求和上传、对账、收票的分项授权。按[跨日冲销审查](https://github.com/clearisok/zhixu-erp/pull/313#discussion_r5094302530)核实整款行数与分日覆盖，再处理冲销。任何日期缺失或超限都不能用部分明细解除待核。
 
-复测时先构建默认版，再用 Next 网页版和 Junto 测试参数运行 [菜单测试](../server/integration/next-module-navigation-ui.integration.test.mjs)。检查慢响应、连续点击、出运来源、继续编辑与手机订单流程。普通 Server 构建另跑 [导航连续性](../server/integration/server-navigation-continuity.integration.test.mjs)，两种构建共用输出目录。结果回链 #338。后续合并、部署和用户验收分别确认。
+先构建默认版，再构建 Next 和服务端。在临时数据库、模拟上游与浏览器复测，见[验证入口](tasks/active/issue309-domestic.md#工程复核入口)。默认不开启补采，不操作真实数据。远端检查和发布由整合对话负责，用户验收。
 
-[同步前主线](tasks/completed/2027-01-01-339-sync/main-AI_HANDOFF.md) · [同步前修复分支](tasks/completed/2027-01-01-339-sync/339-AI_HANDOFF.md)
+主线已合入 [#339 侧栏切换](tasks/active/issue338-navigation.md)。保留页面离开确认、未保存输入保护、加载反馈和出运来源限制。第一轮整合已送达 `66cf200f06e2ee7bd7ab9723d12b3f7d4e41c9c7`，本次在同一分支完成[第二轮复测](tasks/active/issue309-domestic.md#同步侧栏切换后复测)，含侧栏切换和台账加载。
+
+同步提交 `ccf86674014cd7018b830f6a2fea4310e62684ce` 保留 #339 的实现和测试。后续提交仅补齐发布依据与复测结果。
+
+[本次主线](tasks/completed/2027-01-01-313-navigation/main-AI_HANDOFF.md) · [前次整合](tasks/completed/2027-01-01-313-navigation/313-AI_HANDOFF.md) · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)

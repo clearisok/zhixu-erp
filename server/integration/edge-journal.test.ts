@@ -191,7 +191,14 @@ test("application acknowledges only the exact observed pointer and site", async 
   await assert.rejects(consumed(f.receipts, "wrong", p, uid), /edge_ack_site/);
 });
 
-test("a whole synthetic directory, material, nine-ledger publication and round chain survives restart", async (t) => {
+for (const issues of [false, true])
+test(`a whole synthetic directory, material and freight publication survives restart (issue evidence: ${issues})`, async (t) => {
+  const key = "WEAVEOPS_NEXT_DOMESTIC_ISSUES", old = process.env[key];
+  t.after(() => {
+    if (old === undefined) delete process.env[key];
+    else process.env[key] = old;
+  });
+  process.env[key] = issues ? "1" : "0";
   const f = await edgeFixture(t);
   const a = f.writer(),
     d = await discovery();
@@ -216,6 +223,7 @@ test("a whole synthetic directory, material, nine-ledger publication and round c
     ),
     materials: {
       report: "6087051",
+      ...(issues ? { issues: { version: 1 as const, requestId: d.requestId, rows: [] } } : {}),
       fields: ["SupplyType", "ExpContractNo", "id"],
       rows: [["厂供", catalog.rows[0].salesContractNo, 1]],
     },
@@ -234,6 +242,20 @@ test("a whole synthetic directory, material, nine-ledger publication and round c
   await a.freight.write(data);
   await a.endRound();
   assert.deepEqual((await f.remote.freight.load())?.value, data);
+  if (issues) {
+    const pointer = await readFile(join(f.target, "next-declared-freight.json"));
+    const e = JSON.parse(pointer.toString());
+    const p = { channel: "freight" as const, pointer,
+      body: await readFile(join(f.target, e.meta.file)) };
+    const check = () => consumed(f.receipts, f.grant.binding, p, process.getuid!());
+    const observe = acknowledgement(f.receipts, f.grant.binding);
+    delete process.env[key];
+    await observe(undefined, e.hash, "test");
+    process.env[key] = "1";
+    assert.equal(await check(), false);
+    await observe(undefined, e.hash, "test");
+    assert.equal(await check(), true);
+  }
   assert.equal(
     (await f.remote.freight.load())?.link?.directory,
     (await f.remote.directory.load())?.key,
