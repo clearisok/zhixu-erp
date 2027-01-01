@@ -1,3 +1,5 @@
+2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [#326 v1.1 上传批次核对](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8278347894) · [授权与隔离验证](tasks/active/issue326-batch-review.md)
+
 2027-01-01 · main **cdeb494d55e31be7f618a50083b83401ae4417ad** · [PR #322 · 出运批次页头 v1](https://github.com/clearisok/zhixu-erp/pull/322) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/321#issuecomment-8277646005)
 
 2026-12-30 · main **529a4bafb0681fb005a3557d83c598089f59895b** · [#321 出运批次页头 v1](https://github.com/clearisok/zhixu-erp/issues/321) · [用户批准](https://github.com/clearisok/zhixu-erp/issues/321#issuecomment-8221743195)

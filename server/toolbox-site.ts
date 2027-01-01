@@ -81,6 +81,10 @@ export function siteUnavailable(res: ServerResponse, status: number) {
 // The independent release, upload logic, selection and confirmation rules remain intact.
 function adapt(get: (key: string) => string, planView: string) {
   const main = get("main.js")
+    .replace(
+      '<div>供方　${esc(info.scan.suppliers?.join(\'、\'))||\'待核实\'}</div>',
+      '${deskClient.supplierComparison(r,esc)}',
+    )
     .replace("const inv=r.kind==='invoice',info=r.info", "deskClient.limitActions(r);const inv=r.kind==='invoice',info=r.info")
     .replace(
       /\$\('#guide'\)\.onclick=[\s\S]*?(?=async function detail\()/,
@@ -101,6 +105,13 @@ function adapt(get: (key: string) => string, planView: string) {
       "setInterval(()=>{if(!document.hidden&&!modal.open&&status.counts?.busy)refresh()},4000);",
     );
   const batches = get("batches.js")
+    // Keep the engine's batch ID, current view and reload function together.
+    // The direct action only calls the read-only recheck route.
+    .replace(/ +<button id="recheck"[^\n]*\n +<p>重新查询异常[^\n]*\n/, "")
+    .replace(/ +el\('recheck'\)\.onclick=[\s\S]*?(?=    if\(el\('stopUpload'\)\))/, "")
+    .replace("el('moreBatch').onclick=", "deskClient.bindRecheck(()=>last,reload);el('moreBatch').onclick=")
+    .replace("el('uploadSelection').textContent=", "deskClient.reportStatus(b);el('uploadSelection').textContent=")
+    .replace("'导入时仅核对'", "(deskClient.manualUpload?'导入时未自动上传':'导入时仅核对')")
     .replace(
       /if\(juntoCompanion\)history\.replaceState.*[\s\S]*?(?=window\.dispatchEvent\(new CustomEvent\('billingview')/,
       "deskClient.show(all,pane,bid);\n    ",
@@ -192,6 +203,10 @@ function adapt(get: (key: string) => string, planView: string) {
     adapted.includes("11443") ||
     adapted.includes("fetch(") ||
     !adapted.includes("deskClient.limitActions(r)") ||
+    !adapted.includes("deskClient.supplierComparison(") ||
+    !adapted.includes("deskClient.bindRecheck(") ||
+    !adapted.includes("deskClient.reportStatus(") ||
+    adapted.includes("el('recheck')") ||
     !adapted.includes("deskClient.autoUploads") ||
     !adapted.includes("deskClient.reviewWrites") ||
     !adapted.includes("deskClient.route(") ||
@@ -358,6 +373,8 @@ export function createToolSite(
         '<div id="billing" hidden></div>',
       )
       .replace('id="reportBlank" class="batchBlank" hidden', 'id="reportBlank" class="batchBlank"')
+      .replace('<button class="sub" id="moreBatch"',
+        '<button type="button" id="recheckBatch" disabled title="只查询异常和未上传的单据，不发送附件">重新核对本批</button><button class="sub" id="moreBatch"')
       .replace("还没有导入批次", "请导入文件或选择批次")
       .replace("查看以前的单据", "查看本人记录")
       .replace('id="pause"', 'id="pause" hidden')
@@ -378,6 +395,9 @@ export function createToolSite(
       const reviewWrites = !readOnly || (intranet && !!edge?.review);
       const autoUploads = uploadWrites && (!intranet || !!edge?.autoUpload);
       const markup = autoUploads ? main : main.replace(
+        '<b id="modeTitle">仅核对</b>',
+        uploadWrites ? '<b id="modeTitle">手动确认上传</b>' : '<b id="modeTitle">仅核对</b>',
+      ).replace(
         "打开自动上传，或核对后批量提交。",
         uploadWrites ? "核对后手动确认单份或批量上传。" : intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。",
       );

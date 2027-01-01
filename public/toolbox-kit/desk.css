@@ -84,6 +84,29 @@ body {
 .wo-stale p {
   margin-top: 16px;
 }
+.wo-supplier {
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.wo-supplier mark {
+  background: #fff1d6;
+  color: #854206;
+  font-weight: 700;
+  padding-inline: 2px;
+}
+#reportActions {
+  flex-wrap: wrap;
+}
+@media (max-width: 520px) {
+  #reportActions:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  [data-upload-writes="false"] #reportActions #xlsx {
+    grid-column: 1 / -1;
+  }
+}
 #reviewBilling,
 [data-upload="false"] #reviewUpload,
 [data-review-writes="false"] #reviewDraft,

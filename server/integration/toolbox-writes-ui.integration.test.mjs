@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { serveGrantChecks } from "../personal-ainuoke/grant-check.ts";
 import { startFulfillment } from "./next-fulfillment-fixture.mjs";
 import { syntheticEdition } from "./gps-fixture.mjs";
@@ -120,6 +121,8 @@ for (const mode of ["Next", "Intranet", "Managed"]) test(
         assert.equal(await auto(), "false");
         if (edge) {
           await has("核对后手动确认单份或批量上传");
+          assert.equal(await evaluate("document.querySelector('#modeTitle').textContent"), "手动确认上传");
+          assert.ok(await evaluate("!document.querySelector('#recheckBatch').getClientRects().length"));
           assert.ok(await evaluate("document.querySelector('#autoSwitch').disabled && !document.querySelector('#autoSwitch').getClientRects().length"));
         } else {
           await click("#autoSwitch");
@@ -175,12 +178,58 @@ for (const mode of ["Next", "Intranet", "Managed"]) test(
           "Array.from(document.querySelectorAll('#resultRows [data-task] button')).some(x=>x.innerText.includes('复核'))",
           "contract review",
         );
+        if (managed) {
+          const before = await ledger();
+          // Model a one-character omission in this test's temporary OCR data.
+          // Keep the real queue, live lookup, eligibility and submit checks.
+          const db = new DatabaseSync(join(tools.storage, actor, "jobs.db"));
+          try {
+            const { id, number, end, info } = db.prepare(
+              "SELECT id,number,end,info FROM jobs WHERE number='M2600102' AND state='checked'",
+            ).get();
+            const facts = JSON.parse(info);
+            assert.equal(facts.api.records[0]["供应商"], "甲乙针织公司");
+            facts.scan = {number, number_twice:true, standard:true, suppliers:["甲乙织公司"],
+              amount:"845.00", seals:[end]};
+            db.prepare("UPDATE jobs SET info=? WHERE id=?").run(JSON.stringify(facts), id);
+          } finally {
+            db.close();
+          }
+          await has("导入时未自动上传");
+          await size(320);
+          await click("#moreBatch");
+          await has("下载完整 JSON");
+          assert.equal(await evaluate("document.querySelectorAll('#recheck').length"), 0);
+          await click("#close");
+          await click("#recheckBatch");
+          await has("已加入 1 份只读核对任务");
+          await until("!document.querySelector('#recheckBatch').disabled && document.querySelector('#resultRows').innerText.includes('复核')", "recheck complete");
+          await has("供方疑似漏识别「针」");
+          assert.ok(await evaluate("document.querySelector('#uploadSelection').disabled"));
+          assert.deepEqual(await ledger(), before);
+          await until("document.querySelector('#toast').hidden", "dismiss recheck status");
+          for (const width of [1440, 390, 320]) {
+            await size(width);
+            await evaluate("document.querySelector('#reportActions').scrollIntoView({block:'center',behavior:'instant'})");
+            await screen("contract-recheck-" + width);
+            assert.ok(await evaluate(`[...document.querySelectorAll('#reportActions>*')].every(e=>{
+              const r=e.getBoundingClientRect();return r.width>0 && r.left>=0 && r.right<=innerWidth
+            })`));
+          }
+          await size(1440);
+        }
         await click("#resultRows [data-task] button");
         await until(
           "document.querySelector('#sheet')?.naturalWidth > 0",
           "render the contract before approving it",
         );
         await verifyRequests();
+        if (managed) {
+          await has("甲乙织公司");
+          assert.equal(await evaluate("document.querySelector('.wo-supplier mark')?.textContent"), "针");
+          assert.ok(await evaluate("document.querySelector('.wo-supplier').textContent.includes('甲乙针织公司')"));
+          await evaluate("document.querySelector('.wo-supplier').scrollIntoView({block:'center',behavior:'instant'})");
+        }
         await screen("v3-contract-preview");
         await click("[data-op=deliver]");
         await has("核实并上传本份");

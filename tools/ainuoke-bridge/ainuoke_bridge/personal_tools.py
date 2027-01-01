@@ -28,6 +28,28 @@ from .server_source import APPROVED_HTTP_ORIGIN
 ENGINE_VERSION = "45c7a056d45c22dce458314df6d4d7daf428a209b8c8c523c4849913c16cbd12"
 
 
+def supplier_gap(info, reason):
+    """Explain one unambiguous omitted Han character, never supply OCR evidence."""
+    if reason != "供方文字与主单有差异，请核对":
+        return None
+    names = info.get("scan", {}).get("suppliers")
+    api = info.get("api", {})
+    rows = api.get("records")
+    if not (api.get("matched") is True and isinstance(rows, list) and len(rows) == 1
+            and isinstance(rows[0], dict) and isinstance(names, list)
+            and len(names) == 1 and isinstance(names[0], str)):
+        return None
+    master, scan = rows[0].get("供应商"), names[0]
+    if not isinstance(master, str) or not 4 <= len(scan) < 96 or len(master) != len(scan) + 1:
+        return None
+    index = next((i for i, char in enumerate(scan) if char != master[i]), len(scan))
+    char = master[index]
+    if (not re.fullmatch(r"[\u3400-\u9fff]", char)
+            or master[index+1:] != scan[index:] or (index and master[index-1] == char)):
+        return None
+    return {"index": index, "note": f"供方疑似漏识别「{char}」（主单第 {index + 1} 字），请核对原件"}
+
+
 def check_engine(root):
     digest = hashlib.sha256()
     for path in sorted(root.glob("*.py")):
@@ -252,7 +274,7 @@ class PersonalDesk:
             if not (can_write() or edge_authorized()):
                 raise queue.Problem("上传权限已变化，请刷新后核实。", 403)
             if not current_check(job):
-                raise queue.Problem("本次未上传。核对结果已过期，请在「更多」中重新核对本批后再确认。", 409)
+                raise queue.Problem("本次未上传。核对结果已过期，请点「重新核对本批」后再确认。", 409)
 
         def grant(c, b, job, info, epoch, mode):
             if mode == "auto" and self.remote and not auto_uploads:
@@ -400,7 +422,12 @@ class PersonalDesk:
                         and (row["state"] == "ready" or row["can_review"])
                         and stale_contract(row)):
                     row.update(state="review", status="待复核", can_review=False,
-                               note="核对已过期，请复核本份或在「更多」中重新核对本批。")
+                               note="核对已过期，请复核本份或点「重新核对本批」。")
+                elif (has_request_context() and request.endpoint == "batch_detail"
+                      and row["kind"] == "contract" and row["can_review"]):
+                    gap = supplier_gap(json.loads(job["info"]), row["note"])
+                    if gap:
+                        row["note"] = gap["note"]
                 return row
 
             def live_item(job):
@@ -412,6 +439,10 @@ class PersonalDesk:
                     data.update(state="review", batch_review=False, batch_ready=False,
                                 can_upload=False, with_confirmation=False, single_trial=False,
                                 note="核对已过期，请点「加入核对队列」，核对完成后再确认上传。")
+                elif data["kind"] == "contract" and data["batch_review"] and not data["batch_ready"]:
+                    gap = supplier_gap(data["info"], data["batch_reason"])
+                    if gap:
+                        data.update(supplier_gap=gap, note=gap["note"], batch_reason=gap["note"])
                 return data
 
             def live_selection(bid):

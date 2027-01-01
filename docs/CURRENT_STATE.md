@@ -1,4 +1,10 @@
-# 织序 Next · 出运批次页头 v1
+# 织序 Next · 合同与发票上传批次核对
+
+2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [#326 v1.1 上传批次核对](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8278347894) · [授权与隔离验证](tasks/active/issue326-batch-review.md)
+
+批次报告直接提供只读核对。手动上传用户看到「手动确认上传」。供方名称疑似漏一字时并列显示扫描结果与主单，保留原有单份确认、权限和防重要求。当前为开发候选，正式站已发布的是 [#329](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8277452965)。本次未部署、未改变艾诺科记录。
+
+## 已合入的出运批次页头 v1
 
 2027-01-01 · main **cdeb494d55e31be7f618a50083b83401ae4417ad** · [PR #322 · 出运批次页头 v1](https://github.com/clearisok/zhixu-erp/pull/322) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/321#issuecomment-8277646005)
 

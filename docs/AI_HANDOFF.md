@@ -1,4 +1,10 @@
-# 织序 Next · 出运批次页头 v1
+# 织序 Next · 合同与发票上传批次核对
+
+2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [#326 v1.1 上传批次核对](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8278347894) · [授权与隔离验证](tasks/active/issue326-batch-review.md)
+
+`feat/module-326` 由 #329 后的分支快进至 #322 合入后的主线。只改 Next 上传界面及个人服务的在线复核提示。交付结果回链 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。后续合并、部署需另行授权，应用与个人服务须配套升级。不要改写附件标记或自动补传。
+
+## 已合入的出运批次页头 v1
 
 2027-01-01 · main **cdeb494d55e31be7f618a50083b83401ae4417ad** · [PR #322 · 出运批次页头 v1](https://github.com/clearisok/zhixu-erp/pull/322) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/321#issuecomment-8277646005)
 
