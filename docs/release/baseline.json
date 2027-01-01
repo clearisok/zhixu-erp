@@ -8291,6 +8291,15 @@
       "sha256": "20990d53ccf55fd0bb5847242c971678a85e5d5a7ad2aa19874bd977d8c41926",
       "supersedes": "next-315-linked-review-managed-decisions-20270101",
       "changeReason": "追加 #326 单份复核条件，仅限获批原件及本人确认，保留既有分项权限与防重规则。"
+    },
+    {
+      "id": "next-326-removed-contract-navigation-sync-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a3c2bba0cdb5feef816e6ee7759c0b3d6ea6c87c",
+      "sha256": "20990d53ccf55fd0bb5847242c971678a85e5d5a7ad2aa19874bd977d8c41926",
+      "supersedes": "next-326-removed-contract-decisions-20270101",
+      "changeReason": "以整合 #339 后的两父提交复核并保留 #326 单份合同决策全文和原始证据。导航更新没有更改该决策。"
     }
   ],
   "pages": [
