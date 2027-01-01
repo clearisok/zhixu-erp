@@ -1,8 +1,12 @@
 # 决策日志
 
+### D326-F · 面辅料合同以实际附件清单防重
+
+2027-01-01 · Active · [v1.3 用户决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284523259)替代 D326-E。所有面料、辅料合同都以指定 192 内网的完整附件清单为准。「已上传」标记仅供查阅和原有附件确认流程使用。唯一生效主单的附件明确为零才允许本人确认上传。任何已有文件、结果不完整、主单变化、已有提交或回执未明，均禁止再传。保留原有附件确认步骤，上传成功仍须核实附件与回执。发票、权限、付款规则不变。见[清单判定](../tools/ainuoke-bridge/ainuoke_bridge/contract_files.py)、[发送与回查](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)及[隔离测试](../server/integration/edge-upload-check.py)。
+
 ### D326-E · 旧件删除后的单份合同复核
 
-2027-01-01 · Active · [v1.2 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488)仅涵盖开发和隔离测试。沿用 D326-R，限定本人原批次内获批的一份盖章合同。在报表仍标已上传、192 内网查得唯一生效主单且完整附件清单为空时，允许本人复核后单份确认。保留真实报表与历史提交证据，批量、自动、覆盖及重传均不放行。发出文件前再次核对附件，结果不明时只回查。其他合同规则不变。见[限定条件](../tools/ainuoke-bridge/ainuoke_bridge/removed_contract.py)、[内网执行](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)和[隔离回归](../server/integration/edge-upload-check.py)。
+2027-01-01 · Superseded by D326-F · [v1.2 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488)仅涵盖开发和隔离测试。沿用 D326-R，限定本人原批次内获批的一份盖章合同。在报表仍标已上传、192 内网查得唯一生效主单且完整附件清单为空时，允许本人复核后单份确认。保留真实报表与历史提交证据，批量、自动、覆盖及重传均不放行。发出文件前再次核对附件，结果不明时只回查。其他合同规则不变。见[限定条件](https://github.com/clearisok/zhixu-erp/blob/bcc85be7ab11ddcfc5d1a7f5c20f700cf75624d1/tools/ainuoke-bridge/ainuoke_bridge/removed_contract.py)、[内网执行](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)和[隔离回归](../server/integration/edge-upload-check.py)。
 
 ### D315 · 已上传发票对账与分项授权
 
