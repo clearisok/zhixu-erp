@@ -27,7 +27,7 @@
 
 ## 工程复核入口
 
-- 在锁定依赖的 Node 24 环境按 Next 构建配置运行 `npm run build` 与 `npm run server:build`。运行 `npm run typecheck`、`npm run lint`、`npm test`、`npm run test:release-baseline` 和 `npm run check:release-baseline -- --base-sha 4a1b2e22c2f493934e931bee2cb92ebb5342fe17`。
+- 在锁定依赖的 Node 24 环境按 Next 构建配置运行 `npm run build` 与 `npm run server:build`。运行 `npm run typecheck`、`npm run lint`、`npm test`、`npm run test:release-baseline` 和 `npm run check:release-baseline -- --base-sha d53734b2cf7525d6cdc9068258cfd668f0af7c38`。
 - 在 `tools/ainuoke-bridge` 下分别执行 `python3 -B -m unittest discover -s tests -p 'test_next*.py'` 与 `python3 -B -m unittest discover -s tests -p 'test_edge_guard.py'`。完整目录、传输与回执使用 [窗口](../../../server/integration/next-window.test.ts) 和 [内网发布](../../../server/integration/edge-journal.test.ts) 隔离用例。仅开启开关的同版本应用可确认已消费新增证据。
 - 构建后用 `node --import tsx --test --test-concurrency=1 server/integration/next-domestic.integration.test.mjs` 复核专项用例，使用仓库自带的一次性数据库和浏览器测试工具。可另设 `WEAVEOPS_DRILL_EVIDENCE=1` 留存隔离截图。
 
@@ -54,3 +54,7 @@ node --import tsx --test --test-concurrency=1 server/integration/{next-domestic.
 node --import tsx --test --test-concurrency=1 --test-name-pattern='^(edge upload and review|private account service|reconciled VAT draft|either endpoint|the independent generated number|only a scoped|a contract permits|stop revokes|only the closed|each mutation|manual PP)' server/integration/{edge-review-drafts.test.ts,edge-upload.test.ts,edge-plan-drafts.test.ts,toolbox-edge-permissions.integration.test.mjs}
 WEAVEOPS_TEST_JUNTO=1 node --import tsx --test --test-concurrency=1 server/integration/{next-fulfillment-ui.integration.test.mjs,next-help-ui.integration.test.mjs}
 ```
+
+### 同步侧栏切换后复测
+
+[第一轮整合](https://github.com/clearisok/zhixu-erp/commit/66cf200f06e2ee7bd7ab9723d12b3f7d4e41c9c7)送达后，原分支从干净的 `66cf200f06e2ee7bd7ab9723d12b3f7d4e41c9c7` 同步主线 `d53734b2cf7525d6cdc9068258cfd668f0af7c38`。保留 [#339 侧栏切换](issue338-navigation.md) 的实现、测试和截图。沿用第一轮的国内领料实现与跨日冲销回归。网页组增加菜单切换、合同范围、跨模块范围和台账加载用例，核查离开保护和出运来源。
