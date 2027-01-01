@@ -34,6 +34,7 @@ export function edgeToolUsers(env: NodeJS.ProcessEnv): EdgeToolUsers {
 export const taskPrefix = "/api/v1/toolbox/tasks/";
 export type Operation = {
   id: Tool["id"];
+  fromUploads?: boolean;
   file?: boolean;
   needsAccount?: boolean;
   edgeWrite?: "upload" | "review";
@@ -52,6 +53,8 @@ export function toolOperation(method: string | undefined, resource: string): Ope
     return;
   if (query !== undefined && !/^[a-zA-Z0-9._+%=&~-]+$/.test(query)) return;
   if (method === "GET") {
+    if (path === "review/uploaded" && (query === undefined || /^before=[1-9][0-9]{0,17}$/.test(query)))
+      return { id: "review", fromUploads: true };
     if (/^(jobs|batches)(\/[a-f0-9]{32})?$/.test(path)) return read;
     if (/^batches\/[a-f0-9]{32}\/(invoice-review|selection)$/.test(path)) return read;
     if (/^batches\/[a-f0-9]{32}\/report\.(xlsx|json)$/.test(path)) return file;
@@ -65,6 +68,7 @@ export function toolOperation(method: string | undefined, resource: string): Ope
   )
     return read;
   if (query !== undefined) return;
+  if (path === "review/uploaded") return { id: "review", fromUploads: true, needsAccount: true };
   if (path === "instructions") return { id: "plan" };
   if (path === "review/draft") return { id: "review", needsAccount: true, edgeWrite: "review" };
   if (path === "review" || path === "review/recalculate") return { id: "review", needsAccount: true };

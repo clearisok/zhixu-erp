@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { serveGrantChecks } from "../personal-ainuoke/grant-check.ts";
@@ -12,8 +12,12 @@ import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
 import { createToolSite } from "../toolbox-site.ts";
 
-for (const mode of ["Next", "Intranet", "Managed"]) test(
-  mode + " browser · original upload confirmation and payment draft with a personal offline connection",
+for (const [mode, linked] of [
+  ["Next", false], ["Intranet", false], ["Managed", false],
+  ["Intranet", true], ["Managed", true],
+]) test(
+  mode + (linked ? " browser · select two uploaded invoices without another file import" :
+    " browser · original upload confirmation and payment draft with a personal offline connection"),
   { skip: missing, timeout: 150000 },
   async (t) => {
     const f = await startFulfillment(t, { withUi: true });
@@ -137,7 +141,8 @@ for (const mode of ["Next", "Intranet", "Managed"]) test(
           await visit("/toolbox/upload");
           assert.equal(await auto(), "false");
         }
-        await select("#files", "invoice.pdf");
+        if (linked) await writeFile(join(tools.storage,actor,"offline-scenario"), "paired invoices");
+        await select("#files", linked ? "linked.pdf" : "invoice.pdf");
         await until(
           "!document.querySelector('#uploadSelection').disabled && location.hash.startsWith('#batch-')",
           "checked invoice",
@@ -167,6 +172,71 @@ for (const mode of ["Next", "Intranet", "Managed"]) test(
         );
         await verifyRequests();
         await screen("v3-invoice-receipt");
+        if (linked) {
+          const boxes = "#resultRows [data-pick-invoice]";
+          await until("document.querySelectorAll('#resultRows [data-pick-invoice]').length===2", "verified pair");
+          const uploaded = await ledger();
+          assert.equal(uploaded.filter(s => s.endsWith("invoice-file")).length, 2);
+          await click(boxes);
+          await click("#pickUploaded");
+          await until("document.querySelectorAll('#uploadedRows input').length===2","uploaded list");
+          assert.equal(await evaluate("document.querySelectorAll('#uploadedRows :checked').length"), 1);
+          for (const width of [1440,390,320]) {
+            await size(width);
+            assert.ok(await evaluate("document.getElementById('uploadedPicker').scrollWidth <= document.getElementById('uploadedPicker').clientWidth"));
+            await screen("linked-picker-" + width);
+          }
+          await click("#uploadedRows input:not(:checked)");
+          await click("#closeUploaded");
+          assert.equal(await evaluate("document.querySelectorAll('#resultRows [data-pick-invoice]:checked').length"), 2);
+          await click("#reviewChecked");
+          await until("location.pathname==='/toolbox/reconcile' && !!(document.querySelector('#reviewDraft') || document.querySelector('#reviewError').innerText)", "linked preview");
+          assert.equal(await evaluate("document.querySelector('#reviewError').innerText"), "");
+          await has("已选 2 张已上传发票");
+          await has("金额一致");
+          await verifyRequests();
+          await screen("linked-preview");
+          await click("#reviewDraft");
+          await click("#reviewCancel");
+          assert.deepEqual(await ledger(),uploaded);
+          if (managed) {
+            // A linked preview cannot carry the employee's old grants across an admin edit.
+            const cookie = await f.login("finance", origin);
+            const headers = { cookie, origin, "X-Zhixu-Request": "1", "X-Zhixu-Current-User": actor,
+              "X-Tool-Revision": (await view()).revision, "Content-Type": "application/json" };
+            const setGrants = (upload, review) => f.pool.query(
+              `UPDATE toolbox_user_grants SET manual_upload=$2, review_draft=$3, revision=gen_random_uuid()
+               WHERE user_id=(SELECT id FROM app_users WHERE public_id=$1)`, [actor, upload, review]);
+            const route = origin + "/api/v1/toolbox/tasks/review/";
+            await setGrants(false, true);
+            assert.equal((await fetch(route + "uploaded", { headers })).status, 403);
+            await setGrants(true, false);
+            for (const action of ["uploaded", "draft"]) {
+              const res = await fetch(route + action, { method: "POST", headers, body: "{}" });
+              assert.equal(res.status, 403, action);
+            }
+            assert.deepEqual(await ledger(), uploaded);
+            await setGrants(true, true);
+          }
+          await size(1440);
+          await click("#reviewDraft");
+          await click("#reviewAccept");
+          await has("草稿已保存，表头金额一致");
+          assert.deepEqual(await ledger(),[...uploaded,"1 draft-create","1 draft-save","1 draft-after-save"]);
+          await click("#reviewClear");
+          await click("#reviewUploaded");
+          await until("document.querySelectorAll('#uploadedRows input').length===2","reopen from reconciliation");
+          assert.equal(await evaluate("document.querySelectorAll('#uploadedRows :checked').length"), 0);
+          await click("#uploadedRows input");
+          await click("#uploadedRows input:not(:checked)");
+          await click("#sendUploaded");
+          await has("历史回查");
+          assert.equal(await evaluate("!!document.getElementById('reviewDraft')"), false);
+          assert.deepEqual(await ledger(),[...uploaded,"1 draft-create","1 draft-save","1 draft-after-save"]);
+          await verifyRequests();
+          assert.deepEqual(errors, []);
+          return;
+        }
         assert.deepEqual(await ledger(), [
           "1 invoice-file",
           "1 invoice-save",

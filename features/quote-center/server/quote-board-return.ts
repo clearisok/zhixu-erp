@@ -1,4 +1,5 @@
 import type { ServerSessionState } from "../../server-auth/server-session-model";
+import type { BoardTask } from "../model/board-tasks";
 
 export type PricePosition = {
   tab?: "main" | "all" | "history" | "orders";
@@ -17,8 +18,10 @@ export type QuoteBoardPosition = {
   scrollTop: number;
 };
 
+export type QuoteBoardQuery = { search: string; type: string; status: string; offset: number; task?: BoardTask };
+
 type BoardReturn = {
-  query: { search: string; type: string; status: string; offset: number };
+  query: QuoteBoardQuery;
   archived: boolean;
   position: QuoteBoardPosition;
 };

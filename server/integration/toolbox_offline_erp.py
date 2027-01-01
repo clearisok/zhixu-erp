@@ -88,6 +88,17 @@ class OfflineERP:
                 assert json.loads(kwargs["data"])["reportId"] in (6086359, 6086934)
         scenario = self.root / "offline-scenario"
         fault = scenario.read_text().strip() if scenario.exists() else ""
+        if not plan and fault == "paired invoices":
+            from billing_remote import COMPANY
+            self.upload.invoice_rows = [
+                dict(id=i, CompanyName=COMPANY, SupplierName="Vendor", BillNo="AP7",
+                     kpNum=qty, KPAmount=amount, bgQtyUnit="kg", BGName="Fabric",
+                     InvoiceNo=ref, InvoiceDate="2025-02-03")
+                for i, qty, amount, ref in [(35, 2, "10.00", "A1"), (36, 4, "20.00", "A2")]
+            ]
+            for row in self.draft.payable + self.draft.details:
+                if row["DocumentID"] == 43:
+                    row["InvoiceNo"] = "A2"
         if importing:
             assert request.headers.get("X-Plan-Existing") == "1"
             assert "X-Plan-Drafts" not in request.headers
@@ -139,6 +150,12 @@ class OfflineERP:
         if is_review:
             self.draft.fault = fault
             reply = self.draft.exchange(method, path, headers, **kwargs)
+            if (fault == "paired invoices" and self.draft.created
+                    and path == erp.REPORT_PATH and reply["reportId"] == erp.INVOICE):
+                # A new selection after saving must resolve to the original PP.
+                used = [dict(id=1000+i, fpno="0012345678901234567"+str(i),
+                             BillNo=self.draft.head["BillNo"]) for i in (1, 2)]
+                reply.update(dataCount=len(used), dataList=json.dumps({"rows": used}))
             if readback and path == invoice.LOAD and fault == "readback shifted payment":
                 # Identical grand total and status, but no longer the original allocation.
                 detail = reply["childData"][0]
@@ -208,6 +225,19 @@ def examples(dest):
         page.apply_redactions()
         page.insert_text((57, 96), COMPANY, fontname="china-s", fontsize=8)
         doc.save(dest / "review.pdf")
+    # Two synthetic single-line VAT documents, separately uploaded and also
+    # bundled to exercise deterministic extraction of an individual page.
+    with pymupdf.open() as pair:
+        for suffix, total, remove_y in [("1", "10.00", 188), ("2", "20.00", 170)]:
+            with pymupdf.open(stream=vat("0012345678901234567" + suffix, total=total), filetype="pdf") as doc:
+                page = doc[0]
+                page.add_redact_annot(page.search_for("Buyer")[0])
+                page.add_redact_annot(pymupdf.Rect(5, remove_y - 10, 590, remove_y + 4))
+                page.apply_redactions()
+                page.insert_text((57, 96), COMPANY, fontname="china-s", fontsize=8)
+                doc.save(dest / ("linked-" + suffix + ".pdf"))
+                pair.insert_pdf(doc)
+        pair.save(dest / "linked.pdf")
     (dest / "plan.xlsx").write_bytes(sheet(row()))
     # The first declaration item combines two synthetic ERP keys. This exercises
     # allocation back to individual source rows before the single PP is built.

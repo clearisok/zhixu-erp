@@ -1,15 +1,9 @@
-# 织序 Next · 合同与发票上传批次核对
+# 织序 Next · 上传批次核对 v1.1
 
-2027-01-01 · main **4bda2aee2c04236652af3d062c1afaf94f83ef19** · [#326 v1.1 上传批次核对](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8278347894) · [授权与隔离验证](tasks/active/issue326-batch-review.md)
+2027-01-01 · main **167548f30e04b045d135deea4c160fa00f01c7f0** · [PR #337](https://github.com/clearisok/zhixu-erp/pull/337) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8282516402) · [批次核对 v1.1](tasks/active/issue326-batch-review.md)
 
-`feat/module-326` 由 #329 后的分支快进至 #322 合入后的主线。只改 Next 上传界面及个人服务的在线复核提示。交付结果回链 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。后续合并、部署需另行授权，应用与个人服务须配套升级。不要改写附件标记或自动补传。
+原绑定 `feat/module-326` 从干净的 `f4efaba1e1ab56cf470508e6cb8958d0c9b6724a` 整合上述主线。上传页先保留双工具选票条件，再按上传权限显示手动模式。批次只读核对、同供应商选票与个人服务的供方提示各自独立，保留现有分项授权、权限撤销、重连复核与草稿防重。
 
-## 已合入的出运批次页头 v1
+复测时先构建默认版，再构建 `weaveops-next-junto-v5` 和服务端。站内回归使用 Junto 测试开关、隔离 PostgreSQL 16、临时账号和模拟上游。结果回链 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。整合对话核实 CI 后合并并统一部署，须配套升级网站与个人服务，现场验收由用户完成。
 
-2027-01-01 · main **cdeb494d55e31be7f618a50083b83401ae4417ad** · [PR #322 · 出运批次页头 v1](https://github.com/clearisok/zhixu-erp/pull/322) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/321#issuecomment-8277646005)
-
-`fix/321-transit-header` 在出运页头提交 `233e25c4` 上整合已发布的工具箱授权版。发布清单按当前主线校准，保留双方记录，不改业务代码和数据库。
-
-核对直采全局与单合同的同步时间、窄屏告警、刷新与非直采切换。复测与 CI 结果回链 [#321](https://github.com/clearisok/zhixu-erp/issues/321)。合并后继续 #299、#316、#278，四项齐备再发布，用户自行验收。
-
-[上次主线](tasks/completed/2027-01-01-322-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-322-pr/AI_HANDOFF.md)
+[整合前主线](tasks/completed/2027-01-01-337-sync/main-AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-337-sync/337-AI_HANDOFF.md) · [操作](features/NEXT_DESK.md) · [内网授权](features/NEXT_EDGE.md)

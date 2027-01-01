@@ -162,6 +162,8 @@ export async function routeToolbox(
     const selected = page || tool || toolbox.find((t) => t.id === (ruleApi || records ? "plan" : operation?.id));
     if (!selected || !actorPattern.test(actor.userId))
       throw new HttpError(403, "toolbox_denied", "无权使用此工具");
+    if (operation?.fromUploads && (!site?.intranet || !allowed.includes("upload") || !allowed.includes("review")))
+      throw new HttpError(403, "toolbox_denied", "已上传发票对账需要同时具有上传和对账工具权限。");
     if (!site || !allowed.includes(selected.id)) {
       const status = entries.some((e) => e.id === selected.id) ? 503 : 403;
       if (page || tool) return siteUnavailable(response, status);

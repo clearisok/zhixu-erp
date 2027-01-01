@@ -1,5 +1,21 @@
 # 决策日志
 
+### D315 · 已上传发票对账与分项授权
+
+2027-01-01 · Active · [整合范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690)。选票沿用 D315 v3.1 的本人回执及双工具访问规则。写入按 D326 和 D326-R 的当前分项权限执行，原手动开通记录只描述当时的名单。选票、开票需求或上传均不授予建单权限。由当前获权人使用本人连接单独确认，仅允许指定内网草稿保存。见[门户](../server/toolbox.ts)、[个人服务](../server/personal-ainuoke/tools.ts)和[浏览器验证](../server/integration/toolbox-writes-ui.integration.test.mjs)。
+
+### D315 · v3.1 已上传发票发起对账
+
+2026-12-31 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · [范围](tasks/active/issue315-toolbox.md)
+
+沿用[本人上传](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247486744)和[本人收票建单](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247998351)的分别授权。前两项正式开通记录取代此前两项未开放的运行状态，保留历史隔离验证范围。仅可从本人同时有资格访问的上传和对账工具选票。复核成功回执、原件及页段，一次仅核对同一供应商，重新读取待应付。选票不重发附件、不授权付款单。仍由本人对当前预览手动二次确认，只经固定 192 内网普通保存草稿，不送审或付款。此次仅开发与隔离验证。
+
+### D275-V3.10 · 报价跟进待办先统计再分页
+
+2026-12-30 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8212371889) · [方案和验收](tasks/active/issue275/quote-tasks-v310.md)
+
+[列表读取](../server/quotes/list-summary.ts)在个人跟进、搜索、类型和状态范围内，按同一个只读快照分批计算[方案待办](../server/quotes/board-tasks.ts)及[在用订单待办](../server/quotes/board-order-tasks.ts)。计数按报价去重，单行优先展示所选待办。只返回当前页的授权提示，不存储新的业务状态。以现有确认依据、方案成本和逐色成交依据为准，保留原来的确认及订单更新权限。
+
 ### D326-R · 合同复核与工具箱切换
 
 2027-01-01 · Active · [发布决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8276756893)。D326 的开发范围扩展至 #329 复测及全部 CI 通过后合并、部署 Next。有效个人连接在 D332 下继续使用。重连后历史合同须经本次连接重新核对，由本人独立确认。保留分项授权、原单回查、去重和禁止送审付款的限制。

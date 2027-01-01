@@ -70,6 +70,15 @@ export async function prepareMaterialPortsInTransaction(client: PoolClient, conf
       to_jsonb(h)->>'verified_capture_id' AS verified_capture_id,to_jsonb(h)->'verified_material_manifest' AS verified_material_manifest
       FROM ainuoke_material_order_heads h JOIN ainuoke_source_profiles p ON p.source_key=h.source_key AND p.enabled=true
       LEFT JOIN ainuoke_source_runs r ON r.id=h.run_id AND r.source_key=h.source_key WHERE h.source_key=$1 AND h.sales_order_id=ANY($2::uuid[])`,[localConfig.sourceKey,ids])).rows:[];
+    // A job with conflicting identity cannot safely update an order head.
+    // Block only its proven links, including a prior readable snapshot.
+    const conflicts=perOrder && orders.size ? (await client.query<{id:string}>(`SELECT l.id
+      FROM sales_order_source_links l
+      JOIN ainuoke_catalog_entries e ON e.source_key=$1 AND (e.source_id=l.external_id OR e.sales_contract_no=l.sales_contract_no)
+      JOIN ainuoke_contract_sync_state s USING(source_key,source_id)
+      WHERE l.id=ANY($2::uuid[]) AND s.last_error_code='source_binding_conflict'`,
+      [localConfig.sourceKey,Array.from(orders.values(),o=>o.sourceLinkId)])).rows:[];
+    const blockedLinks=new Set(conflicts.map(row=>row.id));
     const headers=new Map(ids.map(id=>[id,perOrder?heads.find(h=>h.sales_order_id===id):legacyHeader]));
     // One RR snapshot, one profile. Only private directories share object identity.
     // Compare the actual digest to each header, never use its declaration as a cache key.
@@ -134,7 +143,7 @@ export async function prepareMaterialPortsInTransaction(client: PoolClient, conf
     };
     const resolveVisibleOrder: MaterialReadPorts['resolveVisibleOrder'] = async (other, id) => {
         verifyIdentity(other); const order = orders.get(id), record = indexed.get(id);
-        if (!order || profile?.enabled!==true || headers.get(id)?.last_error_code==='source_visibility_changed') return null;
+        if (!order || blockedLinks.has(order.sourceLinkId) || profile?.enabled!==true || headers.get(id)?.last_error_code==='source_visibility_changed') return null;
         if (!record) return perOrder && (!legacyHeader || !!headers.get(id)) || order.attributionChangeId || beforeFirstCapture
             || uncapturedContracts?.has(normalizeAinuokeSalesContractNo(order.salesContractNo)) ? { ...order } : null;
         return record.sales_contract_no === order.salesContractNo ? { ...order } : null;
@@ -144,13 +153,13 @@ export async function prepareMaterialPortsInTransaction(client: PoolClient, conf
         loadConfirmations: async (candidate, other) => {
             verifyIdentity(other);
             const order = orders.get(candidate.id);
-            if (!order || order.version !== candidate.version || order.salesContractNo !== candidate.salesContractNo) throw new SourceError('confirmation_source_mismatch');
+            if (!order || blockedLinks.has(order.sourceLinkId) || order.version !== candidate.version || order.salesContractNo !== candidate.salesContractNo) throw new SourceError('confirmation_source_mismatch');
             if (confirmationFingerprint !== undefined && headers.get(candidate.id)?.account_fingerprint !== confirmationFingerprint) throw new SourceError('confirmation_source_mismatch');
             return structuredClone(privateFacts.get(candidate.id) ?? []);
         },
         loadSource: async (candidate, other) => {
             verifyIdentity(other); const order = orders.get(candidate.id), record = indexed.get(candidate.id), header=headers.get(candidate.id);
-            if (!order || order.version !== candidate.version || order.salesContractNo !== candidate.salesContractNo) return null;
+            if (!order || blockedLinks.has(order.sourceLinkId) || order.version !== candidate.version || order.salesContractNo !== candidate.salesContractNo) return null;
             // A failed new payload never invalidates a previously published
             // snapshot. Access/identity changes still fail closed below/above.
             const historicalFailure = header?.last_error_code && !/identity|account|visibility|permission|actor|scope|binding/.test(header.last_error_code);
