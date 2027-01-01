@@ -388,9 +388,6 @@ class PersonalDesk:
         if uploads:
             from .edge_upload import install
             install(self, connection)
-            if managed:
-                from . import removed_contract
-                removed_contract.install(self)
         source.scope = scope
         batch.grant = grant
         contract_repair.authorize = repair
@@ -443,9 +440,6 @@ class PersonalDesk:
                                 can_upload=False, with_confirmation=False, single_trial=False,
                                 note="核对已过期，请点「加入核对队列」，核对完成后再确认上传。")
                 elif data["kind"] == "contract" and data["batch_review"] and not data["batch_ready"]:
-                    if managed and data["batch_reason"] == removed_contract.NOTE:
-                        data["info"]["api"]["summary"] = "报表仍标「已上传」，本次核对附件为 0 份。"
-                        return data
                     gap = supplier_gap(data["info"], data["batch_reason"])
                     if gap:
                         data.update(supplier_gap=gap, note=gap["note"], batch_reason=gap["note"])

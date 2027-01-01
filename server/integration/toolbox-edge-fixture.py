@@ -23,23 +23,8 @@ sys.addaudithook(offline)
 project = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(project / "tools" / "ainuoke-bridge"))
 from ainuoke_bridge import edge_guard, edge_personal, edge_plan, edge_review, edge_sessions, edge_upload
-from ainuoke_bridge import personal_session, personal_tools, removed_contract
+from ainuoke_bridge import personal_session, personal_tools
 from toolbox_offline_erp import OfflineERP
-
-# Disposable workers share only this synthetic grant. The real case commitment
-# cannot match a random test batch. Keep every other grant and relay check.
-removed_contract.PERMIT = Path(os.environ["DATA_DIR"]) / "offline-removal.json"
-read_permit = removed_contract._read
-
-
-def fixture_permit():
-    value = read_permit()
-    if value:
-        removed_contract.CASE = removed_contract.digest([value["batch"], "M2600102", "94"])
-    return value
-
-
-removed_contract._read = fixture_permit
 
 
 class SyntheticLogin:

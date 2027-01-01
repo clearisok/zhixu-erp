@@ -1,3 +1,5 @@
+2027-01-01 · main **d53734b2cf7525d6cdc9068258cfd668f0af7c38** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [#326 v1.3 授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284523259) · [合同附件复核](tasks/active/issue326-batch-review.md) · [#338 导航](tasks/active/issue338-navigation.md)
+
 2027-01-01 · main **d53734b2cf7525d6cdc9068258cfd668f0af7c38** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284386922) · [#326 单份复核](tasks/active/issue326-batch-review.md) · [#338 导航](tasks/active/issue338-navigation.md)
 
 2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [#326 v1.2 单份复核](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488) · [范围与验证](tasks/active/issue326-batch-review.md)

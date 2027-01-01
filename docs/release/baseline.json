@@ -8300,6 +8300,15 @@
       "sha256": "20990d53ccf55fd0bb5847242c971678a85e5d5a7ad2aa19874bd977d8c41926",
       "supersedes": "next-326-removed-contract-decisions-20270101",
       "changeReason": "以整合 #339 后的两父提交复核并保留 #326 单份合同决策全文和原始证据。导航更新没有更改该决策。"
+    },
+    {
+      "id": "next-326-contract-files-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "28fe4a9451e5bc851b2d9aea124860fe473aa716",
+      "sha256": "c09d5409e4f952ec14a72d039a27968455feca86c8335f76f6ec6a1cbd4e5faf",
+      "supersedes": "next-326-removed-contract-navigation-sync-20270101",
+      "changeReason": "用户确认所有面辅料合同按实际附件清单防重，并保留原附件确认操作。保留已被替代的单份范围与整合证据。"
     }
   ],
   "pages": [

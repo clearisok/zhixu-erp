@@ -10,7 +10,7 @@ import threading
 import time
 from uuid import UUID, uuid4
 
-from . import edge_guard, removed_contract
+from . import contract_files, edge_guard
 from .tool_grants import permitted
 from .edge_plan import _claim, _deny, _engine
 from .edge_reads import build, describe, require
@@ -24,6 +24,14 @@ def _hash(records):
     return hashlib.sha256(json.dumps(records, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def _records_hash(kind, rows):
+    # Changing a human report flag cannot invalidate an otherwise identical
+    # empty list. Keep all other fields (including the count) in the proof.
+    if kind == "contract":
+        rows = [{k: v for k, v in row.items() if k != "报表附件标记"} for row in rows]
+    return _hash(rows)
+
+
 def _digest(text):
     return type(text) is str and re.fullmatch("[0-9a-f]{64}", text)
 
@@ -34,9 +42,7 @@ def _validate(doc):
             and type(doc["number"]) is str and type(doc["pdf"]) is str
             and 0 < len(doc["pdf"]) < LIMIT)
     if doc["kind"] == "contract":
-        require(re.fullmatch("[MF][0-9]{7,8}", doc["number"]) and (
-            set(doc) == keys or (set(doc) == keys | {"removedReview"}
-                                 and doc["number"].startswith("M") and _digest(doc["removedReview"]))))
+        require(set(doc) == keys and re.fullmatch("[MF][0-9]{7,8}", doc["number"]))
         return
     require(doc["kind"] == "invoice" and set(doc) == keys | {
         "ids", "supplier", "buyer", "items", "total", "choices", "group", "singleReview"
@@ -73,10 +79,8 @@ def _reserve(task, epoch, doc):
     with q.db(True) as c:
         permit = batch.assert_scope(c, task, epoch)
         require(_permitted_mode(permit["mode"]))
-        if "removedReview" in doc:
-            require(permit["mode"] == "review")
         rows = json.loads(permit["record"])
-        require(_hash(rows) == doc["recordsHash"] and permit["file_sha"] is None)
+        require(_records_hash(doc["kind"], rows) == doc["recordsHash"] and permit["file_sha"] is None)
         started = q.now()
         try:
             if task["kind"] == "contract":
@@ -102,7 +106,7 @@ def _not_dispatched(task, epoch, doc, started):
         permit = batch.assert_scope(c, task, epoch, writing=True)
         q.get(c, job, task["revision"] + 1)
         records = json.loads(permit["record"])
-        require(permit["file_sha"] == sha and _hash(records) == doc["recordsHash"]
+        require(permit["file_sha"] == sha and _records_hash(doc["kind"], records) == doc["recordsHash"]
                 and 0 <= q.now() - started < 180_000)
         if task["kind"] == "contract":
             main = batch.contract_key(number, records[0]["主单 ID"])
@@ -166,6 +170,7 @@ def install(desk, connection):
     import invoice
     import queue_db as q
 
+    contract_files.install()
     from app import app
     from flask import request
     # The queue has one writer. Stop/pause must also revoke its distributed
@@ -220,7 +225,7 @@ def install(desk, connection):
         info = json.loads(task["info"])
         number, records = task["number"], info["api"]["records"]
         content, sha = delivery.artifact(task)
-        doc = dict(kind=task["kind"], number=number, recordsHash=_hash(records), sha=sha,
+        doc = dict(kind=task["kind"], number=number, recordsHash=_records_hash(task["kind"], records), sha=sha,
                    pdf=base64.b64encode(content).decode("ascii"))
         if task["kind"] == "invoice":
             selection = info["api"].get("selection", {})
@@ -229,22 +234,15 @@ def install(desk, connection):
                        items=[{k: row[k] for k in ("name", "qty", "unit", "total")} for row in info["items"]],
                        ids=[r["业务行 ID"] for r in records], choices=selection.get("choices", []),
                        group=bool(selection.get("group")))
-        special = (task["kind"] == "contract" and info["api"].get("attachment_status") == "conflict"
-                   and managed and grant["mode"] == "review")
-        if special:
-            permit = removed_contract.approval(desk.actor, number, info["api"])
-            if not permit:
-                raise erp.Stop("单份授权已失效，未上传。")
-            doc["removedReview"] = _hash(permit)
         if len(json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()) + 256 > LIMIT:
             raise erp.Stop("本份 PDF 超出内网单次传输上限，未上传。请分开办理。")
         _validate(doc)
         actor = confirmation.operator(session)
         fresh = (erp.contract_lookup(session, number, operator=actor) if task["kind"] == "contract"
                  else invoice.report(session, task, info, actor))
-        if special:
-            if not removed_contract.authorize(desk.actor, actor, doc, fresh, doc["removedReview"]):
-                raise erp.Stop("单份授权、盖章件或附件清单已变化，未上传。")
+        if task["kind"] == "contract":
+            if not contract_files.empty(fresh) or _records_hash("contract", fresh["records"]) != doc["recordsHash"]:
+                raise erp.Stop("主单已变化或附件不为空，未上传。请重新核对。")
         elif not fresh["matched"] or fresh["records"] != records:
             raise erp.Stop("原单或附件已变更，未上传，请重新核对。")
         current()
@@ -286,7 +284,6 @@ class Upload:
                 and len(json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode()) <= LIMIT)
         doc = self.doc = msg["payload"]
         _validate(doc)
-        self.employee = msg["actor"]
         self.number = doc["number"]
         self.contract = doc["kind"] == "contract"
         self.claim = CLAIMS / _hash(msg["requestId"])
@@ -306,9 +303,6 @@ class Upload:
                 and lease["role"] == "personal" and self.owner.session is self.session
                 and self.owner.identity[0] == edge_guard.origin() and time.monotonic() < self.deadline)
         if step == "file" and not self.started:
-            if "removedReview" in self.doc:
-                require(removed_contract.authorize(self.employee, self.operator, self.doc,
-                                                   self.before, self.doc["removedReview"]))
             self.started = True
             _claim(self.claim)
             _claim(self.document)
@@ -376,24 +370,21 @@ class Upload:
         import confirmation
         import erp
         import fabric
-        files = [] if "removedReview" in self.doc else None
-        before = erp.contract_lookup(session, self.number, operator=actor, evidence=files)
-        require(_hash(before["records"]) == self.doc["recordsHash"])
+        files = []
+        before = contract_files.facts(self.number, erp.contract_lookup(
+            session, self.number, operator=actor, evidence=files))
+        require(not files and contract_files.empty(before)
+                and _records_hash("contract", before["records"]) == self.doc["recordsHash"])
         row, = before["records"]
         require(row["业务状态"] == "生效" and row["供应商"] and row["币种"]
                 and batch.amount_equal(row["合同总额"], row["合同总额"]))
-        view = before
-        if "removedReview" in self.doc:
-            require(not files and removed_contract.authorize(
-                self.employee, actor, self.doc, before, self.doc["removedReview"]))
-            self.before, self.operator = before, actor
-            view = removed_contract.validation_copy(before)
-        mime, body = fabric.specimen(self.number, view, pdf)
+        mime, body = fabric.specimen(self.number, contract_files.engine_view(before), pdf)
         receipt = self._write("file", fabric.UPLOAD_PATH, fabric._send_once, session, mime, body)
 
         def verify():
             files = []
-            result = erp.contract_lookup(session, self.number, evidence=files, operator=actor)
+            result = contract_files.facts(self.number, erp.contract_lookup(
+                session, self.number, evidence=files, operator=actor))
             require(fabric._receipt_matches(receipt, row, result, files))
             return result["records"][0]["报表附件标记"], files[0]
 
@@ -403,7 +394,6 @@ class Upload:
             require(self._write("confirm", confirmation.PATH, confirmation.submit,
                                 session, row["主单 ID"], actor, self.number[0]) is True)
             mark, file = verify()
-        require(mark == "已上传")
         return dict(state="verified", proofs=[fabric.file_proof(row, file)],
                     attachment=erp.value(file, "id"), confirmed=confirmed)
 

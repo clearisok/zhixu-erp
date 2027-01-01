@@ -1,5 +1,11 @@
 # #326 · 上传批次复核
 
+## 2027-01-01 · v1.3 按实际附件判定
+
+[最新决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284523259)适用于 [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) 中所有面料、辅料合同，替代下方 v1.2 的单号例外。保留 [#339 的导航](issue338-navigation.md)和[原整合记录](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284512725)。旧版测试与 CI 不用于本次合并。新提交复测和 CI 全部通过后获准合并、部署 Next。本人自行确认上传。
+
+验证应覆盖标记与附件两种反向差异、混合批次、单份与批量确认、单据状态与金额变化、发送前出现文件、实际回执不符和超时。变更只涉及[合同清单判定](../../features/NEXT_EDGE.md)与内网发送、回查。原始标记仍展示，原附件确认条件保留。用户在原批次重新核对后验收。无人工代传、私有例外、发票行为变更或数据库迁移。
+
 ## 2027-01-01 · #340 整合与发布
 
 [追加授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284386922)覆盖下方 v1.2 的整合、复测、全部 CI 通过后合并并部署 Next，限原批准单份开通。用户自行确认盖章件。保留 [#339 导航改动](issue338-navigation.md)，将主线 `d53734b2cf7525d6cdc9068258cfd668f0af7c38` 合入原分支 `ce9c00db90a1ee7be1ca595663590589c1b10550`。原始审批、旧部署与隔离记录保留。授权与实际启用分开，发布和只读核对的结果以 [#326 记录](https://github.com/clearisok/zhixu-erp/issues/326)为准。
