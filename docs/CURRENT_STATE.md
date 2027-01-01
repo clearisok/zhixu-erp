@@ -6,4 +6,6 @@
 
 保留主线的成衣需求计算、订单同步、批次核对、已上传发票对账及按人分项授权。额外补读默认关闭。本次整合仅使用隔离数据，远端检查、合并与统一发布由整合对话负责，用户验收。
 
+[整合复测](tasks/active/issue309-domestic.md#整合复测)通过。
+
 [整合前主线](tasks/completed/2027-01-01-313-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-313-sync/313-CURRENT_STATE.md) · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)

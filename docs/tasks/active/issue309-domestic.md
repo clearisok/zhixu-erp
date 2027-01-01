@@ -42,3 +42,15 @@ node --import tsx --test --test-concurrency=1 server/integration/{next-domestic.
 [整合授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284024317) · [#313](https://github.com/clearisok/zhixu-erp/pull/313) · 主线 `4a1b2e22c2f493934e931bee2cb92ebb5342fe17` · 原分支 `712f9ef8d10827d772ded2de869ad8202977758d`。首段为原开发授权记录。本次只做整合、隔离验证和分支交付。启用、完整同步与样本核对按[另项授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284041494)由整合对话处理。
 
 [跨日冲销](https://github.com/clearisok/zhixu-erp/pull/313#discussion_r5094302530)在原提交可复现。整款超过 750 行后，仅取候选日期会漏掉其他日期的负数。新增[面辅料回归](../../../tools/ainuoke-bridge/tests/test_next_issues.py)覆盖分日完整、非候选日冲销、已知日期冲销、单日超限、总数变化、等量替换和类型分组缺失。按日期精确核对并保留重复次数。未扩大预算，默认关闭。
+
+### 整合复测
+
+整合提交 [`bf5a6dba`](https://github.com/clearisok/zhixu-erp/commit/bf5a6dba26a7e1a25f4523aac9e6c676ecdc57e8)。在上述主线基准下，保留两侧历史证据，追加业务规则和决策日志的合并记录。原截图未改动。类型检查、静态检查、默认构建、Next 构建及服务端构建、Next 构建标识核对均通过。发布范围检查通过。全量单测 1,168 项和发布基线测试 192 项均通过，两组存在重叠。
+
+隔离数据库、模拟上游与临时浏览器下，Next 追踪、国内领料、成本、采集与接收等专项 128 项、分项权限 11 项、桌面与移动端网页 2 项均通过。Python 运行 `test_next*.py` 39 项及 `test_edge*.py` 10 项通过。各组均无跳过。未使用真实业务数据，不代表用户验收。
+
+```sh
+node --import tsx --test --test-concurrency=1 server/integration/{next-domestic.integration.test.mjs,next-quantities.test.mjs,next-tracking-index.test.mjs,direct-freight.test.mjs,next-window.test.ts,next-direct.integration.test.ts,edge-journal.test.ts,edge-policy.test.ts,edge-runtime.test.ts,next-tracking.integration.test.mjs,next-ledger-viewport-ui.integration.test.mjs,next-start-follow.integration.test.mjs,next-follow-up.integration.test.mjs,next-material-changes.integration.test.mjs,cost-permission.integration.test.mjs,next-demands.test.ts,next-field-groups.integration.test.mjs,next-order-capture.test.ts,next-order-cycle.test.ts,edge-network.test.ts,next-fulfillment.integration.test.mjs}
+node --import tsx --test --test-concurrency=1 --test-name-pattern='^(edge upload and review|private account service|reconciled VAT draft|either endpoint|the independent generated number|only a scoped|a contract permits|stop revokes|only the closed|each mutation|manual PP)' server/integration/{edge-review-drafts.test.ts,edge-upload.test.ts,edge-plan-drafts.test.ts,toolbox-edge-permissions.integration.test.mjs}
+WEAVEOPS_TEST_JUNTO=1 node --import tsx --test --test-concurrency=1 server/integration/{next-fulfillment-ui.integration.test.mjs,next-help-ui.integration.test.mjs}
+```

@@ -8300,6 +8300,30 @@
       "sha256": "7b6c44c136eeb813a6860cebf6fec1c6306540cfe4edcd65f90bbd3df2afb4f8",
       "supersedes": "next-289-275-300-decisions-20261230",
       "changeReason": "D309 binds classification to same-generation issue evidence and preserves shipment, demand, warehouse and cost accounting."
+    },
+    {
+      "id": "next-309-313-sync-rules-20270101",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "bf5a6dba26a7e1a25f4523aac9e6c676ecdc57e8",
+      "sha256": "16f791f11d71fb515eb6f4152e75a8a3482c4eafb6ddb90975cd098f03c84841",
+      "mergeOf": [
+        "next-275-v310-business-rules-integrate-20270101",
+        "next-309-issue-rules"
+      ],
+      "changeReason": "保留主线报价与跟进规则和国内领料口径，明确整款出库明细覆盖不足时继续待核。"
+    },
+    {
+      "id": "next-309-313-sync-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bf5a6dba26a7e1a25f4523aac9e6c676ecdc57e8",
+      "sha256": "a47e741ba291cc743e75a43ab0eab2b073a5cbe0ff23c5ed25114f8c89bd30c4",
+      "mergeOf": [
+        "next-315-linked-review-managed-decisions-20270101",
+        "next-309-issue-decisions"
+      ],
+      "changeReason": "保留主线分项授权与国内领料决策，跨日冲销核实沿用原采集预算和默认关闭设置。"
     }
   ],
   "pages": [
