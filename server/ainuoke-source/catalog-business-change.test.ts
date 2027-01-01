@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectedConfig, selectedWorkerFixture } from '../integration/selected-source-fixture.js';
+import { accountFingerprint } from './collector.js';
+import { previewAdditions } from './additions.js';
+import { selectedConfig, reliableWorkerFixture, selectedWorkerFixture } from '../integration/selected-source-fixture.js';
 import { validateSelectedSourceOnce } from './selected-source-once.js';
 import { validateCatalogDiagnostic, retryableCapture, validateRequestDiagnostics } from './sync-diagnostics.js';
 import type { AdditionDiscoveryBundle } from './additions.js';
@@ -93,4 +95,36 @@ test('upstream image changes disappear before evidence creation without hiding i
  await assert.rejects(validateSelectedSourceOnce(changed,selectedConfig,request),/catalog_identity_or_scope_changed/);
  const unknown=structuredClone(raw);unknown.bundle.discoveryAfter[0].rows[0].values.UnknownField='changed';
  await assert.rejects(validateSelectedSourceOnce(unknown,selectedConfig,request),/catalog_identity_or_scope_changed/);
+});
+
+test('reliable contract preview validates the last directory page without relaxing manual intake',async()=>{
+  for(const total of [999,1000,1001,1400,1401]){
+    const ids=[...new Set([1,501,total])],contracts=ids.map(id=>'SYN-SALES-'+id);
+    const input=reliableWorkerFixture('catalog-contracts','',contracts,total);
+    const check=()=>validateCatalogDiagnostic(input,selectedConfig,{mode:'catalog-contracts',contracts},Date.now());
+    if(total===1401){await assert.rejects(check(),/selected_source_row_limit/);continue;}
+    const {capture}=await check();
+    assert(capture.mode==='catalog-contracts'&&'integrity' in capture&&capture.integrity);
+    assert.equal(capture.directory.rows.length,total);
+    for(const id of ids){
+      const contract='SYN-SALES-'+id;
+      const result:(typeof capture.contracts)[string]=capture.contracts[contract];
+      assert(!('code' in result),'code' in result?result.code:undefined);
+      assert.equal(result.candidates.candidates[0].source.sourceId,String(id));
+      assert.equal(result.candidates.candidates[0].colorDetailStatus,'usable');
+      assert.equal(result.materials.rows[0].order.salesContractNo,contract);
+      if(id!==total||total<=1000)continue;
+      const manual=structuredClone(result.addition);
+      await assert.rejects(previewAdditions(manual,[contract],[],Date.now(),600000,{allowIncompleteHeader:true}),/selected_source_row_limit/);
+      await assert.rejects(previewAdditions(result.addition,[contract],[]),/selected_source_row_limit/);
+      const collected={sourceKey:selectedConfig.sourceKey,accountFingerprint:accountFingerprint(selectedConfig),original:result.addition};
+      const recheck=(scope:typeof collected)=>previewAdditions(manual,[contract],[],Date.now(),600000,{collected:scope});
+      await assert.rejects(recheck({...collected,original:manual}),/selected_source_scope_mismatch/);
+      await assert.rejects(recheck({...collected,sourceKey:'other'}),/selected_source_scope_mismatch/);
+      await assert.rejects(recheck({...collected,accountFingerprint:'0'.repeat(64)}),/selected_source_scope_mismatch/);
+      await assert.rejects(previewAdditions(manual,[contracts[0]],[],Date.now(),600000,{collected}),/selected_source_scope_mismatch/);
+      for(const pages of [manual.discoveryBefore,manual.discoveryAfter])pages[0].rows[0].values.Num=42;
+      await assert.rejects(recheck(collected),/selected_source_scope_mismatch/);
+    }
+  }
 });

@@ -1,0 +1,22 @@
+# Add only on a migrated Next site with both 192 edge services enabled.
+# Pre-create ./toolbox/access as 65534:65534 mode 0750. It holds one Unix socket.
+services:
+  app:
+    environment:
+      WEAVEOPS_TOOLBOX_MANAGED: "1"
+    volumes:
+      - type: bind
+        source: ./toolbox/access
+        target: /tool-rights
+        bind:
+          create_host_path: false
+  personal:
+    environment:
+      WEAVEOPS_TOOLBOX_MANAGED: "1"
+    volumes:
+      - type: bind
+        source: ./toolbox/access
+        target: /tool-rights
+        read_only: true
+        bind:
+          create_host_path: false

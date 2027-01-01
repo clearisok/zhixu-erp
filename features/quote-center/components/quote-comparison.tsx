@@ -55,6 +55,7 @@ function AlignedMaterials({ columns, field }: { columns: Comparison[]; field: "f
 
 export function QuoteComparison({ columns, onClose }: { columns: Comparison[]; onClose: () => void }) {
   const [hidden, setHidden] = useState({ fabrics: false, trims: false });
+  const plans = columns.some(c => c.costReview !== undefined);
   const sections = [
     ["fabrics", "面料", 0],
     ["trims", "辅料", 1],
@@ -88,17 +89,22 @@ export function QuoteComparison({ columns, onClose }: { columns: Comparison[]; o
               [
                 ["报价", 4],
                 ["确认价", 5],
-                ["估算成本", 3],
-                ["工价", 2],
+                [plans ? "成本价" : "估算成本", 3],
+                [plans ? "报价工价" : "工价", 2],
               ] as const
             ).map(([label, k]) => (
               <tr key={k} className={"qc-cmp-value row-" + k}>
                 <th scope="row">{label}</th>
                 {columns.map((c, i) => (
-                  <td key={i}>{c.cells[k] ?? "—"}</td>
+                  <td key={i}>{c.cells[k] ?? "—"}{k === 3 && c.costReview && <small>{c.costReview}</small>}</td>
                 ))}
               </tr>
             ))}
+            {plans && <tr className="qc-cmp-value">
+              <th scope="row">单件差额</th>
+              {columns.map((c, i) => <td key={i}>{c.unitGap == null ? "—" :
+                (c.unitGap > 0 ? "+" : c.unitGap < 0 ? "−" : "") + "¥" + Math.abs(c.unitGap).toFixed(2)}</td>)}
+            </tr>}
             {sections.map(([key, label, k]) => (
               <Fragment key={key}>
                 <tr className="qc-cmp-total">
@@ -109,7 +115,7 @@ export function QuoteComparison({ columns, onClose }: { columns: Comparison[]; o
                       aria-label={label + "明细"}
                       onClick={() => setHidden({ ...hidden, [key]: !hidden[key] })}
                     >
-                      {label} <span aria-hidden>{hidden[key] ? "＋" : "−"}</span>
+                      {plans ? "报价" + label : label} <span aria-hidden>{hidden[key] ? "＋" : "−"}</span>
                     </button>
                   </th>
                   {columns.map((c, i) => (

@@ -58,7 +58,7 @@ test("Quote 使用独立款式图和款式身份、摘要列、单行更多与�
   for (const label of ["成本摘要", "成衣价 / 客户确认", "报价历史 / 价格方案"]) assert.match(list, new RegExp(label));
   assert.match(editor, /activeProductionLabel/);
   assert.match(editor, /activeVersion\.quantity/);
-  assert.match(editor, /garmentSellingPrice/);
+  assert.match(editor, /finalGarmentPrice/);
   assert.match(css, /qc-list-more-actions[^}]*white-space:\s*nowrap/s);
   assert.doesNotMatch(css, /data-column-key="revision"\][^}]*display:\s*none/s);
 });

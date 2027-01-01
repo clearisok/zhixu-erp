@@ -1,7 +1,9 @@
+import { issueKey, verifiedIssues } from "../local-edition/issue-evidence.js";
 import type { Dataset, Freight } from "../local-edition/direct-sync.js";
 import type { GpsItem, GpsTrack } from "./gps-source.js";
 import { isVoidedReceipt } from "./demand-exceptions.js";
-import { allocationId, round, sum, type Material } from "./tracking-values.js";
+import { splitGarmentColors } from "../../features/style-progress/parser/material-normalization-pipeline.js";
+import { allocationId, garmentBasis, missing, round, sum, type Material } from "./tracking-values.js";
 
 type Raw = Record<string, unknown>;
 type Origin = { track: GpsTrack; item: GpsItem; entries: Raw[] };
@@ -16,6 +18,32 @@ const norm = (v: unknown) =>
   str(v).normalize("NFKC").replace(/\s+/gu, "").toUpperCase();
 export const colorKey = (v: unknown) =>
   norm(v).replace(/^(\d{3})[.、:：_\-]+(?=[^\d])/u, "$1");
+
+// A demand repeats on each joined purchase/receipt. Never add those copies
+// or take a loss rate from a different line. A missing rate is not zero.
+function usageNumber(value: unknown) {
+  const n = typeof value === "string" && /^\d+(?:\.\d+)?$/u.test(value.trim())
+    ? qty(Number(value)) : qty(value);
+  return n !== null && n >= 0 ? n : null;
+}
+
+function garmentEvidence(entries: Raw[], paired: Raw | undefined, applies: string) {
+  const first = entries[0];
+  const consistent = entries.every((row) =>
+    row.StyleColor === first.StyleColor && row.StyleColorcy === first.StyleColorcy);
+  const colors = consistent
+    ? [...new Set([...splitGarmentColors(applies), ...splitGarmentColors(first.StyleColorcy)])]
+    : [];
+  // Some reports omit both fields. Use a whole verified pair, never splice
+  // a net amount and a percentage across reports or ignore a disagreement.
+  const sources = entries.every((row) => !str(row.Num) && !str(row.Lost)) ? [] : entries.slice();
+  if (paired && (str(paired.Num) || str(paired.Lost))) sources.push(paired);
+  const net = usageNumber(sources[0]?.Num), loss = usageNumber(sources[0]?.Lost);
+  const gross = consistent && net !== null && loss !== null &&
+    sources.every((row) => usageNumber(row.Num) === net && usageNumber(row.Lost) === loss)
+    ? net * (1 + loss / 100) : null;
+  return { colors, gross };
+}
 function lookup(source: Dataset | undefined, by: (r: Raw) => string) {
   // A duplicate key cannot prove a match, but still prevents treating a
   // restored receipt as a previously confirmed void.
@@ -218,6 +246,7 @@ function combine(rows: Material[]) {
 // Keep the new ledgers out of the legacy serialized GPS detail and shipment APIs.
 export function bindTracking(f: Freight, origins: Origin[], observe?: (track: GpsTrack, material: Material, entries: Raw[]) => void) {
   const l = f.ledgers;
+  const issues = verifiedIssues(f);
   const byId = (r: Raw) => key(r.ExpContractNo, r.id);
   const fabric = lookup(l?.["6086257"], byId),
     trim = lookup(l?.["6086259"], byId);
@@ -298,6 +327,7 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
           purchaseUnit: m.unit,
           sourceColor: m.color,
           styleColor: applies,
+          [garmentBasis]: garmentEvidence(entries, paired, applies),
           sizes: size,
           part: position,
           n: m.need ?? 0,
@@ -415,7 +445,17 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
       "cymxid",
     ])) {
       const n = qty(a.OutStoreNum) ?? 0;
+      const proof = issues.get(issueKey(r.kind, a.ckmxid));
+      const receipt = proof && r.i.find(i => i.id === str(a.rkmxid));
+      const domestic = proof && receipt && !r.unitMixed && r.unit &&
+        receipt.unit === r.unit && r.unit === str(a.QtyUnit) &&
+        receipt.no === str(a.rkdh) && receipt.buy === str(a.cgdh) &&
+        (cloth
+          ? !proof.lot || !receipt.lot || proof.lot === receipt.lot
+          : (!proof.spec || !str(a.ProductSpec) || proof.spec === str(a.ProductSpec)) &&
+            (!proof.size || !size || proof.size === size));
       r.o.push({
+        ...(domestic ? { domestic: true as const } : {}),
         id: str(a.ckmxid),
         no: str(a.ckdh),
         date: date(a.ckrq),
@@ -437,9 +477,26 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
         evidence.lx === m.kind &&
         evidence.BillNo === b.dispatch &&
         evidence.Num === b.qty;
+      if (!verified) {
+        b.ledgerIssue = !evidence ? "缺少唯一出运依据" :
+          evidence.lx !== m.kind || evidence.BillNo !== b.dispatch ?
+          "出运依据与分配关联不一致" : "出运单数量与分配不一致";
+      }
       const shipmentUnit = verified ? str(evidence.qtyunit) : "";
       const status = verified ? str(evidence.status) : "";
+      b.shipmentUnit = shipmentUnit;
+      if (shipmentUnit && r.unit && m.unit &&
+          (shipmentUnit !== r.unit || m.unit !== r.unit || r.unitStatus === "conflict")) {
+        const labels = [
+          requestUnit && "申购 " + requestUnit,
+          "采购 " + m.unit,
+          r.d[0].receiptUnit && "入库 " + r.d[0].receiptUnit,
+          "出运 " + shipmentUnit,
+        ];
+        b.unitWarning = labels.filter(Boolean).join(" · ");
+      }
       if (
+        b.outbound !== "waiting" &&
         !matched &&
         out.length &&
         shipmentUnit &&
@@ -449,21 +506,21 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
         r.unitStatus ??= "shipment";
         r.unverified = true;
         r.review.push("出库与出运单位不统一");
-      } else if (!matched || !b.day) {
+      } else if (b.outbound !== 'waiting' && (!matched || !b.day)) {
         r.review.push("出运数量或日期待核");
         r.incomplete = true;
       } else if (shipmentUnit && r.unit && shipmentUnit !== r.unit) {
         r.review.push("出运单位待核");
       }
-      if (status && status !== "生效") r.review.push("出运单状态为" + status);
-      if (!status) r.review.push("出运单状态待核");
+      if (!verified) r.review.push("出运依据待核");
       r.b.push({
         [allocationId]: b.id,
+        outbound: verified && !b.ledgerIssue ? b.outbound : "conflict",
         id,
         no: b.dispatch,
         out: b.issue,
         date: b.shipDay || "",
-        day: b.day || "",
+        day: (b.outbound ? b.issueDay : b.day) || "",
         mode: modes[b.issueMode || b.mode] ?? b.mode,
         n: b.qty,
         unit: shipmentUnit,
@@ -482,7 +539,7 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
         review: b.review,
       });
     });
-    if (r.o.some((o) => !o.sid))
+    if (missing(r).some(o => !o.sid))
       r.review.push("已出库未关联出运，排除出运建议");
     observe?.(track, r, entries);
     const list = groups.get(track) ?? [];

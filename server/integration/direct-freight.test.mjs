@@ -1,4 +1,5 @@
 import { applyArrivals } from "../cargo/batch-arrivals.ts";
+import { transitScope, transitTimes } from "../cargo/transit-times.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { projectFreight, invoiceNumber } from "../cargo/direct-freight.ts";
@@ -17,7 +18,10 @@ import {
   shipmentFields,
   receipt,
 } from "../../features/next-desk/gps-model.ts";
-import { gpsSample } from "./gps-fixture.mjs";
+import { batches, evidence } from "../cargo/shipment-scope.ts";
+import { digest } from "../cargo/demand-exceptions.ts";
+import { materialsByTrack } from "../cargo/tracking-index.ts";
+import { gpsSample, withShipmentLedger } from "./gps-fixture.mjs";
 
 const data = (report, rows) => ({
   report,
@@ -72,22 +76,24 @@ function sample(dates = ["08", "08"], numbers = ["TEST-CX-A", "TEST-CX-B"]) {
     arrived: "2026-12-19",
     review: false,
   });
-  const make = (isolated) =>
+  const make = (isolated, verified) =>
     verifyGpsPhases(
       projectFreight(
         {
           contracts,
           isolated,
           at: "2026-12-23T16:00:00Z",
-          materials: data("6087051", materials),
+          ...(verified === true
+            ? withShipmentLedger(data("6087051", materials))
+            : verified || { materials: data("6087051", materials) }),
           invoices: data("6087119", invoices),
           declarations,
         },
         archive,
       ),
     );
-  const project = (isolated) => {
-    const s = make(isolated),
+  const project = (isolated, verified = false) => {
+    const s = make(isolated, verified),
       linked = matchContracts(
         s,
         contracts.map(([sourceId, contract]) => ({
@@ -100,6 +106,61 @@ function sample(dates = ["08", "08"], numbers = ["TEST-CX-A", "TEST-CX-B"]) {
   };
   return { project, materials, invoices, archive, declarations };
 }
+test("Transit calendar counts the latest date once and admits only isolated missing ETAs", () => {
+  const data = sample(["09","10"]);
+  const prior = data.archive.orders[0].items[0].batches[0];
+  prior.arrived = null;
+  function calendar({s,linked}=data.project(undefined, true)) {
+    return transitScope(s,linked,"viewer",true,new Set(),Date.parse(s.capturedAt),true);
+  }
+  assert.deepEqual(calendar(data.project()).calendar.dates, {}); // no shipment ledger
+  const {s,linked,groups:[g]} = data.project(undefined, true);
+  assert.deepEqual(calendar().calendar.dates, {[g.id]:"2026-12-18"});
+  assert.deepEqual(calendar({s,linked:linked.slice(0,1)}).calendar.dates,{});
+  s.incompleteBatches = new Set([g.id]);
+  assert.deepEqual(calendar({s,linked}).calendar.dates,{});
+  data.materials[1].TransType = "Unknown";
+  assert.deepEqual(calendar().calendar.dates,{[g.id]:null});
+  prior.arrived = "2026-12-08";
+  assert.deepEqual(calendar().calendar.dates,{});
+  prior.arrived = null;
+  data.materials[1].ckrq = null;
+  assert.deepEqual(calendar().calendar.dates,{});
+});
+
+test("Only verified whole tickets with one original day, mode and receipt enter the medians", () => {
+  function view(data,mutate,verified = true) {
+    const {s,linked} = data.project(undefined, verified);
+    mutate?.(s.orders.flatMap(o=>o.items.flatMap(i=>i.batches)));
+    const scope = transitScope(s,linked,"viewer",true,new Set(),Date.parse(s.capturedAt),true);
+    return transitTimes(scope).methods.reduce((n,row)=>n+row.count,0);
+  }
+  assert.equal(view(sample(["09","09"])),1);
+  assert.equal(view(sample(["09","09"]), undefined, false), 0); // unverified recorded receipt
+  assert.equal(view(sample(["09","09"]), lines => {
+    for (const line of lines) line.arrived = line.issueDay;
+  }),1);
+  for (const invalid of [{issueDay:"2026-11-31",day:"2026-11-31"},{eta:"2026-12-32"},{qty:Infinity}])
+    assert.equal(view(sample(["09","09"]), lines => {
+      for (const line of lines) Object.assign(line, invalid);
+    }),0);
+  assert.equal(view(sample()),0); // pre-cutoff ETA
+  assert.equal(view(sample(["09","10"])),0);
+  for (const override of [{issueMode:"Sea"},{arrived:null},{arrived:"2026-12-01"},
+    {arrived:"2026-12-22"},{arrivalSource:"manual"},{review:true},{mergeConflict:true},{undated:true}])
+    assert.equal(view(sample(["09","09"]),b=>Object.assign(b[1],override)),0);
+  for (const n of [0,1,9,10,11]) {
+    const samples = new Map([["Sea",Array.from({length:n},(_,i)=>({
+      id:String(i),departed:"2026-01-01",arrived:"2026-01-"+String(i+1).padStart(2,"0"),days:i,
+    }))]]);
+    const sea=transitTimes({samples,calendar:{revision:"test"},day:"2026-12-27"}).methods[0];
+    assert.equal(sea.count,n);
+    assert.equal(sea.median,n?(n-1)/2:null);
+    assert.equal(sea.recentMedian,n>10?5.5:sea.median);
+    assert.equal(sea.recent.length,Math.min(n,10));
+  }
+});
+
 test("shipment names are distinct and bounded within the current contract scope", () => {
   const { project, materials } = sample();
   materials[0].CnName = "A";
@@ -352,8 +413,17 @@ test("isolating an unrelated bill leaves a complete invoice signable", () => {
   const { project, materials, archive } = sample(["10", "10"], ["TEST-CX-A", "OTHER"]);
   archive.orders[0].items[0].batches[0].arrived = null;
   materials.pop();
-  const { s, linked, groups: [group] } = project(["DEMO-222"]);
+  const missing = project(["DEMO-222"]);
+  assert.match(applyArrivals(missing.s, missing.linked, [], "buyer")[missing.groups[0].id].reason, /依据/);
+  const { s, linked, groups: [group] } = project(["DEMO-222"], true);
   assert.ok(applyArrivals(s, linked, [], "buyer")[group.id].signature);
+  const lines = batches(s, linked, k => k === group.id).get(group.id);
+  const saved = {group_key: group.id, fingerprint: evidence(lines).legacy(), arrived: "2026-12-21"};
+  const options = applyArrivals(s, linked, [saved], "buyer");
+  assert.match(options[group.id].reason, /历史/);
+  assert.equal(gpsOverview(s, linked).shipments[0].phase, "待复核");
+  assert.equal(gpsOverview(s, linked).shipments[0].confirmed, 0);
+  assert.equal(s.orders[0].items[0].batches[0].review, false);
 });
 
 test("direct list and export prioritize follow-up across pages, with stable numeric ties", () => {
@@ -384,4 +454,148 @@ test("direct list and export prioritize follow-up across pages, with stable nume
   assert.deepEqual(exported.slice(24, 27).map(r => r[0]), ["N21", "N22", "N23"]);
   assert.equal(exported[0][0], "first");
   assert.equal(exported.at(-1)[0], "old");
+});
+
+test("a v2 receipt still matches its original identity, v3 also binds the warehouse detail IDs", () => {
+  const { project, materials, archive } = sample(["10", "10"], ["TEST-CX-A", "OTHER"]);
+  archive.orders[0].items[0].batches[0].arrived = null;
+  materials.pop();
+  const fresh = () => project(["DEMO-222"], true);
+  const { s, linked, groups: [group] } = fresh();
+  const lines = batches(s, linked, k => k === group.id).get(group.id);
+  const [{ track, item, batch: b }] = lines;
+  // Preserve the exact pre-upgrade JSON key order independently of the new serializer.
+  const old = digest([{
+    owner: "670", contract: "DEMO-670", sourceId: "670", item: item.id,
+    line: b.id, issue: "OUT0", dispatch: "SHIP0", day: "2026-12-10",
+    mode: b.issueMode, invoice: b.invoice, originals: b.originals, quantity: 12,
+    identity: {
+      version: 2, name: "A", kind: "面料", color: "", spec: "", unit: "千克",
+      status: "生效", shipped: "2026-12-08",
+    },
+  }]);
+  const current = evidence(lines);
+  assert.equal(current.previous(), old);
+  assert.equal(current.members[0].identity.version, 3);
+  assert.equal(Object.hasOwn(current.members[0].identity, "status"), false);
+  const signed = { group_key: group.id, fingerprint: old, arrived: "2026-12-21" };
+  applyArrivals(s, linked, [signed]);
+  assert.equal(linked[0].tracks[0].items[0].batches[0].arrived, signed.arrived);
+  assert.equal(track.items[0].batches[0].arrived, null);
+  const changed = fresh();
+  changed.s.orders[0].items[0].color = "变更";
+  assert.match(applyArrivals(changed.s, changed.linked, [signed], "buyer")[group.id].reason, /有变/);
+  materials[0].ckmxid = 999;
+  const reissued = fresh();
+  const v3 = { ...signed, fingerprint: current.fingerprint };
+  assert.match(applyArrivals(reissued.s, reissued.linked, [v3], "buyer")[group.id].reason, /有变/);
+});
+
+test("only an exact archived issuance can establish the missing v1 identity", async () => {
+  const { validateArchivedReceipts } = await import("../local-edition/historical-arrivals.ts");
+  const { projectMerges } = await import("../cargo/shipment-merges.ts");
+  const { project, materials, archive } = sample(["10","10"], ["TEST-CX-A","OTHER"]);
+  archive.orders[0].items[0].batches[0].arrived = null;
+  materials.pop();
+  const { s, linked, groups: [group] } = project(["DEMO-222"],true);
+  const owners=linked.map(l=>({id:l.id,contract:l.contract,sourceId:l.tracks[0].sourceId}));
+  const proof = evidence(batches(s, linked, k=>k===group.id).get(group.id));
+  const saved = {group_key:group.id, fingerprint:proof.legacy(), capture:new Date(s.capturedAt),arrived:"2026-12-21"};
+  assert.equal(validateArchivedReceipts(s,owners,[{...saved,capture:new Date(0)}]).size,0);
+  assert.equal(validateArchivedReceipts(s,[],[saved]).size,0);
+  // A missing or inconsistent ledger unit is not a mere difference in labels.
+  for (const change of [{ unit: "" }, { unit: "米" }, { n: 11 }, { count: 0 }]) {
+    const archived = project(["DEMO-222"], true).s;
+    Object.assign(materialsByTrack.get(archived.orders[0])[0].b[0], change);
+    assert.equal(validateArchivedReceipts(archived, owners, [saved]).size, 0);
+  }
+  s.arrivalProofs=validateArchivedReceipts(s,owners,[saved]);
+  const {receipts} = projectMerges(s,owners,[{...saved,capture:undefined}],[]);
+  assert.equal(projectMerges(s,owners,[{...saved,arrived:"2026-12-22"}],[]).receipts[0].fingerprint,proof.legacy());
+  assert.equal(receipts[0].fingerprint,proof.fingerprint);
+  assert.equal(saved.fingerprint,proof.legacy());
+  applyArrivals(s,linked,receipts);
+  assert.equal(linked[0].tracks[0].items[0].batches[0].arrived,saved.arrived);
+  const changed=project(["DEMO-222"],true);
+  changed.s.orders[0].items[0].name="changed";
+  assert.match(applyArrivals(changed.s,changed.linked,receipts,"buyer")[group.id].reason,/有变/);
+});
+
+test("pinned v1 arrivals use actual warehouse evidence across approval and unit labels", async () => {
+  const { validateArchivedReceipts } = await import("../local-edition/historical-arrivals.ts");
+  const { shipmentView } = await import("../cargo/shipment-review.ts");
+  const { coverage } = await import("../cargo/follow-coverage.ts");
+  const { project, materials, archive } = sample(["10", "10"], ["TEST-CX-A", "OTHER"]);
+  archive.orders[0].items[0].batches[0].arrived = null;
+  materials.pop();
+  const owners = [{ id: "670", sourceId: "670", contract: "DEMO-670" }];
+  const current = (status, unit) => {
+    const ledger = withShipmentLedger(data("6087051", materials));
+    ledger.ledgers[6086930].rows[0].splice(-2, 2, unit, status);
+    return project(["DEMO-222"], ledger).s;
+  };
+  const original = current("草拟", "米");
+  const [key, lines] = [...batches(original, matchContracts(original, owners), () => true)][0];
+  const saved = Object.freeze({
+    group_key: key, fingerprint: evidence(lines).legacy(), arrived: "2026-12-21",
+  });
+  const pins = s => validateArchivedReceipts(s, owners, [{ ...saved, capture: new Date(original.capturedAt) }]);
+  const view = (s, proofs, receipts = [saved]) => {
+    s.arrivalProofs = proofs;
+    const projected = shipmentView(s, owners, receipts, [], []);
+    const linked = matchContracts(projected.snapshot, owners);
+    applyArrivals(projected.snapshot, linked, projected.receipts);
+    return { linked, row: gpsOverview(projected.snapshot, linked).shipments[0] };
+  };
+  for (const [status, unit] of [["草拟", "千克"], ["生效", "米"], ["", "米"], ["作废", "米"]]) {
+    const proofs = pins(current(status, unit));
+    assert.equal(proofs.size, 1);
+    const { row, linked } = view(current("生效", unit), proofs);
+    assert.deepEqual(shipmentFields(row).slice(7, 9), [saved.arrived, "全部到厂"]);
+    assert.equal(row.arrivalSource, "manual");
+    assert.equal(row.confirmed, row.lines);
+    assert.equal(row.unitWarnings, unit === "米" ? 1 : 0);
+    const lots = [];
+    coverage(materialsByTrack.get(linked[0].tracks[0])[0], original.day, "", lots);
+    assert.equal(lots[0].logged, unit === "千克");
+    if (unit === "米") assert.equal(lots[0].reason, "单位待核");
+  }
+  const proofs = pins(original);
+  assert.equal(view(current("草拟", "米"), proofs, []).row.confirmed, 0);
+  assert.equal(pins(current("草拟", "")).size, 0);
+  const mixed = current("草拟", "米");
+  materialsByTrack.get(mixed.orders[0])[0].unitMixed = true;
+  assert.equal(pins(mixed).size, 0);
+  const missing = current("生效", "米");
+  missing.incompleteBatches = new Set([key]);
+  assert.equal(pins(missing).size, 0);
+  assert.equal(view(current("草拟", "千克"), proofs).row.phase, "待复核");
+  for (const delta of [
+    { ckmxid: 999 }, { CnName: "另一物料" }, { OutStoreNum: 11 },
+    { OutStoreNum: 13, CYNum: 13 }, { ckrq: "2026-12-11" },
+  ]) {
+    const before = { ...materials[0] };
+    Object.assign(materials[0], delta);
+    const { row } = view(current("草拟", "米"), proofs);
+    assert.equal(row.confirmed, 0);
+    assert.deepEqual(row.arrivals, []);
+    if (delta.OutStoreNum) assert.equal(pins(current("草拟", "米")).size, 0);
+    materials[0] = before;
+  }
+});
+
+test("historical projection works with the app role's three receipt columns", async () => {
+  const {historicalArrivals}=await import("../local-edition/historical-arrivals.ts");
+  const granted = /^SELECT group_key, fingerprint, arrived::text FROM cargo_batch_arrivals$/;
+  let reads=0,releases=0;
+  const pool={connect:async()=>({
+    query:async sql=>{
+      if(sql.includes("cargo_batch_arrivals")){ assert.match(sql,granted);reads++ }
+      return {rows:[]}
+    },
+    release:()=>{releases++}
+  })};
+  const feed={receiptPins:async()=>[[1,"stub",[]]],freight:{arrivalProof:async()=>{throw Error("missing")}}};
+  assert.equal((await historicalArrivals(pool,feed,{})).size,0);
+  assert.equal(reads,1);assert.equal(releases,1);
 });

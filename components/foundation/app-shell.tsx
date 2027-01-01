@@ -1,11 +1,12 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useResponsiveMode } from "./responsive";
 import { SidebarFloatingMenu } from "./sidebar-floating-menu";
 import { Drawer } from "./drawer";
+import { LoadingState } from "./states";
 import { ServerUserMenu } from "./server-user-menu";
 import { NextBrand, WeaveOpsBrand } from "./weaveops-brand";
 import { usePermissions } from "@/features/permissions";
@@ -17,9 +18,10 @@ import { useServerSession } from "@/features/server-auth";
 import { browserIdentityMode } from "@/features/server-auth/identity-mode";
 import { loadSidebarPreference, saveSidebarPreference } from "./sidebar-preference";
 import { costingPermissions } from "@/features/cost-tool/access";
-import { LayoutDashboard, Workflow, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, ReceiptText, Settings2, SlidersHorizontal, BookOpen } from "lucide-react";
+import { ToolboxContext, useToolboxDirectory } from "@/features/toolbox/directory";
+import { BriefcaseBusiness, LayoutDashboard, Workflow, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, ReceiptText, Settings2, SlidersHorizontal, BookOpen } from "lucide-react";
 import { nextDeskEnabled, isEnabledServerRoute, quoteAuthority } from "@/features/quote-center/authority/quote-authority";
-import { useProtectedRouter, useServerNavigationControls } from "./server-navigation-protection";
+import { NavigationTransition, useProtectedRouter, useServerNavigationControls } from "./server-navigation-protection";
 import { preloadServerNavigationModule } from "./server-navigation-modules";
 
 const basicRoutes = [
@@ -113,7 +115,20 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
   const nextParams = useSearchParams();
   const serverSession = useServerSession();
   const navigationControls = useServerNavigationControls();
-  const [isNavigating, startNavigation] = useTransition();
+  const scope = navigationControls?.scope;
+  // React drops this selection with the route transition, including superseded
+  // pushes. History and page registration stay with the router's committed URL.
+  const [selection, select] = useOptimistic<{ href: string; scope: typeof scope; directTransit?: boolean } | null>(null);
+  const target = selection && selection.scope === scope ? selection : null;
+  // The departing page unregisters during loading. Keep its link policy for
+  // another click before the destination has registered its own.
+  const menuDirectTransit = target?.directTransit ?? directTransit;
+  const transition = useCallback((href: string, push: () => void) => {
+    startTransition(() => {
+      select({ href, scope, directTransit: menuDirectTransit });
+      push();
+    });
+  }, [scope, select, menuDirectTransit]);
   const canViewQuotes = serverSession.hasPermission("quote.view");
   const canViewOrders = serverSession.hasPermission("order.view");
   useEffect(() => {
@@ -133,7 +148,7 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
   const navigateRequest = (target: string) => {
     if (navigationControls && !navigationControls.check(Boolean(onRequestNavigation))) return;
     prefetchRoute(target);
-    const run = () => startNavigation(() => onRequestNavigation ? onRequestNavigation(target) : router.push(target));
+    const run = () => onRequestNavigation ? onRequestNavigation(target) : transition(target, () => router.push(target));
     if (navigationControls) navigationControls.confirmed(run); else run();
   };
   const requestLogout = async () => {
@@ -158,9 +173,6 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
     {label:"艾诺科同步记录",href:"/system-settings/ainuoke-sync-records"},
   ];
   const visibleSystemRoutes = (freshServer ? formalSystemRoutes : serverSettingsMode ? serverSystemRoutes : systemRoutes).filter((route) => (route.href !== "/system-settings/ainuoke-sync-records" || freshServer && serverSession.hasPermission("ainuoke.view") && serverSession.hasPermission("audit_log.view")) && (route.href !== "/system-settings/progress-settings" || freshServer && isEnabledServerRoute(route.href)) && (!freshServer || isEnabledServerRoute(route.href)) && (!localSingleUser || route.href !== "/basic-settings/user-permissions" && route.href !== "/system-settings/roles" && route.href !== "/system-settings/users") && (!freshServer || !["/system-settings/roles","/system-settings/users"].includes(route.href) || serverSession.hasPermission("user_permissions.manage")));
-  const basicActive = visibleBasicRoutes.some((route) => pathname === route.href);
-  const systemActive = visibleSystemRoutes.some((route) => pathname === route.href) || freshServer && pathname === "/basic-settings/user-permissions";
-  const personalActive = pathname.startsWith("/my-settings/");
   const [basicOpen, setBasicOpen] = useState(false);
   const [systemOpen, setSystemOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -213,12 +225,13 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
   };
   const next = freshServer && nextDeskEnabled();
   const junto = next && buildInfo.buildId === "weaveops-next-junto-v5";
+  const tools = useToolboxDirectory(junto && !localSingleUser ? serverSession.user : null);
   const manual = next && <a className="wn-manual" href={junto ? "/manual/web.html" : "/manual/index.html"} target="_blank" rel="noreferrer" aria-label="使用手册"><BookOpen size={18}/><b>使用手册</b></a>;
   const showOrders = !freshServer || (isEnabledServerRoute("/order-center") && (!next || canViewOrders));
   const showLedgers = next && canViewOrders && serverSession.hasPermission("style_progress.read");
   const canSchedule = canViewOrders && serverSession.hasPermission("schedule.view");
-  const desk = next ? deskLinks(pathname, nextParams, showOrders, directTransit) : null;
-  const nav = [
+  const desk = next ? deskLinks(pathname, nextParams, showOrders, menuDirectTransit) : null;
+  const routes = [
     { label: "经营工作台", symbol: "⌂", href: "/", active: pathname === "/", visible: !freshServer },
     { label: "跟单台", symbol: <LayoutDashboard/>, href: desk?.follow ?? "/workbench", active: pathname === "/workbench" && !desk?.activeSpace, visible: next },
     { label: "订单流程", symbol: <Workflow/>, href: desk?.workflow ?? "/workbench", active: !!desk?.activeSpace, visible: next && (showOrders || canViewQuotes) },
@@ -233,10 +246,22 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
     { label: "关账中心", symbol: next ? <Landmark/> : "结", href: "/closing-center", active: pathname.startsWith("/closing-center"),
       visible: !freshServer || (isEnabledServerRoute("/closing-center") && canSchedule && serverSession.hasPermission("closing.view")) },
     { label: "款式档案", symbol: <Shirt/>, href: "/styles", active: pathname === "/styles", visible: next && canViewQuotes },
+    { label: "工具箱", symbol: <BriefcaseBusiness/>, href: "/toolbox", active: pathname === "/toolbox", visible: tools.entries.length > 0 },
   ].filter((item) => item.visible);
+  // Match complete menu URLs. Follow-up and order workflow share /workbench.
+  const currentHref = pathname + (nextParams.size ? "?" + nextParams : "");
+  const pending = target && target.href !== currentHref
+    ? [...routes, ...visibleBasicRoutes, ...visibleSystemRoutes].find(item => item.href === target.href)
+    : undefined;
+  const nav = pending ? routes.map(item => ({ ...item, active: item === pending })) : routes;
+  const selectedPath = pending?.href ?? pathname;
+  const basicActive = visibleBasicRoutes.some((route) => selectedPath === route.href);
+  const systemActive = visibleSystemRoutes.some((route) => selectedPath === route.href) || freshServer && selectedPath === "/basic-settings/user-permissions";
+  const personalActive = selectedPath.startsWith("/my-settings/");
   // Only static navigation labels are safe in a browser tab. Page titles
   // and URL parameters may contain contract, customer or pricing data.
-  const moduleName = visibleSystemRoutes.find((item) => item.href === pathname)?.label
+  const moduleName = pending?.label
+    ?? visibleSystemRoutes.find((item) => item.href === pathname)?.label
     ?? visibleBasicRoutes.find((item) => item.href === pathname)?.label
     ?? (desk?.activeSpace && stages[desk.activeSpace])
     ?? nav.find((item) => item.active)?.label
@@ -245,10 +270,10 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
     if (junto) document.title = moduleName + " · WeaveOps Next";
   }, [junto, moduleName, pathname]);
   const basicMenuItems = <>
-    {visibleBasicRoutes.map((item) => <button key={item.href} type="button" role="menuitem" className={pathname === item.href ? "active" : ""} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}>{item.label}</button>)}
+    {visibleBasicRoutes.map((item) => <button key={item.href} type="button" role="menuitem" className={selectedPath === item.href ? "active" : ""} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}>{item.label}</button>)}
   </>;
   const systemMenuItems = <>
-    {visibleSystemRoutes.map((item) => <button key={item.href} type="button" role="menuitem" className={pathname === item.href ? "active" : ""} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}>{item.label}</button>)}
+    {visibleSystemRoutes.map((item) => <button key={item.href} type="button" role="menuitem" className={selectedPath === item.href ? "active" : ""} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}>{item.label}</button>)}
   </>;
   const desktopSidebar = viewportMode === "wide" || viewportMode === "primary";
   const expandedSidebar = desktopSidebar && !sidebarCollapsed;
@@ -262,7 +287,7 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
     closeMenus();
   };
 
-  return <main data-next-desk={next?"yes":undefined} className="ops-shell qc-app-shell" data-responsive-mode={viewportMode} data-sidebar-state={sidebarCollapsed ? "collapsed" : "expanded"}>
+  return <ToolboxContext.Provider value={tools}><main data-next-desk={next?"yes":undefined} className="ops-shell qc-app-shell" data-responsive-mode={viewportMode} data-sidebar-state={sidebarCollapsed ? "collapsed" : "expanded"}>
     <aside className="ops-sidebar">
       {next?<NextBrand />:<WeaveOpsBrand />}
       {next&&!touchNavigation&&<Finder nav={nav} go={navigate} mobile={false}/>}
@@ -293,23 +318,24 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
         {touchNavigation && <button type="button" className="ops-mobile-menu-trigger" aria-label="打开主导航" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><span aria-hidden="true">☰</span></button>}
         {next&&touchNavigation&&<Finder nav={nav} go={navigate} mobile/>}
         <div className="ops-topbar-heading">
-          {backTarget && <button type="button" className="ops-topbar-back" aria-label={backTarget.label} title={backTarget.label} onClick={() => navigateRequest(backTarget.href)}><span aria-hidden="true">‹</span></button>}
-          <div className="ops-topbar-title"><small>{junto?"WeaveOps Next":next?"WeaveOps · 本地版":<>织序 / 业务中心 / {personalActive ? "我的设置" : basicActive ? "基础设置" : systemActive ? "系统设置" : pathname.startsWith("/ainuoke-sync") || pathname.startsWith("/order-center") ? "订单中心" : pathname.startsWith("/closing-center") ? "关账中心" : pathname.startsWith("/production-scheduling") ? "生产排单" : "报价中心"}</>}</small><strong>{title}</strong></div>
+          {!pending && backTarget && <button type="button" className="ops-topbar-back" aria-label={backTarget.label} title={backTarget.label} onClick={() => navigateRequest(backTarget.href)}><span aria-hidden="true">‹</span></button>}
+          <div className="ops-topbar-title"><small>{junto?"WeaveOps Next":next?"WeaveOps · 本地版":<>织序 / 业务中心 / {personalActive ? "我的设置" : basicActive ? "基础设置" : systemActive ? "系统设置" : selectedPath.startsWith("/ainuoke-sync") || selectedPath.startsWith("/order-center") ? "订单中心" : selectedPath.startsWith("/closing-center") ? "关账中心" : selectedPath.startsWith("/production-scheduling") ? "生产排单" : "报价中心"}</>}</small><strong>{pending?.label ?? title}</strong></div>
         </div>
         {next && viewsTargetRef && <div className="ops-page-views" ref={viewsTargetRef} />}
-        <div className="topbar-actions"><div className="ops-page-actions" ref={actionsTargetRef}>{headerActions}</div>{!serverIdentityMode && !localSingleUser && <><button type="button" className="qc-global-search-trigger" aria-label="打开全局搜索" title="全局搜索（Ctrl+K）" onClick={() => setGlobalSearchOpen(true)}><span>⌕</span><b>搜索</b><kbd>Ctrl K</kbd></button><button type="button" className="icon-button" title="通知">♢</button><label className="qc-test-user-switcher" title="切换测试账号"><span>{userInitial}</span><select aria-label="切换测试账号" value={currentUser.id} onChange={(event) => setCurrentUser(event.target.value)}>{permissionState.users.filter((user) => user.status === "active").map((user) => <option key={user.id} value={user.id}>{user.name} · {permissionState.roles.find((role) => role.id === user.roleId)?.name ?? "未分配"}</option>)}</select></label></>}</div>
+        <div className="topbar-actions"><div className="ops-page-actions" ref={actionsTargetRef}>{!pending && headerActions}</div>{!serverIdentityMode && !localSingleUser && <><button type="button" className="qc-global-search-trigger" aria-label="打开全局搜索" title="全局搜索（Ctrl+K）" onClick={() => setGlobalSearchOpen(true)}><span>⌕</span><b>搜索</b><kbd>Ctrl K</kbd></button><button type="button" className="icon-button" title="通知">♢</button><label className="qc-test-user-switcher" title="切换测试账号"><span>{userInitial}</span><select aria-label="切换测试账号" value={currentUser.id} onChange={(event) => setCurrentUser(event.target.value)}>{permissionState.users.filter((user) => user.status === "active").map((user) => <option key={user.id} value={user.id}>{user.name} · {permissionState.roles.find((role) => role.id === user.roleId)?.name ?? "未分配"}</option>)}</select></label></>}</div>
       </header>
-      {isNavigating && <div className="ops-route-progress" role="status" aria-live="polite">正在打开页面…</div>}
-      {children}
+      <NavigationTransition.Provider value={onRequestNavigation ? transition : null}>
+        {pending ? <LoadingState label={`正在加载${pending.label}…`} /> : children}
+      </NavigationTransition.Provider>
     </section>
     <Drawer open={navigationOpen && touchNavigation} className="ops-navigation-drawer" placement="left" title="业务导航" description="报价、订单、排单与系统设置" eyebrow={next ? "WeaveOps" : "ZHIXU ERP"} onClose={() => setNavigationOpen(false)}>
       <nav className="ops-touch-navigation" aria-label="完整业务导航">
         {!serverSettingsMode&&<section><strong>业务工作区</strong>{nav.map((item) => <button key={item.href} type="button" className={item.active ? "active" : ""} aria-current={item.active ? "page" : undefined} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span aria-hidden="true">{item.symbol}</span><b>{item.label}</b><i aria-hidden="true">›</i></button>)}</section>}
-        {showSettingsNavigation && <><section><strong>基础设置</strong>{visibleBasicRoutes.map((item) => <button key={item.href} type="button" className={pathname === item.href ? "active" : ""} aria-current={pathname === item.href ? "page" : undefined} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span aria-hidden="true">{next?<SlidersHorizontal/>:"⚙"}</span><b>{item.label}</b><i aria-hidden="true">›</i></button>)}</section><section><strong>系统设置</strong>{visibleSystemRoutes.map((item) => <button key={item.href} type="button" className={pathname === item.href ? "active" : ""} aria-current={pathname === item.href ? "page" : undefined} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span aria-hidden="true">⋯</span><b>{item.label}</b><i aria-hidden="true">›</i></button>)}</section>{!serverIdentityMode&&<section><strong>我的设置</strong><button type="button" className={personalActive ? "active" : ""} aria-current={personalActive ? "page" : undefined} onClick={() => navigate("/my-settings/ainuoke-account")}><span aria-hidden="true">我</span><b>艾诺科账号</b><i aria-hidden="true">›</i></button></section>}</>}
+        {showSettingsNavigation && <><section><strong>基础设置</strong>{visibleBasicRoutes.map((item) => <button key={item.href} type="button" className={selectedPath === item.href ? "active" : ""} aria-current={selectedPath === item.href ? "page" : undefined} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span aria-hidden="true">{next?<SlidersHorizontal/>:"⚙"}</span><b>{item.label}</b><i aria-hidden="true">›</i></button>)}</section><section><strong>系统设置</strong>{visibleSystemRoutes.map((item) => <button key={item.href} type="button" className={selectedPath === item.href ? "active" : ""} aria-current={selectedPath === item.href ? "page" : undefined} onPointerEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onClick={() => navigate(item.href)}><span aria-hidden="true">⋯</span><b>{item.label}</b><i aria-hidden="true">›</i></button>)}</section>{!serverIdentityMode&&<section><strong>我的设置</strong><button type="button" className={personalActive ? "active" : ""} aria-current={personalActive ? "page" : undefined} onClick={() => navigate("/my-settings/ainuoke-account")}><span aria-hidden="true">我</span><b>艾诺科账号</b><i aria-hidden="true">›</i></button></section>}</>}
         {manual}
       </nav>
       {(serverIdentityMode || localSingleUser) && <ServerUserMenu placement="drawer" next={next} name={visibleUserName} detail={visibleUserDetail} initial={userInitial} canLogout={!localSingleUser && serverSession.status === "authenticated"} onLogout={requestLogout} />}
     </Drawer>
     {!serverIdentityMode && <GlobalSearchPalette open={globalSearchOpen} context={{ userId: currentUser.id, can }} onClose={() => setGlobalSearchOpen(false)} onNavigate={navigate} />}
-  </main>;
+  </main></ToolboxContext.Provider>;
 }

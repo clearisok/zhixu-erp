@@ -20,6 +20,9 @@ type Controls = {
   navigate(target: string, replace: boolean, run: () => void): void;
 };
 const Context = createContext<Controls | null>(null);
+// Page-owned prompts can finish long after the menu click. Only an accepted push
+// may replace the current workspace with the destination's loading state.
+export const NavigationTransition = createContext<((target: string, push: () => void) => void) | null>(null);
 const defaultMessage = "操作正在处理或提交结果尚未确认，请先完成保存或核对原请求。";
 type HistoryWindow = Window & { __zhixuWorkspaceHistory?: WorkspaceHistory };
 function businessLocation(href: string) { const url = new URL(href); return url.pathname + url.search; }
@@ -129,11 +132,18 @@ export function useServerNavigationProtection(value: Protection) {
 /** Public router operations used by protected Server pages and modal owners. */
 export function useProtectedRouter() {
   const router = useRouter(), controls = useContext(Context);
+  const transition = useContext(NavigationTransition);
   const session = useServerSession();
   return useMemo(() => !controls ? router : {
     ...router,
-    push: (...args: Parameters<typeof router.push>) => controls.navigate(args[0], false, () => { if (session.status === "authenticated") startServerNavigationReads(args[0], session.user.id, session.permissions); router.push(...args); }),
+    push: (...args: Parameters<typeof router.push>) => controls.navigate(args[0], false, () => {
+      const push = () => {
+        if (session.status === "authenticated") startServerNavigationReads(args[0], session.user.id, session.permissions);
+        router.push(...args);
+      };
+      if (transition) transition(args[0], push); else push();
+    }),
     replace: (...args: Parameters<typeof router.replace>) => controls.navigate(args[0], true, () => { if (session.status === "authenticated") startServerNavigationReads(args[0], session.user.id, session.permissions); router.replace(...args); }),
     refresh: () => { if (controls.check()) router.refresh(); },
-  }, [router, controls, session]);
+  }, [router, controls, session, transition]);
 }

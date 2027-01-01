@@ -1,5 +1,5 @@
 import { totalPriceVersionQuantity } from "./quote-calculations.ts";
-import { confirmedPriceSummary, nullablePriceVersionMetrics, summarizeRevisionMetric } from "./quote-presentation.ts";
+import { confirmedPriceSummary, nullablePriceVersionMetrics, summarizeGarmentPrices, summarizeRevisionMetric } from "./quote-presentation.ts";
 import { confirmationSummaryLabel } from "./quote-workflows.ts";
 import { getDefaultRevision, type PriceVersion, type Quote } from "./quote-view-model.ts";
 import { formatFinalGarmentPrice } from "./final-quote-format.ts";
@@ -27,12 +27,13 @@ const laborRange = (versions: PriceVersion[]): string | null => {
   }).join(" · ");
 };
 const statusLabels = { draft: "草稿", quoting: "报价中", partially_confirmed: "部分确认", confirmed: "全部确认" } as const;
-const metric = (quote: Quote, version: PriceVersion | undefined, key: "fabricCost" | "trimCost" | "laborInput" | "garmentSellingPrice") => {
+const metric = (quote: Quote, version: PriceVersion | undefined, key: "fabricCost" | "trimCost" | "laborInput" | "finalGarmentPrice") => {
   const revision = getDefaultRevision(quote);
-  const formatter = key === "garmentSellingPrice" ? formatFinalGarmentPrice : money;
-  if (!version) return summarizeRevisionMetric(revision, (metrics) => metrics[key], formatter);
+  if (!version) return key === "finalGarmentPrice"
+    ? summarizeGarmentPrices(revision) : summarizeRevisionMetric(revision, (metrics) => metrics[key], money);
   const value = nullablePriceVersionMetrics(version)[key];
-  return value === null ? null : formatter(value);
+  return value === null ? null : key === "finalGarmentPrice"
+    ? formatFinalGarmentPrice(value, "¥", version.pricingParameters.fxOffset === undefined ? 1 : 2) : money(value);
 };
 
 export const quoteListColumnDefinitions: QuoteListColumnDefinition[] = [
@@ -47,7 +48,7 @@ export const quoteListColumnDefinitions: QuoteListColumnDefinition[] = [
   { key: "fabricCost", label: "面料成本", value: (quote, version) => metric(quote, version, "fabricCost") },
   { key: "trimCost", label: "辅料成本", value: (quote, version) => metric(quote, version, "trimCost") },
   { key: "labor", label: "工价", value: (quote, version) => version ? version.labor.value === null ? null : laborMoney(version.labor.value, version.pricingParameters.laborCurrency) : laborRange(getDefaultRevision(quote).priceVersions) },
-  { key: "garmentPrice", label: "成衣销售单价", value: (quote, version) => metric(quote, version, "garmentSellingPrice") },
+  { key: "garmentPrice", label: "成衣销售单价", value: (quote, version) => metric(quote, version, "finalGarmentPrice") },
   { key: "confirmedLabor", label: "客户确认工价", value: (quote, version) => version ? version.confirmation?.confirmedLaborPrice ?? null : confirmedPriceSummary(getDefaultRevision(quote), "confirmedLaborPrice") },
   { key: "confirmedGarment", label: "客户确认成衣价格", value: (quote, version) => version ? version.confirmation?.confirmedGarmentPrice ?? null : confirmedPriceSummary(getDefaultRevision(quote), "confirmedGarmentPrice") },
   { key: "confirmationStatus", label: "客户确认状态", value: (quote, version) => version ? version.confirmation ? "已确认" : "未确认" : confirmationSummaryLabel(getDefaultRevision(quote).confirmationSummary) },

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import test from "node:test";
+import ExcelJS from "exceljs";
 import { projectFreight } from "../cargo/direct-freight.ts";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { day } from "./next-fulfillment-fixture.mjs";
@@ -19,7 +22,8 @@ function populate({ edition, feed }) {
         ...seed,
         ...(i === 3 && j === 0 ? {TotalNum: 80, cgnum: 85} : {}),
         id, CnColor: (711 + j) + " " + color,
-        cgmxid: id, cgdh: "PO-" + id,
+        // IDs 101–133 let one search match 33 of the 48 rows across three styles.
+        cgmxid: id, cgdh: (id <= 133 ? "PO-BATCH-" : "PO-") + id,
         rkmxid: id, rkdh: "IN-" + id, rknum: n,
         ckmxid: id, ckdh: "OUT-" + id, ckrq: day(-1), OutStoreNum: 60, ckhdyc: 60,
         cymxid: id, cydh: "SHIP-" + id, cyrq: day(-1), CYNum: 60,
@@ -31,11 +35,19 @@ function populate({ edition, feed }) {
     const fields = Object.keys(records[0]);
     return { report, fields, rows: records.map((r) => fields.map((key) => r[key])) };
   }
-  feed.materials = dataset("6087051", rows);
+  // One demand, two POs. Keep 85 ordered, 83 net and 84 physical while
+  // exercising a surplus of 8 and a deficit of 10 on different orders.
+  const receipts = rows.flatMap(r => r.id !== 137 ? [r] : [
+    { ...r, cgnum: 60, rknum: 68 },
+    { ...r, cgmxid: 501, cgdh: "PO-501", cgnum: 25, rkmxid: 501, rkdh: "IN-501", rknum: 15,
+      ckmxid: null, ckdh: null, ckrq: null, OutStoreNum: null, ckhdyc: null,
+      cymxid: null, cydh: null, cyrq: null, CYNum: null, TransType: null },
+  ]);
+  feed.materials = dataset("6087051", receipts);
   feed.ledgers[6086257] = dataset("6086257", rows);
-  feed.ledgers[6086875] = dataset("6086875", rows.map((r) => ({
-    id: r.id, InsideOrderNo: r.insideorderno, FInStoreNo: r.rkdh, PurContractNo: r.cgdh,
-    Num: r.rknum, TotalNum: r.rknum + 1, QtyUnit: r.QtyUnit,
+  feed.ledgers[6086875] = dataset("6086875", receipts.map((r) => ({
+    id: r.rkmxid, InsideOrderNo: r.insideorderno, FInStoreNo: r.rkdh, PurContractNo: r.cgdh,
+    Num: r.rknum, TotalNum: r.rknum + (r.rkmxid === 501 ? 0 : 1), QtyUnit: r.QtyUnit,
   })));
   feed.ledgers[6086930] = dataset("6086930", rows.map((r) => ({
     id: r.id, ExpContractNo: r.ExpContractNo, lx: r.lx, BillNo: r.cydh,
@@ -64,7 +76,7 @@ async function exercise(t, nativeZoom) {
     method: "PUT", headers, body: JSON.stringify({ ...snapshot, groups }),
   });
   assert.equal(put.status, 200);
-  await withDeskBrowser(t, { ...app, nativeZoom }, async ({ command, evaluate, login, visit, until, has, screen, errors }) => {
+  await withDeskBrowser(t, { ...app, nativeZoom }, async ({ command, evaluate, login, visit, until, has, screen, errors, temp }) => {
     const resize = (width, height) => command("Emulation.setDeviceMetricsOverride", {
       width, height, deviceScaleFactor: 1, mobile: width === 390,
     });
@@ -116,7 +128,7 @@ async function exercise(t, nativeZoom) {
             Math.abs(innerWidth * devicePixelRatio - outerWidth) < 2`, "native window size");
           if (path === "materials") {
             await has("常规跟料");
-            await click("全部 23 列");
+            await click("全部 26 列");
             await until("!!document.querySelector('.mt-wide table')", "wide material ledger");
           }
           await check(name, path === "materials");
@@ -170,11 +182,15 @@ async function exercise(t, nativeZoom) {
     assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 2);
     await evaluate("document.querySelector('.mt-subtotal button').click()");
     await has("米 · 12 行");
+    const netTotal = `[...document.querySelectorAll('.mt-total-detail dt')].find(dt => dt.textContent === '采购入库差').nextElementSibling.textContent`;
+    assert.equal(await evaluate(netTotal), "-91");
     await click("返回物料");
     await click("入库");
     await check("w23-stock");
+    assert.match(await evaluate(strip + ".textContent"), /采购入库差 -456/);
     await evaluate(strip + ".querySelector('button').click()");
     await has("米 · 48 行");
+    assert.equal(await evaluate(netTotal), "-456");
     await screen("w23-sums");
     await click("返回物料");
     const gapCell = "document.querySelector('[data-field=采购入库差]')";
@@ -185,6 +201,8 @@ async function exercise(t, nativeZoom) {
     assert.equal(await evaluate("document.querySelector('.mt-sums').scrollWidth === document.querySelector('.mt-sums').clientWidth"), true);
     await evaluate(gapCell + ".click()");
     await has("实物与采购之差");
+    await has("PO-501");
+    assert.equal(await evaluate("document.querySelector('.ops-page-actions').innerText.includes('导出数据')"), false);
     await has("实物与需求之差");
     await screen("w24-po");
     await click("返回物料详情");
@@ -197,7 +215,7 @@ async function exercise(t, nativeZoom) {
     await screen("w25-stock");
     await click("按款分组");
     await has("1–2 / 4");
-    await click("全部 23 列");
+    await click("全部 26 列");
     await until("document.querySelectorAll('.mt-wide table').length === 2", "two styles");
     await check("wide", true);
     await screen("w28-materials-grouped");
@@ -230,6 +248,129 @@ async function exercise(t, nativeZoom) {
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.mt-grid tbody tr')).display"), "grid");
 
     await resize(1366, 768);
+    const action = name => `[...document.querySelectorAll('.ops-page-actions button')].find(b => b.textContent.trim() === '${name}')`;
+    const button = action("导出数据");
+    const download = async (name = "物料详情") => {
+      const downloadPath = await mkdtemp(join(temp, "materials-"));
+      await command("Browser.setDownloadBehavior", { behavior: "allow", downloadPath });
+      await until(`${button}?.disabled === false`, "export ready");
+      const { x, y, width, height } = await evaluate(`${button}.getBoundingClientRect().toJSON()`);
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await command("Input.dispatchMouseEvent", {
+          type, x: x + width / 2, y: y + height / 2, button: "left", clickCount: 1,
+        });
+      }
+      const file = join(downloadPath, name + ".xlsx");
+      const bytes = await t.waitFor(() => readFile(file), { timeout: 10000 });
+      const book = new ExcelJS.Workbook();
+      await book.xlsx.load(bytes);
+      assert.equal(book.worksheets.length, 1);
+      return book.worksheets[0];
+    };
+    const search = (text) => evaluate(`(() => {
+      const input = document.querySelector('.wg-track-tools input[type=search]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    const pageRows = () => evaluate(`[...document.querySelectorAll('.mt-custom tbody tr')].map(tr => {
+      const cells = Array.from(tr.cells, td => td.textContent.trim());
+      const caption = tr.closest('table').caption;
+      if (caption) cells.unshift(caption.querySelector('.wg-track-group > span').textContent.slice(3));
+      return [...cells.slice(0, 3), parseFloat(cells[3]), Number(cells[4])];
+    })`);
+    const checkExport = async (firstPage) => {
+      const secondPage = await pageRows();
+      assert.equal(firstPage.length + secondPage.length, 33);
+      const sheet = await download();
+      assert.deepEqual(sheet.getSheetValues().slice(1).map(row => row.slice(1)), [
+        ["工厂款号", "品名", "颜色", "需求", "入库数"], ...firstPage, ...secondPage,
+      ]);
+      assert.deepEqual(await pageRows(), secondPage, "export keeps the active page");
+      return sheet.getSheetValues();
+    };
+    await click("全部 26 列");
+    const complete = await download();
+    const netColumn = complete.getRow(1).values.indexOf("采购入库差");
+    assert.ok(netColumn > 0);
+    const balances = complete.getRows(2, 48).map(row => row.getCell(netColumn).value);
+    assert.ok(balances.every(Number.isFinite));
+    assert.equal(balances.reduce((a, b) => a + b, 0), -456);
+    assert.deepEqual(complete.getRow(1).values.slice(7, 10), ["大身颜色", "对应色订单数", "单耗（含损耗）"]);
+    const multi = complete.getRows(2, 48).find(row => row.getCell(2).value === "IN-0");
+    assert.deepEqual(multi.values.slice(7, 10), ["墨黑\n松绿", "40 件\n60 件", "0.525 米/件\n0.525 米/件"]);
+    assert.equal(multi.getCell(9).alignment.wrapText, true);
+    const single = complete.getRows(2, 48).find(row => row.getCell(2).value === "IN-2");
+    assert.equal(single.getCell(9).value, 0.5);
+    assert.match(single.getCell(9).numFmt, /米\/件/);
+    await click("常规跟料");
+    await until("!!document.querySelector('.mt-custom tbody')", "personal columns");
+    await evaluate("document.querySelector('[aria-label=按入库数排序]').click()");
+    await has("1–25 / 48");
+    assert.equal((await download()).rowCount, 49);
+    await search("PO-BATCH");
+    await has("1–25 / 33");
+    await has("筛选合计 · 33 行");
+    const flatFirst = await pageRows();
+    assert.equal(flatFirst.length, 25);
+    const firstDownload = await download();
+    await click("下一页");
+    await has("26–33 / 33");
+    await screen("material-export-sorted-page-2");
+    assert.ok(await evaluate(`(() => {
+      const a = ${button}.getBoundingClientRect(), b = ${action("原核对")}.getBoundingClientRect();
+      return a.width > 0 && Math.abs(a.top - b.top) < 2 && a.right <= b.left && b.left - a.right < 24;
+    })()`), "export is immediately left of the original ledger action");
+    assert.deepEqual(await checkExport(flatFirst), firstDownload.getSheetValues(),
+      "both pages export the same 33 matching rows in the same order");
+    await click("按款分组");
+    await has("1–2 / 3");
+    const groupedFirst = await pageRows();
+    await click("下一页");
+    await has("3–3 / 3");
+    await checkExport(groupedFirst);
+    await click("平铺列表");
+    await click("常用列");
+    await search("藏青");
+    await has("筛选合计 · 4 行");
+    const filtered = await download();
+    assert.equal(filtered.rowCount, 5);
+    assert.equal(filtered.getCell("B1").value, "品名 / 颜色");
+    for (let i = 2; i <= 5; i++) {
+      assert.match(filtered.getCell("B" + i).value, /藏青/);
+      assert.equal(typeof filtered.getCell("C" + i).value, "number");
+      assert.match(filtered.getCell("C" + i).numFmt, /米/);
+    }
+    await search("NO_MATCH");
+    await has("没有符合条件的记录");
+    assert.equal(await evaluate(`${button}?.disabled`), true);
+    await click("出运建议");
+    await until("!!document.querySelector('.mt-advice')", "shipping advice");
+    assert.equal(await evaluate(`${button}?.disabled`), true);
+    await search("PO-BATCH");
+    await has("1–25 / 33");
+    const adviceRows = () => evaluate(`[...document.querySelectorAll('.mt-advice tbody tr')].map(tr => {
+      const cells = Array.from(tr.cells, td => td.textContent.trim());
+      const style = tr.cells[0].querySelector("div");
+      cells[0] = Array.from(style.childNodes, n => n.textContent.trim()).filter(Boolean).join("\\n");
+      return [cells[0], cells[1], Number(cells[2]), Number(cells[3]), parseFloat(cells[4]), ...cells.slice(5)];
+    })`);
+    const adviceFirst = await adviceRows();
+    assert.equal(adviceFirst.length, 25);
+    const firstAdvice = await download("出运建议");
+    await click("下一页");
+    await has("26–33 / 33");
+    await screen("advice-export-page-2");
+    const adviceSecond = await adviceRows();
+    assert.equal(adviceSecond.length, 8);
+    const secondAdvice = await download("出运建议");
+    assert.deepEqual(firstAdvice.getSheetValues(), secondAdvice.getSheetValues());
+    assert.deepEqual(secondAdvice.getSheetValues().slice(1).map(row => row.slice(1)), [
+      ["款号 / 合同", "品名 / 颜色", "入库数", "已出运", "待办数量", "开工日", "需到厂日", "出运建议", "最迟出运 / 已提日", "预计到柬日期"],
+      ...adviceFirst, ...adviceSecond,
+    ]);
+    for (let i = 2; i <= 34; i++) assert.match(secondAdvice.getCell("E" + i).numFmt, /米/);
+    assert.deepEqual(await adviceRows(), adviceSecond, "export keeps the active advice page");
+
     await visit("/transit");
     await has("1–25 / 48");
     await check("shipments");

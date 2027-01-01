@@ -1,3 +1,6 @@
+@import "./quote-center/next-price-plans.css";
+@import "./quote-center/next-plan-save.css";
+
 [data-next-desk="yes"].ops-shell,
 .wn-user-menu,
 .wn-user-popover,
@@ -80,6 +83,15 @@
 .wn-brand i {
   width: 33px;
   height: 33px;
+}
+.wn-brand .wn-brand-mark {
+  background: url("/branding/jingwei.svg") center / contain no-repeat;
+}
+.ops-sidebar .wn-brand-mark {
+  background-color: #fff;
+  background-size: 86%;
+}
+.cost-next .wn-brand i {
   background: url("/branding/weaveops-next.svg") center / contain no-repeat;
   box-shadow: 0 3px 7px #354eb32b;
 }
@@ -5084,7 +5096,8 @@ fieldset:disabled:not([data-cost-picker="interactive"]) .ws-picker aside > .qc-b
   justify-content: space-between;
   border-top: 1px solid var(--line);
   padding-top: 10px;
-  order: 1;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 .wn-quote-estimate b { color: var(--ink); }
 .wn-quote-settings .qc-modal-body { padding: 0; }

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {fillPaymentHistory} from './ainuoke-payment-capacity-fixture.js';
 import {migrationFilesAfter} from './current-migration-ledger-fixture.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -132,6 +133,15 @@ test('payment snapshots: disposable PG upgrade, immutable publication and real s
     assert.equal((await (await read()).json()).sourceStatus,'not_captured');
     const other=await createContract(); assert.equal((await reader(actor,other)).sourceStatus,'not_connected');
   });
+  const previouslyEnabled=await prepare();
+  await fillPaymentHistory(pool);
+  await t.test('1001 historical bindings cannot change a single enabled target or connect an unrelated one',async()=>{
+    assert.deepEqual(await prepare(),previouslyEnabled);
+    assert.equal((await reader(actor,orderId)).sourceStatus,'not_captured');
+    const unrelated=(await pool.query("SELECT sales_order_id FROM sales_order_source_links WHERE external_id='SYN-ARCHIVE-1'")).rows[0].sales_order_id;
+    assert.equal((await reader(actor,unrelated)).sourceStatus,'not_connected');
+    await assert.rejects(()=>preparePaymentPublication(pool,actor,sourceKey,unrelated,clock),code('payment_source_not_connected'));
+  });
   await t.test('two pages survive JSONB/restart; seven roles see only Source observations, exact amounts and unknowns',async()=>{
     context=await prepare(); clock+=5000; const first=await publish(context);
     assert.equal(first.generation,1);assert.equal(first.alreadyPublished,false);
@@ -153,6 +163,11 @@ test('payment snapshots: disposable PG upgrade, immutable publication and real s
     const copies=await Promise.all([publish(context),publish(context)]);
     assert.equal(copies[0].publicationId,copies[1].publicationId);assert.ok(copies.every(x=>x.alreadyPublished && x.generation===1));
     assert.equal((await pool.query("SELECT count(*)::int n FROM operation_logs WHERE metadata->>'sourceReportId'='6086941'")).rows[0].n,beforeAudit);
+  });
+  await t.test('replaying at capacity leaves exactly one snapshot and never advances another order',async()=>{
+    const heads=await pool.query('SELECT sales_order_id,generation FROM ainuoke_payment_heads');
+    assert.deepEqual(heads.rows,[{sales_order_id:orderId,generation:1}]);
+    assert.equal((await pool.query('SELECT count(*)::int n FROM ainuoke_payment_snapshots')).rows[0].n,1);
   });
   await t.test('different captures with same expected generation have exactly one winner',async()=>{
     context=await prepare();clock+=5000;

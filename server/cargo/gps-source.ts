@@ -73,6 +73,21 @@ function unique() {
   };
 }
 type InvoiceEvidence = {
+  // Derived only for direct allocations. No approval field is a dispatch event.
+  outbound?: "shipped" | "waiting" | "conflict";
+  outQuantity?: number | null;
+  issueProof?: string;
+  ledgerIssue?: string;
+  shipmentUnit?: string;
+  unitWarning?: string;
+  check?: {
+    phase?: "待核对" | "待出库";
+    checkCount: number;
+    removedCount: number;
+    hasActions: boolean;
+    revision?: string;
+  };
+  missingEtaOnly?: boolean;
   originals?: string[];
   arrivalSource?: "eta" | "recorded" | "manual";
   issueDay?: string | null;
@@ -221,7 +236,7 @@ export function decodeGps(input: unknown) {
   );
   return { capturedAt, day: date, start, rules, orders, phaseCounts };
 }
-export type GpsSnapshot = ReturnType<typeof decodeGps> & { direct?: boolean; tracking?: boolean; incompleteBatches?: Set<string> };
+export type GpsSnapshot = ReturnType<typeof decodeGps> & { direct?: boolean; tracking?: boolean; incompleteBatches?: Set<string>; arrivalProofs?: ReadonlyMap<string, string> };
 export type GpsTrack = GpsSnapshot["orders"][number];
 export type GpsItem = GpsTrack["items"][number];
 export type GpsBatch = GpsItem["batches"][number];

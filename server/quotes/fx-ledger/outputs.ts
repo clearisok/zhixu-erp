@@ -135,14 +135,15 @@ export function applyOutput(source: BusinessSource, rows: Map<string, OutputRow>
     if (!row) continue;
     const p = row.price;
     v.cost = p.snapshot.plan;
+    v.publishedQuote = p.quoted;
     v.confirmation = {
       garment: p.confirmed,
       labor: p.snapshot.confirmation.labor,
-      currency: "USD",
+      currency: p.snapshot.plan.pricingParameters.laborCurrency,
       termsVersion: null,
       linkage: "unlinked",
       confirmed: true,
     };
-    v.name += " · 汇率 " + p.rate + " · " + row.period;
+    v.name += (p.snapshot.plan.pricingParameters.laborCurrency === "USD" ? " · 汇率 " + p.rate : "") + " · " + row.period;
   }
 }

@@ -39,6 +39,9 @@ test("Next quote row previews, arrow opens its own quote and Back restores board
     const sheet = "[...document.querySelectorAll('button')].find(b=>b.innerText==='查看报价单')";
     await until("!!" + sheet + " && location.search.includes('prices=1')", "opens the matching price overview");
     await evaluate(sheet + ".click()");
+    const basePage = "[...document.querySelectorAll('.qe-track button')].find(b=>b.textContent==='基础资料')";
+    await until("!!" + basePage, "basic information page");
+    await evaluate(basePage + ".click()");
     await until("!!document.querySelector('.qc-style-image img')?.naturalWidth", "detail style image");
     await screen("W19-detail");
     await evaluate("document.querySelector('button[aria-label=返回报价版本与价格]').click()");
@@ -82,8 +85,8 @@ test("Next quote row previews, arrow opens its own quote and Back restores board
     await until(rows + ".length===25 && document.body.innerText.includes('/ 42')", "first filtered page");
     await evaluate("[...document.querySelectorAll('.qc-batch-selection-toolbar button')].find(b=>b.innerText==='下一页').click()");
     await until(rows + ".length===17", "second filtered page");
-    await evaluate("document.querySelectorAll('.wb-filter button')[1].click()");
-    await until(rows + ".length===17 && document.querySelectorAll('.wb-filter button')[1].ariaPressed==='true'", "local filter");
+    await evaluate("(() => { const el=document.querySelector('.wp-rail-title select'); el.selectedIndex=1; el.dispatchEvent(new Event('change',{bubbles:true})); })()");
+    await until(rows + ".length===17 && document.querySelector('.wp-rail-title select').selectedIndex===1", "local filter");
     const launch = rows + "[11].querySelector('.wb-quote-open')";
     await evaluate(launch + ".scrollIntoView({block:'center'})");
     const top = await evaluate(pane + ".scrollTop");
@@ -93,15 +96,20 @@ test("Next quote row previews, arrow opens its own quote and Back restores board
     await until("!!" + back + " && new URLSearchParams(location.search).get('id')===" + JSON.stringify(id), "scrolled detail");
     await evaluate(back + ".click()");
     const restored = rows + ".length===17 && " + selected + "===" + JSON.stringify(id)
-      + " && " + search + ".value==='W19-' && document.querySelectorAll('.wb-filter button')[1].ariaPressed==='true'"
+      + " && " + search + ".value==='W19-' && document.querySelector('.wp-rail-title select').selectedIndex===1"
       + " && Math.abs(" + pane + ".scrollTop-" + top + ")<=1";
     await until(restored, "editor back restores query, page, phase, selected quote and scroll");
     const returnPath = await evaluate("location.pathname+location.search");
     assert.doesNotMatch(returnPath, /W19-/);
-    await evaluate("document.querySelector('.wn-file-buttons button:last-child').click()");
-    await until("!!" + back, "original inspector action");
+    await evaluate("document.querySelector('.wn-file-buttons button:first-child').click()");
+    await until("!!" + back + " && location.search.includes('prices=1')", "versions shortcut");
     await evaluate("history.back()");
     await until(restored, "browser back restores the same context");
+
+    await evaluate("document.querySelector('.wn-file-buttons button:last-child').click()");
+    await until("!!" + back + " && !location.search.includes('prices=1') && location.pathname==='/quote-center/detail'", "direct sheet shortcut");
+    await evaluate(back + ".click()");
+    await until(restored, "the direct sheet has its own board return path");
 
     // A full reload or an unrelated user cannot recover the prior tab's search.
     await visit(returnPath);

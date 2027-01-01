@@ -51,11 +51,16 @@ export function unassignedLabel(value: GpsShipmentSummary["unresolved"]) {
 }
 export const shipmentTitle = (s: GpsShipmentSummary) =>
   s.invoices.join(" / ") || unassignedLabel(s.unresolved);
+export function reviewLabel(s: GpsShipmentSummary) {
+  if (s.checkCount) return "处理待核对（" + s.checkCount + "）";
+  if (s.removedCount) return "已移出（" + s.removedCount + "）";
+  return s.hasActions ? "处理记录" : "";
+}
 // Keep follow-up priority local to the direct shipment list. The phase is
 // resolved against the server snapshot, never against the browser clock.
 const shipmentPriority = [
-  "逾期待核实", "今日预计", "暂未报关", "未报关快递", "待复核", "待补时效",
-  "部分到厂", "在途", "预约出运", "历史未核实", "全部到厂",
+  "逾期待核实", "今日预计", "暂未报关", "未报关快递", "待核对", "待复核", "待补时效",
+  "部分到厂", "在途", "待出库", "预约出运", "历史未核实", "全部到厂",
 ];
 const documentNumber = new Intl.Collator("zh-CN", { numeric: true });
 function shipmentDate(s: GpsShipmentSummary) {
@@ -75,7 +80,7 @@ export function compareShipments(a: GpsShipmentSummary, b: GpsShipmentSummary) {
   if (rank) return rank;
   const x = shipmentDate(a), y = shipmentDate(b);
   if (!!x !== !!y) return x ? -1 : 1;
-  const soonest = ["逾期待核实", "部分到厂", "在途", "预约出运"].includes(a.phase);
+  const soonest = ["逾期待核实", "部分到厂", "在途", "待出库", "预约出运"].includes(a.phase);
   return (
     (x && y && (soonest ? x.localeCompare(y) : y.localeCompare(x))) ||
     (b.day || "").localeCompare(a.day || "") ||
@@ -93,8 +98,13 @@ export const shipmentFields = (s: GpsShipmentSummary) => [
   range(s.eta) || "",
   s.arrivals.join(" / "),
   s.phase,
-  s.mergeConflict ? "归并待复核" : s.mergedIssues?.length ? "人工归并 "+s.mergedIssues.join(" / ") :
-  s.expressByDay ? "按出库日归批" : s.unassignedIssue || (s.undated ? s.undated + " 行历史到厂未录日期" : ""),
+  [
+    s.mergeConflict ? "归并待复核" : s.mergedIssues?.length ? "人工归并 "+s.mergedIssues.join(" / ") :
+    s.expressByDay ? "按出库日归批" : s.unassignedIssue || (s.undated ? s.undated + " 行历史到厂未录日期" : ""),
+    s.checkCount ? s.checkCount + " 行待核对" : "",
+    s.removedCount ? "已移出 " + s.removedCount + " 行" : "",
+    s.unitWarnings ? s.unitWarnings + " 行单位不同，未换算" : "",
+  ].filter(Boolean).join(" · "),
 ];
 export function materialState(d: GpsMaterial) {
   if (d.excluded) return "来源已排除";
@@ -136,6 +146,9 @@ export function arrivalLabel(source?: string) {
 export function receipt(b: GpsDetail["items"][number]["batches"][number]) {
   if (b.unresolved) return unassignedLabel(b.unresolved);
   if (b.arrivalSource) return b.arrived + " · " + arrivalLabel(b.arrivalSource);
+  if (b.ledgerIssue) return b.ledgerIssue;
+  if (b.outbound === "waiting") return "待出库";
+  if (b.outbound === "conflict") return "待核对";
   return b.review
     ? "待复核"
     : b.arrived || (b.undated ? "历史已记，日期未录" : "未记到厂");
@@ -225,6 +238,7 @@ export function shipmentMatches(
   const text = [
     s.mode,
     mode(s.mode),
+    s.mode === "Land quickly" ? "快陆" : "",
     s.day,
     shipmentTitle(s),
     s.unassignedIssue,

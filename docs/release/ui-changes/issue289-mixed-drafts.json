@@ -1,0 +1,20 @@
+{
+  "baselineSha": "fefd41aec172722c895932db692087c7029133bb",
+  "level": "V3",
+  "pages": [
+    "navigation"
+  ],
+  "paths": [
+    "public/toolbox-kit/plan-records.js"
+  ],
+  "visibleDifference": "开票确认按用途分别列出含税小计。本人历史显示更正关系并可在原记录和更正记录之间切换，旧件不可申请。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue289-mixed-drafts.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue289-mixed-drafts.md",
+    "server/integration/toolbox-plan-records.integration.test.mjs",
+    "server/integration/edge-plan-drafts.test.ts"
+  ]
+}

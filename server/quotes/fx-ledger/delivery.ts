@@ -7,6 +7,7 @@ import { assertLedgerWrite, conflict, ledgerReadOnly } from "./common.js";
 export type DateBasis = {
   id: string;
   number: string;
+  contractNo: string | null;
   quantity: string | null;
   lifecycle: string;
   date: FxDate;
@@ -115,6 +116,7 @@ function project(row: SourceRow, decisions: Decision[], months: Month[]): DateBa
   return {
     id: row.id,
     number: row.number,
+    contractNo: row.bill,
     quantity: row.pendingQuantity ? null : row.quantity,
     lifecycle: row.lifecycle,
     date: {

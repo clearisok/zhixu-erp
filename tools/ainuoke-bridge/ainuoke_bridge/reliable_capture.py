@@ -129,12 +129,17 @@ class ReportReader:
 
 
 def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, session_owner=None,
-                     catalog_progress=None, request_progress=None, next_window=None, **_legacy_checkpoint):
+                     catalog_progress=None, request_progress=None, next_window=None, order_only=False, **_legacy_checkpoint):
     checked=validate_input(data)
     if checked.get('mode') not in ('catalog-contracts','catalog-discovery'):
         raise ValueError('reliable_capture_scope_invalid')
     if session_owner: session_owner.bind(checked)
     shared = next_window is not None and checked['mode'] == 'catalog-contracts'
+    if order_only:
+        import os
+        from .edge_guard import ROLE
+        if not shared or os.environ.get(ROLE) != "public":
+            raise ValueError("invalid_order_scope")
     wide = next_window is not None and not shared
     if next_window is not None:
         if not session_owner or catalog_progress or request_progress:
@@ -152,7 +157,8 @@ def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, se
     budget=BudgetTransport(checked['baseUrl'],underlying,clock,POLICY['reportRequestLimit'])
     client=BudgetClient(AinuokeClient(base_url=checked['baseUrl'],transport=budget,network_retries=0,timeout_seconds=45),
                         budget,checked['contracts'],checked['mode'],checked.get('materialReport'),session_owner,
-                        page_size=1000 if wide else PAGE_SIZE,next_detail=next_window.lookup if shared else None)
+                        page_size=1000 if wide else PAGE_SIZE,next_detail=next_window.lookup if shared else None,
+                        reuse_only=order_only)
     reader=ReportReader(client,budget,reads,catalog_progress)
     result={'schemaVersion':VERSION,'mode':checked['mode'],'sourceFingerprint':fingerprint(checked),
             'selectedContracts':sorted(checked['contracts']),'pagination':{'version':POLICY['version'],'pageSize':PAGE_SIZE},
@@ -185,6 +191,8 @@ def collect_reliable(data, transport=None, clock=monotonic, diagnostics=None, se
                 if shared and len(next_window.numbers[contract]) > 120:
                     raise CaptureFault('report_contract_key', 'CONTRACT', 'CONTRACT.WIRE_KEY', retryable=False)
                 reader.pair('garment_color_size_details',{'salesContractNo':contract},contract)
+                if order_only:
+                    continue
                 if checked.get('materialReport')=='6087051':
                     main=reader.pair('material_contract_statistics',{'salesContractNo':contract},contract)
                     if shared and not main[0]['total']:

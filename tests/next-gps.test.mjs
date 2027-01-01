@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { columns } from "../features/next-desk/model.ts";
+import { arrivalWindow, addDay } from "../features/next-desk/transit-model.ts";
 import {
   amount,
+  compareShipments,
   gpsPriority,
   followAlerts,
   gpsText,
@@ -10,10 +12,29 @@ import {
   mode,
   pendingReason,
   receipt,
+  reviewLabel,
   shipmentFields,
   shipmentMatches,
   stamp,
 } from "../features/next-desk/gps-model.ts";
+
+test("calendar counts searched tickets before slicing and covers calendar boundaries", () => {
+  const d = "2026-12-26";
+  const dates = { a:"2026-12-25", b:d, c:"2026-12-27", d:"2027-01-02", e:"2027-01-03", f:null };
+  const rows = Object.keys(dates).concat("unresolved").map(id=>({id}));
+  const view = (key, items=rows)=>arrivalWindow(items,{dates},d,key);
+  const ids = key=>view(key).list.map(s=>s.id).join("");
+  assert.deepEqual(["late","today","next","unknown","2026-12-29","2027-01-03"].map(ids),
+    ["a","b","cd","f","","e"]);
+  assert.equal(view("today").count("2026-12"),3);
+  assert.equal(view("today").count("2027-01"),2);
+  assert.equal(view("today",rows.slice(3)).count("next"),1);
+  assert.equal(addDay("2028-03-01",-1),"2028-02-29");
+  const many = Array.from({length:31},(_,i)=>({id:"g"+i}));
+  const full=arrivalWindow(many,{dates:Object.fromEntries(many.map(s=>[s.id,d]))},d,"today");
+  assert.equal(full.count("today"),31);
+  assert.equal(full.list.slice(25).length,6);
+});
 
 test("snapshot time, zero and unknown quantities, and dispatch vs actual receipt stay distinguishable", () => {
   assert.equal(stamp("2026-01-01T16:00:01Z"), "2026-01-02 00:00");
@@ -22,6 +43,9 @@ test("snapshot time, zero and unknown quantities, and dispatch vs actual receipt
   assert.equal(amount(1001.1000000000003), "1,001.1");
   assert.equal(receipt({ undated: true }), "历史已记，日期未录");
   assert.equal(receipt({ review: true, eta: "2026-05-02" }), "待复核");
+  assert.equal(receipt({ outbound: "waiting", review: true }), "待出库");
+  assert.equal(receipt({ outbound: "conflict" }), "待核对");
+  assert.equal(receipt({ outbound: "shipped", ledgerIssue: "出运单数量与分配不一致" }), "出运单数量与分配不一致");
   assert.equal(receipt({ eta: "2026-05-03" }), "未记到厂");
   const d = {
     need: 2,
@@ -41,6 +65,26 @@ test("snapshot time, zero and unknown quantities, and dispatch vs actual receipt
     pendingReason({ ...d, unitConflict: true, mergeMember: true }),
     /合并成员.*冲突/,
   );
+});
+test("shipment review actions and priority use ticket evidence, independent of approval status", () => {
+  const ticket = {
+    phase: "待出库", invoices: ["DEMO"], day: "2026-05-04", status: "草稿",
+    eta: [], arrivals: [], checkCount: 0, removedCount: 0,
+  };
+  assert.equal(reviewLabel(ticket), "");
+  const check = { ...ticket, phase: "待核对", checkCount: 2, removedCount: 1 };
+  assert.equal(reviewLabel(check), "处理待核对（2）");
+  assert.equal(shipmentFields({ ...check, unitWarnings: 3 })[9],
+    "2 行待核对 · 已移出 1 行 · 3 行单位不同，未换算");
+  assert.equal(reviewLabel({ ...check, checkCount: 0 }), "已移出（1）");
+  assert.equal(reviewLabel({ ...ticket, hasActions: true }), "处理记录");
+  const rows = [
+    ticket, { ...ticket, phase: "在途" }, check, { ...ticket, day: "2026-05-03" },
+    { ...ticket, phase: "逾期待核实" }, { ...ticket, phase: "全部到厂" },
+  ].sort(compareShipments);
+  assert.deepEqual(rows.map(row => shipmentFields(row)[8]),
+    ["逾期待核实", "待核对", "在途", "待出库", "待出库", "全部到厂"]);
+  assert.equal(rows[3].day, "2026-05-03");
 });
 test("shipment search and ten-column export use only the current subset and never substitute ETA for actual", () => {
   const s = {

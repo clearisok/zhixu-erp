@@ -44,6 +44,7 @@ export type ConfirmedCommercialTermsReadDto = Omit<ConfirmedCommercialTermsDto, 
 };
 
 export type UpdateQuoteConfirmedCommercialTermsInput = UpdateConfirmedCommercialTermsInput & {
+  lockExceptionReason?: string;
   expectedQuoteVersion: number;
 };
 

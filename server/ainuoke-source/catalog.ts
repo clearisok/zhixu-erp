@@ -1,3 +1,6 @@
+import {AINUOKE_PAGINATION} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
+import {validateOrderBatch,type OrderBatch} from './next-order-batch.js';
+import {checkOrderReplay,publishOrderDetails} from './next-order-publication.js';
 import {captureFailure} from './capture-failure.js';
 import {withSyncAudit,auditPublished,commitWithSyncAudit,pinSyncCall,currentSyncAudit} from './sync-audit.js';
 import {effectiveSyncDeliverySql} from './sync-dates.js';
@@ -59,7 +62,7 @@ export async function previewCatalog(input:unknown,now=Date.now(),policy?:{relia
  if(b.schemaVersion!=='ainuoke-order-addition-discovery.v1'||Object.keys(b).sort().join(',')!=='discoveryAfter,discoveryBefore,schemaVersion')throw new SourceError('catalog_invalid');
  pagesValid(b.discoveryBefore,now,600000);pagesValid(b.discoveryAfter,now,600000);
  const before=await adaptAinuokeOrderDiscoverySnapshots(b.discoveryBefore),after=await adaptAinuokeOrderDiscoverySnapshots(b.discoveryAfter);
- if(before.total>1400||after.total>1400)throw new SourceError('catalog_row_limit_exceeded');
+ if(before.total>AINUOKE_PAGINATION.directoryMaxRows||after.total>AINUOKE_PAGINATION.directoryMaxRows)throw new SourceError('catalog_row_limit_exceeded');
  if(before.snapshotHash!==after.snapshotHash||discoveryContentHash(b.discoveryBefore)!==discoveryContentHash(b.discoveryAfter)){
   const change=catalogChangeEvidence(b);
   const identityFields=new Set(['id','BillNo','InsideOrderNo','PermissionScope','TenantID','tenantId']);
@@ -87,11 +90,13 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
  /** Only fresh authenticated catalog-discovery; never caller JSON/partial IO. */
  confirmLifecycle?:boolean;
  next?:typeof nextIntake;
+ orders?:OrderBatch;
 }) {
  if(!/^[0-9a-f-]{36}$/i.test(options.requestId))throw new SourceError('catalog_request_invalid');
  const historical=options.historicalEvidence;
  const validationAt=historical?Date.parse(historical.capturedAt):Date.now();
  if(historical&&(!Number.isFinite(validationAt)||validationAt>Date.now()||hash(options.input)!==historical.bundleHash))throw new SourceError('historical_material_evidence_invalid');
+ if(options.orders!==undefined&&options.next!==nextIntake)throw new SourceError('selected_source_scope_mismatch');
  const checked=await previewCatalog(options.input,validationAt);
  if(checked.contentHash!==options.expectedHash)throw new SourceError('catalog_preview_changed');
  const c=await pool.connect();
@@ -102,6 +107,7 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
   const actor=await sourceActor(c,identity,true);requirePermission(actor.permissions,'ainuoke.bind');
   await requireAdditionProfile(c,options.sourceKey,options.accountFingerprint,true);
   const old=(await c.query('SELECT id,content_hash FROM ainuoke_catalog_runs WHERE source_key=$1 AND request_id=$2',[options.sourceKey,options.requestId])).rows[0];
+  if(old&&options.next===nextIntake)await checkOrderReplay(c,old.id,options.orders);
   if(old){if(old.content_hash!==checked.contentHash)throw new SourceError('catalog_request_conflict');await auditPublished(c,options.sourceKey,old.id,checked.bundle,'',['ainuoke_catalog_runs','ainuoke_catalog_entries','ainuoke_catalog_capture_evidence'],true);await commitWithSyncAudit(c);return {runId:old.id,replayed:true,contracts:checked.rows.length};}
   if(options.next===nextIntake){
    const previous=(await c.query(`SELECT r.captured_at,sc.operator_id::text FROM ainuoke_source_profiles p
@@ -161,6 +167,7 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
     await c.query("UPDATE ainuoke_sync_jobs SET kind='automatic' WHERE source_key=$1 AND source_id=$2 AND status='queued' AND requested_by=$3",[options.sourceKey,row.sourceId,actor.internalUserId]);
    }
   }
+  if(options.orders)await publishOrderDetails(pool,c,actor,options.sourceKey,options.accountFingerprint,id,options.requestId,checked,options.orders);
   await appendOperationLog(c,actor,{module:'艾诺科同步',action:'更新合同目录',entityType:'AinuokeCatalogRun',entityId:id,metadata:{sourceOnly:true,sourceKey:options.sourceKey,automatic:currentSyncAudit()?.automatic===true,contractCount:checked.rows.length,requestId:options.requestId,lifecycle,
    ...(historical?{historicalPublication:true,sourceRequests:0,originalCapturedAt:historical.capturedAt}:{})}});
   await auditPublished(c,options.sourceKey,id,checked.bundle,'',['ainuoke_catalog_runs','ainuoke_catalog_entries','ainuoke_source_profiles','ainuoke_catalog_capture_evidence',...(createdOrders?['sales_orders','sales_order_source_links','ainuoke_sales_order_contract_mirrors']:[])]);
@@ -215,14 +222,19 @@ export async function readCatalog(pool:Pool,identity:Pick<TrustedIdentity,'inter
 }
 
 /** Private, verified Next worker publication only. No caller-controlled adoption flags. */
-export async function publishNextCatalog(pool:Pool, sourceKey:string, fingerprint:string, requestId:string, bundle:AdditionDiscoveryBundle){
+export async function publishNextCatalog(pool:Pool, sourceKey:string, fingerprint:string, requestId:string, bundle:AdditionDiscoveryBundle, inputOrders?:OrderBatch){
+ const orders=structuredClone(inputOrders);
  const preview=await previewCatalog(bundle);
+ if(orders!==undefined){
+  if(process.env.WEAVEOPS_NEXT_ORDER_DETAILS!=='1')throw new SourceError('edge_orders_disabled');
+  validateOrderBatch(orders,preview,Date.now());
+ }
  const operator=(await pool.query(`SELECT u.id::text "internalUserId",u.public_id::text "userId"
   FROM ainuoke_sync_controls sc JOIN app_users u ON u.id=sc.operator_id AND u.active WHERE sc.source_key=$1`,[sourceKey])).rows[0];
  if(!operator)throw new SourceError('source_actor_unavailable');
  return withSyncAudit(pool,{sourceKey,type:'catalog',automatic:true,reports:['6086103'],frequencies:['catalog']},()=>
   publishCatalogImplementation(pool,operator,{sourceKey,accountFingerprint:fingerprint,requestId,input:preview.bundle,
-   expectedHash:preview.contentHash,adoptNewOrders:true,next:nextIntake,confirmLifecycle:true}));
+   expectedHash:preview.contentHash,adoptNewOrders:true,next:nextIntake,confirmLifecycle:true,orders}));
 }
 
 export async function publishCatalog(...args:Parameters<typeof publishCatalogImplementation>){const pinned=pinSyncCall(args);return withSyncAudit(pinned[0],{sourceKey:pinned[2].sourceKey,type:'historical',historical:true,reports:['6086103']},()=>publishCatalogImplementation(...pinned));}

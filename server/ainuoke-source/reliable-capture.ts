@@ -5,7 +5,7 @@ import {AINUOKE_PAGINATION,AINUOKE_PAGE_SIZE,reportPageCount,reportPageRows} fro
 import {parseCollectorConfig,accountFingerprint,type CollectorConfig} from './collector.js';
 import {SourceError,hash,canonical,inspect,pagesValid,sourceIdText,validateBundle} from './contract.js';
 import {previewCatalog} from './catalog.js';
-import {previewAdditions,hasCompleteEmptyColorEvidence,type AdditionBundle} from './additions.js';
+import {bindCollectedAddition,previewAdditions,hasCompleteEmptyColorEvidence,type AdditionBundle} from './additions.js';
 import {captureFailure,sourceWideFailure} from './capture-failure.js';
 import type {SelectedSourceRequest,SelectedSourceMetrics} from './selected-source-once.js';
 
@@ -39,7 +39,7 @@ export function validateCaptureFailure(raw:unknown,scope:CaptureFailureScope):Ca
  return {...structuredClone(f),scope:sourceWideFailure(f.code)?'SOURCE':f.scope==='SOURCE'?scope:f.scope,
   retryable:!sourceWideFailure(f.code)&&f.retryable};
 }
-function checkRead(read:ReliableRead,now:number,wide=false){
+export function checkRead(read:ReliableRead,now:number,wide=false){
  if(!reports.has(read.reportId)||!['primary','verification'].includes(read.phase)||!['complete','failed'].includes(read.outcome)
   ||!Array.isArray(read.pages)||read.pages.length>28||!Number.isSafeInteger(read.requestCount)||read.requestCount<0
   ||!Number.isSafeInteger(read.rowsReceived)||read.rowsReceived<0||!Number.isFinite(Date.parse(read.startedAt))||!Number.isFinite(Date.parse(read.finishedAt))
@@ -56,7 +56,8 @@ function checkRead(read:ReliableRead,now:number,wide=false){
  if(read.requestCount<read.pages.length||read.rowsReceived!==total)return refuse('REPORT.REQUEST_ACCOUNTING',{requests:read.requestCount,rows:read.rowsReceived},{minimumRequests:read.pages.length,rows:total});
 }
 /** Compare full business multisets, including multiplicity. Page hashes/order are not business equality. */
-export function verifyReportPair(primary:ReliableRead,verification:ReliableRead){
+type ReportEvidence=Pick<ReliableRead,'outcome'|'reportId'|'queryContext'|'contract'|'pages'>;
+export function verifyReportPair(primary:ReportEvidence,verification:ReportEvidence){
  if(primary.outcome!=='complete'||verification.outcome!=='complete')return refuse('REPORT.TWO_COMPLETE_READS','failed read','two complete reads','REPORT','report_incomplete');
  if(primary.reportId!==verification.reportId||hash(primary.queryContext)!==hash(verification.queryContext)||primary.contract!==verification.contract)
   return refuse('REPORT.SAME_SCOPE','changed query','same contract/report/query','SOURCE','source_scope_mismatch');
@@ -73,7 +74,7 @@ function rejectSecret(value:unknown,secret:string):void{
 
 // Before isolating an incomplete Next contract, check both reads and any
 // refused response. A missing reference must not hide a foreign row later.
-function checkNextReferences(reads:ReliableRead[],contract:string,sourceId:string) {
+export function checkNextReferences(reads:ReliableRead[],contract:string,sourceId:string) {
  let missing=false;
  for(const read of reads){
   if(read.reportId!=='6087051'&&read.reportId!=='6087105')continue;
@@ -145,7 +146,7 @@ export function checkContractReports<T extends {insideOrderNo:string}>(value:Rel
    return {primary,colours,row};
 }
 
-export async function validateReliableCapture(input:unknown,config:CollectorConfig,request:SelectedSourceRequest,now=Date.now(),window?:NextWindow){
+export async function validateReliableScope(input:unknown,config:CollectorConfig,request:SelectedSourceRequest,now=Date.now(),window?:NextWindow){
  const cfg=parseCollectorConfig(config);
  if(!input||typeof input!=='object'||Buffer.byteLength(JSON.stringify(input))>32*1024*1024)refuse('CAPTURE.ENVELOPE_BYTES','invalid envelope','bounded object');
  inspect(input);rejectSecret(input,cfg.password);
@@ -197,6 +198,11 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
  // also proves directory id/BillNo uniqueness; do not substitute a page hash.
  directory=await previewCatalog({schemaVersion:'ainuoke-order-addition-discovery.v1',discoveryBefore:before.pages,discoveryAfter:after.pages},now,{reliable:true});
  }
+ return {value,directory,selected,cfg,m};
+}
+
+export async function validateReliableCapture(input:unknown,config:CollectorConfig,request:SelectedSourceRequest,now=Date.now(),window?:NextWindow){
+ const {value,directory,selected,cfg,m}=await validateReliableScope(input,config,request,now,window);
  const {discoveryBefore,discoveryAfter}=directory.bundle;
  const contracts:Record<string,{code:string;failure:CaptureFailure}|{addition:AdditionBundle;candidates:Awaited<ReturnType<typeof previewAdditions>>;materials:Awaited<ReturnType<typeof validateBundle>>}>={};
  for(const key of Object.keys(value.contractFailures))if(!selected.includes(key))refuse('FAILURE.CONTRACT_SCOPE',key,selected,'SOURCE','source_scope_mismatch');
@@ -206,8 +212,8 @@ export async function validateReliableCapture(input:unknown,config:CollectorConf
    const {primary,colours,row}=checkContractReports(value,contract,scopedRow,cfg,now,window?.directory?scopedRow?.sourceId:undefined);
    const colourPages=colours[0].pages as unknown as AdditionBundle['colors'][string];
    const addition:AdditionBundle={...directory.bundle,schemaVersion:'ainuoke-order-addition.v1',colors:{[contract]:colourPages}};
-   addition.schemaVersion='ainuoke-order-addition.v1';
-   const candidates=await previewAdditions(addition,[contract],[],now,600000,{allowIncompleteHeader:true});
+   const collected=bindCollectedAddition(addition,{sourceKey:cfg.sourceKey,accountFingerprint:value.sourceFingerprint},contract);
+   const candidates=await previewAdditions(addition,[contract],[],now,600000,{allowIncompleteHeader:true,collected});
    if(candidates.candidates.some(c=>c.colorDetailStatus!=='usable')&&!hasCompleteEmptyColorEvidence(colourPages,contract))throw new SourceError('source_color_incomplete');
    const materialPages=primary.filter(r=>r.reportId!=='6087105').flatMap(r=>r.pages);
    const materials=await validateBundle({schemaVersion:'ainuoke-server-source.v1',discoveryBefore,discoveryAfter,materials:{[contract]:materialPages}},

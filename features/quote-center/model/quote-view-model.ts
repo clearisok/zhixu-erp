@@ -107,6 +107,8 @@ export type QuotePricingParameters = PriceVersionPricingParameters;
 export type PriceVersion = {
   id: string;
   name: string;
+  /** Internal Next label. The customer-facing name is independent. */
+  shortName?: string;
   quantity: NullableNumber;
   description: string;
   pricingParameters: PriceVersionPricingParameters;
@@ -154,6 +156,7 @@ export type ConfirmationSummary = {
 export type QuoteRevision = {
   revisionId: string;
   revisionLabel: string;
+  shortName?: string;
   parentRevisionId: string | null;
   mainlineVersion: number;
   branchSequence: number | null;

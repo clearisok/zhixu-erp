@@ -10,6 +10,14 @@
 4. 按 `PROJECT_INDEX` 读取任务相关的 feature 文档、`docs/BUSINESS_RULES.md` 和有关的 `docs/DECISION_LOG.md` 条目。
 5. 修改前检查实际代码、数据库脚本、API 和测试。不得只根据文档或 conversation history 推测实现。
 
+## 新模块开工必须隔离（2026-12-27）
+
+- 仅限新模块。先查重，创建或复用该需求的独立 Issue，纳入原 Project #1，核对方案版本、范围和用户原始决定。不得在原目录提前上报该模块的 start 或 develop。想法、调研、方案讨论、项目状态、对话活动或其他模块的批准均不得触发创建。本规则不授权开发任何未来模块。已有任务、已开工分支及其工作树原地保留，不补建、不迁移、不接管。
+- 一旦用户明确批准对应模块、版本及范围，接收决定的 Codex 必须主动执行以下流程，不等用户提醒或重复授权。按[开工说明](docs/features/CODEX_CONSOLE.md#新模块开工)转录真实批准并回读。一个模块一个 Issue、一棵独立工作树和一条独立分支。多个获批模块逐个执行。
+- 在本 Mac 使用已安装的 `node "$HOME/Library/Application Support/WeaveOps/CodexConsole/scripts/codex-console.mjs" module open --issue "$issue" --plan "$plan" --proof "$proof" --title "$title" --work "$work" --confirmed`。仅在核实用户决定后传入确认标志。该入口从真实远端 main 创建 `feat/module-<Issue编号>` 和 `~/Documents/Weaveops-Module-<Issue编号>`，自动上报 start 和 develop。禁止用普通开发事件、手动切换原分支或当前默认工作目录绕过开工检查。
+- 后续命令显式指定返回的工作树，编辑使用该树内的路径。在首次编辑、恢复任务及提交交付前，从目标树执行同一入口的 `module verify --issue "$issue"` 并核对实际目录、分支、HEAD、初始基线和未提交差异。不得在调用目录、主线或其他任务树实施。身份、批准、基线、路径、占用、并发或核验异常时保护现场，停止该模块的写入，绝不强制切换、清理或改名重建。单纯的控制台回写故障按下方待同步规则处理。
+- 仅对当前已获批任务重试，核实原绑定继续，不重复创建或复用其他对话的开发现场。批准开发不包含合并、部署或用户验收。
+
 ## 事实来源优先级
 
 发生冲突时，按以下顺序核实：
@@ -96,6 +104,7 @@ npm run build
 
 ### Codex 开发控制台（2026-12-27）
 
+- 现有和新开的本仓库对话由本机后台统一发现，不需要用户逐个提醒。每轮由 Codex 主动核实当前任务、Issue、工作树和授权，再按下方事件流程上报。不要等待用户要求登记。没有可信 Issue 时由后台汇总到「Codex · 待关联对话」，不为填表创建需求或向其他会话发指令。发现用户级对话活动不能代替开发事件。换任务时不沿用旧轮次归属。
 - 处理本仓库多任务时同时读 [控制台操作](docs/features/CODEX_CONSOLE.md)。所有任务共用原 Project #1 的 [06 · Codex 开发控制台](https://github.com/users/clearisok/projects/1/views/7)。用已有 Issue 作为任务身份。一个 PR 涉及多个 Issue 时逐项写 `Refs #编号` 并分别上报，禁止以分支名、相似标题、上次对话或本机端口猜测关系。暂无明确 Issue 时单列待核，不建重复卡。
 - 在本 Mac 的任务工作树执行 `node "$HOME/Library/Application Support/WeaveOps/CodexConsole/scripts/codex-console.mjs" event <动作> --issue <编号> ...`。核实 Issue 与分支后立即 `start --title`，获准开始开发时 `develop --work`，持续开发时每约 5 分钟或工作变化时 `heartbeat --work`，停工、阻塞或完成时立即 `pause`、`block --reason` 或 `complete`。仅真实活动续期，禁止定时伪造心跳。10 分钟后活动过期。
 - 启动预览后立即 `preview --url`。进入验收、创建 PR 或已核实合并时分别 `review`、`pr --pr`、`merged --pr`。用户验收通过、获独立授权的 Next 部署开始、成功或失败时，先把真实证据回链对应 Issue，再按文档分别上报 `accept`、`deploy-start`、`deploy-success`、`deploy-failed`。四个维度互相独立，不得为填表进行任何批准、合并或部署。

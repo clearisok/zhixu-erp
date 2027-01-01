@@ -1,9 +1,9 @@
-# 织序 · #257 复核接力
+# 织序 Next · 报价、月度核对与国内领料
 
-2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#257](https://github.com/clearisok/zhixu-erp/pull/257) · [余项、编号与核对记录](tasks/active/issue257-main.md)
+2027-01-02 · main **d334ec21b696549e4a06029c2f35fe69276913aa** · [PR #257](https://github.com/clearisok/zhixu-erp/pull/257) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8285048773) · [七项核对](tasks/active/issue257-main.md) · [#313 同批交付](tasks/active/issue309-domestic.md)
 
-从干净的 feat/next-ideas-v1-review · 52c624310d929b01ed120235c3ab97852abb2b1f 接续。Refs #254，Refs #249。保留主线 #204 价格台账、#245 成本核算、#261 的 11 项及后续任务。报价对比和预览回归使用 V5 台账及临时数据库。核对价格与月度加工记录均为只读。
+本轮从干净的 `feat/next-ideas-v1-review` · `8712ca2e9e5b92742db700ae4c7729d1aa35e226` 继续，合入 #313 后的主线。保留 #316 成本版本与单件差额、分项权限、#339 侧栏离开保护、上传队列和草稿续存。复测月度核对与报价工作台，核实原始发布证据和新整合提交。结果回链 [#254](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8285048773) 与 [#249](https://github.com/clearisok/zhixu-erp/issues/249#issuecomment-8285047992)。
 
-双亲整合提交 679bd83fd9e675295aee6ce07b749ce398251173 记录双方历史，后续清单只追加并核实冻结文档。Next、普通站与 Server 构建、类型、lint、常规 1134 项、基线 192 项、专项 33 项、主线回归 66 项和接口回归 93 项已过，集合有交集。发布基线检查通过，17 个界面文件。仅更新原 PR，等待用户决定，禁止自行合并、发布或回填完成状态。
+两项各自 CI 通过并合入后统一发布 Next。[#309 v1 另行授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284041494) 在读取端、接收端和公共采集端升级后协调启用只读补采、完整同步和样本核对。不得新建采集账号、改变预算或写权限。业务验收待用户确认。
 
-[main 状态](tasks/completed/2026-12-27-before-257-sync/main-CURRENT_STATE.md) · [main 接力](tasks/completed/2026-12-27-before-257-sync/main-AI_HANDOFF.md) · [原 PR 状态](tasks/completed/2026-12-27-before-257-sync/pr257-CURRENT_STATE.md) · [原 PR 接力](tasks/completed/2026-12-27-before-257-sync/pr257-AI_HANDOFF.md)
+[上次主线](tasks/completed/2027-01-02-257-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-02-257-pr/AI_HANDOFF.md)

@@ -18,6 +18,8 @@ export type Comparison = {
   styleName: string;
   brand: string;
   quantity: string | null;
+  costReview?: string;
+  unitGap?: number | null;
   cells: (string | null | undefined)[];
   fabrics: ComparisonMaterial[] | null;
   trims: ComparisonMaterial[] | null;

@@ -1,0 +1,22 @@
+{
+  "baselineSha": "a2f720e6f11da8bb74132895834deb0e66b1317f",
+  "level": "V3",
+  "pages": ["navigation"],
+  "paths": [
+    "public/toolbox-kit/desk.css",
+    "public/toolbox-kit/desk.js",
+    "public/toolbox-kit/plan-settings.js",
+    "public/toolbox-kit/plan-view.css",
+    "public/toolbox-kit/plan-view.js"
+  ],
+  "visibleDifference": "开票需求按逐项上限试算。核平后先看供应商分票清单，试算确认后可复制或打印。核对区改为每组一行，展开查看调整和规则。仅系统管理员可设置上限，保存后旧结果失效。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue286-invoice-plan.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue286-invoice-plan.md",
+    "server/integration/toolbox-plan.integration.test.mjs",
+    "server/integration/toolbox-plan-rules.integration.test.ts"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "baselineSha": "96773d5bcf346ccc9d6b24c7f087faa8a5fd4726",
+  "level": "V2",
+  "pages": ["material"],
+  "paths": [
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-totals.tsx"
+  ],
+  "visibleDifference": "采购入库差在列表、本款小计和筛选合计中显示一个净数。例如两张采购单少收 10、多收 3，显示 -7。需求入库差及逐单核对保持原样。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue330-net-receipts.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue330-net-receipts.md",
+    "server/integration/next-quantities.test.mjs",
+    "server/integration/next-ledger-viewport-ui.integration.test.mjs"
+  ]
+}

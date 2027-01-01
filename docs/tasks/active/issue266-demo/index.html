@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>织序 · 价格方案保存演示</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/review.mjs"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap line">
+      <div class="line identity">
+        <img src="/logo.svg" alt="织序" width="32" height="32">
+        <span class="crumb">报价中心</span><h1>款式报价明细</h1>
+      </div>
+      <div class="line ops">
+        <span id="status" role="status"></span>
+        <button id="save" class="primary" disabled>保存</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="meta line">
+      <span>本机演示 · 模拟数据，刷新复原</span>
+      <a id="example" target="_blank" rel="noopener" href="/more">查看三方案示例 ↗</a>
+    </div>
+    <section class="item panel line" aria-label="款式信息">
+      <div class="line">
+        <svg id="shirt" viewBox="0 0 96 96" aria-hidden="true">
+          <defs><pattern id="stripe" patternUnits="userSpaceOnUse" width="8" height="9">
+            <rect width="8" height="9" fill="#fcfaf3"/><rect width="8" height="3" fill="#455b9b"/>
+          </pattern><pattern id="print" patternUnits="userSpaceOnUse" width="10" height="10">
+            <rect width="10" height="10" fill="#f9eadd"/><circle cx="5" cy="5" r="2" fill="#a45d43"/>
+          </pattern></defs>
+          <g stroke="#677998" stroke-width="1.2" stroke-linejoin="round">
+            <path class="body" d="M36 13Q48 17 60 13L76 21L89 39L75 49L69 41L70 82Q48 86 26 82L27 41L21 49L7 39L20 21Z"/>
+            <path fill="#fff" d="M36 13Q48 17 60 13Q57 27 48 27Q39 27 36 13Z"/>
+            <path fill="none" d="M33 15Q37 30 48 30T63 15M10 36L23 45M86 36L73 45M27 78Q48 81 69 78M20 21L27 41M76 21L69 41"/>
+          </g>
+        </svg>
+        <div><h2>圆领针织短袖</h2><p>ST-026 <span class="divide">报价版本 V2</span></p></div>
+      </div>
+      <dl class="line">
+        <div><dt>报价类型</dt><dd>经销</dd></div>
+        <div><dt>报价数量</dt><dd id="total"></dd></div>
+        <div><dt>客户确认</dt><dd>未确认</dd></div>
+      </dl>
+    </section>
+    <section class="panel pricing" aria-label="价格方案">
+      <div class="plans line">
+        <div class="line choices"><h3>价格方案</h3><div id="tabs" role="group" aria-label="选择价格方案"></div></div>
+        <button id="compare" class="secondary" aria-expanded="false" aria-controls="comparison">对比方案</button>
+      </div>
+      <div id="comparison" hidden>
+        <table><thead><tr><th>方案</th><th>面料单价<br>元/kg</th><th>辅料单价<br>元/套</th><th>单件成本<br>元/件</th><th>测算售价<br>元/件</th></tr></thead>
+          <tbody></tbody></table>
+      </div>
+      <div class="summary">
+        <div class="metric"><span id="cost-label"></span><strong id="cost"></strong></div>
+        <div class="mix">
+          <div class="track" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div id="legend"></div>
+        </div>
+        <div class="metric final"><span>测算售价 / 件</span><strong id="sale"></strong></div>
+      </div>
+      <div class="costs">
+        <div class="line title"><h3 id="detail"></h3><button id="undo" class="text" hidden>撤销修改</button></div>
+        <div class="grid colheads" aria-hidden="true"><span>项目</span><span>单件用量</span><span>单价</span><span>单件成本</span></div>
+        <div id="rows"></div>
+        <div id="warning" role="alert" hidden>请输入 0 至 99999 的单价，最多保留四位小数。</div>
+      </div>
+    </section>
+    <p id="receipt" role="status"></p>
+  </main>
+  <dialog id="confirm" aria-labelledby="question">
+    <div class="line dialogtop">
+      <h2 id="question"></h2>
+      <button id="close" aria-label="关闭" autofocus>×</button>
+    </div>
+    <div id="changes"></div>
+    <footer class="line">
+      <span id="result" aria-live="polite"></span>
+      <div class="line"><button class="secondary" id="cancel">取消</button><button id="commit" class="primary">保存</button></div>
+    </footer>
+  </dialog>
+</body>
+</html>

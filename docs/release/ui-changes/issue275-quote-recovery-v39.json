@@ -1,0 +1,31 @@
+{
+  "baselineSha": "45d18e72404f773425f6a88b5b88016ea207b596",
+  "level": "V2",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue275/quote-recovery-v39.md"
+  },
+  "pages": [
+    "quote-detail"
+  ],
+  "paths": [
+    "components/foundation/nullable-number-input.tsx",
+    "features/quote-center/components/attachment-panel.tsx",
+    "features/quote-center/components/attachment-upload-queue.module.css",
+    "features/quote-center/components/attachment-upload-queue.tsx",
+    "features/quote-center/components/draft-rate-review.tsx",
+    "features/quote-center/components/draft-recovery.css",
+    "features/quote-center/components/draft-recovery.tsx",
+    "features/quote-center/components/price-version-selector.tsx",
+    "features/quote-center/components/quote-editor.tsx",
+    "features/quote-center/model/draft-recovery.ts",
+    "features/quote-center/model/quote-attachment-controller.ts",
+    "features/quote-center/model/quote-validation.ts",
+    "features/quote-center/server/quote-draft-recovery.ts",
+    "features/quote-center/server/quote-editor-persistence.ts"
+  ],
+  "visibleDifference": "报价明细增加草稿冲突逐项选择、品牌汇率核对、逐文件上传进度和失败重试。空辅料用量可以就地纠正，返回当前方案可取消排队切换。冲突时可以单独放弃无法精确保存的数值。",
+  "evidence": [
+    "docs/tasks/active/issue275/quote-recovery-v39.md"
+  ]
+}

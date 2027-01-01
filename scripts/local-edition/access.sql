@@ -6,7 +6,16 @@ CREATE TABLE IF NOT EXISTS wo_edition_install (
   captured_at timestamptz NOT NULL,
   source_digest text NOT NULL CHECK (source_digest ~ '^[a-f0-9]{64}$')
 );
+GRANT SELECT, INSERT (user_id, manual_upload, review_draft),
+  UPDATE (manual_upload, review_draft, legacy, revision) ON toolbox_user_grants TO quote_trial;
 GRANT SELECT ON wo_edition_install, wo_cargo_balance_v3 TO quote_trial;
+GRANT SELECT (version, exchange_rate, tax_factor, uplift_factor),
+  INSERT (version, exchange_rate, tax_factor, uplift_factor, actor_id)
+  ON toolbox_plan_rules TO quote_trial;
+GRANT SELECT, INSERT (id, owner_id, supplier, target, invoice_count, calculation, rule, application)
+  ON toolbox_plan_records TO quote_trial;
+GRANT SELECT, INSERT (record_id, attempt, request_id, state, pp, message)
+  ON toolbox_plan_events TO quote_trial;
 GRANT SELECT (owner_id, version, groups), INSERT (owner_id, version, groups)
   ON personal_material_field_revisions TO quote_trial;
 GRANT SELECT (source_ids, source_key, target_key, invoice, source_hash, before_hash, after_hash, before_count, eta, arrived, basis),
@@ -15,6 +24,9 @@ GRANT SELECT (source_ids, source_key, target_key, invoice, source_hash, before_h
 GRANT SELECT (group_key, fingerprint, arrived),
   INSERT (group_key, fingerprint, members, captured_at, departed, arrived, actor_id)
   ON cargo_batch_arrivals TO quote_trial;
+GRANT SELECT (id, group_key, line_id, basis, action, created_at),
+  INSERT (group_key, line_id, basis, action, signature, member, captured_at, actor_id)
+  ON cargo_shipment_actions TO quote_trial;
 GRANT SELECT, INSERT ON material_demand_decisions, material_demand_unit_rules TO quote_trial;
 GRANT SELECT, INSERT, UPDATE (name, ordinal), DELETE ON personal_order_groups TO quote_trial;
 GRANT SELECT, INSERT, DELETE ON personal_order_group_members TO quote_trial;
@@ -39,3 +51,6 @@ GRANT SELECT, INSERT ON quote_fx_batches, quote_fx_drafts, quote_fx_prices, quot
   quote_fx_defaults, quote_fx_adoptions, quote_fx_decisions, quote_fx_receipts, quote_fx_observations TO quote_trial;
 GRANT USAGE ON SEQUENCE quote_fx_batches_seq_seq, quote_fx_prices_seq_seq, quote_fx_brand_rates_seq_seq,
   quote_fx_decisions_seq_seq, quote_fx_observations_seq_seq TO quote_trial;
+-- #275. Plan reviews, confirmation bindings and revision follow-ups are append-only.
+GRANT SELECT, INSERT ON quote_plan_estimates, quote_plan_estimate_confirmations, quote_revision_followups TO quote_trial;
+GRANT USAGE ON SEQUENCE quote_plan_estimate_confirmations_seq_seq TO quote_trial;

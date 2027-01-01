@@ -1,3 +1,5 @@
+import { acknowledgement } from "../edge/consumption.js";
+import { historicalArrivals } from "./historical-arrivals.js";
 import { verifyFreightDirectory } from "./freight-isolation.js";
 import { replayChanges } from "./change-replay.js";
 import type { Pool } from "pg";
@@ -16,13 +18,29 @@ export async function directService(
   fingerprint: string,
   archive: GpsSnapshot,
 ) {
+  const acknowledge = process.env.WEAVEOPS_EDGE_OBSERVE === "1"
+    ? acknowledgement("/edge-observed",feed.binding) : undefined;
+  const arrivalProofs = await historicalArrivals(pool, feed, archive);
   let directory: string | undefined,
     freight: string | undefined,
     current: GpsSnapshot | undefined;
+  // An unavailable receipt mount must withhold the ACK, never the web site.
+  // The next refresh retries the exact observed hashes without republishing.
+  async function observe() {
+    if (!acknowledge) return;
+    try {
+      await acknowledge(directory, freight, await feed.observedMaterial());
+    } catch {
+      console.warn("edge_observation_pending");
+    }
+  }
   async function refresh() {
     directory = await consumeDirectory(pool, feed, key, fingerprint, directory);
     const next = await feed.freight.load(freight);
-    if (!next) return;
+    if (!next) {
+      await observe();
+      return;
+    }
     const f = next.value;
     const { rows } = await pool.query(
       `SELECT r.captured_at,e.source_id,e.sales_contract_no FROM ainuoke_catalog_runs r
@@ -44,7 +62,7 @@ export async function directService(
       (current && Date.parse(f.at) <= Date.parse(current.capturedAt))
     )
       throw Error("direct_unpublished");
-    if (f.isolated) {
+    if (f.isolated || f.materials.issues !== undefined) {
       const pair = next.link ?? next.pair;
       if (
         !pair ||
@@ -58,8 +76,10 @@ export async function directService(
       await verifyFreightDirectory(paired, f, pair.checked);
     }
     const snapshot = verifyGpsPhases(projectFreight(f, archive));
+    snapshot.arrivalProofs = arrivalProofs;
     current = snapshot;
     freight = next.key;
+    await observe();
     console.log(
       JSON.stringify({
         freight: snapshot.capturedAt,

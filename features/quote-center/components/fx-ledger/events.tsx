@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button, Modal } from "@/components/foundation";
 import type { FxDraft, FxBatch, FxDesk, FxSearch, OrderProposal } from "../../model/fx-ledger";
+import { normalizeShortLabel } from "../../model/quote-short-label";
 import type { FxHistory } from "../../model/fx";
 import { sourceKey } from "../../model/fx-ledger";
 import { Results } from "../fx-dialog";
@@ -15,6 +16,7 @@ function fresh(batch?: FxBatch): FxDraft {
     version: 0,
     rate: batch ? String(Number(batch.rate)) : "",
     startsOn: batch?.startsOn ?? "",
+    shortReason: "",
     reason: "",
     lines: [],
     ...(batch ? { appendTo: batch.eventId } : {}),
@@ -175,19 +177,18 @@ export function EventDialog({ onClose, onSaved }: Props) {
                 ["目标汇率", rate(first.rate)],
                 ["成衣交期起始日", first.startsOn],
                 ["批次", detail.value!.length],
-                ["原因", first.reason],
               ]}
             />
             {detail.value!.map((batch, i) => (
               <section className="fx5-batch" key={batch.id}>
                 <h3>
-                  {i ? "追加 " + i : "首次生效"}　{batch.actor} · {day(batch.at)}
+                  {i ? "追加 " + i : "首次生效"}　{batch.shortReason || "未记录"}　{batch.actor} · {day(batch.at)}
                 </h3>
                 <p>
                   {batch.brands
                     .map((b) => b.name + (b.enabled ? " " + rate(b.before) + " → " + rate(b.after) : " 默认汇率不变"))
                     .join("　")}
-                  　{batch.reason}
+                  {batch.reason !== batch.shortReason && <>　{batch.reason}</>}
                 </p>
                 <Grid
                   label="已生效报价方案"
@@ -276,7 +277,8 @@ export function EventDialog({ onClose, onSaved }: Props) {
                     {d.appendTo ? " · 追加" : ""}
                   </td>
                   <td colSpan={2} className="fx5-wrap">
-                    {d.reason || "尚未填写原因"}
+                    {normalizeShortLabel(d.shortReason) || "调价原因待完善"}
+                    {d.reason && <small>{d.reason}</small>}
                   </td>
                   <td>{rate(d.rate)}</td>
                   <td>{d.startsOn || "—"}</td>

@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { QuotePageSettings } from "./quote-page-settings";
 import {useOutputPicker} from "./fx-ledger/outputs";
 import {nextDeskEnabled} from "@/features/quote-center/authority/quote-authority";
-import {Quotes,SwitchView} from "@/features/next-desk/boards";
+import {Quotes, QuoteTaskFilter, SwitchView} from "@/features/next-desk/boards";
 import { Checkbox } from "@/components/foundation/checkbox";
 import { DeferredModule } from "@/components/foundation/deferred-module";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +30,8 @@ import {TargetDialog,workspaceRequest} from "./price-records";
 import {changeQuote} from "../server/quote-server-client";
 import { ServerListCell, serverListHeader } from "./server-list-cell";
 import { createListImageLoader } from "../server/list-image-loader";
-import { readQuoteBoard, rememberQuoteBoard, type QuoteBoardPosition } from "../server/quote-board-return";
+import { readQuoteBoard, rememberQuoteBoard, type QuoteBoardPosition, type QuoteBoardQuery } from "../server/quote-board-return";
+import { boardTasks, type BoardTaskCounts } from "../model/board-tasks";
 
 const loadBrowserList = () => import("./quote-list").then(m => ({ default: m.QuoteList }));
 const loadPricing = () => import("./quote-order-pricing").then(m => ({ default: m.QuoteOrderPricingDialog }));
@@ -75,7 +76,8 @@ function ScopedServerList() {
   const next = nextDeskEnabled();
   const params = useSearchParams();
   const [resume, setResume] = useState(() => next ? readQuoteBoard(session, params) : undefined);
-  const [query, setQuery] = useState(() => resume?.query ?? { search: "", type: "", status: "", offset: 0 });
+  const [query, setQuery] = useState<QuoteBoardQuery>(() => resume?.query ?? { search: "", type: "", status: "", offset: 0 });
+  const [taskCounts, setTaskCounts] = useState<BoardTaskCounts>();
   const [board, setBoard] = useState(() => next && (params.get("view") === "board" ||
     (params.get("view") !== "detail" && preferences.defaultView !== "detail")));
   const [pageSettings, showSettings] = useState(false);
@@ -83,15 +85,33 @@ function ScopedServerList() {
   const [currentRow, setCurrentRow] = useState<QuoteServerListItem>();
   const boardCurrent = useCallback((row?: QuoteServerListItem) => {
     setCurrentRow(row);
-    setResume(undefined);
+    if (row) setResume(undefined);
   }, []);
+  const reloaded = useRef<Pick<QuoteServerListItem, "id" | "version"> | undefined>(undefined);
+  function refreshBoard(position: QuoteBoardPosition, automatic: boolean, notice?: string) {
+    if (notice) setBatchMessage(notice);
+    const row = rows.find(item => item.id === position.selectedId);
+    if (!row || (automatic && reloaded.current?.id === row.id && reloaded.current.version === row.version)) return;
+    reloaded.current = { id: row.id, version: row.version };
+    setResume({ query, position, archived });
+    setRetry(n => n + 1);
+  }
   const [filingRow, promptFiling] = useState<QuoteServerListItem>();
   const [filingBusy, setFilingBusy] = useState(false);
   const filingAction = archived ? "恢复跟进" : "归档";
   const FolderIcon = archived ? ArchiveRestore : Archive;
+  const clearTask = () => {
+    setTaskCounts(undefined);
+    setQuery(q => q.task ? { ...q, task: undefined, offset: 0 } : q);
+  };
+  const changeView = (value: boolean) => {
+    if (!value) clearTask();
+    setBoard(value);
+  };
   const changeRange = (value: boolean) => {
     setArchived(value);
-    setQuery(q => ({ ...q, offset: 0 }));
+    setTaskCounts(undefined);
+    setQuery(q => ({ ...q, task: undefined, offset: 0 }));
     setSelected({});
     setCurrentRow(undefined);
     setBatchMessage("");
@@ -114,15 +134,17 @@ function ScopedServerList() {
       setRetry(r => r + 1);
     }
   }
-  function openQuote(row: QuoteServerListItem, position?: QuoteBoardPosition) {
+  function openQuote(row: QuoteServerListItem, position?: QuoteBoardPosition, sheet = false) {
     const path = "/quote-center/detail?id=" + encodeURIComponent(row.id);
     if (!next) return router.push(path);
     const scope = "view=" + (board ? "board" : "detail") + (archived ? "&filing=archived" : "")
       + (position ? "&back=" + rememberQuoteBoard(session, { query, archived, position }) : "");
     // Both the editor's back link and browser Back return to the transient view, without saving a preference.
     window.history.replaceState(window.history.state, "", "/quote-center?" + scope);
-    const prices = row.summary?.quoteType !== "processing" && (session.hasPermission("commercial.sale.view") || session.hasPermission("quote.cost.view"));
-    router.push(path + "&" + scope + (prices ? "&prices=1" : ""));
+    const prices = !sheet && row.summary?.quoteType !== "processing" && (session.hasPermission("commercial.sale.view") || session.hasPermission("quote.cost.view"));
+    const rowId = position?.price?.rowId;
+    const focus = rowId && session.hasPermission("commercial.sale.view") ? "&row=" + encodeURIComponent(rowId) : "";
+    router.push(path + "&" + scope + (prices ? "&prices=1" + focus : ""));
   }
   const rowButtons = (row: QuoteServerListItem) => <>
     <Button variant="text" onClick={() => openQuote(row)}>{next && !selectionMode ? "打开" : "打开报价 →"}</Button>
@@ -192,7 +214,7 @@ function ScopedServerList() {
     if (batchPending.current) return;
     batchPending.current = true; setBatchBusy(true); setSummaryError("");
     try {
-      const outputs=columns.some(c=>c==="garmentPrice"||c==="confirmedGarment")||estimateColumns.includes("estimateDifference")
+      const outputs=columns.some(c=>c==="garmentPrice"||c==="confirmedGarment")||estimateColumns.includes("estimateDifference")||estimateColumns.includes("estimateTotal")
         ?await pricePicker.choose(outputItems()):new Map();
       if(!outputs)return;
       const file = await internalSummaryExport({ items:outputItems().map(i=>({...i,output:outputs.get(i.quoteId)})), columns, rowMode, estimateColumns });
@@ -204,26 +226,33 @@ function ScopedServerList() {
     let active = true;
     void Promise.resolve().then(() => { setLoading(true); setError(""); });
     if (!session.hasPermission("quote.view")) return;
-    void quoteServerClient.list({ ...query, limit: 25, ...(next ? { filing: archived ? "archived" as const : "active" as const, board: workbench } : {}), ...(columnSignature ? { columns: columnSignature.split(",") as BusinessColumn[] } : {}) }).then((result) => {
+    void quoteServerClient.list({
+      ...query, limit: 25,
+      ...(next ? { filing: archived ? "archived" as const : "active" as const, board: workbench } : {}),
+      task: workbench && !archived ? query.task ?? "all" : undefined,
+      ...(columnSignature ? { columns: columnSignature.split(",") as BusinessColumn[] } : {}),
+    }).then((result) => {
       if (!active) return;
       if (result.page.total === undefined || result.quotes.some((row) => !row.summary)) throw new Error("Incomplete Server summary");
       if (next && !result.quotes.length && query.offset && query.offset >= result.page.total) {
         setQuery(q => ({ ...q, offset: Math.max(0, Math.ceil(result.page.total! / 25) - 1) * 25 }));
         return;
       }
+      const counts = result.taskCounts;
+      setTaskCounts(counts && boardTasks.some(task => counts[task] !== undefined) ? counts : undefined);
       setRows(result.quotes); setPage(result.page);
     }).catch((cause) => { if (active) { if (cause instanceof QuoteServerError && cause.status === 401) session.invalidate(); setError(safeError(cause)); } }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [query, retry, session, columnSignature, next, archived, workbench]);
   const extra:DataColumn<QuoteServerListItem>[]=[];
-  if(session.hasPermission("estimate.view")&&session.hasPermission("quote.cost.view"))extra.push({key:"estimate",header:"估算成本",width:96,align:"right",render:row=><span className="qc-list-estimate" title={row.estimateSource}>{row.estimate==null?"—":"¥"+row.estimate.toFixed(2)}</span>});
+  if(session.hasPermission("estimate.view")&&session.hasPermission("quote.cost.view"))extra.push({key:"estimate",header:"估算成本",width:96,align:"right",render:row=><span className="qc-list-estimate" title={row.estimateSource}>{row.estimateDisplay ?? (row.estimate==null?"—":"¥"+row.estimate.toFixed(2))}</span>});
   if(session.hasPermission("commercial.sale.view"))extra.push({key:"target",header:"目标价",width:126,align:"right",render:row=><Button disabled={!row.plans?.length} variant="text" onClick={()=>setTarget(row)}>{row.plans?.map(p=>p.target==null?"—":"¥"+Number(p.target).toFixed(2)).join(" / ")||"填写"}</Button>});
   const compactExtras = containerWidth > 0 && containerWidth < 1314 && preferences.presentation === "original";
   const fixedWidths={...Object.fromEntries(extra.map(c=>[c.key,compactExtras ? 76 : c.width??100])),...(selectionMode?{select:56}:{}),action:92};
   const reserved=Object.values(fixedWidths).reduce((sum,value)=>sum+value,0);
   const fittedTable=fittedPresentedTablePreference(preferences,containerWidth,reserved);
   const displayedTable:ReturnType<typeof fittedPresentedTablePreference>={...fittedTable,columnOrder:[...(selectionMode?["select"]:[]),...fittedTable.columnOrder,...extra.map(c=>c.key),"action"],columnWidths:{...fittedTable.columnWidths,...fixedWidths}};
-  const beginSelection=(mode:"zip"|"summary"|"processing"|"copy"|"compare")=>{setSelectionMode(mode);setSelected({});setBatchMessage("");if(mode==="processing")setQuery(q=>({...q,type:"processing",offset:0}));};
+  const beginSelection=(mode:"zip"|"summary"|"processing"|"copy"|"compare")=>{clearTask();setSelectionMode(mode);setSelected({});setBatchMessage("");if(mode==="processing")setQuery(q=>({...q,type:"processing",offset:0}));};
   const modalWidths = (value: ServerListPreferences) => {
     const fitted = fittedPresentedTablePreference(value, containerWidth, reserved);
     return { ...listTablePreference(value).columnWidths, ...Object.fromEntries(presentedListColumns(value).map(({key}) => [presentedWidthKey(value,key),fitted.columnWidths[key]])) };
@@ -264,10 +293,10 @@ function ScopedServerList() {
       </FloatingMenu>
       {next && !selectionMode && <Button variant="secondary" className="wn-compare" onClick={() => beginSelection("compare")}>款式报价对比</Button>}
       <DirectQuoteCreateButton /></>}><PageContainer className="qc-quote-center-page qc-server-business-list">
-    {next && !selectionMode && <SwitchView label="方案工作台" board={board} set={setBoard} />}
+    {next && !selectionMode && <SwitchView label="方案工作台" board={board} set={changeView} />}
     {pageSettings && <QuotePageSettings initial={preferences.defaultView ?? "board"}
       close={() => showSettings(false)}
-      columns={() => { showSettings(false); setBoard(false); setSettingsOpen(true); }}
+      columns={() => { showSettings(false); changeView(false); setSettingsOpen(true); }}
       save={defaultView => {
         setBatchMessage("");
         persistPreferences({ ...preferences, defaultView });
@@ -280,6 +309,8 @@ function ScopedServerList() {
       <p>{archived ? "这份报价将回到你的跟进列表。" : "仅从你的跟进列表移出。可随时在「已归档」中恢复，其他人的列表和关联订单保持不变。"}</p>
     </Modal>}
     <Toolbar className="qc-quote-toolbar" search={<label className="qc-search-field"><span aria-hidden="true">⌕</span><input aria-label="搜索报价" placeholder="全库搜索编号、款号、款名、品牌、业务员" value={query.search} onChange={(event) => setQuery({ ...query, search: event.target.value, offset: 0 })} /></label>}
+      actions={workbench && !archived && taskCounts && <QuoteTaskFilter counts={taskCounts} selected={query.task}
+        onChange={task => setQuery(q => ({ ...q, task, offset: 0 }))} />}
       resultSummary={page ? `${archived ? "已归档 · " : ""}显示 ${page.count} / ${page.total} 条` : ""} mobileFilterTitle="报价筛选"
       moreFilters={<>{next && <FormItem label="报价范围"><select aria-label="报价范围" className="qc-control" value={archived ? "archived" : "active"}
         disabled={!!selectionMode} onChange={e => changeRange(e.target.value === "archived")}>
@@ -314,7 +345,7 @@ function ScopedServerList() {
     {target&&<TargetDialog row={target} editable={session.hasPermission("quote.edit")&&session.hasPermission("commercial.sale.edit")} onClose={()=>setTarget(null)} onSaved={()=>setRetry(n=>n+1)}/>}
     {comparison.length>0&&<QuoteComparison columns={comparison} onClose={()=>setComparison([])}/>}
     {summaryOpen && <ServerSummaryModal processingOnly={Object.values(selected).every(v=>v.quoteType==='processing')} visibleColumns={visibleBusinessColumns} permissions={session.permissions} busy={batchBusy} error={summaryError} onClose={() => { if (!batchBusy) setSummaryOpen(false); }} onGenerate={(columns, mode, estimate) => void exportSummary(columns, mode, estimate)} />}
-    {!session.hasPermission("quote.view") ? <ErrorState permission title="Server HTTP 403 · 需要 quote.view" /> : loading ? <LoadingState label="读取 Server 报价" /> : error ? <ErrorState title="Server 报价不可用" description={error} onRetry={() => setRetry(retry + 1)} /> : <>{workbench?<Quotes key={identityScope} initialPosition={query === resume?.query ? resume.position : undefined} onCurrent={boardCurrent} onFile={promptFiling} archived={archived} rows={rows} open={openQuote} picture={row=><ServerListCell fields={["styleImage"]} row={row} imageLoader={imageLoader}/>} target={session.hasPermission("commercial.sale.view")?setTarget:undefined}/>:<Card className="qc-list-card"><div ref={tableContainer} className="qc-server-table-container"><DataTable layout="fixed" columns={columns} rows={rows} rowKey={(row) => row.id} ariaLabel="报价列表" tablePreference={displayedTable} onTablePreferenceChange={next => persistPreferences(applyPresentedTablePreference(preferences, next))} onRowActivate={selectionMode ? undefined : row => openQuote(row)} renderRecord={row => <div className="qc-server-quote-record">{selectionMode && <Checkbox aria-label={`选择 ${row.id}`} checked={Boolean(selected[row.id])} disabled={batchBusy} onChange={event => choose([row], event.target.checked)} />}{presentedListColumns(preferences).map(column => <div key={column.key}><small>{serverListHeader(column.fields)}</small><ServerListCell fields={column.fields} row={row} imageLoader={imageLoader} /></div>)}{extra.map(c=><div key={c.key}><small>{c.header}</small>{c.render(row)}</div>)}{rowButtons(row)}</div>} emptyTitle={next ? (archived ? "暂无归档报价" : "暂无匹配报价") : "暂无 Server 报价"} emptyDescription={next ? undefined : "用户主动新建后才会出现；旧 Browser 报价不会补入。"} /></div></Card>}<div className="qc-batch-selection-toolbar"><Button variant="secondary" disabled={batchBusy||!query.offset} onClick={() => setQuery({ ...query, offset: Math.max(0, query.offset - 25) })}>上一页</Button><span>本页 {page?.count} / 总计 {page?.total}</span><Button variant="secondary" disabled={batchBusy||!page || query.offset + page.count >= (page.total ?? 0)} onClick={() => setQuery({ ...query, offset: query.offset + 25 })}>下一页</Button></div></>}
+    {!session.hasPermission("quote.view") ? <ErrorState permission title="Server HTTP 403 · 需要 quote.view" /> : loading ? <LoadingState label="读取 Server 报价" /> : error ? <ErrorState title="Server 报价不可用" description={error} onRetry={() => setRetry(retry + 1)} /> : <>{workbench?<Quotes refresh={refreshBoard} key={identityScope} initialPosition={query === resume?.query ? resume.position : undefined} onCurrent={boardCurrent} onFile={promptFiling} archived={archived} rows={rows} open={openQuote} picture={row=><ServerListCell fields={["styleImage"]} row={row} imageLoader={imageLoader}/>} target={session.hasPermission("commercial.sale.view")?setTarget:undefined}/>:<Card className="qc-list-card"><div ref={tableContainer} className="qc-server-table-container"><DataTable layout="fixed" columns={columns} rows={rows} rowKey={(row) => row.id} ariaLabel="报价列表" tablePreference={displayedTable} onTablePreferenceChange={next => persistPreferences(applyPresentedTablePreference(preferences, next))} onRowActivate={selectionMode ? undefined : row => openQuote(row)} renderRecord={row => <div className="qc-server-quote-record">{selectionMode && <Checkbox aria-label={`选择 ${row.id}`} checked={Boolean(selected[row.id])} disabled={batchBusy} onChange={event => choose([row], event.target.checked)} />}{presentedListColumns(preferences).map(column => <div key={column.key}><small>{serverListHeader(column.fields)}</small><ServerListCell fields={column.fields} row={row} imageLoader={imageLoader} /></div>)}{extra.map(c=><div key={c.key}><small>{c.header}</small>{c.render(row)}</div>)}{rowButtons(row)}</div>} emptyTitle={next ? (archived ? "暂无归档报价" : "暂无匹配报价") : "暂无 Server 报价"} emptyDescription={next ? undefined : "用户主动新建后才会出现；旧 Browser 报价不会补入。"} /></div></Card>}<div className="qc-batch-selection-toolbar"><Button variant="secondary" disabled={batchBusy||!query.offset} onClick={() => setQuery({ ...query, offset: Math.max(0, query.offset - 25) })}>上一页</Button><span>本页 {page?.count} / 总计 {page?.total}</span><Button variant="secondary" disabled={batchBusy||!page || query.offset + page.count >= (page.total ?? 0)} onClick={() => setQuery({ ...query, offset: query.offset + 25 })}>下一页</Button></div></>}
   </PageContainer></AppShell>;
 }
 export function ProductionQuoteList() { return quoteAuthority() === "server" ? <ServerList /> : <DeferredModule load={loadBrowserList} label="加载报价列表" componentProps={{}} />; }

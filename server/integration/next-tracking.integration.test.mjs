@@ -141,6 +141,10 @@ function sample(
               },
             }
           : {}),
+        6086930: {
+          fields: ["ExpContractNo", "id", "lx", "BillNo", "Num", "qtyunit", "status"],
+          rows: [[contracts[0][1], 1, "面料", "SEND", 12, "米", "草拟"]],
+        },
         6087047: {
           fields: [
             "xshth",
@@ -181,7 +185,7 @@ test("Full styles, original identities and normalized colors. Signed balance als
   assert.equal(short.style, "S-01");
   assert.equal(over.style, "S-01-1");
   assert.equal(zero.color, "800黑色");
-  assert.equal(columns.length, 24);
+  assert.equal(columns.length, 27);
   assert.deepEqual(
     values(short, opt, gps.day).slice(7, 12),
     [1300, 1300, 1300, 1249.1, -50.9],
@@ -209,7 +213,7 @@ test("Full styles, original identities and normalized colors. Signed balance als
   const excessShipment = {
     ...reversed,
     i: [{ n: 4, e: 0 }],
-    b: short.b.map((t) => ({ ...t, day: gps.day, arr: gps.day, e: 0 })),
+    b: short.b.map((t) => ({ ...t, outbound: "shipped", day: gps.day, arr: gps.day, e: 0 })),
   };
   for (const extra of [false, true]) {
     const choice = { ...opt, extra };
@@ -351,10 +355,10 @@ test(
             "!!document.querySelector('.mt-flat table')",
             "preserved view",
           );
-          await click("全部 23 列");
+          await click("全部 26 列");
           await until(
-            "document.querySelectorAll('.mt-wide th').length===23",
-            "23 columns",
+            "document.querySelectorAll('.mt-wide th').length===26",
+            "26 columns",
           );
           await screen("all-" + width);
           await click("出运建议");

@@ -4,7 +4,7 @@ import type { FollowFacts } from "./follow-contract.js";
 import { coverage, effectiveNeed } from "./follow-coverage.js";
 import { materialProgress } from "./material-progress.js";
 import { colorKey, supplierConflict } from "./tracking-index.js";
-import { allocateReceipts, round, spec, sum, type Material, type PurchaseTotal } from "./tracking-values.js";
+import { allocateReceipts, sentShipment, shipped, round, spec, sum, type Material, type PurchaseTotal } from "./tracking-values.js";
 
 // This key is only for reading across contracts. It never identifies a demand
 // for confirmation or moves a purchase/receipt from one order to another.
@@ -92,11 +92,10 @@ export function followFacts(
   const shipmentIssue =
     r.b.some(
       (b) =>
-        !validDateOnly(b.day) ||
+        (b.outbound !== "waiting" && (!validDateOnly(b.day) || !shipped(b))) ||
         b.unit !== r.unit ||
         !Number.isFinite(b.n) ||
-        b.n < 0 ||
-        b.status !== "生效",
+        b.n < 0,
     ) ||
     r.o.some((o) => o.n < 0 || (o.sid && !r.b.some((b) => b.id === o.sid)));
   const inputIssue = stale
@@ -118,7 +117,7 @@ export function followFacts(
     inbound,
     purchase: allocation.orders.length ? sum(r.ps) : null,
     supply: self && !reason ? "自购" : null,
-    sent: sum(r.b.filter((b) => b.day <= day)),
+    sent: sum(r.b.filter((b) => b.unit === r.unit && sentShipment(b, day))),
   });
   const outstanding =
     !stale && !r.incomplete && allocation.orders.length

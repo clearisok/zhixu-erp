@@ -1,0 +1,21 @@
+{
+  "baselineSha": "a483099138238d9b3edc5bcabf2ececc1e8e5776",
+  "level": "V2",
+  "pages": ["material"],
+  "paths": [
+    "features/next-desk/material-desk.css",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-field-transfer.tsx",
+    "features/next-desk/order-group-editor.css"
+  ],
+  "visibleDifference": "字段配置的已选栏增加拖动手柄和插入线，保留上下箭头。物料详情新增大身颜色、对应色订单数及单耗（含损耗），全部列由 23 列扩至 26 列。个人组可按需选择，导出沿用显示顺序。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue327-material-fields.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue327-material-fields.md",
+    "server/integration/next-field-groups.integration.test.mjs",
+    "server/integration/next-ledger-viewport-ui.integration.test.mjs"
+  ]
+}

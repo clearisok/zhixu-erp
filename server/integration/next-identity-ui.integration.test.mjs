@@ -20,12 +20,19 @@ test("Next shares the tab mark, keeps the rail aligned and discloses logout on r
     const brand = async () => {
       await until("!!document.querySelector('.wn-brand i')", "brand");
       const icon = "document.querySelector('link[rel=icon]')";
-      assert.equal(await evaluate(icon + ".getAttribute('href')"), "/branding/weaveops-next.svg");
+      assert.equal(await evaluate("document.querySelectorAll('link[rel=icon]').length"), 1);
+      assert.equal(await evaluate(icon + ".getAttribute('href')"), "/branding/jingwei.svg");
       assert.ok(await evaluate("getComputedStyle(document.querySelector('.wn-brand i')).backgroundImage.includes(" + icon + ".href)"));
       assert.ok(await evaluate("(()=>{const i=new Image();i.src=" + icon + ".href;return i.decode().then(()=>i.naturalWidth>0)})()"));
+      for (const name of ["apple-mobile-web-app-title", "application-name"]) {
+        assert.equal(await evaluate(`document.head.querySelector('meta[name="${name}"]').content`), "Weaveops");
+      }
+      assert.equal(await evaluate("document.head.querySelector('link[rel=apple-touch-icon]').href"), f.origin + "/branding/jingwei-180.png");
+      assert.equal(await evaluate("document.head.querySelector('link[rel=manifest]').href"), f.origin + "/branding/weaveops-home.json");
     };
     const rail = async (width, collapsed) => {
       await until("document.querySelector('.ops-sidebar')?.offsetWidth===" + width, "rail size");
+      assert.ok(await evaluate("document.querySelector('.ops-sidebar .wn-brand-mark').checkVisibility()"));
       await evaluate("Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{}))).then(()=>true)");
       const positions = await evaluate(`[...document.querySelectorAll('.ops-sidebar :is(.wn-brand i,.wf-find svg,nav button svg,.wn-manual svg,.ops-user>span)')].map(n=>{
         const r=n.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})`);
@@ -44,10 +51,30 @@ test("Next shares the tab mark, keeps the rail aligned and discloses logout on r
       if (expanded) assert.equal(width, anchor);
       await screen(name);
     };
-    await resize(1440);
-    await visit("/login");
+    // A phone must be able to resolve the full identity before receiving any login cookie.
+    await resize(390);
+    await visit("/login?returnTo=%2Fquote-center");
     await until("!!document.querySelector('input[name=username]')","login ready");
     await brand();
+    const manifest = await command("Page.getAppManifest");
+    assert.deepEqual(manifest.errors, []);
+    const { name, short_name, start_url, icons } = JSON.parse(manifest.data);
+    assert.equal(name, "Weaveops");
+    assert.equal(short_name, name);
+    assert.equal(start_url, "/");
+    const sizes = await evaluate(`Promise.all([
+      document.head.querySelector('link[rel=apple-touch-icon]').href,
+      ...${JSON.stringify(icons.map(i => new URL(i.src, manifest.url).href))}
+    ].map(async src => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return image.naturalWidth + "x" + image.naturalHeight;
+    }))`);
+    assert.deepEqual(sizes, ["180x180", ...icons.map(i => i.sizes)]);
+    assert.ok(sizes.includes("192x192") && sizes.includes("512x512"));
+    await screen("jingwei-mobile-login");
+    await resize(1440);
     await screen("w18-login");
     await login("finance");
     await visit("/quote-center");
@@ -55,6 +82,7 @@ test("Next shares the tab mark, keeps the rail aligned and discloses logout on r
     await brand();
     await until("document.querySelectorAll('.wb-quote img').length===5 && [...document.querySelectorAll('.wb-quote img')].every(i=>i.naturalWidth>0)", "thumbnails");
     const expanded = await rail(186, false);
+    await screen("jingwei-expanded");
     await evaluate(menu + ".focus()");
     assert.equal(await evaluate(menu + ".getAttribute('aria-expanded')"), "false");
     await key("ArrowDown",40);

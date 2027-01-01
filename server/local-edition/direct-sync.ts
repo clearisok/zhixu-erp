@@ -1,3 +1,4 @@
+import { checkIssueEvidence, domesticEnabled, type IssueEvidence } from "./issue-evidence.js";
 import { isolateLedgerRows, unqueryableBills } from "./freight-isolation.js";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -17,13 +18,16 @@ import {
 import type { CollectorConfig } from "../ainuoke-source/collector.js";
 import type { createSessionCollector } from "../ainuoke-source/session-collector.js";
 import type { materialFeed } from "./material-feed.js";
+import type { OrderBatch } from "../ainuoke-source/next-order-batch.js";
+import { checkOrderReplay } from "../ainuoke-source/next-order-publication.js";
 export type Directory = {
+  orders?: OrderBatch;
   requestId: string;
   bundle: AdditionDiscoveryBundle;
   pending?: [string, string][];
 };
 export type DirectSink = (input: AdditionDiscoveryBundle) => Promise<void>;
-export type Dataset = { report: string; fields: string[]; rows: unknown[][] };
+export type Dataset = { report: string; fields: string[]; rows: unknown[][]; issues?: IssueEvidence };
 export type Freight = {
   requestId: string;
   at: string;
@@ -42,6 +46,7 @@ export function validateDataset(input: unknown, id: string): Dataset {
   if (
     !d ||
     d.report !== id ||
+    (id !== "6087051" && d.issues !== undefined) ||
     !Array.isArray(d.fields) ||
     new Set(d.fields).size !== d.fields.length ||
     !d.fields.every(
@@ -93,7 +98,7 @@ export function declaredNumbers(input: unknown) {
 
 // Missing is not a deletion. Keep the old binding across any number of absent
 // snapshots, without copying business rows into a new capture or its query scope.
-function pendingIdentities(
+export function pendingIdentities(
   checked: Awaited<ReturnType<typeof previewCatalog>>,
   binding: string,
   previous?: Directory,
@@ -139,6 +144,7 @@ export async function prepareFreight(
   owner: ReturnType<typeof createSessionCollector>,
   check: () => Promise<void>,
   established: boolean,
+  orders?: OrderBatch,
 ) {
   const checked = await previewCatalog(bundle);
   if (!checked.rows.length) throw new SourceError("next_catalog_empty");
@@ -156,7 +162,12 @@ export async function prepareFreight(
     throw new SourceError("next_directory_missing");
   const pending = pendingIdentities(checked, feed.binding, previous?.value);
   await check();
-  await feed.directory.write({ requestId, bundle: checked.bundle, pending });
+  await feed.directory.write({
+    requestId,
+    bundle: checked.bundle,
+    pending,
+    ...(orders ? { orders } : {}),
+  });
   console.log(
     JSON.stringify({
       directory: checked.rows.length,
@@ -186,7 +197,9 @@ export async function prepareFreight(
         {
           capturePolicy: "integrity-v2",
           nextLogistics: name,
-          ...(contracts ? { nextLedger: { report, contracts } } : {}),
+          ...(contracts ? { nextLedger: { report, contracts,
+            ...(report === "6087051" && domesticEnabled() ? { issueRequest: requestId } : {}),
+          } } : {}),
         },
       )) as {
         logistics?: {
@@ -222,8 +235,11 @@ export async function prepareFreight(
         .map((r) => r.salesContractNo)
         .filter((k) => !excluded.has(k));
       if (!requested.length) throw new SourceError("logistics_ledger_key");
-      const materials = await read("materials", "6087051", requested),
-        invoices = await read("invoices", "6087119"),
+      const materials = await read("materials", "6087051", requested);
+      if (domesticEnabled() !== (materials.issues !== undefined))
+        throw new SourceError("direct_report_invalid");
+      checkIssueEvidence(materials, requestId, checked.rows);
+      const invoices = await read("invoices", "6087119"),
         declarations = await read("declarations", "6086020");
       declaredNumbers(declarations);
       const contracts = checked.rows.map(
@@ -323,18 +339,23 @@ export async function consumeDirectory(
 ) {
   const updated = await feed.directory.load(previous);
   if (!updated) return previous;
-  const { requestId, bundle } = updated.value;
+  const { requestId, bundle, orders } = updated.value;
+  if (orders !== undefined && process.env.WEAVEOPS_NEXT_ORDER_DETAILS !== "1")
+    throw new SourceError("edge_orders_disabled");
   const stored = await pool.query(
-    "SELECT 1 FROM ainuoke_catalog_runs WHERE source_key=$1 AND account_fingerprint=$2 AND request_id=$3",
+    "SELECT id FROM ainuoke_catalog_runs WHERE source_key=$1 AND account_fingerprint=$2 AND request_id=$3",
     [key, fingerprint, requestId],
   );
-  if (!stored.rowCount) {
+  if (stored.rowCount) {
+    await checkOrderReplay(pool, stored.rows[0].id, orders);
+  } else {
     const result = await publishNextCatalog(
       pool,
       key,
       fingerprint,
       requestId,
       bundle,
+      orders,
     );
     console.log(
       JSON.stringify({

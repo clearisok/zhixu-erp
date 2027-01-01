@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { ledgerFixture, ledgerOperations } from "./fx-ledger-fixture.js";
 import { previewOrderBusinessSource, adoptOrderBusinessSource } from "../sales-orders/business-source-service.js";
 import { readOrderCommercialState } from "../sales-orders/commercial-version-service.js";
+import type { QuotePriceSummary } from "../../features/quote-center/model/quote-price-summary.js";
 import type {
   FxDesk,
   FxDraft,
@@ -176,14 +177,35 @@ test(
       items: [{ salesOrderId: skip, expectedVersion: change.expectedVersion, fingerprint: change.fingerprint }],
     });
     const d = await draft("6.50", "2026-12-01", "28.55");
+    const legacy = { ...d };
+    delete legacy.shortReason;
+    await run("save", { draft: legacy, requestId: randomUUID() });
+    const [resumed] = (await run<FxDesk>("desk")).drafts;
+    assert.equal(resumed.shortReason, undefined);
+    assert.equal(resumed.reason, d.reason);
+    await assert.rejects(preview(resumed), /调价原因/);
+    d.version = resumed.version;
     const saved = await run<FxSave>("save", { draft: d, requestId: randomUUID() });
-    assert.equal(saved.version, 1);
-    d.version = 1;
+    assert.equal(saved.version, 2);
+    await assert.rejects(run("save", { draft: resumed, requestId: randomUUID() }), /草稿已变化/);
+    await run("save", { draft: { ...legacy, version: saved.version }, requestId: randomUUID() });
+    d.version = 3;
     d.rate = "6.5";
     assert.deepEqual((await run<FxDesk>("desk")).drafts, [d]);
     assert.equal((await repo.getById(q.id))!.version, 1);
     await assert.rejects(preview({ ...d, lines: [{ ...d.lines[0], ack: false }] }), /至少/);
     const initial = await preview(d);
+    assert.equal(initial.shortReason, d.shortReason);
+    assert.equal(initial.reason, d.reason);
+    await assert.rejects(
+      run("publish", {
+        draft: { ...d, shortReason: "大货让利" },
+        fingerprint: initial.fingerprint,
+        selected: [],
+        requestId: randomUUID(),
+      }),
+      /重新预览/,
+    );
     assert.equal(initial.orders.find((x) => x.id === split)?.delta, "-27");
     assert.equal(initial.orders.find((x) => x.id === other)?.reason, "其他修订或方案");
     const late = await order(r, 20, 80, 0, "2026-11-30");
@@ -195,10 +217,16 @@ test(
     const scope = { draft: d, fingerprint: (await preview(d)).fingerprint, selected, requestId: randomUUID() };
     const success = await Promise.all([run<FxSave>("publish", scope), run<FxSave>("publish", scope)]);
     assert.equal(success.filter((x) => x.replayed).length, 1);
+    await assert.rejects(run("publish", { ...scope, draft: { ...d, shortReason: "改价" } }), /同一请求/);
     await assert.rejects(run("publish", { ...scope, selected: [] }), /同一请求/);
     assert.equal((await run<FxSave>("receipt", { requestId: scope.requestId })).updated, 2);
     assert.equal((await run<FxDesk>("desk")).drafts.length, 0);
     assert.equal((await run<FxBatch[]>("detail", { eventId: d.id }))[0].orders.length, 5);
+    await assert.rejects(
+      fxEvent(pool, { ...actor, permissions: actor.permissions.filter((k) => k !== "quote.revision.view") },
+        { action: "v5.detail", eventId: d.id }),
+      { status: 403 },
+    );
     assert.equal((await line(base))[0].salePrice, "28.55");
     assert.equal((await line(skip))[0].salePrice, "28");
     assert.equal((await line(late))[0].salePrice, "29");
@@ -346,6 +374,7 @@ test(
       version: 0,
       rate: "6.5",
       startsOn: "2026-12-01",
+      shortReason: "客户议价",
       reason: "batch 1",
       lines: await lines(),
     };
@@ -366,10 +395,34 @@ test(
     const next = (await run<FxDesk>("desk")).drafts[0];
     assert.equal(next.id, result.remainingId);
     assert.equal(next.appendTo, d.id);
+    assert.equal(next.shortReason, d.shortReason);
+    assert.equal(next.reason, d.reason);
     assert.equal(next.lines.length, 1);
     next.lines[0].ack = true;
+    next.shortReason = " 大货让利 ";
+    next.reason = "";
     await run("publish", await payload(next));
-    assert.equal((await run<FxBatch[]>("detail", { eventId: d.id })).length, 2);
+    const detail = await run<FxBatch[]>("detail", { eventId: d.id });
+    assert.deepEqual(detail.map((batch) => [batch.shortReason, batch.reason]), [
+      ["客户议价", "batch 1"],
+      ["大货让利", "大货让利"],
+    ]);
+    assert.equal(detail[1].changes[0].evidence, "AJ3");
+    const summary = await run<QuotePriceSummary>("priceSummary", { quoteId: q.id });
+    const prices = summary.groups.flatMap((group) => group.rows);
+    for (const batch of detail) {
+      const row = prices.find((p) => p.id === batch.changes[0].after.id);
+      assert.equal(row?.shortReason, batch.shortReason);
+      assert.equal(row?.batchSeq, batch.seq);
+    }
+    assert.doesNotMatch(JSON.stringify(summary), /batch 1|AJ3/);
+    const limited = (await fxEvent(
+      pool,
+      { ...actor, permissions: actor.permissions.filter((k) => k !== "quote.revision.view") },
+      { action: "v5.priceSummary", quoteId: q.id },
+    )) as QuotePriceSummary;
+    assert.ok(limited.groups.some((g) => g.rows.length > 1));
+    assert.doesNotMatch(JSON.stringify(limited), /shortReason|batchSeq|客户议价|大货让利/);
     assert.equal(
       (await pool.query("SELECT version FROM quote_master_brands WHERE id=$1", ["missing-brand"])).rows[0].version,
       2,
@@ -385,10 +438,12 @@ test(
     assert.equal(newer?.rate, "6.3");
     const duplicate = { ...d, appendTo: d.id, id: randomUUID(), lines: await lines() };
     await assert.rejects(payload(duplicate), /已选/);
-    const old = { ...duplicate, lines: duplicate.lines.map((l) => ({ ...l, revisionId: q.revisions[0].revisionId })) };
+    const old = { ...duplicate, shortReason: "", lines: duplicate.lines.map((l) => ({ ...l, revisionId: q.revisions[0].revisionId })) };
     const lookup = await run<FxSearch>("search", { quoteIds: [q.id] });
     const prev = lookup.items.find((o) => o.priceVersionId === pv.id && o.revisionId === q.revisions[0].revisionId)!;
     old.lines = [{ ...old.lines.find((l) => l.ack)!, previousId: prev.previous.id, originHash: prev.originHash }];
+    await assert.rejects(payload(old), /调价原因/);
+    old.shortReason = "补充范围";
     await run("publish", await payload(old));
     assert.equal(
       (await pool.query("SELECT default_usd_cny_rate::text AS rate FROM quote_master_brands WHERE id='missing-brand'"))

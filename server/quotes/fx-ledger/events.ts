@@ -6,6 +6,7 @@ import { freezePhysicalOrderGroups } from "../../sales-orders/effective-attribut
 import { productHash } from "../../sales-orders/product-snapshot.js";
 import { lockQuoteTermsContext } from "../../confirmed-commercial-terms/repository.js";
 import {
+  difference,
   sourceKey,
   type FxChange,
   type FxDraft,
@@ -18,9 +19,16 @@ import { checkDraft, historicalQuotes, option, predecessor, saveDraft } from "./
 import { proposals, publishBrands } from "./policy.js";
 import { orderHeads, propose, readCandidates } from "./orders.js";
 import { writePrice, decide } from "./write.js";
+import { canViewPlanEstimate, readPlanEstimates } from "../plan-estimates.js";
 
-export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxDraft, lock = false) {
-  await checkDraft(c, a, draft);
+/** Only the dedicated single-plan command can choose this scope. Never infer
+ * it from a reason, unchanged FX, unchecked order rows or an arbitrary draft. */
+type PlanScope = { estimateVersion?: number };
+export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxDraft, lock = false, plan?: PlanScope) {
+  if (!draft.shortReason) invalid("请填写调价原因");
+  if (plan && (draft.appendTo || draft.lines.length !== 1 || !draft.lines[0].ack || draft.lines[0].historicalEvent))
+    invalid("方案调价只能选择一个已确认方案");
+  await checkDraft(c, a, draft, !!plan);
   const eventId = draft.appendTo ?? draft.id;
   const included = draft.lines.filter((l) => l.ack);
   const ids = [...new Set(included.map((l) => l.quoteId))].sort();
@@ -29,8 +37,12 @@ export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxD
       await lockQuoteTermsContext(c, sourceOf(l));
     await c.query("SELECT id FROM quote_center_quotes WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE", [ids]);
   }
-  const books = await loadBooks(c, [...new Set(draft.lines.map((l) => l.quoteId))]),
+  const books = await loadBooks(c, [...new Set(draft.lines.map((l) => l.quoteId))], plan
+      ? { revisionIds: [included[0].revisionId], published: true, allowDomestic: true, fullSnapshot: true } : undefined),
     legacy = await historicalQuotes(c, ids);
+  const estimates = await readPlanEstimates(c, a, ids);
+  const estimateVersions = included.map(line => canViewPlanEstimate(a) ? estimates.get(sourceKey(line))?.estimateVersion ?? 0 : undefined);
+  if (plan && plan.estimateVersion !== estimateVersions[0]) conflict("方案估算已变化，请重新试算");
   const excluded = draft.lines
     .filter((l) => !l.ack)
     .map((l) => {
@@ -48,11 +60,13 @@ export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxD
     const key = sourceKey(l),
       entry = books.entries.get(key);
     if (!entry) conflict("找不到报价方案，请重新选择");
+    if (plan && (!entry.current || entry.revision.readOnly)) conflict("当前修订已变化，请刷新工作台");
     revisionAccess(a, !entry.current);
     const o = option(entry, books, legacy, draft);
-    if (!o) conflict("品牌、美元工价或客人原确认不再有效");
+    if (!o) conflict("品牌、工价或客人原确认不再有效");
+    if (plan && o.history) conflict("请先在汇率事件中核对旧报价依据");
     const before = predecessor(o, l, books.book.get(key)!.at(-1)!);
-    const after = adjusted(before, l, draft.rate, draft.startsOn, eventId);
+    const after = adjusted(before, l, draft.rate, draft.startsOn, eventId, plan ? "plan" : "brand");
     additions.set(key, after);
     brands.add(o.brandId);
     changes.push({
@@ -69,8 +83,8 @@ export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxD
       historicalEvent: l.historicalEvent,
     });
   }
-  const policies = await proposals(c, [...brands].sort(), draft, lock);
-  const adjust = canAdjust(a);
+  const policies = plan ? [] : await proposals(c, [...brands].sort(), draft, lock);
+  const adjust = !plan && canAdjust(a);
   let heads = adjust ? await orderHeads(c, { quotes: ids }) : [];
   if (!has(a, "quote.revision.view"))
     heads = heads.filter((h) =>
@@ -89,17 +103,19 @@ export async function previewBatch(c: PoolClient, a: TrustedIdentity, draft: FxD
     );
   const orders = (await readCandidates(c, heads)).map((candidate) => propose(candidate, books.book, additions));
   const publicPreview: FxPreviewV5 = {
+    shortReason: draft.shortReason,
+    reason: draft.reason.trim() ? draft.reason : draft.shortReason,
     changes,
     orders: orders.map((o) => o.proposal),
     excluded,
     brands: policies.map(({ name, before, after, enabled }) => ({ name, before, after, enabled })),
     canAdjust: adjust,
-    fingerprint: productHash([draft, policies, changes, excluded, adjust, orders.map((p) => p.fingerprint)]),
+    fingerprint: productHash([draft, plan ? "plan" : "brand", estimateVersions, policies, changes, excluded, adjust, orders.map((p) => p.fingerprint)]),
   };
   return { publicPreview, orders, books, policies, additions, eventId };
 }
-export async function publish(c: PoolClient, a: TrustedIdentity, d: FxDraft, b: Record<string, unknown>) {
-  const { publicPreview: preview, orders, books, policies, additions, eventId } = await previewBatch(c, a, d, true);
+export async function publish(c: PoolClient, a: TrustedIdentity, d: FxDraft, b: Record<string, unknown>, plan?: PlanScope) {
+  const { publicPreview: preview, orders, books, policies, additions, eventId } = await previewBatch(c, a, d, true, plan);
   if (b.fingerprint !== preview.fingerprint) conflict("订单、交期、报价或权限已变化，请重新预览");
   if (!Array.isArray(b.selected)) invalid("请确认本次订单范围");
   const selected = b.selected.map(uuid);
@@ -132,14 +148,16 @@ export async function publish(c: PoolClient, a: TrustedIdentity, d: FxDraft, b: 
       eventId,
       d.rate,
       d.startsOn,
-      d.reason,
+      preview.reason,
       a.internalUserId,
-      { changes, orders: preview.orders, brands, selected, excluded },
+      { shortReason: preview.shortReason, changes, orders: preview.orders, brands, selected, excluded,
+        ...(plan ? { scope:"plan", kind: !changes[0].before.rate ||
+          difference(changes[0].before.rate, changes[0].after.rate) === "0" ? "negotiation" : "exchange" } : {}) },
     ],
   );
-  await publishBrands(c, a.internalUserId, policies, d);
+  if (!plan) await publishBrands(c, a.internalUserId, policies, d);
   for (const p of orders) {
-    if (selected.includes(p.proposal.id)) await writePrice(c, a, p, d.reason, d.id);
+    if (selected.includes(p.proposal.id)) await writePrice(c, a, p, preview.reason, d.id);
     else if (!p.proposal.reason) await decide(c, a, p, "skip", p.proposal.target, "本次未选", { batchId: d.id });
   }
   const remaining = d.lines.filter((l) => !l.ack);

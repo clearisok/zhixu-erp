@@ -11,6 +11,9 @@ import { coverage, effectiveNeed } from "../../server/cargo/follow-coverage";
 import { fmt, gapTone } from "./material-settings";
 import {
   customer,
+  domesticIssue,
+  domesticMismatch,
+  domesticTotal,
   fabric,
   spec,
   iname,
@@ -18,11 +21,14 @@ import {
   quantity,
   balance,
   purchaseReceipts,
+  reservedShipment,
+  sentShipment,
   values,
   type Material,
   type Options,
 } from "../../server/cargo/tracking-values";
 
+const domesticLabel = "国内领料 · 无需出运";
 const tabs = [
   "需求",
   "原始申购",
@@ -130,13 +136,13 @@ function timeline(r: Material, opt: Options) {
       "出库",
       t.no,
       quantity(t, true),
-      t.sid ? "含多余仓" : "未关联出运",
+      domesticIssue(t) ? domesticLabel : t.sid ? "含多余仓" : "未关联出运",
     ]),
   ];
   for (const t of r.b) {
     rows.push([
-      t.day,
-      "出运",
+      t.outbound === "waiting" ? t.date : t.day,
+      t.outbound === "waiting" ? "预约出运" : "出运",
       t.no,
       quantity(t, opt.extra),
       [t.mode, t.inv].join(" "),
@@ -214,6 +220,7 @@ export function Events({
   const { tab, source } = detail,
     { opt } = settings,
     po = purchaseReceipts(r),
+    domestic = domesticTotal(r, opt.extra),
     v = values(r, opt, day, po);
   const unit = r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
   const n = "数量（" + unit + "）";
@@ -228,9 +235,7 @@ export function Events({
       </button>
     );
   const ships = source
-    ? r.b.filter(
-        (b) => b.day && (source === "已出运" ? b.day <= day : b.day > day),
-      )
+    ? r.b.filter((b) => source === "已出运" ? sentShipment(b, day) : reservedShipment(b, day))
     : r.b;
   return (
     <div className="mt-events">
@@ -438,7 +443,7 @@ export function Events({
               fmt(t.e),
               fmt(quantity(t, true)),
               r.i.find((i) => i.id === t.rid)?.no || "待核",
-              r.b.find((b) => b.id === t.sid)?.no || "未关联",
+              domesticIssue(t) ? domesticLabel : r.b.find((b) => b.id === t.sid)?.no || "未关联",
             ]),
           )}
         </>
@@ -449,11 +454,20 @@ export function Events({
               ["出运数", fmt(v[15]) + " " + unit],
               ["预约出运数", fmt(v[16])],
               ["已出运", fmt(v[17])],
+              ...(domestic ? [["国内领料",
+                <button key="domestic" className="wn-link" aria-label="查看国内领料出库明细"
+                  onClick={() => select({ ...detail, tab: "出库", source: "" })}>
+                  {fmt(domestic)} {unit}
+                </button>,
+              ] as [string, ReactNode]] : []),
               ["未出运", fmt(v[18])],
               ["已到厂数量", fmt(v[19])],
               ["预计到柬日期", v[20]],
             ]}
           />
+          {domesticMismatch(r, day) && (
+            <p className="wg-warning">已出运与国内领料合计超过入库，数量待核。</p>
+          )}
           {startContext?.stale ? <p className="wg-warning">快照已过期，显示上次记录，暂停风险判断。</p>
             : tab === "到厂" && <ArrivalCoverage r={r} day={day} />}
           {!startContext?.stale && r.demand && (
@@ -488,18 +502,18 @@ export function Events({
                   "单据状态",
                 ],
                 ships.map((t) => [
-                  t.day,
+                  t.outbound === "waiting" ? note(t.day, "本行待出库") : t.day,
                   note(t.no, t.id),
                   t.out,
                   note(t.inv, t.orig.join(" / ")),
                   fmt(quantity(t, opt.extra)) + " " + (t.unit || unit),
                   fmt(t.e),
-                  t.day > day ? (
+                  reservedShipment(t, day) ? (
                     <Badge tone="green">已提 · {t.mode}</Badge>
                   ) : (
                     t.mode
                   ),
-                  t.status || "待核",
+                  t.status || "—",
                 ]),
               )
             : grid(
@@ -521,10 +535,9 @@ export function Events({
                   t.eta || "待核",
                   t.arr || "—",
                   t.arr
-                      ? arrivalLabel(t.src) || "到厂记录"
-                      : t.review
-                        ? "待核"
-                        : "未到厂",
+                    ? arrivalLabel(t.src) || "到厂记录"
+                    : t.outbound === "waiting" ? "待出库"
+                      : t.review ? "待核" : "未到厂",
                 ]),
               )}
         </>

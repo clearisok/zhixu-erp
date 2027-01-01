@@ -1,3 +1,4 @@
+import {fillPaymentHistory} from './ainuoke-payment-capacity-fixture.js';
 import {historicalSourceFixture} from './historical-source-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -285,5 +286,18 @@ test('payment operator: owned PG, target lifecycle and durable one-shot commands
       assert.deepEqual((await runMigrations(old,resolve('database/migrations'))).applied,[]);
       await assert.rejects(()=>inspectMigrationStatus(old,directory),/Applied migration 26 .* is missing from the migration directory/u);
     }finally{await legacy.close();await old.end();assert.equal(dirname(directory),resolve(tmpdir()));assert.match(basename(directory),/^zhixu-payment-operator-upgrade-/u);rmSync(directory,{recursive:true,force:true});}
+  });
+  await t.test('over 1000 links still blocks activation, while the reviewed stop stays available',async()=>{
+    const active=await pair(), inactive=await pair();
+    await enable(active);
+    await fillPaymentHistory(pool);
+    await assert.rejects(()=>planPaymentTargets(pool,actor,inactive.request,'enable',inactive.proof,permit(),clock),matches('source_order_limit'));
+    const stop=await planPaymentTargets(pool,actor,active.request,'disable',null,permit(),clock);
+    await applyPaymentTargets(pool,actor,active.request,'disable',null,permitOf(stop),clock);
+    for(const target of [...active.request.targets,...inactive.request.targets])
+      assert.equal((await reader(actor,target.salesOrderId)).sourceStatus,'not_connected');
+    const targets=await pool.query('SELECT enabled FROM ainuoke_payment_source_targets WHERE sales_order_id=ANY($1::uuid[])',
+      [[...active.request.targets,...inactive.request.targets].map(t=>t.salesOrderId)]);
+    assert.deepEqual(targets.rows,[{enabled:false},{enabled:false}]);
   });
 });

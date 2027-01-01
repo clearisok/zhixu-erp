@@ -1,3 +1,4 @@
+import {fillPaymentHistory} from './ainuoke-payment-capacity-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -242,5 +243,40 @@ test('controlled payment collection: owned PG, exact scope, complete capture and
     assert.equal(result.result, 'PAYMENT_COLLECTION_PUBLISHED'); assert.equal(await count(request), 2); clock = Date.now();
     const body = await reader(actor, request.targets[0].salesOrderId);
     assert.equal(parsePaymentView(body, request.targets[0].salesOrderId, request.selection.targets[0].salesContractNo).rows.length, 127);
+  });
+  await t.test('old snapshots and reviewed two-target scope survive unrelated growth and identity drift', async () => {
+    const request = await pair(), unrelated = await pair();
+    const collectPair = async (input: PaymentCollectionRequest) => {
+      const plan = await planPaymentCollection(pool, actor, input, now);
+      const result = await collectAndPublishPaymentContracts(pool, actor, input, plan.scopeHash, { now, collect });
+      assert.equal(result.result, 'PAYMENT_COLLECTION_PUBLISHED');
+      assert.equal(result.published, 2);
+    };
+    await collectPair(unrelated);
+    await collectPair(request);
+    const inspect = () => Promise.all(request.targets.map(target => reader(actor, target.salesOrderId)));
+    const previous = await inspect(), plan = await planPaymentCollection(pool, actor, request, now);
+    assert(previous.every(body => body.sourceStatus === 'observed'));
+    await fillPaymentHistory(pool);
+    const other = unrelated.targets[0].salesOrderId;
+    for (const enabled of [false, true]) await pool.query(`UPDATE ainuoke_payment_source_targets SET enabled=$1,version=version+1
+      WHERE sales_order_id=$2 AND source_key=$3`, [enabled, other, collectionConfig.sourceKey]);
+    assert.equal((await reader(actor, other)).sourceStatus, 'identity_changed');
+    assert.deepEqual(await inspect(), previous);
+    assert.equal((await planPaymentCollection(pool, actor, request, now)).scopeHash, plan.scopeHash);
+    const next = await collectAndPublishPaymentContracts(pool, actor, request, plan.scopeHash, { now, collect });
+    assert.equal(next.published, 2);
+    assert.equal(await count(request), 4);
+    assert.equal(await count(unrelated), 2);
+    for (const [index, body] of (await inspect()).entries()) {
+      const target = request.targets[index];
+      const parsed = parsePaymentView(body, target.salesOrderId, request.selection.targets[index].salesContractNo);
+      assert.equal(parsed.sourceStatus, 'observed');
+      assert.equal(parsed.generation, 2);
+      const price = parsed.rows[0].amounts.Price;
+      assert.equal(price.state, 'known');
+      assert.equal(price.raw, '9007199254740993.000000000001');
+      assert.equal(parsed.rows[0].bankPaymentStatus, 'not_inferred');
+    }
   });
 });

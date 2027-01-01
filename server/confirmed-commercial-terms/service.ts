@@ -11,7 +11,10 @@ import { HttpError } from "../http/errors.js";
 import { requirePermission } from "../auth/permissions.js";
 import { requireCommercialEdit } from "./permissions.js";
 import { canonicalDecimal, isWritableDefaultRevision } from "../quotes/model.js";
+import { protectFirstConfirmation } from "../quotes/confirmation-readiness.js";
 import { readQuoteAggregateInTransaction } from "../quotes/repository.js";
+import { ledgerEnabled } from "../quotes/fx-ledger/common.js";
+import { confirmedPlans, pricingLocked } from "../quotes/pricing-lock.js";
 import { validateCustomerConfirmation } from "../../features/quote-center/model/quote-validation.js";
 import type { QuoteRevision } from "../../features/quote-center/model/quote-view-model.js";
 import { appendOperationLog } from "../operation-logs/repository.js";
@@ -188,7 +191,7 @@ async function mutate(
   input: {
     salesOrderId?: string;
     provenance?: QuoteProvenance;
-    values: UpdateConfirmedCommercialTermsInput & { expectedQuoteVersion?: number };
+    values: UpdateConfirmedCommercialTermsInput & { expectedQuoteVersion?: number; lockExceptionReason?: string };
     surface: ConfirmedCommercialTermsMutationSurface;
   },
   transactionClient?:PoolClient,
@@ -198,7 +201,7 @@ async function mutate(
   try {
     requirePermission(actor.permissions, input.surface === "quote" ? "quote.view" : "order.view");
     requirePermission(actor.permissions, input.surface === "quote" ? "quote.confirm" : "order.edit");
-    const allowed = ["expectedVersion", "customerConfirmedPrice", "confirmedLaborPrice", "laborCurrency", ...(input.surface === "quote" ? ["expectedQuoteVersion"] : [])];
+    const allowed = ["expectedVersion", "customerConfirmedPrice", "confirmedLaborPrice", "laborCurrency", ...(input.surface === "quote" ? ["expectedQuoteVersion", "lockExceptionReason"] : [])];
     const saleSubmitted = Object.hasOwn(input.values, "customerConfirmedPrice");
     const laborSubmitted = Object.hasOwn(input.values, "confirmedLaborPrice") || Object.hasOwn(input.values, "laborCurrency");
     const amount = (value: unknown) => value === null || typeof value === "string" && value.length <= 128 && /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value);
@@ -273,6 +276,8 @@ async function mutate(
       processing=revision.baseInfo.quoteType==='processing';
       const pv = revision.priceVersions.find(p => p.id === provenance!.priceVersionId);
       if (!pv) throw new HttpError(404, "quote_price_version_not_found", "PriceVersion does not belong to Revision");
+      if (!processing && ledgerEnabled() &&
+          (await confirmedPlans(client, provenance.quoteId, revision.revisionId)).has(pv.id)) pricingLocked();
       const currency = pv.pricingParameters.laborCurrency;
       // The first CCT write must preserve the other already confirmed PV field.
       if(!current&&pv.confirmation){
@@ -293,6 +298,8 @@ async function mutate(
       });
       if (!validation.valid || revision.baseInfo.quoteType === "processing" && saleSubmitted && values.customerConfirmedPrice !== null)
         throw new HttpError(400, "quote_confirmation_incomplete", "Complete required saved Quote fields and confirmation amounts");
+      if (!processing && values.customerConfirmedPrice !== null && values.confirmedLaborPrice !== null)
+        await protectFirstConfirmation(client, actor, provenance, revision, input.values.lockExceptionReason);
     }
     if (values.confirmedLaborPrice !== null && values.laborCurrency === null)
       throw new HttpError(400,"invalid_confirmed_commercial_terms","Labor currency is required for a labor amount");
@@ -322,6 +329,13 @@ async function mutate(
       });
     if (!after) {
       throw new HttpError(409, "confirmed_commercial_terms_version_conflict", "ConfirmedCommercialTerms version is stale");
+    }
+    if (input.surface === "quote" && provenance && !processing && ledgerEnabled()
+        && after.customer_confirmed_price !== null && after.confirmed_labor_price !== null) {
+      // Shared terms have their own version. Touch the locked parent tuple so
+      // a SERIALIZABLE cost writer waiting on it retries with the confirmation
+      // visible. Keep the public quote version and all quote fields unchanged.
+      await client.query("UPDATE quote_center_quotes SET version=version WHERE id=$1", [provenance.quoteId]);
     }
     // Legacy association is creation-only and immutable. New adoption history lives in its own table.
     await associateSalesOrders(client, after.id, provenance?await findCreationOrderIdsByQuoteProvenance(client,provenance):salesOrderIds);

@@ -45,6 +45,19 @@ function ActionButton({ action, inMenu = false, onAfterClick }: {
   >{action.label}</Button>;
 }
 
+/** The Next editor shares one action order across its three pages. */
+export function QuotePageActions({ leadingAction, orders, actions, primaryAction }: Pick<QuoteActionBarProps,
+  "leadingAction" | "actions" | "primaryAction"> & { orders: ReactNode }) {
+  return <div className="qe-actions">
+    {leadingAction && <ActionButton action={leadingAction} />}
+    {orders}
+    {actions.length > 0 && <FloatingMenu className="qc-secondary-actions qc-quote-action-more" menuClassName="qc-quote-action-menu" label="更多报价操作">
+      {actions.map(action => <ActionButton key={action.id} action={action} inMenu />)}
+    </FloatingMenu>}
+    {primaryAction && <ActionButton action={primaryAction} />}
+  </div>;
+}
+
 function ActionProbe({ action, variant = action.variant ?? "secondary" }: {
   action: QuoteActionDescriptor;
   variant?: QuoteActionDescriptor["variant"];

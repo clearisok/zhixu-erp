@@ -22,14 +22,14 @@ export function parseEstimateCommand(body: Record<string, unknown>): EstimateCom
   return body as EstimateCommand;
 }
 
-const editable = {
+export const editable = {
   fabrics: ["name", "composition", "segmentLengthCm", "netWidthCm", "gsm", "lossRate", "supplier", "unitPrice", "purchaseUnit"],
   trims: ["name", "specification", "usage", "unit", "lossRate", "unitPrice", "supplier"],
   otherCosts: ["name", "specification", "usage", "unit", "lossRate", "unitPrice"],
   labor: ["value", "description"],
 } as const;
-const decimals = new Set(["segmentLengthCm", "netWidthCm", "gsm", "lossRate", "unitPrice", "usage", "value"]);
-function editValues(before: object, input: object, fields: readonly string[]): object {
+const decimals = new Set(["segmentLengthCm", "netWidthCm", "gsm", "lossRate", "unitPrice", "usage", "value", "amount", "markupRate"]);
+export function editValues(before: object, input: object, fields: readonly string[]): object {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw invalid();
   const base = before as Record<string, unknown>, values = input as Record<string, unknown>;
   if (Object.keys(values).some(k => !Object.hasOwn(base, k)) || Object.keys(base).some(k => !Object.hasOwn(values, k))) throw invalid();
@@ -37,10 +37,10 @@ function editValues(before: object, input: object, fields: readonly string[]): o
   for (const [key, value] of Object.entries(values)) {
     if (!fields.includes(key)) { if (!isDeepStrictEqual(value, base[key])) throw invalid(); continue; }
     if (decimals.has(key)) {
-      if (value !== null && (typeof value !== "string" || !/^\d+(?:\.\d+)?$/.test(value))) throw invalid();
+      if (value !== null && (typeof value !== "string" || value.length > 2000 || !/^\d+(?:\.\d+)?$/.test(value))) throw invalid();
       result[key] = value === null ? null : canonicalDecimal(value as string);
     } else {
-      if (typeof value !== "string" || value.length > 10000 || (key === "purchaseUnit" && !["kg", "meter"].includes(value))) throw invalid();
+      if (typeof value !== "string" || value.length > 10000 || value.includes("\0") || (key === "purchaseUnit" && !["kg", "meter"].includes(value))) throw invalid();
       result[key] = value;
     }
   }
