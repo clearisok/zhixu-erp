@@ -64,7 +64,7 @@ class UploadCheck(TestCase):
                                      session=SimpleNamespace(jwt_token="synthetic-session", session_id="offline-session"))
         self.site = edge_personal.Intranet(authorize=self.steps.append)
         self.site.sessions.owners[self.actor] = self.owner
-        self.site.bindings[self.actor] = self.key, "test", time.monotonic()
+        self.site.bindings[self.actor] = self.key, "test"
         remote = edge_sessions.RemoteSessions()
         remote.active[self.actor] = self.key
         self.desk = SimpleNamespace(remote=True, sessions=remote, generation=self.key, actor=self.actor,

@@ -1,9 +1,11 @@
-# 织序 Next · 采购入库差
+# 织序 Next · 艾诺科个人连接
 
-2026-12-31 · main **96773d5bcf346ccc9d6b24c7f087faa8a5fd4726** · [#330 采购入库差净数](tasks/active/issue330-net-receipts.md) · [页面口径](features/NEXT_DESK.md)
+2027-01-01 · main **9719453d6a9cf90d32bd4608353f056895f4fd79** · [#332 v1](https://github.com/clearisok/zhixu-erp/issues/332) · [个人连接](features/NEXT_EDGE.md#个人只读)
 
-本次候选将采购入库差按净入库减采购量显示为单个数值，覆盖列表、排序、按单位小计与合计、Excel。逐单明细和催料保留。净差为零也可能有部分采购单尚未收足，可点开核对。无需迁移或刷新来源，未合并或部署 #330。
+本次候选取消个人连接空闲一小时后自动清除会话的限制。真实到期、断连、权限撤销和主动解绑仍会使连接失效。没有增加自动登录或保活请求。公共采集不变。
 
-前一版 [#327 发布](https://github.com/clearisok/zhixu-erp/issues/327#issuecomment-8251319977)、[物料刷新](https://github.com/clearisok/zhixu-erp/issues/327#issuecomment-8251824673) 已分别核实，待用户验收。该版本已包含拖动排序和成衣分色字段。
+仅修改内网个人进程及相关测试和文档，未发布 #332。发布会重启个人进程，须避开在途操作，既有内存会话可能需要本人重连。用户验收另行记录。
 
-[上一阶段摘要](tasks/completed/2026-12-31-before-330/CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+[#331 采购入库差净数](https://github.com/clearisok/zhixu-erp/issues/330#issuecomment-8273669240) 已于 2027-01-01 13:09 部署至 Next，公共采集已恢复，待用户验收。该次没有更新个人连接进程。
+
+[上一阶段摘要](tasks/completed/2027-01-01-before-332/CURRENT_STATE.md) · [接力](AI_HANDOFF.md)

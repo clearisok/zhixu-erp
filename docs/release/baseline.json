@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "96773d5bcf346ccc9d6b24c7f087faa8a5fd4726",
-  "verifiedAt": "2026-12-31",
+  "baselineSha": "9719453d6a9cf90d32bd4608353f056895f4fd79",
+  "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -8081,6 +8081,15 @@
       "sha256": "e10a6b79db4efc109832705e3c884e82762ddf4b821ab09e3a83812772cdca8a",
       "supersedes": "next-327-material-field-decisions-20261231",
       "changeReason": "Record D330 for signed purchase receipt differences in the list, totals and workbook. Preserve individual purchase orders and follow-up rules."
+    },
+    {
+      "id": "next-332-personal-idle-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "931b55ab87d8e56156954f7897cd99f1eafe5c9e",
+      "sha256": "c0ae42707cda7625a670f56a3929de207471072f0b150a0540f63ebec3e979ca",
+      "supersedes": "next-330-net-receipts-decisions-20261231",
+      "changeReason": "Record D332 removing the local idle timeout for valid personal sessions. Preserve expiry, revocation and connection checks."
     }
   ],
   "pages": [
