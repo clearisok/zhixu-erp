@@ -1,7 +1,7 @@
-# Next 物料详情 · 采购入库差
+# Next 艾诺科个人连接
 
-2026-12-31 · main **96773d5bcf346ccc9d6b24c7f087faa8a5fd4726** · `fix/330-purchase-receipt-net` · [#330 v1](tasks/active/issue330-net-receipts.md) · [明确确认](https://github.com/clearisok/zhixu-erp/issues/330)
+2027-01-01 · main **9719453d6a9cf90d32bd4608353f056895f4fd79** · `fix/332-keep-personal-session` · [#332 v1 与用户决定](https://github.com/clearisok/zhixu-erp/issues/332)
 
-[实现提交](https://github.com/clearisok/zhixu-erp/commit/202070dfa3b7d71b1ef6847671d587e29b1a17dc) 与远端一致。按 [D330](DECISION_LOG.md) 核对行净数、按单位小计和导出。示例两单 +8 和 -10，行差 -2。保留原逐单归属和催料。前一版已上线，本次仅开发和送审。
+按 [D332](DECISION_LOG.md#d332--个人连接取消空闲清理) 仅移除内网个人进程的空闲清理。断网模拟满一小时及八小时仍复用原会话。上游到期和撤销连接仍会清除。保持原应用、公共采集、权限、存储与自动登录策略。合并、部署与用户验收另行确认。
 
-[前一阶段接力](tasks/completed/2026-12-31-before-330/AI_HANDOFF.md) · [状态](CURRENT_STATE.md)
+[前一阶段接力](tasks/completed/2027-01-01-before-332/AI_HANDOFF.md) · [状态](CURRENT_STATE.md)

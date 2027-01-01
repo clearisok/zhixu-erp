@@ -58,6 +58,30 @@ class PersonalTests(unittest.TestCase):
         self.assertNotIn(self.b, self.site.sessions.owners)
         self.assertEqual(self.remote.dispatch(dict(actor=self.b, action="view")), "idle")
 
+    def test_idle_time_alone_does_not_drop_or_renew_a_session(self):
+        with patch("ainuoke_bridge.edge_personal.time.monotonic", return_value=0) as clock:
+            status, key = self.login(self.a, "Alpha")
+            self.assertEqual(status, "connected")
+            owner = self.site.sessions.owners[self.a]
+            for elapsed in (3599, 3600, 8 * 3600):
+                clock.return_value = elapsed
+                self.site.purge([key])
+                self.assertIs(self.site.sessions.owners.get(self.a), owner)
+            self.assertEqual(self.remote.dispatch(dict(actor=self.a, action="view")), "connected")
+            self.assertEqual(self.transport.logins, 1)
+
+    def test_real_expiry_still_drops_the_session_without_relogin(self):
+        self.site.sessions.clock = lambda: 100
+        status, key = self.login(self.a, "Alpha")
+        self.assertEqual(status, "connected")
+        owner = self.site.sessions.owners[self.a]
+        owner.expires = 100
+        self.site.purge([key])
+        self.assertTrue(owner.stopped)
+        self.assertNotIn(self.a, self.site.bindings)
+        self.assertEqual(self.remote.dispatch(dict(actor=self.a, action="view")), "idle")
+        self.assertEqual(self.transport.logins, 1)
+
     def test_response_cannot_reach_replacement_login(self):
         class Stopped(Exception):
             pass

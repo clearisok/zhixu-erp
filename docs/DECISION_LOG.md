@@ -1,5 +1,9 @@
 # 决策日志
 
+### D332 · 个人连接取消空闲清理
+
+2027-01-01 · Active · [用户决定及范围](https://github.com/clearisok/zhixu-erp/issues/332)。移除[内网个人连接](../tools/ainuoke-bridge/ainuoke_bridge/edge_personal.py)原有的 3,600 秒空闲清理条件。有效会话继续保存在内存，不额外请求上游或自动续登。上游声明的有效期、业务请求返回失效、撤销授权、断连和主动解绑仍生效。公共采集与织序自身登录不变。[空闲复用、过期及撤权测试](../tools/ainuoke-bridge/tests/test_edge_personal.py)。
+
 ### D330 · Next 采购入库差显示净数
 
 2026-12-31 · Active · [用户确认的展示范围](tasks/active/issue330-net-receipts.md)。替代 D254-A 中 W24 的欠余并列展示。每行按可核对的采购单计算净入库减采购量，将带符号的差额相加，抵平为 0。[列表与排序](../server/cargo/tracking-values.ts)、[本款小计与筛选合计](../server/cargo/tracking-totals.ts)、[Excel](../server/cargo/tracking-export.ts)共用这一数值。只在同一单位内汇总。采购单明细和 D230-A 催料保留原归属及逐单判断。需求入库差、多余仓和齐套不变。

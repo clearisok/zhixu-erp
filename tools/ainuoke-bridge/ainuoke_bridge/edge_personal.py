@@ -93,10 +93,9 @@ class Intranet:
         self.bindings.pop(actor, None)
 
     def purge(self, allowed=None):
-        for actor, (key, _, touched) in list(self.bindings.items()):
+        for actor, (key, _) in list(self.bindings.items()):
             owner = self.sessions.owners.get(actor)
-            if (not owner or not owner.valid() or time.monotonic() - touched >= 3600 or
-                    (allowed is not None and key not in allowed)):
+            if not owner or not owner.valid() or (allowed is not None and key not in allowed):
                 self.drop(actor)
 
     def handle(self, msg, seconds):
@@ -112,14 +111,13 @@ class Intranet:
                 return {"status": "rejected"}
             result = self.sessions.dispatch(msg)
             if result == "connected":
-                self.bindings[actor] = key, name, time.monotonic()
+                self.bindings[actor] = key, name
             return {"status": result}
         if actor not in self.bindings or self.bindings[actor][0] != key:
             return {"status": "idle", "error": "expired"}
         if action == "drop":
             self.drop(actor)
             return {"status": "idle"}
-        self.bindings[actor] = key, self.bindings[actor][1], time.monotonic()
         if action == "view":
             return {"status": "connected"}
         if action in ("upload", "review-draft"):
