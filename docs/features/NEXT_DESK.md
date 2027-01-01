@@ -194,6 +194,10 @@ Next 登录页、侧栏及浏览器标签共用 [B 款经纬](../tasks/active/is
 
 直采总览提供按组号索引的日历日期、时效查看资格和版本。GET /api/v1/cargo/gps/transit-times 接收 transitRevision，同时要求 order.view、style_progress.read 和 style_progress.view_history。仅在有效可见范围按实绩计算，独立于日期筛选和关键词。每种方式展示参考天数及最近十批、全期中位数和数量。样本通过原 shipment 接口复核权限和版本。缺样本为「—」，不推算。没有新增写操作。
 
+# Next 报价与月度核对 · #257 · 2026-12-27
+
+[复核清单](../tasks/active/issue257-main.md)。[报价](QUOTE_CENTER.md)保留主线价格台账入口。[关账中心](SERVER_CLOSING_ADJUSTMENT_UI.md)选月后核对价格，[生产排单](SERVER_PRODUCTION_EXECUTION.md)打开月度加工记录。两个入口仅读取已有数据，沿用原权限和原单链接。
+
 # Next 开工跟进 · 四档出运 · #230 C1 v1.1 · 2026-12-26
 
 [用户决定与验证](../tasks/active/issue230-c1-shipping-risk.md) · [D230-C1.1](../DECISION_LOG.md)。物料详情 → 跟进 → 按开工。默认未来七天，只看风险。要看完整四档，选择「全部已排单」再点「显示全部」。主表、出运建议、按供应商、按物料及变更流程保持原样。

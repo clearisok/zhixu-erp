@@ -1,11 +1,11 @@
-# 织序 Next · 面辅料国内领料与跨日冲销
+# 织序 Next · 报价、月度核对与国内领料
 
-2027-01-01 · main **d53734b2cf7525d6cdc9068258cfd668f0af7c38** · [PR #313](https://github.com/clearisok/zhixu-erp/pull/313) · [第三批整合授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284024317) · [#309 v1](tasks/active/issue309-domestic.md)
+2027-01-02 · main **d334ec21b696549e4a06029c2f35fe69276913aa** · [PR #257](https://github.com/clearisok/zhixu-erp/pull/257) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8285048773) · [七项核对](tasks/active/issue257-main.md) · [#313 同批交付](tasks/active/issue309-domestic.md)
 
-仅已核实的面辅料国内领料从未出运和未关联出运待核中排除。超出单页时，须用候选日期覆盖整款明细，避免遗漏其他日期的冲销。缺少完整依据继续待核。普通和含多余仓分别计算，原出库数、成本、需求与到厂不变。
+报价在现行价格工作台区分加成前成本、含加成估算来源与方案目标价，沿用默认修订和逐方案内估。保留原图与保存状态、模板提交保护、逐项确认价及材料规格对比。关账中心与生产排单只读查询月度价格和车间登记，不调价、不关账、不计算工资。#249 已发布的导航与台账功能不重复交付。
 
-保留主线的成衣需求计算、订单同步、批次核对、已上传发票对账及按人分项授权。额外补读默认关闭。本次整合仅使用隔离数据，远端检查、合并与统一发布由整合对话负责，用户验收。
+主线已含 #339 侧栏切换、#313 国内领料与跨日冲销校验。补采默认关闭，未证实的出库继续待核。保留分项权限、成衣需求、原出库与成本。上次 Next 应用版本为 d53734b2cf7525d6cdc9068258cfd668f0af7c38。
 
-主线已合入 [#339 侧栏切换](tasks/active/issue338-navigation.md)。保留页面离开确认、未保存输入保护、加载反馈和出运来源限制。第一轮整合已送达 `66cf200f06e2ee7bd7ab9723d12b3f7d4e41c9c7`，本次在同一分支完成[第二轮复测](tasks/active/issue309-domestic.md#同步侧栏切换后复测)，含侧栏切换和台账加载。
+两项各自 CI 通过并合入后统一发布 Next。[#309 v1 另行授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284041494) 在读取端、接收端和公共采集端升级后协调启用只读补采、完整同步和样本核对。不得新建采集账号、改变预算或写权限。业务验收待用户确认。
 
-[本次主线](tasks/completed/2027-01-01-313-navigation/main-CURRENT_STATE.md) · [前次整合](tasks/completed/2027-01-01-313-navigation/313-CURRENT_STATE.md) · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)
+[上次主线](tasks/completed/2027-01-02-257-main/CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-02-257-pr/CURRENT_STATE.md)

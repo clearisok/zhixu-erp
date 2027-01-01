@@ -1,3 +1,4 @@
+import { needsPriceReview } from "../../../server/closing/price-review";
 import type { readClosingYear } from '../../../server/closing/annual-service';
 import type { ClosingYearQuery } from '../../../server/closing/annual-contract';
 import { sumClosingAmounts, type ExactClosingAmount } from '../../../server/closing/contract';
@@ -62,13 +63,18 @@ export function parseClosingYear(value: unknown, query: ClosingYearQuery, view: 
     same(month.basis, frozen ? 'frozen_financial_snapshot' : 'current_adopted_order_reference');
     summary(month.garmentSalesCny, 'CNY', view.sale, portions); summary(month.processingUsd, 'USD', view.work, portions);
   }
+  if (query.priceReview) {
+    if (!view.sale && !view.work) invalidClosingResponse();
+    same(pending, 0);
+    for (const month of months.map(obj)) same(month.portions, month.month === query.priceReview.month ? total : 0);
+  }
   same(assigned + pending, total); const totals = obj(row.totals); keys(totals, ['garmentSalesCny', 'processingUsd']);
   summary(totals.garmentSalesCny, 'CNY', view.sale, assigned); summary(totals.processingUsd, 'USD', view.work, assigned);
   annualTotal(totals.garmentSalesCny, months.map(value => obj(value).garmentSalesCny));
   annualTotal(totals.processingUsd, months.map(value => obj(value).processingUsd));
   const items = arr(row.items, query.limit); same(items.length, Math.min(query.limit, Math.max(0, total - query.offset))); const seen = new Set<string>();
   for (const value of items) {
-    const item = obj(value); keys(item, ['id', 'order', 'month', 'quantity', 'colorId', 'colorName', 'executor', 'basis', 'issues', 'executionReview', 'garmentSale', 'processing']);
+    const item = obj(value); keys(item, ['id', 'order', 'month', 'quantity', 'colorId', 'colorName', 'executor', 'basis', 'issues', 'executionReview', 'garmentSale', 'processing', ...(query.priceReview ? ['priceReview'] : [])]);
     const order = obj(item.order); keys(order, ['id', 'orderNo', 'businessType', 'styleNo', 'factoryStyleNo', 'customerName', 'brandName', 'quantity', 'completedQuantity', 'deliveryDate', 'productionStatus']);
     const owner = uid(order.id); str(order.orderNo); member(order.businessType, ['ainuoke_contract', 'processing']);
     for (const key of ['styleNo', 'factoryStyleNo', 'customerName', 'brandName']) nullable(order[key], value => str(value, true));
@@ -97,6 +103,33 @@ export function parseClosingYear(value: unknown, query: ClosingYearQuery, view: 
       if (obj(month.period).status === 'locked') { same(r.requiresReview, false); same(r.lockedSnapshotPreserved, true); }
     }
     yearAmount(item.garmentSale, 'CNY', view.sale, order.businessType === 'processing'); yearAmount(item.processing, 'USD', view.work);
+    if (query.priceReview) {
+      same(item.month, query.priceReview.month);
+      const e = obj(item.priceReview);
+      keys(e, ['currentVersion', 'salesVersion', 'workVersion', 'saleReference', 'saleReason', 'workReason']);
+      for (const key of ['currentVersion', 'salesVersion', 'workVersion']) nullable(e[key], v => num(v, 1));
+      const sale = view.sale && order.businessType !== 'processing' && obj(item.garmentSale).visibility === 'allowed';
+      const work = view.work && obj(item.processing).visibility === 'allowed';
+      if (!sale && !work) invalidClosingResponse();
+      const frozen = basis.kind === 'frozen_financial_snapshot';
+      const month = obj(months[Number(query.priceReview.month.slice(5)) - 1]);
+      const taxMissing = month.period === null || obj(month.period).taxRatePercent === null;
+      if (!sale) { same(e.salesVersion, null); same(e.saleReason, null); }
+      if (!work) { same(e.workVersion, null); same(e.workReason, null); }
+      if (frozen) {
+        same(e.saleReason, null); same(e.workReason, null);
+        same(e.salesVersion !== null, sale && channels.has('sales'));
+        same(e.workVersion !== null, work && channels.has('work'));
+      }
+      nullable(e.saleReason, code); nullable(e.workReason, code);
+      if (e.saleReference !== null) {
+        if (!sale || frozen || !taxMissing || obj(item.garmentSale).reason !== 'period_tax_required'
+          || e.saleReason !== null || e.currentVersion === null) invalidClosingResponse();
+        decimal(e.saleReference);
+      }
+      if (query.priceReview.filter === 'pending' && !needsPriceReview(item as unknown as ClosingYear["items"][number], taxMissing))
+        invalidClosingResponse();
+    }
   }
   return row as unknown as ClosingYear;
 }

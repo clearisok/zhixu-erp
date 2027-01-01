@@ -1,3 +1,5 @@
+2027-01-02 · main **d334ec21b696549e4a06029c2f35fe69276913aa** · [PR #257](https://github.com/clearisok/zhixu-erp/pull/257) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8285048773) · [七项核对](tasks/active/issue257-main.md) · [#313 同批交付](tasks/active/issue309-domestic.md)
+
 2027-01-01 · main **d53734b2cf7525d6cdc9068258cfd668f0af7c38** · [PR #313](https://github.com/clearisok/zhixu-erp/pull/313) · [第三批整合授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284024317) · [#309 v1](tasks/active/issue309-domestic.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [PR #339](https://github.com/clearisok/zhixu-erp/pull/339) · [#338 侧栏切换](https://github.com/clearisok/zhixu-erp/issues/338) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/338#issuecomment-8283403260) · [操作对照与复测](tasks/active/issue338-navigation.md)
@@ -135,6 +137,8 @@
 2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#266 价格方案与保存范围 v1 · 待评审](tasks/active/issue266-quote-price-plans.md) · [报价中心](features/QUOTE_CENTER.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#263 新模块开工](features/CODEX_CONSOLE.md#新模块开工) · [对话自动接入](features/CODEX_CONSOLE.md#自动接入) · [表格](https://github.com/users/clearisok/projects/1/views/7) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2026-12-27 · main **c36fe5e616246002822944e1ead7a64f3a4b1e19** · [#257](https://github.com/clearisok/zhixu-erp/pull/257) · [余项、编号与核对记录](tasks/active/issue257-main.md)
 
 2026-12-27 · main **d5d7e099923ad8361559b24b1b0210d6910dfdd2** · [#263 开发控制台](features/CODEX_CONSOLE.md) · [表格](https://github.com/users/clearisok/projects/1/views/7) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

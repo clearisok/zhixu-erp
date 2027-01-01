@@ -268,6 +268,10 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 
 2026-12-27 · Active · [用户范围与方案 v2](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099612765)。补充 D263。[本机发现](../scripts/codex-console/discovery.mjs)只读本仓库独立对话的目录、名称、分支和活动元数据。对话活动不证明正在开发。明确任务事件或独立工作树可核验的提交与 PR 引用才建立本轮对应。复用 Issue，其他对话集中在原私有 Project 内一条[固定身份的草稿索引](../scripts/codex-console/github.mjs)。不读消息、工具内容或环境转储。历史关联不自动延续到新一轮，不生成开发心跳。验收、合并及发布边界仍按 D263。新主线 [#264](https://github.com/clearisok/zhixu-erp/pull/264) 的事件缺失保护对自动发现同样生效。发现关联不补造事件，不降低上次成功的事件数。
 
+### D254-B · 车间月度登记和关账价格只读核对
+
+2026-12-26 · Active · [#254 的 N1、N2](tasks/active/issue254-next-ideas.md)。[价格核对](features/SERVER_CLOSING_ANNUAL_READ.md)保留冻结金额与原单成交版本的区别。[车间清单](features/SERVER_PRODUCTION_EXECUTION.md)仅对有明确同月实际起止及可追溯更正的排单展示试算。跨月的登记差额仅供核查，不能代替月度实报。两者不互相推导，不新增实际完成、计薪、改价或关账写入。延续 D169–172 的价格和数量边界。
+
 ### D263 · 开发控制台的证据与写入范围
 
 2026-12-27 · Active · [用户授权和方案 v1](https://github.com/clearisok/zhixu-erp/issues/263)。在原 [Project #1](https://github.com/users/clearisok/projects/1/views/7) 复用已有 Issue。一行可列多个 PR，每个 PR 可关联多个 Issue。原业务 Status 和自动化继续独立运作。同步限新列，不能批准、合并、关闭、触发部署或产生业务写入。

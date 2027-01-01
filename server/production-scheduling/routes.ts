@@ -5,6 +5,7 @@ import { HttpError } from "../http/errors.js";
 import { assertMutationBoundary, readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
 import { executeProductionPlan, listProductionPlanGroups, listProductionPlanOrders, previewProductionPlan, readOrderProductionPlans, readProductionAssignment, readProductionPlanReceipt, readProductionQueue } from "./service.js";
+import { readMonthlyExecutions } from "./monthly-execution-service.js";
 import { parsePlanHistoryQuery } from "./read-contract.js";
 import { executeProductionExecution, previewProductionExecution, readProductionExecutionHistory } from "./execution-service.js";
 import { executeOrderTracking, previewOrderTracking, readOrderTracking, readOrderTrackingHistory } from "./tracking-service.js";
@@ -42,6 +43,10 @@ export async function routeProductionScheduling(request: IncomingMessage, respon
       const query = parseOrderTrackingHistoryQuery(url.searchParams);
       sendJson(response, 200, await readOrderTrackingHistory(dependencies.pool, actor, tracking[2], query.offset, query.asOfVersion));
     }
+    return true;
+  }
+  if (url.pathname === prefix + "/monthly-executions") {
+    sendJson(response, 200, await readMonthlyExecutions(dependencies.pool, actor, url.searchParams));
     return true;
   }
   if (url.pathname === prefix + "/orders") { sendJson(response, 200, await listProductionPlanOrders(dependencies.pool, actor, url.searchParams)); return true; }

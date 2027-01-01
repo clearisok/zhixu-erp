@@ -23,3 +23,11 @@ scope使用保存的月份执行归属或财务快照；未分配明确单列，
 当前是后端只读API，未接年度严格客户端、月份HTTP写协议、导航或React。没有改Browser、Quote/PV/CCT、财务版本、生产/来源量或任何现有库；没有真实Source查询、用户账号操作、合并、正式部署、环境切换和旧资产退役。旧兼容写入口尚未整体关闭。
 
 实现：annual-contract/model/service、原closing/routes、month-plan-service内部读取提取。合成owned PG/HTTP、价格资格/冻结/过滤与更正正负控见[当前阶段](../tasks/active/closing-annual-read-2026-10-27.md)。实际检查分源，不借前G2b163/旧G1发布套件或旧镜像结果；68能力状态不提升，完整Goal继续。
+
+## Next 月度价格核对 · 2026-12-26 · #254 N1
+
+在同一只读事务中向年度 GET 同时传入同年 `priceMonth=YYYY-MM` 与 `priceFilter=pending|all`。无此参数时保留原年度响应。只在有原关账三项权限并有销售或工价查看权时返回对应价格依据。沿用搜索、生产进度和执行方范围，仅月内匹配片段进入汇总及分页，待分月不擅自归属。沿用完整性、载荷和订单数上限。
+
+开放月份仅在成交依据可用且仅缺税率时允许另列原单参考销售单价，金额保持不完整。按订单、分配行及类别比较已有财务分配与当前成交版本，同名颜色不互配。确认或锁定时仅展示已冻结单价，原单后续改版、执行更正只作提醒。一类金额无权限时不补出该类单价、版本、原因或待核统计。没有新的写接口、计价规则或权限。
+
+证据见 [价格依据](../../server/closing/price-review.ts)、[年度读取](../../server/closing/annual-service.ts)、[权限及冻结测试](../../server/integration/closing-annual-read.integration.test.ts)。
