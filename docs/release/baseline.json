@@ -8240,6 +8240,15 @@
       "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
       "supersedes": "issue298-sync-audit-integration-c397116b",
       "changeReason": "Preserve the sync audit evidence when integrating the Next home screen metadata from PR #305."
+    },
+    {
+      "id": "issue298-sync-audit-integration-332569c2",
+      "kind": "document",
+      "path": "docs/features/AINUOKE_SYNC_AUDIT.md",
+      "recordedAtSha": "49ac2d35b7630fa3b0a41a12a927df84273ce4bc",
+      "sha256": "0aeb7b47d25491868955052505244cb8238b4137a780e7c048d1f1a6e178132a",
+      "supersedes": "issue298-sync-audit-integration-63114b38",
+      "changeReason": "Preserve the unchanged sync audit document and its evidence when integrating the shipping header and quote follow-up tasks from PRs #322 and #316."
     }
   ],
   "pages": [
