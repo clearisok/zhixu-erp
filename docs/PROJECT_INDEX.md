@@ -1,3 +1,7 @@
+2027-01-01 · main **b526934bbcd1449f5d8cf120f195c274b660e5c5** · [PR #278 · 货款申请观察 v1 A02b](https://github.com/clearisok/zhixu-erp/pull/278) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/274#issuecomment-8279136550)
+
+2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#273 订单同步](https://github.com/clearisok/zhixu-erp/issues/273) · [#274 货款观察](https://github.com/clearisok/zhixu-erp/issues/274) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2027-01-01 · main **332569c2e39d4ced33095d7512e3bb0cfb57cd63** · [PR #299 · 同步记录 v1](https://github.com/clearisok/zhixu-erp/pull/299) · [第一批整合授权](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8278676745)
 
 2026-12-30 · main **63114b38fadbd5ad1f308b1d17ff2714fe22bc8b** · [#298 同步记录 v1 本机验收](tasks/active/issue298-sync-audit.md)

@@ -1,9 +1,9 @@
-# 织序 Next · 同步记录 v1
+# 织序 Next · 货款申请观察 v1 A02b
 
-2027-01-01 · main **332569c2e39d4ced33095d7512e3bb0cfb57cd63** · [PR #299 · 同步记录 v1](https://github.com/clearisok/zhixu-erp/pull/299) · [第一批整合授权](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8278676745)
+2027-01-01 · main **b526934bbcd1449f5d8cf120f195c274b660e5c5** · [PR #278 · 货款申请观察 v1 A02b](https://github.com/clearisok/zhixu-erp/pull/278) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/274#issuecomment-8279136550)
 
-`feat/module-298` 从 `a89a1048` 引入 #316 合并提交，保留 #322、#316 与同步审计的历史记录及 UI 证据。与原送审版本相比，同步记录页面、样式、接口和专项测试不变。
+`fix/ainuoke-p1-payment-274` 从 `1b763e67` 合入 #299 之后的主线，保留 #322、#316、#299 以及工具箱授权。不带入 #277 订单同步分支。四项仅需切换 Next 网站应用，保留个人服务、接收端、数据库与采集配置。
 
-按上方基线检查[两项 UI 影响路径](release/ui-changes/issue298-sync-audit.json)，重跑构建和[同步回归](tasks/active/issue298-sync-audit.md)。结果回链 [#298](https://github.com/clearisok/zhixu-erp/issues/298)。本次交付到原分支为止，正式鉴权保留，免登录配置限本机。
+[货款观察隔离验证](tasks/active/issue274-payment.md)覆盖 1,001 笔绑定、指定目标、重复提交、历史快照和权限。按本次主线复核，结果与发布证据回链 [#274](https://github.com/clearisok/zhixu-erp/issues/274)。发布前验证备份、隔离恢复和回退，用户自行验收。
 
-[上次主线](tasks/completed/2027-01-01-299-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-299-pr/AI_HANDOFF.md)
+[上次主线](tasks/completed/2027-01-01-278-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-278-pr/AI_HANDOFF.md)

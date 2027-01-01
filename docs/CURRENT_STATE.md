@@ -1,9 +1,9 @@
-# 织序 Next · 同步记录 v1
+# 织序 Next · 货款申请观察 v1 A02b
 
-2027-01-01 · main **332569c2e39d4ced33095d7512e3bb0cfb57cd63** · [PR #299 · 同步记录 v1](https://github.com/clearisok/zhixu-erp/pull/299) · [第一批整合授权](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8278676745)
+2027-01-01 · main **b526934bbcd1449f5d8cf120f195c274b660e5c5** · [PR #278 · 货款申请观察 v1 A02b](https://github.com/clearisok/zhixu-erp/pull/278) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/274#issuecomment-8279136550)
 
-同步记录 v1 保留正式登录、双权限与只读查询。筛选待应用时禁止导出，查询前指出无效条件，导出前列明全部命中批次与同批合同范围。此前已用隔离样例完成 [Safari 验收步骤](tasks/active/issue298-sync-audit.md)。
+[已有货款目标](features/AINUOKE_PAYMENT_REQUESTS.md)按有效订单核对全部可信绑定，避免其他订单累计超过千笔后本单无法读取或发布。新启用仍需完整核验。保留审批、权限、金额、快照、防重和审计。货款申请不推断银行实付，未启用新目标。
 
-本分支包含 #322 出运页头与 #316 报价待办，沿用主线权限和业务口径。第一批由整合对话核对 CI、合并和统一发布，用户另行验收。
+第一批已合并 [#322 出运页头](https://github.com/clearisok/zhixu-erp/pull/322)、[#316 报价待办](tasks/active/issue275/quote-tasks-v310.md)、[#299 同步记录](tasks/active/issue298-sync-audit.md)。#278 以三项合并后的主线为基线，不包含 #277。按授权，四项复测、CI 和合并全部完成后统一发布 Next，无数据库迁移。用户另行验收。[此前线上版本](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8277452965) · [最新发布记录](https://github.com/clearisok/zhixu-erp/issues/274)
 
-[上次主线](tasks/completed/2027-01-01-299-main/CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-299-pr/CURRENT_STATE.md)
+[上次主线](tasks/completed/2027-01-01-278-main/CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-278-pr/CURRENT_STATE.md)
