@@ -1,3 +1,5 @@
+2027-01-01 · main **167548f30e04b045d135deea4c160fa00f01c7f0** · [#338 侧栏切换](https://github.com/clearisok/zhixu-erp/issues/338) · [操作对照与浏览器复测](tasks/active/issue338-navigation.md)
+
 2027-01-01 · main **c6543e590498d0c4f66dc4875ee23279e9a023d4** · [PR #325](https://github.com/clearisok/zhixu-erp/pull/325) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690) · [已上传发票对账 v3.1](tasks/active/issue315-toolbox.md)
 
 2026-12-31 · main **a483099138238d9b3edc5bcabf2ececc1e8e5776** · [#315 已上传发票发起对账](tasks/active/issue315-toolbox.md) · [用户授权](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · `feat/module-315` · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)
