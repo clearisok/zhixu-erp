@@ -84,13 +84,30 @@ window.deskPlan = (() => {
     const open = new Set([...el("Groups").querySelectorAll("details[open]")].map(d => d.parentElement.dataset.group));
     const selected = data.groups.filter(g => g.selected && !g.issue);
     const balanced = selected.length > 0 && data.difference === "0.00" && (data.trial || !!data.text);
-    const original = `原表 ${data.count} 行 · ${money(data.original)} 元`;
+    const original = `${data.originalPP ? "原单" : "原表"} ${data.count} 行 · ${money(data.original)} 元`;
     el("Supplier").textContent = data.supplier;
     el("Source").dataset.original = original;
     el("Source").textContent = `${original} · 已选净调整 ${money(data.net)} 元`;
     const groups = record ? selected : data.groups;
     el("Groups").innerHTML = groups.map(g => rowHTML(g, !auto && open.has(g.id))).join("");
     el("Check").hidden = !!record;
+    const pp = data.originalPP;
+    if (pp) {
+      for (const box of el("Groups").querySelectorAll("input[type=checkbox]")) box.disabled = true;
+      const info = el("PPInfo");
+      const checked = record?.state === "draft";
+      info.replaceChildren(...[
+        !record && pp.pp, data.count + " 行", "原额 " + money(data.original),
+        (checked ? "更新前已调整 " : "已调整 ") + money(pp.adjusted),
+        (checked ? "本次调整 " : "本次需调整 ") + money(pp.delta),
+        (checked ? "已核实 " : "目标 ") + money(data.target) + " 元",
+      ].filter(Boolean).map(item => {
+        const field = document.createElement("span");
+        field.textContent = item;
+        return field;
+      }));
+      info.hidden = false;
+    }
     if (record) {
       for (const field of el("Groups").querySelectorAll("input[data-line]"))
         field.replaceWith(document.createTextNode(money(field.value)));
@@ -98,7 +115,7 @@ window.deskPlan = (() => {
       deskClient.showRule(record.rule);
     }
     el("Result").hidden = false;
-    el("Run").textContent = "按原表重新匹配";
+    el("Run").textContent = pp ? "读取并核算" : "按原表重新匹配";
     el("State").textContent = record ? "" : data.trial ? "试算待确认" : balanced ? "已核平" : "";
     el("State").className = data.trial ? "badge review" : balanced ? "badge done" : "";
     const warnings = [];

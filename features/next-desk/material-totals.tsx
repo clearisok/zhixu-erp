@@ -7,14 +7,15 @@ import {
   type ColumnTotal,
   type TrackingTotals,
 } from "../../server/cargo/tracking-totals";
-import { fmt } from "./material-settings";
+import { fmt, gapTone } from "./material-settings";
 
 type Key = (typeof quantityFields)[number];
 const compactLabel = (key: Key) => key === 23 ? "实物入库" : key === 14 ? "含余出库" : columns[key];
 
 function result(key: Key, a: ColumnTotal) {
   if (!a.known) return a.pending ? "待核" : "—";
-  if (key !== 11 && key !== 22) return fmt(a.sum);
+  if (key === 22) return <span className={gapTone(a.sum)}>{fmt(a.sum)}</span>;
+  if (key !== 11) return fmt(a.sum);
   return (
     <>
       {a.short > 0 && <span className="mt-deficit">欠 {fmt(a.short)}</span>}

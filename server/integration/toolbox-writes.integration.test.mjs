@@ -11,12 +11,16 @@ import { isolatedTools, missing, source, writeExamples } from "./toolbox-persona
 
 const options = { skip: missing, timeout: 120000 };
 
-async function setup(t) {
+async function setup(t, manualEdge = false) {
   const f = await startFulfillment(t);
-  const tools = await isolatedTools(t, { writes: true });
+  const tools = await isolatedTools(t, manualEdge ? {
+    edgeUploadUsers: new Set([(await f.request("finance", "auth/me")).user.id]),
+    transport: "toolbox-edge-fixture.py",
+  } : { writes: true });
   writeExamples(tools.base);
   const policy = {
-    site: createToolSite(source, "public", tools.socket, "write"),
+    site: createToolSite(source, "public", tools.socket, manualEdge ? "intranet-simulation" : "write"),
+    ...(manualEdge ? { edgeUploadUsers: new Set() } : {}),
     audience: { upload: new Set(), reconcile: new Set() },
     enabled: new Set(["upload", "plan", "review"]),
   };
@@ -154,6 +158,40 @@ function confirmed(doc) {
   const { id, revision, number } = doc;
   return { confirmed: true, exclusive: true, reviewed: true, jobs: [{ id, revision, number }] };
 }
+
+test("manual intranet upload never drains old batches or duplicates a confirmed document", options, async (t) => {
+  const { employee, policy, tools } = await setup(t, true);
+  const a = await employee("finance", "sample-one");
+  const paths = [await a.upload("contract.pdf"), await a.upload("invoice.pdf")];
+  const old = await Promise.all(paths.map(path => a.wait(path, ["checked", "ready"])));
+  await a.task(paths[0] + "/submit", confirmed(old[0]), 403);
+  policy.edgeUploadUsers.add(a.id);
+  await a.replace("sample-two");
+  await a.task("review/draft", {}, 403, { "X-Tool-Review": "1" });
+  await a.task("batches", { mode: "auto" }, 403, { "X-Tool-Upload": "1" });
+  await assert.rejects(readFile(join(tools.storage, a.id, "review-grant")), { code: "ENOENT" });
+  for (const [i, path] of paths.entries()) {
+    await a.task(path + "/submit", confirmed(old[i]), 409);
+    assert.equal((await a.task(path + "/recheck", {})).queued, 1);
+  }
+  const fresh = await Promise.all(paths.map(path => a.wait(path, ["checked", "ready"])));
+  assert.deepEqual(await a.writes(), []);
+  for (const [i, path] of paths.entries()) {
+    assert.notEqual(fresh[i].revision, old[i].revision);
+    const submit = path + "/submit";
+    const data = confirmed(fresh[i]);
+    await a.task(submit, { ...data, confirmed: false }, 409);
+    await a.task(submit, { ...data, exclusive: false }, 409);
+    const pair = await Promise.all([1, 2].map(() => a.task(submit, data, [200, 409])));
+    assert.deepEqual(pair.map(x => x.status).sort(), [200, 409]);
+    await a.wait(path, ["done"]);
+    await a.task(submit, data, 409);
+    assert.equal((await a.task(path + "/recheck", {})).queued, 0);
+  }
+  assert.deepEqual(await a.writes(), [
+    "2 contract-file", "2 contract-confirm", "2 invoice-file", "2 invoice-save", "2 invoice-after-save",
+  ]);
+});
 
 test(
   "reconciliation uses the original payment form, saves only a draft, verifies it and consumes one preview",

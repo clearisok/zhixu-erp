@@ -28,6 +28,8 @@
 
 ## Junto Next 个人连接 · 2026-12-23
 
+2027-01-01 · [#332](https://github.com/clearisok/zhixu-erp/issues/332) 取消内网个人连接的空闲一小时限制。只要上游会话和本次授权仍有效，即使长时间未操作也可继续使用。上游失效、连接撤销或进程重启后，账号配置与内存中的会话状态可能不同。启用自动登录时，主动登录织序会触发连接检查。刷新账号状态不会自动重新登录。详见[个人连接规则](NEXT_EDGE.md#个人只读)。
+
 个人连接于 2026-12-23 18:03 在 Junto Next 首次上线，版本 22a283be。[备份、隔离恢复及发布实测](../tasks/active/issue221-personal-ainuoke-20261223.md#junto-next-发布实测)保留首次验证的范围。[后续维护与本人验收](../tasks/active/issue221-personal-ainuoke-20261223.md#后续发布与维护)区分网页、物料采集和个人连接服务的独立版本。尚待真实员工验证绑定、席位与续登。
 
 [需求、授权与验收](../tasks/active/issue221-personal-ainuoke-20261223.md)。[设置页](../../features/ainuoke-api/components/personal-account-page.tsx)读取本人状态。服务端用活跃织序会话的用户 UUID 作为唯一主体，不接受代管。旧页面使用校验头和状态版本防止误操作，写入还要经过同源和请求头检查。每个真实 Next 用户均可自助配置，沿用原身份生命周期，不分配新角色或报表权限。

@@ -23,7 +23,12 @@ export function writeExamples(directory) {
   });
 }
 
-export async function isolatedTools(t, { writes = false, planDrafts = false } = {}) {
+export async function isolatedTools(t, {
+  writes = false, planDrafts = false, edgeUploadUsers, edgeReviewUsers, grantSocket,
+  transport = "toolbox-transport-fixture.py",
+} = {}) {
+  if (transport !== "toolbox-transport-fixture.py" && transport !== "toolbox-edge-fixture.py")
+    throw Error("unknown test transport");
   const base = await mkdtemp(join(tmpdir(), "pt-"));
   const state = join(base, "state");
   const storage = join(base, "data");
@@ -36,13 +41,15 @@ export async function isolatedTools(t, { writes = false, planDrafts = false } = 
     '#!/bin/sh\nexec "' +
       runtime.replace(/[\\"$`]/g, "\\$&") +
       '" -B "' +
-      resolve("server/integration/toolbox-transport-fixture.py") +
+      resolve("server/integration", transport) +
       '"\n',
     { mode: 0o700 },
   );
   const vault = new Vault(state, randomBytes(32));
   await vault.checkKey();
-  const owner = new PersonalTools({ root: source, python: exe, storage, readOnly: !writes, planDrafts });
+  const owner = new PersonalTools({
+    root: source, python: exe, storage, readOnly: !writes, planDrafts, edgeUploadUsers, edgeReviewUsers, grantSocket,
+  });
   let now = Date.now();
   const accounts = new Accounts(vault, owner, () => now);
   const socket = join(base, "account.sock");
