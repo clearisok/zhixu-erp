@@ -39,3 +39,9 @@
 - npm test 1,168 项，test:production-planning 143 项、test:production-execution 44 项、test:order-tracking 30 项。
 - migration-activation 8 项，物料追踪、需求、数量和排单联合检查 37 项。涵盖首次迁移、从 0083 追加 0084、拒绝历史校验值漂移及无写入的只读检查。
 - check:release-baseline 相对上述 main 通过，50 个 UI 路径。test:release-baseline 192 项通过。以上用例存在交集，未合计为独立用例数。
+
+## 远端回归补充
+
+首轮服务端检查在旧存储测试中发现总表数与列举的表名不一致。补录 0084 两个表名，继续同时断言总数和精确表名。用隔离 PostgreSQL 重跑共享内容和存储 4 项、迁移 8 项通过。含 Docker 专用恢复步骤的完整服务端流程由 GitHub Actions 验证。
+
+Next 运行数据库角色由现有 [access.sql](../../../scripts/local-edition/access.sql) 在显式初始化时取得新表权限。已有副本升级需在 0084 后同步这两条授权。已用该角色验证读取、插入、更新草稿、只追加历史，拒绝改写历史和清表。没有调整员工的应用权限。

@@ -7,3 +7,5 @@
 [前一阶段接力](tasks/completed/2027-01-01-before-334/AI_HANDOFF.md)
 
 功能提交 `d734660a9e4d9cb19be72220d04c13f1691ee24c`。工程检查和隔离回读通过，见[测试记录](tasks/active/issue334-production-board.md#测试记录)。远端交付以 #334 的 PR 和 SHA 回读为准。
+
+[首轮 CI 补充](tasks/active/issue334-production-board.md#远端回归补充) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) 追加 0084 表名核验和 Next 运行角色权限测试。仅在隔离库执行。
