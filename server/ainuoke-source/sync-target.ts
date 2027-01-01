@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { freezePhysicalOrderGroups } from '../sales-orders/effective-attribution.js';
 import { SourceError } from './contract.js';
 import { boundOrders, supportsSourceAttribution, type BoundSourceOrder } from './service.js';
 import type { SyncJob } from './sync-queue.js';
@@ -21,25 +22,40 @@ export async function locateSyncTarget(c: PoolClient, job: SyncJob, fingerprint:
   if (!entry || entry.sales_contract_no !== job.sales_contract_no) return conflict('catalog_identity_changed');
   if (!entry.enabled || entry.account_fingerprint !== fingerprint) return conflict('source_account_mismatch');
 
-  const links = (await c.query(`SELECT id,sales_order_id,external_id,sales_contract_no
-    FROM sales_order_source_links WHERE source_system='ainuoke' AND source_entity_type='sales_contract'
-    AND (external_id=$1 OR (btrim(sales_contract_no)<>'' AND upper(btrim(sales_contract_no))=upper(btrim($2))))
-    ORDER BY sales_order_id,id FOR SHARE`, pair)).rows;
-  const mirrors = (await c.query(`SELECT sales_order_id,source_id,sales_contract_no
-    FROM ainuoke_sales_order_contract_mirrors WHERE source_id=$1 OR sales_contract_no=$2
-    ORDER BY sales_order_id FOR SHARE`, pair)).rows;
-  if (!links.length && !mirrors.length) return {kind:'unbound'};
-  const link = links[0], mirror = mirrors[0];
-  if (links.length !== 1 || mirrors.length !== 1 || link.sales_order_id !== mirror.sales_order_id
-      || link.external_id !== job.source_id || mirror.source_id !== job.source_id
-      || link.sales_contract_no !== job.sales_contract_no || mirror.sales_contract_no !== job.sales_contract_no)
-    return conflict();
+  // Resolve without row locks. A manual refresh holds the physical orders
+  // before taking a mirror lock, so waiting here with either source row
+  // locked would invert that order.
+  async function readPair(lock: boolean) {
+    const links = (await c.query(`SELECT id,sales_order_id,external_id,sales_contract_no
+      FROM sales_order_source_links WHERE source_system='ainuoke' AND source_entity_type='sales_contract'
+      AND (external_id=$1 OR (btrim(sales_contract_no)<>'' AND upper(btrim(sales_contract_no))=upper(btrim($2))))
+      ORDER BY sales_order_id,id${lock?' FOR SHARE':''}`, pair)).rows;
+    const mirrors = (await c.query(`SELECT sales_order_id,source_id,sales_contract_no
+      FROM ainuoke_sales_order_contract_mirrors WHERE source_id=$1 OR sales_contract_no=$2
+      ORDER BY sales_order_id${lock?' FOR SHARE':''}`, pair)).rows;
+    if (!links.length && !mirrors.length) return {kind:'unbound'} as const;
+    const link = links[0], mirror = mirrors[0];
+    if (links.length !== 1 || mirrors.length !== 1 || link.sales_order_id !== mirror.sales_order_id
+        || link.external_id !== job.source_id || mirror.source_id !== job.source_id
+        || link.sales_contract_no !== job.sales_contract_no || mirror.sales_contract_no !== job.sales_contract_no)
+      return {kind:'conflict'} as const;
+    return {kind:'linked',link} as const;
+  }
+  const initial = await readPair(false);
+  if (initial.kind === 'unbound') return initial;
+  if (initial.kind === 'conflict') return conflict();
+  const {link} = initial;
 
   const effectiveId = await supportsSourceAttribution(c)
     ? (await c.query('SELECT effective_order_id FROM sales_order_effective_identities WHERE original_order_id=$1',
         [link.sales_order_id])).rows[0]?.effective_order_id
     : link.sales_order_id;
   if (!effectiveId) return conflict();
+  const members = await freezePhysicalOrderGroups(c,[effectiveId]);
+  if (!members.includes(link.sales_order_id)) return conflict();
+  const locked = await readPair(true);
+  if (locked.kind !== 'linked' || locked.link.id !== link.id
+      || locked.link.sales_order_id !== link.sales_order_id) return conflict();
   try {
     // Re-expand ALL trusted links on this effective order, including other
     // original orders. Keep the existing duplicate and processing guards.

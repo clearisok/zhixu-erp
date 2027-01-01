@@ -6,7 +6,7 @@ import {finishInitialBatch, startCatalogFixture} from './ainuoke-catalog-fixture
 import {locateSyncTarget} from '../ainuoke-source/sync-target.js';
 import {accountFingerprint} from '../ainuoke-source/collector.js';
 import {SourceError} from '../ainuoke-source/contract.js';
-import {writeAttributionHeadInTransaction} from '../sales-orders/effective-attribution.js';
+import {freezePhysicalOrderGroups,lockEffectiveAttribution,writeAttributionHeadInTransaction} from '../sales-orders/effective-attribution.js';
 import {createSalesOrder} from '../sales-orders/repository.js';
 import {boundOrders} from '../ainuoke-source/service.js';
 import {runSyncTick} from '../ainuoke-source/sync-worker.js';
@@ -415,4 +415,46 @@ test('verified Next order details publish from a 1001-row directory without losi
     assert.equal(rows.length,1);
     assert.equal(rows[0].result.status,'applied');
   } finally {await close();}
+});
+
+test('manual refresh can lock its mirror while the sync worker waits for the physical order',{timeout:30000},async()=>{
+  const f=await startCatalogFixture();
+  const manual=await f.pool.connect(),worker=await f.pool.connect();
+  let manualOpen=true;
+  try {
+    await manual.query('BEGIN');
+    await worker.query('BEGIN');
+    await worker.query("SET LOCAL lock_timeout='10s'");
+    const job=(await worker.query("SELECT * FROM ainuoke_sync_jobs WHERE source_id='1' FOR UPDATE")).rows[0];
+    const owner=(await manual.query("SELECT sales_order_id FROM ainuoke_sales_order_contract_mirrors WHERE source_id=$1",[job.source_id])).rows[0].sales_order_id;
+    const pid=(await worker.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    await freezePhysicalOrderGroups(manual,[owner]);
+    await lockEffectiveAttribution(worker);
+    await worker.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['ainuoke-source:'+f.sourceKey]);
+    const pending=locateSyncTarget(worker,job,accountFingerprint(selectedConfig)).catch((error:unknown)=>({kind:'error' as const,error}));
+    try {
+      // Wait for a real lock dependency, not a timing guess. NOWAIT keeps a
+      // regression from turning into a deadlock in the disposable database.
+      const until=Date.now()+5000;
+      while(!(await manual.query('SELECT pg_backend_pid()=ANY(pg_blocking_pids($1)) AS waiting',[pid])).rows[0].waiting){
+        assert.ok(Date.now()<until,'worker should be waiting on the manual refresh');
+        await new Promise(resolve=>setTimeout(resolve,10));
+      }
+      for(const table of ['ainuoke_sales_order_contract_mirrors','sales_order_source_links']){
+        const row=await manual.query(`SELECT sales_order_id FROM ${table} WHERE sales_order_id=$1 FOR UPDATE NOWAIT`,[owner]);
+        assert.equal(row.rowCount,1);
+      }
+    } finally {
+      await manual.query('ROLLBACK');
+      manualOpen=false;
+      const target=await pending;
+      if(target.kind==='error')throw target.error;
+      assert.equal(target.kind,'bound');
+      assert.equal(target.order.sourceOwnerOrderId,owner);
+    }
+  } finally {
+    if(manualOpen)await manual.query('ROLLBACK');
+    await worker.query('ROLLBACK');
+    manual.release();worker.release();await f.close();
+  }
 });

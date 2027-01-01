@@ -33,3 +33,5 @@
 ## 2027-01-01 · 与 Next 订单明细联合复验
 
 [第二批授权](https://github.com/clearisok/zhixu-erp/issues/273#issuecomment-8280533037)。分支从 `3e9c773cebe66881b6de8c08d82bc4b7c68042b3` 合入主线 `004fc4c17340f001ca15f0937df0213dfd1f7aad`。原分支与主线独立验证未覆盖交界处。新增 [1,001 行明细发布与重放用例](../../../server/integration/ainuoke-capacity.integration.test.ts)，仅合并原功能时复现 `selected_source_scope_mismatch`。在私有 Next 发布路径对已校验目录与明细构造的原对象登记来源、账号、合同和摘要后，用例通过。手工预览、接纳和旧协议未获得此资格。仅使用隔离数据库与合成来源。
+
+[PR #277 并发审查](https://github.com/clearisok/zhixu-erp/pull/277/files)复查。合入主线的第一版 `e3d5eb0230660dbee964a1a62de53d02027b172b` 在隔离 PostgreSQL 两个独立连接下复现锁序问题。手工刷新持有订单，自动同步排队时，手工连接无法立即锁定原单镜像。改用已有的物理订单组冻结逻辑，等订单锁后再核对并锁定链接、镜像，目标变化禁止转为新单。双连接回归验证等待期间手工刷新仍可锁定两表，释放后自动同步找到同一可信目标。
