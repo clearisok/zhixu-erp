@@ -1,11 +1,9 @@
-# 织序 Next · 工具箱授权与合同复核
+# 织序 Next · 出运批次页头 v1
 
-2027-01-01 · main **07dfbdc9aedeb372cf85b5f698d41f80a7dac073** · [#326 工具箱逐人授权与合同核对](tasks/active/issue326-toolbox-grants.md) · [#329 整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8276756893)
+2027-01-01 · main **cdeb494d55e31be7f618a50083b83401ae4417ad** · [PR #322 · 出运批次页头 v1](https://github.com/clearisok/zhixu-erp/pull/322) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/321#issuecomment-8277646005)
 
-[PR #329](https://github.com/clearisok/zhixu-erp/pull/329) 在 `feat/module-326` 整合主线和 `b82f44440607d7d6ff6b11778d07aa2320729afd`。含逐项授权和合同核对过期修复 `818c0ae6`、`b82f4444`。保留双方的决策证据、发布历史、物料净数和个人连接逻辑。先前 CI 对应 `754ab615`，须核实整合后的准确提交和测试结果。
+`fix/321-transit-header` 在出运页头提交 `233e25c4` 上整合已发布的工具箱授权版。发布清单按当前主线校准，保留双方记录，不改业务代码和数据库。
 
-合并检查点 `a033951aa33345a7f06cb23d94653c3a64937123` 保留双方证据。源码、发布回归、权限、合同、内网及浏览器的[复测记录](tasks/active/issue326-toolbox-grants.md#整合复测)仅代表隔离结果。
+核对直采全局与单合同的同步时间、窄屏告警、刷新与非直采切换。复测与 CI 结果回链 [#321](https://github.com/clearisok/zhixu-erp/issues/321)。合并后继续 #299、#316、#278，四项齐备再发布，用户自行验收。
 
-按[验证和切换说明](tasks/active/issue326-toolbox-grants.md)复测。确认两项原授权、专用通道、数据库迁移和回退条件。连接恢复或复核不得补传旧合同，禁止用正式单据测试。合并、部署及验收分别回链 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。
-
-[整合前的工具箱记录](tasks/completed/2027-01-01-329-326/AI_HANDOFF.md) · [整合前的主线记录](tasks/completed/2027-01-01-329-332/AI_HANDOFF.md)
+[上次主线](tasks/completed/2027-01-01-322-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-322-pr/AI_HANDOFF.md)

@@ -1,4 +1,5 @@
 "use client";
+import { createPortal } from "react-dom";
 import { NextHeader } from "@/components/foundation/app-shell";
 import { usePathname, useSearchParams } from "next/navigation";
 import { MaterialRange } from "./material-range";
@@ -199,6 +200,24 @@ export function GpsProvider({
 
 export type GpsKind = "materials" | "transit" | "schedule";
 export type GpsNav = { go: (path: string) => void; orderId: string };
+export function TransitSync({ target }: { target: HTMLSpanElement | null }) {
+  const ctx = useGps();
+  if (!ctx) return null;
+  const at = ctx.data?.capturedAt ?? ctx.edition.gpsAt;
+  const status = ctx.edition.continuity?.status;
+  return (
+    <>
+      {target && at && createPortal(
+        <small className="wg-line">艾诺科同步 · {stamp(at)}</small>,
+        target,
+      )}
+      {ctx.data?.delayed && (!status || status === "ok") && (
+        <div role="alert">同步延迟，显示上次结果</div>
+      )}
+    </>
+  );
+}
+
 export function GpsSource({
   pageLevel = false,
   active,

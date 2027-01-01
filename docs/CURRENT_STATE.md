@@ -1,11 +1,9 @@
-# 织序 Next · 工具箱授权与合同复核
+# 织序 Next · 出运批次页头 v1
 
-2027-01-01 · main **07dfbdc9aedeb372cf85b5f698d41f80a7dac073** · [#326 工具箱逐人授权与合同核对](tasks/active/issue326-toolbox-grants.md) · [#329 整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8276756893)
+2027-01-01 · main **cdeb494d55e31be7f618a50083b83401ae4417ad** · [PR #322 · 出运批次页头 v1](https://github.com/clearisok/zhixu-erp/pull/322) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/321#issuecomment-8277646005)
 
-系统管理员在用户管理中独立授予合同及发票上传、发票对账生成付款单草稿。新增用户默认关闭，原两人沿用已核实的权限范围。仅本人账号和指定内网，确认单份或本批后才上传。收票草稿须独立确认，不送审、不付款。开票需求的两种入口与权限保持不变。
+直采出运批次的全局与单合同页将艾诺科同步时间放到刷新按钮前，移除重复标题与快照日期，保留业务日、延迟和异常提示。非直采页面不变。[显示规则](features/NEXT_DESK.md)与操作权限沿用原批准范围。
 
-历史合同在当前连接缺少有效核对时标记待复核，不显示旧的附件结论，不计入可上传数量。单份或本批只读核对后须再次确认。保留 #327 物料分色和排序、#330 采购入库差净数及 [#332 个人连接更新](https://github.com/clearisok/zhixu-erp/issues/332#issuecomment-8276204727)。空闲不触发重新登录，真实断连、撤权和上游到期仍生效。
+[上版 #329 已部署](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8277452965)。本项为第一批四项中的出运改动，整合后须通过测试与 CI，再与同步记录、报价待办、货款观察统一部署。用户另行验收。
 
-#329 发布需通过整合版 CI。首次切换先备份并排空在途操作，显式应用 0084 与运行角色授权，配套升级网站和个人服务并核对原两人的权限。业务验收和发布结果见 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。
-
-[整合前的工具箱记录](tasks/completed/2027-01-01-329-326/CURRENT_STATE.md) · [整合前的主线记录](tasks/completed/2027-01-01-329-332/CURRENT_STATE.md)
+[上次主线](tasks/completed/2027-01-01-322-main/CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-322-pr/CURRENT_STATE.md)
