@@ -22,6 +22,7 @@ export function checkUpload(input: Record<string, unknown>) {
     sourceUuidValid(input.actor) && uuid4(input.generation) && uuid4(input.requestId) &&
     Buffer.byteLength(JSON.stringify(input)) <= 16 * MiB &&
     (exact(doc, "kind number pdf recordsHash sha") ||
+      exact(doc, "kind number pdf recordsHash removedReview sha") ||
       exact(doc, "buyer choices group ids items kind number pdf recordsHash sha singleReview supplier total")) &&
     typeof doc.number === "string" && digest(doc.recordsHash) && digest(doc.sha) &&
     typeof doc.pdf === "string");
@@ -29,7 +30,8 @@ export function checkUpload(input: Record<string, unknown>) {
   ensure(pdf.subarray(0, 5).equals(Buffer.from("%PDF-")) && pdf.toString("base64") === doc.pdf &&
     createHash("sha256").update(pdf).digest("hex") === doc.sha);
   if (doc.kind === "contract") {
-    ensure(Object.keys(doc).length === 5 && /^[MF][0-9]{7,8}$/.test(doc.number));
+    ensure(/^[MF][0-9]{7,8}$/.test(doc.number) && (Object.keys(doc).length === 5 ||
+      (doc.number.startsWith("M") && digest(doc.removedReview))));
     return;
   }
   const { ids, items, choices } = doc;

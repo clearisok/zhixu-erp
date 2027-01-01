@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "167548f30e04b045d135deea4c160fa00f01c7f0",
+  "baselineSha": "4a1b2e22c2f493934e931bee2cb92ebb5342fe17",
   "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8282,6 +8282,15 @@
         "next-315-linked-review-merge-decisions-20261231"
       ],
       "changeReason": "保留 #277 主线与 #325 两侧决策，核对已上传发票选票与 #326 按人分项授权的边界。"
+    },
+    {
+      "id": "next-326-removed-contract-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c246e0b9355f65f203abb1b3fac1ff9da18068a2",
+      "sha256": "20990d53ccf55fd0bb5847242c971678a85e5d5a7ad2aa19874bd977d8c41926",
+      "supersedes": "next-315-linked-review-managed-decisions-20270101",
+      "changeReason": "追加 #326 单份复核条件，仅限获批原件及本人确认，保留既有分项权限与防重规则。"
     }
   ],
   "pages": [

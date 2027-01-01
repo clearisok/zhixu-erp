@@ -54,6 +54,18 @@ test("only a scoped, opted-in employee can relay an intact PDF", t => {
   assert.throws(() => validate("personal", cmd));
 });
 
+test("removed-file review is a closed, personal M-contract envelope", t => {
+  enable(t);
+  const cmd = packet();
+  const payload = { ...cmd.payload, number: "M2600102", removedReview: "b".repeat(64) };
+  assert.equal(validate("personal", { ...cmd, payload }), 180000);
+  assert.throws(() => validate("public", { ...cmd, payload }));
+  for (const change of [
+    { number: "F26000012" }, { removedReview: true }, { removedReview: "" },
+    { kind: "invoice" }, { bypass: true }, { mode: "auto" },
+  ]) assert.throws(() => validate("personal", { ...cmd, payload: { ...payload, ...change } }));
+});
+
 test("a contract permits one upload and only a readback-bound confirmation", () => {
   const state = uploadSteps(packet());
   const result = { state: "verified", proofs: ["a".repeat(64)], attachment: "91", confirmed: false };

@@ -1,11 +1,9 @@
-# 织序 Next · 上传批次核对与已上传发票对账
+# 织序 Next · 已删旧件的单份复核
 
-2027-01-01 · main **167548f30e04b045d135deea4c160fa00f01c7f0** · [PR #337](https://github.com/clearisok/zhixu-erp/pull/337) · [第二批整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8282516402) · [批次核对 v1.1](tasks/active/issue326-batch-review.md)
+2027-01-01 · main **4a1b2e22c2f493934e931bee2cb92ebb5342fe17** · [#326 v1.2 单份复核](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488) · [范围与验证](tasks/active/issue326-batch-review.md)
 
-批次报告可直接点「重新核对本批」。有手动上传权限时显示「手动确认上传」。单一供方名称疑似漏一字时并列显示扫描结果和主单并突出差异，仍须本人核实原件。过期结果须重查，标记与附件矛盾时仍拦截。核对不发送附件。
+正式站已发布 [#337 批次核对 v1.1](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8283885101)。保留本人权限、手动上传、已上传发票选票、收票草稿和订单同步限制。[原发布范围与证据](tasks/completed/2027-01-01-326-v11/CURRENT_STATE.md)
 
-保留 [#325 已上传发票对账](tasks/active/issue315-toolbox.md)。双工具访问资格允许从本人有效回执选择同一供应商的发票。合同发票上传与收票建草稿各自独立授权，限本人通过指定 192 内网手动确认，已有申请只回查，不送审、不付款。[#277 订单同步](features/AINUOKE_SYNC_RELIABILITY.md) 的完整绑定、来源归属和人工交期保护不变。
+v1.2 限开发与隔离测试。唯一获批的盖章件须经本人重新核对，192 内网确认原单唯一且附件清单完整为空，才可单份确认。写入前再次核验，禁止批量和自动提交。原报表标记与既有防重证据保留。其他合同不变。
 
-本次仅整合、隔离验证和提交分支。整合对话在远端检查全部通过后负责合并并统一部署，用户验收。未处理真实单据。
-
-[整合前主线](tasks/completed/2027-01-01-337-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-337-sync/337-CURRENT_STATE.md) · [操作](features/NEXT_DESK.md) · [内网权限](features/NEXT_EDGE.md)
+本次没有启用正式授权或操作真实合同。上线须另行确认，届时核对两端版本、本人范围和原件，只有本人能确认实际上传。见[内网条件](features/NEXT_EDGE.md)和[本轮接力](AI_HANDOFF.md)。

@@ -24,7 +24,7 @@ def offline(event, args):
 
 sys.addaudithook(offline)
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "ainuoke-bridge"))
-from ainuoke_bridge import edge_guard, edge_personal, edge_sessions, edge_upload
+from ainuoke_bridge import edge_guard, edge_personal, edge_sessions, edge_upload, removed_contract
 from ainuoke_bridge.edge_plan import _engine
 
 
@@ -185,6 +185,198 @@ class UploadCheck(TestCase):
         with q.db() as c:
             identity = c.execute("SELECT epoch, revision, granted FROM delivery WHERE job=?", (doc["id"],)).fetchone()
         self.desk.upload_grants = {doc["id"]: (tuple(identity), str(uuid4()))}
+
+    def removed(self, *, seals=True, mixed=False):
+        import batch
+        import delivery
+        import queue_db as q
+        number = "M2600102"
+        numbers = [number]
+        if mixed:
+            numbers += ["M2600103", "F26000011", "F26000012", "F26000013"]
+        pages = [number, "", *numbers[1:]] if mixed else numbers
+        for i, code in enumerate(numbers):
+            self.client.fake.main[code] = str(94+i)
+            self.client.fake.confirmed.add(str(94+i))
+        self.client.prepare([("sample.pdf", self.samples.source(pages))], proof=seals)
+        for _ in numbers:
+            self.client.run_one()
+        item = self.client.get_doc()
+        self.assertEqual(item["state"], "failed")
+        with q.db() as c:
+            job = q.get(c, item["id"])
+        api = json.loads(job["info"])["api"]
+        self.assertEqual(api["attachment_status"], "conflict")
+        self.assertFalse(api["matched"])
+        now = int(time.time())
+        self.scope = dict(actor=self.actor, operator=self.client.fake.actor["userId"],
+                          batch=self.client.bid, job=job["id"], first=job["start"], last=job["end"],
+                          source=job["sha"], pdf=delivery.artifact(job)[1],
+                          records=edge_upload._hash(api["records"]), issued=now, expires=now+600)
+        self.permit = self.file.with_name("private-review")
+        self.permit.write_text(json.dumps(self.scope))
+        self.permit.chmod(0o600)
+        self.enterContext(patch.multiple(removed_contract, PERMIT=self.permit,
+                          CASE=removed_contract.digest([self.client.bid, number, "94"])))
+        self.enterContext(patch.multiple(batch, checked=batch.checked, blocked=batch.blocked,
+                                         grant_issue=batch.grant_issue))
+        removed_contract.install(self.desk)
+        self.assertFalse(self.client.get_doc()["can_review"])
+        self.assertEqual(self.client.send("batches/" + self.client.bid + "/recheck").json["queued"], len(numbers))
+        for _ in numbers:
+            self.client.run_one()
+        return self.client.get_doc()
+
+    def authorize_removed(self, *, mixed=False):
+        import queue_db as q
+        doc = self.removed(mixed=mixed)
+        self.assertTrue(doc["can_review"], doc["note"])
+        self.assertEqual(self.client.read("batches/" + self.client.bid + "/selection")["jobs"], [])
+        self.assertEqual(self.client.grant(False, [doc]).status_code, 409)
+        self.assertFalse(self.sent or self.client.fake.writes)
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 200)
+        with q.db() as c:
+            identity = c.execute("SELECT epoch,revision,granted FROM delivery WHERE job=?", (doc["id"],)).fetchone()
+            api = json.loads(q.get(c, doc["id"])["info"])["api"]
+            self.assertEqual(api["records"][0]["报表附件标记"], "已上传")
+            self.assertFalse(api["matched"])
+        self.enterContext(patch.dict(os.environ, TOOL_GRANT_SOCKET="private"))
+        self.enterContext(patch.object(edge_upload, "permitted", return_value=True))
+        self.desk.upload_grants = {doc["id"]: (tuple(identity), str(uuid4()))}
+
+    def test_removed_only_the_sealed_split_in_a_mixed_batch(self):
+        self.authorize_removed(mixed=True)
+        self.assertEqual((self.scope["first"], self.scope["last"]), (1, 2))
+        self.assertNotEqual(self.scope["source"], self.scope["pdf"])
+        self.client.run_one()
+        rows = self.client.report()["documents"]
+        self.assertEqual([row["state"] for row in rows], ["done"] + ["failed"]*4)
+        self.assertFalse(any(row["can_review"] for row in rows[1:]))
+        self.assertEqual(self.sent[0]["payload"]["sha"], self.scope["pdf"])
+        self.assertEqual(len(self.client.fake.writes), 1)
+
+    def test_removed_single_review_and_no_replay(self):
+        self.authorize_removed()
+        self.client.run_one()
+        self.assertEqual([s for s in self.steps if s != "read"], ["file"])
+        self.assertEqual(self.client.get_doc()["state"], "done")
+        self.assertEqual(self.sent[0]["payload"]["removedReview"], removed_contract.digest(self.scope))
+        self.assertEqual(self.forward(self.sent[0], 180)["state"], "uncertain")
+        self.assertEqual(len(self.client.fake.writes), 1)
+
+    def test_removed_stale_or_different_scope(self):
+        doc = self.removed()
+        self.assertTrue(doc["can_review"])
+        for key, new in (("job", "0"*32), ("batch", "1"*32), ("first", 2), ("last", 4),
+                         ("actor", str(uuid4())), ("source", "a"*64), ("pdf", "b"*64),
+                         ("records", "c"*64), ("expires", 1), ("operator", "100")):
+            with self.subTest(field=key):
+                self.permit.write_text(json.dumps({**self.scope, key:new}))
+                self.assertFalse(self.client.get_doc()["can_review"])
+                self.assertEqual(self.client.grant(True, [doc]).status_code, 409)
+        self.permit.write_text(json.dumps(self.scope))
+        self.permit.chmod(0o644)
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 409)
+        self.permit.unlink()
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 409)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_removed_no_seal(self):
+        doc = self.removed(seals=False)
+        self.assertFalse(doc["can_review"])
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 409)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_removed_prior_attempt_blocks_manual(self):
+        import queue_db as q
+        doc = self.removed()
+        with q.db(True) as c:
+            c.execute("INSERT INTO fabric_attempts(number,job,main_id,sha,started) VALUES(?,?,?,?,?)",
+                      (doc["number"], doc["id"], "94", self.scope["pdf"], q.now()))
+        self.assertFalse(self.client.get_doc()["can_review"])
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 409)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_removed_cannot_retarget_even_with_matching_permit(self):
+        import queue_db as q
+        doc = self.removed()
+        with q.db() as c:
+            api = json.loads(q.get(c, doc["id"])["info"])["api"]
+        for changes in ({"合同编号": "M2600103"}, {"主单 ID": "95"}, {"业务状态": "草拟"},
+                        {"附件数量": "1"}, {"报表附件标记": "未上传"}):
+            row = {**api["records"][0], **changes}
+            self.permit.write_text(json.dumps({**self.scope, "records": edge_upload._hash([row])}))
+            self.assertIsNone(removed_contract.approval(
+                self.actor, row["合同编号"], dict(api, records=[row])))
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_removed_wrong_operator(self):
+        self.authorize_removed()
+        self.client.fake.actor["userId"] = "6"
+        self.client.run_one(ok=False)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_removed_pdf_changed(self):
+        import delivery
+        self.authorize_removed()
+        with patch.object(delivery, "artifact", return_value=(b"%PDF-other", "b"*64)):
+            self.client.run_one(ok=False)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_removed_lost_response_no_retry(self):
+        self.authorize_removed()
+        self.client.fake.fault = "timeout"
+        self.client.run_one()
+        doc = self.client.get_doc()
+        self.assertEqual(doc["state"], "uncertain")
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 409)
+        self.assertEqual(len(self.client.fake.writes), 1)
+
+    def test_removed_incomplete_file_list(self):
+        self.authorize_removed()
+        exchange = self.client.fake.exchange
+        def incomplete(method, path, *args, **kwargs):
+            if path == self.erp.FILES_PATH:
+                return dict(isOk=True, fileInfoList=[], total=1)
+            return exchange(method, path, *args, **kwargs)
+        def change(msg, seconds):
+            with patch.object(self.client.fake, "exchange", incomplete):
+                return self.forward(msg, seconds)
+        with patch.object(edge_sessions, "call", change):
+            self.client.run_one()
+        self.assertTrue(self.sent)
+        self.assertFalse(self.client.fake.writes)
+        self.assertEqual(self.client.get_doc()["state"], "failed")
+
+    def test_removed_recheck_after_consent(self):
+        self.authorize_removed()
+        self.client.fake.files["94"] = [dict(self.erp.fabric_binding("94", "M"),
+                                      fileName="other.pdf", systemId=6080183, id=92)]
+        self.client.run_one(ok=False)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_removed_intranet_requires_own_permit(self):
+        self.authorize_removed()
+        def revoke(msg, seconds):
+            self.permit.unlink()
+            return self.forward(msg, seconds)
+        with patch.object(edge_sessions, "call", revoke):
+            self.client.run_one()
+        self.assertTrue(self.sent)
+        self.assertFalse(self.client.fake.writes)
+        self.assertEqual(self.client.get_doc()["state"], "failed")
+
+    def test_removed_intranet_sees_new_file(self):
+        self.authorize_removed()
+        def change(msg, seconds):
+            self.client.fake.files["94"] = [dict(self.erp.fabric_binding("94", "M"),
+                                          fileName="other.pdf", systemId=6080183, id=92)]
+            return self.forward(msg, seconds)
+        with patch.object(edge_sessions, "call", change):
+            self.client.run_one()
+        self.assertTrue(self.sent)
+        self.assertFalse(self.client.fake.writes)
+        self.assertEqual(self.client.get_doc()["state"], "failed")
 
     def test_revocation_after_reservation_blocks_dispatch(self):
         self.queued_contract()

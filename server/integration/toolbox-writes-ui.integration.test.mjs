@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,11 +12,12 @@ import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
 import { createToolSite } from "../toolbox-site.ts";
 
-for (const [mode, linked] of [
+for (const [mode, linked, removed] of [
   ["Next", false], ["Intranet", false], ["Managed", false],
-  ["Intranet", true], ["Managed", true],
+  ["Intranet", true], ["Managed", true], ["Managed", false, true],
 ]) test(
-  mode + (linked ? " browser · select two uploaded invoices without another file import" :
+  mode + (removed ? " browser · deleted attachment requires fresh check and single consent" :
+    linked ? " browser · select two uploaded invoices without another file import" :
     " browser · original upload confirmation and payment draft with a personal offline connection"),
   { skip: missing, timeout: 150000 },
   async (t) => {
@@ -140,6 +141,54 @@ for (const [mode, linked] of [
           );
           await visit("/toolbox/upload");
           assert.equal(await auto(), "false");
+        }
+        if (removed) {
+          const dir = join(tools.storage, actor);
+          await writeFile(join(dir, "offline-scenario"), "removed contract");
+          await select("#files", "contract.pdf");
+          await has("报表与附件清单不一致");
+          const db = new DatabaseSync(join(dir, "jobs.db"));
+          try {
+            const { id, number, end, info, sha, batch } = db.prepare(
+              "SELECT j.id,j.number,j.end,j.info,s.sha,e.batch FROM jobs j JOIN sources s ON j.source=s.id " +
+              "JOIN entries e ON e.source=s.id WHERE j.number='M2600102' AND j.state='failed'",
+            ).get();
+            const facts = JSON.parse(info);
+            const [record] = facts.api.records;
+            assert.equal(record["报表附件标记"], "已上传");
+            assert.equal(record["附件数量"], "0");
+            facts.scan = {number, number_twice:true, standard:true, suppliers:["甲乙针织公司"], seals:[end]};
+            db.prepare("UPDATE jobs SET info=? WHERE id=?").run(JSON.stringify(facts), id);
+            const canonical = JSON.stringify([record], Object.keys(record).sort())
+              .replace(/[^\x00-\x7f]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+            const issued = Math.floor(Date.now()/1000);
+            await writeFile(join(dir, "offline-removal.json"), JSON.stringify({
+              actor, operator:"5", batch, job:id, first:1, last:end, source:sha, pdf:sha,
+              records:createHash("sha256").update(canonical).digest("hex"), issued, expires:issued+600,
+            }), {mode:0o600});
+          } finally {
+            db.close();
+          }
+          await click("#recheckBatch");
+          await has("仅可单份确认上传");
+          assert.ok(await evaluate("document.querySelector('#uploadSelection').disabled"));
+          await click("#resultRows [data-task] button");
+          await has("请核对金额及盖章页");
+          await has("报表仍标「已上传」，本次核对附件为 0 份");
+          await until("document.querySelector('#sheet')?.naturalWidth > 0", "render the reviewed PDF");
+          await screen("removed-contract-review");
+          await click("[data-op=deliver]");
+          await until("!!document.querySelector('#exclusiveBatch') && !!document.querySelector('#approve')", "manual approval visible");
+          assert.ok(await evaluate("document.querySelector('#approve').disabled"));
+          await screen("removed-contract-confirm");
+          await click("#exclusiveBatch");
+          assert.deepEqual(await ledger(), []);
+          await click("#approve");
+          await until("document.querySelector('#resultRows')?.innerText.includes('本次已上传')", "verified removed contract");
+          assert.deepEqual(await ledger(), ["1 contract-file"]);
+          await verifyRequests();
+          assert.deepEqual(errors, []);
+          return;
         }
         if (linked) await writeFile(join(tools.storage,actor,"offline-scenario"), "paired invoices");
         await select("#files", linked ? "linked.pdf" : "invoice.pdf");
