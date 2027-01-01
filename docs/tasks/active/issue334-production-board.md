@@ -30,3 +30,12 @@
 ## 交付边界
 
 [0084](../../../database/migrations/0084_production_board.sql) 登记到现有迁移流程。仅添加共享工作区、不可改写的历史记录以及命令类型，无数据回填。独立上线授权后才按标准流程备份、执行迁移、检查组别和权限。回退应用时保留新增记录、原排段和实绩，核对未发布的共享草稿，避免旧代码覆盖新操作。此次仅交付 PR。
+
+## 测试记录
+
+2027-01-01 · 功能提交 `d734660a9e4d9cb19be72220d04c13f1691ee24c`。文档按该提交冻结，旧证据保留。
+
+- typecheck、lint、server:build 与 Next 生产构建通过，构建提示部分分块超过 500 kB。
+- npm test 1,168 项，test:production-planning 143 项、test:production-execution 44 项、test:order-tracking 30 项。
+- migration-activation 8 项，物料追踪、需求、数量和排单联合检查 37 项。涵盖首次迁移、从 0083 追加 0084、拒绝历史校验值漂移及无写入的只读检查。
+- check:release-baseline 相对上述 main 通过，50 个 UI 路径。test:release-baseline 192 项通过。以上用例存在交集，未合计为独立用例数。

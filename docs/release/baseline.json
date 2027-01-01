@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "9719453d6a9cf90d32bd4608353f056895f4fd79",
+  "baselineSha": "07dfbdc9aedeb372cf85b5f698d41f80a7dac073",
   "verifiedAt": "2027-01-01",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8090,6 +8090,24 @@
       "sha256": "c0ae42707cda7625a670f56a3929de207471072f0b150a0540f63ebec3e979ca",
       "supersedes": "next-330-net-receipts-decisions-20261231",
       "changeReason": "Record D332 removing the local idle timeout for valid personal sessions. Preserve expiry, revocation and connection checks."
+    },
+    {
+      "id": "next-334-production-planning-20270101",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "d734660a9e4d9cb19be72220d04c13f1691ee24c",
+      "sha256": "300d3ee34178a4b8ad3b947f084063d45908ce31e78d58efae4c34bf7d3350ff",
+      "supersedes": "server-production-planning-current-20261024",
+      "changeReason": "Record the approved R16 Next board, with native production assignments, reporting and shipment evidence."
+    },
+    {
+      "id": "next-334-production-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d734660a9e4d9cb19be72220d04c13f1691ee24c",
+      "sha256": "1506996bcd7627e686a750d39c191f6d779c74b213e93ca11ebe6ddb3dca42b0",
+      "supersedes": "next-332-personal-idle-decisions-20270101",
+      "changeReason": "Record D334 for the R16 migration and its production data boundaries. Preserve previous decisions."
     }
   ],
   "pages": [
