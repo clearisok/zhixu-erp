@@ -17,7 +17,13 @@ test("First team production-built UI uses trusted session, existing layout and s
  assert.deepEqual(TEAM_ROLES.map(role=>role.id),expectedRoleIds);
  const build=JSON.parse(readFileSync("dist/client/build-info.json","utf8"));
  assert.equal(build.quoteAuthority,"server");assert.equal(build.identityMode,"session");
- const x=await startCommercialSecurityFixture(resolve("dist/client"));t.after(x.close);
+ const next=build.buildId==="weaveops-next-junto-v5";
+ const loginIntro=next?"登录 Next 工作台":"忘记密码？请联系系统管理员";
+ const loginAction=next?"登录 WeaveOps":"登录织序";
+ const x=await startCommercialSecurityFixture(resolve("dist/client"),undefined,{
+  audience:{upload:new Set(),reconcile:new Set()},enabled:new Set(["upload","review"]),
+  managedGrants:{legacy:{upload:new Set(),review:new Set()},enabled:{upload:true,review:true}},
+ });t.after(x.close);
  const password="Synthetic-UI-Only-2026";
  await bootstrapAdmin(x.pool,{username:"synthetic.ui.root",displayName:"合成管理员",password});
  const temp=await mkdtemp(join(tmpdir(),"zhixu-team-ui-"));let browser,ws,session,closeBrowser,id=0;const pending=new Map(),errors=[];
@@ -55,8 +61,8 @@ test("First team production-built UI uses trusted session, existing layout and s
   const select=(selector,value)=>evalJs("(()=>{const n=document.querySelector("+JSON.stringify(selector)+");if(!n)throw Error('missing select');n.value="+JSON.stringify(value)+";n.dispatchEvent(new Event('change',{bubbles:true}));})()");
   const click=async label=>{await until(()=>evalJs("[...document.querySelectorAll('button')].some(n=>(n.getAttribute('aria-label')??n.textContent.trim())==="+JSON.stringify(label)+"&&!n.disabled&&n.getClientRects().length)"),"enabled "+label);return evalJs("(()=>{const n=[...document.querySelectorAll('button')].find(n=>(n.getAttribute('aria-label')??n.textContent.trim())==="+JSON.stringify(label)+"&&!n.disabled&&n.getClientRects().length);if(!n)throw Error('missing button '+ "+JSON.stringify(label)+");n.click()})()");};
   const shot=async name=>{if(process.env.TEAM_ACCESS_EVIDENCE!=="1")return;const dir=resolve(process.env.TEAM_ACCESS_EVIDENCE_DIR??"outputs/system-settings-browser");await mkdir(dir,{recursive:true});const r=await command("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});await writeFile(join(dir,name+".png"),Buffer.from(r.data,"base64"));};
-  await navigate("/basic-settings/user-permissions");await has("忘记密码？请联系系统管理员");
-  await input("input[name=username]","synthetic.ui.root");await input("input[name=password]",password);await click("登录织序");await has("新建用户");await until(()=>evalJs("document.querySelector('.qc-data-table')!==null"),"loaded user table");
+  await navigate("/basic-settings/user-permissions");await has(loginIntro);
+  await input("input[name=username]","synthetic.ui.root");await input("input[name=password]",password);await click(loginAction);await has("新建用户");await until(()=>evalJs("document.querySelector('.qc-data-table')!==null"),"loaded user table");
   await t.test("existing layout, loaded CSS and no browser authority/write on mount",async()=>{
    assert.equal(await evalJs("teamWrites"),0);
    assert.ok(await evalJs("document.querySelector('.qc-data-table')!==null"));
@@ -70,6 +76,11 @@ test("First team production-built UI uses trusted session, existing layout and s
     await input("[role=dialog] input:not([type=password])","合成UI"+role.name);
     await input("[role=dialog] input[autocomplete=off]","synthetic.ui."+i);
     await select("[role=dialog] select",role.id);await input("[role=dialog] input[type=password]",password);
+    assert.deepEqual(await evalJs("Array.from(document.querySelectorAll('.qc-admin-tool-grants input'),e=>e.checked)"),[false,false]);
+    if(i===1){
+     await evalJs("document.querySelector('.qc-admin-tool-grants input').click()");
+     await has("将授予");
+    }
     await click("保存");await until(()=>evalJs("document.querySelector('[role=dialog]')===null"),"create completed");await has("合成UI"+role.name);
    }
    assert.equal(await evalJs("teamWrites"),expectedRoleIds.length);
@@ -80,6 +91,21 @@ test("First team production-built UI uses trusted session, existing layout and s
    const assignments=(await x.pool.query("SELECT u.username,ur.role_id FROM app_users u JOIN app_user_roles ur ON ur.user_id=u.id WHERE u.username LIKE 'synthetic.ui.%' AND u.username<>'synthetic.ui.root' ORDER BY u.username")).rows;
    assert.deepEqual(assignments,expectedRoleIds.map((role_id,i)=>({username:"synthetic.ui."+i,role_id})));
    await shot("desktop-seven-roles");
+  });
+
+  await t.test("only the selected toolbox actions persist across create, edit and reload",async()=>{
+   const values=()=>evalJs("Array.from(document.querySelectorAll('.qc-admin-tool-grants input'),e=>e.checked)");
+   await click("管理 synthetic.ui.1");await has("合同及发票上传");
+   assert.deepEqual(await values(),[true,false]);
+   await evalJs("document.querySelectorAll('.qc-admin-tool-grants input')[1].click()");
+   await has("不送审、不付款");await evalJs("document.querySelector('.qc-admin-tool-grants input').click()");
+   await has("将收回");await has("将授予");assert.deepEqual(await values(),[false,true]);
+   await evalJs("Promise.all(document.querySelector('.qc-admin-tool-grants').getAnimations({subtree:true}).map(a=>a.finished)).then(()=>true)");
+   await shot("tool-grants-desktop");
+   await click("保存");await until(()=>evalJs("document.querySelector('[role=dialog]')===null"),"grants saved");
+   await navigate("/system-settings/users");await has("合成UI财务经理");await click("管理 synthetic.ui.1");
+   await has("发票对账生成付款单草稿");assert.deepEqual(await values(),[false,true]);
+   await click("取消");
   });
 
   await t.test("managed roles use real forms and preserve the shared navigation",async()=>{
@@ -101,19 +127,22 @@ test("First team production-built UI uses trusted session, existing layout and s
   await t.test("each non-admin session is denied the management page and cannot recover Browser permissions",async()=>{
    for(let i=1;i<expectedRoleIds.length;i++){
     await evalJs("fetch('/api/v1/auth/logout',{method:'POST',headers:{'X-Zhixu-Request':'1'}})");
-    await navigate("/basic-settings/user-permissions");await has("忘记密码？请联系系统管理员");
-    await input("input[name=username]","synthetic.ui."+i);await input("input[name=password]",password);await click("登录织序");
+    await navigate("/basic-settings/user-permissions");await has(loginIntro);
+    await input("input[name=username]","synthetic.ui."+i);await input("input[name=password]",password);await click(loginAction);
     await has("暂无权限");
     assert.equal((await body()).includes("新建用户"),false);
    }
   });
   await evalJs("fetch('/api/v1/auth/logout',{method:'POST',headers:{'X-Zhixu-Request':'1'}})");
-  await navigate("/basic-settings/user-permissions");await has("忘记密码？请联系系统管理员");
-  await input("input[name=username]","synthetic.ui.root");await input("input[name=password]",password);await click("登录织序");await has("新建用户");
+  await navigate("/basic-settings/user-permissions");await has(loginIntro);
+  await input("input[name=username]","synthetic.ui.root");await input("input[name=password]",password);await click(loginAction);await has("新建用户");
   await t.test("mobile master/detail and account form preserve width; API-backed disable/reset",async()=>{
    await command("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
    await has("合成UI财务经理");
    assert.equal(await evalJs("document.documentElement.scrollWidth>innerWidth+1"),false);await shot("mobile-list");
+   await click("管理 synthetic.ui.1");await has("不送审、不付款");
+   assert.equal(await evalJs("document.querySelector('.qc-admin-tool-grants').getBoundingClientRect().right>innerWidth+1"),false);
+   await shot("tool-grants-mobile");await click("取消");
    await click("管理 synthetic.ui.5");await has("重置密码");await shot("mobile-detail");
    await click("重置密码");await input("[role=dialog] input[type=password]","123456");
    assert.equal(await evalJs("document.documentElement.scrollWidth>innerWidth+1"),false);await shot("mobile-reset");

@@ -1,0 +1,21 @@
+{
+  "baselineSha": "63114b38fadbd5ad1f308b1d17ff2714fe22bc8b",
+  "level": "V3",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue289-precheck.md"
+  },
+  "pages": [
+    "navigation"
+  ],
+  "paths": [
+    "public/toolbox-kit/desk.js",
+    "public/toolbox-kit/plan-records.js",
+    "public/toolbox-kit/plan-view.css"
+  ],
+  "visibleDifference": "核平预览和本人历史的确认操作前增加建单前检查按钮，下方分列三项只读结果、异常和时间。供应商打印及复制内容不变。",
+  "evidence": [
+    "docs/tasks/active/issue289-precheck.md",
+    "server/integration/toolbox-plan-records.integration.test.mjs"
+  ]
+}

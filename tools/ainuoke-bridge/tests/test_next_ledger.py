@@ -9,6 +9,21 @@ from ssl import SSLError
 
 
 class LedgerScope(unittest.TestCase):
+    def test_material_garment_columns_without_pricing_or_extra_reads(self):
+        values = self.run_pair(['A0'], lambda r, n: r.update(
+            StyleColor='A', StyleColorcy='B', Num=0.5, Lost=0), report='6087051')
+        row = dict(zip(values['fields'], values['rows'][0]))
+        self.assertEqual([row[k] for k in ('StyleColor', 'StyleColorcy', 'Num', 'Lost')], ['A', 'B', 0.5, 0])
+        self.assertNotIn('Price', row)
+        self.assertNotIn('operator', row)
+        self.assertEqual(self.calls, 2)
+        for report in ('6086257', '6086259'):
+            values = self.run_pair(['A0'], lambda r, n: r.update(Num=2, Lost=5), report=report)
+            detail = dict(zip(values['fields'], values['rows'][0]))
+            self.assertEqual((detail['Num'], detail['Lost']), (2, 5))
+            self.assertNotIn('Price', detail)
+            self.assertEqual(self.calls, 2)
+
     def run_pair(self, ids, mutate=lambda entry, call: None, report='6086257', *,
                  numbers=None, styles=None, empty=False, valid=True, elapsed=0):
         self.calls = 0

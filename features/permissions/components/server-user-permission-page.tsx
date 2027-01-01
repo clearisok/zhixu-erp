@@ -2,7 +2,7 @@
 import {useServerNavigationProtection} from '@/components/foundation/server-navigation-protection';
 import {useEffect,useRef,useState} from "react";
 import {useProtectedRouter as useRouter} from '@/components/foundation/server-navigation-protection';
-import {AppShell,Button,Card,DataTable,ErrorState,LoadingState,Modal,PageContainer,PageHeader,SearchField,type DataColumn} from "@/components/foundation";
+import {AppShell,Button,Card,Checkbox,DataTable,ErrorState,LoadingState,Modal,PageContainer,PageHeader,SearchField,type DataColumn} from "@/components/foundation";
 import {useServerSession} from "@/features/server-auth";
 import {ServerAuthError} from "@/features/server-auth/server-auth-client";
 import {createTeamAccessClient,type TeamCommand,type TeamDirectory,type TeamUser} from "../server/team-access-client";
@@ -10,6 +10,9 @@ import {PasswordField} from "./password-field";
 import {passwordValidationMessage} from "../model/password-policy";
 import "../admin-settings.css";
 const client=createTeamAccessClient();
+const toolLabels={upload:"合同及发票上传",review:"发票对账生成付款单草稿"};
+const noGrants={upload:false,review:false};
+const toolKeys=["upload","review"] as const;
 const statusLabel={active:"启用",inactive:"停用",archived:"已删除"};
 type Dialog={kind:"create";requestId:string}|{kind:"edit"|"reset"|"archive"|"restore"|"revoke-sessions";user:TeamUser;requestId:string};
 export function ServerUserPermissionPage(){const s=useServerSession();return <UserManagement key={s.user?.id+":"+s.permissions.join("|")}/>;}
@@ -18,6 +21,7 @@ function UserManagement(){
  const [directory,setDirectory]=useState<TeamDirectory|null>(null),[query,setQuery]=useState({q:"",roleId:"",status:"",offset:0}),[search,setSearch]=useState("");
  const [error,setError]=useState(""),[feedback,setFeedback]=useState(""),[busy,setBusy]=useState(false),[refreshId,setRefreshId]=useState(0);
  const [dialog,setDialog]=useState<Dialog|null>(null),[name,setName]=useState(""),[account,setAccount]=useState(""),[roleId,setRoleId]=useState(""),[status,setStatus]=useState<"active"|"inactive">("active"),[password,setPassword]=useState("");
+ const [toolbox,setToolbox]=useState(noGrants);
  const [pending,setPending]=useState<string|null>(null),key="zhixu-user-receipt:"+session.user?.id;
  const permitted=session.status==="authenticated"&&session.hasPermission("user_permissions.manage");
  useEffect(()=>{alive.current=true;try{const id=sessionStorage.getItem(key);if(id)queueMicrotask(()=>{if(alive.current)setPending(id);});}catch{}return()=>{alive.current=false;};},[key]);
@@ -27,19 +31,23 @@ function UserManagement(){
   const p=new URLSearchParams({limit:"25",offset:String(query.offset)});for(const k of ["q","roleId","status"] as const)if(query[k])p.set(k,query[k]);
   void client.read(p).then(d=>{if(alive.current&&ticket===serial.current){setDirectory(d);setError("");}},()=>{if(alive.current&&ticket===serial.current)setError("用户列表暂时不可用，请重新读取。");});
  },[permitted,query,refreshId]);
- const dirty=Boolean(dialog&&(dialog.kind==="create"&&(name||account||password)||dialog.kind==="edit"&&(name!==dialog.user.name||roleId!==(dialog.user.roleIds.length===1?dialog.user.roleIds[0]:"")||status!==dialog.user.status)||dialog.kind==="reset"&&password));
+ const toolForm=directory?.toolboxEnabled&&(dialog?.kind==="create"||dialog?.kind==="edit");
+ const original=dialog?.kind==="edit"?dialog.user.toolbox??noGrants:noGrants;
+ const grantChanges=toolForm?toolKeys.filter(k=>toolbox[k]!==original[k]):[];
+ const dirty=grantChanges.length>0||Boolean(dialog&&(dialog.kind==="create"&&(name||account||password)||dialog.kind==="edit"&&(name!==dialog.user.name||roleId!==(dialog.user.roleIds.length===1?dialog.user.roleIds[0]:"")||status!==dialog.user.status)||dialog.kind==="reset"&&password));
  useServerNavigationProtection({dirty,blocked:busy||Boolean(pending),message:'用户操作尚未确认，请先核对提交结果。'});
  useEffect(()=>{if(!dirty&&!pending)return;const f=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener("beforeunload",f);return()=>window.removeEventListener("beforeunload",f);},[dirty,pending]);
  function leave(){return !pending&&(!dirty||window.confirm("有未保存的用户资料，是否放弃？"));}
  function close(){if(!busy&&leave()){setDialog(null);setPassword("");setFeedback("");}}
  function open(kind:Dialog["kind"],user?:TeamUser){
-  if(!leave())return;setName(user?.name??"");setAccount(user?.account??"");setPassword("");setRoleId(user?.roleIds.length===1?user.roleIds[0]:user?"":directory?.assignableRoleIds.find(id=>id==="role-team-quote-manager")??directory?.assignableRoleIds[0]??"");setStatus(user?.status==="active"?"active":"inactive");setFeedback("");
+  if(!leave())return;setToolbox(user?.toolbox??noGrants);setName(user?.name??"");setAccount(user?.account??"");setPassword("");setRoleId(user?.roleIds.length===1?user.roleIds[0]:user?"":directory?.assignableRoleIds.find(id=>id==="role-team-quote-manager")??directory?.assignableRoleIds[0]??"");setStatus(user?.status==="active"?"active":"inactive");setFeedback("");
   setDialog(kind==="create"?{kind,requestId:crypto.randomUUID()}:{kind,user:user!,requestId:crypto.randomUUID()});
  }
  async function execute(command:TeamCommand){
   if(lock.current)return;lock.current=true;setBusy(true);setFeedback("");remember(command.requestId!);setPassword("");
   try{const user=await client.execute(command);if(!alive.current)return;++serial.current;setDirectory(d=>d?{...d,users:d.users.map(u=>u.id===user.id?user:u)}:d);remember(null);setDialog(null);setFeedback("已保存");setRefreshId(n=>n+1);
-   if(command.action!=="create"&&command.id===session.user?.id)session.invalidate();
+   if(command.action!=="create"&&command.id===session.user?.id&&
+     !(command.action==="update"&&grantChanges.length&&dialog?.kind==="edit"&&command.name.trim()===dialog.user.name))session.invalidate();
   }catch(e){if(!alive.current)return;
    if(e instanceof ServerAuthError&&[400,403,404,409].includes(e.status))remember(null);
    setFeedback(e instanceof Error?e.message:"结果尚未确认，请核对提交结果。");
@@ -59,9 +67,10 @@ function UserManagement(){
  const invalid=busy||Boolean(pending)||Boolean(needsPassword&&passwordValidationMessage(password))||Boolean(dialog?.kind==="create"&&(!name.trim()||! /^[a-z0-9][a-z0-9._-]{2,63}$/iu.test(account.trim())||!roleId))||Boolean(dialog?.kind==="edit"&&!name.trim())||Boolean(dialog?.kind==="restore"&&!directory?.assignableRoleIds.includes(roleId));
  function submit(){
   if(!dialog||invalid)return;
-  if(dialog.kind==="create"){void execute({action:"create",requestId:dialog.requestId,account,name,password,roleIds:[roleId]});return;}
+  const rights=toolForm?{toolbox}:{};
+  if(dialog.kind==="create"){void execute({action:"create",...rights,requestId:dialog.requestId,account,name,password,roleIds:[roleId]});return;}
   const t={id:dialog.user.id,expectedVersion:dialog.user.version,requestId:dialog.requestId};
-  if(dialog.kind==="edit")void execute({...t,action:"update",name,status,roleIds:roleId?[roleId]:dialog.user.roleIds});
+  if(dialog.kind==="edit")void execute({...t,action:"update",...rights,name,status,roleIds:roleId?[roleId]:dialog.user.roleIds});
   else if(dialog.kind==="reset")void execute({...t,action:"reset-password",password});
   else if(dialog.kind==="restore")void execute({...t,action:"restore",roleIds:[roleId]});
   else void execute({...t,action:dialog.kind});
@@ -76,6 +85,15 @@ function UserManagement(){
  <Modal open={Boolean(dialog)} title={dialog?.kind==="create"?"新建用户":dialog?.kind==="edit"?"管理用户":dialog?.kind==="reset"?"重置密码":dialog?.kind==="restore"?"恢复用户":dialog?.kind==="archive"?"删除用户":"退出全部会话"} onClose={close} footer={<><Button variant="secondary" disabled={busy||Boolean(pending)} onClick={close}>取消</Button><Button disabled={invalid} onClick={submit}>{busy?"保存中…":dialog?.kind==="archive"?"确认删除":dialog?.kind==="restore"?"确认恢复":dialog?.kind==="revoke-sessions"?"确认退出":"保存"}</Button></>}>
  {(dialog?.kind==="create"||dialog?.kind==="edit")&&<div className="qc-admin-account-form"><label>姓名<input className="qc-control" value={name} maxLength={80} disabled={busy||Boolean(pending)} onChange={e=>setName(e.target.value)}/></label><label>登录账号<input className="qc-control" autoComplete="off" value={account} maxLength={64} disabled={dialog.kind==="edit"||busy||Boolean(pending)} onChange={e=>setAccount(e.target.value)}/><small>{dialog.kind==="create"?"3–64位字母、数字、点、下划线或连字符；建立后不可修改。":"账号建立后不可修改。"}</small></label></div>}
  {(dialog?.kind==="create"||dialog?.kind==="edit"||dialog?.kind==="restore")&&<label className="qc-admin-form-field">角色<select className="qc-control" value={roleId} disabled={Boolean(isSelf)||busy||Boolean(pending)} onChange={e=>setRoleId(e.target.value)}>{!roleId&&<option value="">{target?.roleIds.length?"保留历史角色："+roleNames(target):"请选择角色"}</option>}{directory?.roles.filter(r=>directory.assignableRoleIds.includes(r.id)).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
+ {toolForm&&<fieldset className="qc-admin-tool-grants" disabled={busy||Boolean(pending)}>
+  <legend>工具箱权限</legend>
+  {toolKeys.map(k=><label key={k}>
+   <Checkbox checked={toolbox[k]} onChange={e=>setToolbox({...toolbox,[k]:e.target.checked})}/>
+   <span>{toolLabels[k]}</span>
+   {grantChanges.includes(k)&&<small>{toolbox[k]?"将授予":"将收回"}</small>}
+  </label>)}
+  {toolbox.review&&<small>本人确认后生成草稿并占用待应付明细，不送审、不付款。</small>}
+ </fieldset>}
  {dialog?.kind==="edit"&&<label className="qc-admin-form-field">启用状态<select aria-label="启用状态" className="qc-control" value={status} disabled={Boolean(isSelf)||busy||Boolean(pending)} onChange={e=>setStatus(e.target.value as "active"|"inactive")}><option value="active">启用</option><option value="inactive">停用</option></select></label>}
  {needsPassword&&<PasswordField value={password} onChange={setPassword} disabled={busy||Boolean(pending)}/>}
  {target&&dialog?.kind!=="edit"&&<p>{target.name} · {target.account}</p>}

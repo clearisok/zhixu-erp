@@ -4,6 +4,7 @@ import type { QuoteVersionCommand } from "../../../server/quotes/version-workflo
 import type { EstimateCommand } from "../../../server/quotes/estimate-workflows";
 import type { QuoteConfirmationCommand } from "../../../server/quotes/confirmation-workflows";
 import type { BusinessColumn, BusinessValues } from "../model/quote-business-view";
+import type { BoardTask, BoardTaskCounts } from "../model/board-tasks";
 
 export type QuoteServerListItem = {
   id: string;
@@ -11,6 +12,8 @@ export type QuoteServerListItem = {
   defaultRevisionId: string;
   version: number;
   filingRevision?: number;
+  nextAction?: string;
+  nextTask?: BoardTask;
   fxCount?: number;
   unitCosts?: (number | null)[] | null;
   planAmounts?: { price?: string; confirmed?: string }[];
@@ -33,6 +36,8 @@ export type QuoteServerPage = {
   total?: number;
 };
 
+type QuoteListResult = { quotes: QuoteServerListItem[]; page: QuoteServerPage; taskCounts?: BoardTaskCounts };
+
 export class QuoteServerError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message);
@@ -53,7 +58,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 export type QuoteServerClient = {
-  list(query?: { limit?: number; offset?: number; search?: string; type?: string; status?: string; columns?: BusinessColumn[]; filing?: "active" | "archived"; board?: boolean }, options?: { preload?: boolean }): Promise<{ quotes: QuoteServerListItem[]; page: QuoteServerPage }>;
+  list(query?: { limit?: number; offset?: number; search?: string; type?: string; status?: string; columns?: BusinessColumn[]; filing?: "active" | "archived"; board?: boolean; task?: BoardTask | "all" }, options?: { preload?: boolean }): Promise<QuoteListResult>;
   getById(quoteId: string): Promise<QuoteRecord>;
   create(): Promise<QuoteRecord>;
   save(quote: ServerQuote, expectedVersion: number): Promise<QuoteRecord>;
@@ -83,9 +88,10 @@ export function createQuoteServerClient(options: { baseUrl?: string; fetchImpl?:
       for (const key of ["search", "type", "status"] as const) if (query[key]) params.set(key, query[key]);
       if (query.filing) params.set("filing", query.filing);
       if (query.board) params.set("board", "1");
+      if (query.board && query.filing === "active" && query.task) params.set("task", query.task);
       if (query.columns) params.set("columns", query.columns.join(","));
       const path = `/api/v1/quotes${params.size ? `?${params}` : ""}`;
-      const load = () => request<{ quotes: QuoteServerListItem[]; page: QuoteServerPage }>(path);
+      const load = () => request<QuoteListResult>(path);
       return options.applicationCache ? readOptions.preload ? navigationReadCache.preload(path, load) : navigationReadCache.read(path, load) : load();
     },
     getById(quoteId) {

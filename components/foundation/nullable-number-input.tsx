@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type InputHTMLAttributes } from "react";
 
-export const NumberPrecisionContext = createContext<{ valid(draft: string): boolean; unsafe(id: string, unsafe: boolean): void } | null>(null);
+export const NumberPrecisionContext = createContext<{ discardInvalid?: number; valid(draft: string): boolean; unsafe(id: string, unsafe: boolean): void } | null>(null);
 
 type NullableNumber = number | null;
 
@@ -24,9 +24,14 @@ export function NullableNumberInput({ value, onValueChange, onFocus, onBlur, ...
   const [draft, setDraft] = useState(value === null ? "" : String(value));
   const editing = useRef(false);
 
+  // The editor can explicitly discard unrepresentable input during conflict
+  // recovery. Revert to the last exact value, never parse or round that input.
+  const discarded = useRef(precision?.discardInvalid);
   useEffect(() => {
-    if (!editing.current) setDraft(value === null ? "" : String(value));
-  }, [value]);
+    const reset = precision?.discardInvalid !== discarded.current;
+    discarded.current = precision?.discardInvalid;
+    if (reset || !editing.current) setDraft(value === null ? "" : String(value));
+  }, [value, precision?.discardInvalid]);
 
   return <input
     {...props}

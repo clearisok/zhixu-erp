@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, ProxyHandler, build_opener
 from uuid import UUID
 
+from .edge_channel import message_limit
 from .edge_guard import account, check, origin, ROLE
 from .edge_reads import build, require, SYSTEM
 from .personal_session import PersonalSessions
@@ -30,7 +31,7 @@ def fetch(owner, op, args, timeout):
     return {"body": base64.b64encode(raw).decode("ascii")}
 
 
-def transfer(owner, method, path, payload, timeout, *, draft=None):
+def transfer(owner, method, path, payload, timeout, *, draft=None, mime=None):
     base = origin()
     timeout = check(base + path, method, payload, min(20, timeout), draft=draft)
     token = owner.session.jwt_token
@@ -42,6 +43,15 @@ def transfer(owner, method, path, payload, timeout, *, draft=None):
     url, data = base + path, None
     if method == "GET":
         url += "?" + urlencode(payload)
+    elif mime is not None:
+        from .edge_upload import Upload
+        require(type(draft) is Upload and method == "POST" and isinstance(payload, bytes)
+                and re.fullmatch(r"multipart/form-data; *boundary=[-a-zA-Z0-9_]{1,100}", mime))
+        headers.update({"Content-Type": mime, "Origin": base})
+        # The pinned multipart endpoint requires the intranet session here.
+        # It is assembled on this final hop only, never in the relay message.
+        url += "?" + urlencode({"token": token})
+        data = payload
     else:
         headers.update({"Content-Type": "application/json;charset=utf-8", "Origin": base})
         data = json.dumps(payload, ensure_ascii=False).encode()
@@ -83,10 +93,9 @@ class Intranet:
         self.bindings.pop(actor, None)
 
     def purge(self, allowed=None):
-        for actor, (key, _, touched) in list(self.bindings.items()):
+        for actor, (key, _) in list(self.bindings.items()):
             owner = self.sessions.owners.get(actor)
-            if (not owner or not owner.valid() or time.monotonic() - touched >= 3600 or
-                    (allowed is not None and key not in allowed)):
+            if not owner or not owner.valid() or (allowed is not None and key not in allowed):
                 self.drop(actor)
 
     def handle(self, msg, seconds):
@@ -102,16 +111,22 @@ class Intranet:
                 return {"status": "rejected"}
             result = self.sessions.dispatch(msg)
             if result == "connected":
-                self.bindings[actor] = key, name, time.monotonic()
+                self.bindings[actor] = key, name
             return {"status": result}
         if actor not in self.bindings or self.bindings[actor][0] != key:
             return {"status": "idle", "error": "expired"}
         if action == "drop":
             self.drop(actor)
             return {"status": "idle"}
-        self.bindings[actor] = key, self.bindings[actor][1], time.monotonic()
         if action == "view":
             return {"status": "connected"}
+        if action in ("upload", "review-draft"):
+            from .edge_upload import Upload
+            from .edge_review import ReviewDraft
+            permission, command = (("WEAVEOPS_EDGE_UPLOADS", Upload) if action == "upload"
+                                   else ("WEAVEOPS_EDGE_REVIEW_DRAFTS", ReviewDraft))
+            require(self.authorize and os.getenv(ROLE) == "personal" and os.getenv(permission) == "1")
+            return command(self.sessions.owners[actor], msg, seconds, self.authorize).run(transfer)
         if action == "plan-draft":
             from .edge_plan import Draft
             require(self.authorize and os.environ.get(ROLE) == "personal" and
@@ -128,7 +143,9 @@ class Intranet:
 def main():
     require(os.environ.get(ROLE) == "personal" and os.getuid() == 10002)
     agent = Intranet(authorize=permit)
-    limit = 513 * 1024 if os.environ.get("WEAVEOPS_PLAN_DRAFTS") == "1" else 65536
+    limit = max([65536] + [message_limit(action) + 1024 for action, key in (
+        ("plan-draft", "WEAVEOPS_PLAN_DRAFTS"), ("review-draft", "WEAVEOPS_EDGE_REVIEW_DRAFTS"),
+        ("upload", "WEAVEOPS_EDGE_UPLOADS")) if os.getenv(key) == "1"])
     while True:
         raw = sys.stdin.buffer.readline(limit + 1)
         if not raw or len(raw) > limit or not raw.endswith(b"\n"):
@@ -136,7 +153,10 @@ def main():
         command = None
         try:
             command = json.loads(raw)
-            require(len(raw) <= 65536 or command["input"]["action"] == "plan-draft")
+            if len(raw) > 65536:
+                action = command["input"]["action"]
+                require(action in ("plan-draft", "upload", "review-draft")
+                        and len(raw) <= message_limit(action) + 1024)
             if set(command) == {"keep"}:
                 agent.purge(command["keep"])
                 result = {"ok": True}

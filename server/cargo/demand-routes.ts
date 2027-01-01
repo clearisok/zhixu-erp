@@ -1,4 +1,5 @@
 import { recordDecision } from "./change-store.js";
+import { readMaterialColors } from "./material-colors.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Pool, PoolClient } from "pg";
 import { readCurrentActor } from "../auth/current-actor.js";
@@ -126,11 +127,11 @@ function command(input: unknown) {
   return b;
 }
 
-export async function readDemandView(c: PoolClient, ids: string[]) {
+export async function readDemandView(c: PoolClient, ids: string[], includeColors = false) {
   const decisions = await readDecisions(c, ids);
   const units = await readUnits(c);
   return {
-    ...demandView(decisions, units),
+    ...demandView(decisions, units, includeColors ? await readMaterialColors(c, ids) : undefined),
     // Include undo/reconfirmation and same-value changes to unit conversions.
     revision: () =>
       digest([

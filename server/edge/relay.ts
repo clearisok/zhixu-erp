@@ -5,7 +5,36 @@ import { join } from "node:path";
 import { sourceUuidValid } from "../ainuoke-source/contract.js";
 import { ensure, MiB } from "./files.js";
 import { checkPlan, planLimit, planSteps } from "./plan-drafts.js";
+import { checkUpload, uploadSteps } from "./upload.js";
+import { checkReview, reviewSteps } from "./review-drafts.js";
 import { type Role, Temporary, type Request } from "./network.js";
+
+// Both endpoints check their own grants. A job selects a fixed business
+// operation, never a grant name, path, identity token or HTTP request.
+export function writeGrant(action: unknown) {
+  switch (action) {
+    case "plan-draft":
+      return process.env.WEAVEOPS_PLAN_DRAFTS === "1" ? "allow-plan-drafts" : undefined;
+    case "upload":
+      return process.env.WEAVEOPS_EDGE_UPLOADS === "1" ? "allow-uploads" : undefined;
+    case "review-draft":
+      return process.env.WEAVEOPS_EDGE_REVIEW_DRAFTS === "1" ? "allow-review-drafts" : undefined;
+  }
+}
+
+// This exact response can release a local reservation only while the relay
+// can prove it never granted the first mutation. Never use it on lost replies.
+function refusedUpload() {
+  return { state: "rejected", proofs: [], attachment: "", confirmed: false };
+}
+
+function requestLimit(action: unknown) {
+  // Parse a bounded personal request even when its write grant is disabled.
+  // Otherwise a larger file looks like a lost receipt instead of a refusal.
+  if (action === "upload") return 16 * MiB;
+  if (action === "review-draft" || (action === "plan-draft" && writeGrant(action))) return planLimit;
+  return 65536;
+}
 
 export type Job = { id: string; until: number; input: Record<string, unknown> };
 const text = (x: unknown, max: number) =>
@@ -38,6 +67,18 @@ export function validate(role: Role, input: Record<string, unknown>) {
           text(input.password, 512),
       );
       return 13800;
+    case "cancel-upload":
+      ensure(fields(input, "action actor generation requestId") && sourceUuidValid(input.requestId)
+        && input.requestId[14] === "4");
+      return 3000;
+    case "upload":
+    case "review-draft":
+      ensure(writeGrant(input.action) && fields(input, "action actor generation payload requestId") &&
+        sourceUuidValid(input.requestId) && input.requestId[14] === "4" && input.generation[14] === "4" &&
+        Buffer.byteLength(JSON.stringify(input)) <= requestLimit(input.action));
+      if (input.action === "upload") checkUpload(input);
+      else checkReview(input);
+      return 180000;
     case "plan-draft":
       checkPlan(input);
       return 180000;
@@ -62,9 +103,17 @@ export function validate(role: Role, input: Record<string, unknown>) {
 export function relay(
   role: Role,
   check: () => Promise<void>,
-  checkDraft?: () => Promise<void>,
+  checkWrite?: (grant: string) => Promise<void>,
 ) {
   const live = new Map<string, string>();
+  // Cancellation can beat a large document to the local socket. Keep only
+  // request IDs for this generation, never the document or employee data.
+  const stopped = new Map<string, Set<string>>();
+  function forget(actor: string) {
+    const generation = live.get(actor);
+    if (generation) stopped.delete(generation);
+    live.delete(actor);
+  }
   let pending: {
     job: Job;
     finish: (value: unknown) => void;
@@ -74,14 +123,17 @@ export function relay(
   let wake: (() => void) | undefined;
   async function offer(input: Record<string, unknown>, signal: AbortSignal) {
     const draft = role === "personal" && input.action === "plan-draft";
-    const disabled = { state: "rejected", pp: "", message: "内网尚未开放开票建单。" };
+    const review = role === "personal" && input.action === "review-draft";
+    const disabled = { state: "rejected", pp: "", message: review ? "内网尚未开放对账建单。" : "内网尚未开放开票建单。" };
     if (draft && process.env.WEAVEOPS_PLAN_DRAFTS !== "1") return disabled;
+    if (role === "personal" && input.action === "upload" && !writeGrant(input.action)) return refusedUpload();
+    if (review && !writeGrant(input.action)) return disabled;
     const ttl = validate(role, input);
     const actor = String(input.actor),
       generation = String(input.generation);
     if (role === "personal") {
       if (input.action === "drop") {
-        if (live.get(actor) === generation) live.delete(actor);
+        if (live.get(actor) === generation) forget(actor);
         if (
           pending?.job.input.actor === actor &&
           pending.job.input.generation === generation
@@ -93,15 +145,29 @@ export function relay(
       if (input.action !== "login" && live.get(actor) !== generation)
         return { status: "idle", error: "expired" };
     }
+    if (input.action === "cancel-upload") {
+      // A stop can only withdraw permits, including after revoke or expiry.
+      // In-flight ERP requests might already have reached the server.
+      const id = String(input.requestId);
+      const ids = stopped.get(generation) ?? new Set<string>();
+      if (ids.size >= 128) forget(actor);
+      else stopped.set(generation, ids.add(id));
+      const active = pending?.job.input;
+      if (active?.action === "upload" && active.actor === actor && active.generation === generation &&
+          (active.requestId === id || !live.has(actor))) pending?.finish({ error: "unavailable" });
+      return { stopped: true };
+    }
     await check();
-    if (draft) {
+    const grant = writeGrant(input.action);
+    if (grant) {
       // This refusal is still provably before dispatch. Never convert an
       // in-flight timeout, cancellation or permission change into a rejection.
-      if (!checkDraft) return disabled;
+      const refused = draft || review ? disabled : refusedUpload();
+      if (!checkWrite) return refused;
       try {
-        await checkDraft();
+        await checkWrite(grant);
       } catch {
-        return disabled;
+        return refused;
       }
     }
     signal.throwIfAborted();
@@ -112,12 +178,15 @@ export function relay(
         live.get(actor) === generation
       )
         return { status: "connected" };
-      if (draft) return { state: "rejected", pp: "", message: "内网通道正忙，尚未建单，请稍后重新确认。" };
+      if (draft || review) return { state: "rejected", pp: "", message: "内网通道正忙，尚未建单，请稍后重新确认。" };
+      if (input.action === "upload") return refusedUpload();
       throw new Temporary("edge_busy");
     }
     if (role === "personal") {
-      if (input.action === "login") live.delete(actor);
+      if (input.action === "login") forget(actor);
       else ensure(live.get(actor) === generation);
+      if (input.action === "upload" && stopped.get(generation)?.has(String(input.requestId)))
+        return { error: "unavailable" };
     }
     const job = { id: randomUUID(), until: Date.now() + ttl, input };
     return new Promise<unknown>((resolve) => {
@@ -133,7 +202,8 @@ export function relay(
       signal.addEventListener("abort", cancel, { once: true });
       pending = {
         job, finish, taken: false,
-        step: draft ? planSteps() : undefined,
+        step: draft ? planSteps((input.plan as { existing?: { pp: string } }).existing?.pp) : input.action === "upload" ? uploadSteps(input) :
+          input.action === "review-draft" ? reviewSteps(input) : undefined,
       };
       wake?.();
     });
@@ -159,9 +229,11 @@ export function relay(
     return pending.job;
   }
   async function permit(msg: { id: string; step: string }) {
-    ensure(role === "personal" && checkDraft && fields(msg, "id step"));
+    ensure(role === "personal" && checkWrite && fields(msg, "id step"));
     await check();
-    await checkDraft();
+    const grant = writeGrant(pending?.job.input.action);
+    ensure(grant && pending?.job.id === msg.id);
+    await checkWrite(grant);
     ensure(
       pending?.taken && pending.step && pending.job.id === msg.id &&
       pending.job.until > Date.now() + 1000 &&
@@ -190,13 +262,14 @@ export function relay(
       if (action === "login" && v.status === "connected")
         live.set(String(actor), String(generation));
       if (v.status === "idle" || v.error === "expired")
-        live.delete(String(actor));
+        forget(String(actor));
     }
     const valid = !pending.step || pending.step.accepts(msg.result);
     pending.finish(valid ? msg.result : { error: "unavailable" });
     return { accepted: true };
   }
   return {
+    role,
     offer,
     permit,
     poll,
@@ -204,6 +277,7 @@ export function relay(
     keep: () => [...live.values()],
     cancel: () => {
       live.clear();
+      stopped.clear();
       pending?.finish({ error: "unavailable" });
       wake?.();
     },
@@ -216,18 +290,19 @@ async function incoming(socket: Socket, host: Relay) {
   socket.once("close", () => abort.abort());
   socket.setTimeout(3000, () => socket.destroy());
   try {
+    const limit = host.role === "personal" ? requestLimit("upload") : 65536;
     const chunks: Buffer[] = [];
     let bytes = 0;
     // The Python caller sends EOF with SHUT_WR before awaiting the result.
     // A default stream iterator destroys the writable half on that EOF.
     for await (const part of socket.iterator({ destroyOnReturn: false })) {
       bytes += part.length;
-      ensure(bytes <= (process.env.WEAVEOPS_PLAN_DRAFTS === "1" ? planLimit : 65536));
+      ensure(bytes <= limit);
       chunks.push(part);
     }
     socket.setTimeout(0);
     const input = JSON.parse(Buffer.concat(chunks).toString());
-    ensure(bytes <= 65536 || input.action === "plan-draft");
+    ensure(bytes <= requestLimit(input.action));
     const result = await host.offer(input, abort.signal);
     socket.end(JSON.stringify(result) + "\n");
   } catch {
@@ -297,6 +372,15 @@ export async function receive(
     ensure(sourceUuidValid(job.id));
     await post("/reply", {
       id: job.id, result: { state: "rejected", pp: "", message: "内网尚未开放开票建单。" },
+    });
+    return;
+  }
+  if (role === "personal" && (job.input.action === "upload" || job.input.action === "review-draft")
+      && !writeGrant(job.input.action)) {
+    ensure(sourceUuidValid(job.id));
+    await post("/reply", {
+      id: job.id, result: job.input.action === "upload" ? refusedUpload() :
+        { state: "blocked", pp: "", located: "", message: "内网尚未开放对账建单。" },
     });
     return;
   }

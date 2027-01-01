@@ -1,17 +1,17 @@
-import {sourceKey} from "../../features/quote-center/model/fx-ledger.js";
-import {canViewPlanEstimate, readPlanEstimates} from "./plan-estimates.js";
-import {estimateRange, planAmountsForSummary} from "./plan-amounts.js";
+import type { BoardTask } from "../../features/quote-center/model/board-tasks.js";
+import { boardTaskPage, readListSources } from "./board-tasks.js";
+import { estimateRange } from "./plan-amounts.js";
 import {ledgerEnabled} from "./fx-ledger/common.js";
 import {readEstimates} from "./internal-summary.js";
 import type { Pool } from "pg";
 import { projectForBrowser } from "../../features/quote-center/model/exact-decimal-view.js";
 import { nullablePriceVersionMetrics, quoteCostReady } from "../../features/quote-center/model/quote-presentation.js";
 import { allowedBusinessColumns, businessValues, type CostSlice, type BusinessColumn, type BusinessSource } from "../../features/quote-center/model/quote-business-view.js";
-import { authorizeBusinessColumns, parseBusinessColumns, readBusinessSources } from "./business-source.js";
+import { authorizeBusinessColumns, parseBusinessColumns } from "./business-source.js";
 import type { TrustedIdentity } from "../auth/session.js";
 import { HttpError } from "../http/errors.js";
 import { UnsafeServerQuoteDecimalError } from "../../features/quote-center/model/exact-decimal-view.js";
-export type QuoteSummaryQuery = { limit: number; offset: number; search?: string; type?: string; status?: string; columns?: BusinessColumn[]; archived?: boolean; board?: boolean };
+export type QuoteSummaryQuery = { limit: number; offset: number; search?: string; type?: string; status?: string; columns?: BusinessColumn[]; archived?: boolean; board?: boolean; task?: BoardTask | "all" };
 /** Keep the order and gaps of the default revision's plans, including mixed
  * currencies. The list projection is already permission-filtered by the caller. */
 export function boardAmounts(source: BusinessSource, fields: BusinessColumn[]) {
@@ -49,6 +49,8 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
   }
   const personal = query.archived !== undefined;
   if (personal && !actor) throw new HttpError(401, "authentication_required", "Authentication is required");
+  if (query.task && (!query.board || query.archived !== false))
+    throw new HttpError(400, "invalid_quote_list_query", "Invalid board task");
   // Workbench fields must not depend on columns the user hid in the detail table.
   if (personal && query.board && actor) {
     const fields = allowedBusinessColumns(actor.permissions).filter(k =>
@@ -71,7 +73,13 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
   const imageSelected = query.columns?.includes("styleImage") === true;
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-    const total = (await client.query<{ n: number }>(`SELECT count(*)::int AS n ${from} ${where}`, params)).rows[0].n;
+    const tasks = query.task
+      ? await boardTaskPage(client, actor!, query.columns!, from + " " + where, params, query.task, query.offset, query.limit)
+      : undefined;
+    const total = tasks?.total ?? (await client.query<{ n: number }>(`SELECT count(*)::int AS n ${from} ${where}`, params)).rows[0].n;
+    const selection = tasks
+      ? `AND q.id=ANY($${params.length + 1}::text[]) ORDER BY q.quote_code DESC,q.id ASC`
+      : `ORDER BY q.quote_code DESC,q.id ASC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     const rows = await client.query(`SELECT q.id,q.quote_code,q.default_revision_id,q.version,${personal ? "coalesce(filing.revision, 0) AS filing_revision," : ""}q.metadata->>'aggregateStatus' AS status,
       r.metadata->>'revisionLabel' AS revision_label,r.metadata->'baseInfo' AS base_info,
       ${imageSelected ? `(SELECT jsonb_build_object('attachmentId',a.id::text,'mimeType',a.mime_type,'byteSize',a.byte_size,'sha256',a.sha256)
@@ -80,11 +88,10 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
           AND a.id::text=r.metadata->>'styleImageAttachmentId' AND a.kind='image' AND a.lifecycle='available'
           AND a.mime_type IN ('image/png','image/jpeg','image/webp')) AS style_image,` : ""}
       (SELECT count(*)::int FROM quote_center_price_versions p WHERE p.quote_id=q.id AND p.revision_id=r.id) AS price_versions
-      ${from} ${where} ORDER BY q.quote_code DESC,q.id ASC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`, [...params, query.limit, query.offset]);
-    const planMode = ledgerEnabled() && !!actor && !!query.columns && canViewPlanEstimate(actor);
-    // The selected list columns need not include any price fields. Fetch source
-    // costs in the same bounded page read for authorized per-plan estimates.
-    const sources = query.columns ? (await readBusinessSources(client, rows.rows.map(row => ({ id: row.id, quoteCode: row.quote_code, revisionId: row.default_revision_id, version: row.version, status: row.status, revisionLabel: row.revision_label, baseInfo: row.base_info } as Omit<BusinessSource, "versions">)), planMode ? [...query.columns, "fabricCost"] : query.columns)).sources : [];
+      ${from} ${where} ${selection}`, tasks ? [...params, [...tasks.page.keys()]] : [...params, query.limit, query.offset]);
+    const projections = tasks ? [...tasks.page.values()] :
+      query.columns ? await readListSources(client, rows.rows, query.columns, actor!) : [];
+    const sources = projections.map(p => p.source);
     const canEstimate=actor?.permissions.includes("estimate.view")&&actor.permissions.includes("quote.cost.view");
     const estimates=!ledgerEnabled()&&canEstimate&&query.columns?await readEstimates(client,sources.filter(s=>s.baseInfo.quoteType!=="processing"),["estimateTotal","estimateRevision"]):new Map();
     const targets=actor?.permissions.includes("commercial.sale.view")&&query.columns?(await client.query(`SELECT DISTINCT ON (t.quote_id,t.price_version_id) t.quote_id,t.price_version_id,t.target::text
@@ -98,37 +105,12 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
         [rows.rows.map(r=>r.id),actor.permissions.includes("quote.revision.view")]);
       for(const r of counts.rows)priceCounts.set(r.quote_id,r.n);
     }
-    const distribution = sources.filter(s => s.baseInfo.quoteType === "distribution");
-    const current = planMode ? await readPlanEstimates(client, actor!, distribution.map(s => s.id)) : new Map();
-    const latest = new Map<string, { rate:string; confirmed:string; quoted:string }>();
-    const readSale = actor?.permissions.includes("commercial.sale.view") &&
-      query.columns?.some(key => key === "garmentPrice" || key === "confirmedGarment");
-    if (ledgerEnabled() && distribution.length && (planMode || readSale)) {
-      const prices = await client.query(`SELECT DISTINCT ON (p.quote_id,p.revision_id,p.price_version_id)
-        p.quote_id AS "quoteId",p.revision_id AS "revisionId",p.price_version_id AS "priceVersionId",
-        p.rate::text,p.quoted::text,p.confirmed::text
-        FROM quote_fx_prices p JOIN quote_center_quotes q ON q.id=p.quote_id AND q.default_revision_id=p.revision_id
-        WHERE p.quote_id=ANY($1::text[]) AND p.starts_on IS NOT NULL
-        ORDER BY p.quote_id,p.revision_id,p.price_version_id,p.starts_on DESC,p.seq DESC`, [distribution.map(s => s.id)]);
-      for (const p of prices.rows) latest.set(sourceKey(p), p);
-    }
     const planTotals = new Map<string, {estimate:number|null; estimateDisplay:string; estimateSource:string}>();
-    for (const s of distribution) {
-      if (planMode) {
-        const amounts = planAmountsForSummary(s, current, latest);
-        const range = estimateRange(amounts.map(x => x.total));
-        planTotals.set(s.id, {estimate: typeof range.value === "number" ? range.value : null,
-          estimateDisplay:range.display, estimateSource:s.revisionLabel+" · 各方案内估"});
-      }
-      if (readSale) {
-        for (const v of s.versions) {
-          const price = latest.get(sourceKey({quoteId:s.id,revisionId:s.revisionId,priceVersionId:v.id}));
-          if (!price || v.confirmation?.linkage === "unknown") continue;
-          v.publishedQuote = price.quoted;
-          if (v.confirmation?.confirmed)
-            v.confirmation.garment = price.confirmed;
-        }
-      }
+    for (const { source, amounts } of projections) {
+      if (!amounts) continue;
+      const range = estimateRange(amounts.map(x => x.total));
+      planTotals.set(source.id, { estimate: typeof range.value === "number" ? range.value : null,
+        estimateDisplay: range.display, estimateSource: source.revisionLabel + " · 各方案内估" });
     }
     const quotes = rows.rows.map((row) => ({ id: row.id as string, quoteCode: row.quote_code as string, defaultRevisionId: row.default_revision_id as string, version: row.version as number,
       ...(priceCounts.has(row.id)?{fxCount:priceCounts.get(row.id)}:{}),
@@ -139,6 +121,9 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
             ...boardAmounts(sources.find(s => s.id === row.id)!, query.columns!),
           } : {}),
       ...planTotals.get(row.id),
+      ...(tasks?.page.get(row.id)?.nextTask && {
+        nextTask: tasks.page.get(row.id)!.nextTask, nextAction: tasks.page.get(row.id)!.nextAction,
+      }),
       ...(estimates.has(row.id)?{estimate:estimates.get(row.id)?.estimateTotal?.value??null,estimateSource:estimates.get(row.id)?.estimateRevision?.display}:{}),
       ...(targets?{plans:sources.find(s=>s.id===row.id)!.versions.map(p=>({id:p.id,name:p.name,target:targets.find(t=>t.quote_id===row.id&&t.price_version_id===p.id)?.target??null}))}:{}),
       ...(query.columns?.includes("quantity") ? { schemeQuantities: sources.find(s=>s.id===row.id)?.versions.map(p=>p.quantity) } : {}),
@@ -147,7 +132,7 @@ export async function listQuoteSummaries(pool: Pool, query: QuoteSummaryQuery, a
       ...(sources.find(s => s.id === row.id)?.versions.some(v => v.confirmation) ? { confirmationSources: sources.find(s => s.id === row.id)!.versions.map(v => ({ priceVersionId: v.id, linkage: v.confirmation!.linkage, termsVersion: v.confirmation!.termsVersion })) } : {}),
       summary: { status: row.status as string, revisionLabel: row.revision_label as string, quoteStyleNo: String(row.base_info.quoteStyleNo), styleName: String(row.base_info.styleName), brandName: String(row.base_info.brandName), salespersonName: String(row.base_info.salespersonName), quoteType: String(row.base_info.quoteType), quoteDate: row.base_info.quoteDate as string | null, priceVersionCount: row.price_versions as number } }));
     await client.query("COMMIT");
-    return { quotes, page: { limit: query.limit, offset: query.offset, count: quotes.length, total } };
+    return { quotes, ...(query.task && { taskCounts: tasks?.counts ?? { all: total } }), page: { limit: query.limit, offset: query.offset, count: quotes.length, total } };
   } catch (error) {
     await client.query("ROLLBACK");
     if (error instanceof UnsafeServerQuoteDecimalError) throw new HttpError(409, "unsafe_quote_business_decimal", "Selected business value cannot be represented safely");

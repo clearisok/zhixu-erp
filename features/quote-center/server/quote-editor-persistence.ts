@@ -1,6 +1,7 @@
 import type { QuoteEditorData as Quote } from "../model/quote-editor-data";
 import type { QuoteAttachmentController, AttachmentSnapshot } from "../model/quote-attachment-controller";
 import { attachmentMutationNeedsReconciliation } from "../model/quote-attachment-controller";
+import { isCorrectableDraftRejection } from "./quote-draft-recovery";
 import { advanceAttachmentRecord } from "./quote-attachment-draft";
 import { quoteServerEditorAdapter, type EditableServerQuoteRecord, type QuoteServerEditorAdapter } from "./quote-server-editor-adapter";
 import { editableRecord } from "./quote-server-editor-adapter";
@@ -19,6 +20,7 @@ export function createQuoteEditorPersistence(initial: EditableServerQuoteRecord,
   let record = structuredClone(initial);
   let busy = false;
   let blocked = false;
+  let recoveryGeneration = 0;
   const exclusive = async <T>(action: () => Promise<T>, shouldBlock: (error: unknown) => boolean = () => true): Promise<T> => {
     if (busy || blocked) throw new Error("Server 写入正在进行或结果待核对，请显式重新读取");
     busy = true;
@@ -28,6 +30,27 @@ export function createQuoteEditorPersistence(initial: EditableServerQuoteRecord,
     getVersion: () => record.expectedVersion,
     getBaseline: () => structuredClone(record.quote),
     canReadEstimate: () => record.estimateVisibility !== "restricted" && Array.isArray(record.quote.estimateCostHistory),
+    // A read never unlocks the editor. Accept exactly the snapshot the user
+    // reviewed. A later server write still fails the next PUT's version check.
+    async readRecovery() {
+      if (busy || !blocked) throw new Error("当前没有待核对的写入");
+      const generation = ++recoveryGeneration;
+      const baseline = record;
+      const latest = structuredClone(await adapter.load(baseline.quote.id));
+      const valid = () => !busy && blocked && generation === recoveryGeneration && baseline === record;
+      if (!valid() || latest.quote.id !== baseline.quote.id ||
+          !Number.isSafeInteger(latest.expectedVersion) || latest.expectedVersion < baseline.expectedVersion ||
+          latest.estimateVisibility !== baseline.estimateVisibility) throw new Error("报价版本或可见范围已变化");
+      return {
+        base: structuredClone(baseline.quote),
+        latest: structuredClone(latest),
+        accept() {
+          if (!valid()) throw new Error("核对结果已过期");
+          record = latest;
+          blocked = false;
+        },
+      };
+    },
     save: (quote: Quote) => exclusive(async () => {
       if (record.estimateVisibility === "restricted") {
         if (Object.hasOwn(quote, "activeEstimateCost") || Object.hasOwn(quote, "estimateCostHistory")) throw new Error("Estimate content is restricted");
@@ -55,7 +78,7 @@ export function createQuoteEditorPersistence(initial: EditableServerQuoteRecord,
         }
       }
       return structuredClone(record);
-    }),
+    }, error => !isCorrectableDraftRejection(error)),
     estimate: (command: EstimateAction) => exclusive(async () => {
       if (record.estimateVisibility === "restricted") throw new Error("Estimate content is restricted");
       const saved = await workflowClient.estimateWorkflow(record.quote.id, { ...command, expectedVersion: record.expectedVersion });

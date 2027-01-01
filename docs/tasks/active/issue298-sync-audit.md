@@ -14,6 +14,8 @@
 
 2026-12-30 · `45361334` 使用 Safari 完成 8 步验收和输入边界复测，详见[复验记录](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8208350513)。随后引入 [PR #305](https://github.com/clearisok/zhixu-erp/pull/305)，本次发布检查基线为 `63114b38fadbd5ad1f308b1d17ff2714fe22bc8b`。主屏幕元数据随主线更新，同步记录实现不变。
 
+2027-01-01 · [用户授权协作](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8278676745)。从 [上次 Safari 复验的 a89a1048](https://github.com/clearisok/zhixu-erp/issues/298#issuecomment-8208964268) 引入 #322 和 #316，发布检查基线为 `332569c2e39d4ced33095d7512e3bb0cfb57cd63`。保留原同步记录实现、双方 UI 证据和现有权限。由整合对话核对远端检查并统一安排合并、发布，用户另行验收。
+
 用户批准按最新 Next 基线实现同步记录第一版，并在本机独立免登录验收。范围限「系统设置 → 同步记录」的筛选、导出确认与键盘交互。继续使用同一审计查询和工作簿、原双权限及只读规则。未改采集、数据库、正式登录或公用组件。合并、共享环境发布、用户验收分别待定。
 
 ## 本机验收步骤
