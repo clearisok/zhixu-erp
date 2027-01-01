@@ -1,3 +1,9 @@
+## 2026-12-29 · #300 订单中心自动刷新
+
+Next 按[固定清单与后续自动周期](../tasks/active/issue300-orders.md)逐单验证身份、数量、分页、尺码和时间。来源为空、合计不符或有效尺码退化时保留上次可信明细。新单仅有可信颜色而尺码不全时保留缺码标记。零件数且未填尺码的合规行沿用原适配器状态。保留人工交期和既有归属，复用原交期证据规则。
+
+2027-01-01 · [#273 联合复验](../tasks/active/issue273-source.md)覆盖 [Next 自动明细](../../server/ainuoke-source/next-order-publication.ts)。只有经过目录、批次双读及目标核对后构造的原始单合同证据可登记本次 1,400 行资格。复验保留变更判定与原有缺码保护。
+
 ## 2026-12-28 · [#273](https://github.com/clearisok/zhixu-erp/issues/273) 单合同同步
 
 可靠 6086103 双读与 Next 已核共享窗口复用现有 `directoryMaxRows`，上限 1,400 行。超过 1,000 行时，[采集器](../../server/ainuoke-source/reliable-capture.ts)对本次原对象登记来源、账户、合同及完整证据摘要。单合同[预览](../../server/ainuoke-source/additions.ts)与[事务内复验](../../server/ainuoke-source/bound-order-refresh.ts)保留前后页、时效、业务变化及双键检查。请求参数和复制出来的对象不能取得该资格。人工入口仍限制 1,000 行，原分页、报表明细、批量、时长与总预算均不变。[分阶段证据](../tasks/active/issue273-source.md)

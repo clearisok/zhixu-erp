@@ -4,6 +4,7 @@ import { columns } from "../features/next-desk/model.ts";
 import { arrivalWindow, addDay } from "../features/next-desk/transit-model.ts";
 import {
   amount,
+  compareShipments,
   gpsPriority,
   followAlerts,
   gpsText,
@@ -11,6 +12,7 @@ import {
   mode,
   pendingReason,
   receipt,
+  reviewLabel,
   shipmentFields,
   shipmentMatches,
   stamp,
@@ -41,6 +43,9 @@ test("snapshot time, zero and unknown quantities, and dispatch vs actual receipt
   assert.equal(amount(1001.1000000000003), "1,001.1");
   assert.equal(receipt({ undated: true }), "历史已记，日期未录");
   assert.equal(receipt({ review: true, eta: "2026-05-02" }), "待复核");
+  assert.equal(receipt({ outbound: "waiting", review: true }), "待出库");
+  assert.equal(receipt({ outbound: "conflict" }), "待核对");
+  assert.equal(receipt({ outbound: "shipped", ledgerIssue: "出运单数量与分配不一致" }), "出运单数量与分配不一致");
   assert.equal(receipt({ eta: "2026-05-03" }), "未记到厂");
   const d = {
     need: 2,
@@ -60,6 +65,26 @@ test("snapshot time, zero and unknown quantities, and dispatch vs actual receipt
     pendingReason({ ...d, unitConflict: true, mergeMember: true }),
     /合并成员.*冲突/,
   );
+});
+test("shipment review actions and priority use ticket evidence, independent of approval status", () => {
+  const ticket = {
+    phase: "待出库", invoices: ["DEMO"], day: "2026-05-04", status: "草稿",
+    eta: [], arrivals: [], checkCount: 0, removedCount: 0,
+  };
+  assert.equal(reviewLabel(ticket), "");
+  const check = { ...ticket, phase: "待核对", checkCount: 2, removedCount: 1 };
+  assert.equal(reviewLabel(check), "处理待核对（2）");
+  assert.equal(shipmentFields({ ...check, unitWarnings: 3 })[9],
+    "2 行待核对 · 已移出 1 行 · 3 行单位不同，未换算");
+  assert.equal(reviewLabel({ ...check, checkCount: 0 }), "已移出（1）");
+  assert.equal(reviewLabel({ ...ticket, hasActions: true }), "处理记录");
+  const rows = [
+    ticket, { ...ticket, phase: "在途" }, check, { ...ticket, day: "2026-05-03" },
+    { ...ticket, phase: "逾期待核实" }, { ...ticket, phase: "全部到厂" },
+  ].sort(compareShipments);
+  assert.deepEqual(rows.map(row => shipmentFields(row)[8]),
+    ["逾期待核实", "待核对", "在途", "待出库", "待出库", "全部到厂"]);
+  assert.equal(rows[3].day, "2026-05-03");
 });
 test("shipment search and ten-column export use only the current subset and never substitute ETA for actual", () => {
   const s = {

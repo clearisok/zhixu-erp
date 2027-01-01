@@ -1,4 +1,5 @@
 import type { CostingRoute } from "./cost/routes.js";
+import { routeToolbox, type ToolboxPolicy } from "./toolbox.js";
 import { readReconciliationLedger } from "./cargo/reconciliation.js";
 import { cargoRead, cargoWrite } from "./cargo/service.js";
 import {fxEvent} from "./quotes/fx.js";
@@ -33,8 +34,10 @@ import { attachOrderAlerts } from "./sales-orders/order-alerts.js";
 import { createOrderMaterialReader, type MaterialReadPorts } from '../features/ainuoke-material-progress/read-service.js';
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import type { Pool } from "pg";
-import { listQuoteSummaries } from "./quotes/list-summary.js";
+import { isBoardTask } from "../features/quote-center/model/board-tasks.js";
+import { listQuoteSummaries, type QuoteSummaryQuery } from "./quotes/list-summary.js";
 import { parseBusinessColumns } from "./quotes/business-source.js";
+import { exportPlanEstimate } from "./quotes/plan-estimate-export.js";
 import { compareQuotes,createInternalSummaryService, parseInternalSummary } from "./quotes/internal-summary.js";
 import { login, loginSessionSecurity, revokeSession, sessionCookie, type SessionSecurityConfig, type TrustedIdentity } from "./auth/session.js";
 import { createIdentityAuthority, type IdentityAuthority } from "./auth/identity-authority.js";
@@ -91,6 +94,7 @@ export type ServerLogger = {
 };
 
 export type AppDependencies = {
+  toolbox?: ToolboxPolicy;
   costing?: CostingRoute;
   localCargo?: boolean;
   localEdition?: LocalEdition;
@@ -109,7 +113,8 @@ export type AppDependencies = {
   normalizationExecution?: NormalizationExecutionOptions;
   orderCommandMode?: OrderCommandMode;
 };
-type ResolvedAppDependencies = Required<Omit<AppDependencies, "costing" | "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">> & Pick<AppDependencies, "costing" | "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution">;
+type OptionalDependencies = "toolbox" | "costing" | "localEdition" | "attachmentStorage" | "orderMaterialRead" | "materialArrivalSource" | "orderMaterialHistory" | "orderPaymentRead" | "orderGarmentShipmentRead" | "normalizationExecution";
+type ResolvedAppDependencies = Required<Omit<AppDependencies, OptionalDependencies>> & Pick<AppDependencies, OptionalDependencies>;
 
 const defaultLogger: ServerLogger = {
   error(event) {
@@ -232,9 +237,9 @@ function salesOrderListQuery(requestUrl: string | undefined) {
   };
 }
 
-function quoteListQuery(requestUrl: string | undefined, next: boolean) {
+function quoteListQuery(requestUrl: string | undefined, next: boolean): QuoteSummaryQuery {
   const params = new URL(requestUrl ?? "/", "http://localhost").searchParams;
-  if ([...params.keys()].some((key) => !["limit", "offset", "search", "type", "status", "columns", ...(next ? ["filing", "board"] : [])].includes(key) || params.getAll(key).length !== 1)) {
+  if ([...params.keys()].some((key) => !["limit", "offset", "search", "type", "status", "columns", ...(next ? ["filing", "board", "task"] : [])].includes(key) || params.getAll(key).length !== 1)) {
     throw new HttpError(400, "invalid_quote_list_query", "Quote list query contains unsupported fields");
   }
   const parse = (key: "limit" | "offset", fallback: number, minimum: number) => {
@@ -255,10 +260,18 @@ function quoteListQuery(requestUrl: string | undefined, next: boolean) {
   if (rawColumns !== null && rawColumns.length > 400) throw new HttpError(400, "invalid_quote_columns", "Column selection is too long");
   const filing = params.get("filing");
   const board = params.get("board");
+  const task = params.get("task");
+  if (task !== null && (filing !== "active" || board !== "1" || (task !== "all" && !isBoardTask(task))))
+    throw new HttpError(400, "invalid_quote_list_query", "Invalid board task");
   if ((filing !== null && filing !== "active" && filing !== "archived") ||
       (board !== null && (board !== "1" || !filing)))
     throw new HttpError(400, "invalid_quote_list_query", "Invalid workspace query");
-  return { ...(filing ? { archived: filing === "archived", board: board === "1" } : {}), limit, offset: parse("offset", 0, 0), search, type, status, ...(rawColumns !== null ? { columns: parseBusinessColumns(rawColumns.split(",")) } : {}) };
+  return {
+    ...(task && { task }),
+    ...(filing ? { archived: filing === "archived", board: board === "1" } : {}),
+    limit, offset: parse("offset", 0, 0), search, type, status,
+    ...(rawColumns !== null ? { columns: parseBusinessColumns(rawColumns.split(",")) } : {}),
+  };
 }
 
 function quoteBody(body: Record<string, unknown>): { quote: import("./quotes/quote-response.js").QuoteSaveContent; expectedVersion: number } {
@@ -379,6 +392,9 @@ async function route(
     return;
   }
 
+  if (path === "/api/v1/toolbox" || path.startsWith("/api/v1/toolbox/") ||
+      (dependencies.toolbox?.site !== undefined && path.startsWith("/toolbox/")))
+    return routeToolbox(request, response, dependencies);
   if (path === "/api/v1/me/ainuoke-account" && await routePersonalAccount(request,response,dependencies)) return;
   if (await routeSyncAudit(request,response,dependencies)) return;
 
@@ -466,7 +482,8 @@ async function route(
       const local = dependencies.localEdition;
       const live = actor.permissions.includes("style_progress.read") && actor.permissions.includes("order.view")
         ? local?.materialSync : undefined;
-      const range = live ? await live().then(contractKeys).catch(() => []) : local?.materialTrial;
+      const index = live ? await live().catch(() => undefined) : undefined;
+      const range = live ? (index ? contractKeys(index) : []) : local?.materialTrial;
       const { trialOrders, ...journal } = await cargoRead(dependencies.pool, actor, range);
       sendJson(response, 200, local ? {
         ...journal,
@@ -474,6 +491,7 @@ async function route(
           weaveopsAt: local.weaveopsAt,
           ...(trialOrders ? { trialOrders } : {}),
           ...(live ? { materialSync: true } : {}),
+          ...(index?.continuity ? { continuity:index.continuity } : {}),
           ...(actor.permissions.includes("style_progress.read") ? { gpsAt: local.gps.capturedAt, ...(local.gps.direct?{direct:true}:{}), ...(local.gps.tracking?{tracking:true}:{}) } : {}),
         },
       } : journal);
@@ -654,11 +672,14 @@ async function route(
     } catch (error) { asQuoteHttpError(error); }
     return;
   }
-  if (request.method === "POST" && path === "/api/v1/quotes/internal-summary") {
+  if (request.method === "POST" && (path === "/api/v1/quotes/internal-summary" || path === "/api/v1/quotes/plan-estimate-export")) {
     assertMutationBoundary(request, dependencies.allowedOrigins);
     const identity = await dependencies.identityAuthority.resolve(request);
     if (!identity) throw new HttpError(401, "authentication_required", "Authentication is required");
-    const file = await createInternalSummaryService(dependencies.pool).generate(identity, parseInternalSummary(await readJsonBody(request)));
+    const body = await readJsonBody(request);
+    const file = path === "/api/v1/quotes/plan-estimate-export"
+      ? await exportPlanEstimate(dependencies.pool, identity, body)
+      : await createInternalSummaryService(dependencies.pool).generate(identity, parseInternalSummary(body));
     response.writeHead(200, { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Length": file.bytes.length, "Cache-Control": "no-store",
       "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`, "X-Zhixu-File-Name": encodeURIComponent(file.fileName), "X-Zhixu-File-Sha256": file.sha256,
       "X-Zhixu-Export-Warnings": "%5B%5D", "X-Zhixu-Summary-Rows": String(file.rowCount) });
@@ -783,11 +804,15 @@ async function route(
     const terms = request.method === "GET"
       ? await readConfirmedCommercialTermsByQuote(dependencies.pool, provenance)
       : await (async()=>{
-        const {businessDate,proof,...input}=await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES);
+        const {businessDate,proof,estimateVersion,confirmationEvidence,lockExceptionReason,...input}=await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES);
         const values=confirmedCommercialTermsInput(input,true) as UpdateQuoteConfirmedCommercialTermsInput;
+        if (lockExceptionReason !== undefined) {
+          if (typeof lockExceptionReason !== "string") throw new HttpError(400, "invalid_exception", "请填写有效的例外原因");
+          values.lockExceptionReason = lockExceptionReason;
+        }
         return quoteTransaction(dependencies.pool,false,async client=>{
           const result=await updateQuoteTermsInTransaction(client,identity,provenance,values);
-          await recordConfirmation(client,identity,provenance,{businessDate,proof} as {businessDate?:string;proof?:string});
+          await recordConfirmation(client,identity,provenance,{businessDate,proof,estimateVersion,confirmationEvidence} as {businessDate?:string;proof?:string;estimateVersion?:number;confirmationEvidence?:string});
           return result;
         });
       })();

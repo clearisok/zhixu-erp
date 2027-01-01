@@ -88,7 +88,7 @@ const manualDirectoryLimit = 1000;
 type CaptureScope = {sourceKey:string; accountFingerprint:string};
 export type CollectedAddition = CaptureScope & {original:object};
 
-// Only the reliable server collector registers a specific in-process addition.
+// Only the reliable collector and verified Next detail publisher register an in-process addition.
 // The receipt is never part of a JSON request, a stored observation or a manual preview.
 const collected = new WeakMap<object, CaptureScope & {contract:string; digest:string}>();
 export function bindCollectedAddition(addition: AdditionBundle, scope: CaptureScope, contract: string) {

@@ -18,6 +18,8 @@ import {
   quantity,
   balance,
   purchaseReceipts,
+  reservedShipment,
+  sentShipment,
   values,
   type Material,
   type Options,
@@ -135,8 +137,8 @@ function timeline(r: Material, opt: Options) {
   ];
   for (const t of r.b) {
     rows.push([
-      t.day,
-      "出运",
+      t.outbound === "waiting" ? t.date : t.day,
+      t.outbound === "waiting" ? "预约出运" : "出运",
       t.no,
       quantity(t, opt.extra),
       [t.mode, t.inv].join(" "),
@@ -228,9 +230,7 @@ export function Events({
       </button>
     );
   const ships = source
-    ? r.b.filter(
-        (b) => b.day && (source === "已出运" ? b.day <= day : b.day > day),
-      )
+    ? r.b.filter((b) => source === "已出运" ? sentShipment(b, day) : reservedShipment(b, day))
     : r.b;
   return (
     <div className="mt-events">
@@ -488,18 +488,18 @@ export function Events({
                   "单据状态",
                 ],
                 ships.map((t) => [
-                  t.day,
+                  t.outbound === "waiting" ? note(t.day, "本行待出库") : t.day,
                   note(t.no, t.id),
                   t.out,
                   note(t.inv, t.orig.join(" / ")),
                   fmt(quantity(t, opt.extra)) + " " + (t.unit || unit),
                   fmt(t.e),
-                  t.day > day ? (
+                  reservedShipment(t, day) ? (
                     <Badge tone="green">已提 · {t.mode}</Badge>
                   ) : (
                     t.mode
                   ),
-                  t.status || "待核",
+                  t.status || "—",
                 ]),
               )
             : grid(
@@ -521,10 +521,9 @@ export function Events({
                   t.eta || "待核",
                   t.arr || "—",
                   t.arr
-                      ? arrivalLabel(t.src) || "到厂记录"
-                      : t.review
-                        ? "待核"
-                        : "未到厂",
+                    ? arrivalLabel(t.src) || "到厂记录"
+                    : t.outbound === "waiting" ? "待出库"
+                      : t.review ? "待核" : "未到厂",
                 ]),
               )}
         </>

@@ -1,6 +1,7 @@
 import type { TrustedIdentity } from "../auth/session.js";
 import type { ServerQuote } from "./model.js";
 import { shanghaiDate } from "./numbering.js";
+import { ledgerEnabled } from "./fx-ledger/common.js";
 
 export type ServerQuoteDraftIdentity = {
   quoteId: string;
@@ -14,8 +15,10 @@ export function createServerQuoteDraft(
   identity: ServerQuoteDraftIdentity,
   actor: TrustedIdentity,
   createdAt: Date,
+  quoteType: ServerQuote["revisions"][number]["baseInfo"]["quoteType"] = "distribution",
 ): ServerQuote {
   const createdAtIso = createdAt.toISOString();
+  const label = ledgerEnabled() && quoteType === "distribution";
   return {
     id: identity.quoteId,
     quoteCode: identity.quoteCode,
@@ -28,6 +31,7 @@ export function createServerQuoteDraft(
     revisions: [{
       revisionId: identity.revisionId,
       revisionLabel: "V1",
+      ...(label && { shortName: "初报" }),
       parentRevisionId: null,
       mainlineVersion: 1,
       branchSequence: null,
@@ -42,7 +46,7 @@ export function createServerQuoteDraft(
         brandName: "",
         salespersonId: "",
         salespersonName: "",
-        quoteType: "distribution",
+        quoteType,
         quoteStyleNo: "",
         styleName: "",
         quoteDate: shanghaiDate(createdAt).isoDate,
@@ -53,6 +57,7 @@ export function createServerQuoteDraft(
       priceVersions: [{
         id: identity.priceVersionId,
         name: "基础价格",
+        ...(label && { shortName: "基础价" }),
         quantity: null,
         description: "",
         pricingParameters: {

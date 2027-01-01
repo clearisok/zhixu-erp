@@ -1,7 +1,7 @@
-# 艾诺科单笔处理 · v1
+# 织序 Next · 订单同步 v1
 
-2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#273 订单同步](https://github.com/clearisok/zhixu-erp/issues/273) · [#274 货款观察](https://github.com/clearisok/zhixu-erp/issues/274)
+2027-01-01 · main **004fc4c17340f001ca15f0937df0213dfd1f7aad** · [PR #277 · 订单同步 v1](https://github.com/clearisok/zhixu-erp/pull/277) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/273#issuecomment-8280533037) · [验证范围](tasks/active/issue273-source.md)
 
-两条独立的现有模块修复分支，从同一干净基线开始。`fix/ainuoke-p1-sync-273` 按 A02a、A01、联合回归顺序检查，`fix/ainuoke-p1-payment-274` 只验 A02b。仅当前分支的改动属于该次交付。按对应 Issue 核对决定、提交和测试，另一分支的代码不能假定已合入。无生产库、真实采集、合并或部署授权。
+`fix/ainuoke-p1-sync-273` 从 `3e9c773c` 合入第一批发布主线。在绑定刷新中同时保留原始采集证据与明细变更结果。复核 #300 已校验订单明细与 #273 目录容量交界、来源归属、部分失败和回滚。测试与发布结果回链 [#273](https://github.com/clearisok/zhixu-erp/issues/273)。后续工具箱分支各自复测，统一发布前核实网站、个人服务与工具箱资源及隔离恢复。
 
-[此前恢复点](tasks/completed/2026-12-28-before-p1-273/AI_HANDOFF.md)
+[上次主线](tasks/completed/2027-01-01-277-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-01-277-pr/AI_HANDOFF.md)

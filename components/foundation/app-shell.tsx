@@ -17,7 +17,8 @@ import { useServerSession } from "@/features/server-auth";
 import { browserIdentityMode } from "@/features/server-auth/identity-mode";
 import { loadSidebarPreference, saveSidebarPreference } from "./sidebar-preference";
 import { costingPermissions } from "@/features/cost-tool/access";
-import { LayoutDashboard, Workflow, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, ReceiptText, Settings2, SlidersHorizontal, BookOpen } from "lucide-react";
+import { ToolboxContext, useToolboxDirectory } from "@/features/toolbox/directory";
+import { BriefcaseBusiness, LayoutDashboard, Workflow, Shirt, Calculator, ClipboardList, CalendarRange, Landmark, Boxes, Truck, ReceiptText, Settings2, SlidersHorizontal, BookOpen } from "lucide-react";
 import { nextDeskEnabled, isEnabledServerRoute, quoteAuthority } from "@/features/quote-center/authority/quote-authority";
 import { useProtectedRouter, useServerNavigationControls } from "./server-navigation-protection";
 import { preloadServerNavigationModule } from "./server-navigation-modules";
@@ -213,6 +214,7 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
   };
   const next = freshServer && nextDeskEnabled();
   const junto = next && buildInfo.buildId === "weaveops-next-junto-v5";
+  const tools = useToolboxDirectory(junto && !localSingleUser ? serverSession.user : null);
   const manual = next && <a className="wn-manual" href={junto ? "/manual/web.html" : "/manual/index.html"} target="_blank" rel="noreferrer" aria-label="使用手册"><BookOpen size={18}/><b>使用手册</b></a>;
   const showOrders = !freshServer || (isEnabledServerRoute("/order-center") && (!next || canViewOrders));
   const showLedgers = next && canViewOrders && serverSession.hasPermission("style_progress.read");
@@ -233,6 +235,7 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
     { label: "关账中心", symbol: next ? <Landmark/> : "结", href: "/closing-center", active: pathname.startsWith("/closing-center"),
       visible: !freshServer || (isEnabledServerRoute("/closing-center") && canSchedule && serverSession.hasPermission("closing.view")) },
     { label: "款式档案", symbol: <Shirt/>, href: "/styles", active: pathname === "/styles", visible: next && canViewQuotes },
+    { label: "工具箱", symbol: <BriefcaseBusiness/>, href: "/toolbox", active: pathname === "/toolbox", visible: tools.entries.length > 0 },
   ].filter((item) => item.visible);
   // Only static navigation labels are safe in a browser tab. Page titles
   // and URL parameters may contain contract, customer or pricing data.
@@ -262,7 +265,7 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
     closeMenus();
   };
 
-  return <main data-next-desk={next?"yes":undefined} className="ops-shell qc-app-shell" data-responsive-mode={viewportMode} data-sidebar-state={sidebarCollapsed ? "collapsed" : "expanded"}>
+  return <ToolboxContext.Provider value={tools}><main data-next-desk={next?"yes":undefined} className="ops-shell qc-app-shell" data-responsive-mode={viewportMode} data-sidebar-state={sidebarCollapsed ? "collapsed" : "expanded"}>
     <aside className="ops-sidebar">
       {next?<NextBrand />:<WeaveOpsBrand />}
       {next&&!touchNavigation&&<Finder nav={nav} go={navigate} mobile={false}/>}
@@ -311,5 +314,5 @@ function AppShellFrame({ title, directTransit, children, headerActions, actionsT
       {(serverIdentityMode || localSingleUser) && <ServerUserMenu placement="drawer" next={next} name={visibleUserName} detail={visibleUserDetail} initial={userInitial} canLogout={!localSingleUser && serverSession.status === "authenticated"} onLogout={requestLogout} />}
     </Drawer>
     {!serverIdentityMode && <GlobalSearchPalette open={globalSearchOpen} context={{ userId: currentUser.id, can }} onClose={() => setGlobalSearchOpen(false)} onNavigate={navigate} />}
-  </main>;
+  </main></ToolboxContext.Provider>;
 }

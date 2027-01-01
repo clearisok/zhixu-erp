@@ -1,5 +1,6 @@
 import type { QuoteRecord, ServerQuote } from "./model.js";
 import type { TrustedIdentity } from "../auth/session.js";
+import { ledgerEnabled } from "./fx-ledger/common.js";
 
 type Revision=ServerQuote["revisions"][number];
 type Price=Revision["priceVersions"][number];
@@ -38,6 +39,13 @@ export function costRestrictedQuote(quote:ServerQuote):CostRestrictedQuote {
 export function projectQuoteResponse(actor:TrustedIdentity,record:QuoteRecord):QuoteResponseRecord {
  const processing=record.quote.revisions.find(r=>r.revisionId===record.quote.defaultRevisionId)?.baseInfo.quoteType==='processing';
  record={...record,quote:processingLaborProjection(record.quote)};
+ const next = ledgerEnabled();
+ for (const revision of record.quote.revisions) {
+   if (next && revision.baseInfo.quoteType === "distribution" && actor.permissions.includes("quote.view")
+     && (revision.revisionId === record.quote.defaultRevisionId || actor.permissions.includes("quote.revision.view"))) continue;
+   delete revision.shortName;
+   for (const plan of revision.priceVersions) delete plan.shortName;
+ }
  if(!actor.permissions.includes("quote.cost.view")) return{quote:costRestrictedQuote(record.quote),version:record.version,costVisibility:"restricted",estimateVisibility:"restricted"};
  const sale = actor.permissions.includes("commercial.sale.view"), labor = actor.permissions.includes("commercial.labor.view");
  if (!sale || !labor) {

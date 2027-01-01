@@ -1,14 +1,17 @@
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
   ArrowUpDown,
   ArrowDown,
   ArrowUp,
   SlidersHorizontal,
+  FileDown,
   Check,
 } from "lucide-react";
 import { Drawer } from "@/components/foundation";
 import { NextHeader } from "@/components/foundation/app-shell";
+import { exportRows, json } from "./data";
 import { GpsTable, GpsPager, GpsPending, useGpsQuery } from "./gps-client";
 import { SearchBox } from "./gps";
 import { Badge } from "./boards";
@@ -25,24 +28,20 @@ import { MaterialTotals } from "./material-totals";
 import { MaterialFollowUp } from "./material-follow-up";
 import { GroupEditor } from "./order-group-editor";
 import { useMaterialFields } from "./material-field-groups";
-import { fieldColumns, fieldModes as modes } from "../../server/cargo/material-fields";
+import { fieldColumns, fieldModes as modes, isGarmentField } from "../../server/cargo/material-fields";
 import { OrderGroupBar } from "./order-group-bar";
 import { scopeParams, usePersonalGroups } from "./order-group-selection";
 import { MaterialSettings, fmt, gapTone } from "./material-settings";
-import { coverage } from "../../server/cargo/follow-coverage";
+import {
+  exportFields, garmentCell, itemDescription, quantityDisplay, unitLabel, type trackingExport,
+} from "../../server/cargo/tracking-export";
+import { adviceColumns, adviceRows } from "../../server/cargo/tracking-advice";
 import type { TrackingResult } from "../../server/cargo/tracking-page";
 import {
   columns,
   values,
   purchaseReceipts,
-  available,
-  quantity,
-  route,
-  missing,
-  draft,
   iname,
-  ways,
-  spec,
   type Material,
   type Options,
 } from "../../server/cargo/tracking-values";
@@ -53,7 +52,7 @@ const gridClass: Record<View, string> = {
   常用列: "mt-main",
   入库: "mt-stock mt-more",
   出运: "mt-sent mt-more",
-  "全部 23 列": "mt-wide",
+  "全部 26 列": "mt-wide",
 };
 type State = Options & {
   view: View;
@@ -68,6 +67,36 @@ type State = Options & {
 };
 type Open = (r: Material, col?: number) => void;
 
+const columnLabel = (j: number) => j === -1 ? "品名 / 颜色" : columns[j];
+function saveWorkbook(
+  { rows, suffixes }: ReturnType<typeof trackingExport>,
+  fields: readonly number[] | "advice",
+  signal: AbortSignal,
+) {
+  const headers = fields === "advice" ? adviceColumns : fields.map(columnLabel);
+  const name = fields === "advice" ? "出运建议" : "物料详情";
+  return exportRows(name, [headers, ...rows], (sheet) => {
+    if (fields === "advice") {
+      sheet.getColumn(1).width = 28;
+      sheet.getColumn(1).alignment = { wrapText: true, vertical: "middle" };
+      sheet.getColumn(2).width = 42;
+      sheet.getColumn(8).width = 28;
+      sheet.getColumn(9).width = 28;
+    } else {
+      fields.forEach((j, i) => {
+        sheet.getColumn(i + 1).width = j === -1 ? 64 : j === 4 || j === 20 ? 40 : 22;
+        if (isGarmentField(j)) sheet.getColumn(i + 1).alignment = { wrapText: true, vertical: "middle" };
+      });
+    }
+    // Excel displays the hint while the underlying quantity remains summable.
+    for (const { row, col, text } of suffixes) {
+      const cell = sheet.getCell(row, col);
+      if (/^[^"\\\r\n]{1,64}$/u.test(text)) cell.numFmt = `General" ${text}"`;
+      else cell.note = text;
+    }
+  }, signal);
+}
+
 function cell(
   r: Material,
   v: ReturnType<typeof values>,
@@ -77,7 +106,7 @@ function cell(
   show: (id: string) => void,
   day: string,
 ) {
-  const unit = r.unit || (r.unitMixed ? "单位不统一" : "缺少单位");
+  const unit = unitLabel(r);
   if (j === 1)
     return (
       <button
@@ -96,51 +125,35 @@ function cell(
         </button>
         {j === -1 && (
           <small>
-            {[r.kind, ways(r), spec(r)].filter(Boolean).join(" · ")}
+            {itemDescription(r)}
           </small>
         )}
       </div>
     );
   if (j === 5) return <strong>{v[j]}</strong>;
+  if (isGarmentField(j)) return <span className="mt-garment">{garmentCell(r, j).text}</span>;
   if (j < 7 || j === 21)
     return (
       <span className={"mt-field f" + j}>{v[j] || (j === 6 ? unit : "—")}</span>
     );
-  const status = j === 7 ? r.demand?.status : undefined;
+  const x = v[j];
+  const { text, status, hint, check, hasDraft, arrivalHint } = quantityDisplay(r, x, j, normal, day, fmt);
   const attention =
     status === "review" || status === "changed" || status === "blocked";
-  const hint =
-    status === "changed" ? "有更新" : status === "review" ? "待确认" : "";
   if (j === 22 && v[22] === null) {
     const po = purchaseReceipts(r);
     return (
       <button
         className="mt-qty mt-po-gap"
         data-field={columns[j]}
-        aria-label={[r.style, iname(r), columns[j], po.reason || `欠 ${fmt(po.short)} · 余 ${fmt(po.over)} ${unit}`].join(" ")}
+        aria-label={[r.style, iname(r), columns[j], po.reason].join(" ")}
         onClick={() => open(r, j)}
       >
-        {po.reason ? (po.reason === "未见采购单" ? "无采购单" : "待核") : (
-          <><span className="mt-deficit">欠 {fmt(po.short)}</span> · <span className="mt-met">余 {fmt(po.over)}</span></>
-        )}
+        {po.reason === "未见采购单" ? "无采购单" : "待核"}
       </button>
     );
   }
-  const label = columns[j],
-    x = v[j],
-    text =
-      j === 11 && x === null && r.demand?.issue
-        ? r.demand.issue
-        : typeof x === "string"
-          ? x
-          : fmt(x);
-  const check =
-    (j === 18 && missing(r).length > 0) ||
-    ((j === 15 || (normal && j === 19)) && draft(r).length > 0);
-  const shortage = j === 20 && text === "已发批次均到厂"
-    ? coverage(r, day, "").arrivalGap
-    : null;
-  const arrivalHint = shortage && shortage > 0 ? "尚差 " + fmt(shortage) + " " + unit : "";
+  const label = columns[j];
   const gap = (j === 11 || j === 22) && typeof x === "number";
   const cls = gap
     ? gapTone(x)
@@ -161,10 +174,11 @@ function cell(
         r.style,
         iname(r),
         label,
-        gap ? (j === 22 ? (x < 0 ? "未收足" : "已收足") : (x < 0 ? "欠料" : "已满足")) : "",
+        gap && j === 11 ? (x < 0 ? "欠料" : "已满足") : "",
         text,
         j === 20 ? arrivalHint : unit,
         status === "confirmed" ? "已确认" : hint,
+        hasDraft ? "含草拟" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -177,9 +191,8 @@ function cell(
       )}
       {normal && j === 7 && <span className="mt-unit"> {unit}</span>}
       {hint && <span className="mt-review">{hint}</span>}
-      {check && (
-        <span className="mt-review">{j === 18 ? "待核" : "含草拟"}</span>
-      )}
+      {check && <span className="mt-review">待核</span>}
+      {hasDraft && <span className="mt-review mt-unit">含草拟</span>}
     </button>
   );
 }
@@ -199,109 +212,31 @@ function Advice({
       <GpsTable
         flat
         label="出运建议"
-        columns={[
-          "款号 / 合同",
-          "品名 / 颜色",
-          "入库数",
-          "已出运",
-          "待办数量",
-          "开工日",
-          "需到厂日",
-          "出运建议",
-          "最迟出运 / 已提日",
-          "预计到柬日期",
-        ]}
-        rows={data.items.flatMap((r) => {
-          const free = available(r, opt, day),
-            plan = route(r.start, day, r.name),
-            v = values(r, opt, day);
-          const action = !data.canPlan
-            ? "无排单权限"
-            : !plan
-              ? "待排单"
-              : plan.mode
-                ? "建议 · " + plan.mode
-                : "快递仍晚，需协调";
-          const row = (
-            id: string,
-            qty: number | null,
-            flag: React.ReactNode,
-            date: string,
-            eta: string,
-            col: number,
-          ) => ({
-            id: materialId(r) + ":" + id,
+        columns={adviceColumns}
+        rows={data.items.flatMap(r =>
+          adviceRows(r, r.start, opt, day, data.canPlan).map(line => ({
+            id: materialId(r) + ":" + line.id,
             cells: [
               <div key="m">
                 {r.style}
                 <small>{r.contract}</small>
               </div>,
-              <button key="r" className="wn-link" onClick={() => open(r, col)}>
-                {iname(r)}
+              <button key="r" className="wn-link" onClick={() => open(r, line.col)}>
+                {line.name}
               </button>,
-              fmt(v[10]),
-              fmt(v[17]),
-              <button key="n" className="wn-link" onClick={() => open(r, col)}>
-                {fmt(qty)} {r.unit}
+              fmt(line.received),
+              fmt(line.sent),
+              <button key="n" className="wn-link" onClick={() => open(r, line.col)}>
+                {fmt(line.qty)} {line.unit}
               </button>,
-              r.start || "—",
-              plan?.due || "—",
-              flag,
-              date || "—",
-              eta || "—",
+              line.start,
+              line.due,
+              <Badge key="flag" tone={line.tone}>{line.flag}</Badge>,
+              line.date,
+              line.eta,
             ],
-          });
-          return [
-            ...(free !== null && free > 0
-              ? [
-                  row(
-                    "need",
-                    free,
-                    <Badge tone={plan?.mode ? "indigo" : "yellow"}>
-                      {action}
-                    </Badge>,
-                    plan?.limit || "",
-                    plan?.eta || "",
-                    10,
-                  ),
-                ]
-              : []),
-            ...r.b
-              .filter((t) => t.day > day)
-              .map((t) =>
-                row(
-                  "held" + t.id,
-                  quantity(t, opt.extra),
-                  <Badge tone="green">已提 · {t.mode || "方式待核"}</Badge>,
-                  t.day,
-                  t.eta,
-                  16,
-                ),
-              ),
-            ...missing(r).map((t) =>
-              row(
-                "issue" + t.id,
-                quantity(t, opt.extra),
-                <Badge tone="yellow">已出库待核</Badge>,
-                "",
-                "",
-                14,
-              ),
-            ),
-            ...draft(r)
-              .filter((t) => t.day <= day)
-              .map((t) =>
-                row(
-                  "draft" + t.id,
-                  quantity(t, opt.extra),
-                  <Badge tone="yellow">草拟待核</Badge>,
-                  t.day,
-                  t.eta,
-                  15,
-                ),
-              ),
-          ];
-        })}
+          })),
+        )}
       />
     </div>
   );
@@ -320,9 +255,11 @@ function scroll() {
 export function MaterialDesk({
   orderId,
   orders,
+  exportTarget,
 }: {
   orderId: string;
   orders: Order[];
+  exportTarget?: HTMLElement | null;
 }) {
   const [s, set] = useState<State>({
     view: "常用列",
@@ -340,6 +277,7 @@ export function MaterialDesk({
   const [draw, show] = useState(""),
     [detail, select] = useState<Detail>();
   const [notice, notify] = useState("");
+  const [exporting, setExporting] = useState(false);
   const groups = usePersonalGroups(orderId);
   const fields = useMaterialFields(draw === "fields");
   const { view, flat, advice, q, page, sort, desc, overseas, review, extra } =
@@ -419,8 +357,49 @@ export function MaterialDesk({
   }, [inDetail, ready, origin]);
   const area = advice ? "出运建议" : "物料详情";
   const custom = fields.current && fieldColumns(fields.current.ids, flat);
-  const wide = !custom && view === "全部 23 列";
+  const wide = !custom && view === "全部 26 列";
+  const normal = !custom && view === "常用列";
   const cols = custom ?? (flat && !wide ? [1, ...modes[view]] : modes[view]);
+  const selection = advice ? "advice" : fields.current?.ids.join(",") ?? view;
+  const exportParams = new URLSearchParams(params);
+  exportParams.delete("page");
+  exportParams.set("exportFields", selection);
+  const exportPath = "cargo/gps/materials?" + exportParams;
+  const count = (advice ? data?.adviceCount : data?.totals?.count) ?? 0;
+  const canExport = groups.ready && (advice || !fields.restoring) && count > 0 && !exporting;
+  const downloadRef = useRef<AbortController | null>(null);
+  useEffect(() => () => downloadRef.current?.abort(), [exportPath, inDetail, data?.capturedAt, data?.day, data?.canPlan, count]);
+  async function download() {
+    if (!canExport || !data || downloadRef.current) return;
+    const controller = new AbortController();
+    downloadRef.current = controller;
+    setExporting(true);
+    notify("");
+    try {
+      const result: ReturnType<typeof trackingExport> & Pick<TrackingResult, "capturedAt" | "day"> & { canPlan?: boolean } =
+        await json(exportPath, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
+        });
+      if (controller.signal.aborted) return;
+      const columns = advice ? "advice" : exportFields(selection)?.fields;
+      const width = columns === "advice" ? adviceColumns.length : columns?.length;
+      if (!columns || result.capturedAt !== data.capturedAt || result.day !== data.day ||
+          (advice && result.canPlan !== data.canPlan) || result.rows.length !== count ||
+          result.rows.some(row => row.length !== width)) {
+        notify(area + "已变化，请刷新后重新导出");
+        return;
+      }
+      await saveWorkbook(result, columns, controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const status = (error as { status?: number }).status;
+      if (status === 401 || status === 403) req.retry();
+      notify(status === 409 ? area + "或订单组已变化，请刷新后重新导出" : area + "导出失败，请重试");
+    } finally {
+      downloadRef.current = null;
+      setExporting(false);
+    }
+  }
   const switchFields = (id: string, preset: View = "常用列") => {
     fields.select(id);
     set((o) => ({ ...o, view: preset, sort: -1, desc: true }));
@@ -446,7 +425,7 @@ export function MaterialDesk({
   );
   const header = (c: string) => {
     const n = columns.findIndex((x) => x === c);
-    if ((n < 7 || n === 21) && !(flat && n === 1)) return { content: c };
+    if ((n < 7 || n === 21 || isGarmentField(n)) && !(flat && n === 1)) return { content: c };
     const Mark = sort === n ? (desc ? ArrowDown : ArrowUp) : ArrowUpDown;
     return {
       sort:
@@ -497,6 +476,13 @@ export function MaterialDesk({
   );
   return (
     <div className={detail ? "wg-panel" : "wg-panel wg-ledger"}>
+      {exportTarget && !detail && createPortal(
+        <button className="wn-btn" type="button" disabled={!canExport} onClick={download}>
+          <FileDown aria-hidden="true" />
+          {exporting ? "导出中…" : "导出数据"}
+        </button>,
+        exportTarget,
+      )}
       <NextHeader slot="views">
         <div className="wg-source">
           <div className="wn-tabs" role="group" aria-label="物料追踪视图">
@@ -705,7 +691,7 @@ export function MaterialDesk({
                       flat={flat}
                       header={header}
                       label="艾诺科物料"
-                      columns={cols.map((j) => (j === -1 ? "品名 / 颜色" : columns[j]))}
+                      columns={cols.map(columnLabel)}
                       rows={items.map((r) => {
                         const v = values(r, s, data.day);
                         return {
@@ -716,7 +702,7 @@ export function MaterialDesk({
                               r,
                               v,
                               j,
-                              !custom && view === "常用列",
+                              normal,
                               open,
                               show,
                               data.day,

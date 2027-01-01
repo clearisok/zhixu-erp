@@ -6,8 +6,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AppShell, Button, Card, Checkbox, DataTable, EmptyState, ErrorState, FloatingMenu, FormItem, loadTablePreference, PageContainer, PageHeader, Radio, saveTablePreference, StatusTag, Toolbar, type DataColumn, type TablePreference } from "@/components/foundation";
 import { totalPriceVersionQuantity } from "../model/quote-calculations";
-import { confirmedPriceSummary, summarizeRevisionMetric } from "../model/quote-presentation";
-import { formatFinalGarmentPrice } from "../model/final-quote-format";
+import { confirmedPriceSummary, summarizeGarmentPrices, summarizeRevisionMetric } from "../model/quote-presentation";
 import { defaultQuoteSettings, loadQuoteSettings, saveQuoteSettings, type ListColumnKey, type QuoteUserSettings } from "../model/quote-settings";
 import { confirmationSummaryLabel, matchesQuoteRecordSearch, QUOTE_STRUCTURED_SEARCH_FIELDS } from "../model/quote-workflows";
 import { getCurrentRevision, type Quote } from "../model/quote-view-model";
@@ -96,7 +95,7 @@ export function QuoteList() {
     fabricCost: { key: "fabricCost", header: "成本摘要", render: (quote) => { const revision = getCurrentRevision(quote); return <div className="qc-primary-cell"><strong>面 {summarizeRevisionMetric(revision, (metrics) => metrics.fabricCost, moneyRange)}</strong><small>辅 {summarizeRevisionMetric(revision, (metrics) => metrics.trimCost, moneyRange)} · 工 {summarizeRevisionMetric(revision, (metrics) => metrics.laborInput, moneyRange)}</small></div>; } },
     trimCost: { key: "trimCost", header: header("trimCost"), render: (quote) => summarizeRevisionMetric(getCurrentRevision(quote), (metrics) => metrics.trimCost, moneyRange) },
     labor: { key: "labor", header: header("labor"), render: (quote) => summarizeRevisionMetric(getCurrentRevision(quote), (metrics) => metrics.laborInput, moneyRange) },
-    garmentPrice: { key: "garmentPrice", header: "成衣价 / 客户确认", render: (quote) => { const revision = getCurrentRevision(quote); return <div className="qc-primary-cell"><strong>{summarizeRevisionMetric(revision, (metrics) => metrics.garmentSellingPrice, formatFinalGarmentPrice)}</strong><small>{confirmationSummaryLabel(revision.confirmationSummary)}</small></div>; } },
+    garmentPrice: { key: "garmentPrice", header: "成衣价 / 客户确认", render: (quote) => { const revision = getCurrentRevision(quote); return <div className="qc-primary-cell"><strong>{summarizeGarmentPrices(revision)}</strong><small>{confirmationSummaryLabel(revision.confirmationSummary)}</small></div>; } },
     confirmedLabor: { key: "confirmedLabor", header: header("confirmedLabor"), render: (quote) => confirmedPriceSummary(getCurrentRevision(quote), "confirmedLaborPrice") },
     confirmedGarment: { key: "confirmedGarment", header: header("confirmedGarment"), render: (quote) => confirmedPriceSummary(getCurrentRevision(quote), "confirmedGarmentPrice") },
     confirmationStatus: { key: "confirmationStatus", header: header("confirmationStatus"), render: (quote) => { const summary = getCurrentRevision(quote).confirmationSummary; return <StatusTag tone={summary.confirmedCount === summary.totalCount && summary.totalCount > 0 ? "success" : summary.confirmedCount > 0 ? "active" : "neutral"}>{confirmationSummaryLabel(summary)}</StatusTag>; } },
@@ -141,7 +140,7 @@ export function QuoteList() {
               <div><dt>报价历史</dt><dd>{revision.revisionLabel}<small>QuoteRevision</small></dd></div>
               <div><dt>价格方案</dt><dd>{versions.length} 个<small>PriceVersion</small></dd></div>
               <div><dt>数量</dt><dd>{quantity === null ? "—" : `${quantity.toLocaleString()} 件`}</dd></div>
-              <div className="qc-mobile-final-price"><dt>最终报价</dt><dd>{summarizeRevisionMetric(revision, (versionMetrics) => versionMetrics.garmentSellingPrice, formatFinalGarmentPrice)}</dd></div>
+              <div className="qc-mobile-final-price"><dt>最终报价</dt><dd>{summarizeGarmentPrices(revision)}</dd></div>
               <div><dt>客户确认</dt><dd>{confirmationSummaryLabel(revision.confirmationSummary)}</dd></div>
               <div><dt>报价状态</dt><dd>{statusLabels[quote.aggregateStatus]}</dd></div>
               <div><dt>报价日期</dt><dd>{revision.baseInfo.quoteDate?.replaceAll("-", "/") || "—"}</dd></div>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, FormItem, Modal, NullableNumberInput } from "@/components/foundation";
 import { createOperationId, createOrderOperationLog, operationLogRepository } from "@/features/operation-logs";
 import { usePermissions } from "@/features/permissions";
+import { formatFinalGarmentPrice } from "@/features/quote-center/model/final-quote-format";
 import { calculatePriceVersionMetrics } from "@/features/quote-center/model/quote-calculations";
 import type { Quote } from "@/features/quote-center/model/quote-view-model";
 import { isBrowserQuoteFrozen } from "@/features/quote-center/authority/quote-writer-mode";
@@ -137,7 +138,7 @@ function QuoteToOrderSession({ open, quote, defaultRevisionId, defaultPriceVersi
     quantity: priceVersion.quantity,
     currency: priceVersion.pricingParameters.laborCurrency,
     labor: priceVersion.labor.value,
-    sale: revision.baseInfo.quoteType === "distribution" ? metrics?.garmentSellingPrice ?? null : null,
+    sale: revision.baseInfo.quoteType === "distribution" ? metrics?.finalGarmentPrice ?? null : null,
   } : null;
 
   return <Modal
@@ -158,7 +159,7 @@ function QuoteToOrderSession({ open, quote, defaultRevisionId, defaultPriceVersi
         <span><small>订单类型</small><strong>{revision?.baseInfo.quoteType === "processing" ? "加工" : "经销"}</strong></span>
         <span><small>报价数量</small><strong>{summary.quantity ?? "—"}</strong></span>
         <span><small>加工币种 / 工价</small><strong>{summary.currency} · {nullableMoney(summary.labor, summary.currency === "USD" ? "$" : "¥")}</strong></span>
-        <span><small>成衣销售单价</small><strong>{nullableMoney(summary.sale)}</strong></span>
+        <span><small>成衣销售单价</small><strong>{formatFinalGarmentPrice(summary.sale, "¥", priceVersion?.pricingParameters.fxOffset === undefined ? 1 : 2)}</strong></span>
       </div>}
       {!priceVersion?.confirmation && <div className="oc-warning">当前价格版本尚无客户确认记录；该提醒不会阻止生成订单。</div>}
     </div>

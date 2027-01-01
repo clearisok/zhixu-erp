@@ -16,6 +16,7 @@ import {
 import type { createSessionCollector } from "./session-collector.js";
 import type { NextWindow } from "./next-directory.js";
 import { validateMaterialCapture } from "./material-recapture.js";
+import { checkDirectoryScope, grantFor } from "./edge-policy.js";
 import { syncSchedule, validDateOnly } from "./sync-schedule.js";
 
 // Original pins identify the historical installation. Live discovery also
@@ -223,7 +224,7 @@ export function trialUpdate(
   return { attemptedAt, lastGood: { view, at } };
 }
 
-function verifyOwnership(results: Map<string, TrialResult>) {
+export function verifyOwnership(results: Map<string, TrialResult>) {
   const owners = new Map<string, string>();
   for (const [id, r] of results) {
     for (const row of r.lastGood?.view.rows ?? []) {
@@ -315,8 +316,11 @@ async function runCycle(
   next?: NextRun,
 ): Promise<LiveState> {
   const cfg = parseCollectorConfig(config);
+  const grant = grantFor(cfg);
+  if (grant && (!live || !direct || !next || grant.phase !== "live"))
+    return reject("trial_scope_invalid");
   const trial = structuredClone(
-    checkMaterialTrial(scope, cfg.sourceKey, accountFingerprint(cfg)),
+    checkMaterialTrial(scope, cfg.sourceKey, grant?.logical ?? accountFingerprint(cfg)),
   );
   const key = live ? hash(["next-material.v1", trial]) : hash(trial);
   if (cfg.materialReport !== "6087051" || (previous && previous.scope !== key))
@@ -358,6 +362,7 @@ async function runCycle(
   });
   if (discovery.mode !== "catalog-discovery")
     return reject("trial_capture_unverified");
+  if (grant) checkDirectoryScope(grant, discovery.bundle);
   const entries = discovery.bundle.discoveryAfter.flatMap((p) =>
     p.rows.map((r) => r.values),
   );

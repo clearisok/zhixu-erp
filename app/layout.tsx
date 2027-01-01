@@ -40,8 +40,31 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  // Keep the tab icon relative to the serving origin; metadataBase is not the runtime host.
-  return <html lang="zh-CN"><head>{nextDeskEnabled()
-    ? <link rel="icon" href="/branding/weaveops-next.svg" type="image/svg+xml" sizes="any" />
-    : <link rel="icon" href="/branding/weaveops-mark-64.png" type="image/png" sizes="64x64" />}</head><body data-build-id={buildInfo.buildId} data-environment={buildInfo.environment}>{buildInfo.quoteAuthority === "server" && <Script id="zhixu-workspace-history" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: serverNavigationHistoryScript }} />}<ServerSessionProvider><LocalDataBootstrap><QuoteServerBoundary>{children}</QuoteServerBoundary></LocalDataBootstrap></ServerSessionProvider><BuildInfoIndicator /></body></html>;
+  // Keep icons and the manifest on the serving origin; metadataBase is not the runtime host.
+  return (
+    <html lang="zh-CN">
+      <head>
+        {nextDeskEnabled() ? (
+          <>
+            <link rel="icon" href="/branding/jingwei.svg" type="image/svg+xml" sizes="any" />
+            <link rel="apple-touch-icon" href="/branding/jingwei-180.png" sizes="180x180" />
+            <meta name="apple-mobile-web-app-title" content="Weaveops" />
+            <meta name="application-name" content="Weaveops" />
+            <link rel="manifest" href="/branding/weaveops-home.json" />
+          </>
+        ) : (
+          <link rel="icon" href="/branding/weaveops-mark-64.png" type="image/png" sizes="64x64" />
+        )}
+      </head>
+      <body data-build-id={buildInfo.buildId} data-environment={buildInfo.environment}>
+        {buildInfo.quoteAuthority === "server" && <Script id="zhixu-workspace-history" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: serverNavigationHistoryScript }} />}
+        <ServerSessionProvider>
+          <LocalDataBootstrap>
+            <QuoteServerBoundary>{children}</QuoteServerBoundary>
+          </LocalDataBootstrap>
+        </ServerSessionProvider>
+        <BuildInfoIndicator />
+      </body>
+    </html>
+  );
 }

@@ -147,10 +147,10 @@ export async function refreshCollectedBoundOrderInTransaction(pool:Pool,client:P
  await actorFor(client,actor,true);await available(client);await lockEffectiveAttribution(client);
  if(!rawEvidence||typeof rawEvidence!=='object')return fail(400,'invalid_bound_refresh_evidence');
  const p=await prepare(client,scope,evidence,now,true,await paymentDatabaseFingerprint(pool,client),rawEvidence);
- await refreshAinuokeSalesOrderSourceInTransaction(client,actor,p.owner.id,
+ const {sourceChanged}=await refreshAinuokeSalesOrderSourceInTransaction(client,actor,p.owner.id,
   {...p.candidate,expectedSourceHash:p.mirror.source_hash,expectedPlanVersion:p.plans.version},
   {operationId:'catalog-sync:'+jobId,operationSequence:0,automatic});
- return {orderId:p.target.id,sourceOwnerOrderId:p.owner.id,colorLines:p.candidate.colors.length};
+ return {orderId:p.target.id,sourceOwnerOrderId:p.owner.id,colorLines:p.candidate.colors.length,sourceChanged};
 }
 
 export async function applyBoundOrderRefresh(...args:Parameters<typeof applyBoundOrderRefreshImplementation>){const pinned=pinSyncCall(args);return withSyncAudit(pinned[0],{sourceKey:pinned[2].sourceKey,type:'manual'},()=>applyBoundOrderRefreshImplementation(...pinned));}

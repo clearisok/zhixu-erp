@@ -1,5 +1,7 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useContext, useState, useEffect, useRef } from "react";
+import { ToolboxContext } from "@/features/toolbox/directory";
+import { toolMatches } from "@/features/toolbox/catalog";
 import { Modal } from "@/components/foundation/modal";
 import { useServerSession } from "@/features/server-auth";
 import { load } from "./data";
@@ -182,7 +184,11 @@ function SearchResults({ nav, go }: { nav: Entry[]; go: (s: string) => void }) {
     12,
     !!trial && allMaterials,
   );
-  const rows = results(book, nav, value, allMaterials ? undefined : trial);
+  const tools = useContext(ToolboxContext);
+  const rows = [
+    ...toolMatches(tools.entries, value),
+    ...results(book, nav, value, allMaterials ? undefined : trial),
+  ];
   const live = useLiveSearch(
     !!book?.edition?.materialSync && order && can("style_progress.read"),
     value,

@@ -160,9 +160,10 @@ function Material({
           </button>
           <Facts
             rows={[
-              ["出库日", b.issueDay??b.day],
+              ["出库日", b.outbound === "waiting" ? "待出库" : b.issueDay ?? b.day],
               ["发运日", b.shipDay],
-              ["分配量", amount(b.qty) + " " + d.unit],
+              ["分配量", amount(b.qty) + " " + ((b.shipmentUnit ?? d.unit) || "单位待核")],
+              ...(b.unitWarning ? [["单位差异", b.unitWarning]] as [string, ReactNode][] : []),
               ["预计到厂", b.eta],
               ["到厂记录", receipt(b)],
               ["出运单", b.dispatch],
@@ -224,7 +225,9 @@ function Shipment({ orderId, id, pick, go, transitRevision, sample, action }: Pi
           ["来源状态", s.phase],
           ["已记到厂", s.confirmed + " / " + s.lines + " 行"],
           ["历史无日期", s.undated + " 行"],
-          ["待复核", s.reviewLines + " 行"],
+          s.phase === "待出库" ? ["待出库", s.lines + " 行"] :
+            s.checkCount ? ["整票待核对", s.checkCount + " 行"] : ["待复核", s.reviewLines + " 行"],
+          ...(s.removedCount ? [["整票已移出", s.removedCount + " 行"]] as [string, ReactNode][] : []),
           ["未匹配发票", s.unmatched + " 行"],
         ]}
       />
@@ -279,7 +282,10 @@ function Shipment({ orderId, id, pick, go, transitRevision, sample, action }: Pi
                 d.batch.mergedFrom && <small>人工归并</small>}
               {d.failed && <small>来源待核</small>}
             </div>,
-            amount(d.batch.qty) + " " + (d.unit || "单位待核"),
+            <div key="qty">
+              {amount(d.batch.qty)} {(d.batch.shipmentUnit ?? d.unit) || "单位待核"}
+              {d.batch.unitWarning && <small>{d.batch.unitWarning}</small>}
+            </div>,
             d.batch.eta || "—",
             receipt(d.batch),
           ],

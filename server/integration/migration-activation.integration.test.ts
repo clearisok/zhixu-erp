@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import pg from "pg";
+import { saveGrants } from "../auth/toolbox-grants.js";
 import {
   inspectMigrationStatus,
   PendingMigrationsError,
@@ -42,6 +43,13 @@ test("server migration activation safety uses only a disposable PG16 container",
     const arrivalsFile = "0073_batch_arrivals.sql";
     const changesFile = "0075_material_changes.sql";
     const fxFile = "0077_quote_fx_ledger.sql";
+    const actionsFile = "0078_shipment_actions.sql";
+    const planFile = "0080_toolbox_plan_rules.sql";
+    const recordsFile = "0081_toolbox_plan_records.sql";
+    const estimatesFile = "0082_quote_plan_estimates.sql";
+    const grantsFile = "0084_toolbox_user_grants.sql";
+    const followupsFile = "0083_quote_revision_followups.sql";
+    const throughFx = CURRENT_MIGRATION_FILES.filter(file => Number(file.slice(0, 4)) <= 77);
     const mergeFile = "0076_shipment_merges.sql";
     const fieldsFile = "0074_material_field_groups.sql";
     // Check the expected pending ledger without running the deployment script.
@@ -58,7 +66,15 @@ test("server migration activation safety uses only a disposable PG16 container",
     for (const [label, files] of [
       ["empty", []], ["main", mainFiles], ["quote", quoteFiles],
       ["integrity", [...quoteFiles, integrityFile]],
-      ["merges", CURRENT_MIGRATION_FILES.slice(0,-1)],
+      ["grants", [...throughFx, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]],
+      ["prior", [...throughFx, actionsFile, planFile, recordsFile, estimatesFile]],
+      ["records", [...throughFx, actionsFile, planFile, recordsFile]],
+      ["outbound", [...throughFx, actionsFile, planFile]],
+      ["plan", [...throughFx, planFile]],
+      ["actions", [...throughFx, actionsFile]],
+      ["estimates", [...throughFx, estimatesFile]],
+      ["fx", throughFx],
+      ["merges", throughFx.slice(0, -1)],
       ["changes", [...quoteFiles, integrityFile, demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile]],
       ["fields", [...quoteFiles, integrityFile, demandFile, groupsFile, arrivalsFile, fieldsFile]],
       ["arrivals", [...quoteFiles, integrityFile, demandFile, groupsFile, arrivalsFile]],
@@ -67,6 +83,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     ] as const) {
       const pool = new Pool({ connectionString: await postgres.createDatabase(label) });
       try {
+        const installed = new Set<string>(files);
         if (files.length) {
           await runMigrations(pool, await historicalDirectory(files));
           await pool.query("INSERT INTO quote_master_trims(id,name,normalized_name,unit) VALUES ('sample','Trim','trim','m')");
@@ -80,6 +97,38 @@ test("server migration activation safety uses only a disposable PG16 container",
           await pool.query(`INSERT INTO quote_fx_events(id,actor_id,new_rate,plan,result)
             SELECT gen_random_uuid(),id,6.5,'{}','{"sample":true}' FROM app_users WHERE username='fixture'`);
         }
+        // Either branch may have been installed first. Preserve its immutable history.
+        if (installed.has(planFile)) {
+          await pool.query(`INSERT INTO toolbox_plan_rules(version,exchange_rate,tax_factor,uplift_factor,actor_id)
+            SELECT 1,6.5,1.13,1.05,id FROM app_users WHERE username='fixture'`);
+        }
+        if (installed.has(recordsFile)) {
+          await pool.query(`INSERT INTO toolbox_plan_records(id, owner_id, supplier, target, invoice_count, calculation, rule, application)
+            SELECT gen_random_uuid(), id, 'Fixture', 1, 1, '{}', '{}', '{"ids":["fixture"]}' FROM app_users WHERE username='fixture'`);
+          await pool.query(`INSERT INTO toolbox_plan_events(record_id, attempt, request_id, state)
+            SELECT id, 1, gen_random_uuid(), 'processing' FROM toolbox_plan_records`);
+        }
+        if (installed.has(actionsFile)) {
+          await pool.query(`INSERT INTO cargo_shipment_actions(group_key,line_id,basis,action,signature,member,captured_at,actor_id)
+            SELECT repeat('a',32),repeat('b',32),repeat('c',64),'remove',repeat('d',64),
+              jsonb_build_object('id',repeat('b',32),'action','remove'),now(),id FROM app_users WHERE username='fixture'`);
+        }
+        if (label === "fx") {
+          await pool.query(`INSERT INTO cargo_batch_arrivals
+            (group_key,fingerprint,members,captured_at,departed,arrived,actor_id)
+            SELECT repeat('a',32),repeat('a',64),'[{}]',now(),current_date-1,current_date-1,id
+            FROM app_users WHERE username='fixture'`);
+          await pool.query(`INSERT INTO cargo_shipment_merges
+            (source_key,target_key,invoice,source_hash,before_hash,after_hash,before_count,members,eta,captured_at,actor_id)
+            SELECT repeat('b',32),repeat('a',32),'TEST',repeat('b',64),repeat('a',64),repeat('c',64),1,
+              '[{"line":"test"}]',current_date,now(),id FROM app_users WHERE username='fixture'`);
+        }
+        if (label === "prior") {
+          await pool.query(`INSERT INTO quote_center_quotes(id, quote_code, default_revision_id, metadata)
+            VALUES ('sample-quote', 'SYN-QUOTE', 'v2', '{}');
+            INSERT INTO quote_center_revisions(quote_id, id, position, metadata)
+            VALUES ('sample-quote', 'v1', 0, '{}'), ('sample-quote', 'v2', 1, '{"parentRevisionId":"v1"}')`);
+        }
         const presets = ["role-server-admin", "role-team-material-manager", "role-team-merchandising-manager"];
         if (label === "fields")
           await pool.query("INSERT INTO app_roles(id,name) SELECT id,id FROM unnest($1::text[]) AS id ON CONFLICT DO NOTHING",
@@ -91,19 +140,27 @@ test("server migration activation safety uses only a disposable PG16 container",
         const originalRows = await snapshot();
         const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
         const before = files.length ? await ledger() : [];
-        const pending = CURRENT_MIGRATION_FILES.slice(files.length);
-        if (label === "merges") assert.deepEqual(pending,[fxFile]);
-        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile]);
-        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile]);
-        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile]);
-        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile]);
-        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile]);
-        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile]);
+        const pending = CURRENT_MIGRATION_FILES.filter(file => !installed.has(file));
+        if (label === "grants") assert.deepEqual(pending, [grantsFile]);
+        else if (label === "prior") assert.deepEqual(pending, [followupsFile, grantsFile]);
+        else if (label === "records") assert.deepEqual(pending, [estimatesFile, followupsFile, grantsFile]);
+        else if (label === "outbound") assert.deepEqual(pending, [recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "plan") assert.deepEqual(pending, [actionsFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "actions") assert.deepEqual(pending, [planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "estimates") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, followupsFile, grantsFile]);
+        else if (label === "fx") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "merges") assert.deepEqual(pending, [fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
         else assert.ok(pending.includes(integrityFile));
         assert.deepEqual((await inspectMigrationStatus(pool, directory)).pending, pending);
         assert.deepEqual((await runMigrations(pool, directory)).applied, pending);
         const after = await ledger();
-        assert.deepEqual(after.slice(0, before.length), before);
+        assert.deepEqual(after.filter(row => installed.has(row.filename)), before);
         assert.deepEqual(after.map(row => row.filename), CURRENT_MIGRATION_FILES);
         assert.deepEqual((await runMigrations(pool, directory)).applied, []);
         assert.deepEqual(await ledger(), after);
@@ -118,6 +175,10 @@ test("server migration activation safety uses only a disposable PG16 container",
             t.rows = t.rows.filter(r => JSON.parse(r.payload)[t.table === "app_permissions" ? "key" : "permission_key"] !== "style_progress.note.append");
         }
         assert.deepEqual(upgraded, originalRows);
+        assert.equal((await pool.query("SELECT 1 FROM toolbox_user_grants WHERE NOT legacy OR manual_upload OR review_draft")).rowCount, 0);
+        if (label === "grants") {
+          assert.equal((await pool.query("SELECT 1 FROM app_users u JOIN toolbox_user_grants g ON g.user_id=u.id WHERE u.username='fixture'")).rowCount, 1);
+        }
         assert.equal((await pool.query("SELECT 1 FROM material_change_events")).rowCount, 0);
         assert.equal((await pool.query("SELECT 1 FROM app_permissions WHERE key='style_progress.note.append'")).rowCount, 1);
         await pool.query("SELECT quarantined_job_id FROM ainuoke_contract_sync_state LIMIT 0");
@@ -125,18 +186,95 @@ test("server migration activation safety uses only a disposable PG16 container",
         await pool.query("SELECT job_id FROM ainuoke_sync_failure_evidence LIMIT 0");
         assert.equal((await pool.query("SELECT 1 FROM material_demand_decisions LIMIT 1")).rowCount, 0);
         assert.equal((await pool.query("SELECT 1 FROM material_demand_unit_rules LIMIT 1")).rowCount, 0);
+        for (const table of ["cargo_shipment_merges", "cargo_batch_arrivals"])
+          assert.equal((await pool.query(`SELECT 1 FROM ${table}`)).rowCount, label === "fx" ? 1 : 0);
+        assert.equal((await pool.query("SELECT 1 FROM toolbox_plan_rules")).rowCount, installed.has(planFile) ? 1 : 0);
+        for (const table of ["toolbox_plan_records", "toolbox_plan_events"])
+          assert.equal((await pool.query(`SELECT 1 FROM ${table}`)).rowCount, installed.has(recordsFile) ? 1 : 0);
+        assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_actions")).rowCount, installed.has(actionsFile) ? 1 : 0);
         if (files.length) {
           const trim = await pool.query("SELECT name,default_usage FROM quote_master_trims WHERE id='sample'");
           assert.deepEqual(trim.rows, [{ name: "Trim", default_usage: label === "main" ? null : "1.125" }]);
         }
-        for (const table of ["quote_fx_defaults", "quote_fx_prices", "quote_fx_batches", "quote_fx_decisions", "quote_fx_brand_rates", "quote_fx_receipts", "quote_fx_drafts", "quote_fx_adoptions", "quote_fx_observations", "cargo_shipment_merges", "personal_material_field_revisions", "cargo_batch_arrivals", "personal_order_groups", "personal_order_group_members", "personal_order_group_revisions"]) {
+        for (const table of ["quote_revision_followups", "quote_plan_estimates", "quote_plan_estimate_confirmations", "quote_fx_defaults", "quote_fx_prices", "quote_fx_batches", "quote_fx_decisions", "quote_fx_brand_rates", "quote_fx_receipts", "quote_fx_drafts", "quote_fx_adoptions", "quote_fx_observations", "personal_material_field_revisions", "personal_order_groups", "personal_order_group_members", "personal_order_group_revisions"]) {
           assert.equal((await pool.query(`SELECT 1 FROM ${table} LIMIT 1`)).rowCount, 0);
+        }
+        if (label === "prior") {
+          const actor = (await pool.query("SELECT id FROM app_users WHERE username='fixture'")).rows[0].id;
+          const insert = `INSERT INTO quote_revision_followups
+            (quote_id, revision_id, parent_revision_id, selections, actor_id)
+            VALUES ('sample-quote', $1, $2, $3, $4)`;
+          const order = "00000000-0000-4000-8000-000000000001";
+          for (const invalid of [[], { invalid: "intent:1" }, { [order]: null }, { [order]: "intent:0" }, { [order]: "adoption:bad" }]) {
+            await assert.rejects(pool.query(insert, ["v2", "v1", JSON.stringify(invalid), actor]), { code: "23514" });
+          }
+          await assert.rejects(pool.query(insert, ["v2", "missing", {}, actor]), { code: "23503" });
+          await assert.rejects(pool.query(insert, ["missing", "v1", {}, actor]), { code: "23503" });
+          await assert.rejects(pool.query(insert, ["v2", "v2", {}, actor]), { code: "23514" });
+          await pool.query("CREATE ROLE quote_trial NOLOGIN");
+          await pool.query(await readFile(resolve("scripts/local-edition/access.sql"), "utf8"));
+          const acl = await pool.query(`SELECT privilege_type FROM information_schema.role_table_grants
+            WHERE grantee='quote_trial' AND table_name='quote_revision_followups' ORDER BY privilege_type`);
+          assert.deepEqual(acl.rows.map(r => r.privilege_type), ["INSERT", "SELECT"]);
+          await pool.query(insert, ["v2", "v1", {}, actor]);
+          await assert.rejects(pool.query(insert, ["v2", "v1", {}, actor]), { code: "23505" });
+          await assert.rejects(pool.query("UPDATE quote_revision_followups SET selections='{}'"), /immutable/);
+          await assert.rejects(pool.query("DELETE FROM quote_revision_followups"), /immutable/);
+          await assert.rejects(pool.query("TRUNCATE quote_revision_followups"), /immutable/);
+          assert.deepEqual((await pool.query("SELECT selections FROM quote_revision_followups")).rows, [{ selections: {} }]);
+          await pool.query(`INSERT INTO quote_center_revisions(quote_id, id, position, metadata)
+            VALUES ('sample-quote', 'v3', 2, '{"parentRevisionId":"v2"}')`);
+          const selections = {
+            [order]: "intent:42",
+            "00000000-0000-4000-8000-000000000002": "adoption:00000000-0000-4000-8000-000000000003",
+          };
+          const client = await pool.connect();
+          try {
+            await client.query("BEGIN; SET LOCAL ROLE quote_trial");
+            await saveGrants(client, actor, {upload:true,review:false});
+            const rights = await client.query(`SELECT legacy, manual_upload, review_draft,
+              has_table_privilege(current_user,'toolbox_user_grants','DELETE') AS can_drop,
+              has_column_privilege(current_user,'toolbox_user_grants','user_id','UPDATE') AS can_transfer
+              FROM toolbox_user_grants WHERE user_id=$1`, [actor]);
+            assert.deepEqual(rights.rows, [{legacy:false,manual_upload:true,review_draft:false,can_drop:false,can_transfer:false}]);
+            await client.query(insert, ["v3", "v2", selections, actor]);
+            const saved = await client.query("SELECT selections FROM quote_revision_followups WHERE revision_id='v3'");
+            assert.deepEqual(saved.rows, [{ selections }]);
+          } finally {
+            await client.query("ROLLBACK");
+            client.release();
+          }
         }
         if (files.length >= quoteFiles.length) {
           assert.deepEqual((await pool.query("SELECT result FROM quote_fx_events")).rows, [{ result: { sample: true } }]);
         }
       } finally {
         await pool.end();
+      }
+    }
+
+    // Released 78 and 81 belong to shipment actions and invoice records.
+    // Reject prior quote preview ledgers before running any outstanding SQL.
+    for (const [label, historical, estimateName, followName, missingTable] of [
+      ["preview_78", [...throughFx, planFile], "0078_quote_plan_estimates.sql", null, "cargo_shipment_actions"],
+      ["preview_81", [...throughFx, actionsFile, planFile], "0081_quote_plan_estimates.sql", null, "toolbox_plan_records"],
+      ["preview_82", [...throughFx, actionsFile, planFile], "0081_quote_plan_estimates.sql", "0082_quote_revision_followups.sql", "toolbox_plan_records"],
+    ] as const) {
+      const previewDirectory = await historicalDirectory(historical);
+      await writeFile(join(previewDirectory, estimateName), await readFile(join(directory, estimatesFile)));
+      if (followName) await writeFile(join(previewDirectory, followName), await readFile(join(directory, followupsFile)));
+      const preview = new Pool({ connectionString: await postgres.createDatabase(label) });
+      try {
+        await runMigrations(preview, previewDirectory);
+        const before = await preview.query("SELECT * FROM schema_migrations ORDER BY version");
+        const mismatch = { message: "Migration checksum mismatch: " + estimateName };
+        await assert.rejects(() => inspectMigrationStatus(preview, directory), mismatch);
+        await assert.rejects(() => runMigrations(preview, directory), mismatch);
+        assert.deepEqual((await preview.query("SELECT * FROM schema_migrations ORDER BY version")).rows, before.rows);
+        assert.equal((await preview.query("SELECT to_regclass($1) AS missing", [missingTable])).rows[0].missing, null);
+        await verifyMigrationsCurrent(preview, previewDirectory);
+      } finally {
+        await preview.end();
       }
     }
 

@@ -133,6 +133,12 @@ export function BatchArrival({
         <p role="alert">{error || "请选择最晚出库日至今天之间的日期"}</p>
       )}
       <ShipmentItems items={items} changed={changed} />
+      {!!batch.unitWarnings && (
+        <p>{batch.unitWarnings} 行单位不同，保留原数量和单位，未换算。</p>
+      )}
+      {!!batch.removedCount && (
+        <p>已移出的 {batch.removedCount} 行不计入本次到厂，登记后不可恢复到本票。</p>
+      )}
       <p>整批 {batch.lines} 行将一并登记，保存后不可重复登记或修改。</p>
     </Modal>
   );

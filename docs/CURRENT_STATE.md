@@ -1,7 +1,9 @@
-# 织序 · 艾诺科单合同处理
+# 织序 Next · 订单同步 v1
 
-2026-12-28 · main **8e18ae7e0fdfe1e87b6cefe385843f1b0d7e5e0e** · [#273 订单同步](https://github.com/clearisok/zhixu-erp/issues/273) · [#274 货款观察](https://github.com/clearisok/zhixu-erp/issues/274)
+2027-01-01 · main **004fc4c17340f001ca15f0937df0213dfd1f7aad** · [PR #277 · 订单同步 v1](https://github.com/clearisok/zhixu-erp/pull/277) · [整合与发布授权](https://github.com/clearisok/zhixu-erp/issues/273#issuecomment-8280533037) · [验证范围](tasks/active/issue273-source.md)
 
-两份变更分别验收。[同步](features/AINUOKE_SYNC_RELIABILITY.md)涉及单笔发布、失败留证及已核验目录的 1,400 行边界。[货款](features/AINUOKE_PAYMENT_REQUESTS.md)只涉及已启用目标的观察。以各自分支的功能文档与 Issue 验证记录为准。未改变批量、人工纳单、目标启停、财务口径或历史数据，不自动恢复旧任务。
+[单合同同步](features/AINUOKE_SYNC_RELIABILITY.md)按当前有效订单复查完整绑定，保留首次故障和历史快照。已核实来源的单合同双读与 Next 订单明细共用 1,400 行目录上限，人工入口仍为 1,000 行。保留原有归属、可信尺码与人工交期保护。未扩大批量或采集权限，未恢复历史任务。
 
-下一步分别核对隔离回归结果。人工业务验收与发布状态不变。[此前状态](tasks/completed/2026-12-28-before-p1-273/CURRENT_STATE.md)
+[第一批已发布](https://github.com/clearisok/zhixu-erp/issues/274#issuecomment-8279882796)。第二批先整合 #277，再依次处理 #325 和 #337。三项分别通过 CI 并合入后再统一部署到 Next，业务验收由用户完成。
+
+[上次主线](tasks/completed/2027-01-01-277-main/CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-01-277-pr/CURRENT_STATE.md)

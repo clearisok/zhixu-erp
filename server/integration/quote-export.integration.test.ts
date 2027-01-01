@@ -68,7 +68,12 @@ test("Customer Quote export: disposable PostgreSQL, saved snapshots and trusted 
     const record = await repo.create(quoteSnapshotFromBrowser(browser));
     return { browser, record };
   };
-  const { browser, record } = await seeded("export-main");
+  const { browser, record } = await seeded("export-main", "distribution", quote => {
+    for (const revision of quote.revisions) {
+      revision.shortName = "内部初报";
+      for (const plan of revision.priceVersions) plan.shortName = "内部样价";
+    }
+  });
   const current = record.quote.revisions.find(r => r.revisionId === record.quote.defaultRevisionId)!;
   const body = { expectedVersion: record.version, revisionId: current.revisionId, priceVersionIds: current.priceVersions.map(p => p.id) };
   const logCount = async (id: string) => (await pool.query("SELECT count(*)::int AS n FROM operation_logs WHERE quote_id=$1", [id])).rows[0].n as number;
@@ -107,6 +112,7 @@ test("Customer Quote export: disposable PostgreSQL, saved snapshots and trusted 
       assert.match(decodeURIComponent(response.headers.get("x-zhixu-file-name") ?? ""), /\.xlsx$/);
       assert.ok(Array.isArray(JSON.parse(decodeURIComponent(response.headers.get("x-zhixu-export-warnings") ?? ""))));
       const actual = await workbook(bytes);
+      assert.doesNotMatch(JSON.stringify(actual.worksheets.map(sheet => [sheet.name, sheet.getSheetValues()])), /内部初报|内部样价|shortName/);
       const expectedBytes = (await buildQuoteExcel({ mapPriceVersion:(pv,r)=>selectCustomerFields(mapPriceVersionForExport(pv,r)),template: template.buffer.slice(template.byteOffset, template.byteOffset + template.byteLength) as ArrayBuffer, quote: browser, revision, priceVersions: selected })).buffer;
       const expected = await workbook(new Uint8Array(expectedBytes));
       assert.deepEqual(actual.worksheets.map(s => s.name), expected.worksheets.map(s => s.name));

@@ -18,7 +18,6 @@ import { readBusinessSources } from "./business-source.js";
 import { canonicalDecimal } from "./model.js";
 import { projectForBrowser } from "../../features/quote-center/model/exact-decimal-view.js";
 import { calculatePriceVersionMetrics } from "../../features/quote-center/model/quote-calculations.js";
-import { truncateFinalQuoteValue } from "../../features/quote-center/model/final-quote-format.js";
 import {
   confirmationAggregateStatus,
   summarizeRevisionConfirmations,
@@ -35,13 +34,16 @@ function fail(message: string): never {
   throw new HttpError(409, "quote_fx_conflict", message);
 }
 function price(version: PriceVersion) {
-  const amount = calculatePriceVersionMetrics(version).garmentSellingPrice;
-  return (version.pricingParameters.fxOffset === undefined ? truncateFinalQuoteValue(amount) : amount).toFixed(2);
+  return calculatePriceVersionMetrics(version).finalGarmentPrice.toFixed(2);
 }
 export async function fxEvent(pool: Pool, actor: TrustedIdentity, body: Record<string, unknown>) {
   if(ledgerEnabled()){
     if(typeof body.action==="string" && body.action.startsWith("v5."))return ledgerAction(pool,actor,body);
     if(body.action==="apply"||body.action==="preview")fail("汇率事件已升级，请刷新后使用新表单");
+  } else if (body.action === "v5.pricingLock") {
+    // Explicitly distinguish an installation without a ledger from a failed lock check.
+    requirePermission(actor.permissions, "quote.view");
+    return { enabled: false, locked: false };
   }
   for (const p of [
     "quote.view",

@@ -12,6 +12,9 @@ import {boundOrders} from '../ainuoke-source/service.js';
 import {runSyncTick} from '../ainuoke-source/sync-worker.js';
 import {reliableWorkerFixture,selectedConfig} from './selected-source-fixture.js';
 import {createPersistedMaterialPorts} from '../ainuoke-source/reader.js';
+import type {AdditionBundle} from '../ainuoke-source/additions.js';
+import {publishNextCatalog} from '../ainuoke-source/catalog.js';
+import {validateCatalogDiagnostic} from '../ainuoke-source/sync-diagnostics.js';
 import {captureCatalogOnce} from '../ainuoke-source/catalog-capture.js';
 import {enqueueAutomaticSync, requestContractSync} from '../ainuoke-source/sync-queue.js';
 
@@ -383,4 +386,33 @@ test('competing workers cannot take a live lease and a failed material write rol
     assert.equal((await pool.query('SELECT 1 FROM ainuoke_contract_observations WHERE job_id=$1',[jobId])).rowCount,0);
     assert.equal((await pool.query('SELECT 1 FROM ainuoke_sync_failure_evidence WHERE job_id=$1',[jobId])).rowCount,1);
   }finally{await f.close();}
+});
+
+test('verified Next order details publish from a 1001-row directory without losing the original capture proof',{timeout:120000},async t=>{
+  const key='WEAVEOPS_NEXT_ORDER_DETAILS',previous=process.env[key];
+  t.after(()=>{if(previous===undefined)delete process.env[key];else process.env[key]=previous;});
+  process.env[key]='1';
+  const {pool,sourceKey,close}=await startCatalogFixture();
+  try {
+    await addBindings(pool,998);
+    const {capture}=await validateCatalogDiagnostic(
+      reliableWorkerFixture('catalog-discovery','',[],1001),selectedConfig,
+      {mode:'catalog-discovery',contracts:[]},Date.now());
+    assert.equal(capture.mode,'catalog-discovery');
+    const contract='SYN-SALES-3';
+    const {capture:{reads}}=reliableWorkerFixture('catalog-contracts','',[contract]) as {
+      capture:{reads:{reportId:string;phase:string;pages:AdditionBundle['colors'][string]}[]};
+    };
+    const pages=(phase:string)=>reads.find(r=>r.reportId==='6087105'&&r.phase===phase)!.pages;
+    const requestId=randomUUID();
+    const publish=()=>publishNextCatalog(pool,sourceKey,accountFingerprint(selectedConfig),requestId,capture.bundle,{
+      version:1,phase:'automatic',reads:[{contract,pages:pages('primary'),verification:pages('verification')}],
+    });
+    await publish();
+    assert.equal((await publish()).replayed,true);
+    const {rows}=await pool.query(`SELECT metadata->'results'->0 AS result FROM operation_logs
+      WHERE entity_type='AinuokeCatalogRun' AND metadata->>'code'='next_order_details_v1' AND metadata->>'requestId'=$1`,[requestId]);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].result.status,'applied');
+  } finally {await close();}
 });
