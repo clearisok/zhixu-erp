@@ -206,9 +206,17 @@ test("payment materials · one click, two verified files, invalidation and uploa
         await has("收票对账");
         await click('nav [href="/toolbox/reconcile"]');
         await has("付款申请单号");
+        assert.equal(await evaluate("typeof window.deskTransfer"),"undefined");
+        await fault("");
+        await enter("PP00000001");
+        await action();
+        await ready();
         await login("buyer");
         await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
         await has("账号或权限已变更");
+        assert.equal(await evaluate("document.querySelector('#paymentForm, #paymentResult') === null"),true);
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /PP00000001|示例面料厂|下载付款资料/);
+        assert.deepEqual((await readdir(downloads)).sort(),files);
         assert.deepEqual(errors,[]);
         assert.doesNotMatch(await readFile(join(tools.storage,actor,"offline-events"),"utf8"),/draft|save|unexpected/);
       });

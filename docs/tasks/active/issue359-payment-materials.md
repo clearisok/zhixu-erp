@@ -75,3 +75,15 @@ Codex 转录用户决定，2027-01-02 20:40（UTC+8），来源为本次 #359 �
 - [员工授权测试](../../../server/integration/toolbox-user-grants.integration.test.ts)在临时库分别核对仅有上传权限、仅有对账权限、换权和停用。员工与会话套件 46 项通过，前端登录相关套件 178 项通过。
 - 既有登录页测试依赖通用服务端会话构建，使用 Next 专属登录文案时不适用。按 CI 的服务端会话配置另建隔离前端，真实浏览器登录页 11 项和团队管理 9 项通过。
 - Next 专属构建再次通过工具箱相关 18 项、付款接口 4 组和实际 Chrome 双文件流程。复测前后 11 张截图逐字节一致，8 页输出逐页渲染相同，书签及内嵌原件也一致。独立引导页复测通过。
+
+## 同步 #360 与账号切换
+
+[用户补充授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308693654)来自 2027-01-02 22:08（UTC+8）本次 #359 开发对话。
+
+> 批准仅同步 main 到 #359 分支并处理冲突，复测后更新 PR
+
+分支 `feat/module-359` 从 [同步前提交 d5b353ed](https://github.com/clearisok/zhixu-erp/commit/d5b353ed68389104a21ffb2376e9b1c701a74970) 干净工作区同步 main `7ec5e8858841a3d128e50e897fc6f62e6275d374`。此前的[三项 CI](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308739283)独立记录。只更新 [PR #365](https://github.com/clearisok/zhixu-erp/pull/365)，没有反向合入主线、部署或使用真实业务数据。
+
+保留双方项目索引、工具箱说明与历史记录。参见[付款原状态](../completed/2027-01-02-359-sync/before-CURRENT_STATE.md)、[上传原状态](../completed/2027-01-02-359-sync/main-CURRENT_STATE.md)和[上传进度验证](issue353-upload-progress.md)。上传组件、回执测试、上传截图和原 UI 影响记录保持主线版本。
+
+同步后在 Chrome 复现换账号时只读页调用上传模块导致页面未清除。付款页现在取消自己的请求，上传页保留原传输中止与续传逻辑。浏览器先查到资料齐全，再切换到另一身份，确认表单、明细、单号、供应商、下载入口全部移除且无新文件。付款页不加载上传运行时。与此前截图逐像素核对，唯一页面差异是工具箱页脚构建标识。重新下载的 8 页 PDF 画面、书签和内嵌原件均与第一轮一致。

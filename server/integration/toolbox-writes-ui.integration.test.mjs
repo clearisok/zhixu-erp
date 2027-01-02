@@ -11,13 +11,16 @@ import { syntheticEdition } from "./gps-fixture.mjs";
 import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
 import { createToolSite } from "../toolbox-site.ts";
+import { exerciseTransfer } from "./toolbox-transfer-fixture.mjs";
 
-for (const [mode, linked, removed, mixed] of [
+for (const [mode, linked, removed, mixed, transfer] of [
   ["Next", false], ["Intranet", false], ["Managed", false],
   ["Intranet", true], ["Managed", true], ["Managed", false, true],
   ["Managed", false, false, true],
+  ["Managed", false, false, false, true],
 ]) test(
-  mode + (mixed ? " browser · compare amounts and confirm staged and ready contracts together" :
+  mode + (transfer ? " browser · real transfer bytes, delayed acknowledgements and offset recovery" :
+    mixed ? " browser · compare amounts and confirm staged and ready contracts together" :
     removed ? " browser · empty list permits review despite an uploaded flag" :
     linked ? " browser · select two uploaded invoices without another file import" :
     " browser · original upload confirmation and payment draft with a personal offline connection"),
@@ -74,6 +77,7 @@ for (const [mode, linked, removed, mixed] of [
         .trim()
         .split("\n")
         .filter((event) => event && !event.endsWith("profile"));
+    if (transfer) return exerciseTransfer(t, { ...f, origin }, tools, ledger);
     await withDeskBrowser(
       t,
       { ...f, origin },

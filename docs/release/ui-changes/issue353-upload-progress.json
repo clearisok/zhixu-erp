@@ -1,0 +1,24 @@
+{
+  "baselineSha": "bb19c70fa2babb5e1825d23cd9161a2f97fc2965",
+  "level": "V2",
+  "pages": [
+    "navigation"
+  ],
+  "paths": [
+    "public/toolbox-kit/desk.js",
+    "public/toolbox-kit/transfer.js"
+  ],
+  "visibleDifference": "工具箱原传输卡区分准备、浏览器已发送与服务端确认，接收完成后显示后台核对。断线先查接收位置，再按原批次继续。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue353-upload-progress.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue353-upload-progress.md",
+    "docs/tasks/active/evidence/issue353-upload-progress/before-middle.png",
+    "docs/tasks/active/evidence/issue353-upload-progress/middle.png",
+    "docs/tasks/active/evidence/issue353-upload-progress/waiting-390.png",
+    "server/integration/toolbox-transfer-fixture.mjs",
+    "tests/toolbox-transfer.test.mjs"
+  ]
+}
