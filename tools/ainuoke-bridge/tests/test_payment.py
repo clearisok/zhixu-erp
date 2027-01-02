@@ -40,7 +40,7 @@ class PaymentTests(unittest.TestCase):
         rows[1]["paid"] = ""
         self.assertIsNone(compare())
         self.assertTrue(any(i[0] == "line" for i in issues))
-        self.assertTrue(any(i[1] == "X" for i in issues))
+        self.assertTrue(any(i[1] == "X / 2" for i in issues))
 
     def test_private_reader_refuses_extra_fields_replayed_and_foreign_tickets(self):
         base = "http://example.invalid"

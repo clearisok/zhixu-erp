@@ -1,6 +1,6 @@
 """Payment evidence in the personal interpreter. Never infer a link from price or supplier."""
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, localcontext
 import hashlib
 import re
 
@@ -30,7 +30,7 @@ def allocations(lines, records, total, issue):
             issue("contract", code, "合同主键、编号或供应商不符", [n])
         key = (line["declaration"], line["item"])
         if not all(key):
-            issue("invoice", "", "缺少报关发票号或项号", [n])
+            issue("declaration", "", "缺少报关发票号或项号", [n])
         else:
             expected[key].append(n)
         try:
@@ -46,15 +46,15 @@ def allocations(lines, records, total, issue):
         key = (row["declaration"], row["item"])
         actual[key].append(row)
         if key not in expected:
-            issue("invoice", row["declaration"], "开票行无法关联本单付款明细")
+            issue("declaration", " / ".join(key), "开票行无法关联本单付款明细")
     for key, positions in expected.items():
         vat = actual.get(key, [])
         if not vat:
-            issue("invoice", key[0], "未取到报关项对应的实票记录", positions)
+            issue("declaration", " / ".join(key), "未取到报关项对应的实票记录", positions)
             continue
         groups = {tuple(sorted(v["numbers"])) for v in vat}
         if len(positions) > 1 and (len(groups) > 1 or any(len(group) > 1 for group in groups)):
-            issue("invoice", key[0], "同一报关项存在多组票号，无法确定逐行分配", positions)
+            issue("declaration", " / ".join(key), "同一报关项存在多组票号，无法确定逐行分配", positions)
             continue
         numbers = list(dict.fromkeys(number for v in vat for number in v["numbers"]))
         for n in positions:
@@ -65,7 +65,7 @@ def allocations(lines, records, total, issue):
                     return sum(amount(r[field], quantity=field == "qty") for r in rows)
                 require(parts(lines[n - 1] for n in positions) == parts(vat))
         except (ValueError, ArithmeticError):
-            issue("invoice", key[0], "报关项的分配金额或开票数量无法核平", positions)
+            issue("declaration", " / ".join(key), "报关项的分配金额或开票数量无法核平", positions)
     return format(paid, ".2f") if complete and lines else None
 
 
@@ -94,15 +94,23 @@ def inspect_file(path, kind, pp, codes=()):
             require(all(ref.upper() == pp for ref in re.findall(r"(?<![A-Za-z0-9])PP[0-9]+", text, re.I)))
             stamp.update(text.encode())
             stamp.update(pix.samples_mv)
-            if kind == "contract":
+            if kind in ("payment", "contract"):
                 printed.update(m[1].upper() + m[2] for m in reader.CONTRACT.finditer(text))
                 require(printed.issubset(codes))
     if kind == "contract":
         require(documents.attachment_type(path) == "contract")
+        require(not printed or printed == set(codes))
     return stamp.hexdigest() if kind == "payment" else hashlib.sha256(raw).hexdigest()
 
 
 def verify(data, paths):
+    # Keep 14-place quantities exact even across a full multi-page report.
+    with localcontext() as context:
+        context.prec = 42
+        return _verify(data, paths)
+
+
+def _verify(data, paths):
     import billing_checks as checks
     import billing_attachments as documents
     import erp
@@ -136,10 +144,10 @@ def verify(data, paths):
         try:
             require(paths[0])
             raw["payment"] = paths[0]
-            stamps[0] = inspect_file(paths[0], "payment", header["pp"])
+            stamps[0] = inspect_file(paths[0], "payment", header["pp"], by_contract)
             checks._payment(raw, total)
         except invalid:
-            issue("payment", header["pp"], "原付款申请单不可读或单号、抬头、金额不符")
+            issue("payment", header["pp"], "原付款申请单不可读或单号、合同、抬头、金额不符")
 
     # A shared physical scan may be bound to several contracts. Reject a printed
     # contract number that has no matching owner in the verified attachment lists.
@@ -174,16 +182,18 @@ def verify(data, paths):
     for (code, _), indices in names.items():
         if len({stamps.get(i) for i in indices}) > 1:
             issue("contract", code, "同名合同附件存在不同版本", by_contract[code])
-    if not by_contract or set(by_contract) != {r["id"] for r in contracts}:
+    if (not by_contract or set(by_contract) != {r["id"] for r in contracts}) and not any(
+            e["kind"] == "contract" for e in errors):
         issue("contract", "", "采购合同原件未覆盖全部明细")
 
     tickets, ownership, groups, cache = {}, {}, defaultdict(list), {}
     for record in vat:
         positions = by_item[record["declaration"], record["item"]]
         numbers = tuple(sorted(record["numbers"]))
-        ref = "、".join(numbers) or record["declaration"]
+        ref = "、".join(numbers) or " / ".join([record["declaration"], record["item"]])
         if record["problem"] or not numbers or not record["files"]:
-            issue("invoice", ref, record["problem"] or "缺少实票号或实际附件", positions)
+            issue("invoice" if numbers else "declaration", ref,
+                  record["problem"] or "缺少实票号或实际附件", positions)
             continue
         groups[numbers].append(record)
         for number in numbers:
@@ -211,6 +221,8 @@ def verify(data, paths):
     for numbers, records in groups.items():
         positions = sorted({n for r in records for n in by_item[r["declaration"], r["item"]]})
         try:
+            if any(n not in tickets for n in numbers):
+                continue  # Already listed the missing originals. No totals can be compared.
             parts = [tickets[n] for n in numbers]
             require(sum(amount(r["amount"]) for r in records) == sum(amount(t["total"]) for t in parts))
             reasons = []
@@ -220,7 +232,7 @@ def verify(data, paths):
         except invalid:
             issue("invoice", "、".join(numbers), "实票价税合计与分配明细未核平", positions)
     try:
-        require(tickets and sum(amount(r["amount"]) for r in vat) == total)
+        require(vat and sum(amount(r["amount"]) for r in vat) == total)
     except invalid:
         issue("invoice", "", "实票分配合计与申请金额未核平")
     if data["direct"] is None:

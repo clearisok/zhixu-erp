@@ -64,7 +64,15 @@ def check_optional(row, key, expected):
     require(not actual or actual == expected)
 
 
-def vat_form(session, profile, row, pp):
+def check_links(row, owners):
+    # A report and its original form may expose different subsets of these keys.
+    # Neither may attribute the same declaration item to another purchase.
+    for line in owners:
+        check_optional(row, "PurContractNo", line["contract"])
+        check_optional(row, "PurContractID", line["contractId"])
+
+
+def vat_form(session, profile, row, pp, owners):
     import billing_remote as bill
     import erp
     import invoice
@@ -72,6 +80,7 @@ def vat_form(session, profile, row, pp):
         ("业务行 ID", "id"), ("销售方", "SupplierName"), ("报关发票号", "InvoiceNo"),
         ("业务日期", "InvoiceDate"), ("数量", "kpNum"), ("含税金额", "KPAmount"))}
     current = invoice.read_form(session, record, actor=profile)["row"]
+    check_links(current, owners)
     check_optional(current, "BillNo", pp)
     check_optional(current, "itemno", bill.field(row, "itemno"))
     check_optional(current, "CompanyName", bill.field(row, "CompanyName"))
@@ -79,8 +88,10 @@ def vat_form(session, profile, row, pp):
         if erp.value(current, label):
             require(bill.money(row, label) == bill.money(current, label))
     require(bill.split_numbers(bill.field(row, "fpno")) == bill.split_numbers(bill.field(current, "fpNo")))
-    raw = current["Attachment"]
-    require(type(raw) is str and 0 < len(raw) < 16384)
+    raw = current.get("Attachment")
+    if raw is None or (type(raw) is str and not raw.strip()):
+        return [], fingerprint(current)
+    require(type(raw) is str and len(raw) < 16384)
     paths = [s.strip() for s in raw.split(",")]
     require(len(paths) <= 60 and all(p.lower().endswith(".pdf") for p in paths))
     return paths, fingerprint(current)
@@ -149,7 +160,8 @@ def collect(pp, session):
                 contracts[code] = key
         lines.append(dict(source=bill.ident(row), contract=code, contractId=key, valid=valid,
                           declaration=erp.value(row, "InvoiceNo"), item=erp.value(row, "itemno"),
-                          name=erp.value(row, "BGName"), paid=erp.value(row, "PayAmount"),
+                          name=erp.value(row, "BGName"), unit=erp.value(row, "bgQtyUnit"),
+                          paid=erp.value(row, "PayAmount"),
                           amount=erp.value(row, "kpamount"), qty=erp.value(row, "kpNum")))
     # Only an unambiguous contract ID from a PP row may authorise an attachment.
     references = []
@@ -191,9 +203,7 @@ def collect(pp, session):
         try:
             owners = [line for line in lines if line["declaration"] == declaration and line["item"] == item]
             require(owners and all(line["valid"] for line in owners))
-            for line in owners:
-                check_optional(row, "PurContractNo", line["contract"])
-                check_optional(row, "PurContractID", line["contractId"])
+            check_links(row, owners)
             require(declaration and item and bill.same(bill.field(row, "SupplierName"), supplier)
                     and bill.same(bill.field(row, "CompanyName"), buyer))
             if not erp.value(row, "fpno"):
@@ -203,7 +213,9 @@ def collect(pp, session):
             if erp.value(row, "AttachmentStatus") != "已上传":
                 entry["problem"] = "实票尚未确认上传"
                 continue
-            paths, version = vat_form(session, profile, row, pp)
+            paths, version = vat_form(session, profile, row, pp, owners)
+            if not paths:
+                entry["problem"] = "报表标记已上传，开票表单无实际附件"
             versions.append(version)
             entry["files"] = [attach(path) for path in paths]
         except erp.Expired:

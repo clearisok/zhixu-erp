@@ -55,16 +55,19 @@ def form(pp, fault=""):
             ("02", CONTRACTS[0], "DEC-A / 2", "20.00", "20.50"),
             ("03", CONTRACTS[1], "DEC-B / 1", "30.00", "30.00"),
             ("", "合计", "", "60.00", "60.00")])
-        label(p, 46, 570, "单位负责人                         财务复核                         经办人", 11)
+        for x, role in ((46, "单位负责人"), (250, "财务复核"), (456, "经办人")):
+            label(p, x, 570, role, 11)
         label(p, 46, 775, "合成验收样张    模拟打印源    不得用于实际付款", 11, RED)
         if fault == "other page":
             label(doc.new_page(), 46, 70, "付款单号 PP9999999")
+        if fault == "other printed contract":
+            label(p, 46, 620, "M9999999")
         if fault == "changed form":
             label(p, 46, 725, "新版次")
         return doc.tobytes(no_new_id=True, deflate=True)
 
 
-def contract(code, version="A"):
+def contract(code, version="A", *, large=False):
     with pdf.open() as doc:
         count = 2 if code.startswith("M") else 1
         for n in range(1, count+1):
@@ -85,7 +88,15 @@ def contract(code, version="A"):
                 label(p, 46, 445, "本页为多页附件的末页，用于验证连续打印和印章保留。", 11)
             p.draw_circle((466, 650), 39, color=RED, width=1.2)
             label(p, 444, 654, "样张专用", 11, RED)
-        return doc.tobytes(no_new_id=True, deflate=True)
+            if n == 2:
+                p.add_stamp_annot((46, 622, 172, 660), stamp=pdf.STAMP_Draft)
+        if large:
+            # A valid uncompressed comment stream exercises continuation reads
+            # without storing a large fixture or changing the printable content.
+            ref = doc[0].get_contents()[0]
+            comments = b"% synthetic multi-part transfer\n" * 72000
+            doc.update_stream(ref, comments + doc.xref_stream(ref), compress=False)
+        return doc.tobytes(no_new_id=True, deflate=not large)
 
 
 def vat(number, values, version="A", wrong_qty=False):
@@ -105,8 +116,8 @@ def vat(number, values, version="A", wrong_qty=False):
                          (404, "金额"), (551, "税额")]:
             label(p, x, 142, title, 9, RED)
         for i, value in enumerate(values):
-            for x, text in [(12, "*Class*Fabric"), (562, "1.00"), (199, "m"), (406, f"{value-1}.00"),
-                            (304, "5.00"), (265, str(value//5 + int(wrong_qty)))]:
+            for x, text in [(12, "*样品*面料"), (562, "1.00"), (199, "m"), (406, f"{value-1}.00"),
+                            (304, f"{(value-1)/(value//5):.6f}"), (265, str(value//5 + int(wrong_qty)))]:
                 label(p, x, 170 + i * 18, text, 8)
         label(p, 12, 286, "价税合计", 10, RED)
         label(p, 440, 286, f"{sum(values)}.00", 10)

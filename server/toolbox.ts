@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { currentGrants, type GrantPolicy } from "./auth/toolbox-grants.js";
 import type { Pool } from "pg";
-import { toolbox, type Tool, type ToolEntry } from "../features/toolbox/catalog.js";
+import { invoiceReviewPath, toolbox, type Tool, type ToolEntry } from "../features/toolbox/catalog.js";
 import { loginHref } from "../features/server-auth/login-route.js";
 import type { IdentityAuthority } from "./auth/identity-authority.js";
 import { HttpError } from "./http/errors.js";
@@ -101,7 +101,8 @@ export async function routeToolbox(
   const settings = local && raw === "/toolbox/plan/settings";
   const ruleApi = local && raw === "/api/v1/toolbox/plan-rule";
   const records = local && recordsRoute(raw);
-  const page = local && toolbox.find((t) => (settings ? t.id === "plan" : raw === t.path));
+  const invoices = local && raw === invoiceReviewPath;
+  const page = local && toolbox.find((t) => settings ? t.id === "plan" : invoices ? t.id === "review" : raw === t.path);
   const asset = local && policy.site?.assets.get(raw);
   const path = local && raw.startsWith(taskPrefix) ? raw.slice(taskPrefix.length) : "";
   const operation = path ? toolOperation(request.method, path) : undefined;
@@ -177,6 +178,7 @@ export async function routeToolbox(
     // A dedicated grant does not imply access to the tool or the other action.
     // This is evaluated again for every task, including already-open pages.
     const edge = {
+      invoices,
       autoUpload: !grants && !!policy.edgeAutoUploadUsers?.has(actor.userId),
       upload: site.intranet && !site.writes && allowed.includes("upload") && (grants?.upload ?? !!policy.edgeUploadUsers?.has(actor.userId)),
       review: site.intranet && !site.writes && allowed.includes("review") && (grants?.review ?? !!policy.edgeReviewUsers?.has(actor.userId)),

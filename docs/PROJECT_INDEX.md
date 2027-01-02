@@ -1,3 +1,5 @@
+2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#359 付款资料核对 v1](tasks/active/issue359-payment-materials.md) · [工具箱入口](features/NEXT_DESK.md) · [内网读取和打印边界](features/NEXT_EDGE.md) · [原主线状态](tasks/completed/2027-01-02-before-359/CURRENT_STATE.md)
+
 2027-01-02 · main **13c91cd360b1acc59208325679cd3ab189c7ad3c** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md) · [出运核对](tasks/active/issue341-arrival.md)
 
 2027-01-02 · main **54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md) · [排单 R16](tasks/active/issue334-production-board.md)

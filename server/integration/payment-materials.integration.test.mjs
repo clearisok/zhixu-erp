@@ -151,8 +151,10 @@ test("payment materials · show each missing original and refuse incomplete or c
       ["ambiguous", /无法确定逐行分配/], ["draft", /审批完成/],
       ["swapped", /实票原件不可读/], ["corrupt", /实票原件不可读/],
       ["wrong number", /表单或附件/], ["wrong quantity", /票面数量/],
-      ["other page", /付款申请单/], ["version", /同一票号存在不同版本/],
+      ["foreign form link", /表单或附件/], ["foreign form pp", /表单或附件/],
+      ["other printed contract", /付款申请单/], ["other page", /付款申请单/], ["version", /同一票号存在不同版本/],
       ["foreign", /合同原件无法读取/], ["empty", /合同原件无法读取/],
+      ["conflicting scan", /同名合同附件存在不同版本/], ["foreign allocation", /表单或附件/],
       ["direct conflict", /随单原件/], ["bad name", /合同主单/], ["wrong size", /合同原件无法读取/],
       ["untrusted path", /表单或附件/], ["other file", /合同主单/],
     ]) {
@@ -163,11 +165,12 @@ test("payment materials · show each missing original and refuse incomplete or c
       assert.match(JSON.stringify(result.issues), reason, scenario + " " + JSON.stringify(result.issues));
       if (scenario === "missing") {
         assert.deepEqual(result.issues.find(i => i.ref === "M0000001").lines,[1,2]);
+        assert.deepEqual(result.issues.find(i => i.reason.includes("开票表单无实际附件")).lines,[2]);
         for (const n of [1,2,3])
-          assert.ok(result.issues.some(i => i.kind === "invoice" && i.lines.includes(n)));
+          assert.ok(result.issues.some(i => ["declaration","invoice"].includes(i.kind) && i.lines.includes(n)));
       }
     }
-    for (const scenario of ["duplicate scan", "direct copy"]) {
+    for (const scenario of ["duplicate scan", "direct copy", "large"]) {
       await fault(scenario);
       const ready = await check();
       pair(await request("download", {pp, snapshot:ready.snapshot}), pp);

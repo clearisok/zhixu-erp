@@ -39,13 +39,12 @@ class SyntheticPayment:
         for i, (declaration, item, doc, paid, amount) in enumerate((
             ("DEC-A", 1, 0, "9.50", 10), ("DEC-A", 2, 0, "20.50", 20), ("DEC-B", 1, 1, "30.00", 30),
         )):
-            common = dict(SupplierName=SUPPLIER, InvoiceNo=declaration, itemno=item, BGName="Fabric",
+            common = dict(SupplierName=SUPPLIER, InvoiceNo=declaration, itemno=item, BGName="面料", bgQtyUnit="m",
                           kpNum=amount//5, BillNo=pp)
             self.details.append(dict(common, id=101+i, MainID=7, PayAmount=paid, kpamount=str(amount),
                                      PurContractID=71+doc, PurContractNo=CONTRACTS[doc]))
             self.vat.append(dict(common, id=31+i, InvoiceDate="2027-01-02", CompanyName=bill.COMPANY,
-                                 fpno=NUMBERS[doc], AttachmentStatus="已上传", KPAmount=str(amount),
-                                 bgQtyUnit="m"))
+                                 fpno=NUMBERS[doc], AttachmentStatus="已上传", KPAmount=str(amount)))
             self.forms.numbers[str(31+i)] = NUMBERS[doc]
             self.forms.invoicefiles[str(31+i)] = DIRECTORY + f"vat-{doc}.pdf"
         self.forms.invoice_rows = self.vat
@@ -69,6 +68,8 @@ class SyntheticPayment:
         if fault == "ambiguous":
             self.details[1]["itemno"] = self.vat[1]["itemno"] = 1
             self.vat[1]["fpno"] = self.forms.numbers["32"] = NUMBERS[1]
+        if fault == "foreign allocation":
+            self.vat[1]["PurContractID"] = 72
         if fault == "wrong contract":
             self.details[2]["PurContractID"] = 71
         if fault == "bad payment":
@@ -149,7 +150,15 @@ class SyntheticPayment:
                                 formObj=dict(formId=bill.PAY_FORM, systemId=int(bill.SYSTEM),
                                              formJson=json.dumps({"button": buttons})))
             assert body["formId"] == str(invoice.FORM)
-            return self.forms.form(body["dataId"])
+            current = self.forms.form(body["dataId"])
+            if self.fault in ("foreign form link", "foreign form pp"):
+                data = json.loads(current["dataList"])
+                if self.fault == "foreign form link":
+                    data["rows"][0]["PurContractID"] = 99
+                else:
+                    data["rows"][0]["BillNo"] = self.pp+"9"
+                current["dataList"] = json.dumps(data)
+            return current
         if method == "GET" and path == erp.FILES_PATH:
             if body["entId"] == str(bill.PAY_FORM):
                 assert body == dict(entType="2", entId=str(bill.PAY_FORM), keyValue="7")
@@ -171,6 +180,8 @@ class SyntheticPayment:
                 files[0]["fileSize"] = 42
             if self.fault == "other file":
                 files[0]["keyValue"] = "77"
+            if self.fault == "conflicting scan" and n == 0:
+                files.append(dict(files[0], id=445, filePath=DIRECTORY+"direct.pdf"))
             if self.fault == "duplicate scan" and n == 0:
                 files.append(dict(files[0], id=444, filePath=DIRECTORY+code+"-copy.pdf"))
             return dict(isOk=True, dataCount=len(files), fileInfoList=files)
@@ -183,7 +194,7 @@ class SyntheticPayment:
         if method == "GET" and path.startswith("/kaijin" + DIRECTORY):
             name = path.removeprefix("/kaijin" + DIRECTORY)
             if name == "direct.pdf":
-                return contract(CONTRACTS[0], "B" if self.fault == "direct conflict" else "A")
+                return contract(CONTRACTS[0], "B" if self.fault in ("direct conflict", "conflicting scan") else "A")
             if name == "vat-0.pdf":
                 return vat(NUMBERS[0], (10, 20), wrong_qty=self.fault == "wrong quantity")
             if name == "vat-1.pdf":
@@ -198,6 +209,6 @@ class SyntheticPayment:
                         return b""
                     if self.fault == "foreign":
                         return contract("M9999999")
-                    return contract(code)
+                    return contract(code, large=self.fault == "large" and code == CONTRACTS[0])
         self.erp.record(account, "unexpected")
         raise AssertionError("Not a payment read")

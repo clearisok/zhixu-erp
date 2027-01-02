@@ -308,7 +308,7 @@ for (const [mode, linked, removed, mixed] of [
           await click("#closeUploaded");
           assert.equal(await evaluate("document.querySelectorAll('#resultRows [data-pick-invoice]:checked').length"), 2);
           await click("#reviewChecked");
-          await until("location.pathname==='/toolbox/reconcile' && !!(document.querySelector('#reviewDraft') || document.querySelector('#reviewError').innerText)", "linked preview");
+          await until("location.pathname==='/toolbox/reconcile/invoices' && !!(document.querySelector('#reviewDraft') || document.querySelector('#reviewError').innerText)", "linked preview");
           assert.equal(await evaluate("document.querySelector('#reviewError').innerText"), "");
           await has("已选 2 张已上传发票");
           await has("金额一致");
@@ -440,7 +440,7 @@ for (const [mode, linked, removed, mixed] of [
         assert.deepEqual((await ledger()).slice(-2), ["1 contract-file", "1 contract-confirm"]);
         await verifyRequests();
         await size(1440);
-        await visit("/toolbox/reconcile");
+        await visit("/toolbox/reconcile/invoices");
         await has("艾诺科已连接");
         const preview = async () => {
           await select("#reviewFiles", "review.pdf");
@@ -474,7 +474,7 @@ for (const [mode, linked, removed, mixed] of [
           assert.ok(restored.connected);
           assert.notEqual(restored.revision, old);
           assert.equal((await ledger()).length, 5);
-          await visit("/toolbox/reconcile");
+          await visit("/toolbox/reconcile/invoices");
           await has("艾诺科已连接");
           await preview();
           await click("#reviewDraft");
@@ -483,7 +483,7 @@ for (const [mode, linked, removed, mixed] of [
         await click("#reviewAccept");
         await has("本人艾诺科连接已变化");
         assert.equal((await ledger()).length, 5);
-        await visit("/toolbox/reconcile");
+        await visit("/toolbox/reconcile/invoices");
         await has("艾诺科已连接");
         await preview();
         await click("#reviewDraft");

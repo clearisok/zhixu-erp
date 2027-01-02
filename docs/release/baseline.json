@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "13c91cd360b1acc59208325679cd3ab189c7ad3c",
+  "baselineSha": "bb19c70fa2babb5e1825d23cd9161a2f97fc2965",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9203,6 +9203,15 @@
         "next-335-cost-receipts-336-decisions-20270102"
       ],
       "changeReason": "保留 D341 出运核对与独立快递、D335 核算保存与关停保护及两侧的完整决策记录。"
+    },
+    {
+      "id": "next-359-payments-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "cace930b5e4763cff4363791558fe051f2e8e1f2",
+      "sha256": "cd483c22c1a4185b8e300ae3dae73bcf3cd2b9504c3f67135f05ed242589383c",
+      "supersedes": "next-335-cost-receipts-350-decisions-20270102",
+      "changeReason": "保留既有决策和证据，追加 D359。按本人 PP 只读核对付款资料并成对下载，原收票入口与分项授权保留。"
     }
   ],
   "pages": [
