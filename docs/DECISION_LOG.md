@@ -4,6 +4,14 @@
 
 2027-01-02 · Active · [#335 v1](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276178757) · [开发与 PR 边界](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8297238261)。延续 D217 的整款口径。仅托管核算按本人请求号[先登记后执行](../server/cost/hosted.ts)，沿用发起会话复核，在本人 SQLite 同一个[短事务](../server/cost/receipts.ts)追加报告与完成回执。历史不覆盖，按原号校验取回。网络异常仅重查。未确认受理需本人核对并封住迟到请求，已受理但未决时阻止新读取。换版与执行共用[数据库会话锁](../server/cost/lock.ts)，先等核算退出再关认证池。异常中断须独立确认原进程和读取均结束并超过安全期，禁止用超时替用户重采或推断未保存。
 
+### D326-F · 面辅料合同以实际附件清单防重
+
+2027-01-01 · Active · [v1.3 用户决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284523259)替代 D326-E。所有面料、辅料合同都以指定 192 内网的完整附件清单为准。「已上传」标记仅供查阅和原有附件确认流程使用。唯一生效主单的附件明确为零才允许本人确认上传。任何已有文件、结果不完整、主单变化、已有提交或回执未明，均禁止再传。保留原有附件确认步骤，上传成功仍须核实附件与回执。发票、权限、付款规则不变。见[清单判定](../tools/ainuoke-bridge/ainuoke_bridge/contract_files.py)、[发送与回查](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)及[隔离测试](../server/integration/edge-upload-check.py)。
+
+### D326-E · 旧件删除后的单份合同复核
+
+2027-01-01 · Superseded by D326-F · [v1.2 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488)仅涵盖开发和隔离测试。沿用 D326-R，限定本人原批次内获批的一份盖章合同。在报表仍标已上传、192 内网查得唯一生效主单且完整附件清单为空时，允许本人复核后单份确认。保留真实报表与历史提交证据，批量、自动、覆盖及重传均不放行。发出文件前再次核对附件，结果不明时只回查。其他合同规则不变。见[限定条件](https://github.com/clearisok/zhixu-erp/blob/bcc85be7ab11ddcfc5d1a7f5c20f700cf75624d1/tools/ainuoke-bridge/ainuoke_bridge/removed_contract.py)、[内网执行](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)和[隔离回归](../server/integration/edge-upload-check.py)。
+
 ### D309 · Next 面辅料国内领料
 
 2026-12-30 · Active · [批准 v1](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8209351997) · [范围与回退](tasks/active/issue309-domestic.md)。细化 D226 未关联出库口径，保留 D230 的开工需求和 D283 的批次判断。[同批依据](../server/local-edition/issue-evidence.ts)先核合同、款号、单号、物料和明细唯一性，[逐行核实](../server/cargo/tracking-index.ts)后再合并。仅[余额、待核和建议](../server/cargo/tracking-values.ts)排除已核实的国内数量，实发、采购、库存、原始出库、成本及到厂保持原口径。无跨周期分类缓存。

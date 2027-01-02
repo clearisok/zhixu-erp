@@ -54,6 +54,17 @@ test("only a scoped, opted-in employee can relay an intact PDF", t => {
   assert.throws(() => validate("personal", cmd));
 });
 
+test("contract upload grants never accept a per-document override", t => {
+  enable(t);
+  const cmd = packet();
+  for (const number of ["M2600102", "F26000012"]) {
+    const payload = { ...cmd.payload, number };
+    assert.equal(validate("personal", { ...cmd, payload }), 180000);
+    for (const change of [{ removedReview: "b".repeat(64) }, { bypass: true }, { attachments: [] }])
+      assert.throws(() => validate("personal", { ...cmd, payload: { ...payload, ...change } }));
+  }
+});
+
 test("a contract permits one upload and only a readback-bound confirmation", () => {
   const state = uploadSteps(packet());
   const result = { state: "verified", proofs: ["a".repeat(64)], attachment: "91", confirmed: false };

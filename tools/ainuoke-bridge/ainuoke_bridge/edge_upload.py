@@ -10,7 +10,7 @@ import threading
 import time
 from uuid import UUID, uuid4
 
-from . import edge_guard
+from . import contract_files, edge_guard
 from .tool_grants import permitted
 from .edge_plan import _claim, _deny, _engine
 from .edge_reads import build, describe, require
@@ -22,6 +22,14 @@ LIMIT = 16 * 1024 * 1024
 
 def _hash(records):
     return hashlib.sha256(json.dumps(records, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _records_hash(kind, rows):
+    # Changing a human report flag cannot invalidate an otherwise identical
+    # empty list. Keep all other fields (including the count) in the proof.
+    if kind == "contract":
+        rows = [{k: v for k, v in row.items() if k != "报表附件标记"} for row in rows]
+    return _hash(rows)
 
 
 def _digest(text):
@@ -72,7 +80,7 @@ def _reserve(task, epoch, doc):
         permit = batch.assert_scope(c, task, epoch)
         require(_permitted_mode(permit["mode"]))
         rows = json.loads(permit["record"])
-        require(_hash(rows) == doc["recordsHash"] and permit["file_sha"] is None)
+        require(_records_hash(doc["kind"], rows) == doc["recordsHash"] and permit["file_sha"] is None)
         started = q.now()
         try:
             if task["kind"] == "contract":
@@ -98,7 +106,7 @@ def _not_dispatched(task, epoch, doc, started):
         permit = batch.assert_scope(c, task, epoch, writing=True)
         q.get(c, job, task["revision"] + 1)
         records = json.loads(permit["record"])
-        require(permit["file_sha"] == sha and _hash(records) == doc["recordsHash"]
+        require(permit["file_sha"] == sha and _records_hash(doc["kind"], records) == doc["recordsHash"]
                 and 0 <= q.now() - started < 180_000)
         if task["kind"] == "contract":
             main = batch.contract_key(number, records[0]["主单 ID"])
@@ -162,6 +170,7 @@ def install(desk, connection):
     import invoice
     import queue_db as q
 
+    contract_files.install()
     from app import app
     from flask import request
     # The queue has one writer. Stop/pause must also revoke its distributed
@@ -216,7 +225,7 @@ def install(desk, connection):
         info = json.loads(task["info"])
         number, records = task["number"], info["api"]["records"]
         content, sha = delivery.artifact(task)
-        doc = dict(kind=task["kind"], number=number, recordsHash=_hash(records), sha=sha,
+        doc = dict(kind=task["kind"], number=number, recordsHash=_records_hash(task["kind"], records), sha=sha,
                    pdf=base64.b64encode(content).decode("ascii"))
         if task["kind"] == "invoice":
             selection = info["api"].get("selection", {})
@@ -231,7 +240,10 @@ def install(desk, connection):
         actor = confirmation.operator(session)
         fresh = (erp.contract_lookup(session, number, operator=actor) if task["kind"] == "contract"
                  else invoice.report(session, task, info, actor))
-        if not fresh["matched"] or fresh["records"] != records:
+        if task["kind"] == "contract":
+            if not contract_files.empty(fresh) or _records_hash("contract", fresh["records"]) != doc["recordsHash"]:
+                raise erp.Stop("主单已变化或附件不为空，未上传。请重新核对。")
+        elif not fresh["matched"] or fresh["records"] != records:
             raise erp.Stop("原单或附件已变更，未上传，请重新核对。")
         current()
         request_id = str(uuid4())
@@ -358,17 +370,21 @@ class Upload:
         import confirmation
         import erp
         import fabric
-        before = erp.contract_lookup(session, self.number, operator=actor)
-        require(_hash(before["records"]) == self.doc["recordsHash"])
+        files = []
+        before = contract_files.facts(self.number, erp.contract_lookup(
+            session, self.number, operator=actor, evidence=files))
+        require(not files and contract_files.empty(before)
+                and _records_hash("contract", before["records"]) == self.doc["recordsHash"])
         row, = before["records"]
         require(row["业务状态"] == "生效" and row["供应商"] and row["币种"]
                 and batch.amount_equal(row["合同总额"], row["合同总额"]))
-        mime, body = fabric.specimen(self.number, before, pdf)
+        mime, body = fabric.specimen(self.number, contract_files.engine_view(before), pdf)
         receipt = self._write("file", fabric.UPLOAD_PATH, fabric._send_once, session, mime, body)
 
         def verify():
             files = []
-            result = erp.contract_lookup(session, self.number, evidence=files, operator=actor)
+            result = contract_files.facts(self.number, erp.contract_lookup(
+                session, self.number, evidence=files, operator=actor))
             require(fabric._receipt_matches(receipt, row, result, files))
             return result["records"][0]["报表附件标记"], files[0]
 
@@ -378,7 +394,6 @@ class Upload:
             require(self._write("confirm", confirmation.PATH, confirmation.submit,
                                 session, row["主单 ID"], actor, self.number[0]) is True)
             mark, file = verify()
-        require(mark == "已上传")
         return dict(state="verified", proofs=[fabric.file_proof(row, file)],
                     attachment=erp.value(file, "id"), confirmed=confirmed)
 

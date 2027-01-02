@@ -1,5 +1,11 @@
 # #335 · Next 成本核算保存与查回
 
+## 2027-01-02 · 同步 #340 后的主线
+
+[授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)仅将 main **73311721246cfbeae0c3658262a166b67f30b0f2** 同步到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) 的 `fix/335-cost-receipts` 分支。同步前 HEAD 为 `bd1d05f9770556dd63b55a2f9ae17811a5659e27`，工作区干净。五处冲突均为共享文档和发布证据。保留双方历史与授权边界，按原记录保存截图和旧基线。此次不合入 main、不部署、不采集真实数据。
+
+## 原始修复与对照
+
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · `fix/335-cost-receipts` · [故障调查](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276120136) · [v1 方案和 V2 局部交互](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276178757) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8297238261)
 
 用户要求查明 #335 原因、修复并创建 PR，暂不合并和部署。对应本项唯一的 v1 方案，包含同步状态行、历史中的任务入口和操作保护。验收结果由用户另行确认。没有真实读取、线上写入、接管其他任务或改动来源、计算、汇率和权限规则。
