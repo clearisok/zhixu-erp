@@ -1,8 +1,8 @@
 # 报价中心 · 方案评审
 
-2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#367](https://github.com/clearisok/zhixu-erp/issues/367) · [方案 v3](tasks/active/issue367/README.md) · [单页要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309491725) · [面料要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309655107) · [PR #370](https://github.com/clearisok/zhixu-erp/pull/370)
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#367 方案 v4](tasks/active/issue367/README.md) · [模板要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309986739) · [打印精简](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309957948) · [PR #370](https://github.com/clearisok/zhixu-erp/pull/370)
 
-文档分支 `chore/367-quote-print-design` 从干净的 `3f1560333baf1f02ce0082479e5cb1f2c28ef813` 起步，先后交付 [v1](https://github.com/clearisok/zhixu-erp/commit/95514881e5cc2efd0eeb06e5ef0eef45cd450b4c) 和 [v2](https://github.com/clearisok/zhixu-erp/blob/5e082b4ec50e83cd8b0e536b36492674371c67d6/docs/tasks/active/issue367/README.md)。在干净的 v2 提交 `5e082b4ec50e83cd8b0e536b36492674371c67d6` 上按[同步范围](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309661105)将上述 main 同步到方案分支，保留双方文档。v3 从干净的 `2f760aeb549d0911f868d54628f61cf9d5a8211f` 接续，补齐单页面料明细。保持 Design，实施前核对 Issue 版本及用户决定。PR 未合入主线，未部署。
+文档分支 `chore/367-quote-print-design`。v4 从干净的 [v3 提交 `5a160e293267de08c1ff14519d8cc30c846bc467`](https://github.com/clearisok/zhixu-erp/blob/5a160e293267de08c1ff14519d8cc30c846bc467/docs/tasks/active/issue367/README.md) 接续。[前版接力](https://github.com/clearisok/zhixu-erp/blob/5a160e293267de08c1ff14519d8cc30c846bc467/docs/AI_HANDOFF.md) 保留初始基线、主线同步及历史证据。本次只修订模板维护、导出选版与内部打印方案，附可编辑 Excel 及 PDF 样例。保持 Design。未实施、未合入主线、未部署。
 
 # Next 物料追踪 · 连续浏览与顶部精简
 

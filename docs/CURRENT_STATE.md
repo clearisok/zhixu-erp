@@ -1,8 +1,8 @@
-# 报价中心 · 内部打印方案待评审
+# 报价中心 · 模板与内部打印待评审
 
-2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#367 方案 v3](tasks/active/issue367/README.md) · [两页样张](tasks/active/issue367/internal-print-v3.pdf) · [单页要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309491725) · [面料要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309655107)
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#367 方案 v4](tasks/active/issue367/README.md) · [模板要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309986739) · [打印精简](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309957948) · [Excel](tasks/active/issue367/internal-template-v4.xlsx) · [PDF](tasks/active/issue367/internal-print-v4.pdf)
 
-第一页放全基础资料、报价和成本。面料单列断长、净门幅、毛门幅、克重、损耗率及按公斤或米计价的依据。第二页起每张上传原图带图名独占一页。样张未嵌入实际排料图。客户导出、附件分类命名和模板维护范围见方案。源文件格式与款式图对客规则仍待评审。未改功能、权限或数据，未授权实施、合入主线或部署。
+方案支持按用途维护多份模板、绑定字段和导出选版。内部打印把报价与成本集中在第一页，上传原图带图名另页展示。Excel 样例仅供本地试用。未改业务、权限或数据。待确认模板范围、排料文件格式和款式图规则。
 
 # Next · 物料追踪紧凑平铺与连续浏览
 
