@@ -8,7 +8,7 @@ const management = [
   ["报价中心", "/quote-center", ".wb-quote"],
   ["订单中心", "/order-center", ".wb-orders"],
   ["物料追踪", "/materials", ".wn-tabs"],
-  ["生产排单", "/production-scheduling", ".wb-row h2"],
+  ["生产排单", "/production-scheduling", ".lb-board .lb-title h2"],
   ["出运批次", "/transit", ".wn-tabs"],
   ["关账中心", "/closing-center", ".sc-annual-totals"],
   ["款式档案", "/styles", ".wn-heading"],
@@ -242,6 +242,10 @@ test(
               `location.pathname==='${path}' && !!document.querySelector('${content}')`,
               label,
             );
+            if (path === "/production-scheduling") {
+              assert.equal(await evaluate("document.querySelectorAll('.lb-group-body button.lb-group-row').length"), 2);
+              await has("月度加工记录");
+            }
             await current(label);
             assert.equal(
               await evaluate(

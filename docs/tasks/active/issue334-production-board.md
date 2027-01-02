@@ -70,3 +70,10 @@ Next 运行数据库角色由现有 [access.sql](../../../scripts/local-edition/
 ## 2027-01-02 同步 #343
 
 前一轮验证期间主线合入 [#343](https://github.com/clearisok/zhixu-erp/pull/343)。从干净的排单分支 `f0db486fdc0f0e06615974c71fd5f7809e34d794` 继续同步 main `4ecbfdbb3f5131225794f95832bf8d9ac76d48d9`。五处冲突仅涉及状态、接力、项目索引、决策及证据清单。保留两侧历史和主线登录、手册访问保护。排单源代码和 0085 未变。前一轮的[服务端](https://github.com/clearisok/zhixu-erp/actions/runs/53247994636)、[团队权限](https://github.com/clearisok/zhixu-erp/actions/runs/53247994698)和[发布基线](https://github.com/clearisok/zhixu-erp/actions/runs/53247994624)结果仅覆盖 f0db486f。
+
+### #343 整合后复测
+
+- 合并点 6dcab9bc44f44c97b1947def7b39354a39ec7350。保留主线登录与手册访问保护以及生产排单的月度加工记录。生产排单目录、服务目录和 0085 与 f0db486f 相同。
+- 冻结文档单独读取也已超过 64 MiB。只调整测试准备，按每批最多 128 条读取，逐项验证全部 936 条历史证据。保留原读取器、单项及单批上限、超限拒绝用例和所有历史记录。基线检查通过，52 个界面路径。
+- 桌面与移动导航用例改为核对 R16 标题、两个测试组和月度加工记录。网页版按 WEAVEOPS_TEST_JUNTO=1 运行登录、手册、身份、业务交接、导航、月度加工记录及排单回执共 8 项通过。普通 Server 独立构建复测原排单 37 项、生产资源 23 项通过。国内领料联查在 Next 构建后单独复跑，避免与普通 Server 构建共用静态目录。
+- 重新跑 typecheck、lint、server:build、普通 Server 及 Next 构建、npm test 1,169 项、发布基线 192 项。排单 144、生产执行 44、生产资源 41、订单追踪 30、交付覆盖 15、物料到货 44、物流资源 43、关账后端 227 及迁移与联合回归 59 项均通过。构建仍有分块体积提示。未接触正式库或部署。

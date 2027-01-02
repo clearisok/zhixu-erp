@@ -8654,6 +8654,27 @@
       "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
       "supersedes": "next-334-sync-planning-20270102",
       "changeReason": "Clarify per-segment completion, partial returns, existing zero lines and lost receipt recovery."
+    },
+    {
+      "id": "next-334-login-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6dcab9bc44f44c97b1947def7b39354a39ec7350",
+      "sha256": "a0dde518046bb660f0fe7dce59b8379f65f3455618f0e7c3d179b24a80d22ddc",
+      "mergeOf": [
+        "next-login-342-344-decisions-20270102",
+        "next-334-finish-decisions-20270102"
+      ],
+      "changeReason": "Preserve both Next login and R16 scheduling decisions after the main branch integrated PR 343."
+    },
+    {
+      "id": "next-334-login-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "6dcab9bc44f44c97b1947def7b39354a39ec7350",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-finish-planning-20270102",
+      "changeReason": "Retain the unchanged scheduling rules at the exact merge of the new main with the R16 branch."
     }
   ],
   "pages": [
