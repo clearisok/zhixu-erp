@@ -1,7 +1,11 @@
-# Next 物料追踪 · 连续浏览与顶部精简
+# Next · 付款资料核对 #359 v1
 
-2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#362 紧凑平铺与规格换算](tasks/active/issue362-material-layout-spec.md) · [#361 连续浏览](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308877377) · [同步、复测与合入授权](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8308881091) · [主线原接力](tasks/completed/2027-01-02-362-after-361/main-AI_HANDOFF.md) · [#364 原接力](tasks/completed/2027-01-02-362-after-361/pr364-AI_HANDOFF.md)
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · `feat/module-359` · [PR #365](https://github.com/clearisok/zhixu-erp/pull/365) · [方案与验证](tasks/active/issue359-payment-materials.md)
 
-分支 `feat/362-material-layout-spec` 从干净的 `3635f641f21074610307093fb0da156f311cbc65` 同步已合入 #361 的上述主线。D362 保留 D358 的两处连续浏览，物料详情固定平铺。冲突集中在物料列表、订单组与视口回归、共享状态和决策记录。保留按规格换算、旧链接、单位保护及已合入的 #360。工程验证与合入结果回链 [#362](https://github.com/clearisok/zhixu-erp/issues/362)。仅在最新 CI 全通过后合入 #364，不部署。
+[用户验收与发布授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8309666728)对应 #365 的 `6688232d26ef518c4ba552239dc6dc9f8ece3cf9`。该检查点起始工作区干净。继续按[主线同步授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308693654)纳入 [#364 物料追踪](tasks/active/issue362-material-layout-spec.md)，共同改动仅限文档与发布基线。核对两侧证据、界面影响和实际 CI 后合并 #365。
 
-整合检查点 `aebc0b37c2bcbc3012e07ad76c07c1708206b3fb` 绑定 D358、D362 两侧决策修订。类型、Lint、构建、1,174 项单测、80 项相关回归、28 项针对性复测和发布基线测试通过。[本机复测与截图](tasks/active/issue362-material-layout-spec.md#整合后本机复测)使用隔离数据。最终提交的 CI 仍需按实际分支重新核实。
+本次正式发布范围为 #365。现网核实为 `7ec5e885`。物料需求有暂缓部署的独立决定，发布时核对候选与现网的实际差异。保留原权限、配置、数据库与附件，不代用户操作业务。实单、员工可见范围和扫描件兼容性尚未验证。[验收、合并与实际发布结果](https://github.com/clearisok/zhixu-erp/issues/359)分别记录。
+
+[同步前的付款接力](tasks/completed/2027-01-02-359-after-364/before-AI_HANDOFF.md) · [主线物料接力](tasks/completed/2027-01-02-359-after-364/main-AI_HANDOFF.md)
+
+同步提交 `f849e09214b10b0243eab653abae0f61d2900ec4` 的父提交为 `6688232d`、`86c6cabd`。本机复测通过，候选 `8e4ce0d5e802a9ca73045d9ceb35beb761434aaa` 相较现网的 35 个非文档文件与验收版及本轮 PR 的增量逐字节相同。详见[复测和已知限制](tasks/active/issue359-payment-materials.md)。远端提交、同一提交的 CI、合并和部署分别以 [#359](https://github.com/clearisok/zhixu-erp/issues/359) 后续证据为准。

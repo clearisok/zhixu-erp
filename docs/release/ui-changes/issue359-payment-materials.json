@@ -1,0 +1,26 @@
+{
+  "baselineSha": "86c6cabd96f541181f629bca32f3e89117808948",
+  "level": "V3",
+  "pages": [
+    "navigation",
+    "login"
+  ],
+  "paths": [
+    "features/server-auth/components/animated-login-page.tsx",
+    "features/toolbox/catalog.ts",
+    "public/toolbox-kit/desk.js",
+    "public/toolbox-kit/payment.css",
+    "public/toolbox-kit/payment.js"
+  ],
+  "visibleDifference": "工具箱第三项改为付款资料核对。按单个 PP 只读核对、定位缺件或请求两份 PDF。原收票对账使用同一权限下的独立辅助入口，登录后可返回该固定路径。登录页外观不变。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue359-payment-materials.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue359-payment-materials.md",
+    "server/integration/payment-materials-ui.integration.test.mjs",
+    "server/integration/payment-materials.integration.test.mjs",
+    "server/integration/toolbox-site.integration.test.mjs"
+  ]
+}

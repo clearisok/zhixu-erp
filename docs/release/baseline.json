@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "3f1560333baf1f02ce0082479e5cb1f2c28ef813",
+  "baselineSha": "86c6cabd96f541181f629bca32f3e89117808948",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9242,6 +9242,48 @@
         "next-362-material-layout-spec-decisions-20270102"
       ],
       "changeReason": "保留 D358 连续滚动与 D362 紧凑平铺、规格换算及主线完整历史。"
+    },
+    {
+      "id": "next-359-payments-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "cace930b5e4763cff4363791558fe051f2e8e1f2",
+      "sha256": "cd483c22c1a4185b8e300ae3dae73bcf3cd2b9504c3f67135f05ed242589383c",
+      "supersedes": "next-335-cost-receipts-350-decisions-20270102",
+      "changeReason": "保留既有决策和证据，追加 D359。按本人 PP 只读核对付款资料并成对下载，原收票入口与分项授权保留。"
+    },
+    {
+      "id": "next-359-payments-360-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ad60dcc9cca6647cb807076b04fbd42b4c278432",
+      "sha256": "cd483c22c1a4185b8e300ae3dae73bcf3cd2b9504c3f67135f05ed242589383c",
+      "supersedes": "next-359-payments-decisions-20270102",
+      "changeReason": "同步 #360 上传进度和回执修复。主线未改动决策日志，用实际双亲提交复核 D359 及此前全部决策。"
+    },
+    {
+      "id": "next-359-payments-361-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3243c8fb3374ea9c5ff0a2fcdf46f8c4499a44a8",
+      "sha256": "ecfffda0b4e95ff67e0f7a35ab8c372edc5df5e53fbffc046fa9c5f003247da2",
+      "mergeOf": [
+        "next-359-payments-360-decisions-20270102",
+        "next-358-upload-sync-decisions-20270102"
+      ],
+      "changeReason": "同步 #361 后的主线，保留 D358 物料追踪连续浏览、D359 只读付款资料核对和两侧原有的全部决策及证据。"
+    },
+    {
+      "id": "next-359-payments-364-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "f849e09214b10b0243eab653abae0f61d2900ec4",
+      "sha256": "1b53b5214ebd4f020f3af80afe2ecd6bb6039958af56e4a20a2fc847ba6742cd",
+      "mergeOf": [
+        "next-359-payments-361-decisions-20270102",
+        "next-362-scroll-sync-decisions-20270102"
+      ],
+      "changeReason": "同步 #364 主线并保留两侧原文和历史。付款核对仍用原对账权限和本人连接，物料追踪的上线边界独立。"
     }
   ],
   "pages": [

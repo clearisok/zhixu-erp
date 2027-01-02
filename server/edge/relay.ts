@@ -82,7 +82,19 @@ export function validate(role: Role, input: Record<string, unknown>) {
     case "plan-draft":
       checkPlan(input);
       return 180000;
-    case "read":
+    case "read": {
+      if (input.op === "payment-open" || input.op === "payment-next") {
+        const args = input.args as Record<string, unknown>;
+        ensure(role === "personal" && fields(input, "action actor args generation op") &&
+          !!args && typeof args === "object" && !Array.isArray(args));
+        if (input.op === "payment-open") {
+          ensure(fields(args, "pp") && text(args.pp, 80) && /^PP[0-9]+$/.test(String(args.pp)));
+        } else {
+          ensure(fields(args, "seq ticket") && text(args.ticket, 48) && /^[a-f0-9]{48}$/.test(String(args.ticket)) &&
+            Number.isSafeInteger(args.seq) && Number(args.seq) >= 0 && Number(args.seq) <= 1024);
+        }
+        return 90000;
+      }
       ensure(
         fields(input, "action actor args generation op") &&
           ["profile", "department", "report", "attachments", "form"].includes(
@@ -93,6 +105,7 @@ export function validate(role: Role, input: Record<string, unknown>) {
           JSON.stringify(input.args).length <= 16384,
       );
       return 29000;
+    }
     default:
       throw Error("edge_action");
   }
