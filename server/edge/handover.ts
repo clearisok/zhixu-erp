@@ -151,7 +151,7 @@ function sample(previous: LiveState) {
   const choices = previous.active
     .flatMap((t) => {
       const r = previous.results.get(t.sourceId);
-      if (!r?.lastGood || r.problem) return [];
+      if (!r?.lastGood || r.problem || r.lastGood.reconciliation?.held.length) return [];
       const rows = r.lastGood.view.rows;
       if (
         !rows.length ||

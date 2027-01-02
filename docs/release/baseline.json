@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "1728959f396ab442df32af9f2e438147b75785d0",
+  "baselineSha": "c8a6168f460c973108d1c5bacf983ab70b4f3233",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8627,6 +8627,45 @@
       "sha256": "dd9a212499dd72392015dc7fa7f362c0b159495fe2cee28e2f1981e7f0628395",
       "supersedes": "next-348-sync-343-decisions-20270102",
       "changeReason": "保留主线 #347 和 #349 双方决策、原始证据和权限边界。"
+    },
+    {
+      "id": "next-354-material-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "758dace798f9f7d7a9d59a3fb45bd00ddb41c4f7",
+      "sha256": "5f47a383b02f0c948c86507a9ed9d062cbfe3420ace6433e0d54a93a54ddf758",
+      "supersedes": "next-309-313-navigation-rules-20270101",
+      "changeReason": "记录经用户批准的逐单申购拆分合并和局部保留口径，保留历史规则。"
+    },
+    {
+      "id": "next-354-material-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "758dace798f9f7d7a9d59a3fb45bd00ddb41c4f7",
+      "sha256": "1aa275193f700f3e923ece4887d4b669882168d389e575c05947cb55a7f64305",
+      "supersedes": "next-login-342-344-decisions-20270102",
+      "changeReason": "记录 D354。仅在完整的 Next 逐单报表中逐物料核验，原报表和身份保护不变。"
+    },
+    {
+      "id": "next-354-sync-349-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ba175cf834c483181a0e1dcd23bdd2756946ec4e",
+      "sha256": "ecdf67e6ca0f200ed0b6a3b57df2a588f729cb30606d0638d085be0814fa5a03",
+      "mergeOf": [
+        "next-348-sync-347-decisions-20270102",
+        "next-354-material-decisions-20270102"
+      ],
+      "changeReason": "保留 #349 个人会话恢复与 #354 逐单物料拆合决策，两条历史证据均可追溯。"
+    },
+    {
+      "id": "next-354-sync-349-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "ba175cf834c483181a0e1dcd23bdd2756946ec4e",
+      "sha256": "5f47a383b02f0c948c86507a9ed9d062cbfe3420ace6433e0d54a93a54ddf758",
+      "supersedes": "next-354-material-rules-20270102",
+      "changeReason": "整合 #349 后核对逐单物料规则内容和摘要一致，保留原始证据并追溯到双亲提交。"
     },
     {
       "id": "next-material-views-351-decisions-20270102",
