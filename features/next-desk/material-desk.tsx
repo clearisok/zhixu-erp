@@ -456,7 +456,7 @@ export function MaterialDesk({
             <SlidersHorizontal aria-hidden="true" />
             设置
           </button>
-          <button className="wn-btn" type="button" disabled={!canExport} onClick={download}>
+          <button className="wn-btn mt-export" type="button" disabled={!canExport} onClick={download}>
             <FileDown aria-hidden="true" />
             {exporting ? "导出中…" : "导出数据"}
           </button>

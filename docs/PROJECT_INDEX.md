@@ -1,3 +1,5 @@
+2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#362 v1](tasks/active/issue362-material-layout-spec.md) · [用户确认](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8307430487) · 物料追踪顶部精简、平铺与涤纶线规格换算 · [Next](features/NEXT_DESK.md) · [前态](tasks/completed/2027-01-02-before-362/CURRENT_STATE.md)
+
 2027-01-02 · main **13c91cd360b1acc59208325679cd3ab189c7ad3c** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md) · [出运核对](tasks/active/issue341-arrival.md)
 
 2027-01-02 · main **54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md) · [排单 R16](tasks/active/issue334-production-board.md)

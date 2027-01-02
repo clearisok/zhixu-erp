@@ -7,7 +7,6 @@
   cursor: pointer;
 }
 
-
 .wn > .wg-panel.mt-list {
   padding-block: 10px;
 }
@@ -69,6 +68,7 @@
 }
 @container logistics (max-width: 690px) {
   .wn .mt-controls .mt-search {
+    flex-basis: 220px;
     max-width: none;
   }
   .wn .mt-controls .mt-columns {
@@ -85,6 +85,17 @@
   }
   .ops-page-actions .wg-track-actions:has(.mt-options) button[aria-haspopup] svg {
     display: none;
+  }
+}
+
+@media (max-width: 370px) {
+  .ops-page-actions .wg-track-actions:has(.mt-options) {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+  }
+  .ops-page-actions .wg-track-actions:has(.mt-options) .mt-export {
+    grid-column: span 2;
+    width: 100%;
   }
 }
 

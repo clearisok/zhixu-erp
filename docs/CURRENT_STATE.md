@@ -1,9 +1,9 @@
-# 织序 Next · 成本核算回执与出运核对
+# Next · 物料追踪紧凑平铺与规格换算
 
-2027-01-02 · main **13c91cd360b1acc59208325679cd3ab189c7ad3c** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md)
+2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#362 v1](tasks/active/issue362-material-layout-spec.md) · [用户确认](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8307430487) · [使用说明](features/NEXT_DESK.md) · [接力](AI_HANDOFF.md)
 
-主线包含 [#350 出运核对](tasks/active/issue341-arrival.md) 及 0086、[#336 排单 R16](tasks/active/issue334-production-board.md) 及 0085、[#352 物料视图](tasks/active/issue351-material-views.md)、[#355 合同确认](tasks/active/issue353-contract-queue.md)、[#356 逐单物料](tasks/active/issue354-material-reconciliation.md)与 [#349 会话恢复](tasks/active/issue348-recovery.md)。保留[主线状态](tasks/completed/2027-01-02-345-after-350/main-CURRENT_STATE.md)。[Next 已独立发布物料视图](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8303945681)，本轮保留线上该版本。排单和出运核对未在本次发布范围，不执行 0085、0086 或修改数据库角色。
+物料详情固定平铺，工具移到右上角，保留个人视图、订单范围、原始核对、确认历史与完整导出。涤纶线码与个按明确且一致的每筒规格换算，缺失和冲突继续待核。其他换算、出运口径、权限和账本不变。
 
-[#335](https://github.com/clearisok/zhixu-erp/issues/335) 候选分支按本人请求号登记同步和汇率保存，复核原会话后同事务提交报告和回执。网页按原编号查询。正常退服时停止个人会话恢复，等待在途核算与请求结束后关闭数据库连接池。原核算口径、权限、读取预算和历史保留。旧现场没有持久回执，无法据此恢复未提交结果。
+基线包含 #345 核算回执、#350 出运核对、#336 排单、#352 物料视图等，见[完整前态](tasks/completed/2027-01-02-before-362/CURRENT_STATE.md)。#361 连续滚动另行评审，本分支保持上述主线的分页。两份 PR 若先后合入，需按届时主线核实共同界面、测试和基线文件。
 
-本轮获准合并 [#345](https://github.com/clearisok/zhixu-erp/pull/345) 并仅发布核算修复。按线上实际版本构建，先检查[独占窗口、备份与回退](features/COST_TOOL.md#托管版回执与换版保护)，不发起真实采集。保留[原分支状态](tasks/completed/2027-01-02-345-after-350/345-CURRENT_STATE.md)。实际合并、发布和用户验收见 [#335](https://github.com/clearisok/zhixu-erp/issues/335)。
+仅本机开发、测试和独立 PR。模拟样本不能代替真实规格覆盖率和业务验收。未接触线上设置、真实业务或部署。
