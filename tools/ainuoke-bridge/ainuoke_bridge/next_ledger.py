@@ -7,6 +7,7 @@ from .contracts import REPORT_CATALOG
 from .pagination import row_multiset
 from .selected_source_once import BudgetTransport, Refused, next_contract_no, next_source_id, reject_secret_values
 from .server_source import ProtectedTransport
+from .next_issue_stage import MAX_BYTES, MAX_REQUESTS, MAX_SECONDS, PAGE_BYTES, retry_reserve, stage
 from .next_logistics import FixedReport, MATERIAL, transport_problem
 
 # Exact conditions only. Only material events linked back to the same order, kind
@@ -57,7 +58,15 @@ class Conditions:
         return self.fixed.request(**request)
 
 
-def read_ledger(spec, active, data, owner, started, transport=None, trace=None, *, numbers=None, lookup=None):
+def read_ledger(spec, active, data, owner, started, transport=None, trace=None, *, numbers=None, lookup=None, window=None):
+    if window is not None:
+        window.pending_issues = None
+    issue_request = None
+    if isinstance(spec, dict) and spec.get("report") == "6087051" and "issueRequest" in spec:
+        spec = dict(spec)
+        issue_request = spec.pop("issueRequest")
+        if not issue_request or not window or window.lookup is not lookup or window.numbers is not numbers:
+            raise ValueError("ledger_scope")
     if not isinstance(spec, dict) or set(spec) != {"report", "contracts"}:
         raise ValueError("ledger_scope")
     report, contracts = spec["report"], spec["contracts"]
@@ -85,11 +94,23 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None, 
                          query_flow_name="[内层]" if report == "6087051" or view or column == "InsideOrderNo" else None)
     base = data["baseUrl"]
     token = owner.session.jwt_token
-    raw = transport or ProtectedTransport(4 * 1024 * 1024)
-    traffic = requests = 0
+    raw = transport or ProtectedTransport(PAGE_BYTES)
+    traffic = requests = reserved = 0
+
+    def meter():
+        budget = BudgetTransport(base, raw, monotonic, min(3, MAX_REQUESTS - requests))
+        budget.deadline, budget.authenticated = started + MAX_SECONDS, True
+        return budget
+
+    def account(budget):
+        nonlocal traffic, requests, reserved
+        reserved += retry_reserve(budget)
+        traffic += budget.bytes
+        requests += budget.reports
+        if traffic > MAX_BYTES:
+            raise ValueError("ledger_limit")
 
     def read(ids):
-        nonlocal traffic, requests
         rows, expected, seen = [], None, set()
         wire = [numbers[k] for k in ids] if sales else ids
         aliases = {}
@@ -98,14 +119,14 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None, 
             if trace is not None:
                 trace.update(page=page, pageSize=size)
             # Protect each page with the existing report and response bounds.
-            budget = BudgetTransport(base, raw, monotonic, min(3, 420 - requests))
-            budget.deadline, budget.authenticated = started + 300, True
+            budget = meter()
             tr = Conditions(FixedReport(budget, report), view, wire)
             client = AinuokeClient(base_url=base, transport=tr, timeout_seconds=25, network_retries=2)
-            part = client.read_report(definition, jwt_token=token, page=page, page_size=size,
-                                      query_context={"salesContractNo": ids[0]})
-            traffic += budget.bytes
-            requests += budget.reports
+            try:
+                part = client.read_report(definition, jwt_token=token, page=page, page_size=size,
+                                          query_context={"salesContractNo": ids[0]})
+            finally:
+                account(budget)
             block = [[r.get(k) for k in fields] for r in part.rows]
             reject_secret_values(block, [data["password"], token])
             for original, row in zip(part.rows, block):
@@ -123,7 +144,7 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None, 
                 expected = part.total
             if (part.total != expected or not 0 <= expected <= 100 * size or
                     part.page_index != page or part.page_size != size or
-                    len(part.rows) != min(size, expected - len(rows)) or traffic > 256 * 1024 * 1024):
+                    len(part.rows) != min(size, expected - len(rows))):
                 raise ValueError("ledger_page")
             if any(not isinstance(r[0], str) or not (next_contract_no(r[0]) if sales else r[0].strip()) for r in block):
                 raise ValueError("ledger_key")
@@ -167,7 +188,10 @@ def read_ledger(spec, active, data, owner, started, transport=None, trace=None, 
         if sales:
             for row in result:
                 row[0] = next_contract_no(row[0])
-        return dict(report=report, fields=fields, rows=result)
+        dataset = dict(report=report, fields=fields, rows=result)
+        if issue_request:
+            stage(window, owner, issue_request, dataset, requests, min(MAX_BYTES, traffic + reserved), started)
+        return dataset
     except AuthExpiredError:
         owner.stop()
         return dict(problem="auth_expired")

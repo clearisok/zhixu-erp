@@ -5,6 +5,7 @@ import { lstat, readFile, realpath } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import pg from "pg";
 import { createApp } from "../app.js";
+import { serveGrantChecks } from "../personal-ainuoke/grant-check.js";
 import { nextToolbox } from "../toolbox.js";
 import { publishedCostDirectory } from "../cost/search.js";
 import { createIdentityAuthority } from "../auth/identity-authority.js";
@@ -75,6 +76,7 @@ async function start(folder: string, port: number, hosted: boolean) {
     connectionTimeoutMillis: 8000,
     application_name: "weaveops_local",
   });
+  let checks: Awaited<ReturnType<typeof serveGrantChecks>> | undefined;
   try {
     const {
       rows: [instance],
@@ -158,9 +160,10 @@ async function start(folder: string, port: number, hosted: boolean) {
     const archive=verifyGpsPhases(await loadGpsSnapshot(root, marker.gps));
     const source=direct&&feed?await directService(pool,feed,sourceKey,profiles[0].account_fingerprint,archive):undefined;
     const costDirectory = publishedCostDirectory(pool, sourceKey, profiles[0].account_fingerprint);
+    const toolbox = hosted ? nextToolbox(process.env) : undefined;
     const app = createApp({
       pool,
-      toolbox: hosted ? nextToolbox(process.env) : undefined,
+      toolbox,
       costing: hosted
         ? process.env.WEAVEOPS_NEXT_COSTING === "1"
           ? (await import("../cost/routes.js")).createCosting(
@@ -281,6 +284,7 @@ async function start(folder: string, port: number, hosted: boolean) {
       }
       app(req, res);
     });
+    if (toolbox?.managedGrants) checks = await serveGrantChecks(pool, toolbox.managedGrants);
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
       server.listen(port, hosted ? "0.0.0.0" : "127.0.0.1", resolve);
@@ -291,6 +295,7 @@ async function start(folder: string, port: number, hosted: boolean) {
       if (closing) return;
       closing = true;
       source?.stop();
+      checks?.close();
       server.close(() => {
         void pool.end();
       });
@@ -298,6 +303,7 @@ async function start(folder: string, port: number, hosted: boolean) {
     for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
       process.once(signal, shutdown);
   } catch (e) {
+    checks?.close();
     await pool.end();
     throw e;
   }

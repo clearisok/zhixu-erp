@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { boardRange } from "./board/price-selection";
 import { QuotePriceInspector, QuoteActions } from "./board/quote-price-inspector";
 import type { PricePosition, QuoteBoardPosition } from "@/features/quote-center/server/quote-board-return";
+import { boardTasks, type BoardTask, type BoardTaskCounts } from "@/features/quote-center/model/board-tasks";
 import {
   ArrowUpRight,
   ChevronRight,
@@ -90,6 +91,44 @@ function Filters({
     </div>
   );
 }
+const taskLabels: Record<BoardTask | "all", string> = {
+  all: "全部跟进",
+  quote: "待报价",
+  confirm: "待客户确认",
+  adopt: "待采用新版",
+  cost: "成本待复核",
+  negative: "负差额",
+  fx: "汇率待核",
+};
+
+export function QuoteTaskFilter({ counts, selected = "all", onChange }: {
+  counts: BoardTaskCounts;
+  selected?: BoardTask | "all";
+  onChange: (task?: BoardTask) => void;
+}) {
+  const current = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = current.current;
+    const rail = button?.parentElement;
+    if (!button || !rail || rail.scrollWidth <= rail.clientWidth) return;
+    const { left, right } = button.getBoundingClientRect();
+    const bounds = rail.getBoundingClientRect();
+    if (left < bounds.left || right > bounds.right) rail.scrollLeft += (left + right - bounds.left - bounds.right) / 2;
+  }, [selected]);
+  return (
+    <div className="wb-filter wp-task-filter" role="group" aria-label="报价待办与异常">
+      {(["all", ...boardTasks] as const).map(task => counts[task] !== undefined && (
+        <button key={task} type="button" data-task={task} aria-pressed={selected === task}
+          ref={selected === task ? current : undefined}
+          onClick={() => onChange(task === "all" ? undefined : task)}>
+          {taskLabels[task]}
+          <Counter className="wb-counter">{counts[task]}</Counter>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const quotePhase = (q: Quote) =>
   ({
     draft: "草稿",
@@ -187,6 +226,9 @@ export function Quotes({
                   {r.summary?.quoteType !== "processing" && ["草稿", "报价中"].includes(quotePhase(r)) ? "未确认" : quotePhase(r)}
                 </Badge>
               </span>
+              {!archived && r.nextAction && (
+                <span className="wp-next-action" data-task={r.nextTask}>{r.nextAction}</span>
+              )}
             </button>
             <button type="button" className="wb-quote-open" onClick={() => openDetails(r)}
               aria-label={`打开报价 ${r.summary?.quoteStyleNo || r.quoteCode}`} title="打开报价">
@@ -245,8 +287,8 @@ export function Quotes({
                   <span>{units(q.schemeQuantities?.[i] ?? null)} 件</span>
                   {target && (
                     <span>
-                      目标{" "}
-                      {q.plans?.[i]?.target != null ? "¥" + q.plans[i].target : "—"}
+                      目标价{" "}
+                      {q.plans?.[i]?.target != null ? "¥" + Number(q.plans[i].target).toFixed(2) : "—"}
                     </span>
                   )}
                 </div>

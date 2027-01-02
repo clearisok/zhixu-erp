@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { currentGrants, type GrantPolicy } from "./auth/toolbox-grants.js";
 import type { Pool } from "pg";
 import { toolbox, type Tool, type ToolEntry } from "../features/toolbox/catalog.js";
 import { loginHref } from "../features/server-auth/login-route.js";
@@ -17,6 +18,7 @@ export type ToolboxPolicy = EdgeToolUsers & {
   // A test installation may narrow its synthetic audience. Live sites use the intranet gate.
   planDraftUsers?: ReadonlySet<string>;
   allPlanUsers?: boolean;
+  managedGrants?: GrantPolicy;
   audience: Record<Tool["group"], ReadonlySet<string>>;
   enabled: ReadonlySet<string>;
   origin?: string;
@@ -37,13 +39,30 @@ export function nextToolbox(
         .map((v) => v.trim())
         .filter(Boolean),
     );
+  const audience = {
+    upload: list(env.WEAVEOPS_TOOLBOX_UPLOAD_USERS),
+    reconcile: list(env.WEAVEOPS_TOOLBOX_RECONCILE_USERS),
+  };
+  const enabled = list(env.WEAVEOPS_TOOLBOX_ACTIONS);
+  const edge = site?.intranet && !site.writes ? edgeToolUsers(env) : {};
+  let managedGrants: GrantPolicy | undefined;
+  if (env.WEAVEOPS_TOOLBOX_MANAGED === "1") {
+    if (!site?.intranet || site.writes || env.WEAVEOPS_EDGE_ONLY !== "1" ||
+        env.WEAVEOPS_TOOLBOX_WRITES !== "0" || env.WEAVEOPS_EDGE_AUTO_UPLOAD_USERS)
+      throw Error("invalid_managed_toolbox");
+    managedGrants = {
+      legacy: {
+        upload: new Set([...audience.upload].filter(id => edge.edgeUploadUsers?.has(id))),
+        review: new Set([...audience.reconcile].filter(id => edge.edgeReviewUsers?.has(id))),
+      },
+      enabled: {
+        upload: enabled.has("upload") && !!edge.edgeUploadUsers,
+        review: enabled.has("review") && !!edge.edgeReviewUsers,
+      },
+    };
+  }
   return {
-    audience: {
-      upload: list(env.WEAVEOPS_TOOLBOX_UPLOAD_USERS),
-      reconcile: list(env.WEAVEOPS_TOOLBOX_RECONCILE_USERS),
-    },
-    enabled: list(env.WEAVEOPS_TOOLBOX_ACTIONS),
-    ...(site?.intranet && !site.writes ? edgeToolUsers(env) : {}),
+    audience, enabled, managedGrants, ...edge,
     ...(env.WEAVEOPS_EDGE_ONLY === "1" && env.WEAVEOPS_PLAN_DRAFTS === "1" &&
       env.WEAVEOPS_TOOLBOX_WRITES === "0" && site?.intranet && !site.writes
       ? { allPlanUsers: true } : {}),
@@ -120,8 +139,11 @@ export async function routeToolbox(
     throw new HttpError(401, "authentication_required", "请重新登录");
   }
   const origin = trustedOrigin(policy?.origin, deps.allowedOrigins);
+  const grants = policy?.managedGrants
+    ? await currentGrants(deps.pool, policy.managedGrants, actor.userId) : undefined;
   const entries: ToolEntry[] = toolbox
     .filter((t) => policy?.audience[t.group].has(actor.userId) ||
+      (t.id !== "plan" && !!grants?.[t.id]) ||
       (t.id === "plan" && policy?.allPlanUsers && policy.enabled.has(t.id)))
     .map((t) => ({
       id: t.id,
@@ -140,6 +162,8 @@ export async function routeToolbox(
     const selected = page || tool || toolbox.find((t) => t.id === (ruleApi || records ? "plan" : operation?.id));
     if (!selected || !actorPattern.test(actor.userId))
       throw new HttpError(403, "toolbox_denied", "无权使用此工具");
+    if (operation?.fromUploads && (!site?.intranet || !allowed.includes("upload") || !allowed.includes("review")))
+      throw new HttpError(403, "toolbox_denied", "已上传发票对账需要同时具有上传和对账工具权限。");
     if (!site || !allowed.includes(selected.id)) {
       const status = entries.some((e) => e.id === selected.id) ? 503 : 403;
       if (page || tool) return siteUnavailable(response, status);
@@ -153,9 +177,9 @@ export async function routeToolbox(
     // A dedicated grant does not imply access to the tool or the other action.
     // This is evaluated again for every task, including already-open pages.
     const edge = {
-      autoUpload: !!policy.edgeAutoUploadUsers?.has(actor.userId),
-      upload: site.intranet && !site.writes && allowed.includes("upload") && !!policy.edgeUploadUsers?.has(actor.userId),
-      review: site.intranet && !site.writes && allowed.includes("review") && !!policy.edgeReviewUsers?.has(actor.userId),
+      autoUpload: !grants && !!policy.edgeAutoUploadUsers?.has(actor.userId),
+      upload: site.intranet && !site.writes && allowed.includes("upload") && (grants?.upload ?? !!policy.edgeUploadUsers?.has(actor.userId)),
+      review: site.intranet && !site.writes && allowed.includes("review") && (grants?.review ?? !!policy.edgeReviewUsers?.has(actor.userId)),
     };
     if (page) {
       if (page.id !== "plan") return site.render(request, response, actor.userId, page, allowed, undefined, edge);
@@ -193,6 +217,7 @@ export async function routeToolbox(
     const headers: Record<string, string> = { "X-Tool-Actor": actor.userId };
     if (operation.edgeWrite && site.intranet) {
       if (edge[operation.edgeWrite] && (path !== "batches" || edge.autoUpload)) {
+        if (grants?.revision) headers["X-Tool-Grant"] = grants.revision;
         headers[operation.edgeWrite === "upload" ? "X-Tool-Upload" : "X-Tool-Review"] = "1";
       } else if (path !== "batches") {
         // Batch creation also supports check-only imports. The private

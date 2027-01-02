@@ -1,4 +1,5 @@
 "use client";
+import { MonthlyWorkshopReview } from "./monthly-workshop-review";
 import { lazy, Suspense } from "react";
 import { browserIdentityMode } from "@/features/server-auth/identity-mode";
 const PlanningWorkspace=lazy(()=>import("./planning-workspace"));
@@ -43,6 +44,7 @@ const warningText: Record<string, string> = { production_over_completed: "实际
 function Workspace() {
   const workParams=useSearchParams();
   const board=nextDeskEnabled() && browserIdentityMode()==="session";
+  const [workshop, setWorkshop] = useState(false);
   const initialGroup=nextDeskEnabled()?workParams.get("group")||"":"";
   const session = useServerSession(), router = useProtectedRouter();
   const lease = useMemo(() => ({ session }), [session]), committed = useRef<Lease | null>(null), busyOwner = useRef<Lease | null>(null);
@@ -283,6 +285,10 @@ function Workspace() {
   const views = <div className="ps-view-tabs" role="group" aria-label="生产计划视图">{([["groups", "生产组"], ["orders", "未排订单"], ["warnings", "计划异常"]] as const).map(([key, label]) => <button key={key} aria-pressed={state?.view === key} className={state?.view === key ? "active" : ""} onClick={() => chooseView(key)}>{label}</button>)}{nextDeskEnabled() && browserIdentityMode()==="session" && session.hasPermission("style_progress.read") && <button aria-pressed={false} onClick={()=>router.push("/production-scheduling?plan=1&view=0")}>动态齐套</button>}</div>;
   return <PermissionAuthorityProvider can={session.hasPermission}>
     <PageContainer className={board?"ps-scheduling-page ps-server-scheduling-page ps-production-board":"ps-scheduling-page ps-server-scheduling-page"}>
+      {nextDeskEnabled() && <>
+        <NextHeader><Button variant="secondary" onClick={()=>setWorkshop(true)}>月度加工记录</Button></NextHeader>
+        {workshop && <MonthlyWorkshopReview onClose={()=>setWorkshop(false)}/>}
+      </>}
       {!board && <>
       {nextDeskEnabled()?<><div className="wb-row"><h2>生产计划</h2></div><NextHeader><Button variant="secondary" onClick={refresh}>重新读取</Button></NextHeader></>:<PageHeader eyebrow="PRODUCTION SCHEDULING" title="生产排单" count={directory ? `${directory.total} ${state?.view === "groups" ? "个生产组" : "张订单"}` : undefined}
         description="按生产组查看计划队列，再处理未排订单。" secondaryActions={<Button variant="secondary" onClick={refresh}>重新读取</Button>} />}

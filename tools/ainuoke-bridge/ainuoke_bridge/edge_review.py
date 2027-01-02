@@ -79,6 +79,11 @@ def submit(desk, generation, plan, progress):
         payload = _payload(plan)
     except (TypeError, KeyError, ValueError, ArithmeticError):
         return _blocked("实票或待应付明细不完整，请重新对账。")
+    if "TOOL_GRANT_SOCKET" in os.environ:
+        from flask import request
+        from .tool_grants import permitted
+        if not permitted(desk.actor, "review", request.headers.get("X-Tool-Grant")):
+            return _blocked("建单权限已变化或暂不可用，未生成草稿。")
     reply = desk.sessions.tool_write(desk.actor, generation, "review-draft", payload)
     if type(reply) is not dict:
         return _uncertain()

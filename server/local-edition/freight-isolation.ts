@@ -1,6 +1,7 @@
 import { normalizeAinuokeSalesContractNo } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.js";
 import { SourceError, hash } from "../ainuoke-source/contract.js";
 import { nextUnitKey } from "../ainuoke-source/next-directory.js";
+import { checkIssueEvidence } from "./issue-evidence.js";
 import { previewCatalog } from "../ainuoke-source/catalog.js";
 import type { Dataset, Directory, Freight } from "./direct-sync.js";
 
@@ -109,5 +110,6 @@ export async function verifyFreightDirectory(
     ) !== hash(freight.contracts)
   )
     throw Error("change_directory_invalid");
+  checkIssueEvidence(freight.materials, freight.requestId, catalog.rows);
   verifyIsolation(directory, freight);
 }

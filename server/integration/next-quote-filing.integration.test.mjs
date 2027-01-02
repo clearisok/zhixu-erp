@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { boardAmounts } from "../quotes/list-summary.ts";
+import { boardAmounts, nextListValues } from "../quotes/list-summary.ts";
 import { quoteCostReady } from "../../features/quote-center/model/quote-presentation.ts";
 import { createSyntheticQuoteFixture } from "./quote-fixture.ts";
 import { createQuoteRepository } from "../quotes/repository.ts";
@@ -111,4 +111,41 @@ test("board preserves confirmation slots, processing currencies, unknown linkage
   const cost = { ...source.versions[0].cost, fabrics: [], trims: [], otherCosts: [] };
   assert.equal(quoteCostReady(cost), false);
   assert.equal(quoteCostReady({ ...cost, pricingParameters: { ...cost.pricingParameters, usdCnyRate: 6.5 } }), true);
+});
+
+test("Next detail keeps unconfirmed slots, same prices, zero and per-plan currencies", () => {
+  const source = {
+    baseInfo: { quoteType: "distribution" },
+    versions: ["USD", "CNY", "CNY", "USD"].map((currency, i) => ({
+      confirmation: { confirmed: i !== 1, linkage: "unlinked", currency, labor: i === 1 ? null : "4", garment: [null, null, "32", "32"][i] },
+    })),
+  };
+  const list = () => nextListValues(source, ["confirmedGarment", "confirmedLabor"]);
+  assert.equal(list().confirmedGarment.display, "— / — / ¥32.00 / ¥32.00");
+  assert.equal(list().confirmedLabor.display, "$4.00 / — / ¥4.00 / $4.00");
+  source.versions[0].confirmation.garment = "0";
+  assert.equal(list().confirmedGarment.display, "¥0.00 / — / ¥32.00 / ¥32.00");
+  assert.equal(nextListValues(source, ["confirmedGarment"]).confirmedLabor, undefined);
+  source.versions[1].confirmation.linkage = "unknown";
+  assert.equal(list().confirmedGarment.display, "关联未核实");
+});
+
+test("W14 shows independent linked sale and labor amounts before both channels are confirmed", () => {
+  const source = {
+    baseInfo: { quoteType: "distribution" },
+    versions: [
+      { confirmation: { confirmed: false, linkage: "linked", garment: null, labor: "0", currency: "USD" } },
+      { confirmation: { confirmed: false, linkage: "linked", garment: "42", labor: null, currency: "CNY" } },
+      { confirmation: { confirmed: false, linkage: "linked", garment: "0", labor: null, currency: "USD" } },
+    ],
+  };
+  const sale = nextListValues(source, ["confirmedGarment", "confirmationStatus"]);
+  assert.equal(sale.confirmedGarment.display, "— / ¥42.00 / ¥0.00");
+  assert.equal(sale.confirmedLabor, undefined);
+  assert.equal(sale.confirmationStatus.display, "未确认");
+  const labor = nextListValues(source, ["confirmedLabor"]);
+  assert.equal(labor.confirmedLabor.display, "$0.00 / — / —");
+  assert.equal(labor.confirmedGarment, undefined);
+  source.versions[1].confirmation.linkage = "unknown";
+  assert.equal(nextListValues(source, ["confirmedLabor"]).confirmedLabor.display, "关联未核实");
 });

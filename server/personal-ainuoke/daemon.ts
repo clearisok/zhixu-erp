@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Accounts, Vault } from "./accounts.js";
 import { createOwner } from "./owner.js";
 import { PersonalTools } from "./tools.js";
+import { grantSocket } from "./grant-check.js";
 import { edgeToolUsers } from "./tool-port.js";
 import { actorPattern, parseChange, type PersonalPort } from "./contract.js";
 import { readJsonBody } from "../http/request.js";
@@ -94,6 +95,9 @@ async function serve() {
     throw e;
   });
   if(edge!==hasLink||edge&&process.env.WEAVEOPS_TOOLBOX_WRITES!=="0")throw Error("edge_read_only");
+  const managed = process.env.WEAVEOPS_TOOLBOX_MANAGED === "1";
+  if (managed && (!edge || process.env.WEAVEOPS_PERSONAL_TOOLS !== "1" || process.env.WEAVEOPS_EDGE_AUTO_UPLOAD_USERS))
+    throw Error("invalid_managed_toolbox");
   const vault = new Vault(state, await readFile(key));
   await vault.checkKey();
   const tools = process.env.WEAVEOPS_PERSONAL_TOOLS === "1" ? new PersonalTools({
@@ -101,6 +105,7 @@ async function serve() {
     readOnly: process.env.WEAVEOPS_TOOLBOX_WRITES !== "1",
     planDrafts: edge && process.env.WEAVEOPS_PLAN_DRAFTS === "1",
     ...edgeToolUsers(process.env),
+    ...(managed ? { grantSocket } : {}),
   }) : undefined;
   const owner = tools ?? createOwner();
   const accounts = new Accounts(vault, owner);

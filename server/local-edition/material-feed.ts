@@ -20,7 +20,8 @@ const compress = promisify(gzip),
   decompress = promisify(gunzip);
 const digest = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
-const budget = 64 * 1024 * 1024;
+export const materialFeedLimit = 64 * 1024 * 1024;
+const budget = materialFeedLimit;
 type Manifest = {
   binding: string;
   file: string;
@@ -223,7 +224,8 @@ export function materialFeed(
         const body = await compress(data);
         const file = "next-" + name + "-" + randomUUID() + ".gz";
         const meta: Meta = { binding, file, digest: digest(body) };
-        if (name === "declared-freight" && (round || "isolated" in value)) {
+        if (name === "declared-freight" && (round || "isolated" in value ||
+          (value as unknown as import("./direct-sync.js").Freight).materials?.issues !== undefined)) {
           if (!checkedDirectory || checkedDirectory.request !== value.requestId)
             throw Error("unpaired_directory");
           const f = value as unknown as import("./direct-sync.js").Freight;

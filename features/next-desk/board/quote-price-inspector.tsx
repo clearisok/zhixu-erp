@@ -223,7 +223,7 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
               <td>
                 <b>{g.shortName}</b>
                 <small>{units(g.quantity)} 件</small>
-                {g.target != null && <small>目标 {yuan(g.target)}</small>}
+                {(g.target != null || quote.plans) && <small>目标价 {yuan(g.target)}</small>}
               </td>
               {cost && (
                 <td data-label="成本价">
@@ -452,6 +452,18 @@ function PriceTable({ data, quote, picture, initial, target, actions, onStale }:
         </nav>
         {tab === "main" ? (
           <>
+            {quote.unitCosts && (
+              <div className="wn-quote-estimate">
+                <span>加成前单件成本</span>
+                <b>{quote.unitCosts.map(yuan).join(" / ")}</b>
+              </div>
+            )}
+            {quote.estimate !== undefined && (
+              <div className="wn-quote-estimate">
+                <span>估算成本（含加成）{quote.estimateSource && <small>来源 {quote.estimateSource}</small>}</span>
+                <b>{quote.estimateDisplay ?? yuan(quote.estimate)}</b>
+              </div>
+            )}
             <div className="wp-tools">
               <h3>{cur[0]?.revisionShortName || cur[0]?.revision}</h3>
               {cur.length > 4 && (

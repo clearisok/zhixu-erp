@@ -141,11 +141,12 @@ test("到柬凭据、分色单耗与批量试排共用同一判断，历史预�
     d: [{ way: "自购", [garmentBasis]: { colors: ["黑色"], pieces: 1000, loss: 0 } }],
     demand: { status: "auto", quantity: 1000 },
     garment: [{ color: "黑色", pieces: 1000, usage: 1 }],
-    o: [{ n: 1000 }],
+    o: [{ n: 1000 }, { n: 250, domestic: true, sid: "" }],
     b: batches.map((b) => ({ [allocationId]: b.id, n: b.qty, unit: "米", count: true, outbound: "shipped", day: today })),
   } as unknown as Material;
   const current = () => projectKit(row, [track], () => [material]);
   const c = current();
+  assert.equal(c.materials[0].outbound, 1000, "国内领料不计作到柬供料");
   assert.equal(c.materials[0].bom?.net, 1);
   const rows = attachKits([row], new Map([[c.contract, c]]), today);
   assert.equal(rows[0].kit.now, 750);

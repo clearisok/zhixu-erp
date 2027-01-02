@@ -1,0 +1,20 @@
+{
+  "baselineSha": "167548f30e04b045d135deea4c160fa00f01c7f0",
+  "level": "V2",
+  "pages": ["navigation"],
+  "paths": [
+    "public/toolbox-kit/desk.css",
+    "public/toolbox-kit/desk.js"
+  ],
+  "visibleDifference": "上传页批次报告直接显示重新核对本批，手动上传用户可见手动确认上传。复核页并列显示供方名称并突出疑似漏识别的单字。窄屏操作分两列。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue326-batch-review.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue326-batch-review.md",
+    "server/integration/toolbox-writes-ui.integration.test.mjs",
+    "server/integration/toolbox-site.integration.test.mjs",
+    "tools/ainuoke-bridge/tests/test_supplier_gap.py"
+  ]
+}

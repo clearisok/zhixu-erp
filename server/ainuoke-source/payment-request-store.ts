@@ -71,7 +71,9 @@ export async function preparePaymentPublication(pool: Pool, identity: Identity, 
   if (!Number.isFinite(now) || now < 0) error(503, 'payment_capture_clock_invalid');
   return transaction(pool, true, async client => {
     await sourceActor(client, identity, true, false);
-    const order = (await boundOrders(client)).find(row => row.id === salesOrderId);
+    // Check every trusted binding on this effective order only. Enabling a new
+    // target still uses the full-cohort check in payment-targets.ts.
+    const order = (await boundOrders(client, false, [salesOrderId])).find(row => row.id === salesOrderId);
     if (!order) error(404, 'payment_order_not_available');
     const target = await targetFor(client, sourceKey, salesOrderId, false);
     if (!enabled(target)) error(503, 'payment_source_not_connected');
@@ -98,7 +100,7 @@ async function publishPaymentSnapshotImplementation(pool: Pool, caller: Identity
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', ['ainuoke-payment:' + context.sourceKey + ':' + context.salesOrderId]);
     const target = await targetFor(client, context.sourceKey, context.salesOrderId, true);
     if (!enabled(target)) error(503, 'payment_source_not_connected');
-    const order = (await boundOrders(client, true)).find(row => row.id === context.salesOrderId);
+    const order = (await boundOrders(client, true, [context.salesOrderId])).find(row => row.id === context.salesOrderId);
     if (!order) error(409, 'payment_binding_changed');
     const current = await headFor(client, context.sourceKey, context.salesOrderId);
     const actual = contextOf(context.sourceKey, order, target, context.generation, context.preparedAt);
@@ -154,7 +156,7 @@ export function createPaymentSnapshotReader(pool: Pool, config: { sourceKey: str
         schemaVersion: 'order-payment-requests.v1' as const, salesOrderId, sourceReportId: '6086941' as const, sourceStatus, rows: [], bankPaymentStatus: 'not_inferred' as const,
       });
       if (row.processing) return empty('not_applicable');
-      const order = (await boundOrders(client)).find(candidate => candidate.id === salesOrderId);
+      const order = (await boundOrders(client, false, [salesOrderId])).find(candidate => candidate.id === salesOrderId);
       if (!order) return empty('not_connected');
       const target = await targetFor(client, sourceKey, salesOrderId, false);
       if (!enabled(target)) return empty('not_connected');

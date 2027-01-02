@@ -25,6 +25,7 @@ import {
   type Directory,
   type Freight,
 } from "../local-edition/direct-sync.js";
+import { domesticEnabled } from "../local-edition/issue-evidence.js";
 import { verifyFreightDirectory } from "../local-edition/freight-isolation.js";
 import { validateSchedule } from "../local-edition/next-schedule.js";
 import { atomic, current, ensure, read } from "./files.js";
@@ -255,6 +256,7 @@ export async function accept(
           instant(f.at) > instant(tip.value.at),
         "edge_freight_link",
       );
+      ensure(domesticEnabled() === (f.materials.issues !== undefined), "edge_issue_version");
       await verifyFreightDirectory(d.value, f, link.checked);
       validateDataset(f.materials, "6087051");
       validateDataset(f.invoices, "6087119");

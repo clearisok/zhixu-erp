@@ -11,7 +11,7 @@ import { readDemandView } from "../cargo/demand-routes.js";
 import { readMerges } from "../cargo/shipment-merges.js";
 import { readShipmentActions } from "../cargo/shipment-actions.js";
 import { shipmentView } from "../cargo/shipment-review.js";
-import { allocationId, garmentBasis, shipped, type Material } from "../cargo/tracking-values.js";
+import { allocationId, domesticIssue, garmentBasis, shipped, type Material } from "../cargo/tracking-values.js";
 
 // Use the same reviewed demand, colour attribution, shipment allocations and arrival
 // evidence as tracking-v4. Never count a historical ETA fill as a warehouse receipt.
@@ -45,7 +45,7 @@ export function projectKit(row: Seed, tracks: GpsTrack[], project: (t: GpsTrack)
       need,
       demandState: m.demand?.status ?? "",
       sizes: [...new Set(m.d.map((d) => d.sizes).filter(Boolean))].join(","),
-      outbound: m.incomplete ? null : m.o.reduce((n, o) => n + o.n, 0),
+      outbound: m.incomplete ? null : m.o.filter((o) => !domesticIssue(o)).reduce((n, o) => n + o.n, 0),
       issue:
         m.demand?.status === "overseas"
           ? "厂供辅料待核"

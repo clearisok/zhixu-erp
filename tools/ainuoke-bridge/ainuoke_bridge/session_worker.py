@@ -16,6 +16,7 @@ class NextWindow:
         self.reset()
 
     def reset(self):
+        self.pending_issues = None
         self.lookup = {}
         self.numbers = {}
         self.expires = 0
@@ -41,7 +42,8 @@ class NextWindow:
                 return
             ids.add(sid)
             numbers[bill] = raw
-            lookup[bill] = {'id': sid, 'inside': str(r.get('InsideOrderNo') or '').strip()}
+            lookup[bill] = {'id': sid, 'inside': str(r.get('InsideOrderNo') or '').strip(),
+                            'style': str(r.get('GoodsDesc') or '').strip()}
         self.numbers = numbers
         self.lookup, self.owner, self.expires = lookup, owner, now + 600
 
@@ -71,6 +73,11 @@ def main():
             data = json.loads(line)
             started = monotonic()
             policy = data.pop('capturePolicy', None)
+            tail = data.pop("nextIssues", None)
+            if tail is not None and (not isinstance(tail, str) or data.get("nextLogistics") != "materials"
+                                     or any(k in data for k in ("nextLedger", "nextCost", "nextWindow",
+                                                                "nextOrderOnly", "nextDemands"))):
+                raise ValueError("ledger_scope")
             order = data.pop("nextOrderOnly", False)
             if type(order) is not bool or order and (
                     policy != "integrity-v2" or not data.get("nextWindow") or
@@ -96,20 +103,27 @@ def main():
                 from .next_logistics import read_pair
                 owner.bind(data)
                 from .next_ledger import allowed, read_ledger
-                if ledger is not None:
+                if tail is not None:
+                    from .next_issue_stage import finish
+                    result = finish(window, owner, tail, data)
+                elif ledger is not None:
                     numbers = window.numbers if window else None
                     if isinstance(ledger, dict) and ledger.get("report") == "6087051":
                         active = {}
                         result = read_ledger(ledger, directory, data, owner, started, trace=trace, numbers=numbers,
-                                             lookup=window.lookup if window else None)
+                                             lookup=window.lookup if window else None, window=window)
                         active = allowed(result)
                     else:
                         result = read_ledger(ledger, active, data, owner, started, trace=trace, numbers=numbers)
                 else:
                     result = read_pair(logistics, data, owner, started, trace=trace)
                     if logistics == 'materials':
+                        if window:
+                            window.pending_issues = None
                         active = allowed(result)
                 if 'problem' in result:
+                    if window:
+                        window.pending_issues = None
                     result.update(trace)
                 sys.stdout.write(json.dumps({'schemaVersion':'ainuoke-session-diagnostics.v1',
                                             'requests':[], 'logistics':result},ensure_ascii=False)+'\n')

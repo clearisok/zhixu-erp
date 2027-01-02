@@ -56,7 +56,12 @@ test("Next page controls, personal quote preferences, confirmed amounts, archive
     ]);
     assert.ok(await evaluate("document.querySelector('.wp-grid [data-label=单件差额]').innerText.includes(" +
       JSON.stringify(Math.abs(29 - currentPrice.estimateTotal).toFixed(2)) + ")"));
-    assert.equal(await evaluate("document.querySelector('.wb-inspector').innerText.includes('单件成本')"), false);
+    const quickCost = await evaluate("[...document.querySelectorAll('.wp-prices .wn-quote-estimate')].map(el=>el.innerText)");
+    assert.equal(quickCost.length, 2);
+    assert.match(quickCost[0], /加成前单件成本/);
+    assert.match(quickCost[1], /估算成本（含加成）.*来源.*各方案内估/s);
+    assert.ok(quickCost[1].includes("¥" + currentPrice.estimateTotal.toFixed(2)));
+    assert.equal(await evaluate("document.querySelector('.wp-grid').innerText.includes('单件成本')"), false);
     assert.ok(await evaluate(approved + ".innerText.includes('¥29.00')"));
     await click(".wb-quote", "PT-042");
     await until("document.querySelectorAll('.wp-grid tbody tr').length===2 && document.querySelectorAll('.wp-tools h3').length===1", "only the two current plans");

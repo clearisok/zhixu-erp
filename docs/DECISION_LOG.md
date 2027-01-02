@@ -2,7 +2,53 @@
 
 ### D334 · Next 生产排单 R16
 
-2027-01-01 · Active · [#334 用户决定](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8275841949)。Next 沿用原排单入口和订单、排段、实绩账本。R16 共享草稿与不可改写的操作记录由 [0084](../database/migrations/0084_production_board.sql) 持久化。审批范围仅覆盖迁移和提交 PR。取消练习数据和恢复初始数据功能，保留草稿撤销。订单和物料以服务端当前可见事实为准，缺少可靠日产时由计划员填写。[来源](../server/production-scheduling/line-source.ts) · [事务](../server/production-scheduling/line-session.ts) · [回读用例](../server/integration/production-board.integration.test.ts)
+2027-01-01 · Active · [#334 用户决定](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8275841949)。Next 沿用原排单入口和订单、排段、实绩账本。R16 共享草稿与不可改写的操作记录由 [0085](../database/migrations/0085_production_board.sql) 持久化。审批范围仅覆盖迁移和提交 PR。取消练习数据和恢复初始数据功能，保留草稿撤销。订单和物料以服务端当前可见事实为准，缺少可靠日产时由计划员填写。[来源](../server/production-scheduling/line-source.ts) · [事务](../server/production-scheduling/line-session.ts) · [回读用例](../server/integration/production-board.integration.test.ts)
+
+2027-01-02 · [整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594)。原候选的 0084 尚未在正式库执行，现顺延至 0085。保留主线 0084 工具箱授权、月度加工记录与国内领料识别。
+
+### D309 修订 · 批量补采与故障隔离
+
+2027-01-02 · Active · [用户授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544)。[原出运](../server/local-edition/direct-sync.ts)完整后，按候选完整键执行[终末补采](../tools/ainuoke-bridge/ainuoke_bridge/next_issue_stage.py)。主表与补采共用请求、净执行时间和流量预算，独立账表仍计入目录窗口。仅可选读取超时、超额或证据不足时，保留可信原出运，未证实明细继续待核，禁止跨批沿用。原表可信性、会话、授权、租约、接收与回执约束不变。保留默认关闭与 D309 的出库、成本口径。
+
+### D326-F · 面辅料合同以实际附件清单防重
+
+2027-01-01 · Active · [v1.3 用户决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284523259)替代 D326-E。所有面料、辅料合同都以指定 192 内网的完整附件清单为准。「已上传」标记仅供查阅和原有附件确认流程使用。唯一生效主单的附件明确为零才允许本人确认上传。任何已有文件、结果不完整、主单变化、已有提交或回执未明，均禁止再传。保留原有附件确认步骤，上传成功仍须核实附件与回执。发票、权限、付款规则不变。见[清单判定](../tools/ainuoke-bridge/ainuoke_bridge/contract_files.py)、[发送与回查](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)及[隔离测试](../server/integration/edge-upload-check.py)。
+
+### D326-E · 旧件删除后的单份合同复核
+
+2027-01-01 · Superseded by D326-F · [v1.2 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488)仅涵盖开发和隔离测试。沿用 D326-R，限定本人原批次内获批的一份盖章合同。在报表仍标已上传、192 内网查得唯一生效主单且完整附件清单为空时，允许本人复核后单份确认。保留真实报表与历史提交证据，批量、自动、覆盖及重传均不放行。发出文件前再次核对附件，结果不明时只回查。其他合同规则不变。见[限定条件](https://github.com/clearisok/zhixu-erp/blob/bcc85be7ab11ddcfc5d1a7f5c20f700cf75624d1/tools/ainuoke-bridge/ainuoke_bridge/removed_contract.py)、[内网执行](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)和[隔离回归](../server/integration/edge-upload-check.py)。
+
+### D309 · Next 面辅料国内领料
+
+2026-12-30 · Active · [批准 v1](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8209351997) · [范围与回退](tasks/active/issue309-domestic.md)。细化 D226 未关联出库口径，保留 D230 的开工需求和 D283 的批次判断。[同批依据](../server/local-edition/issue-evidence.ts)先核合同、款号、单号、物料和明细唯一性，[逐行核实](../server/cargo/tracking-index.ts)后再合并。仅[余额、待核和建议](../server/cargo/tracking-values.ts)排除已核实的国内数量，实发、采购、库存、原始出库、成本及到厂保持原口径。无跨周期分类缓存。
+
+2027-01-01 · [#313 审查](https://github.com/clearisok/zhixu-erp/pull/313#discussion_r5094302530)。整款超页时双读核实总行数与首页，按精确日期双读并核对完整行数和首页明细的出现次数。缺失日期可能有冲销，不能只按候选日的正数解除待核。沿用原请求、时间与字节上限，不扩大采集与分项授权。
+
+### D315 · 已上传发票对账与分项授权
+
+2027-01-01 · Active · [整合范围](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8281715690)。选票沿用 D315 v3.1 的本人回执及双工具访问规则。写入按 D326 和 D326-R 的当前分项权限执行，原手动开通记录只描述当时的名单。选票、开票需求或上传均不授予建单权限。由当前获权人使用本人连接单独确认，仅允许指定内网草稿保存。见[门户](../server/toolbox.ts)、[个人服务](../server/personal-ainuoke/tools.ts)和[浏览器验证](../server/integration/toolbox-writes-ui.integration.test.mjs)。
+
+### D315 · v3.1 已上传发票发起对账
+
+2026-12-31 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8248113395) · [范围](tasks/active/issue315-toolbox.md)
+
+沿用[本人上传](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247486744)和[本人收票建单](https://github.com/clearisok/zhixu-erp/issues/315#issuecomment-8247998351)的分别授权。前两项正式开通记录取代此前两项未开放的运行状态，保留历史隔离验证范围。仅可从本人同时有资格访问的上传和对账工具选票。复核成功回执、原件及页段，一次仅核对同一供应商，重新读取待应付。选票不重发附件、不授权付款单。仍由本人对当前预览手动二次确认，只经固定 192 内网普通保存草稿，不送审或付款。此次仅开发与隔离验证。
+
+### D275-V3.10 · 报价跟进待办先统计再分页
+
+2026-12-30 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/275#issuecomment-8212371889) · [方案和验收](tasks/active/issue275/quote-tasks-v310.md)
+
+[列表读取](../server/quotes/list-summary.ts)在个人跟进、搜索、类型和状态范围内，按同一个只读快照分批计算[方案待办](../server/quotes/board-tasks.ts)及[在用订单待办](../server/quotes/board-order-tasks.ts)。计数按报价去重，单行优先展示所选待办。只返回当前页的授权提示，不存储新的业务状态。以现有确认依据、方案成本和逐色成交依据为准，保留原来的确认及订单更新权限。
+
+### D326-R · 合同复核与工具箱切换
+
+2027-01-01 · Active · [发布决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8276756893)。D326 的开发范围扩展至 #329 复测及全部 CI 通过后合并、部署 Next。有效个人连接在 D332 下继续使用。重连后历史合同须经本次连接重新核对，由本人独立确认。保留分项授权、原单回查、去重和禁止送审付款的限制。
+
+### D326 · 工具箱逐人授权和本人确认
+
+2026-12-31 · Active · [v1 A 决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8250021376) · [验证与切换边界](tasks/active/issue326-toolbox-grants.md)
+
+启用此模式的 Next 站点由系统管理员在用户管理中独立授权合同及发票上传、发票对账生成付款单草稿。沿用 D315 的先核对再确认，禁用导入即上传。保留原两人的有效权限。角色、开票需求权限及普通工具访问均不授予新写入。[用户事务](../server/auth/team-access.ts)记录增减和版本，[工作进程](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)在交付前校验当前版本。仅限本人连接及指定内网。D289 的开票规则保持独立。仅开发和隔离验证，无正式切换。
 
 ### D332 · 个人连接取消空闲清理
 
@@ -239,6 +285,10 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 ### D263-2 · 在既有控制台发现对话
 
 2026-12-27 · Active · [用户范围与方案 v2](https://github.com/clearisok/zhixu-erp/issues/263#issuecomment-8099612765)。补充 D263。[本机发现](../scripts/codex-console/discovery.mjs)只读本仓库独立对话的目录、名称、分支和活动元数据。对话活动不证明正在开发。明确任务事件或独立工作树可核验的提交与 PR 引用才建立本轮对应。复用 Issue，其他对话集中在原私有 Project 内一条[固定身份的草稿索引](../scripts/codex-console/github.mjs)。不读消息、工具内容或环境转储。历史关联不自动延续到新一轮，不生成开发心跳。验收、合并及发布边界仍按 D263。新主线 [#264](https://github.com/clearisok/zhixu-erp/pull/264) 的事件缺失保护对自动发现同样生效。发现关联不补造事件，不降低上次成功的事件数。
+
+### D254-B · 车间月度登记和关账价格只读核对
+
+2026-12-26 · Active · [#254 的 N1、N2](tasks/active/issue254-next-ideas.md)。[价格核对](features/SERVER_CLOSING_ANNUAL_READ.md)保留冻结金额与原单成交版本的区别。[车间清单](features/SERVER_PRODUCTION_EXECUTION.md)仅对有明确同月实际起止及可追溯更正的排单展示试算。跨月的登记差额仅供核查，不能代替月度实报。两者不互相推导，不新增实际完成、计薪、改价或关账写入。延续 D169–172 的价格和数量边界。
 
 ### D263 · 开发控制台的证据与写入范围
 

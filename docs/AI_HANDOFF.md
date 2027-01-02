@@ -1,11 +1,7 @@
-# 生产排单 R16
+# R16 生产排单 · feat/module-334
 
-2027-01-01 · main **07dfbdc9aedeb372cf85b5f698d41f80a7dac073** · `feat/module-334` · [#334 v16](https://github.com/clearisok/zhixu-erp/issues/334)
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md)
 
-从 [D334](DECISION_LOG.md#d334--next-生产排单-r16) 与[验证记录](tasks/active/issue334-production-board.md)恢复。工作区按版本检查订单、组别、实绩及齐套变化。正式应用前仍需检查启用的组和日历、权限与真实数据完整性。没有把本机试排结果带入迁移。用户授权到 PR 为止。
+保留排单交付 c3174ee1 与主线全部改动。原任务工作树干净后执行同步。0084 已被主线工具箱使用，未发布的排单迁移顺延至 0085。对齐两侧证据后，只在原 PR 落实已授权的下线和评审修订。严禁将本次授权用作正式库、合并或部署许可。
 
-[前一阶段接力](tasks/completed/2027-01-01-before-334/AI_HANDOFF.md)
-
-功能提交 `d734660a9e4d9cb19be72220d04c13f1691ee24c`。工程检查和隔离回读通过，见[测试记录](tasks/active/issue334-production-board.md#测试记录)。远端交付以 #334 的 PR 和 SHA 回读为准。
-
-[首轮 CI 补充](tasks/active/issue334-production-board.md#远端回归补充) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) 追加 0084 表名核验和 Next 运行角色权限测试。仅在隔离库执行。
+[整合前排单](tasks/completed/2027-01-02-336-board/AI_HANDOFF.md) · [整合前主线](tasks/completed/2027-01-02-336-main/AI_HANDOFF.md)

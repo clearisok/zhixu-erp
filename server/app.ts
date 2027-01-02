@@ -34,7 +34,8 @@ import { attachOrderAlerts } from "./sales-orders/order-alerts.js";
 import { createOrderMaterialReader, type MaterialReadPorts } from '../features/ainuoke-material-progress/read-service.js';
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import type { Pool } from "pg";
-import { listQuoteSummaries } from "./quotes/list-summary.js";
+import { isBoardTask } from "../features/quote-center/model/board-tasks.js";
+import { listQuoteSummaries, type QuoteSummaryQuery } from "./quotes/list-summary.js";
 import { parseBusinessColumns } from "./quotes/business-source.js";
 import { exportPlanEstimate } from "./quotes/plan-estimate-export.js";
 import { compareQuotes,createInternalSummaryService, parseInternalSummary } from "./quotes/internal-summary.js";
@@ -236,9 +237,9 @@ function salesOrderListQuery(requestUrl: string | undefined) {
   };
 }
 
-function quoteListQuery(requestUrl: string | undefined, next: boolean) {
+function quoteListQuery(requestUrl: string | undefined, next: boolean): QuoteSummaryQuery {
   const params = new URL(requestUrl ?? "/", "http://localhost").searchParams;
-  if ([...params.keys()].some((key) => !["limit", "offset", "search", "type", "status", "columns", ...(next ? ["filing", "board"] : [])].includes(key) || params.getAll(key).length !== 1)) {
+  if ([...params.keys()].some((key) => !["limit", "offset", "search", "type", "status", "columns", ...(next ? ["filing", "board", "task"] : [])].includes(key) || params.getAll(key).length !== 1)) {
     throw new HttpError(400, "invalid_quote_list_query", "Quote list query contains unsupported fields");
   }
   const parse = (key: "limit" | "offset", fallback: number, minimum: number) => {
@@ -259,10 +260,18 @@ function quoteListQuery(requestUrl: string | undefined, next: boolean) {
   if (rawColumns !== null && rawColumns.length > 400) throw new HttpError(400, "invalid_quote_columns", "Column selection is too long");
   const filing = params.get("filing");
   const board = params.get("board");
+  const task = params.get("task");
+  if (task !== null && (filing !== "active" || board !== "1" || (task !== "all" && !isBoardTask(task))))
+    throw new HttpError(400, "invalid_quote_list_query", "Invalid board task");
   if ((filing !== null && filing !== "active" && filing !== "archived") ||
       (board !== null && (board !== "1" || !filing)))
     throw new HttpError(400, "invalid_quote_list_query", "Invalid workspace query");
-  return { ...(filing ? { archived: filing === "archived", board: board === "1" } : {}), limit, offset: parse("offset", 0, 0), search, type, status, ...(rawColumns !== null ? { columns: parseBusinessColumns(rawColumns.split(",")) } : {}) };
+  return {
+    ...(task && { task }),
+    ...(filing ? { archived: filing === "archived", board: board === "1" } : {}),
+    limit, offset: parse("offset", 0, 0), search, type, status,
+    ...(rawColumns !== null ? { columns: parseBusinessColumns(rawColumns.split(",")) } : {}),
+  };
 }
 
 function quoteBody(body: Record<string, unknown>): { quote: import("./quotes/quote-response.js").QuoteSaveContent; expectedVersion: number } {

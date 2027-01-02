@@ -12,6 +12,13 @@ function compare(a: string, b: string): number {
   const left = BigInt(aw + af.padEnd(scale, "0")), right = BigInt(bw + bf.padEnd(scale, "0"));
   return left < right ? -1 : left > right ? 1 : 0;
 }
+/** Shared by the execution guard and the read-only monthly history. */
+export function executionChangeNeedsReason(before: ExecutionData, after: ExecutionData) {
+  return (compare(after.completedQuantity, before.completedQuantity) < 0
+    || before.actualStartDate !== null && after.actualStartDate !== before.actualStartDate
+    || before.actualCompletedDate !== null && after.actualCompletedDate !== before.actualCompletedDate
+    || before.status === "completed" && after.status !== "completed");
+}
 function currentFacts(value: ExecutionFacts | null): ExecutionFacts | null {
   if (value === null) return null;
   if (!Number.isSafeInteger(value.version) || value.version < 1 || value.version > 2_147_483_647) return fail(503, "production_execution_snapshot_invalid");
@@ -81,10 +88,7 @@ export function previewExecutionChange(input: {
   const { version: _version, ...oldData } = before ?? { version: 0 };
   void _version;
   const changed = before === null || canonicalPlanJson(oldData) !== canonicalPlanJson(intent.data);
-  const reasonRequired = before && (compare(intent.data.completedQuantity, before.completedQuantity) < 0
-    || before.actualStartDate !== null && intent.data.actualStartDate !== before.actualStartDate
-    || before.actualCompletedDate !== null && intent.data.actualCompletedDate !== before.actualCompletedDate
-    || before.status === "completed" && intent.data.status !== "completed");
+  const reasonRequired = before && executionChangeNeedsReason(before, intent.data);
   if (changed && (reasonRequired || assignment.status === "cancelled") && !intent.reason.trim()) fail(409, "production_execution_reason_required");
   if (assignment.status === "cancelled" && !before) fail(409, "production_cancelled_assignment_has_no_execution");
   const after: ExecutionFacts = { ...intent.data, version: (before?.version ?? 0) + Number(changed) };

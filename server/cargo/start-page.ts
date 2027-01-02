@@ -9,7 +9,7 @@ import { gpsShipment, type matchContracts } from "./gps-view.js";
 import type { StartDispatch, StartGroup, StartLot, StartPage, StartRow } from "./start-contract.js";
 import { colorKey } from "./tracking-index.js";
 import type { ScheduleHint } from "./tracking-page.js";
-import { allocationId, missing as unlinkedIssues, offset, round, route, sum, type Material } from "./tracking-values.js";
+import { allocationId, domesticMismatch, missing as unlinkedIssues, offset, round, route, sum, type Material } from "./tracking-values.js";
 
 type Query = ReturnType<typeof followQuery>;
 type Candidate = ReturnType<typeof followCandidates>["candidates"][number];
@@ -73,7 +73,7 @@ const urgency = {
 function dispatchTiming(
   material: Material, lots: StartLot[], day: string, start: string, need: number,
 ): StartDispatch | undefined {
-  if (lots.some(l => l.reason) || unlinkedIssues(material).length ||
+  if (lots.some(l => l.reason) || unlinkedIssues(material).length || domesticMismatch(material, day) ||
       material.o.some(o => !Number.isFinite(o.n) || o.n < 0)) return;
   const quantity = round(need - sum(lots));
   if (quantity <= 0) return;

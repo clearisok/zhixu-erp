@@ -277,19 +277,66 @@ window.deskClient = (() => {
     if (all) byId("pageTitle").textContent = "我的单据";
     byId("pause").hidden = !all && !batch;
   }
-  function toUpload() {
-    if (data.upload !== "true") return false;
-    current = "upload";
-    data.toolboxPage = "upload";
-    history.replaceState(null, "", "/toolbox/upload");
+  function switchTool(page) {
+    if (identityLost || data.upload !== "true") return false;
+    if (page === "review" && !byId("reviewUploaded")) return false;
+    current = page;
+    data.toolboxPage = page;
+    history.replaceState(null, "", page === "upload" ? "/toolbox/upload" : "/toolbox/reconcile");
     for (const a of document.querySelectorAll(".wo-bar nav a")) {
       if (a.pathname === location.pathname) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    document.title = "发票与合同上传 · WeaveOps";
-    dirty = false;
+    document.title = (page === "upload" ? "发票与合同上传" : "发票对账") + " · WeaveOps";
+    dirty = page === "review";
     return true;
   }
+  // A recheck never reuses a previous upload confirmation. Ignore late responses
+  // if the user navigated away, switched batches or signed out.
+  const rechecking = new Set();
+  function reportStatus(batch) {
+    const button = byId("recheckBatch");
+    const pending = rechecking.has(batch.id);
+    button.disabled = pending || !batch.planned || !!batch.busy;
+    button.textContent = pending ? "正在核对…" : "重新核对本批";
+    if (pending) byId("uploadSelection").disabled = true;
+  }
+  function bindRecheck(selected, reload) {
+    byId("recheckBatch").onclick = async () => {
+      const batch = selected();
+      if (identityLost || !batch?.planned || batch.busy || rechecking.has(batch.id)) return;
+      const currentBatch = () => !identityLost && selected()?.id === batch.id;
+      rechecking.add(batch.id);
+      reportStatus(batch);
+      try {
+        const result = await api("batches/" + batch.id + "/recheck", {});
+        if (currentBatch()) toast(result.queued
+          ? "已加入 " + result.queued + " 份只读核对任务"
+          : "本批暂无需要重新核对的单据");
+      } catch (error) {
+        if (currentBatch()) toast(error.message);
+      } finally {
+        rechecking.delete(batch.id);
+        if (currentBatch()) {
+          reportStatus(selected());
+          await reload();
+        }
+      }
+    };
+  }
+
+  function supplierComparison(job, escape) {
+    const name = job.info.scan.suppliers?.join("、");
+    const scan = "<div>扫描供方　" + (escape(name) || "待核实") + "</div>";
+    const gap = job.supplier_gap;
+    if (!gap) return scan;
+    const master = Array.from(job.info.api.records[0]["供应商"]);
+    const before = escape(master.slice(0, gap.index).join(""));
+    const after = escape(master.slice(gap.index + 1).join(""));
+    return '<div class="wo-supplier">' + scan + "<div>主单供方　" +
+      before + "<mark>" + escape(master[gap.index]) + "</mark>" + after + "</div></div>";
+  }
+
   function ready() {
     status.batch_enabled = true;
     if (planRule) showRule();
@@ -332,6 +379,10 @@ window.deskClient = (() => {
   }
   return {
     active: () => !identityLost,
+    manualUpload: uploadWrites && !autoUploads,
+    bindRecheck,
+    reportStatus,
+    supplierComparison,
     autoUploads,
     reviewWrites,
     reviewLimit,
@@ -368,7 +419,8 @@ window.deskClient = (() => {
     pane,
     route,
     show,
-    toUpload,
+    toUpload: () => switchTool("upload"),
+    toReview: () => switchTool("review"),
     ready,
     queueVisible: () =>
       !identityLost &&

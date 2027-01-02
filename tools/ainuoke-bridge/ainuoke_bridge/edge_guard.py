@@ -124,7 +124,11 @@ def check(url, method, body, timeout, *, draft=None):
     elif method == "POST" and url == base + AinuokeClient.REPORT_PATH:
         report = str(body.get("reportId"))
         allowed = {"public": PUBLIC, "cost": COST, "verify-cost": COST, "verify": MATERIAL}
-        if report not in allowed.get(role, ()):
+        if role == "public" and report in ("6086913", "6086356"):
+            from .next_issues import permitted
+            if os.getenv("WEAVEOPS_NEXT_DOMESTIC_ISSUES") != "1" or not permitted(body):
+                raise ValueError("edge_operation")
+        elif report not in allowed.get(role, ()):
             raise ValueError("edge_operation")
         kind = "cost" if role.endswith("cost") else "directory" if report == DIRECTORY else "detail"
     else:

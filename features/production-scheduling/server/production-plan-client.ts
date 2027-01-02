@@ -5,6 +5,7 @@ import type { PlanOutcome, previewProductionPlan } from "../../../server/product
 import { productionResourceDate, productionResourceUuid } from "../../../server/production-resources/contract";
 import { ServerAuthError } from "../../server-auth/server-auth-client";
 import { canonicalDecimal } from "../../../server/quotes/decimal-projection";
+import { parseMonthlyExecutionQuery, verifyMonthlyLedger } from "../../../server/production-scheduling/monthly-executions";
 import { parsePlanListQuery, type PlanListQuery } from "../../../server/production-scheduling/read-contract";
 import type { PlanOrderSummary } from "../../../server/production-scheduling/read-model";
 import { parseExecutionData, parseExecutionIntent, type ExecutionCommand, type ExecutionIntent } from "../../../server/production-scheduling/execution-contract";
@@ -486,6 +487,15 @@ export function createProductionPlanClient(fetchImpl: typeof fetch = fetch) {
       const id = uuid(inputId), pageOffset = integer(offset, 0, 100000), anchor = asOfVersion === null ? null : integer(asOfVersion, 0, 2147483647);
       const { response, data } = await request(`/order-tracking/history/${id}?offset=${pageOffset}${anchor === null ? "" : `&asOfVersion=${anchor}`}`, current); if (!response.ok) return httpError(response, data);
       return trackingProjection.history(data, id, pageOffset, anchor);
+    },
+    async monthlyExecutions(input: URLSearchParams, current: Lease = () => true) {
+      const params = new URLSearchParams(input);
+      let expected;
+      try { expected = parseMonthlyExecutionQuery(params); }
+      catch { throw new ProductionPlanError(400, "invalid_production_plan_query"); }
+      const { response, data } = await request("/monthly-executions?" + params, current);
+      if (!response.ok) return httpError(response, data);
+      try { return verifyMonthlyLedger(data, expected); } catch { return invalid(); }
     },
     async orders(input: Omit<Extract<PlanListQuery, { kind: "orders" }>, "kind">, current: Lease = () => true): Promise<PlanOrderDirectory> {
       const params = new URLSearchParams(Object.entries(input).map(([key, value]) => [key, String(value)])), query = parsePlanListQuery(params, "orders");

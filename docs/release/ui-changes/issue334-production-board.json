@@ -1,5 +1,5 @@
 {
-  "baselineSha": "07dfbdc9aedeb372cf85b5f698d41f80a7dac073",
+  "baselineSha": "afecb4a7e952dbd6e615905f055862c541fbae02",
   "level": "V2",
   "pages": [
     "navigation"
@@ -56,7 +56,7 @@
     "features/production-scheduling/planning-ranking.ts",
     "features/production-scheduling/planning-stock.ts"
   ],
-  "visibleDifference": "Next 原生产排单页采用用户指定的 R16 三栏布局。沿用选组、插单、齐套、日报、返排、批量试排及变更 PDF。移除练习数据与恢复初始数据入口，真实组名与数量取自生产资源。",
+  "visibleDifference": "Next 原生产排单页采用用户指定的 R16 三栏布局。沿用选组、插单、齐套、日报、返排、批量试排及变更 PDF。移除练习数据与恢复初始数据入口，真实组名与数量取自生产资源。保留月度加工记录入口。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue334-production-board.md"

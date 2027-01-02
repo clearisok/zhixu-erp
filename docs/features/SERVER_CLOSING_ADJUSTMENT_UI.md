@@ -27,3 +27,9 @@
 本片检查结果逐源记录于[阶段](../tasks/active/closing-adjustment-ui-current-2026-10-27.md)，不把旧协议通过或原型几何冒充正式构建浏览器通过。浏览器必须绑定完整源码SHA，使用新owned合成PG与Chrome profile；启动/失败只清理本测试拥有的进程。实际演示另用新owned进程/端口，不重置旧环境。
 
 没有真实Source读取/激活/持续调度、既有账号/业务库、合并、正式部署、环境切换或旧资产退役。独立报价USD采用UI、旧手工入口整体退役和新镜像非空恢复仍后续。用户对正式功能的业务接受与工程PASS分别记录。
+
+## Next 月度价格核对 · 2026-12-26 · #254 N1
+
+关账中心选择月份后，在「管理」旁点「核对价格」。默认仅待核，可切本月全部或刷新，沿用当前年度筛选。按权限展示成衣销售 CNY、加工 USD 的单件价和缺依据、币种、税率、版本等原因。订单号在新窗口打开原单，清单只读，锁月后原价保留。无两类金额查看权时不显示入口。普通 Server 原页不增加入口。
+
+[读取口径](SERVER_CLOSING_ANNUAL_READ.md) · [浏览器用例](../../server/integration/next-price-review-ui.integration.test.mjs) · [桌面及手机](../tasks/active/issue254-next-ideas.md)

@@ -1,3 +1,5 @@
+import { attachIssues } from "./issue-capture.js";
+import { domesticEnabled, type IssueEvidence } from "./issue-evidence.js";
 import { isolateLedgerRows, unqueryableBills } from "./freight-isolation.js";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -26,7 +28,7 @@ export type Directory = {
   pending?: [string, string][];
 };
 export type DirectSink = (input: AdditionDiscoveryBundle) => Promise<void>;
-export type Dataset = { report: string; fields: string[]; rows: unknown[][] };
+export type Dataset = { report: string; fields: string[]; rows: unknown[][]; issues?: IssueEvidence };
 export type Freight = {
   requestId: string;
   at: string;
@@ -45,6 +47,7 @@ export function validateDataset(input: unknown, id: string): Dataset {
   if (
     !d ||
     d.report !== id ||
+    (id !== "6087051" && d.issues !== undefined) ||
     !Array.isArray(d.fields) ||
     new Set(d.fields).size !== d.fields.length ||
     !d.fields.every(
@@ -176,6 +179,7 @@ export async function prepareFreight(
   const collect = async () => {
     // A retry must not replace a successful publication in the same round.
     if (feed.publishedInRound()) throw Error("duplicate_freight_publication");
+    const withIssues = domesticEnabled();
     const read = async (
       name: "materials" | "invoices" | "declarations",
       report: string,
@@ -195,7 +199,9 @@ export async function prepareFreight(
         {
           capturePolicy: "integrity-v2",
           nextLogistics: name,
-          ...(contracts ? { nextLedger: { report, contracts } } : {}),
+          ...(contracts ? { nextLedger: { report, contracts,
+            ...(report === "6087051" && withIssues ? { issueRequest: requestId } : {}),
+          } } : {}),
         },
       )) as {
         logistics?: {
@@ -231,8 +237,10 @@ export async function prepareFreight(
         .map((r) => r.salesContractNo)
         .filter((k) => !excluded.has(k));
       if (!requested.length) throw new SourceError("logistics_ledger_key");
-      const materials = await read("materials", "6087051", requested),
-        invoices = await read("invoices", "6087119"),
+      const materials = await read("materials", "6087051", requested);
+      if (materials.issues !== undefined)
+        throw new SourceError("direct_report_invalid");
+      const invoices = await read("invoices", "6087119"),
         declarations = await read("declarations", "6086020");
       declaredNumbers(declarations);
       const contracts = checked.rows.map(
@@ -279,8 +287,7 @@ export async function prepareFreight(
       if (scope.every((k) => excluded.has(k)))
         throw new SourceError("logistics_ledger_key");
       const at = new Date().toISOString();
-      await check();
-      await feed.freight.write({
+      const freight: Freight = {
         requestId,
         contracts,
         ...(excluded.size ? { isolated: [...excluded].sort() } : {}),
@@ -289,7 +296,17 @@ export async function prepareFreight(
         declarations,
         ledgers,
         at,
-      });
+      };
+      if (withIssues) {
+        await check();
+        await attachIssues(freight, checked.rows, () => owner.collect(
+          cfg,
+          { mode: "catalog-discovery", contracts: [] },
+          { capturePolicy: "integrity-v2", nextLogistics: "materials", nextIssues: requestId },
+        ));
+      }
+      await check();
+      await feed.freight.write(freight);
       console.log(
         JSON.stringify({
           logistics: materials.rows.length,

@@ -83,7 +83,8 @@ export const CURRENT_MIGRATION_FILES = Object.freeze([
   '0081_toolbox_plan_records.sql',
   '0082_quote_plan_estimates.sql',
   '0083_quote_revision_followups.sql',
-  '0084_production_board.sql',
+  '0084_toolbox_user_grants.sql',
+  '0085_production_board.sql',
 ]);
 
 export const migrationFilesAfter = (version: number) =>
