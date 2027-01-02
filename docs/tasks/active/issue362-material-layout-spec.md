@@ -38,3 +38,32 @@ Codex 转录用户决定
 - [需求](../../../server/cargo/demand-model.ts)按不同规格分开计算，同成分遮住不同产品规格时也分开。单个申购的冲突不得拆成多行。已有整组确认不拆分复制，变更后的依据需重新核实。已拆分的规格有独立确认时，即使其他规格消失仍按该规格读取。申购原值、换算依据、计算结果可在行内查看。
 - [换算设置](../../../features/next-desk/material-settings.tsx)中该单位对只读，[接口](../../../server/cargo/demand-routes.ts)拒绝写入通用系数。其他品名仍走现有换算账本，修改权限、版本与历史不变。未读取在线业务明细或写入在线换算，实际来源的规格写法及命中比例待真实现场另验。
 - [出运建议](../../../server/cargo/tracking-advice.ts)和[事件数量](../../../features/next-desk/material-events.tsx)使用出运口径，故保留「按出运明细」默认值及「含多余仓实物」选项。隐藏海外采购仍默认打开。全局需求记录及本行历史按权限保留。
+
+## 本机验证
+
+顶部精简 `0e5cbb58c5b75fec63e4a2dd1f153c835ae28749`，规格换算及窄屏复测 `201d768fda8b8614e06f6abf95152dca214b8bfe`。两次提交均已由交付脚本核对远端完整 SHA。所有图片来自隔离 Chrome、独立 PostgreSQL 和模拟记录。
+
+### 布局对照
+
+4 款各 200 行，默认全部列。以视口顶部为 0，测首条物料行或卡片顶边。1366 × 768 下，表格上边缘从 209 px 移到 141 px。工具区减少 68 px，取消分组标题后首行合计上移 129 px，完整可见的物料从 6 行增至 8 行。查询框和物料正文都保持 13 px。
+
+| 视口 | 改前首行 | 改后首行 | 上移 |
+| --- | ---: | ---: | ---: |
+| 1366 × 768 | 313 px | 184 px | 129 px |
+| 1152 × 650 | 267 px | 141 px | 126 px |
+| 960 × 720 | 265 px | 141 px | 124 px |
+| 768 × 900 | 326 px | 159 px | 167 px |
+| 390 × 844 | 447 px | 278 px | 169 px |
+| 320 × 680 | 494 px | 364 px | 130 px |
+
+[桌面改前](issue362-images/before.png) · [桌面改后](issue362-images/after.png) · [窄屏改前](issue362-images/before-mobile.png) · [窄屏改后](issue362-images/mobile.png) · [多个订单组](issue362-images/groups.png) · [长字段组名](issue362-images/fields.png)
+
+同一 1366 × 768 物料样本，主线与本分支各打开 5 次。从导航开始到首行进入 DOM 后第二次动画帧，时间中位数由 449.9 ms 降至 73.1 ms。固定平铺首批从两个大款共 400 行降至 25 行，表格后代元素从 21,906 降至 1,518。合计均为 800 行。仅代表本机此模拟样本。此分支保持主线按页浏览，连续滚动属于独立的 [#361](https://github.com/clearisok/zhixu-erp/pull/361)。
+
+### 回归范围
+
+- [列表与导出](../../../server/integration/next-ledger-viewport-ui.integration.test.mjs)验证原生 125% 缩放、横向最右、粘性表头、返回后恢复滚动位置、窄屏卡片、合计和排序。33 行筛选结果的两页分别导出均为同序的 33 条明细。[物料导出](issue362-images/export.png) · [建议导出](issue362-images/advice.png)
+- [字段配置](../../../server/integration/next-field-groups.integration.test.mjs)验证直接打开和取消、拖动排序、全部列置尾与跨账号隔离。[订单组](../../../server/integration/next-personal-groups.integration.test.mjs)验证组范围、临时查看、单订单、编辑、跟进和过期保护。
+- [需求及换算](../../../server/integration/next-tracking.integration.test.mjs)验证原链接、行级确认、撤销和[查看历史](issue362-images/history.png)，同名不同规格、每筒非固定值、非整数结果、反向换算、重复关联、证据冲突、货号排除、旧确认保留及拒绝全局写入。[明细对照](issue362-images/units.png) · [码转个](issue362-images/to-count.png) · [个转码](issue362-images/to-yards.png) · [换算设置](issue362-images/settings.png)
+- 类型、Lint、默认前端、Next 前端及服务端构建通过。相关集成回归 78 项，最终针对性复测和布局测量合计 26 项，均通过，无跳过。各次验证有交集。
+- 全量单测 1,171 项、发布基线测试 192 项、PR 基线解析测试 19 项及本次 main 基线的源码守卫通过。V2 影响清单覆盖六个界面文件。用户验收、真实规格覆盖率和线上性能均未验证。

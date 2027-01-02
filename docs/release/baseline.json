@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "13c91cd360b1acc59208325679cd3ab189c7ad3c",
+  "baselineSha": "bb19c70fa2babb5e1825d23cd9161a2f97fc2965",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9203,6 +9203,15 @@
         "next-335-cost-receipts-336-decisions-20270102"
       ],
       "changeReason": "保留 D341 出运核对与独立快递、D335 核算保存与关停保护及两侧的完整决策记录。"
+    },
+    {
+      "id": "next-362-material-layout-spec-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "201d768fda8b8614e06f6abf95152dca214b8bfe",
+      "sha256": "200d253beff1e927780bcf5a77a1f423da3e8b54300c9e7ee864ff50d17a87f4",
+      "supersedes": "next-335-cost-receipts-350-decisions-20270102",
+      "changeReason": "追加 D362 的物料平铺、入口和按规格换算范围，保留原有交付及业务决定。"
     }
   ],
   "pages": [
