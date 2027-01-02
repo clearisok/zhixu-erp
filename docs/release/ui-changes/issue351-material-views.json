@@ -1,0 +1,19 @@
+{
+  "baselineSha": "4ecbfdbb3f5131225794f95832bf8d9ac76d48d9",
+  "level": "V2",
+  "pages": ["material"],
+  "paths": ["features/next-desk/material-desk.tsx"],
+  "visibleDifference": "物料详情移除常用列、入库、出运三个预设和回到常用列的入口。自建视图及更多字段组在前，全部 26 列在末尾。无有效选择时显示全部列。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue351-material-views.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue351-material-views.md",
+    "docs/tasks/active/issue351-images/desktop.png",
+    "docs/tasks/active/issue351-images/mobile.png",
+    "docs/tasks/active/issue351-images/all-only.png",
+    "server/integration/next-field-groups.integration.test.mjs",
+    "server/integration/next-ledger-viewport-ui.integration.test.mjs"
+  ]
+}

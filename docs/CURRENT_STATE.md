@@ -1,11 +1,9 @@
-# 织序 Next · 登录首屏与手册
+# 织序 Next · #351 物料详情视图
 
-2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [PR #343](https://github.com/clearisok/zhixu-erp/pull/343) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298009966) · [#342 登录首屏与手册](tasks/active/issue342-login.md) · [登录规则](features/SERVER_LOGIN.md)
+2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [需求 v1](https://github.com/clearisok/zhixu-erp/issues/351) · [对照与验证](tasks/active/issue351-material-views.md) · [物料追踪](features/NEXT_DESK.md)
 
-未登录访问 Junto Next 根网址时直达登录页。业务页面在确认身份之前不显示工作台、导航和版本角标。登录页已去掉操作指导。桌面和手机端登录后仍可查看手册，Next 服务也会核对直接访问手册和图片的会话。
+物料详情先显示个人视图和「更多字段组」，最后是「全部 26 列」。有效的本机选择继续使用，否则显示全部列。入库和出运的数量、事件、筛选及导出规则保持不变。
 
-主线已含 [#344 国内领料补采](tasks/active/issue309-domestic.md)和 [#340 合同附件防重](tasks/active/issue326-batch-review.md)。补采默认关闭，失败时保留可信原出运，未证实明细继续待核。合同已有附件或清单不明时禁止重传。保留 #339 导航保护、#313 国内领料和 [#257 报价及月度核对](tasks/active/issue257-main.md)。
+已完成本机 Chrome 隔离核对。开发候选待评审，未合入、未部署，未进行真实业务验收。主线已含 [#343 登录首屏与手册](https://github.com/clearisok/zhixu-erp/pull/343)，保留合同附件防重和默认关闭的国内领料补采。
 
-新主线的[隔离复测](tasks/active/issue342-login.md)通过，未启用补采或访问真实业务数据。#343 未合入主线、未部署，待用户验收。旧缓存和已下载的手册无法从网站收回。既有发布及补采记录见下方主线快照。
-
-[同步前的主线](tasks/completed/2027-01-02-343-sync-344/main-CURRENT_STATE.md) · [同步前的修复分支](tasks/completed/2027-01-02-343-sync-344/343-CURRENT_STATE.md)
+[此前主线记录](tasks/completed/2027-01-02-before-351/CURRENT_STATE.md) · [接力](AI_HANDOFF.md)

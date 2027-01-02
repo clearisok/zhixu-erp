@@ -1,0 +1,31 @@
+# Next 物料详情 · 显示字段 · Refs #351
+
+[现有功能改进 v1](https://github.com/clearisok/zhixu-erp/issues/351) · 2027-01-02 12:55（Asia/Shanghai）。Codex 转录用户决定，来源为本次对话中的文字指令及视图栏截图。版本号用于追溯本次改动，原截图未上传。
+
+> 这里将前三个默认的去掉，然后将全部列放在用户自己创建的视图之后，就是放在尾部。
+
+原图依次为「常用列、入库、出运、全部 26 列、自建视图」。改为「自建视图、全部 26 列」。多个自建视图保留原顺序和「更多字段组」。移除表格底部的「回到常用列」，保留宽表定位和单据事件。
+
+![一个个人视图时的显示字段栏](issue351-images/views.png)
+
+## 范围与复核
+
+从干净的独立工作树建立 `feat/351-material-views`，初始 HEAD 与核实的 main 均为 `4ecbfdbb3f5131225794f95832bf8d9ac76d48d9`。只改 [Next 物料详情](../../../features/next-desk/material-desk.tsx) 的字段视图。服务端仍兼容原导出请求，个人定义、名称校验、账号隔离、本机键、订单范围和数据计算不变。回退前端即可恢复旧入口，无需迁移。未授权合并、部署、真实采集或用户验收。
+
+1. 打开物料追踪 → 物料详情。[无自建视图](issue351-images/all-only.png)时仅显示「全部 26 列」。在物料设置中保存字段组，[桌面](issue351-images/desktop.png)上可直接选择，刷新后恢复。切回全部列后再刷新仍显示全部列。
+2. [手机上的多个长名称](issue351-images/mobile.png)保留前两个快捷按钮，其余通过「更多字段组」切换，末尾为全部列。删除最后一组或在另一会话删除当前选择后，恢复为全部列。
+3. 查看按款和平铺，切换视图，确认表头与筛选结果。导出个人组时按原规则补工厂款号，全部列导出应有 26 列，单位和需求数值分列。点数量仍可查看凭证。
+
+截图来自本机 Chrome 的隔离 Next 构建，使用合成订单和临时 PostgreSQL 16，页脚为提交前的基线。仅作工程核对。
+
+## 检查
+
+Node 24.24.0 下通过 `npm run typecheck`、`npm run lint`、`npm run build`、`npm run server:build`、采用 [Next 构建变量](../../../ops/junto-next/build.sh) 的前端构建及 `npm test` 1,169 项。应用内置 Node 加载本机原生依赖失败后，使用已安装的同版本独立 Node 构建通过。
+
+[字段组测试](../../../server/integration/next-field-groups.integration.test.mjs)首次在物料行加载前读取表头。改为等待物料行出现后，断言删除最后一组时有 26 列，单项复测通过。[分页、缩放与 Excel](../../../server/integration/next-ledger-viewport-ui.integration.test.mjs)核对通过。
+
+完整重跑以下 35 项专项，全部通过，无跳过。使用原有的隔离测试集群、全新浏览器配置和 Next 构建，覆盖个人字段、订单范围、跟进、明细、125% 缩放和下载回读。
+
+```sh
+node --import tsx --test --test-concurrency=1 server/integration/{next-field-groups,next-ledger-viewport-ui,material-field-groups,next-group-scope,next-tracking,next-personal-groups,next-follow-up}.integration.test.mjs
+```

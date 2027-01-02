@@ -174,7 +174,9 @@ async function exercise(t, nativeZoom) {
     await visit("/materials");
     await has("常规跟料");
     await has("斜纹布");
-    await check("grouped");
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.mt-columns button'), b => b.textContent)"),
+      ["常规跟料", "全部 26 列"]);
+    await check("grouped", true);
     const strip = 'document.querySelector(".mt-total")';
     const total = await evaluate(strip + ".innerText");
     assert.match(total, /筛选合计 · 48 行/);
@@ -185,8 +187,7 @@ async function exercise(t, nativeZoom) {
     const netTotal = `[...document.querySelectorAll('.mt-total-detail dt')].find(dt => dt.textContent === '采购入库差').nextElementSibling.textContent`;
     assert.equal(await evaluate(netTotal), "-91");
     await click("返回物料");
-    await click("入库");
-    await check("w23-stock");
+    await check("w23-stock", true);
     assert.match(await evaluate(strip + ".textContent"), /采购入库差 -456/);
     await evaluate(strip + ".querySelector('button').click()");
     await has("米 · 48 行");
@@ -329,16 +330,17 @@ async function exercise(t, nativeZoom) {
     await has("3–3 / 3");
     await checkExport(groupedFirst);
     await click("平铺列表");
-    await click("常用列");
+    await click("全部 26 列");
     await search("藏青");
     await has("筛选合计 · 4 行");
     const filtered = await download();
     assert.equal(filtered.rowCount, 5);
-    assert.equal(filtered.getCell("B1").value, "品名 / 颜色");
+    assert.equal(filtered.columnCount, 26);
+    assert.deepEqual(filtered.getRow(1).values, complete.getRow(1).values);
     for (let i = 2; i <= 5; i++) {
-      assert.match(filtered.getCell("B" + i).value, /藏青/);
-      assert.equal(typeof filtered.getCell("C" + i).value, "number");
-      assert.match(filtered.getCell("C" + i).numFmt, /米/);
+      assert.match(filtered.getCell("F" + i).value, /藏青/);
+      assert.equal(filtered.getCell("J" + i).value, "米");
+      assert.equal(typeof filtered.getCell("K" + i).value, "number");
     }
     await search("NO_MATCH");
     await has("没有符合条件的记录");

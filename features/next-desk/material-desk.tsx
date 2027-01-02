@@ -28,12 +28,12 @@ import { MaterialTotals } from "./material-totals";
 import { MaterialFollowUp } from "./material-follow-up";
 import { GroupEditor } from "./order-group-editor";
 import { useMaterialFields } from "./material-field-groups";
-import { fieldColumns, fieldModes as modes, isGarmentField } from "../../server/cargo/material-fields";
+import { fieldColumns, fieldModes, isGarmentField } from "../../server/cargo/material-fields";
 import { OrderGroupBar } from "./order-group-bar";
 import { scopeParams, usePersonalGroups } from "./order-group-selection";
 import { MaterialSettings, fmt, gapTone } from "./material-settings";
 import {
-  exportFields, garmentCell, itemDescription, quantityDisplay, unitLabel, type trackingExport,
+  exportFields, garmentCell, quantityDisplay, unitLabel, type trackingExport,
 } from "../../server/cargo/tracking-export";
 import { adviceColumns, adviceRows } from "../../server/cargo/tracking-advice";
 import type { TrackingResult } from "../../server/cargo/tracking-page";
@@ -47,15 +47,8 @@ import {
 } from "../../server/cargo/tracking-values";
 import "./material-desk.css";
 
-type View = keyof typeof modes;
-const gridClass: Record<View, string> = {
-  常用列: "mt-main",
-  入库: "mt-stock mt-more",
-  出运: "mt-sent mt-more",
-  "全部 26 列": "mt-wide",
-};
+const allFields = "全部 26 列";
 type State = Options & {
-  view: View;
   flat: boolean;
   advice: boolean;
   overseas: boolean;
@@ -67,7 +60,7 @@ type State = Options & {
 };
 type Open = (r: Material, col?: number) => void;
 
-const columnLabel = (j: number) => j === -1 ? "品名 / 颜色" : columns[j];
+const columnLabel = (j: number) => columns[j];
 function saveWorkbook(
   { rows, suffixes }: ReturnType<typeof trackingExport>,
   fields: readonly number[] | "advice",
@@ -84,7 +77,7 @@ function saveWorkbook(
       sheet.getColumn(9).width = 28;
     } else {
       fields.forEach((j, i) => {
-        sheet.getColumn(i + 1).width = j === -1 ? 64 : j === 4 || j === 20 ? 40 : 22;
+        sheet.getColumn(i + 1).width = j === 4 || j === 20 ? 40 : 22;
         if (isGarmentField(j)) sheet.getColumn(i + 1).alignment = { wrapText: true, vertical: "middle" };
       });
     }
@@ -101,7 +94,6 @@ function cell(
   r: Material,
   v: ReturnType<typeof values>,
   j: number,
-  normal: boolean,
   open: Open,
   show: (id: string) => void,
   day: string,
@@ -117,17 +109,12 @@ function cell(
         {r.style}
       </button>
     );
-  if (j === -1 || j === 2)
+  if (j === 2)
     return (
       <div className="mt-item">
         <button type="button" className="wn-link" onClick={() => open(r)}>
-          {j === 2 ? r.name : iname(r)}
+          {r.name}
         </button>
-        {j === -1 && (
-          <small>
-            {itemDescription(r)}
-          </small>
-        )}
       </div>
     );
   if (j === 5) return <strong>{v[j]}</strong>;
@@ -137,7 +124,7 @@ function cell(
       <span className={"mt-field f" + j}>{v[j] || (j === 6 ? unit : "—")}</span>
     );
   const x = v[j];
-  const { text, status, hint, check, hasDraft, arrivalHint } = quantityDisplay(r, x, j, normal, day, fmt);
+  const { text, status, hint, check, hasDraft, arrivalHint } = quantityDisplay(r, x, j, false, day, fmt);
   const attention =
     status === "review" || status === "changed" || status === "blocked";
   if (j === 22 && v[22] === null) {
@@ -189,7 +176,6 @@ function cell(
       {status === "confirmed" && (
         <Check className="mt-confirmed" aria-hidden="true" />
       )}
-      {normal && j === 7 && <span className="mt-unit"> {unit}</span>}
       {hint && <span className="mt-review">{hint}</span>}
       {check && <span className="mt-review">待核</span>}
       {hasDraft && <span className="mt-review mt-unit">含草拟</span>}
@@ -262,7 +248,6 @@ export function MaterialDesk({
   exportTarget?: HTMLElement | null;
 }) {
   const [s, set] = useState<State>({
-    view: "常用列",
     flat: false,
     advice: false,
     overseas: false,
@@ -280,7 +265,7 @@ export function MaterialDesk({
   const [exporting, setExporting] = useState(false);
   const groups = usePersonalGroups(orderId);
   const fields = useMaterialFields(draw === "fields");
-  const { view, flat, advice, q, page, sort, desc, overseas, review, extra } =
+  const { flat, advice, q, page, sort, desc, overseas, review, extra } =
     s;
   const change = (delta: Partial<State>) => {
     notify("");
@@ -357,10 +342,8 @@ export function MaterialDesk({
   }, [inDetail, ready, origin]);
   const area = advice ? "出运建议" : "物料详情";
   const custom = fields.current && fieldColumns(fields.current.ids, flat);
-  const wide = !custom && view === "全部 26 列";
-  const normal = !custom && view === "常用列";
-  const cols = custom ?? (flat && !wide ? [1, ...modes[view]] : modes[view]);
-  const selection = advice ? "advice" : fields.current?.ids.join(",") ?? view;
+  const cols = custom ?? fieldModes[allFields];
+  const selection = advice ? "advice" : fields.current?.ids.join(",") ?? allFields;
   const exportParams = new URLSearchParams(params);
   exportParams.delete("page");
   exportParams.set("exportFields", selection);
@@ -400,9 +383,9 @@ export function MaterialDesk({
       setExporting(false);
     }
   }
-  const switchFields = (id: string, preset: View = "常用列") => {
+  const switchFields = (id: string) => {
     fields.select(id);
-    set((o) => ({ ...o, view: preset, sort: -1, desc: true }));
+    set((o) => ({ ...o, sort: -1, desc: true }));
   };
   const title = (m: Material) => (
     <>
@@ -620,15 +603,6 @@ export function MaterialDesk({
                   role="group"
                   aria-label="显示字段"
                 >
-                  {(Object.keys(modes) as View[]).map((k) => (
-                    <button
-                      key={k}
-                      aria-pressed={!custom && view === k}
-                      onClick={() => switchFields("", k)}
-                    >
-                      {k}
-                    </button>
-                  ))}
                   {fields.groups.slice(0, 2).map((g) => (
                     <button
                       key={g.id}
@@ -660,6 +634,9 @@ export function MaterialDesk({
                       ))}
                     </select>
                   )}
+                  <button aria-pressed={!custom} onClick={() => switchFields("")}>
+                    {allFields}
+                  </button>
                 </div>
                 {option}
               </div>
@@ -682,9 +659,9 @@ export function MaterialDesk({
                 ) : (
                   <div
                     className={
-                      "mt-grid " +
-                      (flat ? "mt-flat " : "mt-grouped ") +
-                      (custom ? "mt-wide mt-custom" : gridClass[view])
+                      "mt-grid mt-wide " +
+                      (flat ? "mt-flat" : "mt-grouped") +
+                      (custom ? " mt-custom" : "")
                     }
                   >
                     <GpsTable
@@ -697,31 +674,15 @@ export function MaterialDesk({
                         return {
                           id: materialId(r),
                           group: flat ? undefined : { id: r.style, heading: title(r) },
-                          cells: cols.map((j) =>
-                            cell(
-                              r,
-                              v,
-                              j,
-                              normal,
-                              open,
-                              show,
-                              data.day,
-                            ),
-                          ),
+                          cells: cols.map((j) => cell(r, v, j, open, show, data.day)),
                         };
                       })}
                     />
                     {data.totals && (
                       <MaterialTotals totals={data.totals} fields={cols} />
                     )}
-                    {wide && (
+                    {!custom && (
                       <div className="mt-wide-switch">
-                        <button
-                          className="wn-link"
-                          onClick={() => change({ view: "常用列", sort: -1 })}
-                        >
-                          回到常用列
-                        </button>
                         {["物料资料", "需求与入库", "出运与到厂"].map((v, i) => (
                           <button
                             key={v}
@@ -763,7 +724,7 @@ export function MaterialDesk({
                 onClose={() => show("rule")}
                 onSave={async (draft, focus) => {
                   if (await fields.save(draft, focus)) {
-                    set((o) => ({ ...o, view: "常用列", sort: -1, desc: true }));
+                    set((o) => ({ ...o, sort: -1, desc: true }));
                     show("");
                   }
                 }}
