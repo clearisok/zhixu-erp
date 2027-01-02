@@ -11,3 +11,7 @@
 第二轮来源 CI 在 `c12b6cba8bb386bff7d47cba198a48668bc4f1d3` 复现到料并发测试观察不到锁的问题。按数据库实际阻塞关系核对两段等待后，手工到料 44 项通过。详见上方验证记录。
 
 [同步授权](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8308538857)仅适用于把 [#360](https://github.com/clearisok/zhixu-erp/pull/360) 所在主线同步至 #357。同步前分支 `0c574d69c89288bf8b2fbfbd4ba813a0f715dedf`。保留[文件接收进度接力](tasks/completed/2027-01-02-357/main-360-AI_HANDOFF.md)及原验证材料，未授权本 PR 合入主线或部署。
+
+同步提交 `05513bcf95a9b8a8512760184f717e80ab568017` 的父提交分别为原 #357 分支和核实的主线。两份 D357 文档逐字节复核一致，保留原始证据，追加该提交对应的新版本。复测结果回链 [#357](https://github.com/clearisok/zhixu-erp/issues/357)。
+
+同步后本地复测通过。全量 1,174 项、发布基线 192 项、交期 42 项、手工到料 44 项、取消与关账等集成 19 项、Next 浏览器 8 项和上传断线恢复 1 项。不同套件存在重叠。远端以本次最终提交的检查为准。

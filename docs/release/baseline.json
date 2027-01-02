@@ -9221,6 +9221,24 @@
       "sha256": "3eedd7e5051b7df467b91a0b5a90b5fceb83e8ec52028c8b5a69a7c09362b081",
       "supersedes": "next-341-336-sync-rules-20270102",
       "changeReason": "补充 D357 订单取消、活动份额及已冻结事实边界，保留物料隔离和来源历史规则。"
+    },
+    {
+      "id": "next-357-sync360-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "05513bcf95a9b8a8512760184f717e80ab568017",
+      "sha256": "12640fd06e85432377a04a2d59bddd13f1adbb81a3384022b27af6e6c9e2e8a5",
+      "supersedes": "next-357-cancellation-decisions-20270102",
+      "changeReason": "同步含 #360 的主线后复核 D357。保留双方原始记录，该文档内容与同步前一致。"
+    },
+    {
+      "id": "next-357-sync360-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "05513bcf95a9b8a8512760184f717e80ab568017",
+      "sha256": "3eedd7e5051b7df467b91a0b5a90b5fceb83e8ec52028c8b5a69a7c09362b081",
+      "supersedes": "next-357-cancellation-rules-20270102",
+      "changeReason": "同步含 #360 的主线后复核 D357。保留双方原始记录，该文档内容与同步前一致。"
     }
   ],
   "pages": [
