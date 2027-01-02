@@ -157,7 +157,7 @@ function mapReadModel(row: ReadModelRow): SalesOrderReadModel {
     brandName: row.brand_name_snapshot ?? "",
     quantity: row.quantity === null ? null : Number(row.quantity),
     colorCount: Number(row.color_count),
-    alerts: row.lifecycle_state === "cancelled" ? [] : [...(sourceLifecycle?.state==='source_deleted'?[{code:'order_source_deleted' as const}]:[]),
+    alerts: row.cancellation ? [] : [...(sourceLifecycle?.state==='source_deleted'?[{code:'order_source_deleted' as const}]:[]),
       ...(Number(row.zero_color_count)>0?[{code:'color_quantity_zero' as const,count:Number(row.zero_color_count),pendingCount:Number(row.pending_color_count)}]:[])],
     contractDate: isoDate(row.contract_date),
     contractDeliveryDate: isoDate(row.contract_delivery_date),

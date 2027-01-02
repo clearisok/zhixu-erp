@@ -1,3 +1,4 @@
+import { withdrawnByNext, hasWithdrawal } from "../ainuoke-source/cancellation-policy.js";
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { TrustedIdentity } from '../auth/session.js';
@@ -89,7 +90,8 @@ async function source(client: PoolClient, orderId: string, freeze = false) {
   const quantity = order.quantity,quantityState=quantity===null?'unknown' as const:plannableQuantity(quantity)?'ready' as const:'unsupported' as const;
   const fingerprint = planHash({ orderId, businessType: order.businessType, quantity,
     colors: colors.map(color => ({ id: color.id, quantity: color.quantity, ambiguous: color.ambiguous })) });
-  return { order, colors, quantity, quantityState, fingerprint };
+  const withdrawn = order.lifecycleState === "cancelled" && await hasWithdrawal(client, orderId);
+  return { order, colors, quantity, quantityState, fingerprint, withdrawn };
 }
 function observedSource(current: Awaited<ReturnType<typeof source>>): ObservedClosingSource {
   return { fingerprint: current.fingerprint, quantity: current.quantity, quantityState: current.quantityState,
@@ -108,7 +110,7 @@ async function plan(client: PoolClient, orderId: string, freeze = false): Promis
     p.source_delivery_date::text AS "sourceDeliveryDate",v.id::text AS "versionId",v.version,v.source_quantity::text AS "sourceQuantity",
     v.quantity_state AS "quantityState",v.source_fingerprint AS "sourceFingerprint",v.lines,
     COALESCE(to_jsonb(v)->'executor_basis','[]'::jsonb) AS "executorBasis" FROM server_closing_month_plans p
-  JOIN sales_orders running_order ON running_order.id=p.sales_order_id AND running_order.lifecycle_state<>'cancelled'
+  JOIN sales_orders running_order ON running_order.id=p.sales_order_id AND NOT ${withdrawnByNext("running_order")}
     JOIN server_closing_month_plan_heads h ON h.sales_order_id=p.sales_order_id JOIN server_closing_month_plan_versions v ON v.id=h.current_version_id
     WHERE p.sales_order_id=$1`, [orderId])).rows[0];
   if (!row) return null;
@@ -124,7 +126,7 @@ async function plan(client: PoolClient, orderId: string, freeze = false): Promis
 export async function readClosingMonthFinancialBasis(client: PoolClient, orderId: string, freeze = false) {
   await available(client);
   const record = await plan(client,orderId),current = await source(client,orderId,freeze);
-  if (!record || current.order.lifecycleState === "cancelled") closingFail(409,'closing_month_not_initialized');
+  if (!record || current.withdrawn) closingFail(409,'closing_month_not_initialized');
   if (record.sourceFingerprint !== current.fingerprint) closingFail(409,'closing_month_source_changed');
   if (record.quantityState !== 'ready') closingFail(409,record.quantityState==='unsupported'?'closing_month_quantity_unrepresentable':'closing_month_quantity_unknown');
   const references = await executorReferences(client,orderId);
@@ -169,7 +171,7 @@ async function build(client: PoolClient, intent: ClosingMonthIntent, freeze = fa
   if (!prior) closingFail(409, 'closing_month_not_initialized');
   if (prior.version !== intent.expectedVersion) closingFail(409, 'closing_month_version_conflict');
   const current = await source(client,intent.orderId,freeze);
-  if (current.order.lifecycleState === 'cancelled') closingFail(409, 'closing_month_not_initialized');
+  if (current.withdrawn) closingFail(409, 'closing_month_not_initialized');
   const reconciling = intent.action === 'reconcile_source', releasing = intent.action === 'release_executors';
   if (reconciling) {
     await requireSourceReconciliationSchema(client);
@@ -247,7 +249,7 @@ async function budget(client: PoolClient, command: ClosingMonthCommand) {
 /** Internal read primitive; the caller owns the snapshot and fresh identity. */
 async function monthStateContext(client:PoolClient,actor:TrustedIdentity,rawId:string){
     const orderId=closingUuid(rawId);requireRead(actor);await available(client);
-    const current=await source(client,orderId),record=await plan(client,orderId),references=current.order.lifecycleState==="cancelled"?[]:await executorReferences(client,orderId);
+    const current=await source(client,orderId),record=await plan(client,orderId),references=current.withdrawn?[]:await executorReferences(client,orderId);
     const executorChanges = record?.executorBasis.flatMap(saved => {
       const now = references.find(ref => ref.assignmentId === saved.assignmentId);
       return !now || planHash(executorAttribution(saved)) !== planHash(executorAttribution(now)) ? [{assignmentId:saved.assignmentId,reason:'attribution_changed' as const}] : [];

@@ -223,6 +223,13 @@ test("Next cancels only the missing order once, advances peers and never reopens
       assert.equal(order?.cancellation?.cause, "missing");
       assert(Number.isFinite(Date.parse(order.cancellation.at)));
       assert.deepEqual(order.alerts, []);
+      const plans = await readDeliveryPlanSet(pool, order.id);
+      await assert.rejects(updateDeliveryPlans(pool, actor, order.id, {
+        expectedVersion: plans.version,
+        upserts: [{id:null, deliveryDate:"2027-03-01", quantity:"1"}],
+        voidIds: [],
+      }), { code: "sales_order_cancelled" });
+      assert.deepEqual(await readDeliveryPlanSet(pool, order.id), plans);
       assert(!(await boundOrders(pool)).some(o => o.id === order.id));
       const c = await pool.connect();
       try {

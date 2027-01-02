@@ -1,3 +1,4 @@
+import { withdrawnByNext } from "../ainuoke-source/cancellation-policy.js";
 import type { PoolClient } from "pg";
 import { productionGroupsForMasterData } from "../../features/operations-settings/model/master-data-presentation.js";
 import { canonicalDecimal } from "../quotes/decimal-projection.js";
@@ -110,7 +111,7 @@ export async function listPlanGroups(client: PoolClient, query: Extract<PlanList
   const rows = (await client.query<GroupOverview>(`WITH all_plans AS (
     SELECT a.*,COALESCE(e.completed_quantity,0) AS completed_quantity,e.status AS execution_status
     FROM production_schedule_assignments a LEFT JOIN production_schedule_executions e ON e.assignment_id=a.id
-    JOIN sales_orders owner ON owner.id=a.sales_order_id AND owner.lifecycle_state<>'cancelled' WHERE a.production_group_id IS NOT NULL
+    JOIN sales_orders owner ON owner.id=a.sales_order_id AND NOT ${withdrawnByNext("owner")} WHERE a.production_group_id IS NOT NULL
   ), active AS (
     SELECT * FROM all_plans WHERE status='planned'
   ), planned AS (
