@@ -39,7 +39,10 @@ test("Customer batch export uses disposable Quote snapshots, bounded selections 
   const actor: TrustedIdentity = { internalUserId: user.id, userId: user.public_id, username: "batch-export-test", userName: "Trusted Batch Export", permissions: ["quote.view", "quote.export", "quote.cost.view", "commercial.sale.view", "commercial.labor.view"] };
   let active: TrustedIdentity | null = actor;
   const storage = new MemoryAttachmentStorage();
-  const server = createServer(createApp({ pool, attachmentStorage: storage, allowedOrigins: [origin], security: { secureCookies: false, sessionTtlSeconds: 3600 }, identityAuthority: { mode: "session", verify: async () => {}, resolve: async () => active } }));
+  const security = process.env.WEAVEOPS_TEST_JUNTO === "1"
+    ? { secureCookies: true, sessionTtlSeconds: 3600, cookieScope: "junto-next" as const }
+    : { secureCookies: false, sessionTtlSeconds: 3600 };
+  const server = createServer(createApp({ pool, attachmentStorage: storage, allowedOrigins: [origin], security, identityAuthority: { mode: "session", verify: async () => {}, resolve: async () => active } }));
   await new Promise<void>(done => server.listen(0, "127.0.0.1", done));
   t.after(async () => { await new Promise<void>(done => server.close(() => done())); await pool.end(); await postgres.stop(); });
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;

@@ -168,6 +168,19 @@ export async function login(
   }
 }
 
+// Static resources need only an active session. Do not update last_seen_at or load RBAC per asset.
+export async function hasActiveSession(pool: Pool, request: IncomingMessage, config?: SessionSecurityConfig): Promise<boolean> {
+  const token = parseCookies(request).get(cookieName(config));
+  if (!token || token.length > 256) return false;
+  const result = await pool.query(
+    `SELECT 1 FROM app_sessions s JOIN app_users u ON u.id = s.user_id
+     WHERE s.token = $1 AND s.session_kind = 'v1' AND s.revoked_at IS NULL
+       AND s.expires_at > now() AND u.active = true`,
+    [tokenDigest(token, config)],
+  );
+  return result.rowCount === 1;
+}
+
 export async function authenticate(pool: Pool, request: IncomingMessage, config?: SessionSecurityConfig): Promise<TrustedIdentity | null> {
   const token = parseCookies(request).get(cookieName(config));
   if (!token || token.length > 256) return null;

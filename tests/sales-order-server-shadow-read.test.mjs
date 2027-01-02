@@ -9,6 +9,8 @@ const previewSource = await readFile(new URL("../features/order-center/component
 const routeSource = await readFile(new URL("../app/order-center/server-preview/page.tsx", import.meta.url), "utf8");
 const browserRepositorySource = await readFile(new URL("../features/order-center/repository/order-repository.ts", import.meta.url), "utf8");
 const authClientSource = await readFile(new URL("../features/server-auth/server-auth-client.ts", import.meta.url), "utf8");
+const authHttpSource = await readFile(new URL("../features/server-auth/auth-http.ts", import.meta.url), "utf8");
+const entrySource = await readFile(new URL("../features/server-auth/entry/login.tsx", import.meta.url), "utf8");
 const sessionProviderSource = await readFile(new URL("../features/server-auth/components/server-session-provider.tsx", import.meta.url), "utf8");
 const loginCardSource = await readFile(new URL("../features/server-auth/components/server-login-card.tsx", import.meta.url), "utf8");
 const permissionProviderSource = await readFile(new URL("../features/permissions/components/permission-provider.tsx", import.meta.url), "utf8");
@@ -52,12 +54,15 @@ test("trusted ServerSession remains separate from Browser PermissionProvider", (
 });
 
 test("auth client keeps the HttpOnly session opaque and uses same-origin credentialed requests", () => {
-  assert.match(authClientSource, /baseUrl\s*=\s*\(options\.baseUrl\s*\?\?\s*""\)/u);
-  assert.match(authClientSource, /credentials:\s*"include"/u);
-  assert.match(authClientSource, /cache:\s*"no-store"/u);
+  assert.match(authClientSource, /createAuthRequests\(/u);
+  assert.match(entrySource, /createAuthRequests\(/u);
+  assert.match(authHttpSource, /baseUrl\s*=\s*\(options\.baseUrl\s*\?\?\s*""\)/u);
+  assert.match(authHttpSource, /credentials:\s*"include"/u);
+  assert.match(authHttpSource, /cache:\s*"no-store"/u);
+  assert.match(authHttpSource, /"X-Zhixu-Request":\s*"1"/u);
   assert.match(authClientSource, /"X-Zhixu-Request":\s*"1"/u);
   assert.doesNotMatch(
-    `${authClientSource}\n${sessionProviderSource}\n${loginCardSource}`,
+    `${authClientSource}\n${authHttpSource}\n${entrySource}\n${sessionProviderSource}\n${loginCardSource}`,
     /localStorage|sessionStorage|indexedDB|document\.cookie|Cookie:/u,
   );
 });

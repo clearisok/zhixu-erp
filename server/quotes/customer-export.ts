@@ -71,7 +71,7 @@ export function validateImage(bytes: Buffer): QuoteExcelImage {
   if(!width||!height||width*height>25_000_000)throw new Error("Invalid image dimensions");
   return {base64:bytes.toString("base64"),extension,width,height};
 }
-export function createCustomerExportService(pool: Pool, storage?: AttachmentStorage) {
+export function createCustomerExportService(pool: Pool, storage?: AttachmentStorage, junto = false) {
   const repository = createQuoteRepository(pool);
   return {
     async generate(actor: TrustedIdentity, quoteId: string, selection: CustomerExportSelection, wholeQuote=false) {
@@ -128,7 +128,7 @@ export function createCustomerExportService(pool: Pool, storage?: AttachmentStor
           warnings.push("款式图缺失、损坏或格式暂不支持；文件不含该图。");
         }
       }
-      const template=await templateBytes(pool);
+      const template=await templateBytes(pool, junto);
       const result=await buildQuoteExcel({template:Uint8Array.from(template).buffer,quote:{quoteCode:record.quote.quoteCode},revision,priceVersions:revision.priceVersions,styleImage,
         customerTerms:new Map([...rows].map(([id,{price,period}])=>[id,"成衣交期 "+period+(price.snapshot.plan.pricingParameters.laborCurrency==="USD"?"　汇率 "+price.rate:"")])),
         mapPriceVersion:(pv,rev)=>{

@@ -7,13 +7,14 @@ import { requirePermission } from "../auth/permissions.js";
 import { HttpError } from "../http/errors.js";
 import { parseQuoteExportTemplateLayout } from "../../features/quote-center/export/quote-export-template-layout.js";
 import { appendOperationLog } from "../operation-logs/repository.js";
+import { cleanBuiltinTemplate } from "./builtin-template.js";
 import { transaction } from "./repository.js";
 
-export async function templateBytes(pool: Pool | PoolClient): Promise<Buffer> {
-  return (
-    (await pool.query("SELECT content FROM quote_customer_templates ORDER BY id DESC LIMIT 1")).rows[0]?.content ??
-    (await readFile("templates/quote-export-template-v1.xlsx"))
-  );
+export async function templateBytes(pool: Pool | PoolClient, junto = false): Promise<Buffer> {
+  const saved = (await pool.query("SELECT content FROM quote_customer_templates ORDER BY id DESC LIMIT 1")).rows[0]?.content;
+  if (saved != null) return saved;
+  const builtin = await readFile("templates/quote-export-template-v1.xlsx");
+  return junto ? Buffer.from(await cleanBuiltinTemplate(builtin)) : builtin;
 }
 export async function setTemplate(pool: Pool, actor: TrustedIdentity, content: unknown) {
   requirePermission(actor.permissions, "settings.template.edit");

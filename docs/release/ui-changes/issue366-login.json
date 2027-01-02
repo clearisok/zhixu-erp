@@ -1,0 +1,37 @@
+{
+  "baselineSha": "d957991a4d8c2199ec66bde798d61ec537def6cf",
+  "level": "V3",
+  "paths": [
+    "app/login/next-login.css",
+    "app/login/page.tsx",
+    "app/next-desk.css",
+    "features/quote-center/components/quote-server-boundary.tsx",
+    "features/server-auth/auth-http.ts",
+    "features/server-auth/components/animated-login-page.tsx",
+    "features/server-auth/components/login-form.tsx",
+    "features/server-auth/components/login-redirect.tsx",
+    "features/server-auth/entry/index.html",
+    "features/server-auth/entry/login.css",
+    "features/server-auth/entry/login.tsx",
+    "features/server-auth/login-route.ts",
+    "features/server-auth/server-auth-client.ts",
+    "vite.config.ts"
+  ],
+  "pages": [
+    "login",
+    "navigation"
+  ],
+  "visibleDifference": "Next 对未登录访问显示独立的 WeaveOps 登录页。预览不展示业务用途，登录地址不含原业务参数，登录后恢复原页面、导航和权限。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue366-login.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue366-login.md",
+    "docs/tasks/active/evidence/issue366-login/entry-1440.png",
+    "docs/tasks/active/evidence/issue366-login/entry-390.png",
+    "docs/tasks/active/evidence/issue366-login/checking.png",
+    "server/integration/next-login-entry.integration.test.mjs",
+    "build/next-login.ts"
+  ]
+}

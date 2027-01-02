@@ -1,13 +1,14 @@
 import type { IncomingMessage } from "node:http";
 import type { Pool } from "pg";
 import { PERMISSION_KEYS } from "../../features/permissions/model/permissions.js";
-import { authenticate, type SessionSecurityConfig, type TrustedIdentity } from "./session.js";
+import { authenticate, hasActiveSession, type SessionSecurityConfig, type TrustedIdentity } from "./session.js";
 
 export type IdentityMode = "session" | "local-single-user";
 
 export type IdentityAuthority = {
   readonly mode: IdentityMode;
   resolve(request: IncomingMessage): Promise<TrustedIdentity | null>;
+  hasActiveSession?(request: IncomingMessage): Promise<boolean>;
   verify(): Promise<void>;
 };
 
@@ -16,7 +17,11 @@ const COMPATIBILITY_ACTOR_USERNAME = "admin";
 
 export function createIdentityAuthority(pool: Pool, mode: IdentityMode, security?: SessionSecurityConfig): IdentityAuthority {
   if (mode === "session") {
-    return { mode, resolve: (request) => authenticate(pool, request, security), verify: async () => undefined };
+    return {
+      mode, resolve: (request) => authenticate(pool, request, security),
+      hasActiveSession: (request) => hasActiveSession(pool, request, security),
+      verify: async () => undefined,
+    };
   }
 
   const localIdentity = async (): Promise<TrustedIdentity> => {

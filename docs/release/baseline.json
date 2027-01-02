@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "949da6ee67368e2b51edbc1329ba3114cf0bcced",
-  "verifiedAt": "2027-01-02",
+  "baselineSha": "d957991a4d8c2199ec66bde798d61ec537def6cf",
+  "verifiedAt": "2027-01-03",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -9305,6 +9305,51 @@
         "next-359-payments-364-decisions-20270102"
       ],
       "changeReason": "同步 #365 主线，完整保留双方决策与历史证据。演练管理和付款资料核对分开发布，正式备份只读。"
+    },
+    {
+      "id": "next-366-login-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b602f8a7cc9eb1ee5d74b70cad78cbc22208a5f9",
+      "sha256": "12a259baee3a1bfb850de7595b719c757c353930d6ac52eff6eaa8bd7284b40f",
+      "supersedes": "next-358-upload-sync-decisions-20270102",
+      "changeReason": "新增 D366，记录 Next 登录前的资源范围、内置模板属性和站内链接恢复。保留原登录与权限决定。"
+    },
+    {
+      "id": "next-366-material-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2b62966e37942ceaeffe1fe8ac3b9889404708c4",
+      "sha256": "8c62431305fd0304da0083a9d132c663e57fa851fbd8bc77c1e4d666ad175a0d",
+      "mergeOf": [
+        "next-366-login-decisions-20270102",
+        "next-362-scroll-sync-decisions-20270102"
+      ],
+      "changeReason": "同一合并提交保留 D366 的登录前保护和 D362 的物料紧凑平铺、规格换算，保留两侧完整决策证据。"
+    },
+    {
+      "id": "next-366-payment-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "f03fb492c6e2a73c655173e17ebaaaded13fc068",
+      "sha256": "81a54c95c820f603e709077fb6609a2b734cc316176e411d5692ec0898dc3cbb",
+      "mergeOf": [
+        "next-366-material-sync-decisions-20270102",
+        "next-359-payments-364-decisions-20270102"
+      ],
+      "changeReason": "保留 D366 登录前保护和 D359 付款资料核对，以及两侧主线历史。"
+    },
+    {
+      "id": "next-366-drill-sync-decisions-20270103",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e77c4334ad5c984acc0fc613c33f4a44f2aa2897",
+      "sha256": "3d23f019a01ee5a1b22c736f2aea6d1fd70301fc32e451c95bd1f8e47c0d36cd",
+      "mergeOf": [
+        "next-366-payment-sync-decisions-20270102",
+        "next-371-drill-365-decisions-20270102"
+      ],
+      "changeReason": "保留 D366 登录前保护和 D371 演练管理，以及两侧主线历史。"
     }
   ],
   "pages": [

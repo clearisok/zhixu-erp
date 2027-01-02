@@ -1,13 +1,11 @@
-2027-01-02 · main **949da6ee67368e2b51edbc1329ba3114cf0bcced** · [#371 恢复演练治理 v1](features/NEXT_DRILL.md) · [范围与限制](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609)
+# Next · 登录前的信息保护
 
-演练管理覆盖受管任务收尾、临时个人服务信号传递、15 分钟巡检和七天试报。历史副本只核查，正式备份只读。自动删除未启用，须另行确认。部署结果以 [#371](https://github.com/clearisok/zhixu-erp/issues/371) 的记录为准。
+2027-01-03 · main **d957991a4d8c2199ec66bde798d61ec537def6cf** · [#369](https://github.com/clearisok/zhixu-erp/pull/369) · [#366 授权和复测](tasks/active/issue366-login.md) · [接力](AI_HANDOFF.md)
 
-# 织序 Next · 付款资料核对
+Junto Next 在登录前只提供登录表单和必要的品牌资源。登录地址不携带原业务参数，登录成功后可恢复站内目标。内置报价模板去除多余文件属性，保留工作表、公式和权限。无法撤回此前下载的文件和旧缓存。
 
-2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#359 v1](tasks/active/issue359-payment-materials.md) · [验收与发布授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8309666728) · [PR #365](https://github.com/clearisok/zhixu-erp/pull/365)
+同步 [#372 演练管理](features/NEXT_DRILL.md)，保留正式备份只读、禁止自动删除的约束。演练管理执行状态见 [#371](https://github.com/clearisok/zhixu-erp/issues/371)。
 
-工具箱第三项按单个 PP 只读核对原申请、实票与采购合同。沿用原对账权限和本人固定内网连接，收票对账另有辅助入口，无新增写权限。保留 [#360 上传回执](tasks/active/issue353-upload-progress.md)、[#361 物料连续浏览](tasks/active/issue358-material-scroll.md)和 [#364 物料平铺与规格换算](tasks/active/issue362-material-layout-spec.md)的主线改动。
+[#365 付款资料核对](tasks/active/issue359-payment-materials.md)保留原对账权限、本人连接、只读核对和两份 PDF，收票对账保留独立入口。保留 [#364 物料追踪](tasks/active/issue362-material-layout-spec.md)的平铺、字段配置、导出和按规格换算。各需求的验收和部署决定独立。本次仅更新 #369，未合入 main、部署或进行真实业务验收。
 
-本次正式发布范围为 #365。现网核实为 `7ec5e885`。物料需求有暂缓部署的独立决定，发布时核对候选与现网的实际差异。保留原权限、配置、数据库与附件，不代用户操作业务。实单、员工可见范围和扫描件兼容性尚未验证。[验收、合并与实际发布结果](https://github.com/clearisok/zhixu-erp/issues/359)分别记录。
-
-[同步前的付款记录](tasks/completed/2027-01-02-359-after-364/before-CURRENT_STATE.md) · [主线物料记录](tasks/completed/2027-01-02-359-after-364/main-CURRENT_STATE.md)
+[主线状态](tasks/completed/2027-01-03-366-after-372/main-CURRENT_STATE.md) · [同步前状态](tasks/completed/2027-01-03-366-after-372/pr369-CURRENT_STATE.md)

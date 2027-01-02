@@ -1,3 +1,7 @@
+## 2027-01-02 · [#366](../tasks/active/issue366-login.md) 登录前保护
+
+网页版的 [Next 登录入口](SERVER_LOGIN.md)只使用独立登录资源。直接打开业务页、工具或未启用页面时，先确认身份再显示对应内容。登录后原有导航、手册、模板和工具授权继续生效。
+
 ## 工具箱 · 付款资料核对 · #359 v1
 
 [批准、核对规则和验收](../tasks/active/issue359-payment-materials.md) · [个人内网](NEXT_EDGE.md)

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import vinext from "vinext";
 import { defineConfig, type Plugin } from "vite";
 import hostingConfig from "./.openai/hosting.json";
+import { nextLogin } from "./build/next-login";
 import { sites } from "./build/sites-vite-plugin";
 import { parseQuoteWriterMode } from "./features/quote-center/authority/quote-writer-mode";
 import { parseQuoteAuthority, validateQuoteAuthority } from "./features/quote-center/authority/quote-authority";
@@ -137,6 +138,7 @@ const localBindingConfig = {
 
 export default defineConfig(async ({ command }) => {
   const buildInfo = createBuildInfo(command);
+  const junto = process.env.WEAVEOPS_NEXT === "1" && buildInfo.buildId === "weaveops-next-junto-v5";
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
   process.env.WRANGLER_WRITE_LOGS ??= "false";
@@ -147,6 +149,8 @@ export default defineConfig(async ({ command }) => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    // A separate namespace avoids reusing older publicly cached copies.
+    ...(junto ? { build: { assetsDir: "assets/next" } } : {}),
     define: {
       __ZHIXU_BUILD_INFO__: JSON.stringify({...buildInfo, nextDesk: process.env.WEAVEOPS_NEXT === "1" && buildInfo.orderRead === "snapshot"}),
       "process.env.NEXT_PUBLIC_ZHIXU_MASTER_SETTINGS_AUTHORITY": JSON.stringify(buildInfo.masterSettingsAuthority),
@@ -166,6 +170,7 @@ export default defineConfig(async ({ command }) => {
     },
     plugins: [
       buildInfoPlugin(buildInfo),
+      junto && nextLogin(),
       vinext(),
       sites(),
       cloudflare({

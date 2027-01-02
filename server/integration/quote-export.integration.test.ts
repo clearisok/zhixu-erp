@@ -41,7 +41,10 @@ test("Customer Quote export: disposable PostgreSQL, saved snapshots and trusted 
   const row = (await pool.query("INSERT INTO app_users(username,password_hash,display_name,role,active) VALUES('export-test','synthetic-unused-hash','Trusted Export','viewer',true) RETURNING id::text,public_id::text")).rows[0];
   const actor: TrustedIdentity = { internalUserId: row.id, userId: row.public_id, username: "export-test", userName: "Trusted Export", permissions: [...PERMISSION_KEYS] };
   let active: TrustedIdentity | null = actor;
-  const server = createServer(createApp({ pool, attachmentStorage: storage, allowedOrigins: [origin], security: { secureCookies: false, sessionTtlSeconds: 3600 }, identityAuthority: { mode: "session", verify: async () => {}, resolve: async () => active } }));
+  const security = process.env.WEAVEOPS_TEST_JUNTO === "1"
+    ? { secureCookies: true, sessionTtlSeconds: 3600, cookieScope: "junto-next" as const }
+    : { secureCookies: false, sessionTtlSeconds: 3600 };
+  const server = createServer(createApp({ pool, attachmentStorage: storage, allowedOrigins: [origin], security, identityAuthority: { mode: "session", verify: async () => {}, resolve: async () => active } }));
   await new Promise<void>(done => server.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   t.after(async () => { await new Promise<void>(done => server.close(() => done())); await pool.end(); await postgres.stop(); });
