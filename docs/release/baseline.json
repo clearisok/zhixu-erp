@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "d53734b2cf7525d6cdc9068258cfd668f0af7c38",
-  "verifiedAt": "2027-01-01",
+  "baselineSha": "418778a833fa632f94588b9d93747387ab1285ba",
+  "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -8282,6 +8282,228 @@
         "next-315-linked-review-merge-decisions-20261231"
       ],
       "changeReason": "保留 #277 主线与 #325 两侧决策，核对已上传发票选票与 #326 按人分项授权的边界。"
+    },
+    {
+      "id": "next-309-issue-rules",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "2e2b76270a784f250473790bcd425aaff21026b2",
+      "sha256": "45805fe88226ec1e61c09ce27a3726e924e6cd3e1e2c8df74fbd5066a66eb29c",
+      "supersedes": "next-275-v38-business-rules",
+      "changeReason": "D309 excludes verified domestic material issues once from shipping balances and unlinked issue review."
+    },
+    {
+      "id": "next-309-issue-decisions",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2e2b76270a784f250473790bcd425aaff21026b2",
+      "sha256": "7b6c44c136eeb813a6860cebf6fec1c6306540cfe4edcd65f90bbd3df2afb4f8",
+      "supersedes": "next-289-275-300-decisions-20261230",
+      "changeReason": "D309 binds classification to same-generation issue evidence and preserves shipment, demand, warehouse and cost accounting."
+    },
+    {
+      "id": "next-309-313-sync-rules-20270101",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "bf5a6dba26a7e1a25f4523aac9e6c676ecdc57e8",
+      "sha256": "16f791f11d71fb515eb6f4152e75a8a3482c4eafb6ddb90975cd098f03c84841",
+      "mergeOf": [
+        "next-275-v310-business-rules-integrate-20270101",
+        "next-309-issue-rules"
+      ],
+      "changeReason": "保留主线报价与跟进规则和国内领料口径，明确整款出库明细覆盖不足时继续待核。"
+    },
+    {
+      "id": "next-309-313-sync-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bf5a6dba26a7e1a25f4523aac9e6c676ecdc57e8",
+      "sha256": "a47e741ba291cc743e75a43ab0eab2b073a5cbe0ff23c5ed25114f8c89bd30c4",
+      "mergeOf": [
+        "next-315-linked-review-managed-decisions-20270101",
+        "next-309-issue-decisions"
+      ],
+      "changeReason": "保留主线分项授权与国内领料决策，跨日冲销核实沿用原采集预算和默认关闭设置。"
+    },
+    {
+      "id": "next-309-313-navigation-rules-20270101",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "ccf86674014cd7018b830f6a2fea4310e62684ce",
+      "sha256": "16f791f11d71fb515eb6f4152e75a8a3482c4eafb6ddb90975cd098f03c84841",
+      "supersedes": "next-309-313-sync-rules-20270101",
+      "changeReason": "同步 #339 侧栏切换后的主线，核实 #313 的业务规则与第一次整合相同，保留两侧历史依据。"
+    },
+    {
+      "id": "next-309-313-navigation-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ccf86674014cd7018b830f6a2fea4310e62684ce",
+      "sha256": "a47e741ba291cc743e75a43ab0eab2b073a5cbe0ff23c5ed25114f8c89bd30c4",
+      "supersedes": "next-309-313-sync-decisions-20270101",
+      "changeReason": "同步 #339 侧栏切换后的主线，核实 #313 的决策记录与第一次整合相同，保留两侧历史依据。"
+    },
+    {
+      "id": "next-ideas-receipts-254-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "4228bf8f56e7bbd7a4aa898d2e524c640999b81b",
+      "sha256": "01d15b993057834dc5522f92ccd63f5e342ad15d70c80ebcc364fe86127060e9",
+      "supersedes": "next-sync-resilience-main-20261226",
+      "changeReason": "Record D254-A for the approved read-only receipt comparisons and two additional personal fields. Preserve prior source and receipt decisions."
+    },
+    {
+      "id": "next-ideas-closing-read-254-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "949e0535061b24b6bebf7312d13ed1f14298e5e5",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "closing-support-main6479-integration-7-20261028",
+      "changeReason": "Extend the annual GET contract with a read-only monthly price check. Keep all frozen allocation and historical terms intact."
+    },
+    {
+      "id": "next-ideas-closing-ui-254-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "949e0535061b24b6bebf7312d13ed1f14298e5e5",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "project-audit-closing-current-20261104",
+      "changeReason": "Document the approved Next month selection, permission-filtered price review and unchanged original orders."
+    },
+    {
+      "id": "next-ideas-workshop-read-254-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "2d0b19742aeda00764547b12d88920b4e2706f21",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "server-production-execution-current-20261024",
+      "changeReason": "Add the monthly read-only workshop register, correction evidence and limit on cross-month inference. Preserve the original execution history and write contract."
+    },
+    {
+      "id": "next-ideas-months-254-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2d0b19742aeda00764547b12d88920b4e2706f21",
+      "sha256": "abebfc371441ce94477af8271ad523734eb2e16233c25ff7dc285503120ceb8b",
+      "supersedes": "next-ideas-receipts-254-20261226",
+      "changeReason": "Record the D254-B restriction on monthly production and price inference and keep the earlier receipt comparison decision."
+    },
+    {
+      "id": "next-ideas-254-review-decisions-20261226",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "e9c410acca7738ca4c31a115929511c59daae6486e1ad567dc85eab4be63224c",
+      "mergeOf": [
+        "next-business-sync-main-20261226",
+        "next-ideas-months-254-20261226"
+      ],
+      "changeReason": "Preserve D236-C from the main parent and both D254 decisions from the review parent at their actual integration."
+    },
+    {
+      "id": "next-ideas-254-review-annual-read-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "next-ideas-closing-read-254-20261226",
+      "changeReason": "Carry the exact N1 annual read contract into the integration with #248."
+    },
+    {
+      "id": "next-ideas-254-review-closing-ui-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "next-ideas-closing-ui-254-20261226",
+      "changeReason": "Carry the exact monthly price review UI contract into the integration with #248."
+    },
+    {
+      "id": "next-ideas-254-review-workshop-20261226",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "e0fbdcbcb42205a60886ad0dfffbc8620586c3b7",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "next-ideas-workshop-read-254-20261226",
+      "changeReason": "Preserve the original execution documentation and the N2 read-only monthly register from the review parent."
+    },
+    {
+      "id": "next-review-257-decisions-20261227",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "679bd83fd9e675295aee6ce07b749ce398251173",
+      "sha256": "007c9fd0f5928f9f725b05d71f26061dfe3be3ee91498850eb236f8a9426bc92",
+      "mergeOf": [
+        "codex-project-console-263-20261227",
+        "next-ideas-254-review-decisions-20261226"
+      ],
+      "changeReason": "Preserve main through D263 and the approved read-only monthly D254-B. D254-A already shipped in #261."
+    },
+    {
+      "id": "next-review-257-workshop-20261227",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "679bd83fd9e675295aee6ce07b749ce398251173",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "next-ideas-254-review-workshop-20261226",
+      "changeReason": "Keep the read-only monthly workshop boundaries on current main without altering execution writes."
+    },
+    {
+      "id": "next-review-257-annual-20261227",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "679bd83fd9e675295aee6ce07b749ce398251173",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "next-ideas-254-review-annual-read-20261226",
+      "changeReason": "Retain version-aware review of frozen and current terms with the main annual contract."
+    },
+    {
+      "id": "next-review-257-closing-20261227",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "679bd83fd9e675295aee6ce07b749ce398251173",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "next-ideas-254-review-closing-ui-20261226",
+      "changeReason": "Bind the read-only monthly price review to the integrated closing UI without changing financial actions."
+    },
+    {
+      "id": "next-review-257-integrate-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bc05a205e376251fe976084baf73653eb5db4122",
+      "sha256": "4c23f70a97ff7c6b634acf8ad8d6d856bf298f6cef9ee16993c2f88af58ff51a",
+      "mergeOf": [
+        "next-309-313-navigation-decisions-20270101",
+        "next-review-257-decisions-20261227"
+      ],
+      "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
+    },
+    {
+      "id": "next-review-257-integrate-annual-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ANNUAL_READ.md",
+      "recordedAtSha": "bc05a205e376251fe976084baf73653eb5db4122",
+      "sha256": "a4a659b21136026b31a51a763c8a8b28bb4ea17811252d8626c2c024a12dccff",
+      "supersedes": "next-review-257-annual-20261227",
+      "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
+    },
+    {
+      "id": "next-review-257-integrate-closing-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_CLOSING_ADJUSTMENT_UI.md",
+      "recordedAtSha": "bc05a205e376251fe976084baf73653eb5db4122",
+      "sha256": "6b08aa9330bcd448a927b5733bad7bba5b29d54fb8ed24c5f8a274aff8b9a2e0",
+      "supersedes": "next-review-257-closing-20261227",
+      "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
+    },
+    {
+      "id": "next-review-257-integrate-workshop-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_EXECUTION.md",
+      "recordedAtSha": "bc05a205e376251fe976084baf73653eb5db4122",
+      "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
+      "supersedes": "next-review-257-workshop-20261227",
+      "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
     },
     {
       "id": "next-326-removed-contract-decisions-20270101",

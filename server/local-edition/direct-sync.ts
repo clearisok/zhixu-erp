@@ -1,3 +1,4 @@
+import { checkIssueEvidence, domesticEnabled, type IssueEvidence } from "./issue-evidence.js";
 import { isolateLedgerRows, unqueryableBills } from "./freight-isolation.js";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -26,7 +27,7 @@ export type Directory = {
   pending?: [string, string][];
 };
 export type DirectSink = (input: AdditionDiscoveryBundle) => Promise<void>;
-export type Dataset = { report: string; fields: string[]; rows: unknown[][] };
+export type Dataset = { report: string; fields: string[]; rows: unknown[][]; issues?: IssueEvidence };
 export type Freight = {
   requestId: string;
   at: string;
@@ -45,6 +46,7 @@ export function validateDataset(input: unknown, id: string): Dataset {
   if (
     !d ||
     d.report !== id ||
+    (id !== "6087051" && d.issues !== undefined) ||
     !Array.isArray(d.fields) ||
     new Set(d.fields).size !== d.fields.length ||
     !d.fields.every(
@@ -195,7 +197,9 @@ export async function prepareFreight(
         {
           capturePolicy: "integrity-v2",
           nextLogistics: name,
-          ...(contracts ? { nextLedger: { report, contracts } } : {}),
+          ...(contracts ? { nextLedger: { report, contracts,
+            ...(report === "6087051" && domesticEnabled() ? { issueRequest: requestId } : {}),
+          } } : {}),
         },
       )) as {
         logistics?: {
@@ -231,8 +235,11 @@ export async function prepareFreight(
         .map((r) => r.salesContractNo)
         .filter((k) => !excluded.has(k));
       if (!requested.length) throw new SourceError("logistics_ledger_key");
-      const materials = await read("materials", "6087051", requested),
-        invoices = await read("invoices", "6087119"),
+      const materials = await read("materials", "6087051", requested);
+      if (domesticEnabled() !== (materials.issues !== undefined))
+        throw new SourceError("direct_report_invalid");
+      checkIssueEvidence(materials, requestId, checked.rows);
+      const invoices = await read("invoices", "6087119"),
         declarations = await read("declarations", "6086020");
       declaredNumbers(declarations);
       const contracts = checked.rows.map(

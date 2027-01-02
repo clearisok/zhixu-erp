@@ -22,7 +22,7 @@ export function createSessionCollector(start:typeof spawn=spawn, leased=false){
   if(active){clearTimeout(active.timer);active.reject(new SourceError(code));}
   child?.kill();
  };
- const collect=async(config:CollectorConfig,request:SelectedSourceRequest,options?:CatalogCollectionOptions & {nextCost?:string;nextWindow?:string;nextOrderOnly?:true;nextDemands?:boolean;nextLogistics?:'materials'|'invoices'|'declarations';nextLedger?:{report:string;contracts:string[]}}):Promise<unknown>=>{
+ const collect=async(config:CollectorConfig,request:SelectedSourceRequest,options?:CatalogCollectionOptions & {nextCost?:string;nextWindow?:string;nextOrderOnly?:true;nextDemands?:boolean;nextLogistics?:'materials'|'invoices'|'declarations';nextLedger?:{report:string;contracts:string[];issueRequest?:string}}):Promise<unknown>=>{
   const cfg=parseCollectorConfig(config);
   const grant=grantFor(cfg);
   const cost=options?.nextCost;
@@ -46,6 +46,9 @@ export function createSessionCollector(start:typeof spawn=spawn, leased=false){
     ||(request.mode==='catalog-contracts'&&(!(options.nextDemands||order)||!child))))throw new SourceError('selected_source_scope_invalid');
   if(options?.nextDemands&&(options.capturePolicy!=='integrity-v2'||cfg.materialReport!=='6087051'||request.mode!=='catalog-contracts'||request.contracts.length!==1||cfg.operatorUsername!=='next-material'))throw new SourceError('selected_source_scope_invalid');
   if(options?.nextLogistics && (!['materials','invoices','declarations'].includes(options.nextLogistics)||options.capturePolicy!=='integrity-v2'||cfg.materialReport!=='6087051'||cfg.operatorUsername!=='next-material'||request.mode!=='catalog-discovery'||!child||options.onPage||options.onRequest))throw new SourceError('selected_source_scope_invalid');
+  if(options?.nextLedger?.issueRequest!==undefined && (options.nextLedger.report!=='6087051'||
+    process.env.WEAVEOPS_NEXT_DOMESTIC_ISSUES!=="1"||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(options.nextLedger.issueRequest)))
+    throw new SourceError('selected_source_scope_invalid');
   if(options?.nextLedger&&(options.nextLogistics!=='materials'||!['6087051','6086257','6086259','6087047','6086875','6086354','6086930'].includes(options.nextLedger.report)
     ||!options.nextLedger.contracts.length||options.nextLedger.contracts.length>1400||options.nextLedger.contracts.some(k=>typeof k!=='string'||!k||k.length>120)))throw new SourceError('selected_source_scope_invalid');
   const binding=JSON.stringify([cfg.sourceKey,cfg.baseUrl,cfg.username,cfg.password,cfg.operatorUsername,cfg.materialReport,cfg.transportPolicy,grant&&hash(grant),options?.capturePolicy]);

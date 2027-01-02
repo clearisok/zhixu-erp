@@ -1,4 +1,7 @@
 # #326 · 上传批次复核
+## 2027-01-02 · 同步第三批主线
+
+[本轮确认](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495)覆盖 [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) 与 `418778a833fa632f94588b9d93747387ab1285ba` 的五份文档及发布清单冲突。[原测试](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284696388)和[原 CI](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8285190525)基于前一版主线。保留双方代码和历史凭据，按 v1.3 在当前基线上重新核实。仅配套升级个人端和网站，不代传合同。正式发布与验收以 [#326 的记录](https://github.com/clearisok/zhixu-erp/issues/326) 为准。
 
 ## 2027-01-01 · v1.3 按实际附件判定
 

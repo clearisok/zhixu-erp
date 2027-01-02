@@ -223,7 +223,8 @@ export function materialFeed(
         const body = await compress(data);
         const file = "next-" + name + "-" + randomUUID() + ".gz";
         const meta: Meta = { binding, file, digest: digest(body) };
-        if (name === "declared-freight" && (round || "isolated" in value)) {
+        if (name === "declared-freight" && (round || "isolated" in value ||
+          (value as unknown as import("./direct-sync.js").Freight).materials?.issues !== undefined)) {
           if (!checkedDirectory || checkedDirectory.request !== value.requestId)
             throw Error("unpaired_directory");
           const f = value as unknown as import("./direct-sync.js").Freight;

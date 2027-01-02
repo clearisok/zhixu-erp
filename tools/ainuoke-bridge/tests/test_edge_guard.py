@@ -44,6 +44,30 @@ class EdgeGuardTests(TestCase):
         with self.assertRaises(ValueError):
             validate_input(data)
 
+    @mock.patch.dict(os.environ, {"WEAVEOPS_NEXT_DOMESTIC_ISSUES": "0"})
+    def test_domestic_issues_need_public_role_opt_in_and_exact_query(self):
+        from ainuoke_bridge.contracts import build_report_request
+        from ainuoke_bridge.next_issues import definition, filters, DOMESTIC
+        request = self.base + AinuokeClient.REPORT_PATH
+        for report in ("6086913", "6086356"):
+            self.issue()
+            body = build_report_request(definition(report), page=1, page_size=750,
+                                        query_context={"insideOrderNo": "TEST"})
+            os.environ["WEAVEOPS_NEXT_DOMESTIC_ISSUES"] = "0"
+            with self.assertRaisesRegex(ValueError, "edge_operation"):
+                guard.check(request, "POST", body, 12)
+            os.environ["WEAVEOPS_NEXT_DOMESTIC_ISSUES"] = "1"
+            self.assertEqual(guard.check(request, "POST", body, 12), 12)
+            self.assertEqual(guard.check(request, "POST", filters(body, "", "2026-01-02"), 12), 12)
+            if report == "6086913":
+                self.assertEqual(guard.check(request, "POST", filters(body, DOMESTIC, ""), 12), 12)
+            for invalid in (filters(body, "unknown", ""), dict(body, extra=True), {"reportId": int(report)}):
+                with self.assertRaisesRegex(ValueError, "edge_operation"):
+                    guard.check(request, "POST", invalid, 12)
+            self.issue("verify")
+            with self.assertRaisesRegex(ValueError, "edge_operation"):
+                guard.check(request, "POST", body, 12)
+
     def test_lease_endpoint_and_separation(self):
         login = self.base + AinuokeClient.LOGIN_PATH
         request = self.base + AinuokeClient.REPORT_PATH

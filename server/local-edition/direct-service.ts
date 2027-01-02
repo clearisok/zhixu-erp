@@ -62,7 +62,7 @@ export async function directService(
       (current && Date.parse(f.at) <= Date.parse(current.capturedAt))
     )
       throw Error("direct_unpublished");
-    if (f.isolated) {
+    if (f.isolated || f.materials.issues !== undefined) {
       const pair = next.link ?? next.pair;
       if (
         !pair ||

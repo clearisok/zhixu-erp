@@ -287,8 +287,8 @@ export function Quotes({
                   <span>{units(q.schemeQuantities?.[i] ?? null)} 件</span>
                   {target && (
                     <span>
-                      目标{" "}
-                      {q.plans?.[i]?.target != null ? "¥" + q.plans[i].target : "—"}
+                      目标价{" "}
+                      {q.plans?.[i]?.target != null ? "¥" + Number(q.plans[i].target).toFixed(2) : "—"}
                     </span>
                   )}
                 </div>
