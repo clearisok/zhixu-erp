@@ -8741,6 +8741,18 @@
         "next-353-sync-349-decisions-20270102"
       ],
       "changeReason": "同步 #356 主线，原样保留双方决定和证据。个人会话可以恢复，合同复核和最终上传授权仍然分开。"
+    },
+    {
+      "id": "next-353-sync-352-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "632c93790e1fed33337c6b90233535ad3512259a",
+      "sha256": "aba850998a1e3d5cbd4a8d1224c7058a4ddbd0209f77c231005cd609c9665ac0",
+      "mergeOf": [
+        "next-material-views-351-sync-356-decisions-20270102",
+        "next-353-sync-356-decisions-20270102"
+      ],
+      "changeReason": "同步 #352 主线，原样保留双方决定和证据。个人会话可以恢复，合同复核和最终上传授权仍然分开。"
     }
   ],
   "pages": [
