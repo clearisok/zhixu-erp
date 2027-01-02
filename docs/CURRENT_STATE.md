@@ -1,3 +1,9 @@
+# 报价中心 · 内部打印方案待评审
+
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#367 方案 v1](tasks/active/issue367/README.md) · [三页打印样张](tasks/active/issue367/internal-print-sample.pdf) · [需求与决定](https://github.com/clearisok/zhixu-erp/issues/367)
+
+仅提交方案。建议在报价明细分开提供客户导出和内部打印，在现有设置中维护附件类型与模板。排料文件格式、老款式图对客使用和首张图片自动选取规则待确认。没有改变现有功能、权限或数据，未授权实施、合并或部署。
+
 # 织序 Next · 物料追踪连续浏览
 
 2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#358](tasks/active/issue358-material-scroll.md) · [同步与合入授权](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308373010) · [#360 文件接收进度](tasks/active/issue353-upload-progress.md) · [接力](AI_HANDOFF.md)

@@ -1,3 +1,9 @@
+# 报价中心 · 方案评审
+
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#367](https://github.com/clearisok/zhixu-erp/issues/367) · [方案 v1](tasks/active/issue367/README.md) · [调研](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309192468)
+
+文档分支 `chore/367-quote-print-design` 从上述干净基线开始。当前为 Design，只交付方案和合成样张。后续核对 Issue 上的最新范围与用户决定，特别是排料图格式、成本来源及款式图对客规则。未开工开发，未合并，未部署。
+
 # 物料追踪 · 连续浏览
 
 2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#358](tasks/active/issue358-material-scroll.md) · [同步与合入授权](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308373010) · [#360 文件接收进度](tasks/active/issue353-upload-progress.md) · [原接力](tasks/completed/2027-01-02-358-after-360/pr361-AI_HANDOFF.md) · [主线接力](tasks/completed/2027-01-02-358-after-360/main-AI_HANDOFF.md)

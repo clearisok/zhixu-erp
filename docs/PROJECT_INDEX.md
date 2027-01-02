@@ -1,3 +1,5 @@
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#367 报价中心内部打印、附件分类命名与模板维护方案 v1](tasks/active/issue367/README.md) · [A4 样张](tasks/active/issue367/internal-print-sample.pdf) · [调研](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309192468) · 待评审，未实施
+
 2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#358](tasks/active/issue358-material-scroll.md) · [同步与合入授权](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308373010) · [#360 文件接收进度](tasks/active/issue353-upload-progress.md)
 
 2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#358 物料追踪连续浏览](tasks/active/issue358-material-scroll.md) · [Next](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
