@@ -1,11 +1,11 @@
-# 织序 Next · 国内领料批量补采
+# 织序 Next · 国内领料补采与合同附件防重
 
-2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [#309 修订](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采与故障隔离](tasks/active/issue309-domestic.md#修订批量补采与故障隔离)
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #344](https://github.com/clearisok/zhixu-erp/pull/344) · [#309 修订授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md)
 
-[上次发布](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8286956783)含 #313、#257。国内领料补采曾耗尽请求预算，[回退后原出运已恢复](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8288015563)。本次只修复原出运与补采的先后顺序、覆盖核对及失败隔离，保留报价与月度核对、原始出库、成本、分项权限及手工台账。
+国内领料补采只在原出运全部读取和核验后进行。补采不可用时，可信原出运和本轮空证据一起发布，未证实明细继续待核。保留原始出库、成本、报价和月度核对。沿用原预算，补采默认关闭。[上次补采回退](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8288015563)与本次开发复测分开记录。
 
-九张原报表按原有范围读取和校验。可选证据仅在此后按完整候选款号合批读取。补采不可用时，可信的原出运和同批空证据一起发布，未证实领料继续待核。权限、原报表及发布校验失败仍阻止发布。补采默认关闭。
+主线已含 #340。面辅料合同按实际附件防重，仅唯一有效主单、附件明确为空且通过本人权限与确认检查时允许上传。发送前再查，保留原有回执核验，附件不明或已存在时拦截。
 
-[修订复测](tasks/active/issue309-domestic.md#2027-01-02-修订复测)已完成，仅使用合成数据和隔离服务。整合方负责远端检查、合并、统一发布、启用及只读样本核对，用户验收。未关闭需求。
+本次只做分支整合和隔离复测。#309 由整合方核实 CI 后负责合并、发布和只读样本核对，业务验收由用户完成。#340 的发布和实际附件核对见 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。
 
-[上次交接](tasks/completed/2027-01-02-309-repair/CURRENT_STATE.md) · [内网操作](features/NEXT_EDGE.md) · [需求记录](https://github.com/clearisok/zhixu-erp/issues/309)
+[原主线](tasks/completed/2027-01-02-344-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-02-344-sync/344-CURRENT_STATE.md) · [内网规则](features/NEXT_EDGE.md)

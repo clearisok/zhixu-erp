@@ -12,11 +12,12 @@ import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
 import { createToolSite } from "../toolbox-site.ts";
 
-for (const [mode, linked] of [
+for (const [mode, linked, removed] of [
   ["Next", false], ["Intranet", false], ["Managed", false],
-  ["Intranet", true], ["Managed", true],
+  ["Intranet", true], ["Managed", true], ["Managed", false, true],
 ]) test(
-  mode + (linked ? " browser · select two uploaded invoices without another file import" :
+  mode + (removed ? " browser · empty list permits review despite an uploaded flag" :
+    linked ? " browser · select two uploaded invoices without another file import" :
     " browser · original upload confirmation and payment draft with a personal offline connection"),
   { skip: missing, timeout: 150000 },
   async (t) => {
@@ -140,6 +141,32 @@ for (const [mode, linked] of [
           );
           await visit("/toolbox/upload");
           assert.equal(await auto(), "false");
+        }
+        if (removed) {
+          const dir = join(tools.storage, actor);
+          await writeFile(join(dir, "offline-scenario"), "removed contract");
+          await select("#files", "contract.pdf");
+          await until("document.querySelector('#resultRows [data-task] button')?.innerText.includes('复核')", "review the scan");
+          assert.deepEqual(await ledger(), []);
+          assert.ok(await evaluate("document.querySelector('#uploadSelection').disabled"));
+          await click("#resultRows [data-task] button");
+          await has("已核对，附件为 0 份。");
+          await has("报表附件标记");
+          assert.ok(await evaluate("document.querySelector('#sheet').closest('dialog').innerText.includes('已上传')"));
+          await until("document.querySelector('#sheet')?.naturalWidth > 0", "render the reviewed PDF");
+          await screen("contract-files-review");
+          await click("[data-op=deliver]");
+          await until("!!document.querySelector('#exclusiveBatch') && !!document.querySelector('#approve')", "manual approval visible");
+          assert.ok(await evaluate("document.querySelector('#approve').disabled"));
+          await screen("contract-files-confirm");
+          await click("#exclusiveBatch");
+          assert.deepEqual(await ledger(), []);
+          await click("#approve");
+          await until("document.querySelector('#resultRows')?.innerText.includes('本次已上传')", "verified removed contract");
+          assert.deepEqual(await ledger(), ["1 contract-file"]);
+          await verifyRequests();
+          assert.deepEqual(errors, []);
+          return;
         }
         if (linked) await writeFile(join(tools.storage,actor,"offline-scenario"), "paired invoices");
         await select("#files", linked ? "linked.pdf" : "invoice.pdf");

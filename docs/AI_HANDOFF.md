@@ -1,13 +1,11 @@
-# 织序 Next · 国内领料批量补采
+# 织序 Next · 国内领料补采与合同附件防重
 
-2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [#309 修订](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采与故障隔离](tasks/active/issue309-domestic.md#修订批量补采与故障隔离)
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #344](https://github.com/clearisok/zhixu-erp/pull/344) · [#309 修订授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md)
 
-原绑定 `feat/module-309` 从干净的 `3d7e8667bd0a0e4709505ef582340fb6383b0ea9` 快进至上述主线，继续同一需求。先核对 [补采故障与恢复记录](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8288015563)，再按[修订说明](tasks/active/issue309-domestic.md#修订批量补采与故障隔离)复测。
+本轮从干净的 `feat/module-309` · `f6e86e1079a898512e8c88023413dc3e9de217c9` 合入上列主线。保留 #309 原出运保护和 #340 现行附件防重、分项授权、本人确认及回执校验。按两侧实际父提交保留历史证据，决策日志冻结在本轮整合提交。
 
-Python 在同一目录、会话和主表请求内一次性暂存本轮候选。Node 完成原出运后才调用补采，异常时不复制旧分类。仍用 v1 证据及原接收、消费校验。实际启用前核对三端版本和开关，观察脱敏的请求数、字节、净执行时间、有效证据行数及降级原因。
+复测包含模拟上游、临时数据库、Next 浏览器、独立工具断网测试，见[验证记录](tasks/active/issue309-domestic.md#同步合同附件防重主线)。保留三端开关及原接收和消费校验。
 
-[修订复测](tasks/active/issue309-domestic.md#2027-01-02-修订复测)已完成，仅使用合成数据和隔离服务。整合方负责远端检查、合并、统一发布、启用及只读样本核对，用户验收。未关闭需求。
+本次只做分支整合和隔离复测。#309 由整合方核实 CI 后负责合并、发布和只读样本核对，业务验收由用户完成。#340 的发布和实际附件核对见 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。
 
-核心提交 `06dd45db79deb761dc78f0a5ea7d57d571de0c2e`。后续提交只更新发布证据和复测记录。交付进展见 [#309](https://github.com/clearisok/zhixu-erp/issues/309)。
-
-[上次交接](tasks/completed/2027-01-02-309-repair/AI_HANDOFF.md) · [内网操作](features/NEXT_EDGE.md) · [需求记录](https://github.com/clearisok/zhixu-erp/issues/309)
+[原主线](tasks/completed/2027-01-02-344-sync/main-AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-02-344-sync/344-AI_HANDOFF.md) · [内网规则](features/NEXT_EDGE.md)

@@ -24,7 +24,7 @@ def offline(event, args):
 
 sys.addaudithook(offline)
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "ainuoke-bridge"))
-from ainuoke_bridge import edge_guard, edge_personal, edge_sessions, edge_upload
+from ainuoke_bridge import edge_guard, edge_personal, edge_sessions, edge_upload, contract_files
 from ainuoke_bridge.edge_plan import _engine
 
 
@@ -72,6 +72,11 @@ class UploadCheck(TestCase):
         context = ContextVar("connection", default=(test_batch.SESSION, self.key))
         self.enterContext(patch.object(delivery, "deliver", delivery.deliver))
         self.enterContext(patch.dict(test_batch.app.app.view_functions))
+        import batch
+        import fabric
+        self.enterContext(patch.object(self.erp, "contract_lookup", self.erp.contract_lookup))
+        self.enterContext(patch.multiple(batch, blocked=batch.blocked, result_state=batch.result_state))
+        self.enterContext(patch.object(fabric, "reconcile", fabric.reconcile))
         edge_upload.install(self.desk, context)
 
     def forward(self, msg, seconds):
@@ -185,6 +190,204 @@ class UploadCheck(TestCase):
         with q.db() as c:
             identity = c.execute("SELECT epoch, revision, granted FROM delivery WHERE job=?", (doc["id"],)).fetchone()
         self.desk.upload_grants = {doc["id"]: (tuple(identity), str(uuid4()))}
+
+    def flagged(self, number="M2600102", *, consent=True):
+        import queue_db as q
+        self.client.fake.confirmed.add("94")
+        self.client.prepare([("sample.pdf", self.samples.source([number]))])
+        self.client.run_one()
+        doc = self.client.get_doc()
+        self.assertTrue(doc["can_review"], doc["note"])
+        self.assertFalse(self.sent or self.client.fake.writes)
+        with q.db() as c:
+            api = json.loads(q.get(c, doc["id"])["info"])["api"]
+            self.assertEqual(api["records"][0]["报表附件标记"], "已上传")
+            self.assertEqual(api["records"][0]["附件数量"], "0")
+            self.assertEqual(api["attachment_status"], "empty")
+        if not consent:
+            return doc
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 200)
+        with q.db() as c:
+            identity = c.execute("SELECT epoch,revision,granted FROM delivery WHERE job=?", (doc["id"],)).fetchone()
+        self.enterContext(patch.dict(os.environ, TOOL_GRANT_SOCKET="private"))
+        self.enterContext(patch.object(edge_upload, "permitted", return_value=True))
+        self.desk.upload_grants = {doc["id"]: (tuple(identity), str(uuid4()))}
+        return doc
+
+    def test_mixed_contract_batch_only_empty_files_can_be_selected(self):
+        import queue_db as q
+        numbers = ["M2600102", "M2600103", "F26000011", "F26000012", "F26000013"]
+        for i, number in enumerate(numbers):
+            rid = str(i+94)
+            self.client.fake.main[number] = rid
+            if i != 4:
+                self.client.fake.confirmed.add(rid)
+            if i >= 3:
+                self.client.fake.files[rid] = [dict(self.erp.fabric_binding(rid, "F"),
+                    fileName="other.jpg", systemId=6080183, id=93)]
+        pages = [numbers[0], "", *numbers[1:]]
+        self.client.prepare([("sample.pdf", self.samples.source(pages))], proof=True)
+        for _ in numbers:
+            self.client.run_one()
+        rows = self.client.report()["documents"]
+        self.assertEqual((rows[0]["start"], rows[0]["end"]), (1, 2))
+        self.assertEqual([r["state"] for r in rows], ["ready"]*3 + ["exists"]*2)
+        selected = self.client.read("batches/" + self.client.bid + "/selection")["jobs"]
+        self.assertCountEqual([r["number"] for r in selected], numbers[:3])
+        self.assertFalse(self.sent or self.client.fake.writes)
+        self.assertEqual(self.client.grant(False, selected).status_code, 200)
+        for _ in selected:
+            self.client.run_one()
+        self.assertEqual([r["state"] for r in self.client.report()["documents"]], ["done"]*3 + ["exists"]*2)
+        self.assertEqual(len(self.client.fake.writes), 3)
+        with q.db() as c:
+            source = q.get(c, rows[0]["id"])["sha"]
+        self.assertNotEqual(next(r["payload"]["sha"] for r in self.sent if r["payload"]["number"] == numbers[0]), source)
+
+    def test_flagged_empty_single_review_and_no_replay(self):
+        self.flagged()
+        self.client.run_one()
+        self.assertEqual([s for s in self.steps if s != "read"], ["file"])
+        self.assertEqual(self.client.get_doc()["state"], "done")
+        self.assertNotIn("removedReview", self.sent[0]["payload"])
+        self.assertEqual(self.forward(self.sent[0], 180)["state"], "uncertain")
+        self.assertEqual(len(self.client.fake.writes), 1)
+
+    def test_flagged_empty_previous_attempt_blocks_manual(self):
+        import queue_db as q
+        doc = self.flagged(consent=False)
+        with q.db(True) as c:
+            c.execute("INSERT INTO fabric_attempts(number,job,main_id,sha,started) VALUES(?,?,?,?,?)",
+                      (doc["number"], doc["id"], "94", "a"*64, q.now()))
+        self.assertFalse(self.client.get_doc()["can_review"])
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 409)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_flag_changes_alone_do_not_invalidate_consent(self):
+        self.flagged("F26000012")
+        self.client.fake.confirmed.clear()
+        self.client.run_one()
+        self.assertEqual(self.client.get_doc()["state"], "done")
+        self.assertEqual([s for s in self.steps if s != "read"], ["file", "confirm"])
+
+    def test_amount_change_still_blocks(self):
+        self.flagged()
+        self.client.fake.before = "844.00"
+        self.client.run_one(ok=False)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def negative_flag(self):
+        # Keep the report flag negative even when a write has produced a file.
+        # The fixture binds the desk exchange on setup. The inner worker uses
+        # the fake directly, so cover both reads independently.
+        exchange = self.client.fake.exchange
+
+        def report(method, path, *args, **kwargs):
+            result = exchange(method, path, *args, **kwargs)
+            if path == self.erp.REPORT_PATH:
+                body = json.loads(result["dataList"])
+                body["rows"][0]["filezt"] = "未上传"
+                result["dataList"] = json.dumps(body)
+            return result
+
+        self.enterContext(patch.object(self.client.fake, "exchange", report))
+        self.enterContext(patch.object(self.erp, "_exchange", report))
+
+    def test_negative_flag_with_an_unrelated_image_blocks_both_modes(self):
+        self.negative_flag()
+        self.client.fake.files["94"] = [dict(self.erp.fabric_binding("94", "F"),
+            fileName="photo.jpg", systemId=6080183, id=92)]
+        self.client.prepare([("scan.pdf", self.samples.source(["F26000018"]))], proof=True)
+        self.client.run_one()
+        doc = self.client.get_doc()
+        self.assertEqual(doc["state"], "exists")
+        self.assertEqual(self.client.read("batches/" + self.client.bid + "/selection")["jobs"], [])
+        for review in (True, False):
+            self.assertEqual(self.client.grant(review, [doc]).status_code, 409)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_readback_relies_on_the_file_receipt_when_flag_lags(self):
+        import queue_db as q
+        doc = self.flagged()
+        self.negative_flag()
+        self.client.run_one()
+        self.assertEqual(self.client.get_doc()["state"], "done")
+        with q.db() as c:
+            info = json.loads(q.get(c, doc["id"])["info"])
+            self.assertEqual(info["api"]["records"][0]["报表附件标记"], "未上传")
+            self.assertEqual(info["api"]["records"][0]["附件数量"], "1")
+            self.assertTrue(info["receipt_proof"])
+            self.assertNotIn("报表已确认", info["api"]["summary"])
+        self.assertEqual(len(self.client.fake.writes), 1)
+
+    def test_readback_rejects_wrong_receipt_even_when_flag_is_positive(self):
+        self.flagged()
+        self.client.fake.fault = "receipt"
+        self.client.run_one()
+        self.assertEqual(self.client.get_doc()["state"], "uncertain")
+        self.assertEqual(len(self.client.fake.writes), 1)
+
+    def test_present_with_negative_flag_or_multiple_files(self):
+        for names in (["photo.jpg"], ["scan.pdf", "other.pdf"]):
+            raw = dict(report=self.erp.CONTRACT["F"], matched=False, attachment_status="conflict",
+                       records=[{"合同编号":"F26000012","附件数量":str(len(names)), "报表附件标记":"未上传"}],
+                       attachments=names)
+            result = contract_files.facts("F26000012", raw)
+            self.assertEqual(result["attachment_status"], "present")
+            self.assertFalse(contract_files.empty(result))
+            self.assertEqual(result["records"][0]["报表附件标记"], "未上传")
+
+    def test_unverified_list_is_not_empty(self):
+        raw = dict(report=self.erp.CONTRACT["M"], matched=False, attachment_status="conflict",
+                   records=[{"合同编号":"M2600102","附件数量":"0","报表附件标记":"已上传"}])
+        for change in ({}, {"attachments":None}, {"attachments":["other.pdf"]},
+                       {"attachments":[], "attachment_status":"unknown"}, {"attachments":[], "records":[]}):
+            with self.assertRaises(self.erp.Stop):
+                contract_files.facts("M2600102", {**raw, **change})
+
+    def test_flagged_lost_response_no_retry(self):
+        self.flagged()
+        self.client.fake.fault = "timeout"
+        self.client.run_one()
+        doc = self.client.get_doc()
+        self.assertEqual(doc["state"], "uncertain")
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 409)
+        self.assertEqual(len(self.client.fake.writes), 1)
+
+    def test_flagged_incomplete_file_list(self):
+        self.flagged()
+        exchange = self.client.fake.exchange
+        def incomplete(method, path, *args, **kwargs):
+            if path == self.erp.FILES_PATH:
+                return dict(isOk=True, fileInfoList=[], total=1)
+            return exchange(method, path, *args, **kwargs)
+        def change(msg, seconds):
+            with patch.object(self.client.fake, "exchange", incomplete):
+                return self.forward(msg, seconds)
+        with patch.object(edge_sessions, "call", change):
+            self.client.run_one()
+        self.assertTrue(self.sent)
+        self.assertFalse(self.client.fake.writes)
+        self.assertEqual(self.client.get_doc()["state"], "failed")
+
+    def test_flagged_recheck_after_consent(self):
+        self.flagged()
+        self.client.fake.files["94"] = [dict(self.erp.fabric_binding("94", "M"),
+                                      fileName="other.pdf", systemId=6080183, id=92)]
+        self.client.run_one(ok=False)
+        self.assertFalse(self.sent or self.client.fake.writes)
+
+    def test_flagged_intranet_sees_new_file(self):
+        self.flagged()
+        def change(msg, seconds):
+            self.client.fake.files["94"] = [dict(self.erp.fabric_binding("94", "M"),
+                                          fileName="other.pdf", systemId=6080183, id=92)]
+            return self.forward(msg, seconds)
+        with patch.object(edge_sessions, "call", change):
+            self.client.run_one()
+        self.assertTrue(self.sent)
+        self.assertFalse(self.client.fake.writes)
+        self.assertEqual(self.client.get_doc()["state"], "failed")
 
     def test_revocation_after_reservation_blocks_dispatch(self):
         self.queued_contract()

@@ -1,4 +1,27 @@
-# #326 v1.1 · 上传批次复核
+# #326 · 上传批次复核
+## 2027-01-02 · 同步第三批主线
+
+[本轮确认](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495)覆盖 [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) 与 `418778a833fa632f94588b9d93747387ab1285ba` 的五份文档及发布清单冲突。[原测试](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284696388)和[原 CI](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8285190525)基于前一版主线。保留双方代码和历史凭据，按 v1.3 在当前基线上重新核实。仅配套升级个人端和网站，不代传合同。正式发布与验收以 [#326 的记录](https://github.com/clearisok/zhixu-erp/issues/326) 为准。
+
+## 2027-01-01 · v1.3 按实际附件判定
+
+[最新决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284523259)适用于 [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) 中所有面料、辅料合同，替代下方 v1.2 的单号例外。保留 [#339 的导航](issue338-navigation.md)和[原整合记录](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284512725)。旧版测试与 CI 不用于本次合并。新提交复测和 CI 全部通过后获准合并、部署 Next。本人自行确认上传。
+
+验证应覆盖标记与附件两种反向差异、混合批次、单份与批量确认、单据状态与金额变化、发送前出现文件、实际回执不符和超时。变更只涉及[合同清单判定](../../features/NEXT_EDGE.md)与内网发送、回查。原始标记仍展示，原附件确认条件保留。用户在原批次重新核对后验收。无人工代传、私有例外、发票行为变更或数据库迁移。
+
+## 2027-01-01 · #340 整合与发布
+
+[追加授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284386922)覆盖下方 v1.2 的整合、复测、全部 CI 通过后合并并部署 Next，限原批准单份开通。用户自行确认盖章件。保留 [#339 导航改动](issue338-navigation.md)，将主线 `d53734b2cf7525d6cdc9068258cfd668f0af7c38` 合入原分支 `ce9c00db90a1ee7be1ca595663590589c1b10550`。原始审批、旧部署与隔离记录保留。授权与实际启用分开，发布和只读核对的结果以 [#326 记录](https://github.com/clearisok/zhixu-erp/issues/326)为准。
+
+## 2027-01-01 · v1.2 指定合同的单份复核
+
+[决定与边界](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284014488) · [v1.1 发布回执](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8283885101) · [实施条件](../../features/NEXT_EDGE.md)。原任务分支从已发布主线 `4a1b2e22c2f493934e931bee2cb92ebb5342fe17` 开发，仅隔离验证。
+
+1. 仅在两端具备同一有效限定授权时，允许处理曾删除旧件的那一份面料合同。原批次使用「重新核对本批」或单份核对。保留原单的「已上传」标记与实际附件数。无授权、过期、换人、重连或历史结果均不能直接确认。
+2. 仅当唯一生效主单匹配且完整清单为空，使用已有的「复核」和「核实并上传本份」。本人须看原件、金额和签章，确认未与他人重复办理。不能从「上传已通过」提交。保留对同号、同主单、相同原件、页码重叠、既有提交和结果未明的拦截。
+3. 确认后重新查本人和原单，192 内网执行时再取附件清单。证据一致才可发送这一份。按原流程回查凭据、归属和数量，失败不自动重传。无自动上传、删除、覆盖或回写旧标记的入口。
+
+隔离证据使用临时库、合成扫描件、模拟内网与真实浏览器。[批次测试](../../../server/integration/edge-upload-check.py)覆盖同一六页文件中五份合同均有标记冲突、只有获批两页可复核的场景，以及盖章缺失、授权变更、切换操作员、附件再现、清单不全及回执丢失。[浏览器测试](../../../server/integration/toolbox-writes-ui.integration.test.mjs)覆盖核对、禁止批量、本人确认与单次写入。无真实启用、上传或用户验收。
 
 ## 2027-01-01 · 第二批整合
 
