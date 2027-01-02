@@ -143,3 +143,29 @@ test("Totals use the complete scoped query before paging, per-style subtotals ne
   assert.equal(page({advice:true}).totals,null);
   assert.equal(page({},()=>[]).totals.count,0);
 });
+
+test("Continuous grouped material reads bound a large style while keeping complete headers, totals and stable order", () => {
+  const groups = ["A","B"].map((contract, i) => ({
+    id: contract, tracks: [{ items: [1], data: Array.from({ length: 31 }, (_, j) =>
+      sample(i * 31 + j, { contract, order: contract, style: j === 30 ? "AX-1" : "AX-2" }),
+    ) }],
+  }));
+  const query = (page, scroll, flat = false) => trackingPage({ day }, groups,
+    { ...opt, page, flat, scroll }, null, t => t.data);
+  const full = query(0, false);
+  assert.equal(full.total, 2);
+  assert.equal(full.items.length, 62);
+  const parts = [0, 1, 2].map(page => query(page, true));
+  assert.deepEqual(parts.map(r => r.items.length), [25, 25, 12]);
+  assert.deepEqual(parts.flatMap(r => r.items), full.items);
+  assert.equal(parts[0].total, 62);
+  assert.deepEqual(parts[0].totals, full.totals);
+  assert.equal(parts[1].totals, null);
+  assert.deepEqual(parts[0].subtotals["AX-2"], full.subtotals["AX-2"]);
+  assert.equal(parts[0].subtotals["AX-2"].count, 60);
+  assert.deepEqual(parts[0].headings["AX-2"].map(o => o.contract), ["A", "B"]);
+  assert.deepEqual(parts[0].contracts, full.contracts);
+  assert.deepEqual(parts[1].headings, {});
+  assert.deepEqual(parts[2].subtotals["AX-1"], full.subtotals["AX-1"]);
+  for (let i = 0; i < 3; i++) assert.deepEqual(query(i, true, true).items, query(i, false, true).items);
+});
