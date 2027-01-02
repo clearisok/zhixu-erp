@@ -88,6 +88,8 @@ class OfflineERP:
                 assert json.loads(kwargs["data"])["reportId"] in (6086359, 6086934)
         scenario = self.root / "offline-scenario"
         fault = scenario.read_text().strip() if scenario.exists() else ""
+        if not plan and fault == "removed contract":
+            self.upload.confirmed.add("94")
         if not plan and fault == "paired invoices":
             from billing_remote import COMPANY
             self.upload.invoice_rows = [

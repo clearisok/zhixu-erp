@@ -1,7 +1,9 @@
 # 织序 Next · #342 登录首屏与手册
 
-2027-01-02 · `fix/342-next-login-privacy` · main **418778a833fa632f94588b9d93747387ab1285ba** · [用户决定 v1](https://github.com/clearisok/zhixu-erp/issues/342) · [实现与检查](tasks/active/issue342-login.md) · [前一版接力](tasks/completed/2027-01-02-before-342/AI_HANDOFF.md)
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #343](https://github.com/clearisok/zhixu-erp/pull/343) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298009966) · [#342 登录首屏与手册](tasks/active/issue342-login.md)
 
-分支起点与 main 一致，工作树干净。Next 使用可信会话决定登录前可见内容，登录后的导航、角色和安全回跳沿用原逻辑。D342 限定 Next 身份核对与手册范围。普通 Server 保留 D-148。
+从干净的 `fix/342-next-login-privacy` · `debf6b3f57787d7891ab055d73a9b4996334d3b0` 同步上述主线。保留 [D342 和 D326-F](DECISION_LOG.md)、双方原始证据及登录修复的五个界面文件。仅在本分支解决冲突和复测。未授权合入 main、部署或代用户验收。
 
-[实现提交](https://github.com/clearisok/zhixu-erp/commit/6d2567298940465566eff9c4192723f51e347358)已核实送达。已绑定 D342，完成[入口测试](../server/integration/next-login-entry.integration.test.mjs)、全量源码测试和发布基线检查。后续在 [#342](https://github.com/clearisok/zhixu-erp/issues/342) 核对最终提交、PR 和远端检查。未授权合并、部署或代用户验收。
+用实际双亲提交绑定合并后的决策日志。按当前 main 核对发布基线、[首次访问与手册](../server/integration/next-login-entry.integration.test.mjs)和自动化检查。[原基线结果](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8297742882)仅供追溯。最新提交和远端结果见 [#342](https://github.com/clearisok/zhixu-erp/issues/342)。
+
+[同步前的主线](tasks/completed/2027-01-02-343-sync/main-AI_HANDOFF.md) · [同步前的修复分支](tasks/completed/2027-01-02-343-sync/343-AI_HANDOFF.md)

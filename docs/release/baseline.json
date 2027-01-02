@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "418778a833fa632f94588b9d93747387ab1285ba",
+  "baselineSha": "73311721246cfbeae0c3658262a166b67f30b0f2",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8504,6 +8504,45 @@
       "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
       "supersedes": "next-review-257-workshop-20261227",
       "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
+    },
+    {
+      "id": "next-326-removed-contract-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c246e0b9355f65f203abb1b3fac1ff9da18068a2",
+      "sha256": "20990d53ccf55fd0bb5847242c971678a85e5d5a7ad2aa19874bd977d8c41926",
+      "supersedes": "next-315-linked-review-managed-decisions-20270101",
+      "changeReason": "追加 #326 单份复核条件，仅限获批原件及本人确认，保留既有分项权限与防重规则。"
+    },
+    {
+      "id": "next-326-removed-contract-navigation-sync-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "a3c2bba0cdb5feef816e6ee7759c0b3d6ea6c87c",
+      "sha256": "20990d53ccf55fd0bb5847242c971678a85e5d5a7ad2aa19874bd977d8c41926",
+      "supersedes": "next-326-removed-contract-decisions-20270101",
+      "changeReason": "以整合 #339 后的两父提交复核并保留 #326 单份合同决策全文和原始证据。导航更新没有更改该决策。"
+    },
+    {
+      "id": "next-326-contract-files-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "28fe4a9451e5bc851b2d9aea124860fe473aa716",
+      "sha256": "c09d5409e4f952ec14a72d039a27968455feca86c8335f76f6ec6a1cbd4e5faf",
+      "supersedes": "next-326-removed-contract-navigation-sync-20270101",
+      "changeReason": "用户确认所有面辅料合同按实际附件清单防重，并保留原附件确认操作。保留已被替代的单份范围与整合证据。"
+    },
+    {
+      "id": "next-326-contract-files-main-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "24073412646e83135028a3d5b5464473e34d1bd2",
+      "sha256": "f9703148256320d67abf924fe3b6c389c3889106e0c6455df3aed4e68aec097c",
+      "mergeOf": [
+        "next-review-257-integrate-decisions-20270102",
+        "next-326-contract-files-decisions-20270101"
+      ],
+      "changeReason": "同步第三批主线，保留国内领料和报价月度核对决策，并按 D326-F 核实面辅料合同的实际附件。"
     },
     {
       "id": "next-login-342-decisions-20270102",
