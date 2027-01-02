@@ -848,24 +848,15 @@ main.zx-login.wn-login {
   font-size: 25px;
   font-weight: 600;
   letter-spacing: 0;
-}
-.wn-login .zx-login-intro {
-  font-size: 14px;
+  margin-bottom: 24px;
 }
 .wn-login .zx-login-note,
-.wn-login .zx-login-footer,
-.wn-login .zx-login-helper {
+.wn-login .zx-login-footer {
   display: none;
 }
 .wn-login .zx-login-submit {
   background: #4157d5;
   color: white;
-}
-.wn-login .zx-login-form-wrap .wn-guide {
-  display: block;
-  font-size: 13px;
-  color: #4157d5;
-  margin-top: 24px;
 }
 [data-next-desk="yes"] .ops-workspace :is(h1, h2, h3) {
   font-family: inherit;

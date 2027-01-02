@@ -26,7 +26,6 @@ export function juntoRequest(
     (!read && headers.origin !== juntoOrigin)
   )
     return "reject";
-  if (read && target.split("?")[0] === "/") return "workbench";
   return "allow";
 }
 

@@ -2,11 +2,13 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import {nextDeskEnabled} from "../../features/quote-center/authority/quote-authority";
+import { nextDeskEnabled } from "../../features/quote-center/authority/quote-authority";
+import { useServerSession } from "../../features/server-auth";
 import { buildInfo } from "../../features/runtime/build-info";
 
 export function BuildInfoIndicator() {
   const path = usePathname();
+  const session = useServerSession();
   useEffect(() => {
     console.info([
       "织序ERP",
@@ -17,7 +19,7 @@ export function BuildInfoIndicator() {
     ].join("\n"));
   }, []);
 
-  if (path === "/login") return null;
+  if (path === "/login" || (nextDeskEnabled() && session.status !== "authenticated")) return null;
   const environmentLabel = nextDeskEnabled() ? (buildInfo.buildId === "weaveops-next-junto-v5" ? "NEXT" : "LOCAL") : buildInfo.environment === "development" ? "DEV" : "PROD";
   return <output
     className="zhixu-build-indicator"
