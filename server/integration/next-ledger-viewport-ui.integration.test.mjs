@@ -128,7 +128,7 @@ async function exercise(t, nativeZoom) {
             Math.abs(innerWidth * devicePixelRatio - outerWidth) < 2`, "native window size");
           if (path === "materials") {
             await has("常规跟料");
-            await click("全部 26 列");
+            await click("全部列");
             await until("!!document.querySelector('.mt-wide table')", "wide material ledger");
           }
           await check(name, path === "materials");
@@ -175,7 +175,7 @@ async function exercise(t, nativeZoom) {
     await has("常规跟料");
     await has("斜纹布");
     assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.mt-columns button'), b => b.textContent)"),
-      ["常规跟料", "全部 26 列"]);
+      ["常规跟料", "全部列"]);
     await check("grouped", true);
     const strip = 'document.querySelector(".mt-total")';
     const total = await evaluate(strip + ".innerText");
@@ -216,7 +216,7 @@ async function exercise(t, nativeZoom) {
     await screen("w25-stock");
     await click("按款分组");
     await has("1–2 / 4");
-    await click("全部 26 列");
+    await click("全部列");
     await until("document.querySelectorAll('.mt-wide table').length === 2", "two styles");
     await check("wide", true);
     await screen("w28-materials-grouped");
@@ -289,7 +289,7 @@ async function exercise(t, nativeZoom) {
       assert.deepEqual(await pageRows(), secondPage, "export keeps the active page");
       return sheet.getSheetValues();
     };
-    await click("全部 26 列");
+    await click("全部列");
     const complete = await download();
     const netColumn = complete.getRow(1).values.indexOf("采购入库差");
     assert.ok(netColumn > 0);
@@ -330,7 +330,7 @@ async function exercise(t, nativeZoom) {
     await has("3–3 / 3");
     await checkExport(groupedFirst);
     await click("平铺列表");
-    await click("全部 26 列");
+    await click("全部列");
     await search("藏青");
     await has("筛选合计 · 4 行");
     const filtered = await download();

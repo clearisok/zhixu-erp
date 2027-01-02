@@ -2,7 +2,7 @@
 
 ## Next 到厂和个人字段组（D238、D239-P，2026-12-25）
 
-织序 PostgreSQL 0073 保留整批到厂、实际操作者与成员依据，0074 保存当前账号的个人字段组版本。都只追加。旧版回退保留新表和原有记录。[本机显示选择](../../features/next-desk/material-field-groups.ts)只使用独立键 `zhixu.server.material.field-selection.v1.<public-user-id>` 保存个人组 ID，选「全部 26 列」时仅移除此账号的该键。字段定义从当前会话读，无有效选择时按 [D351](../tasks/active/issue351-material-views.md) 显示全部列，不以偏好过滤合同或替代权限。不操作旧订单组键、Quote Center 数据、IndexedDB 或来源文件。
+织序 PostgreSQL 0073 保留整批到厂、实际操作者与成员依据，0074 保存当前账号的个人字段组版本。都只追加。旧版回退保留新表和原有记录。[本机显示选择](../../features/next-desk/material-field-groups.ts)只使用独立键 `zhixu.server.material.field-selection.v1.<public-user-id>` 保存个人组 ID，选「全部列」时仅移除此账号的该键。字段定义从当前会话读，无有效选择时按 [D351](../tasks/active/issue351-material-views.md) 显示全部列，不以偏好过滤合同或替代权限。不操作旧订单组键、Quote Center 数据、IndexedDB 或来源文件。
 
 ## Next 物料个人订单组（D232-P，2026-12-24）
 

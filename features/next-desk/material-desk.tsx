@@ -47,7 +47,7 @@ import {
 } from "../../server/cargo/tracking-values";
 import "./material-desk.css";
 
-const allFields = "全部 26 列";
+const allFieldsMode = "全部 26 列";
 type State = Options & {
   flat: boolean;
   advice: boolean;
@@ -342,8 +342,8 @@ export function MaterialDesk({
   }, [inDetail, ready, origin]);
   const area = advice ? "出运建议" : "物料详情";
   const custom = fields.current && fieldColumns(fields.current.ids, flat);
-  const cols = custom ?? fieldModes[allFields];
-  const selection = advice ? "advice" : fields.current?.ids.join(",") ?? allFields;
+  const cols = custom ?? fieldModes[allFieldsMode];
+  const selection = advice ? "advice" : fields.current?.ids.join(",") ?? allFieldsMode;
   const exportParams = new URLSearchParams(params);
   exportParams.delete("page");
   exportParams.set("exportFields", selection);
@@ -635,7 +635,7 @@ export function MaterialDesk({
                     </select>
                   )}
                   <button aria-pressed={!custom} onClick={() => switchFields("")}>
-                    {allFields}
+                    全部列
                   </button>
                 </div>
                 {option}

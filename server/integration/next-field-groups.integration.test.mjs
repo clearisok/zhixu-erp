@@ -98,8 +98,8 @@ test(
         await resize(1440);
         await visit("/materials");
         await has("斜纹布");
-        assert.deepEqual(await views(), ["全部 26 列"]);
-        assert.equal(await active(), "全部 26 列");
+        assert.deepEqual(await views(), ["全部列"]);
+        assert.equal(await active(), "全部列");
         assert.equal((await header()).length, 26);
         assert.doesNotMatch(await evaluate("document.body.innerText"), /回到常用列/);
         await screen("field-all-only");
@@ -149,7 +149,7 @@ test(
           "预计到柬日期",
           "已到厂数量",
         ];
-        assert.deepEqual(await views(), ["到厂核对", "全部 26 列"]);
+        assert.deepEqual(await views(), ["到厂核对", "全部列"]);
         assert.equal(await active(), "到厂核对");
         assert.deepEqual(await header(), columns);
         assert.deepEqual(await evaluate("[...document.querySelectorAll('.mt-custom tbody tr:first-child .mt-garment')].map(e=>e.textContent)"),
@@ -168,13 +168,13 @@ test(
         await has("到厂核对");
         await has("斜纹布");
         assert.deepEqual(await header(), columns);
-        await click("全部 26 列");
-        assert.equal(await active(), "全部 26 列");
+        await click("全部列");
+        assert.equal(await active(), "全部列");
         assert.equal((await header()).length, 26);
         await visit("/materials");
         await has("到厂核对");
         await has("斜纹布");
-        assert.equal(await active(), "全部 26 列");
+        assert.equal(await active(), "全部列");
         await click("到厂核对");
         await edit();
         await drag("品名", "对应色订单数", true);
@@ -230,10 +230,10 @@ test(
         await edit();
         await click("删除字段组");
         await click("确认删除");
-        await saved("全部 26 列");
+        await saved("全部列");
         await has("斜纹布");
-        assert.deepEqual(await views(), ["全部 26 列"]);
-        assert.equal(await active(), "全部 26 列");
+        assert.deepEqual(await views(), ["全部列"]);
+        assert.equal(await active(), "全部列");
         assert.equal((await header()).length, 26);
         await visit("/materials");
         await has("斜纹布");
@@ -289,7 +289,7 @@ test(
         for (const width of [390, 900, 1200, 1440]) {
           await resize(width);
           assert.deepEqual(await views(), [
-            groups[0].name, groups[1].name, "更多字段组", "全部 26 列",
+            groups[0].name, groups[1].name, "更多字段组", "全部列",
           ]);
           await screen("field-long-" + width);
           assert.ok(
@@ -315,8 +315,8 @@ test(
         await visit("/materials");
         await has(groups[0].name);
         await has("斜纹布");
-        assert.deepEqual(await views(), [groups[0].name, groups[1].name, "全部 26 列"]);
-        assert.equal(await active(), "全部 26 列");
+        assert.deepEqual(await views(), [groups[0].name, groups[1].name, "全部列"]);
+        assert.equal(await active(), "全部列");
         assert.equal((await header()).length, 26);
         assert.deepEqual(errors, []);
       },

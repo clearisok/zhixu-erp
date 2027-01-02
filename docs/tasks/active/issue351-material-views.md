@@ -10,7 +10,15 @@
 
 物料详情的最后一个按钮只显示「全部列」。此前的自建视图、更多字段组和选中状态不变。点「全部列」后仍显示并导出所有 26 个字段，继续使用原接口参数。核对零个、一个及多个自建视图的顺序，刷新、删除最后一组和导出结果。以下 v1 截图仅记录改名前的版本。
 
+![常规跟料在前，全部列在末尾](issue351-images/v11-views.png)
+
+本机 Chrome 隔离构建使用合成订单和临时数据库。[无自建视图](issue351-images/v11-all-only.png)时只有「全部列」。[桌面选中自建视图](issue351-images/v11-desktop.png)时「全部列」仍在末尾。[手机多视图](issue351-images/v11-mobile.png)下「更多字段组」在「全部列」之前。截图保留构建时的页脚版本，未覆盖旧证据。
+
 从干净的 `feat/351-material-views` · `b14f3c40f85fcd678420d839fa9b048f81a034f4` 同步已合入 [#349](https://github.com/clearisok/zhixu-erp/pull/349) 的 main `1728959f396ab442df32af9f2e438147b75785d0`。保留两边的决策、索引和[状态与接力记录](../completed/2027-01-02-352-sync-349/)，发布自测沿用主线每批 64 项的读取方式。仅 [#352](https://github.com/clearisok/zhixu-erp/pull/352) 最终提交的 CI 全部通过后可合入 main，不部署。
+
+同步提交 `d6794bf02fda8a1c09a7ae15ae60951b3b2d324b` 保留 D348、D351 及双方原始证据。此后追加 `mergeOf` 记录，核对合并后的决策日志。发布基线以新 main 核对，界面仍仅变更 [MaterialDesk](../../../features/next-desk/material-desk.tsx)。
+
+v1.1 已通过类型检查、lint、默认和 Next 前端构建、服务端构建、全量测试 1,169 项、发布自测 192 项、PR 基线解析 19 项及下列物料相关专项 35 项。各套件有重叠，无跳过。另用 Chrome 选中「常规跟料」，核实按钮文字与位置，切到「全部列」可见 26 个表头。Excel 回读也保留 26 列。最终 CI 和合并回执见 [#351](https://github.com/clearisok/zhixu-erp/issues/351)。
 
 ## v1 原始要求与历史对照
 

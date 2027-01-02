@@ -4,6 +4,6 @@
 
 从干净的 `feat/351-material-views` · `b14f3c40f85fcd678420d839fa9b048f81a034f4` 同步上述主线。保留 D348 和 D351 两条决策及原证据，沿用 #349 每批 64 项的历史证据自测。物料视图栏末尾显示「全部列」，保留全部字段及旧导出协议。
 
-核对[最新提交与 CI](https://github.com/clearisok/zhixu-erp/pull/352/checks) 和 [#351 交付回执](https://github.com/clearisok/zhixu-erp/issues/351)。只授权 CI 全部通过后合入 main，暂不部署，不代用户验收。
+v1.1 本地构建、全量测试、发布自测和 35 项物料相关专项均通过。核对[最新提交与 CI](https://github.com/clearisok/zhixu-erp/pull/352/checks) 和 [#351 交付回执](https://github.com/clearisok/zhixu-erp/issues/351)。只授权 CI 全部通过后合入 main，暂不部署，不代用户验收。
 
 [同步前主线](tasks/completed/2027-01-02-352-sync-349/main-AI_HANDOFF.md) · [同步前 #352](tasks/completed/2027-01-02-352-sync-349/352-AI_HANDOFF.md)

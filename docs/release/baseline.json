@@ -8645,6 +8645,18 @@
       "sha256": "1ce154f0c63cecae8cd9281c8abbef02b499846052de444cf94aa064c0a66bf2",
       "supersedes": "next-material-views-351-decisions-20270102",
       "changeReason": "按授权将 #347 所在主线同步至 #352。仅物料分支新增 D351，保留原文及全部历史，以双亲同步提交核对。"
+    },
+    {
+      "id": "next-material-views-351-sync-349-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d6794bf02fda8a1c09a7ae15ae60951b3b2d324b",
+      "sha256": "df8c94654ce4b1292d9a0e44c844628fef35d2f7eb11a1c31586148e75fac5e8",
+      "mergeOf": [
+        "next-material-views-351-sync-347-decisions-20270102",
+        "next-348-sync-347-decisions-20270102"
+      ],
+      "changeReason": "按用户 v1.1 决定将按钮简写为「全部列」。同步 #349，保留 D348 本人会话恢复、D351 个人视图顺序与两侧完整证据。"
     }
   ],
   "pages": [

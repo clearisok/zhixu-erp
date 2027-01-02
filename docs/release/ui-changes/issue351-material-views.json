@@ -10,10 +10,12 @@
   },
   "evidence": [
     "docs/tasks/active/issue351-material-views.md",
-    "docs/tasks/active/issue351-images/desktop.png",
-    "docs/tasks/active/issue351-images/mobile.png",
-    "docs/tasks/active/issue351-images/all-only.png",
+    "docs/tasks/active/issue351-images/v11-views.png",
+    "docs/tasks/active/issue351-images/v11-desktop.png",
+    "docs/tasks/active/issue351-images/v11-mobile.png",
+    "docs/tasks/active/issue351-images/v11-all-only.png",
     "server/integration/next-field-groups.integration.test.mjs",
-    "server/integration/next-ledger-viewport-ui.integration.test.mjs"
+    "server/integration/next-ledger-viewport-ui.integration.test.mjs",
+    "server/integration/next-tracking.integration.test.mjs"
   ]
 }
