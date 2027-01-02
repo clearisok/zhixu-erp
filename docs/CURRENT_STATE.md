@@ -1,15 +1,11 @@
-# 织序 Next · 实际到厂核对
+# 织序 Next · 实际到厂核对与独立快递
 
-2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [#341 实际到厂](tasks/active/issue341-arrival.md) · [用户批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)。仅在 #341 分支接入原有出运列和弹窗。独立快递先成批，再人工登记日期。核对意见不能解除出库、归属和历史登记限制。待同步最新主线和复测，未合入 main、未部署，正式环境不变。
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#341 核对与复测](tasks/active/issue341-arrival.md) · [批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)
 
-# 织序 Next · 合同附件防重、报价与国内领料
+直采总表和单合同原有「实际到厂」列支持按整票或明细处理待归批、待核对、待出库和旧登记冲突。未报关快递按整组和核实的运单成批，到厂另行登记。原票意见单独留存，不能抵消出库差异或代替签收。后补票号、旧票消失或范围变化时阻止重复签收。
 
-2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495) · [合同附件防重](tasks/active/issue326-batch-review.md) · [主线报价与月度核对](tasks/active/issue257-main.md) · [国内领料](tasks/active/issue309-domestic.md)
+保留主线 [#344 国内领料批量补采与原出运隔离](tasks/active/issue309-domestic.md)和 [#340 合同附件防重](https://github.com/clearisok/zhixu-erp/pull/340)，两项授权与运行开关不变。
 
-本人通过 192 内网重新核对面料、辅料合同。主单唯一有效且附件清单完整、明确为空，才可继续原手动确认。报表标记仅展示，发送前再查，上传后保留附件确认与回执核实。任何附件、已有提交或清单不明都拦截重传。
+初始分支已通过出运、迁移及桌面和手机隔离验证。主线同步后需复测。正式环境未执行 0085 和角色授权，未将 #341 合入 main、部署或进行用户验收。
 
-保留 #339 侧栏保护、#313 国内领料和跨日冲销校验、#257 报价细节与月度只读核对。上一版 [Next 发布记录](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8286956783)及[补采回退结果](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8288015563)独立保留。本次不启用额外采集，不改发票、付款、权限或数据结构。
-
-合并以本轮复测和 CI 通过为条件。部署、真实附件只读核对和用户自行确认分别以 [#326](https://github.com/clearisok/zhixu-erp/issues/326) 的实际记录为准。
-
-[原主线](tasks/completed/2027-01-02-340-main/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-02-340-main/340-CURRENT_STATE.md)
+[主线现状](tasks/completed/2027-01-02-341-sync/main-CURRENT_STATE.md) · [主线接力](tasks/completed/2027-01-02-341-sync/main-AI_HANDOFF.md) · [分支现状](tasks/completed/2027-01-02-341-sync/341-CURRENT_STATE.md) · [分支接力](tasks/completed/2027-01-02-341-sync/341-AI_HANDOFF.md)
