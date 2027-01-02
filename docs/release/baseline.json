@@ -8912,6 +8912,27 @@
       "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
       "supersedes": "next-334-material-sync-planning-20270102",
       "changeReason": "Preserve R16 planning on the material views integration commit."
+    },
+    {
+      "id": "next-334-contracts-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "694bfa46196ef86effccea69dd8fa7464f588da5",
+      "sha256": "464a0b5533208f620c1afb0e07f6005511d978f5d26ead500696216e3abde1de",
+      "mergeOf": [
+        "next-353-sync-352-decisions-20270102",
+        "next-334-views-sync-decisions-20270102"
+      ],
+      "changeReason": "Preserve both the contract review decisions and R16 planning decisions."
+    },
+    {
+      "id": "next-334-contracts-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "694bfa46196ef86effccea69dd8fa7464f588da5",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-views-sync-planning-20270102",
+      "changeReason": "Keep R16 planning on the contract review integration commit."
     }
   ],
   "pages": [

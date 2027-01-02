@@ -15,3 +15,5 @@
 已同步 [#355 合同复核](tasks/active/issue353-contract-queue.md)。保留金额对照、本人按批次确认和原回执校验。
 
 [同步前排单](tasks/completed/2027-01-02-336-sync-355/336-AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-355/main-AI_HANDOFF.md)
+
+整合点 `694bfa46` 的[本机复测](tasks/active/issue334-production-board.md#355-整合后复测)已完成。远端以 [PR #336](https://github.com/clearisok/zhixu-erp/pull/336/checks) 当前提交的检查为准。
