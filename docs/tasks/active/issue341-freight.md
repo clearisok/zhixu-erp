@@ -55,3 +55,13 @@ WEAVEOPS_TEST_JUNTO=1 WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-
   server/integration/{direct-freight,follow-page,follow-up,gps-model,next-tracking-index,start-follow,next-quantities}.test.mjs \
   server/integration/{migration-activation,ainuoke-storage-v2,fresh-start,production-board}.integration.test.ts
 ```
+
+## 同步 #364 后复测
+
+2027-01-02 · [PR #368](https://github.com/clearisok/zhixu-erp/pull/368) 于 `4221d1e87479c9c790b0d3ffb35b3b47092ed26a` 通过[发布基线](https://github.com/clearisok/zhixu-erp/actions/runs/53312389359)、[访问边界](https://github.com/clearisok/zhixu-erp/actions/runs/53312389342)及[服务端](https://github.com/clearisok/zhixu-erp/actions/runs/53312389369)三项检查。其间主线合入 [#364](https://github.com/clearisok/zhixu-erp/pull/364)。按[原同步范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)将 `86c6cabd96f541181f629bca32f3e89117808948` 同步至原开发分支。真实整合提交为 `33b418761dc30a7a6dfd639ef67da9c05a6d6dc6`，保留 D341-V4、D362、两侧状态原文和既有证据。上述远端检查仅属于同步前提交。
+
+主线引入的涤纶线规格用于换算需求。实收仍取本次核实的到厂份额。两处都用到的物料数量定义和浏览器测试已对照双方父提交检查。以上出运截图保持原版本。出运组件与登记服务没有因同步改动。
+
+同步后在干净的整合提交上重新构建 Junto Next。类型、lint（仅跳过本地临时目录）、项目测试 1,175 项、发布基线回归 192 项分别通过。上面的专项命令追加 `server/integration/next-field-groups.integration.test.mjs`，共通过 153 项、0 跳过。桌面与手机均再次完成同船两票和分批到厂，[同步后手机进度](issue341-freight-images/partial-364.png)显示 25 / 60 米。独立快递、原核对、连续浏览、字段权限与规格冲突均有覆盖。
+
+发布基线以 `npm run check:release-baseline -- --base-sha 86c6cabd96f541181f629bca32f3e89117808948` 复核，8 个 UI 文件通过。未改动线上业务数据、未执行正式迁移或上线。

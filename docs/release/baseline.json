@@ -9281,6 +9281,27 @@
         "next-358-upload-sync-decisions-20270102"
       ],
       "changeReason": "在 #361 主线同步提交保留双方原文，合并 D358 物料连续浏览和 D341-V4 分批实收的决策依据。"
+    },
+    {
+      "id": "next-341-v4-sync364-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "33b418761dc30a7a6dfd639ef67da9c05a6d6dc6",
+      "sha256": "922c12ac4fbeb6f604f44bdb32f0fac049e6b22e5b3a1bf8dd4c7ee1ac27793e",
+      "supersedes": "next-341-v4-sync361-rules-20270102",
+      "changeReason": "在 #364 主线同步提交中核实 #341 分批实收规则，保留本分支原有单侧修订与所有历史。"
+    },
+    {
+      "id": "next-341-v4-sync364-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "33b418761dc30a7a6dfd639ef67da9c05a6d6dc6",
+      "sha256": "6d8e850e0a532910b711d155b1f6cb2e816f564c8f205f5d4e957fe1d6b208c4",
+      "mergeOf": [
+        "next-341-v4-sync361-decisions-20270102",
+        "next-362-scroll-sync-decisions-20270102"
+      ],
+      "changeReason": "以 #364 同步提交保留 D341-V4 的出运登记及 D362 的物料紧凑平铺、换算和历史决定补充。"
     }
   ],
   "pages": [
