@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "c8a6168f460c973108d1c5bacf983ab70b4f3233",
+  "baselineSha": "cf92acd162f50259092ac0ae0d02a579f26c8fda",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8786,6 +8786,18 @@
         "next-335-cost-receipts-349-decisions-20270102"
       ],
       "changeReason": "同步 #356 后保留 D354 逐单物料拆合与缺失隔离、D348 个人会话恢复和 D335 成本核算保存与关停保护。"
+    },
+    {
+      "id": "next-335-cost-receipts-352-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "23a96e68cec0e5fc467871f14f4328c2fa759df2",
+      "sha256": "0027970a2510de9e7d6205e934d0ea50185003241ad663a629a90ccb658ca6f9",
+      "mergeOf": [
+        "next-material-views-351-sync-356-decisions-20270102",
+        "next-335-cost-receipts-356-decisions-20270102"
+      ],
+      "changeReason": "同步 #352 后保留 D351 物料详情视图和 D239-P 替代说明、D354 逐单物料规则、D348 个人会话恢复及 D335 核算保存与关停保护。"
     }
   ],
   "pages": [
