@@ -4,6 +4,10 @@
 
 2027-01-02 · Active · [方案](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8308430356) · [开发批准](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8308561228)。Next 直采有分配依据的出运页采用[追加事件](../database/migrations/0087_freight_events.sql)和[逐行验证](../server/cargo/freight-events.ts)。发票归属不变。同船操作号只关联所选海运发票。到厂按票和本次数量登记。覆盖存在差异就阻止整票物流登记的旧限制，保留旧签收防重、归并和独立快递依据。单据意见不增加实收。[实施与回退](tasks/active/issue341-freight.md)。
 
+### D371 · 恢复演练的停库与副本保留
+
+2027-01-02 · Active · [用户批准 v1](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609) · [运行边界](features/NEXT_DRILL.md)。[受管任务](../ops/edge/drill/drill.py)在最后使用后关闭隔离服务，失败或中断时保留副本。个人服务保留独占锁并直接接收终止信号。试报期及期满后均禁止自动删除。正式备份始终排除，执行清理须另行明确确认。
+
 ### D359 · 付款资料核对 v1
 
 2027-01-02 · Active，限 [#359 v1 获批范围](tasks/active/issue359-payment-materials.md)。工具箱第三项默认从一个完整 PP 只读核对。D279、D315 的收票、写入确认与历史继续由独立辅助入口承载。沿用 D326 的可见性和分项授权。付款核对不带写入许可，不创建或更新 PP，不自动补传，不送审、不付款。

@@ -1,0 +1,27 @@
+[Unit]
+Description=Next rehearsal report only (seven days)
+After=docker.service
+ConditionPathExists=/run/docker.sock
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/data/weaveops-next-20261222
+ExecStart=/usr/bin/python3 -IB /usr/local/libexec/next-drill-v1/drill.py report
+UMask=0077
+TimeoutStartSec=15min
+Nice=18
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+ReadOnlyPaths=/data/weaveops-next-20261222
+ReadWritePaths=/var/log/next-drill-v1

@@ -1,0 +1,11 @@
+[Unit]
+Description=Next drill sweep
+
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=15min
+AccuracySec=1s
+Unit=next-drill-v1-sweep.service
+
+[Install]
+WantedBy=timers.target
