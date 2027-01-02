@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "afecb4a7e952dbd6e615905f055862c541fbae02",
+  "baselineSha": "4ecbfdbb3f5131225794f95832bf8d9ac76d48d9",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8564,6 +8564,39 @@
         "next-309-optional-batch-decisions-20270102"
       ],
       "changeReason": "保留 #340 实际附件防重及 #344 按候选款号补采的两侧决策和各自的授权边界。"
+    },
+    {
+      "id": "next-login-342-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6d2567298940465566eff9c4192723f51e347358",
+      "sha256": "a9616225e4bce292062184e9b386a8e4c4dae4e82114f0905670d957f74207f4",
+      "supersedes": "next-review-257-integrate-decisions-20270102",
+      "changeReason": "记录 #342 在 Next 登录前隐藏工作台和操作指导，保留已登录导航与原站行为。"
+    },
+    {
+      "id": "next-login-342-main-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9aa50180bc2e154cc0913e58cdfd8206909771b0",
+      "sha256": "784f877b561ff795514b41431855a3b5e0d19724894acf0bb562e26b096742f9",
+      "mergeOf": [
+        "next-326-contract-files-main-decisions-20270102",
+        "next-login-342-decisions-20270102"
+      ],
+      "changeReason": "同步 #340 所在主线到 #343，保留 D326-F 合同附件防重和 D342 登录前可见范围，两项决定各自的历史证据不变。"
+    },
+    {
+      "id": "next-login-342-344-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "01f7b08a85032257a93860843770110ab73078db",
+      "sha256": "63736172ae9829ff2c2c46644a55c0f4de36ab9c00aec07cde6032f3cc5f78a7",
+      "mergeOf": [
+        "next-309-344-contract-sync-decisions-20270102",
+        "next-login-342-main-decisions-20270102"
+      ],
+      "changeReason": "在 #343 同步含 #344 的主线，保留 D309 补采隔离、D326-F 合同附件防重和 D342 登录前可见范围的全部历史。"
     }
   ],
   "pages": [

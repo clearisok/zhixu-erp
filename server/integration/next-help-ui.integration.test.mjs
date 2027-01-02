@@ -47,8 +47,13 @@ test(
           await visit("/login");
           await has(web ? "登录 WeaveOps" : "登录织序");
           await title("登录");
-          await link("a.wn-guide");
+          assert.equal(
+            await evaluate("document.querySelectorAll('.wn-guide,.zx-login-intro,a[href*=manual]').length"),
+            0,
+          );
+          assert.doesNotMatch(await evaluate("document.body.textContent"), /试用账号|启动窗口|Junto 版|使用手册|使用帮助/);
           await screen("login-" + width);
+          await login("follow");
           await visit(route);
           await has("打开「订单流程」");
           if (web) {
@@ -71,7 +76,6 @@ test(
             await evaluate("document.querySelectorAll('article').length"),
             46,
           );
-          await login("follow");
           await visit(
             "/workbench?space=buy&focus=" +
               f.primary +

@@ -76,7 +76,7 @@ export function AnimatedLoginPage() {
     </section>}
     <section className="zx-login-panel" aria-labelledby="login-heading">
       <div className="zx-login-form-wrap">
-        {next?<><NextBrand /><h2 id="login-heading">{junto ? "登录 Next 工作台" : "登录本地工作台"}</h2><p className="zx-login-intro">{junto ? "请使用 Junto 版 WeaveOps 账号登录" : "试用账号 demo · 密码显示在启动窗口"}</p></>:<><div className="zx-login-mobile-brand"><span className="zx-login-mark" aria-hidden="true">织</span><strong>织序 ZHIXU</strong></div>
+        {next?<><NextBrand /><h2 id="login-heading">{junto ? "登录 Next 工作台" : "登录本地工作台"}</h2></>:<><div className="zx-login-mobile-brand"><span className="zx-login-mark" aria-hidden="true">织</span><strong>织序 ZHIXU</strong></div>
         <h2 id="login-heading">登录到织序工作台</h2><p className="zx-login-intro">欢迎回来，让每一份协作井然有序。</p></>}
         {localMode ? <div className="zx-login-state"><p>当前版本使用本地工作台身份，无需在此输入密码。</p><a href="/quote-center">进入工作台 →</a></div>
           : session.status === "checking" || session.status === "authenticated" ? <p className="zx-login-state" role="status">{session.status === "checking" ? "正在确认登录状态…" : "登录成功，正在进入工作台…"}</p>
@@ -86,12 +86,11 @@ export function AnimatedLoginPage() {
             <label htmlFor="login-password">密码</label><div className="zx-login-password"><input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="输入你的密码" value={password} onChange={event => setPassword(event.target.value)} onFocus={() => setPasswordFocused(true)} onBlur={() => setPasswordFocused(false)} required disabled={submitting} /><button type="button" className="zx-login-reveal" aria-label={showPassword ? "隐藏密码" : "显示密码"} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)} disabled={submitting}><EyeIcon open={showPassword} /></button></div>
             <div className="zx-login-options">
               <label className="zx-login-remember" htmlFor="login-remember"><input id="login-remember" name="rememberMe" type="checkbox" checked={rememberMe} onChange={event => setRememberMe(event.target.checked)} disabled={submitting} />保持登录 5 天</label>
-              <span className="zx-login-helper">忘记密码？请联系系统管理员</span>
+              {!next && <span className="zx-login-helper">忘记密码？请联系系统管理员</span>}
             </div>
             {error && <p className="zx-login-error" ref={errorElement} role="alert" tabIndex={-1}>{error}</p>}
             <button className="zx-login-submit" aria-label={submitting ? "正在登录" : loginLabel} type="submit" disabled={submitting}><span>{submitting ? "正在登录…" : loginLabel}</span><span aria-hidden="true">{submitting ? "· · ·" : "→"}</span></button>
           </form>}
-        {next&&<a className="wn-guide" target="_blank" rel="noreferrer" href={junto ? "/manual/web.html" : "/manual/index.html"}>{junto ? "网页版使用帮助" : "打开图文使用手册"} ↗</a>}
         <p className="zx-login-note"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2" /><path d="M6 8V6a4 4 0 0 1 8 0v2" /></svg>你的工作空间，安心有序。</p>
       </div>
       <footer className="zx-login-footer"><span>织序 · 让协作井然有序</span><span>用心做好每一步</span></footer>

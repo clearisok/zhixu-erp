@@ -62,8 +62,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <LocalDataBootstrap>
             <QuoteServerBoundary>{children}</QuoteServerBoundary>
           </LocalDataBootstrap>
+          <BuildInfoIndicator />
         </ServerSessionProvider>
-        <BuildInfoIndicator />
       </body>
     </html>
   );
