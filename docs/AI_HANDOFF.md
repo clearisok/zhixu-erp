@@ -21,3 +21,5 @@
 同步提交 `2d5a123699c71645c71ffaed71d2b66638ed6b83` 保留 D357 和 D358 两个决策分支及原业务规则。补充缓存时间不变时的连续滚动回归，核对取消后版本变化、合同集合、明细与导出。以 [#357](https://github.com/clearisok/zhixu-erp/issues/357) 回链的最终提交验证结果为准。
 
 分支 `3864046c30e81ff558155ce6cd85dc8c7b124aaf` 随后与 [#364 主线](https://github.com/clearisok/zhixu-erp/pull/364) 同步。保留[物料规格换算接力](tasks/completed/2027-01-02-357/main-364-AI_HANDOFF.md)及历史记录。核对物料规格、取消过滤、平铺浏览与导出。
+
+同步提交 `e32fd22e05515eaa819804abd06aaaf8b4abd319` 保留 D357、D358、D362 的完整决策历史和规则文本。取消过滤保留于物料需求和导出读取，规格限制保留于物料提交路径。以 [#357](https://github.com/clearisok/zhixu-erp/issues/357) 回链的最终提交复测结果为准。

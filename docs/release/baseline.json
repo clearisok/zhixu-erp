@@ -9299,6 +9299,27 @@
       "sha256": "3eedd7e5051b7df467b91a0b5a90b5fceb83e8ec52028c8b5a69a7c09362b081",
       "supersedes": "next-357-sync360-rules-20270102",
       "changeReason": "同步 #361 后复核 D357 业务规则，保留原冻结记录，内容与同步前一致。"
+    },
+    {
+      "id": "next-357-sync364-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e32fd22e05515eaa819804abd06aaaf8b4abd319",
+      "sha256": "93ecc752c28d867b8a4255d86de0fe98a14c40356218dccb7ed2f946c5860f0a",
+      "mergeOf": [
+        "next-357-sync361-decisions-20270102",
+        "next-362-scroll-sync-decisions-20270102"
+      ],
+      "changeReason": "同步 #364，保留 D357 销售合同取消、D358 物料追踪滚动和 D362 物料换算的决定及双方完整历史。"
+    },
+    {
+      "id": "next-357-sync364-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "e32fd22e05515eaa819804abd06aaaf8b4abd319",
+      "sha256": "3eedd7e5051b7df467b91a0b5a90b5fceb83e8ec52028c8b5a69a7c09362b081",
+      "supersedes": "next-357-sync361-rules-20270102",
+      "changeReason": "同步 #364 后复核 D357 业务规则，保留原冻结记录，内容与同步前一致。"
     }
   ],
   "pages": [
