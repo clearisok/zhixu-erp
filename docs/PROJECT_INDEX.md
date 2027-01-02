@@ -1,3 +1,19 @@
+2027-01-02 · main **ae6a0f6d4de2e338ad9b414a281687bae7191e86** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [合同复核](tasks/active/issue353-contract-queue.md)
+
+2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [物料视图](tasks/active/issue351-material-views.md)
+
+2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [逐单物料](tasks/active/issue354-material-reconciliation.md)
+
+2027-01-02 · main **1728959f396ab442df32af9f2e438147b75785d0** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [会话恢复](tasks/active/issue348-recovery.md)
+
+2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [上传时区](features/NEXT_EDGE.md)
+
+2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [登录与手册](tasks/active/issue342-login.md)
+
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md)
+
+2027-01-01 · main **07dfbdc9aedeb372cf85b5f698d41f80a7dac073** · [#334 生产排单 R16](tasks/active/issue334-production-board.md) · [排单](features/SERVER_PRODUCTION_PLANNING.md) · [D334](DECISION_LOG.md#d334--next-生产排单-r16)
+
 2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [#353 合同金额与统一确认](tasks/active/issue353-contract-queue.md) · [v1 用户授权](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091) · [现状](CURRENT_STATE.md) · [交接](AI_HANDOFF.md)
 
 2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [PR #352](https://github.com/clearisok/zhixu-erp/pull/352) · [#351 物料视图 v1.1](tasks/active/issue351-material-views.md) · [用户文案与合并决定](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8300220098) · [#356 逐单申购](tasks/active/issue354-material-reconciliation.md) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)

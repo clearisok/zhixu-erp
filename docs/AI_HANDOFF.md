@@ -1,15 +1,19 @@
-# 织序 Next · 合同金额核对与待上传清单
+# R16 生产排单 · feat/module-334
 
-2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [#353 合同金额与统一确认](tasks/active/issue353-contract-queue.md) · [v1 用户授权](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091)
+2027-01-02 · main **ae6a0f6d4de2e338ad9b414a281687bae7191e86** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md)
 
-`fix/353-contract-review-queue` 已同步上述主线并保留 D353。只调整 Next 的合同核对与本人确认，不改外部引擎或内网传输协议。网页与个人服务需配套更新。保留读写权限、时区挂载和每份回执。旧页面不得直接提交差异合同。
+保留排单交付 c3174ee1 与主线全部改动。原任务工作树干净后执行同步。0084 已被主线工具箱使用，未发布的排单迁移顺延至 0085。整合提交 894f36f5。确认下线按本段实产结束，仅暂停返排。看板复用原请求核对机制，保留原零排量记录。严禁将本次授权用作正式库、合并或部署许可。
 
-实现与 D353 冻结点 `ebaab42b7723ff9fdd05002ce561a0b12f07c841`。[隔离回归](tasks/active/issue353-contract-queue.md)已验证复核、撤销、刷新、取消均无上传，统一确认后每份仅提交一次。历史文档累计超过单批上限，测试改成沿用主线每批最多 64 条，原检查全部保留。所有最新 CI 通过后才可合并。正式发布前确认双端当前版本、在途任务、备份与回退，发布后只读核验。本人重新核对并确认真实上传。
+已同步 [#343 登录首屏与手册](tasks/active/issue342-login.md)。保留未登录直达登录页、工作台与版本角标的身份保护、手册及配图会话校验。排单逻辑仍为 abbd1234。同步 [#347 上传时区修订](features/NEXT_EDGE.md#346--上传服务的上海时区)，保留附件检查和本人重新确认。本次没有上传、操作生产服务或修改正式库。
 
-保留 [#349 个人会话恢复](tasks/active/issue348-recovery.md) 和登录保护。本人启用且站内会话有效时可自动恢复或按需重连，暂停、解绑和停用均不恢复。恢复连接后需重新核对，旧的复核、上传和草稿确认不随连接恢复。接收端与内网个人端的发布由 [#348](https://github.com/clearisok/zhixu-erp/issues/348) 单独跟踪。
+保留 [#349 个人会话恢复](tasks/active/issue348-recovery.md) 的账号开关和有效登录校验。重连不恢复上传或付款确认，仍需由本人重新核对。
 
-保留 [#356 逐单物料核对](https://github.com/clearisok/zhixu-erp/pull/356) 的完整报表拆合判定和缺失隔离，沿用已验证的旧行和时间，发布与真实核对见 [#354](https://github.com/clearisok/zhixu-erp/issues/354)。本次合同流程不改同步和采集。
+已同步 [#356 逐单物料](tasks/active/issue354-material-reconciliation.md)。保留可核实的申购拆分、合并与缺行局部待核规则。
 
-保留 [#352 物料详情视图](https://github.com/clearisok/zhixu-erp/pull/352) 的自建视图优先与全部列置尾。#352 本次暂不发布。正式站只从核实的已发布版本加上 #353 的合同增量构建，核验源码与已合并差异一致，单独记录运行版本。
+已同步 [#352 物料视图](tasks/active/issue351-material-views.md)。自建视图优先，全部列置尾。
 
-[合并与发布记录](https://github.com/clearisok/zhixu-erp/issues/353) · [同步前主线原文](https://github.com/clearisok/zhixu-erp/blob/cf92acd162f50259092ac0ae0d02a579f26c8fda/docs/AI_HANDOFF.md) · [同步前分支原文](https://github.com/clearisok/zhixu-erp/blob/816842ed490b47702c281db1bfe86ab2c58598d0/docs/AI_HANDOFF.md)
+已同步 [#355 合同复核](tasks/active/issue353-contract-queue.md)。保留金额对照、本人按批次确认和原回执校验。
+
+[同步前排单](tasks/completed/2027-01-02-336-sync-355/336-AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-355/main-AI_HANDOFF.md)
+
+整合点 `694bfa46` 的[本机复测](tasks/active/issue334-production-board.md#355-整合后复测)已完成。远端以 [PR #336](https://github.com/clearisok/zhixu-erp/pull/336/checks) 当前提交的检查为准。

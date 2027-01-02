@@ -48,6 +48,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     const recordsFile = "0081_toolbox_plan_records.sql";
     const estimatesFile = "0082_quote_plan_estimates.sql";
     const grantsFile = "0084_toolbox_user_grants.sql";
+    const boardFile = "0085_production_board.sql";
     const followupsFile = "0083_quote_revision_followups.sql";
     const throughFx = CURRENT_MIGRATION_FILES.filter(file => Number(file.slice(0, 4)) <= 77);
     const mergeFile = "0076_shipment_merges.sql";
@@ -66,6 +67,7 @@ test("server migration activation safety uses only a disposable PG16 container",
     for (const [label, files] of [
       ["empty", []], ["main", mainFiles], ["quote", quoteFiles],
       ["integrity", [...quoteFiles, integrityFile]],
+      ["board", [...throughFx, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]],
       ["grants", [...throughFx, actionsFile, planFile, recordsFile, estimatesFile, followupsFile]],
       ["prior", [...throughFx, actionsFile, planFile, recordsFile, estimatesFile]],
       ["records", [...throughFx, actionsFile, planFile, recordsFile]],
@@ -141,21 +143,22 @@ test("server migration activation safety uses only a disposable PG16 container",
         const ledger = async () => (await pool.query("SELECT * FROM schema_migrations ORDER BY version")).rows;
         const before = files.length ? await ledger() : [];
         const pending = CURRENT_MIGRATION_FILES.filter(file => !installed.has(file));
-        if (label === "grants") assert.deepEqual(pending, [grantsFile]);
-        else if (label === "prior") assert.deepEqual(pending, [followupsFile, grantsFile]);
-        else if (label === "records") assert.deepEqual(pending, [estimatesFile, followupsFile, grantsFile]);
-        else if (label === "outbound") assert.deepEqual(pending, [recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "plan") assert.deepEqual(pending, [actionsFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "actions") assert.deepEqual(pending, [planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "estimates") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, followupsFile, grantsFile]);
-        else if (label === "fx") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "merges") assert.deepEqual(pending, [fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
-        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile]);
+        if (label === "board") assert.deepEqual(pending, [boardFile]);
+        else if (label === "grants") assert.deepEqual(pending, [grantsFile, boardFile]);
+        else if (label === "prior") assert.deepEqual(pending, [followupsFile, grantsFile, boardFile]);
+        else if (label === "records") assert.deepEqual(pending, [estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "outbound") assert.deepEqual(pending, [recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "plan") assert.deepEqual(pending, [actionsFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "actions") assert.deepEqual(pending, [planFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "estimates") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "fx") assert.deepEqual(pending, [actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "merges") assert.deepEqual(pending, [fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "changes") assert.deepEqual(pending, [mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "fields") assert.deepEqual(pending, [changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "arrivals") assert.deepEqual(pending, [fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "groups") assert.deepEqual(pending, [arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "demand") assert.deepEqual(pending, [groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
+        else if (label === "integrity") assert.deepEqual(pending, [demandFile, groupsFile, arrivalsFile, fieldsFile, changesFile, mergeFile, fxFile, actionsFile, planFile, recordsFile, estimatesFile, followupsFile, grantsFile, boardFile]);
         else assert.ok(pending.includes(integrityFile));
         assert.deepEqual((await inspectMigrationStatus(pool, directory)).pending, pending);
         assert.deepEqual((await runMigrations(pool, directory)).applied, pending);
@@ -196,7 +199,7 @@ test("server migration activation safety uses only a disposable PG16 container",
           const trim = await pool.query("SELECT name,default_usage FROM quote_master_trims WHERE id='sample'");
           assert.deepEqual(trim.rows, [{ name: "Trim", default_usage: label === "main" ? null : "1.125" }]);
         }
-        for (const table of ["quote_revision_followups", "quote_plan_estimates", "quote_plan_estimate_confirmations", "quote_fx_defaults", "quote_fx_prices", "quote_fx_batches", "quote_fx_decisions", "quote_fx_brand_rates", "quote_fx_receipts", "quote_fx_drafts", "quote_fx_adoptions", "quote_fx_observations", "personal_material_field_revisions", "personal_order_groups", "personal_order_group_members", "personal_order_group_revisions"]) {
+        for (const table of ["production_board_workspace", "production_board_journal", "quote_revision_followups", "quote_plan_estimates", "quote_plan_estimate_confirmations", "quote_fx_defaults", "quote_fx_prices", "quote_fx_batches", "quote_fx_decisions", "quote_fx_brand_rates", "quote_fx_receipts", "quote_fx_drafts", "quote_fx_adoptions", "quote_fx_observations", "personal_material_field_revisions", "personal_order_groups", "personal_order_group_members", "personal_order_group_revisions"]) {
           assert.equal((await pool.query(`SELECT 1 FROM ${table} LIMIT 1`)).rowCount, 0);
         }
         if (label === "prior") {
@@ -213,6 +216,24 @@ test("server migration activation safety uses only a disposable PG16 container",
           await assert.rejects(pool.query(insert, ["v2", "v2", {}, actor]), { code: "23514" });
           await pool.query("CREATE ROLE quote_trial NOLOGIN");
           await pool.query(await readFile(resolve("scripts/local-edition/access.sql"), "utf8"));
+          const boardAccess = await pool.connect();
+          try {
+            await boardAccess.query("BEGIN");
+            await boardAccess.query("SET LOCAL ROLE quote_trial");
+            for (const revision of [1, 2]) {
+              await boardAccess.query("INSERT INTO production_board_workspace(data) VALUES($1) ON CONFLICT(singleton) DO UPDATE SET data=excluded.data", [{revision}]);
+            }
+            assert.equal((await boardAccess.query("SELECT data FROM production_board_workspace WHERE singleton")).rows[0].data.revision, 2);
+            await boardAccess.query("INSERT INTO production_board_journal(revision,actor_id,request_id,action,plan,release) VALUES(1,$1,NULL,'{}','{}','{}')", [actor]);
+            assert.equal((await boardAccess.query("SELECT release FROM production_board_journal")).rowCount, 1);
+            for (const table of ["production_board_workspace", "production_board_journal"]) {
+              assert.equal((await boardAccess.query("SELECT has_table_privilege(current_user, $1, 'DELETE, TRUNCATE') AS can_clear", [table])).rows[0].can_clear, false);
+            }
+            await assert.rejects(boardAccess.query("UPDATE production_board_journal SET plan='{}'"), { code: "42501" });
+          } finally {
+            await boardAccess.query("ROLLBACK");
+            boardAccess.release();
+          }
           const acl = await pool.query(`SELECT privilege_type FROM information_schema.role_table_grants
             WHERE grantee='quote_trial' AND table_name='quote_revision_followups' ORDER BY privilege_type`);
           assert.deepEqual(acl.rows.map(r => r.privilege_type), ["INSERT", "SELECT"]);
