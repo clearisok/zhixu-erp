@@ -93,7 +93,7 @@ export function BatchArrival({
     >
       <Facts
         rows={[
-          [batch.expressByDay ? "快递批次" : "发票号", shipmentTitle(batch)],
+          [batch.expressByDay || batch.independentWaybill ? "快递批次" : "发票号", shipmentTitle(batch)],
           [
             "整批范围",
             <span key="scope">

@@ -480,6 +480,8 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
         evidence.lx === m.kind &&
         evidence.BillNo === b.dispatch &&
         evidence.Num === b.qty;
+      if (evidence && evidence.lx === m.kind && evidence.BillNo === b.dispatch)
+        b.ledgerQty = qty(evidence.Num) ?? undefined;
       if (!verified) {
         b.ledgerIssue = !evidence ? "缺少唯一出运依据" :
           evidence.lx !== m.kind || evidence.BillNo !== b.dispatch ?

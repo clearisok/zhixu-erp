@@ -1,3 +1,5 @@
+import { readDecisions, type StoredDecision } from "./express-batches.js";
+import { decisionIndex, prepareDecision } from "./shipment-decisions.js";
 import { planningView, readPlanningScope } from "./planning-view.js";
 import { routeMerge } from "./merge-routes.js";
 import { transitScope, transitTimes } from "./transit-times.js";
@@ -99,7 +101,8 @@ export async function routeGps(
   const changes = /^\/api\/v1\/cargo\/(material-notes|material-changes(?:\/(?:read|[a-f0-9]{64}))?)$/.exec(pathname)?.[1];
   const demand = pathname === "/api/v1/cargo/demand";
   const merge = pathname === "/api/v1/cargo/shipment-merges" || pathname === "/api/v1/cargo/shipment-merges/preview";
-  const action = pathname === "/api/v1/cargo/shipment-actions";
+  const decide = pathname === "/api/v1/cargo/shipment-decisions";
+  const action = decide || pathname === "/api/v1/cargo/shipment-actions";
   const reviewShipment = pathname === prefix + "/shipment-review";
   const arrival = pathname === "/api/v1/cargo/arrivals";
   const fields = pathname === "/api/v1/cargo/field-groups";
@@ -125,7 +128,7 @@ export async function routeGps(
   if (!actor) throw new HttpError(401, "authentication_required", "需要登录");
   if (changes) return routeChanges(request, response, deps, edition, actor, p, changes);
   if (merge) return routeMerge(request,response,deps,edition,actor,p,pathname.endsWith("/preview"));
-  if (action) return routeShipmentAction(request, response, deps, edition, actor, p);
+  if (action) return routeShipmentAction(request, response, deps, edition, actor, p, decide);
   if (arrival) return routeArrival(request, response, deps, edition, actor, p);
   if (fields) return routeFieldGroups(request, response, deps, edition, actor, p);
   if (groups) return routeOrderGroups(request, response, deps, edition, actor, p);
@@ -202,6 +205,7 @@ export async function routeGps(
       bad();
   }
   const c = await deps.pool.connect();
+  let decisions: StoredDecision[] = [];
   let actions: Awaited<ReturnType<typeof readShipmentActions>> = [];
   let merges: Awaited<ReturnType<typeof readMerges>> = [];
   let receipts: Awaited<ReturnType<typeof readArrivals>> = [];
@@ -229,9 +233,10 @@ export async function routeGps(
     }
     rows = await ownedContracts(c);
     if (!material && edition.gps.direct) {
-      receipts = await readArrivals(c);
+      receipts = await readArrivals(c, pathname === prefix || reviewShipment);
       merges = await readMerges(c);
       actions = await readShipmentActions(c);
+      decisions = await readDecisions(c, pathname !== prefix && !reviewShipment);
       if ((pathname === prefix || reviewShipment) && [actor, current].every(a => a.permissions.includes("style_progress.edit")))
         editor = current.userId;
     }
@@ -269,12 +274,15 @@ export async function routeGps(
     );
     return true;
   }
-  const viewWithMerges = shipmentView(edition.gps, rows, receipts, merges, actions);
+  const viewWithMerges = shipmentView(edition.gps, rows, receipts, merges, actions, decisions);
   if (reviewShipment) {
-    checkQuery(p, ["group"]);
+    checkQuery(p, ["group", "decide"]);
+    if (p.has("decide") && p.get("decide") !== "1") bad();
     const group = p.get("group") ?? "";
     if (!/^[a-f0-9]{32}$/u.test(group)) bad();
-    const review = shipmentReview(viewWithMerges, group, editor);
+    const review = p.has("decide")
+      ? prepareDecision(viewWithMerges, rows, group, editor)?.detail
+      : shipmentReview(viewWithMerges, group, editor);
     if (!review) missing();
     sendJson(response, 200, review);
     return true;
@@ -368,7 +376,7 @@ export async function routeGps(
   } else if (resource === "") {
     checkQuery(p, []);
     sendJson(response, 200, {
-      ...gpsOverview(s, linked, editor ? arrivals : undefined, transit?.calendar),
+      ...gpsOverview(s, linked, editor ? arrivals : undefined, transit?.calendar, decisionIndex(viewWithMerges, rows)),
       weaveopsAt: edition.weaveopsAt,
     });
   } else if (resource === "/schedule") {

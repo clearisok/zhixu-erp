@@ -1,5 +1,13 @@
 # 决策日志
 
+### D341 · 未报关快递独立成批及到厂栏核对
+
+2027-01-02 · Active · [方案 v3](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298272004) · [用户批准，包含独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892)。对 D224、D238 追加仅限已核实未报关快递的路径。保持 D252 禁止将其人工归并到其他发票，沿用 D283 整组实际出库校验。用户在原组明确核实运单和全部明细后独立成批，另行按最晚出库日至上海当天登记。保留原组标识，运单不是发票。原单、运单及成员防重，出现后补发票、范围变更或归属冲突需复核，不自动继承或重复签收。
+
+[独立快递投影](../server/cargo/express-batches.ts)不改原始快照。[核对结论](../server/cargo/shipment-decisions.ts)绑定依据，只有[成批](../database/migrations/0086_shipment_decisions.sql)能改变快递的登记资格。其他意见与既有移出、恢复、归并和签收分开，不能抵消业务阻断或把预计补录当实收。仅批准开发与隔离验证。
+
+2027-01-02 · [用户验收与合并授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8303605330)。保留主线 0085 排单迁移。出运迁移从未上线的候选编号顺延到 0086，SQL 内容不变。原候选编号的预览库应在检测到账本冲突时停止，禁止改写既有记录。
+
 ### D334 · Next 生产排单 R16
 
 2027-01-01 · Active · [#334 用户决定](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8275841949)。Next 沿用原排单入口和订单、排段、实绩账本。R16 共享草稿与不可改写的操作记录由 [0085](../database/migrations/0085_production_board.sql) 持久化。审批范围仅覆盖迁移和提交 PR。取消练习数据和恢复初始数据功能，保留草稿撤销。订单和物料以服务端当前可见事实为准，缺少可靠日产时由计划员填写。[来源](../server/production-scheduling/line-source.ts) · [事务](../server/production-scheduling/line-session.ts) · [回读用例](../server/integration/production-board.integration.test.ts)

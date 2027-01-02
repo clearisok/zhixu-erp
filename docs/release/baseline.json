@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "ae6a0f6d4de2e338ad9b414a281687bae7191e86",
+  "baselineSha": "54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8933,6 +8933,150 @@
       "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
       "supersedes": "next-334-views-sync-planning-20270102",
       "changeReason": "Keep R16 planning on the contract review integration commit."
+    },
+    {
+      "id": "next-341-arrival-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "1d61f3c59e36a99f7af5f7949634493a8ca40ec1",
+      "sha256": "5e72c084aee69740b3908ef7ad97007ecd938b5aacca345219d5c10cfe8aacf6",
+      "supersedes": "next-326-contract-files-main-decisions-20270102",
+      "changeReason": "记录 #341 用户批准的出运核对与独立快递成批边界，保留原有发票、归并和到厂规则。"
+    },
+    {
+      "id": "next-341-arrival-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "1d61f3c59e36a99f7af5f7949634493a8ca40ec1",
+      "sha256": "f2a71ab1aa85fdd9aed15c1d77a22cf7e2939126f62c4ae9d6ba4118b671e161",
+      "supersedes": "next-309-313-navigation-rules-20270101",
+      "changeReason": "按 #341 区分核对意见、独立快递、原归并和另行登记到厂。"
+    },
+    {
+      "id": "next-341-344-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8d34a9890997c6e4f16e97eec8fb61e978acdf9f",
+      "sha256": "8ba1bd87a4b74fc743cb1e297e071734d5719de0249d9318721c392f217d50be",
+      "mergeOf": [
+        "next-309-344-contract-sync-decisions-20270102",
+        "next-341-arrival-decisions-20270102"
+      ],
+      "changeReason": "保留主线 #344 的原出运与补采隔离、#340 的附件防重，以及 #341 人工核对和独立快递的明确授权。"
+    },
+    {
+      "id": "next-341-344-sync-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "8d34a9890997c6e4f16e97eec8fb61e978acdf9f",
+      "sha256": "b6169a8940087c0f9f16f953fe6bd8a988de28d0d6540fca9f53256e65635383",
+      "supersedes": "next-341-arrival-rules-20270102",
+      "changeReason": "同步 #344，保留 #341 核对与签收边界，明确已签收明细后续缺票时不能重新成批。"
+    },
+    {
+      "id": "next-341-343-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "22da0e7cda654c379c7bff12a6545dacfe9cc7bf",
+      "sha256": "1223649360c4db391e1d48aaf75d888e0bad02c96239a6f189da88594612d9b3",
+      "mergeOf": [
+        "next-login-342-344-decisions-20270102",
+        "next-341-344-sync-decisions-20270102"
+      ],
+      "changeReason": "同步 #343 的登录与手册访问约束，保留 #341 出运判断及签收边界和全部历史决定。"
+    },
+    {
+      "id": "next-341-343-sync-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "22da0e7cda654c379c7bff12a6545dacfe9cc7bf",
+      "sha256": "b6169a8940087c0f9f16f953fe6bd8a988de28d0d6540fca9f53256e65635383",
+      "supersedes": "next-341-344-sync-rules-20270102",
+      "changeReason": "同步 #343 后继续保留 #341 已核验的独立快递、原票撤回及签收规则，业务规则原文未改。"
+    },
+    {
+      "id": "next-341-347-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c6601888f7f0a5c7ef29aac22efd05e2ee04bada",
+      "sha256": "1223649360c4db391e1d48aaf75d888e0bad02c96239a6f189da88594612d9b3",
+      "supersedes": "next-341-343-sync-decisions-20270102",
+      "changeReason": "同步 #347 上传服务时区主线，沿用 #341 决策日志及此前的全部决定。"
+    },
+    {
+      "id": "next-341-347-sync-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "c6601888f7f0a5c7ef29aac22efd05e2ee04bada",
+      "sha256": "b6169a8940087c0f9f16f953fe6bd8a988de28d0d6540fca9f53256e65635383",
+      "supersedes": "next-341-343-sync-rules-20270102",
+      "changeReason": "同步 #347 后保留 #341 原规则，独立快递与签收权限无变化。"
+    },
+    {
+      "id": "next-341-349-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d83f1ef4de66567bdb9663407f9c4955c5920c89",
+      "sha256": "d18957514501c3e2cff1bbac271de28a0de0e243e360283b6ba88c6083d87f00",
+      "mergeOf": [
+        "next-348-sync-347-decisions-20270102",
+        "next-341-347-sync-decisions-20270102"
+      ],
+      "changeReason": "保留主线 #349 本人会话恢复及 #341 原列核对、独立快递和签收边界，保留各自历史依据。"
+    },
+    {
+      "id": "next-341-349-sync-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "d83f1ef4de66567bdb9663407f9c4955c5920c89",
+      "sha256": "b6169a8940087c0f9f16f953fe6bd8a988de28d0d6540fca9f53256e65635383",
+      "supersedes": "next-341-347-sync-rules-20270102",
+      "changeReason": "同步 #349 后继续保留 #341 已核验的独立快递、原票撤回及签收规则，业务规则原文未改。"
+    },
+    {
+      "id": "next-341-356-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "1c12eec6c5b80db1189a5718bb30ad21c8d4602e",
+      "sha256": "64c1e787944f2733b0404a35fddde405314967ae64c1fa83fab3484e2e86fac3",
+      "mergeOf": [
+        "next-354-sync-349-decisions-20270102",
+        "next-341-349-sync-decisions-20270102"
+      ],
+      "changeReason": "保留 #354 逐单物料缺行隔离及 #341 按整票证据处理实际到厂的决定，保留所有原历史。"
+    },
+    {
+      "id": "next-341-356-sync-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "1c12eec6c5b80db1189a5718bb30ad21c8d4602e",
+      "sha256": "a9e4d8212403a5384c4d6ce491c78190e66c16198031dc4aa55b63864c681d2e",
+      "mergeOf": [
+        "next-354-sync-349-rules-20270102",
+        "next-341-349-sync-rules-20270102"
+      ],
+      "changeReason": "同步 #356 后，逐单申购量核验与独立快递逐票核实分别按原规则执行。"
+    },
+    {
+      "id": "next-341-336-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9247bfe7927bd67f64572f7bc0cf345a40047cc2",
+      "sha256": "e435297dbb9b2b24de8cb2e5a85e6597f95dbc108140be8c5fe9be7af452e075",
+      "mergeOf": [
+        "next-334-contracts-sync-decisions-20270102",
+        "next-341-356-sync-decisions-20270102"
+      ],
+      "changeReason": "整合 #336 后保留生产排单和出运的决定，原候选出运 SQL 顺延至 0086，内容不变。"
+    },
+    {
+      "id": "next-341-336-sync-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "9247bfe7927bd67f64572f7bc0cf345a40047cc2",
+      "sha256": "a9e4d8212403a5384c4d6ce491c78190e66c16198031dc4aa55b63864c681d2e",
+      "supersedes": "next-341-356-sync-rules-20270102",
+      "changeReason": "在 #336 主线与出运整合提交核实原出运和逐单物料业务规则未变，保留历史证据和原有授权范围。"
     }
   ],
   "pages": [

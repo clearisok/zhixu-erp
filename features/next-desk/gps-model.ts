@@ -50,7 +50,8 @@ export function unassignedLabel(value: GpsShipmentSummary["unresolved"]) {
   return value === "ambiguous" ? "跨票待核" : "发票待匹配";
 }
 export const shipmentTitle = (s: GpsShipmentSummary) =>
-  s.invoices.join(" / ") || unassignedLabel(s.unresolved);
+  s.independentWaybill ? "独立快递 · " + s.independentWaybill :
+    s.invoices.join(" / ") || unassignedLabel(s.unresolved);
 export function reviewLabel(s: GpsShipmentSummary) {
   if (s.checkCount) return "处理待核对（" + s.checkCount + "）";
   if (s.removedCount) return "已移出（" + s.removedCount + "）";
@@ -144,6 +145,7 @@ export function arrivalLabel(source?: string) {
   return "";
 }
 export function receipt(b: GpsDetail["items"][number]["batches"][number]) {
+  if (b.expressConflict) return "快递归属待复核";
   if (b.unresolved) return unassignedLabel(b.unresolved);
   if (b.arrivalSource) return b.arrived + " · " + arrivalLabel(b.arrivalSource);
   if (b.ledgerIssue) return b.ledgerIssue;
