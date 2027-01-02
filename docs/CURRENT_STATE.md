@@ -1,8 +1,8 @@
 # 报价中心 · 内部打印方案待评审
 
-2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#367 方案 v2](tasks/active/issue367/README.md) · [两页样张](tasks/active/issue367/internal-print-v2.pdf) · [排版要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309491725)
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#367 方案 v3](tasks/active/issue367/README.md) · [两页样张](tasks/active/issue367/internal-print-v3.pdf) · [单页要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309491725) · [面料要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309655107)
 
-内部打印方案把基础资料、报价和完整成本明细合为一页，后续按上传顺序每页展示一张原图和对应图名。样张未嵌入实际排料图。客户导出、附件类型与模板维护范围见方案。源文件格式、款式图对客规则仍待评审。未改功能、权限或数据，未授权实施、合并或部署。
+第一页放全基础资料、报价和成本。面料单列断长、净门幅、毛门幅、克重、损耗率及按公斤或米计价的依据。第二页起每张上传原图带图名独占一页。样张未嵌入实际排料图。客户导出、附件分类命名和模板维护范围见方案。源文件格式与款式图对客规则仍待评审。未改功能、权限或数据，未授权实施、合入主线或部署。
 
 # Next · 物料追踪紧凑平铺与连续浏览
 
