@@ -1,5 +1,9 @@
 # 决策日志
 
+### D351 · Next 物料详情的个人视图与全部列
+
+2027-01-02 · Active · [用户指令与对照 v1.1](tasks/active/issue351-material-views.md)。替代 D239-P 中保留四个内置视图的规定。[物料详情](../features/next-desk/material-desk.tsx)先列个人视图和「更多字段组」，末尾只保留「全部列」。[v1.1 文案修订](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8300220098)取消按钮上的列数，保持导出接口原有标识。恢复本机有效选择，无有效选择时显示全部列。沿用个人组顺序、账号隔离、字段键及导出计算。单据事件中的入库与出运仍可查看。
+
 ### D354 · 逐单申购变更按物料核验
 
 2027-01-02 · Active · [修复 v1](https://github.com/clearisok/zhixu-erp/issues/354#issuecomment-8299816167) · [交接和验收](tasks/active/issue354-material-reconciliation.md)
@@ -397,6 +401,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 2026-12-26 · Active · [批准 v4](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059382160)。仅对 Next 直采进程，替代 D236 中逐单重读目录和整轮调度方式。[双读校验](../server/ainuoke-source/next-directory.ts)只接受同会话、同来源、同账号、未过期的完整凭据。可独立证实的一次分页首尾重叠只能拒发并重读。[串行调度](../server/local-edition/next-schedule.ts)保留共同的目录前提、各自的发布时间和故障等待。单合同失败保留上次可信记录，货运九表同批提交。身份或范围冲突、来源安全、证书及人工暂停仍阻断。沿用原有权限、字段、明细双读、历史和成功时间。
 
 ### D239-P Next 物料追踪的个人字段组
+
+2027-01-02 · Partially Superseded by D351 · 四个内置视图的保留规则已由 D351 替代。可选字段数量见 D327。
 
 2026-12-25 · Active · [用户批准 v1-P](tasks/active/issue239-material-fields.md)。延续 D232-P 的个人使用范围，字段配置只影响物料详情的显示列及顺序，四个内置视图保留。复用[分组编辑器](../features/next-desk/order-group-editor.tsx)，[字段键](../server/cargo/material-fields.ts)限定已有 21 列。品名保留明细入口，平铺时保留工厂款号。[0074](../database/migrations/0074_material_field_groups.sql)和[读写路由](../server/cargo/field-groups.ts)按当前账号追加版本，拒绝过期覆盖。[本机偏好](../features/next-desk/material-field-groups.ts)仅保留已选组 ID，切窗不触发重读。保持订单组与 D226、D230-A 的计算口径。
 

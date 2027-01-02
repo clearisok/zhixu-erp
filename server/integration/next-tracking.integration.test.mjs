@@ -355,7 +355,7 @@ test(
             "!!document.querySelector('.mt-flat table')",
             "preserved view",
           );
-          await click("全部 26 列");
+          await click("全部列");
           await until(
             "document.querySelectorAll('.mt-wide th').length===26",
             "26 columns",
