@@ -257,3 +257,169 @@ test("private socket returns only a masked view and closed status codes", async 
     error: "unavailable",
   });
 });
+
+test("restart restores only active opt-ins once, never renews on a timer or reuses a confirmation", async t => {
+  const { recoveryQueue } = await import("../personal-ainuoke/recovery.js");
+  const f = await setup(t);
+  const first = ok(await f.save());
+  const other = ok(await f.save(f.b));
+  await f.service.run(f.b, { action: "pause", revision: other.revision });
+  f.active.clear();
+  f.advance();
+  const service = f.newService();
+  const users = [f.a, f.b, randomUUID()];
+  let reader: string | null = null;
+  let scans = 0;
+  const queue = recoveryQueue(async () => reader, async id => {
+    if (!id) scans++;
+    return users.filter(actor => !id || actor === id);
+  }, (id, c) => service.run(id, c));
+  await queue.tick();
+  assert.equal(scans, 0);
+  reader = randomUUID();
+  await Promise.all([queue.tick(), queue.tick(), queue.tick()]);
+  const result = ok(await service.run(f.a, { action: "view" }));
+  assert.notEqual(result.revision, first.revision);
+  assert.equal(result.connected, true);
+  assert.deepEqual(f.calls, [f.a, f.b, f.a]);
+  assert.deepEqual(await service.run(f.a, { action: "connect", revision: first.revision }), { error: "conflict" });
+  reader = null;
+  await queue.tick();
+  reader = randomUUID();
+  await queue.tick();
+  assert.equal(scans, 2);
+  assert.equal(f.calls.length, 3); // valid connection reused
+  f.advance();
+  f.active.clear();
+  await queue.tick();
+  assert.equal(scans, 2);
+  assert.equal(ok(await service.run(f.a, { action: "view" })).connected, false);
+  const demand = () => service.run(f.a, { action: "connect", revision: result.revision });
+  const all = await Promise.all([demand(), demand(), service.run(f.a, { action: "auto" })]);
+  for (const view of all) assert.deepEqual(view, all[0]);
+  assert.ok(ok(all[0]).connected);
+  assert.equal(f.calls.length, 4);
+  queue.stop();
+  reader = randomUUID();
+  await queue.tick();
+  assert.equal(scans, 2);
+});
+
+test("recovery rechecks logout, throttles before dispatch and never retries ambiguous attempts", async t => {
+  const { recoveryQueue, guardRecovery } = await import("../personal-ainuoke/recovery.js");
+  const f = await setup(t);
+  const saved = ok(await f.save());
+  f.active.clear();
+  let now = 0, boot = "service-A", allowed = true, available = true;
+  const ready = async () => available ? boot : null;
+  const service = f.newService();
+  const run = guardRecovery((id, cmd) => service.run(id, cmd), ready, async () => allowed);
+  const queue = recoveryQueue(ready, async id => allowed || !id ? [f.a] : [], run, () => now);
+  await queue.tick();
+  assert.equal(f.calls.length, 1); // within 8s, even across service restart
+  now += 61000;
+  f.advance(now);
+  allowed = false;
+  await queue.tick();
+  assert.deepEqual(await run(f.a, { action: "auto" }), { error: "unavailable" });
+  allowed = true;
+  available = false;
+  assert.deepEqual(await run(f.a, { action: "connect", revision: saved.revision }), { error: "unavailable" });
+  assert.equal(f.calls.length, 1);
+  available = true;
+  await queue.tick();
+  assert.equal(f.calls.length, 1);
+  boot = "service-B";
+  f.owner.login = async id => { f.calls.push(id); throw Error("unknown result"); };
+  await queue.tick();
+  now += 61000;
+  f.advance(now);
+  await queue.tick();
+  boot = "service-C";
+  await queue.tick();
+  assert.equal(f.calls.length, 2);
+  assert.equal(ok(await run(f.a, { action: "view" })).state, "blocked");
+});
+
+test("the edge-only account client never silently uses a local daemon", async t => {
+  const f = await setup(t);
+  const saved = ok(await f.save());
+  f.advance();
+  f.active.clear();
+  for (const edge of [false, true]) {
+    const path = join(f.dir, edge ? "edge" : "local");
+    const server = accountServer((id, c) => f.service.run(id, c), undefined, edge);
+    await new Promise<void>(done => server.listen(path, done));
+    t.after(() => server.close());
+    const run = accountPort(path, true);
+    assert.equal(ok(await run(f.a, { action: "view" })).connected, false);
+    if (!edge) {
+      assert.deepEqual(await run(f.a, { action: "auto" }), { error: "unavailable" });
+      assert.deepEqual(await run(f.a, { action: "connect", revision: saved.revision }), { error: "unavailable" });
+      assert.equal(f.calls.length, 1);
+    } else {
+      assert.equal(ok(await run(f.a, { action: "auto" })).connected, true);
+      assert.equal(f.calls.length, 2);
+    }
+  }
+});
+
+test("private restart marker requires a recent available personal reader, never a public success", async () => {
+  const { receive, relay } = await import("../edge/relay.js");
+  const { setTimeout: sleep } = await import("node:timers/promises");
+  const { recoveryMarker } = await import("../edge/continuity.js");
+  const now = Date.now(), recovery = randomUUID(), boot = randomUUID();
+  const record = { binding: "one", now, personal: true, recovery, status: "offline", times: [null, null, null] };
+  assert.equal(recoveryMarker(record, "one", now), recovery);
+  assert.equal(recoveryMarker(record, "one", now + 500, now + 1), null);
+  for (const overrides of [{ personal: false }, { recovery: null }, { recovery: "invalid" },
+    { status: "paused" }, { now: now - 15000 }, { now: now + 1 }]) {
+    assert.equal(recoveryMarker({ ...record, ...overrides }, "one", now), null);
+  }
+  assert.throws(() => recoveryMarker(record, "two", now));
+  const r = relay("personal", async () => {});
+  assert.equal(r.available(), false);
+  await receive(async (path, body) => {
+    assert.equal(path, "/poll");
+    assert.deepEqual(body, { wait: 1000, boot });
+    const pending = r.poll(1000);
+    await sleep(5);
+    assert.equal(r.available(), true);
+    r.cancel();
+    return { job: await pending, keep: [] };
+  }, "personal", 1000, async () => {}, async () => assert.fail(), async () => {}, boot);
+  assert.equal(r.available(), false);
+});
+
+test("recovery cannot exceed five attempts per account or ten per process", async t => {
+  const f = await setup(t);
+  await f.save();
+  for (let n = 1; n < 5; n++) {
+    f.advance();
+    f.active.clear();
+    assert.ok(ok(await f.service.run(f.a, { action: "auto" })).connected);
+  }
+  f.active.clear();
+  f.advance();
+  assert.deepEqual(await f.newService().run(f.a, { action: "auto" }), { error: "limit" });
+  for (let n = 0; n < 5; n++) assert.ok(ok(await f.save(randomUUID())).connected);
+  assert.deepEqual(await f.save(f.b), { error: "limit" });
+  assert.equal(f.calls.length, 10);
+  f.advance(600_001);
+  assert.ok(ok(await f.service.run(f.a, { action: "auto" })).connected);
+});
+
+test("busy before dispatch retains consent, rate charges and explicit pauses", async t => {
+  const f = await setup(t);
+  await f.save();
+  f.active.clear();
+  f.advance();
+  f.owner.login = async () => "busy";
+  assert.deepEqual(await f.service.run(f.a, { action: "auto" }), { error: "busy" });
+  assert.equal((await f.view()).state, "enabled");
+  assert.deepEqual(await f.service.run(f.a, { action: "auto" }), { error: "limit" });
+  const paused = ok(await f.service.run(f.a, { action: "pause", revision: (await f.view()).revision }));
+  f.advance();
+  assert.deepEqual(await f.service.run(f.a, { action: "resume", revision: paused.revision }), { error: "busy" });
+  assert.equal((await f.view()).state, "paused");
+});

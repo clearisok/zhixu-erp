@@ -265,3 +265,34 @@ test(
     });
   },
 );
+
+test("only an undispatched login can receive a retryable busy reply", { timeout: 10000 }, async t => {
+  const folder = mkdtempSync(join(tmpdir(), "r-"));
+  const name = process.platform === "win32" ? "\\\\.\\pipe\\next-" + randomUUID() : join(folder, "r");
+  const host = relay("personal", async () => {});
+  const server = roleServer(host);
+  t.after(() => {
+    host.cancel();
+    server.close();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  server.listen(name);
+  await once(server, "listening");
+  async function login() {
+    const client = connect(name);
+    const chunks: Buffer[] = [];
+    client.on("data", chunk => chunks.push(chunk));
+    const closed = once(client, "close");
+    client.end(JSON.stringify({ actor: randomUUID(), generation: randomUUID(), action: "login",
+      username: "synthetic", password: "offline-only" }));
+    await closed;
+    return JSON.parse(Buffer.concat(chunks).toString());
+  }
+  const first = login();
+  const job = await host.poll(3000);
+  assert(job);
+  assert.deepEqual(await login(), { error: "login_busy" });
+  assert.equal(await host.poll(0), null);
+  await host.reply({ id: job.id, result: { error: "login_busy" } });
+  assert.deepEqual(await first, { error: "unavailable" });
+});

@@ -1,0 +1,20 @@
+{
+  "baselineSha": "c92caff17308eacd328d8a5668bdfb2b5a6ab998",
+  "level": "V2",
+  "pages": ["navigation"],
+  "paths": [
+    "features/ainuoke-api/components/personal-account-page.tsx",
+    "public/toolbox-kit/desk.js"
+  ],
+  "visibleDifference": "原有本人授权说明列出重启恢复与按需重连。内网工具在本人请求时按需连接，连接版本变化后原确认仍失效。保留原布局、按钮与独立确认。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue348-recovery.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue348-recovery.md",
+    "server/integration/next-personal-account-ui.integration.test.mjs",
+    "server/integration/toolbox-plan-records.integration.test.mjs",
+    "server/integration/toolbox-writes-ui.integration.test.mjs"
+  ]
+}
