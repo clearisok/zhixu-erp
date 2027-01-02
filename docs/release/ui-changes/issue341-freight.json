@@ -1,0 +1,30 @@
+{
+  "baselineSha": "d957991a4d8c2199ec66bde798d61ec537def6cf",
+  "level": "V3",
+  "paths": [
+    "features/next-desk/freight-dialog.tsx",
+    "features/next-desk/freight-model.ts",
+    "features/next-desk/freight.css",
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/gps-model.ts",
+    "features/next-desk/gps.tsx",
+    "features/next-desk/material-events.tsx",
+    "features/next-desk/shipment-items.tsx"
+  ],
+  "pages": [
+    "material",
+    "order-list",
+    "order-detail"
+  ],
+  "visibleDifference": "直采出运总表、单合同和明细按到货进度展示，单据核对和历史待确认可单独查。用户明确勾选同船发票登记到港，按分配行和数量确认本次到厂。物料事件按实际收货范围列明。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue341-freight.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue341-freight.md",
+    "server/integration/next-follow-up.integration.test.mjs",
+    "server/integration/direct-freight-ui.integration.test.mjs",
+    "server/integration/next-start-follow.integration.test.mjs"
+  ]
+}

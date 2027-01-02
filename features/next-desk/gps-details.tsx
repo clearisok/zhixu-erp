@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Drawer } from "@/components/foundation";
+import { factoryProgress } from "./freight-model";
 import { ShipmentStart } from "./start-links";
 
 import type { GpsDetail, GpsShipment } from "../../server/cargo/gps-view";
@@ -187,6 +188,8 @@ function Shipment({ orderId, id, pick, go, transitRevision, sample, action }: Pi
   const req = useGpsQuery<GpsShipment>("/shipment?" + url);
   if (!req.data) return <GpsPending {...req} />;
   const { shipment: s, lines } = req.data;
+  const factoryDates = lines.flatMap(l=>l.batch.freightParts?.map(p=>p.day)??[]).sort();
+  const factoryDay = factoryDates.at(-1) || s.arrivals[0] || "—";
   const words = q.trim().toLowerCase().split(/\s+/);
   const rows = lines.filter((d) => {
     const text = [
@@ -221,15 +224,15 @@ function Shipment({ orderId, id, pick, go, transitRevision, sample, action }: Pi
           ...(s.independentWaybill ? [
             ["独立快递运单", s.independentWaybill],
             ["预计到厂", s.eta[0] || "待核"],
-            ["到厂日期", s.arrivals[0] || "—"],
-            ["到厂依据", arrivalLabel(s.arrivalSource) || "—"],
+            [factoryDates.length?"最近到厂":"到厂日期",factoryDay],
+            ["到厂依据",factoryDates.length?"分批登记":arrivalLabel(s.arrivalSource)||"—"],
           ] as [string, ReactNode][] : []),
           ...(s.expressByDay ? [["归批依据", "快递按出库日归批"]] as [string, ReactNode][] : []),
-          ...(s.originals && !s.independentWaybill ? [["原发票号",s.originals.join(" / ")||"未匹配"],[s.expressByDay || s.unresolved ? "预计到厂" : "整票预计到厂",s.eta[0]||"待核"],[s.expressByDay || s.unresolved ? "到厂日" : "整票到厂日",s.arrivals[0]||"—"],["到厂依据",arrivalLabel(s.arrivalSource)||"—"]] as [string, ReactNode][] : []),
+          ...(s.originals && !s.independentWaybill ? [["原发票号",s.originals.join(" / ")||"未匹配"],[s.expressByDay || s.unresolved ? "预计到厂" : "整票预计到厂",s.eta[0]||"待核"],[factoryDates.length?"最近到厂":s.expressByDay || s.unresolved ? "到厂日" : "整票到厂日",factoryDay],["到厂依据",factoryDates.length?"分批登记":arrivalLabel(s.arrivalSource)||"—"]] as [string, ReactNode][] : []),
           [s.originals?"最晚出库日":"出库日", s.day],
           ["运输方式", mode(s.mode)],
           ["来源状态", s.phase],
-          ["已记到厂", s.confirmed + " / " + s.lines + " 行"],
+          ["已记到厂", factoryProgress(s)],
           ["历史无日期", s.undated + " 行"],
           s.phase === "待出库" ? ["待出库", s.lines + " 行"] :
             s.checkCount ? ["整票待核对", s.checkCount + " 行"] : ["待复核", s.reviewLines + " 行"],

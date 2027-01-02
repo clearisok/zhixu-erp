@@ -15,13 +15,14 @@ export function useShipmentItems(
   capturedAt?: string,
   orderId?: string,
   transitRevision?: string,
+  paused = false,
 ) {
   const params = new URLSearchParams({ group: batch.id });
   if (orderId) params.set("orderId", orderId);
   if (transitRevision) params.set("transitRevision", transitRevision);
   const overview = useGps()?.data;
   const changed = !!transitRevision && transitRevision !== overview?.calendar?.revision;
-  const request = useGpsQuery<GpsShipment>(changed ? null : "/shipment?" + params);
+  const request = useGpsQuery<GpsShipment>(changed || paused ? null : "/shipment?" + params);
   const detail = request.data;
   if (changed || !detail) return { ...request, lines: undefined, changed };
 
@@ -115,6 +116,8 @@ export function ShipmentItemTable({ lines }: { lines: GpsShipment["lines"] }) {
           line.color || "—",
           <div key="qty">
             {amount(line.batch.qty)} {(line.batch.shipmentUnit ?? line.unit) || "单位待核"}
+            {line.batch.freightParts?.map((p,i)=><small key={i}>{p.day} 到厂 {amount(p.amount)} {line.batch.shipmentUnit||line.unit}</small>)}
+            {line.batch.freightHeld && <small>到厂数量待核 · {line.receiving?.issue||"原单归属变化"}</small>}
             {line.batch.unitWarning && <small>{line.batch.unitWarning}</small>}
           </div>,
         ],

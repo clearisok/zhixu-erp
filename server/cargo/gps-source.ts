@@ -96,6 +96,9 @@ type InvoiceEvidence = {
   unresolved?: "undeclared-express" | "pending" | "ambiguous";
   expressByDay?: boolean;
   independentWaybill?: string;
+  freightParts?: import("./freight-events.js").FreightPart[];
+  freightHeld?: boolean;
+  priorReceiptConflict?: boolean;
   expressConflict?: boolean;
   mergedFrom?: string;
   mergeConflict?: boolean;

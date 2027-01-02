@@ -1,19 +1,7 @@
-2027-01-02 · main **949da6ee67368e2b51edbc1329ba3114cf0bcced** · [#371 恢复演练治理 v1](features/NEXT_DRILL.md) · [范围与限制](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609)
+# Next · 出运批次 #341 v4
 
-分支 `feat/module-371`，从干净基线独立开工。受管演练使用 [宿主机入口](features/NEXT_DRILL.md)，旧记录不接管。合成容器已复现退出超时并验证正常关库和异常保留。只部署自动停库与七天报告，任何删除须用户另行决定。
+2027-01-03 · main **d957991a4d8c2199ec66bde798d61ec537def6cf** · [范围与验证](tasks/active/issue341-freight.md) · [主线原文](tasks/completed/2027-01-02-341-v4/main372-AI_HANDOFF.md) · [同步前原文](tasks/completed/2027-01-02-341-v4/before372-AI_HANDOFF.md)
 
-隔离验证包括 Linux 19 项、上层退出后仍在运行的下层任务保护、实际 PostgreSQL 连接保护、临时服务正常退出、失败保留、时段和授权撤回。仅在合成目录运行移除测试。首个检查点 `6d50cf4981e3c1f259f13a44a66007c480873a28`，决策证据 `ff0abd46923f3d2a4ba14e1c30333a62cdb6c8ba`。
+原分支 `feat/module-341` 已保留 #358 连续浏览和 #341 同船多票、分批实收。物料分页版本同时考虑新登记，避免翻页中途混用两个收货范围。保留双方决策记录。整合提交 `cd69d62e` 的基线、项目测试及发布回归已通过。到厂按本次所选明细的出库日与已登记到港日校验，预约出运不得签收。最新整合提交 `cc2ccd7a` 通过项目测试、发布基线及 Next 专项回归。此前提交与测试详见验收记录。[操作截图和结果](tasks/active/issue341-freight.md#验收入口与结果)覆盖同船两票、分批数量和移动端。
 
-从初始基线 `86c6cabd96f541181f629bca32f3e89117808948` 同步 [#365](https://github.com/clearisok/zhixu-erp/pull/365)。原 [#372](https://github.com/clearisok/zhixu-erp/pull/372) 提交 `d7a0c4fb73248d3e65c198fe81f0efd629b16028` 已在隔离环境用同版个人服务与空状态验证退出和保留。付款资料与演练治理各自按批准范围发布。仅安装 [#371](https://github.com/clearisok/zhixu-erp/issues/371) 运维组件，合并前复测整合版本。
-
-# Next · 付款资料核对 #359 v1
-
-2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · `feat/module-359` · [PR #365](https://github.com/clearisok/zhixu-erp/pull/365) · [方案与验证](tasks/active/issue359-payment-materials.md)
-
-[用户验收与发布授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8309666728)对应 #365 的 `6688232d26ef518c4ba552239dc6dc9f8ece3cf9`。该检查点起始工作区干净。继续按[主线同步授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308693654)纳入 [#364 物料追踪](tasks/active/issue362-material-layout-spec.md)，共同改动仅限文档与发布基线。核对两侧证据、界面影响和实际 CI 后合并 #365。
-
-本次正式发布范围为 #365。现网核实为 `7ec5e885`。物料需求有暂缓部署的独立决定，发布时核对候选与现网的实际差异。保留原权限、配置、数据库与附件，不代用户操作业务。实单、员工可见范围和扫描件兼容性尚未验证。[验收、合并与实际发布结果](https://github.com/clearisok/zhixu-erp/issues/359)分别记录。
-
-[同步前的付款接力](tasks/completed/2027-01-02-359-after-364/before-AI_HANDOFF.md) · [主线物料接力](tasks/completed/2027-01-02-359-after-364/main-AI_HANDOFF.md)
-
-同步提交 `f849e09214b10b0243eab653abae0f61d2900ec4` 的父提交为 `6688232d`、`86c6cabd`。本机复测通过，候选 `8e4ce0d5e802a9ca73045d9ceb35beb761434aaa` 相较现网的 35 个非文档文件与验收版及本轮 PR 的增量逐字节相同。详见[复测和已知限制](tasks/active/issue359-payment-materials.md)。远端提交、同一提交的 CI、合并和部署分别以 [#359](https://github.com/clearisok/zhixu-erp/issues/359) 后续证据为准。
+已同步 [#364 物料追踪](tasks/active/issue362-material-layout-spec.md)，保留紧凑平铺、连续浏览、涤纶线按规格换算与出运分批实收。已同步 [#365 付款资料核对](tasks/active/issue359-payment-materials.md)。出运代码无交叉，付款验收及发布单独记录。保留 [#372 演练管理](features/NEXT_DRILL.md) 的运行边界，无正式环境操作。核查 [PR #368](https://github.com/clearisok/zhixu-erp/pull/368) 最新提交的检查结果，待用户验收。未合入主线，未上线，未在真实环境执行 0087。保留旧签收、到货事件和兼容读取。

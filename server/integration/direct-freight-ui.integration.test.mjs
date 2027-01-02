@@ -165,7 +165,15 @@ test(
             Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(name)});
             e.dispatchEvent(new Event('input',{bubbles:true}));
           })()`);
+        async function allBatches(){
+          const select="document.querySelector('select[aria-label=筛选来源批次]')";
+          await until("!!"+select+"?.querySelector('option[value=全部批次]')","all batches");
+          await evaluate("(()=>{const e="+select+";e.value='全部批次';e.dispatchEvent(new Event('change',{bubbles:true}))})()");
+          await until(select+".value==='全部批次'","all selected");
+        }
         async function openMerge() {
+          await until("!!"+mergeButton,"invoice action");
+          await evaluate(mergeButton + ".closest('details').querySelector('summary').click()");
           await evaluate(mergeButton + ".click()");
           await until(
             "!!document.querySelector('#wg-merge-invoice')",
@@ -189,15 +197,25 @@ test(
         }
         const openArrival = () =>
           evaluate(
-            "[...document.querySelectorAll('button')].find(b=>b.textContent==='确认到厂').click()",
+            preview+".closest('tr').querySelector('.wg-freight-cell > button').click()",
           );
         async function verifyBatch() {
+          await has("2 份合同 · 371 行分配");
+          await until("document.querySelectorAll('.wg-freight-line').length===371","full scope across contracts");
+          assert.equal(await evaluate(confirm + ".disabled"), true);
+          await evaluate("document.querySelector('.wg-freight-lead input').click()");
+          await has("确认整批到厂");
+          assert.equal(await evaluate(confirm + ".disabled"), false);
+          assert.equal(await evaluate("document.querySelectorAll('.wg-freight-line input:checked').length"),371);
+          await has("可收 3.5 千克");
+          await has("可收 12 米");
+          await has("可收 500 粒");
+        }
+        async function verifyPreview() {
           await until(
             table + "?.tBodies[0].rows.length === 371",
             "complete invoice",
           );
-          await has("2 份合同 · 371 行分配");
-          assert.equal(await evaluate(confirm + ".disabled"), false);
           assert.deepEqual(
             await evaluate(
               `Array.from(${table}.tHead.rows[0].cells,c=>c.innerText)`,
@@ -232,11 +250,12 @@ test(
             mobile: width === 390,
           });
           await visit("/transit");
+          await allBatches();
           await has("DEMO-CX");
           await has("艾诺科同步");
           assert.equal(await evaluate("document.querySelectorAll('[aria-label=记录来源]').length"), 0);
           await has("按预计日补录");
-          await has("共 3 批");
+          await has("共 5 批");
           await has("快递2026-12-07");
           await has("按出库日归批");
           await has("未报关快递");
@@ -254,15 +273,12 @@ test(
           );
           assert.doesNotMatch(
             await evaluate("document.body.innerText"),
-            /部分到厂|Cargo-GPS|手工台账|新建出运批次|NB-260/,
+            /Cargo-GPS|手工台账|新建出运批次|NB-260/,
           );
           await screen("invoice-" + width);
-          assert.deepEqual(
-            await evaluate(
-              "[...document.querySelectorAll('td:first-child button')].map(b=>b.textContent).slice(0,3)",
-            ),
-            ["暂未报关", "未报关快递", "NEW-CX"],
-          );
+          const visible = await evaluate("[...document.querySelectorAll('td:first-child button')].map(b=>b.textContent)");
+          assert.ok(visible.indexOf("NEW-CX")<visible.indexOf("DEMO-CX"));
+          assert.ok(visible.includes("暂未报关")&&visible.includes("未报关快递"));
           await openMerge();
           await has("尚未到厂，归并后随整票确认");
           await screen("merge-preview-" + width);
@@ -303,9 +319,9 @@ test(
             ),
           );
           await screen("linked-items-" + width);
+          await verifyPreview();
           await closePreview();
           await openArrival();
-          await has("确认整批到厂");
           await verifyBatch();
           assert.equal(
             await evaluate("document.querySelector('[role=dialog] ul')===null"),
@@ -320,15 +336,13 @@ test(
           await screen("arrival-" + width);
           assert.ok(
             await evaluate(`(() => {
-            const el=${table}.parentElement;
+            const el=document.querySelector('.wg-freight-lines');
             el.scrollTop=el.scrollHeight;
-            return el.scrollTop>0 && Math.abs(el.getBoundingClientRect().top-${table}.tHead.rows[0].cells[0].getBoundingClientRect().top)<3;
+            return el.scrollTop>0 && el.scrollWidth<=el.clientWidth+1 && el.lastElementChild.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1;
           })()`),
           );
-          await evaluate(
-            "document.querySelector('[role=dialog] [aria-expanded]').click()",
-          );
           await has("DEMO-222");
+          await has("DEMO-670");
           await evaluate(
             "[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='取消').click()",
           );
@@ -404,8 +418,9 @@ test(
         await evaluate(
           "document.querySelector('[role=dialog] .solid').click()",
         );
-        await has("人工登记");
+        await has("已登记到厂");
         await visit("/transit");
+        await allBatches();
         await has("人工登记");
         await has("371 / 371 行");
         await evaluate(
@@ -423,7 +438,7 @@ test(
           mobile: false,
         });
         await visit("/transit?order=" + f.primary);
-        await has("归并发票");
+        await allBatches();
         await openMerge();
         await has("2 份合同 · 372 行");
         await has("计入到厂");
@@ -451,11 +466,13 @@ test(
         })()`, "visible merge receipt and shipment table");
         await screen("w28-merge-receipt");
         await visit("/transit");
+        await allBatches();
         await has("372 / 372 行");
         await screen("merge-result");
         assert.equal(await evaluate(mergeButton + "===undefined"), true);
         await login("follow");
         await visit("/transit");
+        await allBatches();
         await has("NEW-CX");
         await evaluate(preview + ".click()");
         await until(

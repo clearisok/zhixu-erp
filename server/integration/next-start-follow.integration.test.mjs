@@ -189,6 +189,8 @@ test("C2 calendar returns to the selected day, confirms once, inspects samples a
       await click("FIRST-CX");
       await has("整票预计到厂");
       await click("确认到厂","[role=dialog] button");
+      await has("全选可收明细");
+      await evaluate("document.querySelector('.wg-freight-modal .wg-freight-lead input').click()");
       await click("确认整批到厂");
       await has("查看记录");
       await checkDay(0);

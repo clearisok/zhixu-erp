@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "949da6ee67368e2b51edbc1329ba3114cf0bcced",
-  "verifiedAt": "2027-01-02",
+  "baselineSha": "d957991a4d8c2199ec66bde798d61ec537def6cf",
+  "verifiedAt": "2027-01-03",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
     {
@@ -9305,6 +9305,108 @@
         "next-359-payments-364-decisions-20270102"
       ],
       "changeReason": "同步 #365 主线，完整保留双方决策与历史证据。演练管理和付款资料核对分开发布，正式备份只读。"
+    },
+    {
+      "id": "next-341-v4-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "e5f6f3f1a8b155b5be90b3e77e9738d5713218c2",
+      "sha256": "922c12ac4fbeb6f604f44bdb32f0fac049e6b22e5b3a1bf8dd4c7ee1ac27793e",
+      "supersedes": "next-341-336-sync-rules-20270102",
+      "changeReason": "依据 #341 v4 批准范围，明确同船多票到港与按实际分配数量分批到厂，保留原签收和待核依据。"
+    },
+    {
+      "id": "next-341-v4-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e5f6f3f1a8b155b5be90b3e77e9738d5713218c2",
+      "sha256": "078d3f512fc5620270a2275620019f386ef4b7590e9444dba5c19330c8b52a3d",
+      "supersedes": "next-335-cost-receipts-350-decisions-20270102",
+      "changeReason": "依据 #341 v4 批准范围，明确同船多票到港与按实际分配数量分批到厂，保留原签收和待核依据。"
+    },
+    {
+      "id": "next-341-v4-sync361-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "cd69d62ea7ee3773ca456f8537ee9b68505a7f38",
+      "sha256": "922c12ac4fbeb6f604f44bdb32f0fac049e6b22e5b3a1bf8dd4c7ee1ac27793e",
+      "supersedes": "next-341-v4-rules-20270102",
+      "changeReason": "#361 同步后核实 D341-V4 到港、分批到厂与实收规则沿用原分支完整内容。"
+    },
+    {
+      "id": "next-341-v4-sync361-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "cd69d62ea7ee3773ca456f8537ee9b68505a7f38",
+      "sha256": "b7e3c359df67c98b4a48ea7b0f189cbd3c1b843f9f49c7d8395511dcc6e6f7ac",
+      "mergeOf": [
+        "next-341-v4-decisions-20270102",
+        "next-358-upload-sync-decisions-20270102"
+      ],
+      "changeReason": "在 #361 主线同步提交保留双方原文，合并 D358 物料连续浏览和 D341-V4 分批实收的决策依据。"
+    },
+    {
+      "id": "next-341-v4-sync364-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "33b418761dc30a7a6dfd639ef67da9c05a6d6dc6",
+      "sha256": "922c12ac4fbeb6f604f44bdb32f0fac049e6b22e5b3a1bf8dd4c7ee1ac27793e",
+      "supersedes": "next-341-v4-sync361-rules-20270102",
+      "changeReason": "在 #364 主线同步提交中核实 #341 分批实收规则，保留本分支原有单侧修订与所有历史。"
+    },
+    {
+      "id": "next-341-v4-sync364-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "33b418761dc30a7a6dfd639ef67da9c05a6d6dc6",
+      "sha256": "6d8e850e0a532910b711d155b1f6cb2e816f564c8f205f5d4e957fe1d6b208c4",
+      "mergeOf": [
+        "next-341-v4-sync361-decisions-20270102",
+        "next-362-scroll-sync-decisions-20270102"
+      ],
+      "changeReason": "以 #364 同步提交保留 D341-V4 的出运登记及 D362 的物料紧凑平铺、换算和历史决定补充。"
+    },
+    {
+      "id": "next-341-v4-sync365-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "4343ab6ad7b76ba48b0942008a8977fe39e74827",
+      "sha256": "922c12ac4fbeb6f604f44bdb32f0fac049e6b22e5b3a1bf8dd4c7ee1ac27793e",
+      "supersedes": "next-341-v4-sync364-rules-20270102",
+      "changeReason": "在 #365 主线同步提交中核实 #341 分批实收规则，保留本分支原有单侧修订与所有历史。"
+    },
+    {
+      "id": "next-341-v4-sync365-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "4343ab6ad7b76ba48b0942008a8977fe39e74827",
+      "sha256": "0f0e66586144e925e0031545c996569071b35131cdd70d7f9a601d8dad57753e",
+      "mergeOf": [
+        "next-341-v4-sync364-decisions-20270102",
+        "next-359-payments-364-decisions-20270102"
+      ],
+      "changeReason": "以 #365 同步提交保留 D341-V4 的出运登记及 D359 的付款核对决定及双方全部历史。"
+    },
+    {
+      "id": "next-341-v4-sync372-rules-20270103",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "cc2ccd7a68130dcc2ed9ecbc1ebb321116f4e17f",
+      "sha256": "922c12ac4fbeb6f604f44bdb32f0fac049e6b22e5b3a1bf8dd4c7ee1ac27793e",
+      "supersedes": "next-341-v4-sync365-rules-20270102",
+      "changeReason": "在 #372 主线同步提交中核实 #341 分批实收规则，保留本分支原有单侧修订与所有历史。"
+    },
+    {
+      "id": "next-341-v4-sync372-decisions-20270103",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "cc2ccd7a68130dcc2ed9ecbc1ebb321116f4e17f",
+      "sha256": "7c50c6bf4e8568132c75600039447386b841609287e518f8a88e2a38be56b0b0",
+      "mergeOf": [
+        "next-341-v4-sync365-decisions-20270102",
+        "next-371-drill-365-decisions-20270102"
+      ],
+      "changeReason": "以 #372 同步提交保留 D341-V4 的出运登记及 D371 的演练管理决定及双方全部历史。"
     }
   ],
   "pages": [

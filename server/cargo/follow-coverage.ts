@@ -1,7 +1,7 @@
 import { validDateOnly } from "../ainuoke-source/sync-schedule.ts";
 import type { FollowFacts } from "./follow-contract.js";
 import type { StartLot } from "./start-contract.js";
-import { lead, offset, shipped, round, type Material, type Shipment } from "./tracking-values.ts";
+import { arrivalSlices, lead, offset, shipped, round, type Material, type Shipment } from "./tracking-values.ts";
 
 type Coverage = Pick<
   FollowFacts,
@@ -54,6 +54,7 @@ export function coverage(
     if (b.day > day) return "预约出运";
     if (!shipped(b)) return b.outbound ? "出库待核" : b.status || "单据状态待核";
     if (b.n <= 0) return "数量待核";
+    if (b.freightHeld) return "到厂数量待核";
     if (!b.arr) transit = true;
     if (b.review) return "批次待复核";
     if (!b.unit || b.unit !== r.unit) return "单位待核";
@@ -69,7 +70,7 @@ export function coverage(
     }
     return "";
   }
-  for (const b of r.b) {
+  for (const b of r.b.flatMap(arrivalSlices)) {
     const reason = exclude(b);
     const date = b.arr || b.eta || "";
     const logged = !!b.arr && !reason;

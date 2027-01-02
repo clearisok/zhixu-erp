@@ -10,7 +10,7 @@ import type { GpsSnapshot, GpsItem, GpsBatch, GpsTrack } from "./gps-source.js";
 import { bindTracking } from "./tracking-index.js";
 import { batchPhase } from "./gps-view.js";
 
-const cutoff = "2026-12-17";
+export const historicalEtaCutoff = "2026-12-17";
 export const transitDays: ReadonlyMap<string, number> = new Map([
   ["Sea", 18],
   ["Land", 10],
@@ -392,7 +392,7 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
       ? last(lines.map((b) => b.eta!))
       : null;
     const departed = lines.every(b => b.outbound === "shipped");
-    const auto = departed && !!eta && eta < cutoff && eta <= day;
+    const auto = departed && !!eta && eta < historicalEtaCutoff && eta <= day;
     const manual = distinct(recorded.get(group) ?? []);
     const actual =
       departed && manual.length === 1 && manual[0] <= day && (!issue || manual[0] >= issue)
@@ -408,6 +408,7 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
         b.review = true;
         continue;
       }
+      if (manual.length && (auto || !actual)) b.priorReceiptConflict = true;
       if (auto) {
         b.arrived = eta;
         b.arrivalSource = "eta";

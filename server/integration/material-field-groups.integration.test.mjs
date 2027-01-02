@@ -192,6 +192,14 @@ test("Personal material fields are versioned per user across devices with guarde
     assert.equal((await appendAction()).rowCount, 0);
     const {readArrivals}=await import("../cargo/batch-arrivals.ts");
     assert.deepEqual((await readArrivals(c,true))[0].line_ids,[]);
+    const {readFreight}=await import("../cargo/freight-events.ts");
+    const appendFreight=()=>c.query(`INSERT INTO cargo_freight_events
+      (operation_id,group_key,kind,departed,happened,fingerprint,signature,members,captured_at,actor_id)
+      VALUES (gen_random_uuid(),repeat('a',32),'port',current_date-1,current_date-1,repeat('b',64),
+      repeat('c',64),'[{"line":"demo","amount":0,"verified":false}]',now(),$1) ON CONFLICT DO NOTHING`,[owner]);
+    assert.equal((await appendFreight()).rowCount,1);
+    assert.equal((await appendFreight()).rowCount,0);
+    assert.equal((await readFreight(c))[0].kind,"port");
     const {readDecisions}=await import("../cargo/express-batches.ts");
     await c.query(`INSERT INTO cargo_shipment_decisions
         (group_key, basis, choice, facts, signature, captured_at, actor_id)
@@ -205,6 +213,11 @@ test("Personal material fields are versioned per user across devices with guarde
     assert.equal(actions[0].created_at, new Date(actions[0].created_at).toISOString());
     assert.deepEqual(Object.keys(actions[0]).sort(), ["action","basis","created_at","group_key","id","line_id"]);
     for (const sql of [
+      "SELECT actor_id FROM cargo_freight_events",
+      "SELECT signature FROM cargo_freight_events",
+      "UPDATE cargo_freight_events SET happened=current_date",
+      "DELETE FROM cargo_freight_events",
+      "TRUNCATE cargo_freight_events",
       "SELECT facts FROM cargo_shipment_decisions",
       "SELECT signature FROM cargo_shipment_decisions",
       "SELECT actor_id FROM cargo_shipment_decisions",

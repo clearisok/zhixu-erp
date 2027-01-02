@@ -42,6 +42,8 @@ export type Issue = AmountLine & { e: number | null; rid: string; sid: string; d
 export const allocationId = Symbol("shipment-allocation");
 export type Shipment = AmountLine & {
   [allocationId]?: string;
+  freightParts?: import("./freight-events.js").FreightPart[];
+  freightHeld?: boolean;
   e: number | null;
   day: string;
   mode: string;
@@ -116,6 +118,23 @@ export const columns = [
   "单耗（含损耗）",
 ] as const;
 export const round = (n: number) => Number(n.toFixed(8)) || 0;
+// Quantities are split only at read time. Keep the source allocation, issue,
+// extra stock and dispatch totals unique even when trucks arrive on different days.
+export function arrivalSlices(b: Shipment): Shipment[] {
+  if (!b.freightParts?.length || b.freightHeld) return [b];
+  const portions = freightQuantities(b.n,b.freightParts);
+  return portions.map(({day,n},i)=>({
+    ...b, freightParts:undefined, n, e:i===portions.length-1?b.e:0,
+    arr:day, src:day?"manual":"",
+  }));
+}
+
+export function freightQuantities(qty:number,parts:NonNullable<Shipment["freightParts"]>) {
+  const result=parts.filter(p=>p.verified).map(p=>({day:p.day,n:p.amount}));
+  const remaining=round(qty-sum(result));
+  if(remaining>0)result.push({day:"",n:remaining});
+  return result;
+}
 export function sum<T extends { n: number }>(
   rows: readonly T[],
   value: (x: T) => number = (x) => x.n,
@@ -342,7 +361,7 @@ export function values(
     uncertain
       ? null
       : total(
-          r.b.filter((t) => t.arr && (t.src === "manual" || t.arr <= today)),
+          r.b.flatMap(arrivalSlices).filter((t) => t.arr && (t.src === "manual" || (t.src === "recorded" && t.arr <= today))),
           extra,
         ),
     eta,

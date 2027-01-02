@@ -333,6 +333,7 @@ export function followPage(
         key,
         m.demand?.key,
         m.demand?.quantity,
+        m.b.map(b=>b.freightParts),
         facts,
       ]),
     ]),

@@ -803,6 +803,12 @@ test(
         for (const page of ["transit", "materials"]) {
           const transit = page === "transit";
           await visit("/" + page);
+          // The snapshot predates this dispatch. It belongs in the full catalogue.
+          if (transit) {
+            const filter = "document.querySelector('select[aria-label=筛选来源批次]')";
+            await until("!!"+filter+"?.querySelector('option[value=全部批次]')","shipment filter");
+            await evaluate("(()=>{const s="+filter+";s.value='全部批次';s.dispatchEvent(new Event('change',{bubbles:true}))})()");
+          }
           await has(transit ? "BL-CX" : "演练面料");
           const input =
             "document.querySelector('.wg-panel input[type=search]')";
@@ -898,9 +904,12 @@ test(
               "document.querySelector('[aria-label=刷新记录]').click()",
             );
             await until(
-              "!grid.isConnected && !!document.querySelector('.wg-scroll')",
+              "!grid.isConnected && document.querySelector('select[aria-label=筛选来源批次]')?.value==='待到货'",
               "manual reload",
             );
+            await evaluate("(()=>{const s=document.querySelector('select[aria-label=筛选来源批次]');s.value='全部批次';s.dispatchEvent(new Event('change',{bubbles:true}))})()");
+            await until("!!document.querySelector('.wg-scroll')","reloaded shipments");
+            await has("BL-CX");
           }
         }
         await f.pool.query(

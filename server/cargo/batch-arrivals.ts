@@ -24,6 +24,7 @@ import {
   type Receipt,
 } from "./shipment-scope.js";
 import { readMerges, lockShipments } from "./shipment-merges.js";
+import { readFreight } from "./freight-events.js";
 import { readDecisions } from "./express-batches.js";
 import { readShipmentActions } from "./shipment-actions.js";
 import { shipmentView } from "./shipment-review.js";
@@ -192,19 +193,20 @@ export async function routeArrival(
     const snapshot = edition.gps;
     if (!snapshot.direct)
       throw new HttpError(404, "arrival_disabled", "未启用艾诺科出运");
-    const { snapshot: s } = shipmentView(
+    const { snapshot: s, freightGroups, signedLines } = shipmentView(
       snapshot,
       owners,
-      await readArrivals(c),
+      await readArrivals(c,true),
       await readMerges(c),
       await readShipmentActions(c),
       await readDecisions(c, true),
+      await readFreight(c),
     );
     const lines = batches(s, matchContracts(s, owners), (k) => k === group).get(
       group,
     );
     const day = today();
-    if (!lines || !freshCapture(s) || blocked(s, lines, day)) conflict();
+    if (!lines || freightGroups.has(group) || lines.some(l=>signedLines.has(l.batch.id)) || !freshCapture(s) || blocked(s, lines, day)) conflict();
     const { members, fingerprint } = evidence(lines);
     if (signature(s, group, fingerprint, current.userId, lines) !== token) conflict();
     const departed = lines[0].batch.day!;

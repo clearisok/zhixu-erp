@@ -7,6 +7,7 @@ import { HttpError } from "../http/errors.js";
 import { assertMutationBoundary, readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
 import { readArrivals } from "./batch-arrivals.js";
+import { readFreight } from "./freight-events.js";
 import { readDecisions } from "./express-batches.js";
 import { readShipmentActions } from "./shipment-actions.js";
 import { shipmentView } from "./shipment-review.js";
@@ -21,7 +22,6 @@ import {
   joinInvoice,
   lockShipments,
   mergeHash,
-  projectMerges,
   readMerges,
   type Merge,
 } from "./shipment-merges.js";
@@ -30,7 +30,7 @@ function conflict(message = "批次或到厂信息已变更，请刷新后重新
   throw new HttpError(409, "shipment_merge_changed", message);
 }
 function prepare(
-  view: ReturnType<typeof projectMerges>,
+  view: ReturnType<typeof shipmentView>,
   owners: Awaited<ReturnType<typeof ownedContracts>>,
   group: string,
   invoice: string,
@@ -65,6 +65,7 @@ function prepare(
   if (matches.length !== 1)
     conflict("未匹配到唯一可用发票，请核对主号或完整原号");
   const [key, target] = matches[0];
+  if (view.freightGroups.has(group) || view.freightGroups.has(key)) conflict("已有到货登记，不能更改整票范围");
   if (target.some(l => l.batch.check?.removedCount)) conflict("请先恢复已移出的物料再归并");
   const first = target[0].batch;
   if (
@@ -191,6 +192,7 @@ export async function routeMerge(
       await readMerges(c),
       await readShipmentActions(c),
       await readDecisions(c, true),
+      await readFreight(c),
     );
     const {
       record: r,
