@@ -1,9 +1,7 @@
 # Next 成本核算 · PR #345
 
-2027-01-02 · main **ae6a0f6d4de2e338ad9b414a281687bae7191e86** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [同步与冲突处理授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984) · [复测材料](tasks/active/issue335-cost.md)
+2027-01-02 · main **54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md)
 
-从干净的 `fix/335-cost-receipts` · `19c294bf434c5a6a5551b4e674fb0140aaf0b23a` 同步 #355 后的主线。冲突限于五份文档。保留主线合同确认与物料视图规则和 [#349 同步时处理的两处代码](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8300203670)。已按[整合提交](https://github.com/clearisok/zhixu-erp/commit/24699ac6b7e8cbf10103720da4bc9e575a917c98)核对双方记录和发布证据。
+从干净的 `fix/335-cost-receipts` · `8c164df03cf40464295de0159e3ce5d2d0fc0c83` 同步 #336 后的主线。冲突限于五份文档。保留主线排单、合同确认与物料视图规则和 [#349 同步时处理的两处代码](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8300203670)。核对双方记录与发布证据。
 
-构建、类型检查、lint、全量、发布回归、目录、会话和合同离线测试通过。核算页面用例曾在等待禁用状态时超时，保存和取回日志均成功，原用例及整套 20 项复跑通过。未部署或进行真实业务验收。
-
-[主线接力](tasks/completed/2027-01-02-345-after-355/main-AI_HANDOFF.md) · [原分支接力](tasks/completed/2027-01-02-345-after-355/345-AI_HANDOFF.md) · [核算 Issue](https://github.com/clearisok/zhixu-erp/issues/335)。只更新原 PR，不合入主线、不部署或操作真实业务。
+[主线接力](tasks/completed/2027-01-02-345-after-336/main-AI_HANDOFF.md) · [原分支接力](tasks/completed/2027-01-02-345-after-336/345-AI_HANDOFF.md) · [核算 Issue](https://github.com/clearisok/zhixu-erp/issues/335)。已获准合并 #345 和单独发布核算修复。按实际运行版本排除暂未发布的物料视图、R16 和 0085。首发须核实独占、配对备份与隔离恢复。合并和发布结果见 Issue，验收由用户完成。

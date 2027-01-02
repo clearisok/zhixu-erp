@@ -8755,6 +8755,186 @@
       "changeReason": "同步 #352 主线，原样保留双方决定和证据。个人会话可以恢复，合同复核和最终上传授权仍然分开。"
     },
     {
+      "id": "next-334-production-planning-20270101",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "d734660a9e4d9cb19be72220d04c13f1691ee24c",
+      "sha256": "300d3ee34178a4b8ad3b947f084063d45908ce31e78d58efae4c34bf7d3350ff",
+      "supersedes": "server-production-planning-current-20261024",
+      "changeReason": "Record the approved R16 Next board, with native production assignments, reporting and shipment evidence."
+    },
+    {
+      "id": "next-334-production-decisions-20270101",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d734660a9e4d9cb19be72220d04c13f1691ee24c",
+      "sha256": "1506996bcd7627e686a750d39c191f6d779c74b213e93ca11ebe6ddb3dca42b0",
+      "supersedes": "next-332-personal-idle-decisions-20270101",
+      "changeReason": "Record D334 for the R16 migration and its production data boundaries. Preserve previous decisions."
+    },
+    {
+      "id": "next-334-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "894f36f5f59270b09fcb32d0a9d774092af6317b",
+      "sha256": "9f49aa5c19b18fbedac1c425da3a05f541d0db16ace1bf4003cde26417d66714",
+      "mergeOf": [
+        "next-309-344-contract-sync-decisions-20270102",
+        "next-334-production-decisions-20270101"
+      ],
+      "changeReason": "Keep all main decisions and R16 planning. Move the unreleased board migration after the toolbox grants."
+    },
+    {
+      "id": "next-334-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "894f36f5f59270b09fcb32d0a9d774092af6317b",
+      "sha256": "5ac36e410ed762a275814a800eb53b2772a94597952a11992c9ee4e78efc6866",
+      "supersedes": "next-334-production-planning-20270101",
+      "changeReason": "Keep the monthly execution review, exclude domestic issues and preserve the original toolbox migration."
+    },
+    {
+      "id": "next-334-finish-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "abbd1234396c49670735b1f6dfc1ecbf5f6d46b0",
+      "sha256": "a854deb6a62bfccfd3b47e8ca972fd20c9b499a29f9a9fc14c096b6dd5d8ba4f",
+      "supersedes": "next-334-sync-decisions-20270102",
+      "changeReason": "Record the approved final production count, retained difference and command recovery rules."
+    },
+    {
+      "id": "next-334-finish-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "abbd1234396c49670735b1f6dfc1ecbf5f6d46b0",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-sync-planning-20270102",
+      "changeReason": "Clarify per-segment completion, partial returns, existing zero lines and lost receipt recovery."
+    },
+    {
+      "id": "next-334-login-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6dcab9bc44f44c97b1947def7b39354a39ec7350",
+      "sha256": "a0dde518046bb660f0fe7dce59b8379f65f3455618f0e7c3d179b24a80d22ddc",
+      "mergeOf": [
+        "next-login-342-344-decisions-20270102",
+        "next-334-finish-decisions-20270102"
+      ],
+      "changeReason": "Preserve both Next login and R16 scheduling decisions after the main branch integrated PR 343."
+    },
+    {
+      "id": "next-334-login-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "6dcab9bc44f44c97b1947def7b39354a39ec7350",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-finish-planning-20270102",
+      "changeReason": "Retain the unchanged scheduling rules at the exact merge of the new main with the R16 branch."
+    },
+    {
+      "id": "next-334-upload-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "904809e8676cc6c53c587b766b6a3c80975f6394",
+      "sha256": "a0dde518046bb660f0fe7dce59b8379f65f3455618f0e7c3d179b24a80d22ddc",
+      "supersedes": "next-334-login-sync-decisions-20270102",
+      "changeReason": "Retain the unchanged R16 and login history at the merge of the main branch upload time zone fix."
+    },
+    {
+      "id": "next-334-upload-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "904809e8676cc6c53c587b766b6a3c80975f6394",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-login-sync-planning-20270102",
+      "changeReason": "Retain the unchanged R16 and login history at the merge of the main branch upload time zone fix."
+    },
+    {
+      "id": "next-334-recovery-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e6f734eda9748e1f490727036d8844d7c7588e7a",
+      "sha256": "8bab438782821bd4bf71e525eb1f1d9d2255a617ecdcc091fbb2e4fb726d03c6",
+      "mergeOf": [
+        "next-348-sync-347-decisions-20270102",
+        "next-334-upload-sync-decisions-20270102"
+      ],
+      "changeReason": "Retain the R16 and personal session recovery decisions at the exact integration commit."
+    },
+    {
+      "id": "next-334-recovery-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "e6f734eda9748e1f490727036d8844d7c7588e7a",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-upload-sync-planning-20270102",
+      "changeReason": "Preserve R16 scheduling history when merging the recovery changes on main."
+    },
+    {
+      "id": "next-334-material-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7ea4aaf42e5468b0e565db3f70cae1d87e0e48b6",
+      "sha256": "cde0f1ac4bbe57b5a2ccb3c5c6d2be626e5e8f8f6e0b8cefb45c528f23242e9d",
+      "mergeOf": [
+        "next-354-sync-349-decisions-20270102",
+        "next-334-recovery-sync-decisions-20270102"
+      ],
+      "changeReason": "Preserve both R16 and material reconciliation decisions at the integration commit."
+    },
+    {
+      "id": "next-334-material-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "7ea4aaf42e5468b0e565db3f70cae1d87e0e48b6",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-recovery-sync-planning-20270102",
+      "changeReason": "Keep the R16 scheduling history on the current material reconciliation baseline."
+    },
+    {
+      "id": "next-334-views-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "f716a5348e9f4a16a6e4346a5a704eddf8675c24",
+      "sha256": "b518a2d3c85ada712005f73397e26340253e02d4a9a603e41a5bf1983c952804",
+      "mergeOf": [
+        "next-material-views-351-sync-356-decisions-20270102",
+        "next-334-material-sync-decisions-20270102"
+      ],
+      "changeReason": "Retain the decisions for material views and the R16 scheduling board together."
+    },
+    {
+      "id": "next-334-views-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "f716a5348e9f4a16a6e4346a5a704eddf8675c24",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-material-sync-planning-20270102",
+      "changeReason": "Preserve R16 planning on the material views integration commit."
+    },
+    {
+      "id": "next-334-contracts-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "694bfa46196ef86effccea69dd8fa7464f588da5",
+      "sha256": "464a0b5533208f620c1afb0e07f6005511d978f5d26ead500696216e3abde1de",
+      "mergeOf": [
+        "next-353-sync-352-decisions-20270102",
+        "next-334-views-sync-decisions-20270102"
+      ],
+      "changeReason": "Preserve both the contract review decisions and R16 planning decisions."
+    },
+    {
+      "id": "next-334-contracts-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "694bfa46196ef86effccea69dd8fa7464f588da5",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-views-sync-planning-20270102",
+      "changeReason": "Keep R16 planning on the contract review integration commit."
+    },
+    {
       "id": "next-335-cost-receipts-20270102",
       "kind": "document",
       "path": "docs/DECISION_LOG.md",

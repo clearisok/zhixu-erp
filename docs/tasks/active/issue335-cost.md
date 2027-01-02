@@ -1,5 +1,9 @@
 # #335 · Next 成本核算保存与查回
 
+## 2027-01-02 · 同步 #336 后的主线
+
+[按合并与部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591)从干净的 `fix/335-cost-receipts` · `8c164df03cf40464295de0159e3ce5d2d0fc0c83` 同步 main **54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。仅项目索引、当前状态、接力、决策日志和发布清单有冲突。保留双方状态归档、D335 和 D334 等决策和全部历史记录。主线排单实现、迁移及全部截图、原分支已整合的个人会话恢复和核算实现均按各自原始 Git 对象核对。发布测试沿用主线每批 64 条的版本，UI 影响路径和原始截图未改变。
+
 ## 2027-01-02 · 同步 #355 后的主线
 
 [按主线同步授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)从干净的 `fix/335-cost-receipts` · `19c294bf434c5a6a5551b4e674fb0140aaf0b23a` 同步 main **ae6a0f6d4de2e338ad9b414a281687bae7191e86** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。仅项目索引、当前状态、接力、决策日志和发布清单有冲突。保留双方状态归档、D335、D353、D351、D354 等决策和全部历史记录。主线的合同确认、原始截图与物料实现、原分支已整合的个人会话恢复和核算实现均按各自原始 Git 对象核对。发布测试沿用主线每批 64 条的版本，UI 影响路径和原始截图未改变。

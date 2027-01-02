@@ -99,7 +99,7 @@ function exceeds(values: readonly string[], target: string) {
   const total = sum(values), limit = sum([target]), scale = Math.max(total.scale, limit.scale);
   return total.n * BigInt(10) ** BigInt(scale - total.scale) > limit.n * BigInt(10) ** BigInt(scale - limit.scale);
 }
-async function buildPlan(client: PoolClient, intent: PlanIntent, freeze: boolean): Promise<PlanBuild> {
+export async function buildPlan(client: PoolClient, intent: PlanIntent, freeze: boolean): Promise<PlanBuild> {
   const targetScope = await scope(client, intent);
   if (freeze && targetScope.orderIds.length) await freezePhysicalOrderGroups(client, targetScope.orderIds);
   const orders = [];

@@ -4,6 +4,14 @@
 
 2027-01-02 · Active · [#335 v1](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276178757) · [开发与 PR 边界](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8297238261)。延续 D217 的整款口径。仅托管核算按本人请求号[先登记后执行](../server/cost/hosted.ts)，沿用发起会话复核，在本人 SQLite 同一个[短事务](../server/cost/receipts.ts)追加报告与完成回执。历史不覆盖，按原号校验取回。网络异常仅重查。未确认受理需本人核对并封住迟到请求，已受理但未决时阻止新读取。换版与执行共用[数据库会话锁](../server/cost/lock.ts)，先等核算退出再关认证池。异常中断须独立确认原进程和读取均结束并超过安全期，禁止用超时替用户重采或推断未保存。
 
+### D334 · Next 生产排单 R16
+
+2027-01-01 · Active · [#334 用户决定](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8275841949)。Next 沿用原排单入口和订单、排段、实绩账本。R16 共享草稿与不可改写的操作记录由 [0085](../database/migrations/0085_production_board.sql) 持久化。审批范围仅覆盖迁移和提交 PR。取消练习数据和恢复初始数据功能，保留草稿撤销。订单和物料以服务端当前可见事实为准，缺少可靠日产时由计划员填写。[来源](../server/production-scheduling/line-source.ts) · [事务](../server/production-scheduling/line-session.ts) · [回读用例](../server/integration/production-board.integration.test.ts)
+
+2027-01-02 · [整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594)。原候选的 0084 尚未在正式库执行，现顺延至 0085。保留主线 0084 工具箱授权、月度加工记录与国内领料识别。
+
+2027-01-02 · Active · [下线与返排修订](https://github.com/clearisok/zhixu-erp/pull/336#issuecomment-8282595943)。[确认下线](../features/production-scheduling/line-feedback.ts) 以本段最终实产结束，按原排量记结束差额。取消单独短装确认步骤，保留旧记录。只有暂停把余量退回待排。差额不计实产，不触发出运或关账。日报盘点差异保留原核对规则。[排单命令](../features/production-scheduling/server/production-plan-client.ts) 复用原待核对机制，按用户和标签页保存请求，只有原回执查无结果时允许手动重试。
+
 ### D353 · 合同复核与上传授权分开
 
 2027-01-02 · Active · [用户决定 v1](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091)。Next 内网面料、辅料合同的复核只加入当前批次待上传清单，取代此前复核后直接确认上传本份的交互。本人在批次清单确认后才可对列明的单据逐份授权。保留 D326-F 全部附件、主单与回执检查。扫描件金额减艾诺科总额为差额，缺值不作比较。见[复核记录](../tools/ainuoke-bridge/ainuoke_bridge/contract_queue.py)、[本人服务](../tools/ainuoke-bridge/ainuoke_bridge/personal_tools.py)和[隔离验收](tasks/active/issue353-contract-queue.md)。
