@@ -41,6 +41,16 @@ Codex 转录用户决定，来源为本次 WeaveOps 修复会话，2027-01-02 10
 - 用同步提交导出的独立源码副本构建默认 Browser、普通 Server 和本机 Next，三个构建均通过。普通 Server 登录与导航 36 项、本机 Next 的手册、品牌和交接 3 项通过。
 - 对 [#340 的附件检查](issue326-batch-review.md)补跑隔离回归。系统 Python 3.9 缺少测试所需方法，改用已安装的 Python 3.12 和仓库校验匹配的工具后，[离线附件](../../../server/integration/edge-upload-check.py) 37 项、[传输](../../../server/integration/edge-upload.test.ts) 5 项和[标记已上传但清单为空](../../../server/integration/toolbox-writes-ui.integration.test.mjs)的浏览器用例全部通过。未连接真实业务系统或发送真实文件。
 
+## 2027-01-02 · 继续同步含 #344 的主线
+
+上轮检查期间，主线合入 [#344](https://github.com/clearisok/zhixu-erp/pull/344)。按[同步授权](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298009966)和[范围核对](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298378264)，从干净的 `14afa04a6157df31fabead303a548030887917d6` 继续同步 main `afecb4a7e952dbd6e615905f055862c541fbae02` 到同一分支。[双亲提交](https://github.com/clearisok/zhixu-erp/commit/01f7b08a85032257a93860843770110ab73078db)保留[双方状态和接力](../completed/2027-01-02-343-sync-344/)、D309 修订、D326-F 和 D342。仍仅上述五个文件冲突，两个方向的源码和测试差异逐字节核对一致。保留 927 条原始发布证据，新增合并记录，未更改界面、原始截图或采集开关。
+
+- `npm run check:release-baseline -- --base-sha afecb4a7e952dbd6e615905f055862c541fbae02`、发布基线测试 192 项、全量测试 1169 项、类型检查、lint、服务端和四种前端构建通过。全量与基线测试有重叠。
+- 重新验证网页版 6 项、本机 Next 3 项、普通 Server 登录和导航 36 项、会话及站点 18 项、认证与报价前端 178 项，全部通过。复测 #340 的离线附件 37 项、传输 5 项和空附件清单浏览器用例通过。
+- #344 相关的[补采](../../../tools/ainuoke-bridge/tests/test_next_issue_stage.py)与领料 Python 测试 20 项、[断开外部连接的补采流程](../../../server/integration/next-issue-tail.test.ts)与[服务端运行和诊断](../../../server/integration/edge-runtime.test.ts)共 11 项通过。未访问真实系统，未启用补采。
+
+本次只同步修复分支，未合入 main 或部署。最终远端检查按 [#343 的最新提交](https://github.com/clearisok/zhixu-erp/pull/343/checks)核对。
+
 ## 验收与回退
 
 在获准发布的候选环境，用新浏览器窗口打开根网址，确认登录前看不到工作台和手册。再从业务链接登录，核对回到原页面，手册可打开。退出后重新请求手册及配图应无内容。回退需一起还原本次前后端改动并重建，会重新开放原指导入口。无数据库或运行参数迁移。
