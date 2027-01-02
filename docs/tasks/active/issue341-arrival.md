@@ -21,3 +21,29 @@
 在 `1d61f3c59e36a99f7af5f7949634493a8ca40ec1` 已验证后端的基础上，补充 0085 的只读签收明细 ID 投影。原发票消失后，已登记明细仍阻止二次成批。应用角色不能读取历史物料正文、签名或操作者。覆盖签收后补发票、反向撤票、预计补录冲突、缺单、单位和数量差异。变更前的 0085 仅用于本任务临时库。
 
 隔离 Chromium 验证 1440 × 960 键盘和 390 × 844 触屏，在总表点「待归批」，返回不写入，保存等补单，单合同重新打开改选独立快递。输入核实运单后确认成批，查验无签收，另行确认到厂并刷新核对「人工登记」。另一票在选择等余量出库后模拟同步改变数量，旧窗口拒绝提交，重开后保存意见，不能签收。既有移出、恢复、只读核对及历史登记回归通过。均使用合成单据，无正式数据、承运商查询或用户验收。
+
+## 同步与复测
+
+2027-01-02 · [应用和接口](https://github.com/clearisok/zhixu-erp/commit/97e12add41980c7a5b456d8b5c48418fb9f438e8) · [开发分支同步提交](https://github.com/clearisok/zhixu-erp/commit/8d34a9890997c6e4f16e97eec8fb61e978acdf9f) · [主线](https://github.com/clearisok/zhixu-erp/commit/afecb4a7e952dbd6e615905f055862c541fbae02) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)。
+
+核对真实双亲，文档外主线 13 个文件与开发分支 26 个文件分别和来源完全一致。保留双方 927 份原证据和[主线](../completed/2027-01-02-341-sync/main-CURRENT_STATE.md)与[原分支](../completed/2027-01-02-341-sync/341-CURRENT_STATE.md)的状态、接力。两份文档的新记录均指向同步提交。没有更换历史截图。
+
+macOS、Node 24.24、临时 PostgreSQL 16 及隔离 Chromium，构建短号 `8d34a989`。下列组有交集，各自计数。命令输出和截图保留在开发机，原图通过开发对话提供。正式 [出运批次](https://next.weaveops.top/transit) 未发布此版本。
+
+| 验证 | 结果 |
+| --- | --- |
+| `npm run typecheck`、`npm run server:build`、`npm run lint`、Next 模式 `npm run build` | 通过 |
+| `npm test`、`npm run test:release-baseline` | 分别 1169、192 项通过，无跳过 |
+| `npm run check:release-baseline -- --base-sha afecb4a7e952dbd6e615905f055862c541fbae02` | 通过，7 个界面文件，13 个页面、68 项能力 |
+| 出运、国内领料、GPS、迁移、权限与浏览器 | 76 项通过，无跳过。独立快递、重新选择、登记与部分出库留存 10 张桌面及窄屏截图 |
+| 主线采集与故障隔离 | 服务端 11 项、Python 3.12 离线测试 20 项通过，无真实采集 |
+
+先按 `scripts/next-local/build.sh` 的 Next 参数构建。使用隔离的测试运行时，以下三组分别复现专项结果。
+
+```sh
+WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=2 server/integration/next-follow-up.integration.test.mjs server/integration/direct-freight-ui.integration.test.mjs server/integration/direct-freight.test.mjs server/integration/gps-model.test.mjs server/integration/gps.integration.test.mjs server/integration/gps-ui.integration.test.mjs server/integration/material-field-groups.integration.test.mjs server/integration/migration-activation.integration.test.ts server/integration/next-domestic.integration.test.mjs
+node --import tsx --test server/integration/edge-runtime.test.ts server/integration/next-issue-tail.test.ts
+(cd tools/ainuoke-bridge && python3 -B -m unittest discover -s tests -p 'test_next_issue*.py')
+```
+
+发布前需要单独确认迁移 0085、应用角色最小列授权、批次和签收表的备份恢复及回退版本。未向主线合并，未部署，未操作真实单据。

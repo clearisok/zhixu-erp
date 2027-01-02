@@ -8582,6 +8582,27 @@
       "sha256": "f2a71ab1aa85fdd9aed15c1d77a22cf7e2939126f62c4ae9d6ba4118b671e161",
       "supersedes": "next-309-313-navigation-rules-20270101",
       "changeReason": "按 #341 区分核对意见、独立快递、原归并和另行登记到厂。"
+    },
+    {
+      "id": "next-341-344-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8d34a9890997c6e4f16e97eec8fb61e978acdf9f",
+      "sha256": "8ba1bd87a4b74fc743cb1e297e071734d5719de0249d9318721c392f217d50be",
+      "mergeOf": [
+        "next-309-344-contract-sync-decisions-20270102",
+        "next-341-arrival-decisions-20270102"
+      ],
+      "changeReason": "保留主线 #344 的原出运与补采隔离、#340 的附件防重，以及 #341 人工核对和独立快递的明确授权。"
+    },
+    {
+      "id": "next-341-344-sync-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "8d34a9890997c6e4f16e97eec8fb61e978acdf9f",
+      "sha256": "b6169a8940087c0f9f16f953fe6bd8a988de28d0d6540fca9f53256e65635383",
+      "supersedes": "next-341-arrival-rules-20270102",
+      "changeReason": "同步 #344，保留 #341 核对与签收边界，明确已签收明细后续缺票时不能重新成批。"
     }
   ],
   "pages": [

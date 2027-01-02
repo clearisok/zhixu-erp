@@ -6,6 +6,6 @@
 
 保留主线 [#344 国内领料批量补采与原出运隔离](tasks/active/issue309-domestic.md)和 [#340 合同附件防重](https://github.com/clearisok/zhixu-erp/pull/340)，两项授权与运行开关不变。
 
-初始分支已通过出运、迁移及桌面和手机隔离验证。主线同步后需复测。正式环境未执行 0085 和角色授权，未将 #341 合入 main、部署或进行用户验收。
+[同步版本 `8d34a989`](tasks/active/issue341-arrival.md#同步与复测) 已通过出运、迁移、桌面和窄屏隔离验证，以及项目与发布基线回归。正式环境未执行 0085 和角色授权，未将 #341 合入 main、部署或进行用户验收。
 
 [主线现状](tasks/completed/2027-01-02-341-sync/main-CURRENT_STATE.md) · [主线接力](tasks/completed/2027-01-02-341-sync/main-AI_HANDOFF.md) · [分支现状](tasks/completed/2027-01-02-341-sync/341-CURRENT_STATE.md) · [分支接力](tasks/completed/2027-01-02-341-sync/341-AI_HANDOFF.md)
