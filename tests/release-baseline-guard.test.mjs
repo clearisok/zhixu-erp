@@ -11,15 +11,17 @@ import { validateBaseline, manifestPath, cssImports, isUiPath, readEvidenceBlob,
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const original = JSON.parse(readFileSync(path.join(repository, manifestPath), 'utf8'));
 const commits = new Set([original.baselineSha, ...original.evidence.flatMap(item => [item.recordedAtSha, item.renderedSourceSha]), ...original.runtimeSnapshots.map(item => item.sourceSha), ...original.capabilities.flatMap(item => Object.values(item.statusEvidence).map(claim => claim.sourceSha))].filter(Boolean));
-// The repository's document history and screenshots together exceed a single
-// 64 MiB payload. Use exactly two bounded reads, without changing the reader.
-const frozenBlobs = new Map([
-  ...readEvidenceBlobs(repository, original.evidence.filter(item => item.kind === 'document')),
-  ...readEvidenceBlobs(repository, original.evidence.filter(item => item.kind !== 'document')),
-]);
+// Document history alone now exceeds 64 MiB. Keep each fixture batch small
+// and let the reader enforce all byte, identity and protocol limits per call.
+const frozenBlobs = new Map();
+const fixtureBatchSize = 128;
+for (let offset = 0; offset < original.evidence.length; offset += fixtureBatchSize) {
+  const records = original.evidence.slice(offset, offset + fixtureBatchSize);
+  for (const [key, bytes] of readEvidenceBlobs(repository, records)) frozenBlobs.set(key, bytes);
+}
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
-test('the two frozen input batches preserve every historical blob and digest', () => {
+test('the frozen input batches preserve every historical blob and digest', () => {
   const keys = new Set();
   for (const item of original.evidence) {
     const key = `${item.recordedAtSha}:${item.path}`;
