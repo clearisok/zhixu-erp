@@ -197,10 +197,12 @@ export async function routeToolbox(
         settings,
       });
     }
+    if (operation?.payment && (!site.intranet || site.writes))
+      throw new HttpError(403, "payment_intranet", "付款资料需要本人内网连接。");
     if (request.method === "POST") assertMutationBoundary(request, deps.allowedOrigins);
     if (
       request.headers["sec-fetch-site"] === "cross-site" ||
-      (!operation?.file && request.headers["x-zhixu-current-user"] !== actor.userId)
+      ((!operation?.file || operation.payment) && request.headers["x-zhixu-current-user"] !== actor.userId)
     )
       throw new HttpError(409, "toolbox_changed", "织序账号已切换，请刷新后重试。");
     const context = {
@@ -215,6 +217,11 @@ export async function routeToolbox(
     }
     if (!operation) throw new HttpError(404, "not_found", "未找到工具");
     const headers: Record<string, string> = { "X-Tool-Actor": actor.userId };
+    if (operation.payment) {
+      if (request.headers["content-type"] !== "application/json" || Number(request.headers["content-length"]) > 512)
+        throw new HttpError(400, "payment_format", "请核对付款单号。");
+      headers["X-Payment-Scope"] = grants?.revision ?? "audience";
+    }
     if (operation.edgeWrite && site.intranet) {
       if (edge[operation.edgeWrite] && (path !== "batches" || edge.autoUpload)) {
         if (grants?.revision) headers["X-Tool-Grant"] = grants.revision;
@@ -250,6 +257,12 @@ export async function routeToolbox(
       },
       !!operation.file,
       transform,
+      operation.payment ? async () => {
+        const latest = await deps.identityAuthority.resolve(request);
+        if (latest?.userId !== actor.userId || !policy.enabled.has("review")) return false;
+        const now = policy.managedGrants ? await currentGrants(deps.pool, policy.managedGrants, actor.userId) : undefined;
+        return now?.revision === grants?.revision && (policy.audience.reconcile.has(actor.userId) || !!now?.review);
+      } : undefined,
     );
   }
   if (!tool) throw new HttpError(404, "not_found", "未找到工具入口");

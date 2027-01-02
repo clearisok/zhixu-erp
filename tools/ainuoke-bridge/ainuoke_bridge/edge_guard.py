@@ -72,10 +72,10 @@ def charge(folder, category, now):
     raise ValueError("edge_validation_budget")
 
 
-def check(url, method, body, timeout, *, draft=None):
+def check(url, method, body, timeout, *, draft=None, payment=None):
     role = os.environ.get(ROLE)
     if not role:
-        if draft is not None or exact(url.split("/kaijin/")[0]):
+        if draft is not None or payment is not None or exact(url.split("/kaijin/")[0]):
             raise ValueError("edge_role")
         return timeout
     if role not in ("verify", "verify-cost", "public", "cost", "personal"):
@@ -93,7 +93,13 @@ def check(url, method, body, timeout, *, draft=None):
     remaining = (lease["until"] - now) / 1000 - 2
     if remaining < 1:
         raise ValueError("edge_lease")
-    if draft is not None:
+    if payment is not None:
+        from .edge_payment import PaymentRead
+        if (role != "personal" or type(payment) is not PaymentRead or draft is not None or
+                not exact(base) or not url.startswith((base + "/kaijin/", base + "/kaijinreport/"))):
+            raise ValueError("edge_payment")
+        kind = payment.consume(method, url[len(base):], body)
+    elif draft is not None:
         from .edge_plan import Draft
         from .edge_review import ReviewDraft
         from .edge_upload import Upload

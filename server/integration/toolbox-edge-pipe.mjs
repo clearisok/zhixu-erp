@@ -26,7 +26,7 @@ const ask = async (message) => {
 };
 try {
   for await (const line of createInterface({ input: process.stdin })) {
-    const {input,review} = JSON.parse(line);
+    const {input,review,payment} = JSON.parse(line);
     const abort = new AbortController();
     const offer = host.offer(input,abort.signal);
     try {
@@ -43,7 +43,7 @@ try {
           assert.equal(path, "/reply");
           return host.reply(data);
         }, "personal", 0, async () => {}, async (work) => {
-          let reply = await ask({...work,review});
+          let reply = await ask({...work,review,payment});
           while (reply.permit) {
             const {allowed} = await host.permit({id:work.id,step:reply.permit});
             reply = await ask({allowed});
