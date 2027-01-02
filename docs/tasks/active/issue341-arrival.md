@@ -73,3 +73,13 @@ node --import tsx --test server/integration/edge-runtime.test.ts server/integrat
 个人会话恢复沿用 [#348](issue348-recovery.md) 的权限及来源范围。两侧都已处理历史文档体积增长，最终采用主线 `tests/release-baseline-guard.test.mjs` 每批 64 条的原始实现，取代本分支此前按摘要分组的测试方案。所有历史条目继续逐项核验，读取上限、证据与哈希不变。22 个主线非文档文件与 27 个分支独有非文档文件分别与对应父提交相同，保留存储表清单修正。
 
 `d83f1ef4` 类型、lint、Next 与服务端构建、项目测试 1169 项、发布回归 192 项、主线基线检查和模拟个人连接 7 项通过。出运、个人账号、登录及迁移组合测试在普通 Next 构建下通过 93 项。另 1 项 `next-personal-account-ui` 等待「验证并保存」超时。该路由仅由 Junto 构建启用，按 `ops/junto-next/build.sh` 在干净提交下使用隔离夹具重测，结果回链 [#341](https://github.com/clearisok/zhixu-erp/issues/341) 和 [PR #350](https://github.com/clearisok/zhixu-erp/pull/350)。未修改构建限制或测试断言，未连接真实账号。
+
+## 逐单物料主线与到厂复测
+
+2027-01-02 上海时间 · [同步授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567) · [#356 主线](https://github.com/clearisok/zhixu-erp/commit/c8a6168f460c973108d1c5bacf983ab70b4f3233) · [同步提交](https://github.com/clearisok/zhixu-erp/commit/1c12eec6c5b80db1189a5718bb30ad21c8d4602e)。仅把 main 同步至 `feat/module-341`。双亲为 `03c163d6abd20321f28e0842ac3cfaef485554fa` 与 `c8a6168f460c973108d1c5bacf983ab70b4f3233`。保留[主线状态](../completed/2027-01-02-341-materials/main-CURRENT_STATE.md)和[开发分支状态](../completed/2027-01-02-341-materials/341-CURRENT_STATE.md)以及各自接力。9 份主线和 27 份任务独有非文档文件分别与对应父提交一致。945 条已有证据完整保留，决策日志与业务规则各追加一条同步证据。
+
+上轮普通构建未开放个人账号页。[上一版复测记录](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8300446274)显示，使用 Junto 构建和对应开关后 94 项均通过，`03c163d6` 远端三项检查均通过，包含[存储和恢复验证](https://github.com/clearisok/zhixu-erp/actions/runs/53257762491/job/164929473366)。
+
+本轮从干净的 `1c12eec6` 运行 `sh ops/junto-next/build.sh`，Next、服务端与构建版本校验通过。按 `WEAVEOPS_TEST_JUNTO=1` 和 `WEAVEOPS_DRILL_EVIDENCE=1` 复测上轮组合，并加入 `material-reconciliation.test.ts` 和 `next-window.test.ts`。110 项全部通过，无跳过。逐单物料拆合与缺行隔离、出运分配与出库差异、独立成批与签收分别按原单据核验。隔离 Chromium 在 1440 键盘和 390 触屏各保留 5 张出运截图。仅使用临时 PostgreSQL 16 和合成单据。
+
+类型检查、lint、项目测试 1169 项、发布回归 192 项和以 `c8a6168f460c973108d1c5bacf983ab70b4f3233` 为基线的 7 个 UI 文件检查均通过，测试组独立计数。本轮远端 CI 随 [PR #350](https://github.com/clearisok/zhixu-erp/pull/350) 单列。未将本分支合入 main，未部署或进行真实数据写入，待人工验收。

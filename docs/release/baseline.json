@@ -8765,6 +8765,30 @@
       "sha256": "b6169a8940087c0f9f16f953fe6bd8a988de28d0d6540fca9f53256e65635383",
       "supersedes": "next-341-347-sync-rules-20270102",
       "changeReason": "同步 #349 后继续保留 #341 已核验的独立快递、原票撤回及签收规则，业务规则原文未改。"
+    },
+    {
+      "id": "next-341-356-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "1c12eec6c5b80db1189a5718bb30ad21c8d4602e",
+      "sha256": "64c1e787944f2733b0404a35fddde405314967ae64c1fa83fab3484e2e86fac3",
+      "mergeOf": [
+        "next-354-sync-349-decisions-20270102",
+        "next-341-349-sync-decisions-20270102"
+      ],
+      "changeReason": "保留 #354 逐单物料缺行隔离及 #341 按整票证据处理实际到厂的决定，保留所有原历史。"
+    },
+    {
+      "id": "next-341-356-sync-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "1c12eec6c5b80db1189a5718bb30ad21c8d4602e",
+      "sha256": "a9e4d8212403a5384c4d6ce491c78190e66c16198031dc4aa55b63864c681d2e",
+      "mergeOf": [
+        "next-354-sync-349-rules-20270102",
+        "next-341-349-sync-rules-20270102"
+      ],
+      "changeReason": "同步 #356 后，逐单申购量核验与独立快递逐票核实分别按原规则执行。"
     }
   ],
   "pages": [
