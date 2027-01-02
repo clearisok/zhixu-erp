@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "73311721246cfbeae0c3658262a166b67f30b0f2",
+  "baselineSha": "afecb4a7e952dbd6e615905f055862c541fbae02",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8564,6 +8564,15 @@
         "next-309-optional-batch-decisions-20270102"
       ],
       "changeReason": "保留 #340 实际附件防重及 #344 按候选款号补采的两侧决策和各自的授权边界。"
+    },
+    {
+      "id": "next-348-recovery-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3788bc689e7ef62c715e1493476d8759928eceee",
+      "sha256": "39638e62dcbffc88992725d527efaa07e2b8cc513080bc2eecc2e3d63cb1c7b0",
+      "supersedes": "next-309-344-contract-sync-decisions-20270102",
+      "changeReason": "新增 D348 本人内网会话恢复与按需重连，标明 D221-P 与 D332 触发时机的替代范围。保留 #344 及此前完整决策。"
     }
   ],
   "pages": [
