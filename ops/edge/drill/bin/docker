@@ -1,0 +1,56 @@
+#!/usr/bin/python3 -IB
+"""Process-local Docker adapter used only inside a registered drill command."""
+import os
+from pathlib import Path
+import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import drill
+
+
+def adapt(args, tag):
+    drill.identity(tag)
+    if not args:
+        return args
+    label = "weaveops.drill=" + tag
+    if args[0] == "run" and label in args:
+        def flag(key):
+            return args[args.index(key)+1]
+        if flag("--name").endswith("-personal"):
+            drill.require(flag("--name").startswith(tag+"-") and flag("--network") == "none"
+                          and flag("--entrypoint") == "flock" and
+                          args.count("/personal-state/owner.lock") == 1, "personal-invocation")
+            i = args.index("/personal-state/owner.lock")
+            drill.require(args[i-1] == "-n" and "--personal-next" in args[i+1:],
+                          "personal-lock")
+            # Keep the same nonblocking, exclusive lock and let the daemon receive SIGTERM.
+            if "-F" not in args[i-2:i]:
+                args.insert(i-1, "-F")
+        return args
+    if args[0] == "stop" and len(args) >= 2:
+        target = args[-1]
+        if re.fullmatch(r"[0-9a-f]{64}", target) or target.startswith(tag+"-"):
+            rows = drill.containers()
+            selected = [x for x in rows if x["id"] == target or x["name"] == "/"+target]
+            drill.require(len(selected) == 1 and selected[0]["tag"] == tag, "stop-target")
+            db, group = drill.members(tag, rows)
+            drill.require(selected[0] in group and len(args) in (2,4) and
+                          (len(args)==2 or args[1] in ("-t", "--timeout")), "stop-form")
+            if selected[0]["state"] == "running":
+                drill.graceful(selected[0], db)
+            print(selected[0]["id"])
+            return None
+    return args
+
+
+if __name__ == "__main__":
+    try:
+        tag = os.environ["NEXT_DRILL_TAG"]
+        job = drill.load_job(tag)
+        drill.require(job["status"] == "running" and drill.owner_running(job), "no-lease")
+        args = adapt(sys.argv[1:], tag)
+        if args is not None:
+            os.execv(drill.DOCKER[0], [*drill.DOCKER, *args])
+    except Exception as error:
+        sys.exit(drill.code(error))

@@ -1,3 +1,7 @@
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#371 恢复演练治理 v1](features/NEXT_DRILL.md) · [范围与限制](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609)
+
+演练管理覆盖受管任务收尾、临时个人服务信号传递、15 分钟巡检和七天试报。历史副本只核查，正式备份只读。自动删除未启用，须另行确认。部署结果以 [#371](https://github.com/clearisok/zhixu-erp/issues/371) 的记录为准。
+
 # Next · 物料追踪紧凑平铺与连续浏览
 
 2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#362 紧凑平铺与规格换算](tasks/active/issue362-material-layout-spec.md) · [#361 连续浏览](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308877377) · [同步、复测与合入授权](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8308881091) · [接力](AI_HANDOFF.md)

@@ -1,3 +1,5 @@
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#371 恢复演练治理 v1](features/NEXT_DRILL.md) · [范围与限制](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609)
+
 2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#362 紧凑平铺与规格换算](tasks/active/issue362-material-layout-spec.md) · [#361 连续浏览](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308877377) · [同步、复测与合入授权](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8308881091) · [使用说明](features/NEXT_DESK.md) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#362 v1](tasks/active/issue362-material-layout-spec.md) · [用户确认](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8307430487) · 物料追踪顶部精简、平铺与涤纶线规格换算 · [Next](features/NEXT_DESK.md) · [前态](tasks/completed/2027-01-02-before-362/CURRENT_STATE.md)

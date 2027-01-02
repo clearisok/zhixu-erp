@@ -1,5 +1,9 @@
 # 决策日志
 
+### D371 · 恢复演练的停库与副本保留
+
+2027-01-02 · Active · [用户批准 v1](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609) · [运行边界](features/NEXT_DRILL.md)。[受管任务](../ops/edge/drill/drill.py)在最后使用后关闭隔离服务，失败或中断时保留副本。个人服务保留独占锁并直接接收终止信号。试报期及期满后均禁止自动删除。正式备份始终排除，执行清理须另行明确确认。
+
 ### D362 · 物料追踪固定平铺与按规格换算涤纶线
 
 2027-01-02 · Active · [用户批准 v1](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8307430487) · [范围、证据与回退](tasks/active/issue362-material-layout-spec.md)。部分替代 D226、D226-V5、D232-P、D239-P、D254-A 的物料追踪入口与按款交互。[列表](../features/next-desk/material-desk.tsx)固定平铺，保留订单权限、合计、全范围导出和 D351 视图顺序。去掉原核对顶部按钮、仅看待确认及分组切换。旧链接、行内确认及历史保留。出运口径保留选择，沿用原有默认值与实物核对。
