@@ -1,8 +1,8 @@
 # 报价中心 · 方案评审
 
-2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#367](https://github.com/clearisok/zhixu-erp/issues/367) · [方案 v1](tasks/active/issue367/README.md) · [调研](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309192468)
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#367](https://github.com/clearisok/zhixu-erp/issues/367) · [方案 v2](tasks/active/issue367/README.md) · [排版要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309491725) · [PR #370](https://github.com/clearisok/zhixu-erp/pull/370)
 
-文档分支 `chore/367-quote-print-design` 从上述干净基线开始。当前为 Design，只交付方案和合成样张。后续核对 Issue 上的最新范围与用户决定，特别是排料图格式、成本来源及款式图对客规则。未开工开发，未合并，未部署。
+文档分支 `chore/367-quote-print-design` 从上述干净主线起步，v2 接续干净的 [v1 提交 95514881e5cc2efd0eeb06e5ef0eef45cd450b4c](https://github.com/clearisok/zhixu-erp/commit/95514881e5cc2efd0eeb06e5ef0eef45cd450b4c)。本次调整单页资料与上传原图、图名的排版。保持 Design，后续核对 Issue 的版本与用户决定。未实施、未合并、未部署。
 
 # 物料追踪 · 连续浏览
 
