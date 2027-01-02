@@ -5,7 +5,7 @@ import { useServerSession } from "./server-session-provider";
 import { useLoginForm } from "./login-form";
 import { browserIdentityMode } from "../identity-mode";
 import { safeLoginReturnTo } from "../login-route";
-import { toolbox } from "@/features/toolbox/catalog";
+import { invoiceReviewPath, toolbox } from "@/features/toolbox/catalog";
 import { buildInfo } from "../../runtime/build-info";
 import { NextBrand } from "../../../components/foundation/weaveops-brand";
 import { nextDeskEnabled, quoteAuthority } from "../../quote-center/authority/quote-authority";
@@ -24,7 +24,7 @@ export function AnimatedLoginPage() {
   useEffect(() => {
     if (session.status !== "authenticated" || localMode) return;
     const target = safeLoginReturnTo(new URLSearchParams(window.location.search).get("returnTo"));
-    if (junto && toolbox.some((tool) => tool.path === target)) window.location.replace(target);
+    if (junto && (target === invoiceReviewPath || toolbox.some((tool) => tool.path === target))) window.location.replace(target);
     else router.replace(target);
   }, [session.status, localMode, router, junto]);
   const { form, eyesClosed, submitting, usernameFocused, revealed } = useLoginForm(

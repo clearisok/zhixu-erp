@@ -5,6 +5,7 @@ window.deskClient = (() => {
   const actor = data.actor;
   const limited = data.limited === "true";
   const intranet = data.intranet === "true";
+  const payment = data.payment === "true";
   const uploadWrites = data.uploadWrites === "true";
   const autoUploads = uploadWrites && data.autoUploads === "true";
   const reviewWrites = data.reviewWrites === "true";
@@ -92,7 +93,9 @@ window.deskClient = (() => {
   function clearIdentity(reason = "账号或权限已变更，请返回工具箱重新打开。") {
     if (identityLost) return;
     identityLost = true;
-    deskTransfer.abort();
+    // The read-only PP page owns an AbortController and loads no upload runtime.
+    if (payment) window.dispatchEvent(new Event("paymentinvalid"));
+    else deskTransfer.abort();
     dirty = false;
     if (byId("planPayment")?.open) byId("planPayment").close();
     const home = document.createElement("a");
@@ -117,6 +120,7 @@ window.deskClient = (() => {
       if (current === "plan") await checkPlan();
       else await statusOnly();
     } catch {
+      if (payment) window.dispatchEvent(new Event("paymentinvalid"));
       notice("暂时无法检查权限，请刷新页面。");
     }
   }
@@ -125,6 +129,10 @@ window.deskClient = (() => {
     // Keep the old revision pinned while the same enabled account is idle.
     // Its replacement must invalidate the form before any confirmation leaves.
     const idle = intranet && value?.state === "enabled" && value.revision === operationRevision;
+    if (payment && operationRevision && (!value?.connected || value.revision !== operationRevision)) {
+      operationRevision = undefined;
+      window.dispatchEvent(new Event("paymentinvalid"));
+    }
     if (operationRevision && ((!value?.connected && !idle) || value.revision !== operationRevision)) {
       clearIdentity("本人艾诺科连接已变化。请返回工具箱重新核对，已提交的单据请先回查。");
       return value;
@@ -142,7 +150,7 @@ window.deskClient = (() => {
           enabled: "按需连接艾诺科",
         }[value?.state] || "艾诺科账号配置";
     link.title = "系统设置 · 艾诺科账号配置（新标签页）";
-    if (status.connected !== connected) {
+    if (!payment && status.connected !== connected) {
       status.connected = connected;
       window.dispatchEvent(new Event("deskstatus"));
     }
@@ -184,7 +192,7 @@ window.deskClient = (() => {
       );
     if (before && before !== value.revision) throw Error("账号配置已变化，请确认账号后重新操作。");
     if (!value.connected) {
-      if (!allowLogin && !intranet) throw Error("请先连接本人的艾诺科账号，再检查。");
+      if (!allowLogin && (payment || !intranet)) throw Error("请先连接本人的艾诺科账号，再检查。");
       notice("正在连接本人的艾诺科账号…");
       if (connecting && connecting.revision !== value.revision)
         throw Error("账号配置已变化，请确认账号后重新操作。");
@@ -195,7 +203,7 @@ window.deskClient = (() => {
       value = await connecting.result;
     }
     if (!value.connected || identityLost) throw Error("本人连接未就绪，请到系统设置中检查账号。");
-    if (!limited || (current === "upload" && uploadWrites) || (current === "review" && reviewWrites))
+    if (payment || !limited || (current === "upload" && uploadWrites) || (current === "review" && reviewWrites))
       operationRevision = value.revision;
     notice("");
     return value.revision;
@@ -248,13 +256,13 @@ window.deskClient = (() => {
       post && !/^(instructions|pause|batches\/[a-f0-9]{32}\/(abandon|stop|files\/))/.test(path);
     if (personal) {
       try {
-        h.set("X-Tool-Revision", await requireConnection());
+        h.set("X-Tool-Revision", await requireConnection(path !== "payment/download"));
       } catch (e) {
         connectionError(e.message);
         throw e;
       }
     }
-    const res = onBytes && post && /^batches\/[a-f0-9]{32}\/files\/[a-f0-9]{32}\?offset=\d{1,10}$/.test(path)
+    const res = !payment && onBytes && post && /^batches\/[a-f0-9]{32}\/files\/[a-f0-9]{32}\?offset=\d{1,10}$/.test(path)
       ? await deskTransfer.post(endpoints + path, h, init.body, onBytes)
       : await fetch(endpoints + path, { ...options, ...init, headers: h });
     if (res.status === 401) clearIdentity();
@@ -295,12 +303,12 @@ window.deskClient = (() => {
     if (page === "review" && !byId("reviewUploaded")) return false;
     current = page;
     data.toolboxPage = page;
-    history.replaceState(null, "", page === "upload" ? "/toolbox/upload" : "/toolbox/reconcile");
+    history.replaceState(null, "", page === "upload" ? "/toolbox/upload" : data.invoicePath);
     for (const a of document.querySelectorAll(".wo-bar nav a")) {
       if (a.pathname === location.pathname) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    document.title = (page === "upload" ? "发票与合同上传" : "发票对账") + " · WeaveOps";
+    document.title = (page === "upload" ? "发票与合同上传" : "收票对账") + " · WeaveOps";
     dirty = page === "review";
     return true;
   }
@@ -395,6 +403,16 @@ window.deskClient = (() => {
   }
 
   function ready() {
+    if (payment) {
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) void verify();
+      });
+      window.addEventListener("pageshow", e => {
+        if (e.persisted) void verify();
+      });
+      void statusOnly().catch(() => reflect(null));
+      return;
+    }
     status.batch_enabled = true;
     if (planRule) showRule();
     if (!autoUploads || !reviewWrites) {

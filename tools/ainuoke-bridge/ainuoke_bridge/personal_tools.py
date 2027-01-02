@@ -406,6 +406,8 @@ class PersonalDesk:
         draft_service.draft_query = save_draft
         billing_remote.saved_session = self.session
         api = Flask("personal_documents", static_folder=None)
+        from .payment_task import mount as mount_payment
+        mount_payment(api, self, directory, bound_session)
         api.json.ensure_ascii = False
         api.config.update(MAX_CONTENT_LENGTH=queue.MAX_FILE + 512*1024, MAX_FORM_PARTS=6)
         for rule in source.app.url_map.iter_rules():

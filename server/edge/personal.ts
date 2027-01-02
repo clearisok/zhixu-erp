@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { diagnostics } from "./diagnostics.js";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { resolve } from "node:path";
@@ -43,7 +44,9 @@ async function main() {
   const drafts = !!writeGrant("plan-draft");
   const uploads = !!writeGrant("upload");
   const reviews = !!writeGrant("review-draft");
-  const engine = drafts || uploads || reviews;
+  // A pinned, mounted reader does not confer any of the three write grants.
+  const engine = drafts || uploads || reviews ||
+    (existsSync("/tool-source/billing_remote.py") && existsSync("/tool-runtime/bin/python3"));
   async function permit(step: string, active: ChildProcessWithoutNullStreams) {
     const task = pending;
     const permission = writeGrant(task?.job?.input.action);

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { currentGrants, type GrantPolicy } from "./auth/toolbox-grants.js";
 import type { Pool } from "pg";
-import { toolbox, type Tool, type ToolEntry } from "../features/toolbox/catalog.js";
+import { invoiceReviewPath, toolbox, type Tool, type ToolEntry } from "../features/toolbox/catalog.js";
 import { loginHref } from "../features/server-auth/login-route.js";
 import type { IdentityAuthority } from "./auth/identity-authority.js";
 import { HttpError } from "./http/errors.js";
@@ -102,7 +102,8 @@ export async function routeToolbox(
   const settings = local && raw === "/toolbox/plan/settings";
   const ruleApi = local && raw === "/api/v1/toolbox/plan-rule";
   const records = local && recordsRoute(raw);
-  const page = local && toolbox.find((t) => (settings ? t.id === "plan" : raw === t.path));
+  const invoices = local && raw === invoiceReviewPath;
+  const page = local && toolbox.find((t) => settings ? t.id === "plan" : invoices ? t.id === "review" : raw === t.path);
   const asset = local && policy.site?.assets.get(raw);
   const path = local && raw.startsWith(taskPrefix) ? raw.slice(taskPrefix.length) : "";
   const operation = path ? toolOperation(request.method, path) : undefined;
@@ -202,10 +203,12 @@ export async function routeToolbox(
         settings,
       });
     }
+    if (operation?.payment && (!site.intranet || site.writes))
+      throw new HttpError(403, "payment_intranet", "付款资料需要本人内网连接。");
     if (request.method === "POST") assertMutationBoundary(request, deps.allowedOrigins);
     if (
       request.headers["sec-fetch-site"] === "cross-site" ||
-      (!operation?.file && request.headers["x-zhixu-current-user"] !== actor.userId)
+      ((!operation?.file || operation.payment) && request.headers["x-zhixu-current-user"] !== actor.userId)
     )
       throw new HttpError(409, "toolbox_changed", "织序账号已切换，请刷新后重试。");
     const context = {
@@ -220,6 +223,11 @@ export async function routeToolbox(
     }
     if (!operation) throw new HttpError(404, "not_found", "未找到工具");
     const headers: Record<string, string> = { "X-Tool-Actor": actor.userId };
+    if (operation.payment) {
+      if (request.headers["content-type"] !== "application/json" || Number(request.headers["content-length"]) > 512)
+        throw new HttpError(400, "payment_format", "请核对付款单号。");
+      headers["X-Payment-Scope"] = grants?.revision ?? "audience";
+    }
     if (operation.edgeWrite && site.intranet) {
       if (edge[operation.edgeWrite] && (path !== "batches" || edge.autoUpload)) {
         if (grants?.revision) headers["X-Tool-Grant"] = grants.revision;
@@ -255,6 +263,12 @@ export async function routeToolbox(
       },
       !!operation.file,
       transform,
+      operation.payment ? async () => {
+        const latest = await deps.identityAuthority.resolve(request);
+        if (latest?.userId !== actor.userId || !policy.enabled.has("review")) return false;
+        const now = policy.managedGrants ? await currentGrants(deps.pool, policy.managedGrants, actor.userId) : undefined;
+        return now?.revision === grants?.revision && (policy.audience.reconcile.has(actor.userId) || !!now?.review);
+      } : undefined,
     );
   }
   if (!tool) throw new HttpError(404, "not_found", "未找到工具入口");

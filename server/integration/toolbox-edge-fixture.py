@@ -9,7 +9,7 @@ import subprocess
 import sys
 import threading
 import time
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 
 def offline(event, args):
@@ -39,6 +39,8 @@ class SyntheticHttp:
     def __init__(self):
         self.erp = OfflineERP()
         self.erp.start()
+        from payment_fixture import SyntheticPayment
+        self.reader = SyntheticPayment(self.erp)
 
     def open(self, req, timeout):
         target = urlsplit(req.full_url)
@@ -55,7 +57,10 @@ class SyntheticHttp:
         from flask import request
         if not request.path.startswith("/api/review"):
             kwargs["decode"] = lambda raw: raw
-        reply = self.erp.exchange(req.get_method(), target.path, headers, **kwargs)
+        if request.path.startswith("/api/payment/"):
+            reply = self.reader.exchange(req.get_method(), unquote(target.path), headers, **kwargs)
+        else:
+            reply = self.erp.exchange(req.get_method(), target.path, headers, **kwargs)
         packet = BytesIO(reply if isinstance(reply, bytes) else (reply if isinstance(reply, str) else json.dumps(reply)).encode())
         packet.status = 200
         return packet
@@ -95,6 +100,8 @@ def worker():
                 result = {"ok": True}
             else:
                 path = "/api/review/draft" if job["review"] else "/api/batches"
+                if job.get("payment"):
+                    path = "/api/payment/check"
                 with app.test_request_context(path, method="POST"):
                     result = site.handle(job["input"], (job["until"]-now)/1000)
         except Exception:
@@ -112,8 +119,9 @@ def host():
 
     def call(msg, _seconds):
         review = has_request_context() and request.path.startswith("/api/review")
+        payment = has_request_context() and request.path.startswith("/api/payment/")
         with lock:
-            channel.stdin.write(json.dumps(dict(input=msg, review=review)).encode()+b"\n")
+            channel.stdin.write(json.dumps(dict(input=msg, review=review, payment=payment)).encode()+b"\n")
             channel.stdin.flush()
             return json.loads(channel.stdout.readline())
 

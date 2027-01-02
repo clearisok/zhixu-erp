@@ -151,7 +151,15 @@ test("real tool pages and task headers follow the employee and original tool per
     assert.equal(res.status, expected);
     return res.json();
   };
-  for (const path of ["upload", "reconcile"]) {
+  for (const actor of [a,b]) {
+    const markup = await page(actor, "reconcile");
+    assert.match(markup, /data-payment="true"/);
+    assert.match(markup, /data-upload-writes="false" data-review-writes="false"/);
+    assert.doesNotMatch(markup, /id="review(?:Form|Draft|Uploaded)"/);
+    assert.deepEqual(await post(actor, "payment/check"), {});
+    assert.deepEqual(await post(actor, "payment/download"), {});
+  }
+  for (const path of ["upload", "reconcile/invoices"]) {
     const buyer = await page(a, path);
     assert.match(buyer, /本机验收 · 模拟艾诺科/);
     assert.match(buyer, /data-upload-writes="true" data-review-writes="false"/);
@@ -173,7 +181,8 @@ test("real tool pages and task headers follow the employee and original tool per
     assert.equal(toolOperation("GET", path), undefined);
   policy.audience.upload.delete(b);
   await post(b, "review/uploaded", 403);
-  assert.doesNotMatch(await page(b,"reconcile"), /id="reviewUploaded"/);
+  assert.doesNotMatch(await page(b,"reconcile/invoices"), /id="reviewUploaded"/);
+  assert.doesNotMatch(await page(b,"reconcile"), /id="paymentUpload"/);
   // Opening invoice planning to everyone must not unlock receipt selection.
   policy.allPlanUsers = true;
   policy.audience.reconcile.delete(b);

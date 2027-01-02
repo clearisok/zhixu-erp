@@ -23,11 +23,14 @@ export const toolbox = [
     path: "/toolbox/reconcile",
     group: "reconcile",
     icon: "check",
-    title: "发票对账",
-    detail: "收票后，核对实票、返利和补差",
-    aliases: "对账助手 收票后 核对发票",
+    title: "付款资料核对",
+    detail: "按 PP 单号核对实票和合同，下载付款资料",
+    aliases: "付款申请单 pp 对账助手 发票对账 收票后 核对发票 收票对账",
   },
 ] as const;
+
+// The subsidiary invoice workflow shares the review tool's visibility and grants.
+export const invoiceReviewPath = "/toolbox/reconcile/invoices";
 
 export type Tool = (typeof toolbox)[number];
 export type ToolEntry = { id: Tool["id"]; state: "available" | "disabled" | "unconfigured"; site?: true };

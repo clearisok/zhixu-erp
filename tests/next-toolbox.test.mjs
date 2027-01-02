@@ -11,12 +11,16 @@ test("站内工具使用三个固定短路径，搜索仍先定位目录", () =>
     ["plan", "/toolbox/plan"],
     ["review", "/toolbox/reconcile"],
   ]);
+  for (const query of ["付款资料核对", "PP", "pp", "付款申请单", "收票对账"])
+    assert.deepEqual(paths(query), ["/toolbox?tool=review"]);
   assert.deepEqual(paths("发票对账", all.map((entry) => ({ ...entry, site: true }))), ["/toolbox?tool=review"]);
 });
 
 test("工具箱只按可见目录匹配，别名仅定位站内操作", () => {
-  for (const query of ["发票上传", "合同上传", "上传合同", "发票  合同"])
+  for (const query of ["发票上传", "合同上传", "上传合同"])
     assert.deepEqual(paths(query), ["/toolbox?tool=upload"]);
+  assert.deepEqual(paths("发票  合同"), ["/toolbox?tool=upload", "/toolbox?tool=review"]);
+  assert.deepEqual(paths("发票  合同", all.slice(0, 1)), ["/toolbox?tool=upload"]);
   assert.deepEqual(paths("对账助手"), ["/toolbox?tool=plan", "/toolbox?tool=review"]);
   assert.deepEqual(paths("对账  收票后"), ["/toolbox?tool=review"]);
   assert.deepEqual(paths("开票需求"), ["/toolbox?tool=plan"]);

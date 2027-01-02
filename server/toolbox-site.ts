@@ -3,7 +3,7 @@ import { readFileSync, lstatSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { toolbox, type Tool } from "../features/toolbox/catalog.js";
+import { invoiceReviewPath, toolbox, type Tool } from "../features/toolbox/catalog.js";
 import { taskPrefix } from "./personal-ainuoke/tool-port.js";
 import { defaultPlanRule, type PlanRule } from "./toolbox-plan-rules.js";
 
@@ -138,6 +138,7 @@ function adapt(get: (key: string) => string, planView: string) {
       / const currentPane=[\s\S]*?(?= function mode\()/,
       " function route(){deskClient.route(showView,selectBatch,reset)}\n window.addEventListener('hashchange',route);\n",
     )
+    .replace("review?'发票对账'", "review?'收票对账'")
     .replaceAll("!currentPane()", "!deskClient.pane()")
     .replace("function mode(value){", "function mode(value){if(!deskClient.autoUploads)return;")
     // Keep the pinned file limits, request ID, three workers, retry and
@@ -269,6 +270,45 @@ function adapt(get: (key: string) => string, planView: string) {
   )
     throw Error("tool_adapter_version");
   return adapted;
+}
+
+function paymentPage(intranet: boolean, canUpload: boolean) {
+  return `<main class="wrap" id="payment">
+    <div class="intro">
+      <h1 id="pageTitle">付款资料核对</h1>
+      <a class="pp-alt" href="${invoiceReviewPath}">收票对账 <span aria-hidden="true">›</span></a>
+    </div>
+    <div id="woNotice" role="alert" hidden></div>
+    <section class="pp-sheet" aria-label="按单号核对">
+      <form id="paymentForm" novalidate>
+        <label for="paymentNumber">付款申请单号</label>
+        <div class="pp-entry">
+          <input id="paymentNumber" placeholder="输入 PP 开头的完整单号" autocomplete="off" autocapitalize="characters"
+            spellcheck="false" aria-describedby="paymentPrompt" required ${intranet ? "" : "disabled"}>
+          <button id="paymentAction" type="submit" class="primary" ${intranet ? "" : "disabled"}>核对资料</button>
+        </div>
+      </form>
+      <p id="paymentPrompt" role="status" aria-live="polite">${intranet
+        ? "只读核对本人有权查看的付款申请、采购合同和增值税发票。"
+        : "付款资料核对仅在已接入固定内网的站点可用。"}</p>
+      <section id="paymentResult" aria-label="核对结果" hidden>
+        <div class="pp-verdict">
+          <h2 id="paymentState"></h2>
+          <span id="paymentCounts"></span>
+          ${canUpload ? '<a href="/toolbox/upload" target="_blank" rel="noopener noreferrer" id="paymentUpload" hidden>前往发票与合同上传 ↗</a>' : ""}
+        </div>
+        <ul id="paymentIssues" hidden></ul>
+        <dl id="paymentHeader"></dl>
+        <table aria-label="付款明细">
+          <thead><tr><th>明细行</th><th>采购合同</th><th>报关发票 / 项号</th>
+            <th>增值税发票</th><th>数量</th><th>开票分配</th><th>本次付款</th></tr></thead>
+          <tbody id="paymentRows"></tbody>
+          <tfoot><tr><th colspan="6" scope="row">本次付款合计</th><td id="paymentTotal"></td></tr></tfoot>
+        </table>
+      </section>
+    </section>
+    <p id="paymentDownloads" role="status" hidden></p>
+  </main></body></html>`;
 }
 
 function planHistory() {
@@ -405,17 +445,24 @@ export function createToolSite(
     "\n;\ndeskClient.ready();";
   const styles = [...css.map(get), local("desk.css"), local("plan-view.css")].join("\n");
   const settingsScript = local("plan-settings.js");
+  // The payment route shares account/navigation helpers but loads no upload or draft engine.
+  const paymentScript = [local("desk.js"), local("payment.js"), "deskClient.ready();"].join("\n;\n");
+  const paymentStyles = [get("style.css"), local("desk.css"), local("payment.css")].join("\n");
   const version = createHash("sha256")
     .update(staticVersion)
     .update(styles)
     .update(script)
     .update(settingsScript)
+    .update(paymentScript)
+    .update(paymentStyles)
     .digest("hex")
     .slice(0, 22);
   const base = "/api/v1/toolbox/ui/" + version + "/";
   const paths = (v: string) => v.replaceAll("/static/", base);
   files.set("desk.js", [paths(script), "text/javascript; charset=utf-8"]);
   files.set("plan-settings.js", [settingsScript, "text/javascript; charset=utf-8"]);
+  files.set("payment.js", [paymentScript, "text/javascript; charset=utf-8"]);
+  files.set("payment.css", [paths(paymentStyles), "text/css; charset=utf-8"]);
   files.set("desk.css", [paths(styles), "text/css; charset=utf-8"]);
   for (const name of icons) files.set(name, [get(name), "image/svg+xml"]);
   const assets = new Map(
@@ -447,8 +494,12 @@ export function createToolSite(
     intranet,
     assets,
     render(req, res, actor, item, allowed, plan, edge) {
-      const uploadWrites = !readOnly || (intranet && !!edge?.upload);
-      const reviewWrites = !readOnly || (intranet && !!edge?.review);
+      // The selected page is a route, never a capability on the employee's grant.
+      const invoices = item.id === "review" && req.url === invoiceReviewPath;
+      const payment = item.id === "review" && !invoices;
+      const title = invoices ? "收票对账" : item.title;
+      const uploadWrites = !payment && (!readOnly || (intranet && !!edge?.upload));
+      const reviewWrites = !payment && (!readOnly || (intranet && !!edge?.review));
       const autoUploads = uploadWrites && (!intranet || !!edge?.autoUpload);
       const canPick = intranet && allowed.includes("upload") && allowed.includes("review");
       const withPicker = canPick ? main
@@ -471,13 +522,14 @@ export function createToolSite(
       const hidden = ["planNav", "deskNav", "reviewNav", "billingNav", "guide", "historyNav"]
         .map((id) => `<button id="${id}"></button>`)
         .join("");
-      const content = plan?.settings ? planSettings(plan.rule) :
+      const content = payment ? paymentPage(intranet, canPick && !!edge?.upload) :
+        plan?.settings ? planSettings(plan.rule) :
         `<div hidden>${hidden}<span id="host"></span><button id="connect"><span></span></button></div>
-<main class="wrap"><div id="woNotice" role="alert" hidden></div>${markup.replace('id="pageTitle">发票与合同<', 'id="pageTitle">' + item.title + "<").replace("将文件交给 WeaveOps 处理，随时查看核对和上传结果。", item.detail)}`;
-      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-limited="${readOnly}" data-intranet="${intranet}" data-simulation="${simulation}" data-upload="${allowed.includes("upload")}" data-upload-writes="${uploadWrites}" data-review-writes="${reviewWrites}" data-auto-uploads="${autoUploads}"${plan ? ` data-plan-rule='${JSON.stringify(plan.rule)}'` : ""}>
+<main class="wrap"><div id="woNotice" role="alert" hidden></div>${markup.replace('id="pageTitle">发票与合同<', 'id="pageTitle">' + title + "<").replace("将文件交给 WeaveOps 处理，随时查看核对和上传结果。", item.detail)}`;
+      const doc = `<!doctype html><html lang="zh-CN" data-junto data-actor="${actor}" data-toolbox-page="${item.id}" data-invoice-path="${invoiceReviewPath}" data-payment="${payment}" data-limited="${readOnly}" data-intranet="${intranet}" data-simulation="${simulation}" data-upload="${allowed.includes("upload")}" data-upload-writes="${uploadWrites}" data-review-writes="${reviewWrites}" data-auto-uploads="${autoUploads}"${plan ? ` data-plan-rule='${JSON.stringify(plan.rule)}'` : ""}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${plan?.settings ? "开票上限设置" : item.title} · WeaveOps</title><link rel="icon" href="/branding/jingwei.svg" type="image/svg+xml" sizes="any">
-<link rel="stylesheet" href="${base}desk.css"><script defer src="${base}${plan?.settings ? "plan-settings" : "desk"}.js"></script></head>
+<title>${plan?.settings ? "开票上限设置" : title} · WeaveOps</title><link rel="icon" href="/branding/jingwei.svg" type="image/svg+xml" sizes="any">
+<link rel="stylesheet" href="${base}${payment ? "payment" : "desk"}.css"><script defer src="${base}${payment ? "payment" : plan?.settings ? "plan-settings" : "desk"}.js"></script></head>
 <body><header><div class="wrap wo-bar">
 <a class="wo-home" href="/toolbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回 WeaveOps</a>
 <nav aria-label="工具">${tabs}</nav>

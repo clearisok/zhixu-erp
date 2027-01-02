@@ -45,3 +45,10 @@ Codex 转录用户决定，2027-01-02 22:26（Asia/Shanghai，转录时间），
 同步提交 `2b62966e37942ceaeffe1fe8ac3b9889404708c4` 以 `d7fabc57d749dbf7a9e1e673eb88ff3a2595dc2c` 和 `86c6cabd96f541181f629bca32f3e89117808948` 为父提交。按 Git 对象核对，主线新增或变更的 15 个非文档文件与主线一致，修复分支的 29 个非文档文件与原修复提交一致。两侧发布证据完整，新决策记录按同步提交关联 D366 和 D362。
 
 重新执行 Next 构建、类型检查和 Lint。Next 登录、手册、身份、交接与导航 6 项通过。认证及报价前端 179 项、单张及批量报价导出和关联权限等 23 项通过。物料 [滚动和视口](../../../server/integration/next-ledger-viewport-ui.integration.test.mjs)、[字段配置](../../../server/integration/next-field-groups.integration.test.mjs)、[订单组](../../../server/integration/next-personal-groups.integration.test.mjs)、[需求换算](../../../server/integration/next-tracking.integration.test.mjs)共 12 项通过，另有追踪索引和物料变化 8 项通过。普通 Server 的 36 项登录导航和本机 Next 的 3 项界面检查通过，默认构建通过。全量、发布检查与 GitHub 状态见 [#366](https://github.com/clearisok/zhixu-erp/issues/366)。
+
+## 2027-01-02 · 同步 #365 后的主线
+
+[同步授权](https://github.com/clearisok/zhixu-erp/issues/366#issuecomment-8309961956)延续。前一轮 [#369 提交](https://github.com/clearisok/zhixu-erp/commit/91d7aec18973629e43565efa9264b56c9cbc6375) 的三组 GitHub 检查全部通过。期间主线合入付款资料核对，干净的原分支继续同步 [main](https://github.com/clearisok/zhixu-erp/commit/949da6ee67368e2b51edbc1329ba3114cf0bcced)。仍只提交 PR，不合入 main 或部署。
+
+- 6 处冲突均在接力、当前状态、索引、决策、Next 功能文档和发布清单。[原文归档](../completed/2027-01-02-366-after-365/)保留两侧记录。D366 与 D359 同时适用。
+- 工具路由和登录组件自动合并，保留付款资料、收票对账的权限和站内返回路径。将新增工具页面、脚本和样式纳入 [Next 登录回归](../../../server/integration/next-login-entry.integration.test.mjs)。只使用本地隔离样例，不接触真实单据。

@@ -4,6 +4,12 @@
 
 2027-01-02 · Active · [用户决定及界面对照](tasks/active/issue366-login.md)。延续 D342 的首次跳转和手册保护。仅 Junto Next 在未登录时提供[独立登录文档](../features/server-auth/entry/login.tsx)和必要品牌资源。[业务资源](../server/static-files.ts)核对有效会话。[模板](../server/quotes/builtin-template.ts)只清理内置工作簿的文档属性，保留业务内容。原站内目标保存在当前历史条目，登录后恢复。正式会话、业务权限和其他版本的规则不变。
 
+### D359 · 付款资料核对 v1
+
+2027-01-02 · Active，限 [#359 v1 获批范围](tasks/active/issue359-payment-materials.md)。工具箱第三项默认从一个完整 PP 只读核对。D279、D315 的收票、写入确认与历史继续由独立辅助入口承载。沿用 D326 的可见性和分项授权。付款核对不带写入许可，不创建或更新 PP，不自动补传，不送审、不付款。
+
+只用本人连接和单据主键、报关项、开票行、完整实票号及实际附件核实归属。缺失、版本或分配未明、过期时拒绝下载。核对和取件重复校验，单次操作请求两份独立 PDF。证据见 [内网契约](features/NEXT_EDGE.md)、`server/toolbox.ts` 与 `server/integration/payment-materials.integration.test.mjs`。本决定不授权合并、部署或正式数据访问。
+
 ### D362 · 物料追踪固定平铺与按规格换算涤纶线
 
 2027-01-02 · Active · [用户批准 v1](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8307430487) · [范围、证据与回退](tasks/active/issue362-material-layout-spec.md)。部分替代 D226、D226-V5、D232-P、D239-P、D254-A 的物料追踪入口与按款交互。[列表](../features/next-desk/material-desk.tsx)固定平铺，保留订单权限、合计、全范围导出和 D351 视图顺序。去掉原核对顶部按钮、仅看待确认及分组切换。旧链接、行内确认及历史保留。出运口径保留选择，沿用原有默认值与实物核对。

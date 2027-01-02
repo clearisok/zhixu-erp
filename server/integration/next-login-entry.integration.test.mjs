@@ -43,7 +43,7 @@ test("Next serves a standalone public login, protects the full release and resto
   assert.doesNotMatch(publicPage, /assets\/|returnTo|og.png|工作台|报价|订单|排单|manual|build-info/);
   const scripts = await (await read("/entry/login.js")).text();
   assert.ok(scripts.includes("登录 WeaveOps"));
-  assert.doesNotMatch(scripts, /quote-center|user-admin|role-quote|权限目录|发票|报价|订单|手册|单价|\.xlsx|weaveops-next-junto|Git Commit|Build ID/);
+  assert.doesNotMatch(scripts, /quote-center|user-admin|role-quote|权限目录|付款资料|发票|报价|订单|手册|单价|\.xlsx|weaveops-next-junto|Git Commit|Build ID/);
   const publicAssets = new Set([
     "entry/login.css", "entry/login.js", "branding/weaveops-home.json",
     "branding/jingwei.svg", "branding/jingwei-180.png", "branding/jingwei-192.png", "branding/jingwei-512.png",
@@ -92,7 +92,7 @@ test("Next serves a standalone public login, protects the full release and resto
       }
     }
   }
-  for (const path of ["/build-info.json", "/.vite/manifest.json", "/toolbox-kit/desk.js", "/workbench.rsc", "/og.png", ...workbooks, "/api/v1/health"]) {
+  for (const path of ["/build-info.json", "/.vite/manifest.json", "/toolbox-kit/desk.js", "/toolbox-kit/payment.js", "/toolbox-kit/payment.css", "/workbench.rsc", "/og.png", ...workbooks, "/api/v1/health"]) {
     const denied = await read(path);
     assert.equal(denied.status, 401, path);
     if (!path.startsWith("/api")) assert.equal(await denied.text(), "");
@@ -101,7 +101,7 @@ test("Next serves a standalone public login, protects the full release and resto
     await signedIn.body.cancel();
   }
   const tools = await f.serve("enabled", undefined, { site: { assets: new Map() } });
-  for (const path of ["/toolbox/upload", "/toolbox/plan", "/toolbox/plan/settings", "/toolbox/reconcile"]) {
+  for (const path of ["/toolbox/upload", "/toolbox/plan", "/toolbox/plan/settings", "/toolbox/reconcile", "/toolbox/reconcile/invoices"]) {
     const res = await fetch(tools + path, { redirect: "manual" });
     assert.equal(res.status, 200);
     assert.equal(await res.text(), publicPage);

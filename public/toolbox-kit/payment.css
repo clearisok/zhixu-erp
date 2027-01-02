@@ -1,0 +1,141 @@
+/* Dedicated payment view using the shared desk controls, palette and type. */
+#payment {
+  max-width: 1120px;
+  margin-bottom: 54px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#payment .intro { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#payment a { color:#3349bd; font-weight:500; text-decoration:none; }
+#payment a:hover { text-decoration:underline; }
+#payment .pp-alt { color:#53617a; white-space:nowrap; }
+#payment .pp-alt span { font-size:20px; vertical-align:-1px; margin-left:3px; }
+#payment #woNotice { margin:0 0 16px; }
+.pp-sheet {
+  border:1px solid var(--line);
+  background:white;
+  border-radius:16px;
+  padding:26px 30px 22px;
+  box-shadow:0 3px 10px #13264504;
+}
+#paymentForm { display:flex; align-items:center; gap:24px; }
+#paymentForm label { font-size:15px; font-weight:600; }
+.pp-entry { display:flex; align-items:center; gap:12px; flex:1; min-width:0; }
+#paymentNumber { flex:1; min-width:0; height:44px; font-size:16px; letter-spacing:.02em; }
+#paymentNumber::placeholder { font-size:14px; letter-spacing:normal; color:#65728a; }
+#paymentNumber[aria-invalid=true] { border-color:#be3b45; }
+#paymentAction { min-height:44px; padding:10px 22px; min-width:130px; font-size:15px; }
+#paymentPrompt { margin:10px 0 0 114px; font-size:13px; color:#53617a; }
+#paymentPrompt[data-tone=error] { color:#ad303b; }
+#paymentResult { margin-top:24px; padding-top:24px; border-top:1px solid var(--line); }
+.pp-verdict { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
+#paymentState { color:#925105; display:flex; align-items:center; gap:8px; }
+#paymentState::before {
+  content:"!";
+  font-size:14px;
+  font-weight:700;
+  display:grid;
+  place-items:center;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  background:#fff1d6;
+}
+[data-complete=true] #paymentState { color:#127a65; }
+[data-complete=true] #paymentState::before { content:"✓"; background:#def6ef; }
+#paymentCounts { color:#53617a; }
+#paymentUpload { margin-left:auto; }
+#paymentIssues {
+  background:#fff7e8;
+  border-radius:8px;
+  color:#804105;
+  padding:12px 16px;
+  margin:15px 0 0;
+  list-style:none;
+}
+#paymentIssues li { display:grid; grid-template-columns:minmax(230px, 2fr) 3fr; gap:8px 16px; padding:5px 0; }
+#paymentIssues b { font-weight:550; }
+#paymentHeader {
+  display:grid;
+  grid-template-columns:1fr 1.3fr .65fr 1fr;
+  gap:14px 20px;
+  margin:24px 0;
+}
+#paymentHeader div:last-child { text-align:right; }
+#paymentHeader dt { font-size:13px; color:#53617a; }
+#paymentHeader dd { margin:4px 0 0; font-size:16px; font-weight:600; }
+#payment table { border-collapse:collapse; width:100%; table-layout:fixed; }
+#payment :is(th, td) { text-align:left; padding:14px 12px; border-bottom:1px solid var(--line); }
+#payment thead th { padding-block:11px; color:#53617a; background:#f5f7fb; font-size:13px; font-weight:500; }
+#payment thead th:nth-child(1) { width:10%; }
+#payment thead th:nth-child(3) { width:18%; }
+#payment thead th:nth-child(4) { width:23%; }
+#payment thead th:nth-child(5) { width:8%; }
+#payment tbody th { font-weight:500; }
+#payment tbody small { display:block; color:#61718b; font-size:12px; }
+#payment tbody td { white-space:pre-line; }
+#payment tr[data-issue] th { color:#925105; box-shadow:inset 3px 0 #edb257; }
+#payment tr > :nth-last-child(-n+3) { text-align:right; }
+#payment td:last-child { font-weight:600; }
+#payment tfoot :is(th, td) { border:0; padding-bottom:0; }
+#paymentTotal { font-size:16px; }
+#paymentDownloads { padding:18px 4px; color:#53617a; }
+#paymentDownloads b { color:#14213e; margin-right:6px; }
+#paymentDownloads span { display:block; margin-top:6px; font-size:13px; }
+
+@media(max-width:1010px) {
+  .pp-sheet { padding:22px; }
+  #payment :is(th, td) { padding-inline:8px; }
+  #payment table { font-size:13px; }
+}
+@media(max-width:840px) {
+  #paymentHeader { grid-template-columns:1fr 1.3fr; }
+  #paymentHeader div:last-child { text-align:left; }
+  #paymentHeader dd { font-size:15px; }
+  #payment table, #payment tbody, #payment tfoot { display:block; font-size:14px; }
+  #payment thead {
+    position:absolute;
+    overflow:hidden;
+    white-space:nowrap;
+    width:1px;
+    height:1px;
+    clip-path:inset(50%);
+  }
+  #payment tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border-top:1px solid var(--line); }
+  #payment tr > :is(th, td) { padding:8px 10px; border:none; text-align:left; }
+  #payment tbody th { grid-column:1 / -1; background:#f5f7fb; font-weight:600; }
+  #payment tbody small { display:inline; margin-left:8px; font-weight:400; }
+  #payment [data-label]::before { content:attr(data-label); font-size:12px; font-weight:400; color:#53617a; display:block; }
+  #payment th[data-label]::before { display:inline; margin-right:8px; }
+  #payment tfoot td { text-align:right; }
+  #payment tfoot :is(th, td) { padding-top:14px; }
+  #paymentIssues li { display:block; }
+  #paymentIssues b { display:block; }
+}
+@media(max-width:680px) {
+  #payment { width:calc(100% - 28px); }
+  #payment .intro { margin:22px 0 15px; }
+  #payment h1 { font-size:22px; }
+  #payment h2 { font-size:16px; }
+  .pp-sheet { padding:18px 16px; border-radius:12px; }
+  #paymentForm { display:block; }
+  .pp-entry { gap:8px; margin-top:8px; }
+  #paymentNumber { padding-inline:10px; }
+  #paymentNumber::placeholder { font-size:13px; }
+  #paymentAction { min-width:0; padding-inline:12px; font-size:14px; }
+  #paymentPrompt { margin:10px 0 0; }
+  #paymentResult { margin-top:18px; padding-top:18px; }
+  #paymentUpload { margin-left:0; flex-basis:100%; }
+  #paymentHeader { margin:18px 0; gap:12px; grid-template-columns:minmax(0, 1fr) minmax(0, 1.65fr); }
+  #paymentHeader dd { text-wrap:balance; }
+  #paymentIssues { padding:9px 12px; font-size:13px; }
+  #payment tbody tr { padding-bottom:7px; }
+  #payment tbody td:nth-child(4) { grid-column:1 / -1; }
+  #payment tbody tr > :nth-child(5) { grid-column:1 / -1; padding-block:0; text-align:left; }
+  #payment td:nth-child(5)::before { display:inline; margin-right:8px; }
+  #payment tbody tr > :nth-child(6) { text-align:left; }
+}
+@media(max-width:410px) {
+  .pp-entry { display:grid; grid-template-columns:minmax(0, 1fr); }
+  .pp-entry #paymentNumber { width:100%; }
+}
