@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { projectFreight } from "../cargo/direct-freight.ts";
 import { matchContracts, verifyGpsPhases } from "../cargo/gps-view.ts";
+import { demandView, decision } from "../cargo/demand-model.ts";
 import { materialsByTrack } from "../cargo/tracking-index.ts";
 import {
   available,
@@ -106,6 +107,25 @@ function sample(
     line(1, 11, 9, "厂供", "", 0, false, "910黄色");
     rows.at(-1)[fields.indexOf("lx")] = "辅料";
   }
+  const requests = [];
+  if (Array.isArray(revision)) {
+    fields.push("ProductSpec", "CnComposition");
+    for (const row of rows) row.push(null, null);
+    const source = ["ExpContractNo", "id", "CnName", "CnColor", "SupplyType", "TotalNum", "QtyUnit"];
+    for (const [index, item] of revision.entries()) {
+      const row = {
+        ExpContractNo: contracts[0][1], insideorderno: contracts[0][2],
+        id: 100 + index, lx: "辅料", CnName: item.name ?? "涤纶线", CnColor: item.color ?? "蓝",
+        GoodsNo: item.code ?? "THREAD", Brand: "演练品牌", SupplyType: "自购",
+        ProductSpec: item.spec, CnComposition: item.composition,
+        TotalNum: item.n ?? 12000, QtyUnit: item.to ?? "个",
+      };
+      const add = value => rows.push(fields.map(k => value[k] ?? null));
+      add(row);
+      if ("duplicate" in item) add({ ...row, ProductSpec: item.duplicate });
+      requests.push(source.map(k => k === "QtyUnit" ? (item.from ?? "码") : row[k]));
+    }
+  }
   rows.push(rows[0]);
   const gps = projectFreight(
     {
@@ -123,6 +143,10 @@ function sample(
         rows: [["DECL", "BL-CX-A"]],
       },
       ledgers: {
+        6086259: {
+          fields: ["ExpContractNo", "id", "CnName", "CnColor", "SupplyType", "TotalNum", "QtyUnit"],
+          rows: requests,
+        },
         ...(revision === "units"
           ? {
               6086257: {
@@ -164,6 +188,81 @@ function sample(
   );
   return verifyGpsPhases(gps);
 }
+function spools(lines, saved = []) {
+  const track = sample(undefined, lines).orders[0];
+  // An older global factor must neither override a genuine size nor fill a gap.
+  const rules = [
+    { kind: "辅料", name: "涤纶线", from: "码", to: "个", factor: 1 / 4000 },
+    { kind: "辅料", name: "涤纶线", from: "个", to: "码", factor: 4000 },
+    { kind: "辅料", name: "贴纸", from: "张", to: "个", factor: 1 },
+  ];
+  return demandView(saved, rules).items(track, "order").filter(t => t.row.name !== "演练面料");
+}
+
+test("Spool lengths come from each verified request, in both directions, with original units intact", () => {
+  const rows = spools([
+    { spec: "3000码/个", duplicate: "3000码/个" },
+    { spec: "４０００码／筒" },
+    { composition: "每筒5000码", n: 12500 },
+    { spec: "40/2 3500码/筒", n: 2, from: "个", to: "码" },
+    { name: "贴纸", from: "张", n: 16 },
+    { name: "其他线", spec: "3000码/个" },
+  ]);
+  assert.equal(rows.length, 6);
+  const ordered = rows.map(t => t.row).sort((a, b) => Number(a.choices[0].id) - Number(b.choices[0].id));
+  assert.deepEqual(ordered.map(r => r.quantity), [4, 3, 2.5, 7000, 16, null]);
+  assert.deepEqual(ordered.slice(0, 4).map(r => r.yardsPerSpool), [3000, 4000, 5000, 3500]);
+  assert.deepEqual(ordered.slice(0, 4).map(r => [r.choices[0].n, r.choices[0].unit, r.unit]), [
+    [12000, "码", "个"], [12000, "码", "个"], [12500, "码", "个"], [2, "个", "码"],
+  ]);
+  assert.equal(ordered[5].issue, "单位不统一");
+});
+
+test("Missing, ambiguous and conflicting spool specifications block demand, balances and confirmation", () => {
+  for (const line of [
+    { code: "4000码/个" }, { spec: "4000" }, { spec: "4000码" }, { spec: "4000码/箱" },
+    { spec: "4000码/个", duplicate: "3000码/个" }, { spec: "4000码/个", duplicate: null },
+    { spec: "4000码/个", composition: "5000码/个" }, { spec: "3000 / 4000码/个" },
+    { spec: "4000码/个、5000码/个" }, { spec: "0码/个" }, { spec: "3.5码/个" },
+    { spec: "线号4000", n: 2, from: "个", to: "码" },
+  ]) {
+    const [b] = spools([line]);
+    assert.equal(b.row.status, "blocked", JSON.stringify(line));
+    assert.equal(b.row.issue, "每筒码数待核");
+    assert.equal(b.row.quantity, null);
+    assert.equal(b.row.choices[0].amount, null);
+    assert.equal(values({ ...b.material, demand: b.row }, opt, "2027-01-02")[11], null);
+    assert.throws(() => decision(b, b.row.recommended));
+  }
+  const masked = [
+    { composition: "全涤", spec: "3000码/个" },
+    { composition: "全涤", spec: "5000码/个" },
+  ];
+  const separated = spools(masked);
+  assert.deepEqual(separated.map(b => b.row.quantity), [4, 2.4]);
+  assert.notEqual(separated[0].row.key, separated[1].row.key);
+  assert.match(separated[0].row.spec, /3000码/);
+  const confirmed = decision(separated[0], separated[0].row.recommended);
+  const [left] = spools([masked[0]],
+    [{ orderId: "order", key: separated[0].row.key, version: 1, value: confirmed }]);
+  assert.equal(left.row.status, "confirmed");
+  const [same] = spools([{ from: "个", to: "个", n: 8 }]);
+  assert.equal(same.row.quantity, 8);
+  const [initial] = spools([{ composition: "全涤", spec: "3000码/个" }]);
+  const value = decision(initial, initial.row.recommended);
+  const [updated] = spools([{ composition: "全涤", spec: "4000码/个" }],
+    [{ orderId: "order", key: initial.row.key, version: 1, value }]);
+  assert.equal(updated.row.quantity, 4);
+  assert.equal(updated.row.status, "changed");
+  assert.equal(updated.row.issue, "待确认");
+  assert.equal(updated.row.choices[0].amount, 3);
+  const legacy = spools(masked, [{ orderId: "order", key: initial.row.key, version: 1, value }]);
+  assert.equal(legacy.length, 1, "never duplicate a saved aggregate");
+  assert.equal(legacy[0].row.issue, "每筒码数待核");
+  assert.equal(legacy[0].row.status, "changed");
+  assert.equal(legacy[0].row.quantity, 4);
+});
+
 test("Full styles, original identities and normalized colors. Signed balance also drives sorting and planning.", () => {
   const gps = sample(),
     linked = matchContracts(
@@ -326,8 +425,8 @@ test(
           await visit("/materials");
           await has("演练面料");
           await until(
-            "document.querySelectorAll('.mt-grid table').length===2",
-            "two styles",
+            "document.querySelectorAll('.mt-flat table').length===1",
+            "one flat list",
           );
           assert.deepEqual(
             await evaluate(
@@ -340,11 +439,7 @@ test(
             ],
           );
           await screen("tracking-" + width);
-          await click("平铺列表");
-          await until(
-            "document.querySelectorAll('.mt-flat table').length===1",
-            "one table",
-          );
+          assert.doesNotMatch(await evaluate("document.body.innerText"), /按款分组|平铺列表|仅看待确认|原核对/);
           await click("-50.9");
           await has("累计入库");
           await screen("events-" + width);
@@ -383,7 +478,8 @@ test(
           await click("出运建议");
           await has("已提 · 快递");
           await screen("advice-" + width);
-          await click("原核对");
+          assert.doesNotMatch(await evaluate("document.querySelector('.ops-page-actions').innerText"), /原核对/);
+          await visit("/materials?source=gps");
           await has("返回物料详情");
         }
         await visit("/materials");
@@ -405,6 +501,11 @@ test(
         );
         await has("口径设置");
         await screen("demand-settings");
+        await has("隐藏海外采购");
+        await has("出运口径");
+        await click("需求确认记录");
+        await has("撤销");
+        await click("返回物料");
         const pairs = [
           ...new Map(
             edition.gps.orders.map((o) => [
@@ -466,6 +567,29 @@ test(
           ).demand.quantity,
           125,
         );
+        edition.gps = sample(pairs, [
+          { spec: "3000码/个", n: 12000, color: "蓝线" },
+          { spec: "每筒5000码", n: 2, from: "个", to: "码", color: "白线" },
+          { spec: "4000码/个", color: "红线" },
+          { code: "NO-SPEC", color: "灰线" },
+        ]);
+        await visit("/materials");
+        await has("每筒码数待核");
+        await screen("thread-list");
+        for (const [color, size, original] of [["蓝线", "3,000", "12,000 码"], ["白线", "5,000", "2 个"]]) {
+          const demand = "[data-field=需求][aria-label*='" + color + "']";
+          await until("!!document.querySelector(" + JSON.stringify(demand) + ")", color);
+          await evaluate("document.querySelector(" + JSON.stringify(demand) + ").click()");
+          await has("按规格换算 · 1 个 = " + size + " 码");
+          await has(original);
+          await screen("thread-" + color);
+          await click("返回物料详情");
+        }
+        await click("设置");
+        await click("单位换算");
+        await has("按规格中的每筒码数换算");
+        assert.equal(await evaluate("!!document.querySelector('.mt-choices form')"), false);
+        await screen("thread-settings");
         assert.deepEqual(errors, []);
       },
     );
@@ -606,6 +730,19 @@ test("Overseas trims stay available. Unit conversion requires both settings and 
   assert.equal((await list("&q=800"))[0].demand.quantity, 30.1752);
   await req("buyer", "demand", { unit: { ...unit, factor: null, version: 1 } });
   assert.equal((await list("&q=800"))[0].demand.issue, "单位不统一");
+  edition.gps = sample(pairs, [{ spec: "3000码/个" }, { spec: "4000码/个" }, { spec: "" }]);
+  const thread = { kind: "辅料", name: "涤纶线", from: "码", to: "个", version: 0, factor: 0.00025 };
+  await req("buyer", "demand", { unit: thread }, 400);
+  assert.equal((await req("buyer", "demand")).rules.find(r => r.name === "涤纶线").factor, null);
+  const converted = await list("&q=" + encodeURIComponent("涤纶线"));
+  assert.deepEqual(converted.map(r => r.demand.quantity).sort(), [3, 4, null]);
+  assert.equal(converted.find(r => r.demand.issue).demand.issue, "每筒码数待核");
+  for (const r of converted) {
+    const { row } = await req("buyer", "demand?orderId=" + r.order + "&key=" + r.demand.key);
+    assert.equal(row.quantity, r.demand.quantity);
+    assert.equal(row.choices[0].unit, "码");
+    assert.equal(row.unit, "个");
+  }
 });
 
 test(

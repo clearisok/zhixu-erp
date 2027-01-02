@@ -1,13 +1,13 @@
 # 报价中心 · 方案评审
 
-2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#367](https://github.com/clearisok/zhixu-erp/issues/367) · [方案 v2](tasks/active/issue367/README.md) · [排版要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309491725) · [PR #370](https://github.com/clearisok/zhixu-erp/pull/370)
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#367](https://github.com/clearisok/zhixu-erp/issues/367) · [方案 v2](tasks/active/issue367/README.md) · [排版要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309491725) · [PR #370](https://github.com/clearisok/zhixu-erp/pull/370)
 
-文档分支 `chore/367-quote-print-design` 从上述干净主线起步，v2 接续干净的 [v1 提交 95514881e5cc2efd0eeb06e5ef0eef45cd450b4c](https://github.com/clearisok/zhixu-erp/commit/95514881e5cc2efd0eeb06e5ef0eef45cd450b4c)。本次调整单页资料与上传原图、图名的排版。保持 Design，后续核对 Issue 的版本与用户决定。未实施、未合并、未部署。
+文档分支 `chore/367-quote-print-design` 从干净的 `3f1560333baf1f02ce0082479e5cb1f2c28ef813` 起步，v2 接续干净的 [v1 提交 95514881e5cc2efd0eeb06e5ef0eef45cd450b4c](https://github.com/clearisok/zhixu-erp/commit/95514881e5cc2efd0eeb06e5ef0eef45cd450b4c)。本次调整单页资料与上传原图、图名的排版。在干净的 [v2 提交 5e082b4ec50e83cd8b0e536b36492674371c67d6](https://github.com/clearisok/zhixu-erp/commit/5e082b4ec50e83cd8b0e536b36492674371c67d6) 上按[同步范围](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309661105)将上述 main 同步到方案分支，保留主线记录。保持 Design，后续核对 Issue 的版本与用户决定。未实施、未合并、未部署。
 
-# 物料追踪 · 连续浏览
+# Next 物料追踪 · 连续浏览与顶部精简
 
-2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#358](tasks/active/issue358-material-scroll.md) · [同步与合入授权](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308373010) · [#360 文件接收进度](tasks/active/issue353-upload-progress.md) · [原接力](tasks/completed/2027-01-02-358-after-360/pr361-AI_HANDOFF.md) · [主线接力](tasks/completed/2027-01-02-358-after-360/main-AI_HANDOFF.md)
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#362 紧凑平铺与规格换算](tasks/active/issue362-material-layout-spec.md) · [#361 连续浏览](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308877377) · [同步、复测与合入授权](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8308881091) · [主线原接力](tasks/completed/2027-01-02-362-after-361/main-AI_HANDOFF.md) · [#364 原接力](tasks/completed/2027-01-02-362-after-361/pr364-AI_HANDOFF.md)
 
-分支 `feat/358-material-scroll` 从干净的 `5e9c09129f28466562348e77b31cc44902937cd2` 同步 #360 后的主线。共同变更限于文档和发布基线。上传流程与物料代码各自保留。先复核 #361 的连续滚动、合计与导出，再按授权合入，随后在 #364 分支整合紧凑平铺、字段配置与换算。两项均不部署。验证记录回链各自 Issue。
+分支 `feat/362-material-layout-spec` 从干净的 `3635f641f21074610307093fb0da156f311cbc65` 同步已合入 #361 的上述主线。D362 保留 D358 的两处连续浏览，物料详情固定平铺。冲突集中在物料列表、订单组与视口回归、共享状态和决策记录。保留按规格换算、旧链接、单位保护及已合入的 #360。工程验证与合入结果回链 [#362](https://github.com/clearisok/zhixu-erp/issues/362)。仅在最新 CI 全通过后合入 #364，不部署。
 
-同步提交 `c26d38eea1ff96d76ca90a8a9af6901dfc51432f` 的两侧历史已核实，D358 按同一文档的单侧修订关联到该提交。源码守卫、类型、Lint、构建与 24 项物料复测通过。全量检查与远端 CI 的最终状态见 [#358](https://github.com/clearisok/zhixu-erp/issues/358)。
+整合检查点 `aebc0b37c2bcbc3012e07ad76c07c1708206b3fb` 绑定 D358、D362 两侧决策修订。类型、Lint、构建、1,174 项单测、80 项相关回归、28 项针对性复测和发布基线测试通过。[本机复测与截图](tasks/active/issue362-material-layout-spec.md#整合后本机复测)使用隔离数据。最终提交的 CI 仍需按实际分支重新核实。

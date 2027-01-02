@@ -1,5 +1,13 @@
 # 决策日志
 
+### D362 · 物料追踪固定平铺与按规格换算涤纶线
+
+2027-01-02 · Active · [用户批准 v1](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8307430487) · [范围、证据与回退](tasks/active/issue362-material-layout-spec.md)。部分替代 D226、D226-V5、D232-P、D239-P、D254-A 的物料追踪入口与按款交互。[列表](../features/next-desk/material-desk.tsx)固定平铺，保留订单权限、合计、全范围导出和 D351 视图顺序。去掉原核对顶部按钮、仅看待确认及分组切换。旧链接、行内确认及历史保留。出运口径保留选择，沿用原有默认值与实物核对。
+
+仅涤纶线码与个由[直接来源](../server/cargo/tracking-index.ts)核实每筒长度。[需求](../server/cargo/demand-model.ts)按明确规格双向换算，原始单位和交易不变。同一申购证据不一致时待核。独立申购不同规格分别计量，不把既有整组确认分派给各条记录。原始依据变动遵循 D226-V5 的复核要求。此单位对不采用通用因子，[设置接口](../server/cargo/demand-routes.ts)拒绝写入全局估值。无数据库或账本迁移。
+
+[后续决定](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8308881091)保留 D358 的物料详情与出运建议连续浏览、版本校验、筛选合计和完整导出。D358 中按款小计的界面展示由固定平铺替代，原按款接口不变。
+
 ### D358 · Next 物料追踪连续浏览
 
 2027-01-02 · Active · [v1 用户决定与对照](tasks/active/issue358-material-scroll.md)。仅替代物料详情和出运建议的手动翻页与物料详情底部三处横向定位。保留 D351 的字段视图顺序。两处主列表在[原表格内滚动](../features/next-desk/material-desk.tsx)，[分批读取](../server/cargo/tracking-page.ts)限制每批物料数，跨批保持完整款小计和筛选合计。版本变化不拼接。导出沿用全筛选结果，跟进与出运批次分页不变。
@@ -374,6 +382,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 
 ### D254-A · 筛选合计与入库数量核对
 
+2027-01-02 · Partially Superseded by D362 · 平铺列表保留筛选合计，去掉分组标题和小计入口。
+
 2026-12-31 · Superseded in part by D330。仅采购入库差的显示、排序和导出改用净数，其余规则继续有效。
 
 2026-12-26 · Active · [用户决定及验收范围](tasks/active/issue254-weaveops-ok.md)。仅限 Next。扩展 D239-P 的 21 列上限为 23，保持原字段键及组顺序。[字段映射](../server/cargo/material-fields.ts)新增按采购单的净入库差额与含余实物。[入库核对](../server/cargo/tracking-values.ts)沿用 D226-V5 生效需求及 D230-A 的归属，含余对比仅供查验。[筛选算术合计](../server/cargo/tracking-totals.ts)按单位分列，供核对当前清单，不用于判断库存互换或冲抵。保留 D-133 和 D230-A 的多余仓、可发及催料边界。
@@ -430,6 +440,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 
 ### D239-P Next 物料追踪的个人字段组
 
+2027-01-02 · Partially Superseded by D362 · 字段配置改由右上角直接进入。
+
 2027-01-02 · Partially Superseded by D351 · 四个内置视图的保留规则已由 D351 替代。可选字段数量见 D327。
 
 2026-12-25 · Active · [用户批准 v1-P](tasks/active/issue239-material-fields.md)。延续 D232-P 的个人使用范围，字段配置只影响物料详情的显示列及顺序，四个内置视图保留。复用[分组编辑器](../features/next-desk/order-group-editor.tsx)，[字段键](../server/cargo/material-fields.ts)限定已有 21 列。品名保留明细入口，平铺时保留工厂款号。[0074](../database/migrations/0074_material_field_groups.sql)和[读写路由](../server/cargo/field-groups.ts)按当前账号追加版本，拒绝过期覆盖。[本机偏好](../features/next-desk/material-field-groups.ts)仅保留已选组 ID，切窗不触发重读。保持订单组与 D226、D230-A 的计算口径。
@@ -443,6 +455,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 2026-12-25 · Active · [批准 v3](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8053816008)。仅对 Next 物料进程和直采应用，前向替代 D180、D194 相关的工厂款号漂移即停规则。来源 ID 和销售合同号仍须双键一致。工厂款号是可变业务属性。同一批读数变化时拒绝该批，已核实的正常业务变化或短时请求故障按原两次重试后至少等一周期。其他来源保护、历史暂停和非 Next 路径不变。现行业务读取采用已接收目录，不回填历史。代码见 [重读](../server/ainuoke-source/material-recapture.ts)、[进程](../server/local-edition/material-worker.ts)和[当前查询](../server/sales-orders/effective-order-sql.ts)。
 
 ### D232-P Next 物料追踪的个人订单组
+
+2027-01-02 · Partially Superseded by D362 · 物料追踪内的编辑订单组按钮移到右上角。
 
 2026-12-24 · Active · [用户批准 v1-P 与验证范围](tasks/active/issue232-personal-groups.md)。同一账号在同一实例内共享个人定义，当前选中组保留在本机。只影响物料详情、出运建议、跟进和催料清单。保持 D230-A 和 D226-V5 的计算、复制和权限。
 
@@ -459,6 +473,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 
 ### D226-V5 Next 物料的最终需求、确认和更新
 
+2027-01-02 · Partially Superseded by D362 · 涤纶线码与个按明确规格换算，保留每行确认历史。
+
 2026-12-24 · Active · [用户决定及范围](tasks/active/issue226-demand.md)。取代 D226 在 Next 追踪页的双需求列及条料试算，原核对、接入范围、批次与到厂和差额符号继续适用。上线待另行授权。
 
 - [投影](../server/cargo/demand-model.ts)只在同一来源合同、完整款号、品牌和物料下处理相同颜色。仅明确厂供大身替代自购，只有条料时采用自购。采购方式空按自购。厂供辅料按海外采购，默认隐藏。用量修订、重复申购和不明确的厂供给出待确认建议，保留交易。指定两色按各自已核实的采购数量固定为历史确认，例外匹配完整业务键摘要，用户后续保存和撤销优先。两条获确认的空入库占位仍须逐项核验无后续单据。
@@ -466,6 +482,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 - [持久化](../database/migrations/0071_material_demand_decisions.sql)采用追加版本，撤销保留历史。确认需要款式进度编辑权，换算另需设置权，历史需要查看历史权。未核实单位不自动折算，优先使用核实入库单位，其次采购参考和申购单位。混合数量不相减，出运单位不一致不推断到齐。不改变上游、原权限分配或 Quote Center。
 
 ### D226 Next 物料聚合、差额和出运建议
+
+2027-01-02 · Partially Superseded by D362 · 物料详情固定平铺，保留旧分组与核对接口。
 
 2026-12-24 · Partially Superseded by D226-V5 · [用户批准及边界](tasks/active/issue226-next.md)。扩展 D214-U2 与 D224-B 已核实合同的只读明细范围，原核对、归批和到厂规则继续适用。
 
