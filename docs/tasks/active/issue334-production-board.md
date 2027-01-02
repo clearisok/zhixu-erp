@@ -99,3 +99,7 @@ Next 运行数据库角色由现有 [access.sql](../../../scripts/local-edition/
 - 全量测试 1,169、发布回归 192、基线检查 52 个 UI 路径、typecheck、lint、server:build、Server 与 Next 构建均通过。保留分块体积提示。
 - 排单 144、执行 44、生产资源 41、订单追踪 30、交付覆盖 15、物料到货 44、物流资源 43、关账 227、迁移和联查 59、原排单及生产资源 Chrome 60、Next Chrome 8 项全部通过。
 - 使用隔离测试账号与合成附件，个人会话、网络和上传传输 21 项、工具箱与会话 22 项、Python 会话 7 项、离线上传 38 项通过。未访问正式库、真实个人会话或内网服务。最终结果以当前头提交的 [PR 检查](https://github.com/clearisok/zhixu-erp/pull/336/checks) 为准。
+
+## 2027-01-02 同步 #356
+
+[逐单物料修订](https://github.com/clearisok/zhixu-erp/pull/356) 合入后，从干净的 `58ededadd4025dc7013fb8a430a7aceae508ef7f` 同步 main `c8a6168f460c973108d1c5bacf983ab70b4f3233`。保留主线物料与逐单目录用例，保留生产排单、暂停和下线、回执恢复及其用例。上一版 58ededad 的三项远端检查均通过。当前提交以新的远端检查为准。

@@ -8,6 +8,12 @@
 
 2027-01-02 · Active · [下线与返排修订](https://github.com/clearisok/zhixu-erp/pull/336#issuecomment-8282595943)。[确认下线](../features/production-scheduling/line-feedback.ts) 以本段最终实产结束，按原排量记结束差额。取消单独短装确认步骤，保留旧记录。只有暂停把余量退回待排。差额不计实产，不触发出运或关账。日报盘点差异保留原核对规则。[排单命令](../features/production-scheduling/server/production-plan-client.ts) 复用原待核对机制，按用户和标签页保存请求，只有原回执查无结果时允许手动重试。
 
+### D354 · 逐单申购变更按物料核验
+
+2027-01-02 · Active · [修复 v1](https://github.com/clearisok/zhixu-erp/issues/354#issuecomment-8299816167) · [交接和验收](tasks/active/issue354-material-reconciliation.md)
+
+仅调整 Next 逐单完整报表的历史缺行处理。先按同合同、物料和规格限制范围，以单位、数量及颜色核实唯一一拆多或多合一。无法核实时保留对应物料的可信旧行和时间，同组未确认的新行暂不计入。其余物料继续采用本轮已验证数据。报表为空、范围错误和来源不可信的原有处理不变。采集和接收[共用判定](../server/ainuoke-source/material-reconciliation.ts)，接收方用独立历史重算并核实公开索引。
+
 ### D348 · 本人会话恢复和按需重连
 
 2027-01-02 · Active · [v1 用户决定](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298339824) · [范围对照](tasks/active/issue348-recovery.md)。仅开发和隔离测试。D221-P 和 D332 中关于连接触发时机的限制由本条替代，保留内存会话、空闲复用、本人隔离、拒绝暂停、限频和不覆盖登录。

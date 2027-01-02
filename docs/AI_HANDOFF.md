@@ -1,6 +1,6 @@
 # R16 生产排单 · feat/module-334
 
-2027-01-02 · main **1728959f396ab442df32af9f2e438147b75785d0** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md)
+2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md)
 
 保留排单交付 c3174ee1 与主线全部改动。原任务工作树干净后执行同步。0084 已被主线工具箱使用，未发布的排单迁移顺延至 0085。整合提交 894f36f5。确认下线按本段实产结束，仅暂停返排。看板复用原请求核对机制，保留原零排量记录。严禁将本次授权用作正式库、合并或部署许可。
 
@@ -8,6 +8,6 @@
 
 保留 [#349 个人会话恢复](tasks/active/issue348-recovery.md) 的账号开关和有效登录校验。重连不恢复上传或付款确认，仍需由本人重新核对。
 
-[同步前排单](tasks/completed/2027-01-02-336-sync-349/336-AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-349/main-AI_HANDOFF.md)
+已同步 [#356 逐单物料](tasks/active/issue354-material-reconciliation.md)。保留可核实的申购拆分、合并与缺行局部待核规则。
 
-e6f734ed 已同步 1728959f。全量本机复测、个人会话恢复和工具箱隔离回归通过。最终交付应核对 #336 当前头提交的三项检查。
+[同步前排单](tasks/completed/2027-01-02-336-sync-356/336-AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-356/main-AI_HANDOFF.md)
