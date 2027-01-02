@@ -9056,6 +9056,27 @@
         "next-341-349-sync-rules-20270102"
       ],
       "changeReason": "同步 #356 后，逐单申购量核验与独立快递逐票核实分别按原规则执行。"
+    },
+    {
+      "id": "next-341-336-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9247bfe7927bd67f64572f7bc0cf345a40047cc2",
+      "sha256": "e435297dbb9b2b24de8cb2e5a85e6597f95dbc108140be8c5fe9be7af452e075",
+      "mergeOf": [
+        "next-334-contracts-sync-decisions-20270102",
+        "next-341-356-sync-decisions-20270102"
+      ],
+      "changeReason": "整合 #336 后保留生产排单和出运的决定，原候选出运 SQL 顺延至 0086，内容不变。"
+    },
+    {
+      "id": "next-341-336-sync-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "9247bfe7927bd67f64572f7bc0cf345a40047cc2",
+      "sha256": "a9e4d8212403a5384c4d6ce491c78190e66c16198031dc4aa55b63864c681d2e",
+      "supersedes": "next-341-356-sync-rules-20270102",
+      "changeReason": "在 #336 主线与出运整合提交核实原出运和逐单物料业务规则未变，保留历史证据和原有授权范围。"
     }
   ],
   "pages": [

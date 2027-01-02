@@ -87,3 +87,7 @@ node --import tsx --test server/integration/edge-runtime.test.ts server/integrat
 ## 验收后的主线整合
 
 2027-01-02 · [用户验收与合并授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8303605330)对应 `44ecc4c65d51f81258a318149cd0b684eb0f9e19`。三项远端检查均通过。随后同步主线 `54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31` 的 #352、#355 和 #336，保留两侧状态和接力。主线 0085 为生产排单。出运 SQL 的内容与用户验收分支一致，候选文件改为 0086，更新安装清单与迁移测试。旧预览账本如已记录 0085 出运脚本，必须在执行新 SQL 之前拒绝升级，禁止覆盖账本。未执行正式库操作。
+
+[整合提交](https://github.com/clearisok/zhixu-erp/commit/9247bfe7927bd67f64572f7bc0cf345a40047cc2)的出运 SQL 与验收版使用同一 Git blob `6464e21e1518f77dbfd04b1987ac3c2c3b36a93c`。分别与各自主线比较，出运界面、业务服务、最小权限和到厂操作测试的增删行相同。两个父提交的 973 条历史证据逐条保留。决策日志合并两侧历史，业务规则以同内容续接。
+
+整合后在隔离 PostgreSQL 16 复测，存储、初始化和迁移共 19 项通过，涵盖旧出运 0085 预览账本拒绝升级、原账本保持不变及正式顺序的重复执行。生产排单 144 项与排单页面回执恢复 1 项通过。运行 `sh ops/junto-next/build.sh` 验证 Next、服务端和版本。出运、物料、登录、权限与迁移等 110 项通过，包含 1440 键盘及 390 触屏。类型检查、lint、项目测试 1169 项、发布回归 192 项和 7 份 UI 文件检查均通过。各组有重叠，分别计数。最终远端检查及合并回执见 [PR #350](https://github.com/clearisok/zhixu-erp/pull/350) 和 [#341](https://github.com/clearisok/zhixu-erp/issues/341)。
