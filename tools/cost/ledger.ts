@@ -28,7 +28,7 @@ function directoryRows(db: DatabaseSync) {
 }
 
 export class Ledger {
-  private db: DatabaseSync;
+  protected readonly db: DatabaseSync;
   // A suggestion request must not initialise a history file or count prior
   // syncs and FX adjustments twice. Only project the latest row per style.
   static directory(path: string) {
@@ -40,11 +40,17 @@ export class Ledger {
       db.close();
     }
   }
-  constructor(path: string) {
-    this.db = new DatabaseSync(path);
-    this.db.exec(
-      "CREATE TABLE IF NOT EXISTS history (seq INTEGER PRIMARY KEY,id TEXT NOT NULL UNIQUE,style TEXT NOT NULL,body TEXT NOT NULL) STRICT",
-    );
+  constructor(path: string, readOnly = false) {
+    this.db = new DatabaseSync(path, { readOnly });
+    if (readOnly) return;
+    try {
+      this.db.exec(
+        "CREATE TABLE IF NOT EXISTS history (seq INTEGER PRIMARY KEY,id TEXT NOT NULL UNIQUE,style TEXT NOT NULL,body TEXT NOT NULL) STRICT",
+      );
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
   }
   close() {
     this.db.close();

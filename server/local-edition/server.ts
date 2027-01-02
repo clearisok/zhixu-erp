@@ -161,21 +161,23 @@ async function start(folder: string, port: number, hosted: boolean) {
     const source=direct&&feed?await directService(pool,feed,sourceKey,profiles[0].account_fingerprint,archive):undefined;
     const costDirectory = publishedCostDirectory(pool, sourceKey, profiles[0].account_fingerprint);
     const toolbox = hosted ? nextToolbox(process.env) : undefined;
-    const app = createApp({
-      pool,
-      toolbox,
-      costing: hosted
+    const costing = hosted
         ? process.env.WEAVEOPS_NEXT_COSTING === "1"
           ? (await import("../cost/routes.js")).createCosting(
               "/cost-history",
               (await import("../../tools/cost/connector.js")).nextCostReader(),
               true,
               costDirectory,
+              pool,
             )
           : undefined
         : process.env.WEAVEOPS_COST_HOME
           ? (await import("../cost/routes.js")).createCosting(process.env.WEAVEOPS_COST_HOME, undefined, false, costDirectory)
-          : undefined,
+          : undefined;
+    const app = createApp({
+      pool,
+      toolbox,
+      costing,
       security,
       identityAuthority,
       localCargo: true,
@@ -296,8 +298,10 @@ async function start(folder: string, port: number, hosted: boolean) {
       closing = true;
       source?.stop();
       checks?.close();
+      // A 202 ends the HTTP request before the original session is rechecked.
+      const drained = costing?.drain();
       server.close(() => {
-        void pool.end();
+        void Promise.resolve(drained).then(() => pool.end());
       });
     };
     for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
