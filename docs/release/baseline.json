@@ -9251,6 +9251,18 @@
       "sha256": "12a259baee3a1bfb850de7595b719c757c353930d6ac52eff6eaa8bd7284b40f",
       "supersedes": "next-358-upload-sync-decisions-20270102",
       "changeReason": "新增 D366，记录 Next 登录前的资源范围、内置模板属性和站内链接恢复。保留原登录与权限决定。"
+    },
+    {
+      "id": "next-366-material-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2b62966e37942ceaeffe1fe8ac3b9889404708c4",
+      "sha256": "8c62431305fd0304da0083a9d132c663e57fa851fbd8bc77c1e4d666ad175a0d",
+      "mergeOf": [
+        "next-366-login-decisions-20270102",
+        "next-362-scroll-sync-decisions-20270102"
+      ],
+      "changeReason": "同一合并提交保留 D366 的登录前保护和 D362 的物料紧凑平铺、规格换算，保留两侧完整决策证据。"
     }
   ],
   "pages": [

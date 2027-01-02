@@ -41,3 +41,7 @@ Codex 转录用户决定，2027-01-02 22:26（Asia/Shanghai，转录时间），
 - [同步前的 PR](https://github.com/clearisok/zhixu-erp/commit/d7fabc57d749dbf7a9e1e673eb88ff3a2595dc2c) 在初始基线通过三组 GitHub 检查。核实分支及工作树干净后，在原分支同步 [main](https://github.com/clearisok/zhixu-erp/commit/86c6cabd96f541181f629bca32f3e89117808948)。旧检查不替代合并后的验证。
 - 冲突仅涉及接力、当前状态、项目索引、决策日志、Next 功能文档和发布清单。[两侧状态和接力原文](../completed/2027-01-02-366-after-364/)保留。D362 的物料追踪与 D366 的登录前保护同时适用。发布清单保留两侧记录，使用实际合并提交关联两个前序决策版本。
 - 保留主线的物料平铺、连续浏览、订单组、字段设置、导出及规格换算。登录、会话、模板和工具的代码沿用修复分支。复测仅使用隔离数据。
+
+同步提交 `2b62966e37942ceaeffe1fe8ac3b9889404708c4` 以 `d7fabc57d749dbf7a9e1e673eb88ff3a2595dc2c` 和 `86c6cabd96f541181f629bca32f3e89117808948` 为父提交。按 Git 对象核对，主线新增或变更的 15 个非文档文件与主线一致，修复分支的 29 个非文档文件与原修复提交一致。两侧发布证据完整，新决策记录按同步提交关联 D366 和 D362。
+
+重新执行 Next 构建、类型检查和 Lint。Next 登录、手册、身份、交接与导航 6 项通过。认证及报价前端 179 项、单张及批量报价导出和关联权限等 23 项通过。物料 [滚动和视口](../../../server/integration/next-ledger-viewport-ui.integration.test.mjs)、[字段配置](../../../server/integration/next-field-groups.integration.test.mjs)、[订单组](../../../server/integration/next-personal-groups.integration.test.mjs)、[需求换算](../../../server/integration/next-tracking.integration.test.mjs)共 12 项通过，另有追踪索引和物料变化 8 项通过。普通 Server 的 36 项登录导航和本机 Next 的 3 项界面检查通过，默认构建通过。全量、发布检查与 GitHub 状态见 [#366](https://github.com/clearisok/zhixu-erp/issues/366)。
