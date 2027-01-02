@@ -1,6 +1,14 @@
+2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · [#349](https://github.com/clearisok/zhixu-erp/pull/349) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8299069054) · [会话恢复](tasks/active/issue348-recovery.md) · [登录首屏](tasks/active/issue342-login.md)
+
 2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [#349](https://github.com/clearisok/zhixu-erp/pull/349) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8299069054) · [会话恢复](tasks/active/issue348-recovery.md) · [登录首屏](tasks/active/issue342-login.md)
 
 2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#348](https://github.com/clearisok/zhixu-erp/issues/348) · [个人会话恢复 v1](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298339824) · [范围和隔离验收](tasks/active/issue348-recovery.md)
+
+2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [PR #347](https://github.com/clearisok/zhixu-erp/pull/347) · [整合与合并授权](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298892758) · [#346 上传时区](features/NEXT_EDGE.md#346--上传服务的上海时区) · [#343 登录与手册](tasks/active/issue342-login.md) · [#344 国内领料补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [PR #347](https://github.com/clearisok/zhixu-erp/pull/347) · [整合与合并授权](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298892758) · [#346 上传时区](features/NEXT_EDGE.md#346--上传服务的上海时区) · [#344 国内领料补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [#346 内网上传时区](features/NEXT_EDGE.md#346--上传服务的上海时区) · [测试与发布范围](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298116508) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [PR #343](https://github.com/clearisok/zhixu-erp/pull/343) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298009966) · [#342 登录首屏与手册](tasks/active/issue342-login.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

@@ -15,6 +15,7 @@ from unittest import TestCase, main
 from unittest.mock import patch
 from urllib.parse import parse_qsl, urlsplit
 from uuid import uuid4
+from zoneinfo import ZoneInfoNotFoundError
 
 
 def offline(event, args):
@@ -488,6 +489,27 @@ class UploadCheck(TestCase):
         self.assertNotIn("file", self.steps)
         self.file.write_text("e"*64)
         self.recheck_then_approve()
+
+    def test_missing_shanghai_zone_needs_new_consent_after_recovery(self):
+        import fabric
+        self.queued_contract()
+        with patch.object(fabric, "ZoneInfo", side_effect=ZoneInfoNotFoundError) as zone:
+            self.client.run_one()
+        zone.assert_called_once_with("Asia/Shanghai")
+        self.assertEqual(self.steps, ["read"] * 4)
+        self.assertIn("内网未受理", self.client.get_doc()["note"])
+        self.assertFalse(self.client.fake.writes)
+        self.assertEqual(self.client.send("batches/" + self.client.bid + "/recheck").json["queued"], 1)
+        self.client.run_one()
+        self.assertFalse(self.client.report()["has_grants"])
+        doc = self.client.get_doc()
+        self.assertTrue(doc["can_review"])
+        self.assertEqual(self.client.grant().status_code, 409)  # This sample requires individual review.
+        self.assertFalse(self.client.fake.writes)
+        self.assertEqual(self.client.grant(True, [doc]).status_code, 200)
+        self.client.run_one()
+        self.assertEqual(self.client.get_doc()["state"], "done")
+        self.assertEqual(self.steps.count("file"), 1)
 
     def test_invoice_rejected_before_dispatch_can_recheck(self):
         self.client.multiline()

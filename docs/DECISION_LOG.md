@@ -6,6 +6,8 @@
 
 [恢复队列](../server/personal-ainuoke/recovery.ts)在已授权的 192 个人通道就绪且服务重启后，仅为仍有有效站内会话、已启用自动登录的本人恢复连接。[工具箱](../public/toolbox-kit/desk.js)在本人发起实际查询或核对时按需连接。状态不明时拦截，刷新不发起登录。上传和付款单草稿仍由本人复核并独立确认。连接版本变化后旧确认不可用，不重发写入。
 
+[后续发布授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298866738)以 CI 全过为前提。同步 #347 时保留[上海时区只读挂载和离线验证](features/NEXT_EDGE.md)。恢复个人连接不会触发附件上传或生成付款单。
+
 ### D342 · Next 登录前不显示工作台和操作指导
 
 2027-01-02 · Active · [用户要求 v1](https://github.com/clearisok/zhixu-erp/issues/342) · [首屏对照与验收](tasks/active/issue342-login.md)
