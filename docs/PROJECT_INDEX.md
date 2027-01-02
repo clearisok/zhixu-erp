@@ -1,3 +1,7 @@
+2027-01-02 · main **1728959f396ab442df32af9f2e438147b75785d0** · [#354 逐单物料拆分合并](tasks/active/issue354-material-reconciliation.md) · [#349 主线整合](CURRENT_STATE.md) · [交接](AI_HANDOFF.md)
+
+2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · #354 [逐单物料拆分合并与局部待核](tasks/active/issue354-material-reconciliation.md) · [当前状态](CURRENT_STATE.md) · [交接](AI_HANDOFF.md)
+
 2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · [#349](https://github.com/clearisok/zhixu-erp/pull/349) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8299069054) · [会话恢复](tasks/active/issue348-recovery.md) · [登录首屏](tasks/active/issue342-login.md)
 
 2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [#349](https://github.com/clearisok/zhixu-erp/pull/349) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8299069054) · [会话恢复](tasks/active/issue348-recovery.md) · [登录首屏](tasks/active/issue342-login.md)

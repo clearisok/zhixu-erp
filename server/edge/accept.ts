@@ -9,10 +9,10 @@ import {
 import { selectMaterials } from "../ainuoke-source/material-selection.js";
 import {
   verifyOwnership,
-  trialUpdate,
   type LiveState,
   type MaterialTrial,
 } from "../ainuoke-source/material-trial.js";
+import { reconcile } from "../ainuoke-source/material-reconciliation.js";
 import { materialIndex, trackingIndex } from "../cargo/next-materials.js";
 import {
   materialFeed,
@@ -88,11 +88,6 @@ export function validateMaterialState(
       );
       if (next.problem || good.at === prior.lastGood.at)
         ensure(hash(good) === hash(prior.lastGood), "edge_last_good");
-      else
-        ensure(
-          !trialUpdate(prior, good.view, next.attemptedAt, good.at).problem,
-          "edge_missing_demand",
-        );
     }
   }
   for (const [id, r] of state.results) {
@@ -104,6 +99,14 @@ export function validateMaterialState(
     );
     if (r.lastGood) {
       const view = r.lastGood.view;
+      const prior = previous.results.get(id)?.lastGood;
+      if (!prior || r.lastGood.at !== prior.at) {
+        const expected = reconcile(prior, r.lastGood);
+        ensure(
+          serialized(r.lastGood.reconciliation ?? null) === serialized(expected ?? null),
+          "edge_missing_demand",
+        );
+      }
       ensure(
         view.order.salesContractNo === t.contract &&
           view.rows.length > 0 &&

@@ -1,9 +1,11 @@
-# 织序 Next · 个人会话恢复 v1
+# 织序 Next · 逐单物料变更与个人会话恢复
 
-2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · [PR #349](https://github.com/clearisok/zhixu-erp/pull/349) · [#348 会话恢复](tasks/active/issue348-recovery.md) · [主线同步](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8299069054) · [合并与发布授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298866738)
+2027-01-02 · main **1728959f396ab442df32af9f2e438147b75785d0** · [#354 逐单申购变更](tasks/active/issue354-material-reconciliation.md) · [#349 会话恢复](tasks/active/issue348-recovery.md) · [整合前分支](tasks/completed/2027-01-02-354-sync-349/354-AI_HANDOFF.md) · [整合前主线](tasks/completed/2027-01-02-354-sync-349/main-AI_HANDOFF.md)
 
-在 feat/module-348 分支从 c46641059292f3f8d3b5eefbfe6b436702640f76 同步主线。保留登录前访问控制、[本人会话规则](features/AINUOKE_API_SYNC.md)、[内网通道](features/NEXT_EDGE.md)及双方冻结证据。本次仅合并四份文档的冲突。#347 保留上海时区文件只读挂载和断网验证。
+基于已交付的 [e34b96c1](https://github.com/clearisok/zhixu-erp/commit/e34b96c1c7735043b4e5737f04ff5f122330fc4e) 整合主线。保留个人会话的内网限制、限频与手动确认，保留上海时区、登录和国内领料补采。仅对完整逐单报表识别需求拆合，无法确认的物料局部待核。多对多不按合计自动归并。发布证据测试沿用主线每组 64 条的读取规则，历史记录与逐项核验均保留。
 
-核实最新提交与 [CI](https://github.com/clearisok/zhixu-erp/pull/349/checks)。合并后核对共用服务版本和空闲窗口，保留原账号、限频与授权。配套服务切换后由系统自动恢复，仅只读核查，不代登录或操作单据。测试与发布进度见 [#348](https://github.com/clearisok/zhixu-erp/issues/348)。
+分支 `feat/module-354` · [PR #356](https://github.com/clearisok/zhixu-erp/pull/356)。本轮复测、CI、部署和真实核对以 [#354](https://github.com/clearisok/zhixu-erp/issues/354) 的新回执为准。保留用户验收。其他模块按各自授权发布。
 
-同步前的[主线状态](tasks/completed/2027-01-02-349-sync-347/main-CURRENT_STATE.md)和[主线接力](tasks/completed/2027-01-02-349-sync-347/main-AI_HANDOFF.md) · 同步前的[分支状态](tasks/completed/2027-01-02-349-sync-347/349-CURRENT_STATE.md)和[分支接力](tasks/completed/2027-01-02-349-sync-347/349-AI_HANDOFF.md)
+整合检查点 `ba175cf834c483181a0e1dcd23bdd2756946ec4e` 已核实远端一致。沿用主线 #349 的分批证据读取测试，保留全部历史记录。#354 相对主线的业务代码与整合前一致，复测和 CI 以整合后的提交为准。
+
+发布清单同时前向登记业务规则及决策。业务规则正文和摘要未变，双亲提交作为整合凭据。

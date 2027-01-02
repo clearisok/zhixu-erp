@@ -553,6 +553,50 @@ test("temporary absence survives restarts, cannot rebind, and requires a valid d
   await assert.rejects(tick(23), /next_directory_missing/);
 });
 
+test("Next refresh advances a peer on a partial contract and the receiver checks the historical line", async (t) => {
+  const { validateMaterialState } = await import("../edge/accept.js");
+  const { materialPage } = await import("../cargo/next-materials.js");
+  const root = await mkdtemp(join(tmpdir(), "next-partial-"));
+  const feed = materialFeed(root, "test", scope), plan = initialSchedule();
+  const owner = start(14);
+  t.after(async () => {
+    owner.close();
+    await rm(root, { recursive: true });
+  });
+  plan.freight.due = Date.now() + 3600000;
+  const run = (s?: import("../ainuoke-source/material-trial.js").LiveState) =>
+    runNextTick(plan, s, feed, scope, cfg, owner, async () => {});
+  await run();
+  const prior = (await feed.previous())!;
+  const old = prior.results.get("1")!;
+  const stale = new Date(Date.now() - 3700000).toISOString();
+  old.attemptedAt = stale;
+  old.lastGood!.at = stale;
+  const missing = structuredClone(old.lastGood!.view.rows[0]);
+  missing.demand.sourceDetailId = "990001";
+  missing.demand.materialName = "合成旧辅料";
+  old.lastGood!.view.rows.push(missing);
+  old.lastGood!.tracking!.push(structuredClone(old.lastGood!.tracking![0]));
+  old.problem = "trial_missing_demand";
+  plan.material.due = 0;
+  const result = (await run(prior))!;
+  const entry = result.results.get("1")!;
+  assert(!entry.problem);
+  assert.equal(entry.lastGood!.reconciliation?.held.length, 1);
+  assert.equal(entry.lastGood!.reconciliation?.held[0].at, stale);
+  const restart = materialFeed(root, "test", scope);
+  const saved = (await restart.previous())!;
+  const dir = (await restart.directory.load())!.value;
+  validateMaterialState(saved, prior, scope, dir);
+  const page = materialPage(await restart.index(), [], null, "", 0, 200);
+  const peers = page.rows.filter((r) => r.contract === "SYN-SALES-1");
+  assert.equal(peers.length, 2);
+  assert.equal(peers.find((r) => r.pending)?.at, stale);
+  assert.equal(peers.find((r) => !r.pending)?.at, entry.lastGood!.at);
+  delete saved.results.get("1")!.lastGood!.reconciliation;
+  assert.throws(() => validateMaterialState(saved, prior, scope, dir), /edge_missing_demand/);
+});
+
 test("an entire due batch without valid detail cannot renew success or pass health", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "next-health-"));
   t.after(() => rm(root, { recursive: true }));
