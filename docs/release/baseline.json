@@ -9212,6 +9212,15 @@
       "sha256": "2c1119e06b5c0cb895b706950ce8d3ff1aaf6e97434b42d5c8290aba6d81a8df",
       "supersedes": "next-335-cost-receipts-350-decisions-20270102",
       "changeReason": "新增 D358，记录物料详情和出运建议的连续浏览范围，保留现有业务口径与既有决策。"
+    },
+    {
+      "id": "next-358-upload-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "c26d38eea1ff96d76ca90a8a9af6901dfc51432f",
+      "sha256": "2c1119e06b5c0cb895b706950ce8d3ff1aaf6e97434b42d5c8290aba6d81a8df",
+      "supersedes": "next-358-material-scroll-decisions-20270102",
+      "changeReason": "以同步 #360 主线的真实合并提交记录 D358 的单侧决策，保留原版本与上传进度记录。"
     }
   ],
   "pages": [
