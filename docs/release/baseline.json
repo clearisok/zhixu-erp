@@ -9272,6 +9272,18 @@
         "next-358-upload-sync-decisions-20270102"
       ],
       "changeReason": "同步 #361 后的主线，保留 D358 物料追踪连续浏览、D359 只读付款资料核对和两侧原有的全部决策及证据。"
+    },
+    {
+      "id": "next-359-payments-364-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "f849e09214b10b0243eab653abae0f61d2900ec4",
+      "sha256": "1b53b5214ebd4f020f3af80afe2ecd6bb6039958af56e4a20a2fc847ba6742cd",
+      "mergeOf": [
+        "next-359-payments-361-decisions-20270102",
+        "next-362-scroll-sync-decisions-20270102"
+      ],
+      "changeReason": "同步 #364 主线并保留两侧原文和历史。付款核对仍用原对账权限和本人连接，物料追踪的上线边界独立。"
     }
   ],
   "pages": [
