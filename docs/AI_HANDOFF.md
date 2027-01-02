@@ -6,6 +6,8 @@
 
 Python 在同一目录、会话和主表请求内一次性暂存本轮候选。Node 完成原出运后才调用补采，异常时不复制旧分类。仍用 v1 证据及原接收、消费校验。实际启用前核对三端版本和开关，观察脱敏的请求数、字节、净执行时间、有效证据行数及降级原因。
 
-开发复测只使用合成数据和隔离服务。整合方负责远端检查、合并、统一发布、启用及只读样本核对，用户验收。未关闭需求。
+[修订复测](tasks/active/issue309-domestic.md#2027-01-02-修订复测)已完成，仅使用合成数据和隔离服务。整合方负责远端检查、合并、统一发布、启用及只读样本核对，用户验收。未关闭需求。
+
+核心提交 `06dd45db79deb761dc78f0a5ea7d57d571de0c2e`。后续提交只更新发布证据和复测记录。交付进展见 [#309](https://github.com/clearisok/zhixu-erp/issues/309)。
 
 [上次交接](tasks/completed/2027-01-02-309-repair/AI_HANDOFF.md) · [内网操作](features/NEXT_EDGE.md) · [需求记录](https://github.com/clearisok/zhixu-erp/issues/309)

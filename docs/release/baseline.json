@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "d334ec21b696549e4a06029c2f35fe69276913aa",
+  "baselineSha": "418778a833fa632f94588b9d93747387ab1285ba",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8504,6 +8504,15 @@
       "sha256": "cccfea74eec5050d5ff7115fcdba2918a0c6e5c19711ce987c88419fb7ea4156",
       "supersedes": "next-review-257-workshop-20261227",
       "changeReason": "将 #257 月度只读核对与报价范围绑定到 #313 合并后的主线，保留原有历史、权限及业务口径。"
+    },
+    {
+      "id": "next-309-optional-batch-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "06dd45db79deb761dc78f0a5ea7d57d571de0c2e",
+      "sha256": "4a64bdf1b5900d5e79dd153df5d0972fbbc4ffa604818b9badd24c7fe04b6564",
+      "supersedes": "next-review-257-integrate-decisions-20270102",
+      "changeReason": "保留原主线决策。记录 #309 补采合批与原出运隔离，原有权限、预算与消费确认继续生效。"
     }
   ],
   "pages": [

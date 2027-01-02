@@ -84,3 +84,11 @@ WEAVEOPS_TEST_JUNTO=1 node --import tsx --test --test-concurrency=1 server/integ
 - [预算与合批](../../../tools/ainuoke-bridge/tests/test_next_issue_stage.py)采用 1,008 份合成合同、30,240 行主表，216 个面料和 144 个辅料候选。模拟主表 84 秒、独立报表 300 秒、补采 132 秒。主表 84 次、面料 54 次、辅料 12 次，净执行 216 秒，总历时 516 秒。该结果仅说明给定数据分布下的行为。
 - [链路故障注入](../../../server/integration/next-issue-tail.test.ts)以断网上游运行实际会话进程，校验九张原表全部完成后才补读。覆盖截断、超时、进程退出、无效证据、开关回退、跨批旧证据、身份及租约故障，核实新出运指针和应用消费确认。
 - 启用时由整合方核对三端版本和开关、完整同步、原出运指针与消费回执。观察 [脱敏指标](../../features/NEXT_EDGE.md)，抽核面料国内、混合辅料、纯出运对照。零行或降级仍需回查，不以合成测试替代真实验证。回退沿用原三端开关协调关闭流程。
+
+### 2027-01-02 修订复测
+
+代码提交 [`06dd45db`](https://github.com/clearisok/zhixu-erp/commit/06dd45db79deb761dc78f0a5ea7d57d571de0c2e)，主线 `418778a833fa632f94588b9d93747387ab1285ba`。仅使用模拟上游和隔离数据库、浏览器。类型、静态检查、默认与 Next 构建、服务端构建、Next 构建标识和发布范围检查均通过，无 UI 路径变化。全量单测 1,169 项、发布基线 192 项、目录与同步 164 项、Next 专项 130 项、分项权限 11 项、网页 8 项均通过。各组有重叠。
+
+Python 全套通过 309 项，按原条件跳过依赖独立工具的 12 项草稿测试。单独复跑 Next 与内网 59 项全部通过。交付脚本测试通过 94 项，跳过 1 项仅限 Windows 的入口测试。以上不代表远端检查、真实启用、样本核对或用户验收。
+
+使用前述工程复核命令。目录组执行 `npm run test:ainuoke-catalog`，网页组和权限组沿用前述命令。Next 专项增加 `next-issue-tail.test.ts`。Python 在桥接目录执行 `python3 -B -m unittest discover -s tests`，另用 `-p 'test_next*.py'` 和 `-p 'test_edge*.py'` 复核。
