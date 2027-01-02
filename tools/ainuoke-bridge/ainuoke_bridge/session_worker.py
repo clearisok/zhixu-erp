@@ -16,6 +16,7 @@ class NextWindow:
         self.reset()
 
     def reset(self):
+        self.pending_issues = None
         self.lookup = {}
         self.numbers = {}
         self.expires = 0
@@ -72,6 +73,11 @@ def main():
             data = json.loads(line)
             started = monotonic()
             policy = data.pop('capturePolicy', None)
+            tail = data.pop("nextIssues", None)
+            if tail is not None and (not isinstance(tail, str) or data.get("nextLogistics") != "materials"
+                                     or any(k in data for k in ("nextLedger", "nextCost", "nextWindow",
+                                                                "nextOrderOnly", "nextDemands"))):
+                raise ValueError("ledger_scope")
             order = data.pop("nextOrderOnly", False)
             if type(order) is not bool or order and (
                     policy != "integrity-v2" or not data.get("nextWindow") or
@@ -97,7 +103,10 @@ def main():
                 from .next_logistics import read_pair
                 owner.bind(data)
                 from .next_ledger import allowed, read_ledger
-                if ledger is not None:
+                if tail is not None:
+                    from .next_issue_stage import finish
+                    result = finish(window, owner, tail, data)
+                elif ledger is not None:
                     numbers = window.numbers if window else None
                     if isinstance(ledger, dict) and ledger.get("report") == "6087051":
                         active = {}
@@ -109,8 +118,12 @@ def main():
                 else:
                     result = read_pair(logistics, data, owner, started, trace=trace)
                     if logistics == 'materials':
+                        if window:
+                            window.pending_issues = None
                         active = allowed(result)
                 if 'problem' in result:
+                    if window:
+                        window.pending_issues = None
                     result.update(trace)
                 sys.stdout.write(json.dumps({'schemaVersion':'ainuoke-session-diagnostics.v1',
                                             'requests':[], 'logistics':result},ensure_ascii=False)+'\n')
