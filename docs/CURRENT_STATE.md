@@ -1,9 +1,9 @@
-# 织序 Next · #351 物料详情视图
+# 织序 Next · 物料详情视图与上传时区
 
-2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [需求 v1](https://github.com/clearisok/zhixu-erp/issues/351) · [对照与验证](tasks/active/issue351-material-views.md) · [物料追踪](features/NEXT_DESK.md)
+2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · [PR #352](https://github.com/clearisok/zhixu-erp/pull/352) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8299897079) · [#351 物料详情视图](tasks/active/issue351-material-views.md) · [#347 上传时区](features/NEXT_EDGE.md#346--上传服务的上海时区)
 
-物料详情先显示个人视图和「更多字段组」，最后是「全部 26 列」。有效的本机选择继续使用，否则显示全部列。入库和出运的数量、事件、筛选及导出规则保持不变。
+物料详情按保存顺序显示个人视图，末尾为「全部 26 列」。本机已有有效选择时恢复该视图，否则显示全部列。订单范围、事件和导出计算保持原规则。#352 待用户评审，未合入主线、未部署。
 
-已完成本机 Chrome 隔离核对。开发候选待评审，未合入、未部署，未进行真实业务验收。主线已含 [#343 登录首屏与手册](https://github.com/clearisok/zhixu-erp/pull/343)，保留合同附件防重和默认关闭的国内领料补采。
+主线已合入 #347。内网个人上传服务保留上海时区文件的只读挂载。原批次仍需本人核对确认，禁止自动补发。继续保留合同附件防重、登录前手册保护和默认关闭的国内领料补采。
 
-[此前主线记录](tasks/completed/2027-01-02-before-351/CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+[同步前主线](tasks/completed/2027-01-02-352-sync-347/main-CURRENT_STATE.md) · [同步前 #352](tasks/completed/2027-01-02-352-sync-347/352-CURRENT_STATE.md)

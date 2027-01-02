@@ -77,6 +77,13 @@ services:
       - ./releases/${EDGE_REVISION:?required}:/next:ro
       - ./personal/private:/private:ro
       - ./personal/state:/edge-state
+      # The upload engine resolves this IANA key when preparing an attachment.
+      - type: bind
+        source: /usr/share/zoneinfo/Asia/Shanghai
+        target: /usr/share/zoneinfo/Asia/Shanghai
+        read_only: true
+        bind:
+          create_host_path: false
     restart: unless-stopped
 networks:
   collector:
