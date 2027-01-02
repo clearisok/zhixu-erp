@@ -1,5 +1,6 @@
 import { attachIssues } from "./issue-capture.js";
 import { domesticEnabled, type IssueEvidence } from "./issue-evidence.js";
+import { explicitCancellation, unusualLoss } from "../ainuoke-source/cancellation-policy.js";
 import { isolateLedgerRows, unqueryableBills } from "./freight-isolation.js";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -26,8 +27,10 @@ export type Directory = {
   requestId: string;
   bundle: AdditionDiscoveryBundle;
   pending?: [string, string][];
+  // Opaque identity memory. Never a command to cancel a business order.
+  withdrawn?: string[];
 };
-export type DirectSink = (input: AdditionDiscoveryBundle) => Promise<void>;
+export type DirectSink = (input: AdditionDiscoveryBundle) => Promise<void | ReadonlySet<string>>;
 export type Dataset = { report: string; fields: string[]; rows: unknown[][]; issues?: IssueEvidence };
 export type Freight = {
   requestId: string;
@@ -138,6 +141,25 @@ export function pendingIdentities(
   return pending;
 }
 
+export function inactiveIds(checked: Awaited<ReturnType<typeof previewCatalog>>,
+  binding: string, pending: [string,string][], previous?: Directory) {
+  const inactive = new Set(previous?.withdrawn);
+  const missing = pending.map(([id]) => id).filter(id => !inactive.has(id));
+  const key = (id: string) => hash([binding, "id", id]);
+  const prior = previous?.bundle.discoveryAfter.flatMap(p => p.rows) ?? [];
+  const baseline = prior.filter(r => !inactive.has(key(sourceIdText(r.values.id)))).length
+    + (previous?.pending ?? []).filter(([id]) => !inactive.has(id)).length;
+  if (!unusualLoss(missing.length, baseline)) for (const id of missing) inactive.add(id);
+  for (const row of checked.rows)
+    if (explicitCancellation(row.lifecycleStatusRaw)) inactive.add(key(row.sourceId));
+  return [...inactive].sort();
+}
+
+export function directoryReview(d: Pick<Directory, "pending"|"withdrawn">) {
+  const inactive = new Set(d.withdrawn);
+  return d.pending?.filter(([id]) => !inactive.has(id)).length ?? 0;
+}
+
 export async function prepareFreight(
   bundle: AdditionDiscoveryBundle,
   feed: Feed,
@@ -145,7 +167,7 @@ export async function prepareFreight(
   owner: ReturnType<typeof createSessionCollector>,
   check: () => Promise<void>,
   established: boolean,
-  orders?: OrderBatch,
+  orderBatch?: (inactive: ReadonlySet<string>) => Promise<OrderBatch | undefined>,
 ) {
   const checked = await previewCatalog(bundle);
   if (!checked.rows.length) throw new SourceError("next_catalog_empty");
@@ -162,17 +184,23 @@ export async function prepareFreight(
   )
     throw new SourceError("next_directory_missing");
   const pending = pendingIdentities(checked, feed.binding, previous?.value);
+  const withdrawn = inactiveIds(checked, feed.binding, pending, previous?.value);
+  const review = directoryReview({ pending, withdrawn });
+  const keys = new Set(withdrawn);
+  const inactive = new Set(checked.rows.filter(r => keys.has(hash([feed.binding, "id", r.sourceId]))).map(r => r.sourceId));
+  const orders = await orderBatch?.(inactive);
   await check();
   await feed.directory.write({
     requestId,
     bundle: checked.bundle,
     pending,
+    withdrawn,
     ...(orders ? { orders } : {}),
   });
   console.log(
     JSON.stringify({
       directory: checked.rows.length,
-      review: pending.length,
+      review,
       at: checked.capturedAt,
     }),
   );
@@ -337,7 +365,7 @@ export async function prepareFreight(
       return { problem: e.code };
     }
   };
-  return { collect, review: pending.length, at: checked.capturedAt };
+  return { collect, review, inactive, at: checked.capturedAt };
 }
 
 export async function consumeDirectory(

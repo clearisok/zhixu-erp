@@ -1,5 +1,7 @@
 import type { OrderBatch } from "../ainuoke-source/next-order-batch.js";
 import type { AdditionBundle } from "../ainuoke-source/additions.js";
+import { readClosingMonthStateInTransaction } from "../closing/month-plan-service.js";
+import { boundOrders } from "../ainuoke-source/service.js";
 import { readDeliveryPlanSet } from "../sales-orders/delivery-plan-repository.js";
 import { updateDeliveryPlans } from "../sales-orders/delivery-plan-service.js";
 import {
@@ -134,7 +136,7 @@ test("Next directory adopts new contracts exactly once and leaves the legacy que
   }
 });
 
-test("Next retains missing contracts for review, advances others and restores legacy deletions", async () => {
+test("Next cancels only the missing order once, advances peers and never reopens it on return", async () => {
   const { pool, sourceKey, actor, close } = await startCatalogFixture();
   try {
     const missing = `if report == 6086103:
@@ -176,14 +178,70 @@ test("Next retains missing contracts for review, advances others and restores le
           "SELECT event_type FROM ainuoke_contract_lifecycle_events ORDER BY version",
         )
       ).rows.map((r) => r.event_type);
-    const original = await first();
+    let original = await first();
     assert.equal(original.visible, true);
+    const cancelled = async () => (await pool.query(
+      `SELECT o.lifecycle_state, o.version,
+       (SELECT count(*)::int FROM operation_logs WHERE entity_id=o.id::text AND entity_type='SalesOrder'
+        AND metadata->>'code'='next_sales_contract_cancelled') AS receipts
+       FROM sales_orders o WHERE o.id=$1`,[original.sales_order_id])).rows[0];
+    const before = await cancelled();
+    // A single planned assignment with a matching immutable version. Exercise
+    // PostgreSQL's deferred production constraints, not a mock repository.
+    const schedule = await pool.query(`WITH factory AS (
+      INSERT INTO production_outsource_factories(name,short_name,enabled,remark,contact_person,phone,created_by,updated_by)
+      VALUES ('synthetic factory','synthetic',true,'','','',$2,$2) RETURNING id
+    ), resource AS (
+      INSERT INTO production_schedule_resource_snapshots(hash,facts) VALUES (repeat('a',64),'{}') RETURNING hash
+    ), added AS (
+      INSERT INTO production_schedule_assignments (sales_order_id,execution_type,outsource_factory_id,planned_quantity,
+       duration_mode,daily_output_snapshot,required_workdays,date_mode,planned_start_date,planned_end_date,resource_snapshot_hash,created_by,updated_by)
+      SELECT $1,'outsource',factory.id,10,'workdays',10,1,'manual_fixed',current_date,current_date,resource.hash,$2,$2
+      FROM factory,resource RETURNING *
+    ) INSERT INTO production_schedule_plan_versions(assignment_id,sales_order_id,version,snapshot,actor_id,request_id,operation_id,reason)
+      SELECT id,sales_order_id,version,production_plan_row_snapshot(added),created_by,gen_random_uuid(),'synthetic','' FROM added
+      RETURNING assignment_id`, [original.sales_order_id, actor.internalUserId]);
+    // Do not infer a cancellation from an abnormal loss, even across retries.
+    const bulk = `if report == 6086103:
+        mutate_rows(payload, lambda rows: rows.__delitem__(slice(0,2)))
+        payload['dataCount']=2`;
+    await publish(bulk);
+    await publish(bulk);
+    assert.deepEqual(await cancelled(), before);
+    await publish();
+    assert.deepEqual(await cancelled(), before);
+    original = await first();
+    const expected = { lifecycle_state: 'cancelled', version: before.version+1, receipts: 1 };
     // A new contract can mask a missing one in the total. The existing order
     // and its last observation survive even when the same gap repeats.
     for (let round = 0; round < 2; round++) {
       const result = await publish(missing);
       assert.equal(result.contracts, 3);
       assert.deepEqual(await first(), { ...original, visible: false });
+      assert.deepEqual(await cancelled(), expected);
+      const order = await getSalesOrderById(pool, original.sales_order_id);
+      assert.equal(order?.cancellation?.cause, "missing");
+      assert(Number.isFinite(Date.parse(order.cancellation.at)));
+      assert.deepEqual(order.alerts, []);
+      const plans = await readDeliveryPlanSet(pool, order.id);
+      await assert.rejects(updateDeliveryPlans(pool, actor, order.id, {
+        expectedVersion: plans.version,
+        upserts: [{id:null, deliveryDate:"2027-03-01", quantity:"1"}],
+        voidIds: [],
+      }), { code: "sales_order_cancelled" });
+      assert.deepEqual(await readDeliveryPlanSet(pool, order.id), plans);
+      assert(!(await boundOrders(pool)).some(o => o.id === order.id));
+      const c = await pool.connect();
+      try {
+        const state = await readClosingMonthStateInTransaction(c, actor, order.id);
+        assert.equal(state.plan, null);
+        assert.deepEqual(state.executorCandidates, []);
+      } finally { c.release(); }
+      assert.deepEqual((await pool.query(`SELECT status,version,
+        (SELECT count(*)::int FROM production_schedule_plan_versions WHERE assignment_id=a.id) revisions
+        FROM production_schedule_assignments a WHERE id=$1`, [schedule.rows[0].assignment_id])).rows,
+        [{status:"cancelled",version:2,revisions:2}]);
+      assert.equal(Number((await pool.query("SELECT count(*) FROM sales_orders WHERE lifecycle_state='cancelled'")).rows[0].count),1);
       assert.deepEqual(await events(), []);
       assert.deepEqual(
         (
@@ -215,6 +273,15 @@ test("Next retains missing contracts for review, advances others and restores le
       brand_name: "SYN-NEW",
     });
     assert.deepEqual(await events(), []);
+    assert.deepEqual(await cancelled(), expected);
+    const bySource = async (source: string) => (await pool.query(`SELECT o.id, o.lifecycle_state FROM sales_orders o
+      JOIN sales_order_source_links l ON o.id=l.sales_order_id WHERE l.external_id=$1`, [source])).rows[0];
+    await publish("if report==6086103: mutate_rows(payload,lambda rows:rows[1].update(Status='未生效'))");
+    assert.notEqual((await bySource("2")).lifecycle_state, "cancelled");
+    await publish("if report==6086103: mutate_rows(payload,lambda rows:rows[1].update(Status='已取消'))");
+    const explicit = await bySource("2");
+    assert.equal(explicit.lifecycle_state, "cancelled");
+    assert.equal((await getSalesOrderById(pool, explicit.id))?.cancellation?.cause, "cancelled");
     // Only the original authenticated lifecycle path can confirm deletion.
     // A subsequent verified Next observation must still restore that order.
     await captureCatalogOnce(

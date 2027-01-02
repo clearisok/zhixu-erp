@@ -44,13 +44,26 @@ function checkedRows(rows: ClosingAllocationRecord[]) {
     return { ...row, snapshot };
   });
 }
-export async function readClosingAllocations(client: PoolClient, periodId: string, manifest: AllocationManifestItem[] | null = null) {
+export async function readClosingAllocations(client: PoolClient, periodId: string, manifest: AllocationManifestItem[] | null = null, asOfVersion?: number) {
   const rows = (await client.query<ClosingAllocationRecord>(`SELECT ${allocationColumns} FROM server_closing_allocations a
    JOIN server_closing_allocation_heads h ON h.allocation_id=a.id JOIN server_closing_allocation_versions v ON v.allocation_id=a.id
     AND ${manifest === null ? 'v.id=h.current_version_id' : 'v.id=ANY($2::uuid[])'}
    WHERE a.period_id=$1 ORDER BY a.id LIMIT 5001`, manifest === null ? [periodId] : [periodId, manifest.map(row => row.versionId)])).rows;
   if (manifest && (rows.length !== manifest.length || rows.some(row => !manifest.some(item => item.allocationId === row.id && item.versionId === row.versionId && item.version === row.version)))) closingFail(503, 'closing_manifest_invalid');
-  return checkedRows(rows);
+  // Validate the full manifest first. Keep pre-cancellation confirmations,
+  // including later locks, but never adopt a withdrawn open quantity.
+  const checked = checkedRows(rows);
+  if (!checked.length) return checked;
+  const hidden = await client.query<{ id: string }>(`SELECT so.id::text FROM sales_orders so
+    JOIN operation_logs log ON log.entity_type='SalesOrder' AND log.entity_id=so.id::text
+      AND log.metadata->>'code'='next_sales_contract_cancelled'
+    WHERE so.lifecycle_state='cancelled' AND so.id=ANY($1::uuid[])
+      AND ($3::int IS NULL OR COALESCE((SELECT max(v.version) FROM server_closing_period_versions v
+        WHERE v.period_id=$2::uuid AND v.action='confirm_period' AND v.version<=$3), 0)
+        > COALESCE((log.metadata->'frozenThrough'->>($2::uuid)::text)::int,0))`,
+    [[...new Set(rows.map(r=>r.orderId))],periodId,manifest ? (asOfVersion ?? 2147483647) : null]);
+  const ids = new Set(hidden.rows.map(row=>row.id));
+  return checked.filter(r=>!ids.has(r.orderId));
 }
 export async function readClosingAllocation(client: PoolClient, id: string): Promise<ClosingAllocationRecord> {
   const row = (await client.query<ClosingAllocationRecord>(`SELECT ${allocationColumns} FROM server_closing_allocations a

@@ -1,0 +1,30 @@
+{
+  "baselineSha": "d957991a4d8c2199ec66bde798d61ec537def6cf",
+  "level": "V2",
+  "pages": [
+    "order-list",
+    "order-detail",
+    "material"
+  ],
+  "paths": [
+    "features/next-desk/boards.tsx",
+    "features/next-desk/data.ts",
+    "features/next-desk/model.ts",
+    "features/order-center/components/server-order-center-page.tsx",
+    "features/order-center/components/server-order-workbench.tsx",
+    "features/order-center/components/server-sales-order-detail-page.tsx",
+    "features/order-center/server/sales-order-server-model.ts"
+  ],
+  "visibleDifference": "订单中心保留已取消状态、原因和确认时间。取消单退出履约进度、操作、风险及跟进。原布局和权限不变。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue357-cancellation.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue357-cancellation.md",
+    "server/integration/next-cancellation-ui.integration.test.mjs",
+    "server/integration/next-direct.integration.test.ts",
+    "server/integration/next-fulfillment.integration.test.mjs",
+    "tests/next-follow.test.mjs"
+  ]
+}

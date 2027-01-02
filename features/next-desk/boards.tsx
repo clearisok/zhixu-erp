@@ -496,7 +496,7 @@ export function Orders({
       ? readiness(data, o.id, null, todayCN()).rows.filter((r) => r.rank === 4)
           .length
       : 0;
-    const status = !data
+    const status = o.lifecycleState === "cancelled" ? "已取消" : !data
       ? info
       : !lines.length
         ? data.lines.some((l) => l.order_id === o.id)
@@ -555,14 +555,14 @@ export function Orders({
               </Badge>
             </div>
             <small>
-              {o.orderNo} · {o.customerName} · {state(o)}
+              {o.orderNo} · {o.customerName}{o.lifecycleState !== "cancelled" && " · " + state(o)}
               {o.attribution?.historicalDuplicate ? " · 历史重复" : ""}
             </small>
             <div className="wb-row">
               <b>{units(o.initialQuantity)} 件</b>
-              <span>{o.contractDeliveryDate || "待核实"} 交付</span>
+              <span>{o.lifecycleState === "cancelled" ? "原交期 " + (o.contractDeliveryDate || "待核实") : (o.contractDeliveryDate || "待核实") + " 交付"}</span>
             </div>
-            {data && (
+            {data && o.lifecycleState !== "cancelled" && (
               <>
                 <progress
                   max={lines.length || 1}
@@ -595,7 +595,7 @@ export function Orders({
               查看订单 <ArrowUpRight size={15} />
             </Button>
           </div>
-          {data && (
+          {data && current.o.lifecycleState !== "cancelled" && (
             <OrderRisk
               key={current.o.id}
               cargo={data}

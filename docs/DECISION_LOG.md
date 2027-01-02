@@ -1,5 +1,11 @@
 # 决策日志
 
+### D357 · Next 销售合同取消与订单联动
+
+2027-01-02 · Active · [方案 v1](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8306925195) · [开发决定](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8306940948)。仅替代 D236-C 的可信缺席长期待核，以及 D198 在 Next 保留订单活动状态的部分。已有来源删除事件和其他环境沿用旧规则。
+
+[目录发布](../server/ainuoke-source/catalog-lifecycle.ts)按合同号和来源 ID 唯一复核。完整双遍明确取消或可信缺席时，[同事务](../server/ainuoke-source/next-cancellation.ts)记录订单取消、开放排单修订、冻结关账确认版本及来源凭据。历史事实保留。重现只恢复来源可见性。日常业务按有效订单筛选，共用批次保留其他订单的份额。[范围和验证](tasks/active/issue357-cancellation.md)。
+
 ### D371 · 恢复演练的停库与副本保留
 
 2027-01-02 · Active · [用户批准 v1](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609) · [运行边界](features/NEXT_DRILL.md)。[受管任务](../ops/edge/drill/drill.py)在最后使用后关闭隔离服务，失败或中断时保留副本。个人服务保留独占锁并直接接收终止信号。试报期及期满后均禁止自动删除。正式备份始终排除，执行清理须另行明确确认。
@@ -440,6 +446,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 
 ### D236-C · Next 业务变化与故障隔离
 
+2027-01-02 · 部分 Superseded by D357。可信缺席的已绑定订单改用取消联动。
+
 2026-12-26 · Active · [批准 v5](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8082864448)。仅限 Next 直采和 Next 私有目录入口，部分替代 D236-B 的目录异常分类及 D198 的缺席处理。完整可信目录中暂缺的合同保留历史，等待原身份重现。[目录核对](../server/local-edition/direct-sync.ts)持久保留双向绑定摘要，[应用消费](../server/ainuoke-source/catalog-lifecycle.ts)只确认重现，不能用缺席认定来源删除。原有非 Next 确认流程不变。
 
 [来源校验](../server/ainuoke-source/next-directory.ts)允许在身份唯一时重新读取变化中的业务数据与可证明的分页错误。持续变化只推迟发布。合同号规范化不能合并两份合同。单份坏明细保留原成功值，货运失败保留整组。[调度和健康](../server/local-edition/next-schedule.ts)按通道记录成功，整批物料无成功须告警。保留手动暂停、真实冲突、来源权限、会话、证书及完整性保护。
@@ -653,6 +661,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 - 保留：业务、人工/权限审计、真实变化长期；当前有效来源及必要证明持续；普通成功、无变化详细证据、临时诊断/检查点7天；解决失败自解决起30天；每日汇总90天；专项原始迁移备份从正式验收成功起90天，非日常备份策略。未解决/unknown、在途/恢复、必要幂等、所有正式业务引用、共享正文有效引用及法律保留例外优先。全部具体起算/例外见[方案§10](features/Issue174-同步存储架构整改与数据库容量治理实施方案.md)。
 - 兼容：这是D180/D194/D197“过程证据无统一期限”的目标保留规则前向补充，旧代码的不可变保护仍保持；只有未来批准的受控机制才可让合格过程数据到期，不直接废止历史保护或替换过去日期/结果。架构推荐复用0055＋共享合同正文＋业务/采集双hash＋轻量确认＋引用保护TTL，仍是待审批方案。
 - 代码证据：service.ts:161–169无条件内嵌目录/物料、sync-worker.ts:67/77–87重复发布/观察、catalog-evidence.ts共享目录、reader.ts/source-adapter.ts用页时间判新鲜度、0039到料FK及0058/0059不可变审计。细节/逻辑引用、迁移/回滚/空间预算和验收范围见[完整设计](features/Issue174-同步存储架构整改与数据库容量治理实施方案.md)。本轮未实现或验证任何收益。
+
+2027-01-02 · D198 在 Next 的订单状态保留规则部分 Superseded by D357，原来源事件保留。
 
 2026-11-20 D198（Active，用户明确批准实施；候选未部署）：来源合同在历史完整成功目录出现，新的认证完整双遍均缺失、身份/账号/6086103空查询范围/分页一致且BillNo唯一绑定local SO时，记录source_deleted及不可变确认事件；不物理删除订单/生产/报价成本/物料/出运/快照，不改本地业务生命周期与数量。重新完整双遍出现追加source_restored，恢复既有调度，不重复建单。旧invisible不由迁移推断，缺证/单遍/局部/物料/认证/范围异常不判删除。停止该合同新自动任务，其他独立来源和Price隔离/30分钟/未知保护保持。UI仅原异常列新增同尺寸红色订单删除、替代该来源过期而保留独立异常；本轮代码/测试/本地演示/独立PR，不合并、不部署/写真实状态。代码catalog-lifecycle.ts、0060、catalog-capture.ts、catalog.ts、sync-queue.ts、sales-orders/repository.ts/order-alerts.ts及order-center标签。详见Issue159/当前任务。此条窄补充D180/D188/D191的来源不可见性，不授权清数据或取消本地订单。
 

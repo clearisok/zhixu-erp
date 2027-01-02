@@ -181,7 +181,7 @@ export async function routeMerge(
       await c.query("SELECT lock_order_attribution_write_guard()");
       await lockShipments(c);
     }
-    const owners = await ownedContracts(c);
+    const owners = await ownedContracts(c, !previewOnly);
     const snapshot = edition.gps;
     if (!snapshot.direct || !freshCapture(snapshot) || snapshot.capturedAt !== capturedAt) conflict();
     const view = shipmentView(

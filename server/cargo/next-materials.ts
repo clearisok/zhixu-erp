@@ -179,7 +179,7 @@ function followLine(
 
 export function materialPage(
   index: MaterialIndex,
-  orders: Pick<OwnedContract, "id" | "sourceId" | "contract" | "due">[],
+  orders: Pick<OwnedContract, "id" | "sourceId" | "contract" | "due" | "cancelled">[],
   id: string | null,
   q: string,
   offset: number,
@@ -222,6 +222,7 @@ export function materialPage(
         (o) => o.sourceId === t.sourceId || o.contract === contract,
       );
       const [link] = links;
+      if (link?.cancelled) return [];
       if (
         !link
           ? id !== null

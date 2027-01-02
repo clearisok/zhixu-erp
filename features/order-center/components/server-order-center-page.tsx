@@ -239,7 +239,7 @@ export function ServerOrderCenterPage() {
           <StatusTag tone={lifecycleTone(item.lifecycleState)}>
             {lifecycleLabels[item.lifecycleState]}
           </StatusTag>
-          <small>{item.businessType==='processing'?'加工下单批次':`艾诺科：${item.sourceLifecycleStatus||'未记录'}`}</small>
+          <small>{item.cancellation ? (item.cancellation.cause === "missing" ? "销售合同已移除" : "销售合同已取消") : item.businessType==='processing'?'加工下单批次':`艾诺科：${item.sourceLifecycleStatus||'未记录'}`}</small>
         </div>
       ),
     },
@@ -304,7 +304,7 @@ export function ServerOrderCenterPage() {
       <div className="oc-server-record-status">
         <StatusTag tone={lifecycleTone(item.lifecycleState)}>{lifecycleLabels[item.lifecycleState]}</StatusTag>
         {item.attribution?.historicalDuplicate&&<StatusTag tone="warning">历史重复</StatusTag>}
-        <small>{item.businessType==='processing'?'艾诺科来源：不适用':`艾诺科来源状态：${item.sourceLifecycleStatus||'未记录'}`}</small>
+        <small>{item.cancellation ? (item.cancellation.cause === "missing" ? "销售合同已移除" : "销售合同已取消") : item.businessType==='processing'?'艾诺科来源：不适用':`艾诺科来源状态：${item.sourceLifecycleStatus||'未记录'}`}</small>
       </div>
     </div>
   );

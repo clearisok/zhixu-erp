@@ -246,10 +246,6 @@ export async function runNextTick(
       previous,
       clock,
       async (bundle) => {
-        const batch =
-          orders && !material && !freight && (await orders.wake()) <= clock()
-            ? await orders.batch(cfg, owner, window, check)
-            : undefined;
         prepared = await prepareFreight(
           bundle,
           feed,
@@ -257,7 +253,9 @@ export async function runNextTick(
           owner,
           check,
           !!plan.directory.observation?.lastSuccessAt,
-          batch,
+          async inactive => orders && !material && !freight && (await orders.wake()) <= clock()
+            ? orders.batch(cfg, owner, window, check, inactive)
+            : undefined,
         );
         plan.directory = {
           ...slot(clock() + period),
@@ -270,6 +268,7 @@ export async function runNextTick(
         };
         await save();
         stage = "material";
+        return prepared.inactive;
       },
       {
         window,

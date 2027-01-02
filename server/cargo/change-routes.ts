@@ -203,7 +203,7 @@ async function execute(
   const isNotes = path === "material-notes",
     mark = path === "material-changes/read";
   const q = parse(p, isNotes);
-  const owners = await ownedContracts(c);
+  const owners = await ownedContracts(c, !!command);
   const members = q.orderGroupId
     ? await selectedMembers(
         c,

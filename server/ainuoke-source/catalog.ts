@@ -20,6 +20,7 @@ import {createAinuokeSalesOrderInTransaction} from '../sales-orders/service.js';
 import {lockEffectiveAttribution} from '../sales-orders/effective-attribution.js';
 import {HttpError} from '../http/errors.js';
 import {CatalogConsistencyError,catalogChangeEvidence,mutableCatalogFields} from './catalog-consistency.js';
+import {cancelledOrder, explicitCancellation} from './cancellation-policy.js';
 import {reconcileCatalogLifecycle} from './catalog-lifecycle.js';
 
 const text = (v:unknown) => typeof v==='string' && v.trim() ? v.normalize('NFKC').trim() : null;
@@ -82,7 +83,7 @@ export async function previewCatalog(input:unknown,now=Date.now(),policy?:{relia
  return {rows,bundle:b,contentHash:discoveryContentHash(b.discoveryAfter),capturedAt:after.fetchedAt};
 }
 
-/** A complete two-pass directory updates only its Source mirror, never business facts. */
+/** Only the internal Next path can apply cancellation during directory publication. */
 const nextIntake = Symbol("isolated Next directory");
 async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdentity,'internalUserId'|'userId'>,options:{
  sourceKey:string;accountFingerprint:string;requestId:string;input:unknown;expectedHash:string;adoptNewOrders?:boolean;
@@ -103,6 +104,7 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
  try {
   await c.query('BEGIN');
   if(options.adoptNewOrders)await lockEffectiveAttribution(c);
+  if(options.next===nextIntake)await c.query("SELECT pg_advisory_xact_lock(hashtextextended('production-planning-write-v1',0))");
   await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",['ainuoke-source:'+options.sourceKey]);
   const actor=await sourceActor(c,identity,true);requirePermission(actor.permissions,'ainuoke.bind');
   await requireAdditionProfile(c,options.sourceKey,options.accountFingerprint,true);
@@ -127,8 +129,8 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
    [id,options.sourceKey,options.accountFingerprint,options.requestId,actor.internalUserId,checked.capturedAt,checked.contentHash,captureId]);
   const lifecycle=options.confirmLifecycle&&!historical
    ?await reconcileCatalogLifecycle(c,options.sourceKey,options.accountFingerprint,id,checked,
-      options.next===nextIntake?'restore-only':'reconcile')
-   :{deleted:0,restored:0};
+      options.next===nextIntake?{actor,requestId:options.requestId}:'reconcile')
+   :{deleted:0,restored:0,cancelled:0};
   if(options.next===nextIntake)await c.query("SET LOCAL weaveops.fx_capture='on'");
   // Visibility follows the latest verified directory. Missing Next contracts
   // keep their last observation and binding until the same identity returns.
@@ -142,6 +144,7 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
   let createdOrders=0,pendingOrders=0;
   if(options.adoptNewOrders){
    for(const row of checked.rows){
+    if(options.next===nextIntake&&explicitCancellation(row.lifecycleStatusRaw))continue;
     if(links.some(link=>link.external_id===row.sourceId&&link.sales_contract_no===row.salesContractNo))continue;
     await c.query('SAVEPOINT catalog_order_intake');
     try{
@@ -168,7 +171,7 @@ async function publishCatalogImplementation(pool:Pool,identity:Pick<TrustedIdent
    }
   }
   if(options.orders)await publishOrderDetails(pool,c,actor,options.sourceKey,options.accountFingerprint,id,options.requestId,checked,options.orders);
-  await appendOperationLog(c,actor,{module:'艾诺科同步',action:'更新合同目录',entityType:'AinuokeCatalogRun',entityId:id,metadata:{sourceOnly:true,sourceKey:options.sourceKey,automatic:currentSyncAudit()?.automatic===true,contractCount:checked.rows.length,requestId:options.requestId,lifecycle,
+  await appendOperationLog(c,actor,{module:'艾诺科同步',action:'更新合同目录',entityType:'AinuokeCatalogRun',entityId:id,metadata:{sourceOnly:!lifecycle.cancelled,sourceKey:options.sourceKey,automatic:currentSyncAudit()?.automatic===true,contractCount:checked.rows.length,requestId:options.requestId,lifecycle,
    ...(historical?{historicalPublication:true,sourceRequests:0,originalCapturedAt:historical.capturedAt}:{})}});
   await auditPublished(c,options.sourceKey,id,checked.bundle,'',['ainuoke_catalog_runs','ainuoke_catalog_entries','ainuoke_source_profiles','ainuoke_catalog_capture_evidence',...(createdOrders?['sales_orders','sales_order_source_links','ainuoke_sales_order_contract_mirrors']:[])]);
   await commitWithSyncAudit(c);return {runId:id,replayed:false,contracts:checked.rows.length,createdOrders,pendingOrders,lifecycle};
@@ -179,7 +182,7 @@ export async function readCatalog(pool:Pool,identity:Pick<TrustedIdentity,'inter
  const c=await pool.connect();
  try {
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');await sourceActor(c,identity,false,false);
-  const args:unknown[]=[],where=['p.enabled=true'];
+  const args:unknown[]=[],where=['p.enabled=true',`NOT ${cancelledOrder}`];
   const val=(v:unknown)=>{args.push(v);return '$'+args.length;};
   const active="(mapping.effective_order_id IS NOT NULL AND coalesce(f.mode,'active')='active')";
   if(query.scope!=='all')where.push(query.scope==='active'?active:'NOT '+active);
@@ -216,7 +219,7 @@ export async function readCatalog(pool:Pool,identity:Pick<TrustedIdentity,'inter
    FROM ainuoke_catalog_entries e JOIN ainuoke_source_profiles p ON p.source_key=e.source_key AND p.enabled=true
    LEFT JOIN ainuoke_contract_sync_state s ON s.source_key=e.source_key AND s.source_id=e.source_id
    LEFT JOIN LATERAL(SELECT status,retry_of,requested_at FROM ainuoke_sync_jobs j WHERE j.source_key=e.source_key AND j.source_id=e.source_id ORDER BY j.requested_at DESC,j.attempt_number DESC LIMIT 1) j ON true
-   WHERE e.visible=true`)).rows[0];
+   WHERE e.visible=true AND NOT ${cancelledOrder}`)).rows[0];
   await c.query('COMMIT');return {rows:projected,total,offset:query.offset,limit:query.limit,sources:state,syncSummary};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

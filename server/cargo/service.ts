@@ -51,11 +51,11 @@ function qty(x: unknown, zero = false) {
 }
 export async function journalRows(c: PoolClient, orderId?: string) {
   const params = orderId ? [orderId] : [];
+  const live = "select id from sales_orders where lifecycle_state<>'cancelled'";
+  const lineScope = `select id from wo_cargo_lines where order_id in (${live})${orderId ? " and order_id=$1" : ""}`;
   const lines = (
     await c.query(
-      "select * from wo_cargo_balance_v3 " +
-        (orderId ? "where order_id=$1 " : "") +
-        "order by name,id",
+      `select * from wo_cargo_balance_v3 where id in (${lineScope}) order by name,id`,
       params,
     )
   ).rows;
@@ -66,7 +66,7 @@ export async function journalRows(c: PoolClient, orderId?: string) {
         d.voided_at,d.void_reason, d.amount-coalesce(sum(a.amount),0) as remaining
       from wo_cargo_documents d left join wo_cargo_issue_links k on k.document=d.id
       left join wo_cargo_allocations a on a.shipment=k.shipment and a.line=k.line
-      ${orderId ? "where d.line in (select id from wo_cargo_lines where order_id=$1) and d.voided_at is null" : ""}
+      where d.line in (${lineScope}) ${orderId ? "and d.voided_at is null" : ""}
       group by d.id order by d.happened desc,d.created_at desc`,
       params,
     )
@@ -76,7 +76,7 @@ export async function journalRows(c: PoolClient, orderId?: string) {
       `select s.id,s.invoice,s.mode,s.note,s.version,s.departed::text,s.eta::text,
  json_agg(json_build_object('line',a.line,'amount',a.amount::text,'arrived',a.arrived::text,'issue',k.document) order by a.line) as items
  from wo_cargo_shipments s join wo_cargo_allocations a on a.shipment=s.id left join wo_cargo_issue_links k on k.shipment=a.shipment and k.line=a.line
- ${orderId ? "where a.line in (select id from wo_cargo_lines where order_id=$1)" : ""}
+ where a.line in (${lineScope})
  group by s.id order by s.departed desc,s.invoice`,
       params,
     )
@@ -95,7 +95,8 @@ export async function cargoRead(
     const links = actor.permissions.includes("quote.view")
       ? (
           await c.query(
-            'select h.sales_order_id as "orderId",v.quote_id as "quoteId",v.revision_id as "revisionId" from sales_order_commercial_heads h join sales_order_commercial_versions v on v.id=h.current_version_id',
+            `select h.sales_order_id as "orderId",v.quote_id as "quoteId",v.revision_id as "revisionId" from sales_order_commercial_heads h join sales_order_commercial_versions v on v.id=h.current_version_id
+             join sales_orders so on so.id=h.sales_order_id where so.lifecycle_state<>'cancelled'`,
           )
         ).rows
       : [];
@@ -114,7 +115,12 @@ export async function cargoRead(
       canRead && actor.permissions.includes("style_progress.view_history")
         ? (
             await c.query(
-              `select h.item_id,h.command,u.display_name,h.created_at from wo_cargo_history h join app_users u on u.id=h.actor order by h.seq desc limit 100`,
+              `select h.item_id,h.command,u.display_name,h.created_at from wo_cargo_history h join app_users u on u.id=h.actor
+               where not exists (select 1 from wo_cargo_lines l join sales_orders so on so.id=l.order_id
+                 where so.lifecycle_state='cancelled' and (l.id=h.item_id or l.id::text=h.command->>'id'
+                   or l.id in (select line from wo_cargo_allocations where shipment=h.item_id)
+                   or exists(select 1 from jsonb_array_elements(case when jsonb_typeof(h.command->'items')='array' then h.command->'items' else '[]' end) i where i->>'line'=l.id::text)))
+               order by h.seq desc limit 100`,
             )
           ).rows
         : [];
@@ -160,6 +166,7 @@ export async function cargoWrite(
     }
     const order = async (id: string) => {
       await requireVerifiedOrderBusiness(c, id, true);
+      await c.query("SELECT id FROM sales_orders WHERE id=$1 FOR SHARE", [id]);
       const r = await getSalesOrderById(c, id);
       if (
         !r ||

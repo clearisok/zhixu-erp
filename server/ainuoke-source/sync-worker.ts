@@ -1,3 +1,4 @@
+import { cancelledOrder } from "./cancellation-policy.js";
 import {AINUOKE_PAGE_SIZE} from '../../features/ainuoke-api/model/ainuoke-pagination.js';
 import {captureFailure,sourceWideFailure} from './capture-failure.js';
 import {retainCaptureProtocol,recordJobFailure} from './failure-evidence.js';
@@ -47,6 +48,9 @@ async function publishContract(pool:Pool,identity:Identity,config:CollectorConfi
     if(current?.status!=='running'||current.source_key!==config.sourceKey||current.source_key!==job.source_key||current.source_id!==job.source_id||current.sales_contract_no!==job.sales_contract_no)throw new SourceError('sync_job_changed');
     const requester=(await c.query('SELECT public_id::text FROM app_users WHERE id=$1',[current.requested_by])).rows[0];
     await sourceActor(c,{internalUserId:current.requested_by,userId:requester?.public_id??''},true);
+    if((await c.query(`SELECT 1 FROM ainuoke_catalog_entries e
+      WHERE e.source_key=$1 AND e.source_id=$2 AND ${cancelledOrder}`, [config.sourceKey,job.source_id])).rowCount)
+      throw new SourceError('sync_contract_not_available');
     const observed=captured.directory.rows.find(r=>r.sourceId===job.source_id&&r.salesContractNo===job.sales_contract_no);
     if(!observed)throw new SourceError('source_visibility_changed');
     const saved=(await c.query('SELECT sales_contract_no FROM ainuoke_catalog_entries WHERE source_key=$1 AND source_id=$2 FOR UPDATE',[config.sourceKey,job.source_id])).rows[0];

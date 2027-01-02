@@ -15,11 +15,12 @@ export type OwnedContract = ContractLink & {
   status: string;
   quantity: number | null;
 };
-export async function ownedContracts(c: PoolClient) {
+export async function ownedContracts(c: PoolClient, writing = false) {
   return (
     await c.query<OwnedContract>(`SELECT so.id::text id,l.sales_contract_no contract,l.external_id "sourceId",m.contract_delivery_date::text due,
       COALESCE(m.style_no,'') style, COALESCE(${currentFactoryStyleSql("cargo")},'') "factoryStyle",
       COALESCE(m.brand_name_snapshot,'') brand, m.quantity::float8 quantity,
+      so.lifecycle_state='cancelled' AS cancelled,
       CASE so.lifecycle_state
         WHEN 'draft' THEN '草稿' WHEN 'confirmed' THEN '已确认' WHEN 'active' THEN '执行中'
         WHEN 'completed' THEN '已完成' WHEN 'cancelled' THEN '已取消' ELSE '待核实'
@@ -31,13 +32,13 @@ export async function ownedContracts(c: PoolClient) {
       AND m.source_id=l.external_id AND m.sales_contract_no=l.sales_contract_no
     WHERE attribution.effective_order_id=so.id
       AND (so.creation_source='ainuoke' OR attribution.attribution_change_id IS NOT NULL)
-    ORDER BY so.id,l.id`)
+    ORDER BY so.id,l.id ${writing ? "FOR SHARE OF so" : ""}`)
   ).rows;
 }
 export function trialOrderIds(rows: OwnedContract[], trial: TrialContract[]) {
   return rows
     .filter((row) =>
-      trial.some(
+      !row.cancelled && trial.some(
         (t) =>
           row.sourceId === t.sourceId &&
           row.contract === t.contract &&

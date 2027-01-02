@@ -1,3 +1,4 @@
+import { withdrawnByNext } from "../ainuoke-source/cancellation-policy.js";
 import type { PoolClient } from "pg";
 import type { Group, Line, Plan, Seed } from "../../features/production-scheduling/line-types.js";
 import { factoryDate } from "../../features/production-scheduling/line-board-display.js";
@@ -48,6 +49,7 @@ export async function nativeRows(c: PoolClient, groups: string[]) {
     FROM production_schedule_assignments a LEFT JOIN production_schedule_executions e ON e.assignment_id=a.id
     ${boardFinishJoin}
     WHERE a.production_group_id=ANY($1::uuid[]) AND a.status='planned'
+      AND NOT EXISTS(SELECT 1 FROM sales_orders so WHERE so.id=a.sales_order_id AND ${withdrawnByNext("so")})
       -- A legacy zero placeholder stays in the native ledger, not the capacity queue.
       AND (a.planned_quantity>0 OR e.completed_quantity>0)
     ORDER BY a.production_group_id,a.queue_sequence,a.created_at,a.id`,

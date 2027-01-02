@@ -71,7 +71,7 @@ test("partial overdue alerts only affect outstanding allocations and join by ord
   assert.doesNotMatch(followText(b, now), /TEST123/);
 });
 test("future departure, cancelled work and missing quantities do not create actionable reminders", () => {
-  const [a, b, c] = followOrders(
+  const remaining = followOrders(
     {
       ...cargo,
       orders: [
@@ -82,8 +82,8 @@ test("future departure, cancelled work and missing quantities do not create acti
     },
     "2026-11-29",
   );
-  assert.equal(a.due.length + b.due.length, 0);
-  assert.equal(c.label, "只读");
+  assert(remaining.every(row=>row.due.length === 0));
+  assert.deepEqual(remaining.map(row=>row.order.id).sort(), ["B", "X"]);
   assert.equal(
     focusLink("1/2", "abc&x"),
     "/workbench?focus=1%2F2&line=abc%26x",

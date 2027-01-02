@@ -188,7 +188,7 @@ export async function routeArrival(
     for (const k of access) requirePermission(current.permissions, k);
     await c.query("SELECT lock_order_attribution_write_guard()");
     await lockShipments(c);
-    const owners = await ownedContracts(c);
+    const owners = await ownedContracts(c, true);
     const snapshot = edition.gps;
     if (!snapshot.direct)
       throw new HttpError(404, "arrival_disabled", "未启用艾诺科出运");

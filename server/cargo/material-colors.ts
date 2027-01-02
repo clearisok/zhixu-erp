@@ -12,7 +12,7 @@ export async function readMaterialColors(c: PoolClient, ids: string[]) {
     SELECT so.id::text id, trim(d.color_name) AS name, d.quantity::float8 AS pieces
     FROM sales_orders so ${effectiveOrderJoins(true)}
     JOIN ainuoke_sales_order_color_mirrors d ON d.sales_order_id=${sourceOwnerSql(true)}
-    WHERE attribution.effective_order_id=so.id AND so.id=ANY($1::uuid[])
+    WHERE so.lifecycle_state<>'cancelled' AND attribution.effective_order_id=so.id AND so.id=ANY($1::uuid[])
     ORDER BY so.id,d.color_name,d.source_line_identity`, [ids]);
   for (const row of rows) {
     const group = result.get(row.id) ?? [];

@@ -34,6 +34,27 @@ export function ServerOrderWorkbench({ detail, trustedIdentity, deliveryPlanRefr
   const processing = detail.businessType === "processing", historical = Boolean(detail.attribution?.historicalDuplicate);
   const title = processing ? detail.styleNo || "款号待维护" : detail.insideOrderNo || "工厂款号待获取";
   const alerts = detail.alerts ?? [];
+  if (detail.lifecycleState === "cancelled" && detail.cancellation) {
+    const at = new Date(detail.cancellation.at);
+    return <div className="oc-server-detail-content ow-workbench" data-order-workbench>
+      <section className="ow-order-heading" aria-label="订单概况">
+        <div><div className="ow-heading-title"><h1 className="oc-order-identity">{detail.styleNo || title}</h1>
+          <StatusTag tone="danger">订单状态 · 已取消</StatusTag></div>
+          <p className="ow-customer">{detail.customerName}</p>
+          <div className="ow-identifiers"><span>{detail.orderNo}</span><span>销售合同 {detail.billNo}</span><span>{detail.brandName}</span></div></div>
+        <dl className="ow-heading-metrics"><div><dt>原订单数量</dt><dd>{quantity(detail.quantity)}</dd></div></dl>
+      </section>
+      <Card className="oc-server-detail-section"><header><h2>取消记录</h2></header>
+        <div className="ow-section-body"><dl className="ow-info">
+          <dt>取消原因</dt><dd>{detail.cancellation.cause === "missing" ? "销售合同在两次完整目录核对中均未找到" : "销售合同已取消"}</dd>
+          <dt>确认时间</dt><dd><time dateTime={detail.cancellation.at}>{at.toLocaleString("zh-CN", {timeZone:"Asia/Shanghai"})}（北京时间）</time></dd>
+        </dl></div>
+      </Card>
+      <Card className="oc-server-detail-section"><header><h2>颜色与尺码</h2></header>
+        <SavedColorSizes colors={detail.colors} source={detail.colorSource} processing={processing} matrix selectedColor={null} />
+      </Card>
+    </div>;
+  }
   const deleted = detail.sourceLifecycle?.state === "source_deleted" || alerts.some(alert => alert.code === "order_source_deleted");
   const otherAlerts = alerts.filter(alert => alert.code !== "order_source_deleted");
   const materialNeedsReview = materialRead !== null && (!["ready", "loading"].includes(materialRead.status) || Boolean(materialRead.reviewItems)) && !otherAlerts.some(alert => alert.code === "material_source_stale" || alert.code === "material_source_unavailable");

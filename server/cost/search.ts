@@ -1,3 +1,4 @@
+import { cancelledOrder } from "../ainuoke-source/cancellation-policy.ts";
 import type { Pool } from "pg";
 import { normalizeAinuokeInsideOrderNo } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.ts";
 import { costStyle } from "../../tools/cost/connector.ts";
@@ -41,6 +42,7 @@ export function publishedCostDirectory(
      JOIN ainuoke_sync_controls c ON c.source_key=p.source_key AND c.operator_id=r.actor_user_id
      JOIN ainuoke_catalog_entries e ON e.source_key=p.source_key AND e.observed_run_id=r.id
      WHERE p.enabled AND p.source_key=$1 AND e.visible
+       AND NOT ${cancelledOrder}
        AND (SELECT count(*) FROM ainuoke_source_profiles WHERE enabled)=1
        AND ($2::text IS NULL OR p.account_fingerprint=$2)
      ORDER BY e.source_id`,

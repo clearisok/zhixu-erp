@@ -153,9 +153,9 @@ export async function openWorkbook(
     return {
       ...cargo,
       orders:
-        pinned && moreOrders && !orders.seen.has(pinned.id)
+        (pinned && moreOrders && !orders.seen.has(pinned.id)
           ? [...orders.rows, pinned]
-          : orders.rows.slice(),
+          : orders.rows).filter(o => o.lifecycleState !== "cancelled"),
       quotes: quotes.rows.slice(),
       ...(moreOrders || moreQuotes
         ? { partial: { orders: moreOrders, quotes: moreQuotes } }

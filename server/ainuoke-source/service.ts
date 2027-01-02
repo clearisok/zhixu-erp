@@ -1,3 +1,4 @@
+import { withdrawnByNext } from "../ainuoke-source/cancellation-policy.js";
 import {withSyncAudit,auditAcquired,auditPublished,commitWithSyncAudit,pinSyncCall} from './sync-audit.js';
 import { supportsOrderHeads, followupModes } from './followup.js';
 import { supportsEffectiveAttribution } from '../sales-orders/effective-attribution.js';
@@ -48,7 +49,8 @@ export async function boundOrders(client: Pool | PoolClient, lock = false, selec
  FROM sales_orders o JOIN ainuoke_sales_order_contract_mirrors m ON m.sales_order_id=o.id
  JOIN sales_order_source_links l ON l.sales_order_id=o.id AND l.source_system='ainuoke' AND l.source_entity_type='sales_contract' AND l.external_id=m.source_id AND l.sales_contract_no=m.sales_contract_no
  ${attributed?'JOIN sales_order_effective_identities mapping ON mapping.original_order_id=o.id JOIN sales_orders target ON target.id=mapping.effective_order_id':''}
- ${selectedIds ? `WHERE ${attributed?'target.id':'o.id'}=ANY($1::uuid[])` : ''}
+ WHERE NOT ${withdrawnByNext(attributed?'target':'o')}
+ ${selectedIds ? `AND ${attributed?'target.id':'o.id'}=ANY($1::uuid[])` : ''}
  ORDER BY ${attributed?'target.id':'o.id'},o.id LIMIT 1001 ${lock?'FOR SHARE OF o,m,l'+(attributed?',target':''):''}`,selectedIds?[selectedIds]:[])).rows;
  if(rows.length>1000)throw new SourceError('source_order_limit');
  if(rows.some(r=>r.processing))throw new SourceError('source_business_type_conflict');

@@ -244,7 +244,7 @@ export async function routeGps(
     }
     if (groupId) members = await selectedMembers(c, current.internalUserId, groupId, version!, rows);
     const ids = rows
-      .filter((o) => (!id || o.id === id) && (!members || members.has(o.id)))
+      .filter((o) => !o.cancelled && (!id || o.id === id) && (!members || members.has(o.id)))
       .map((o) => o.id);
     if (planning) planScope = await readPlanningScope(c);
     if (v4 || planning)

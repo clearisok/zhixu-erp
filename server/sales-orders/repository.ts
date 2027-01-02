@@ -66,6 +66,7 @@ type ReadModelRow = SalesOrderRow & {
   color_count: string | number;
   zero_color_count: number;
   pending_color_count: number;
+  cancellation?: { cause: 'missing'|'cancelled'; at: string } | null;
   source_lifecycles?: Array<{state:'present'|'source_deleted';deletedAt:string|null;version:number}>;
 };
 
@@ -147,6 +148,7 @@ function mapReadModel(row: ReadModelRow): SalesOrderReadModel {
     insideOrderNo: row.inside_order_no,
     sourceLifecycleStatus: row.lifecycle_status_raw ?? "",
     ...(sourceLifecycle?{sourceLifecycle}:{}),
+    ...(row.cancellation ? { cancellation: row.cancellation } : {}),
     businessType:row.business_type,
     businessSource:row.business_source??null,
     styleNo: row.style_no ?? "",
@@ -155,7 +157,7 @@ function mapReadModel(row: ReadModelRow): SalesOrderReadModel {
     brandName: row.brand_name_snapshot ?? "",
     quantity: row.quantity === null ? null : Number(row.quantity),
     colorCount: Number(row.color_count),
-    alerts: [...(sourceLifecycle?.state==='source_deleted'?[{code:'order_source_deleted' as const}]:[]),
+    alerts: row.cancellation ? [] : [...(sourceLifecycle?.state==='source_deleted'?[{code:'order_source_deleted' as const}]:[]),
       ...(Number(row.zero_color_count)>0?[{code:'color_quantity_zero' as const,count:Number(row.zero_color_count),pendingCount:Number(row.pending_color_count)}]:[])],
     contractDate: isoDate(row.contract_date),
     contractDeliveryDate: isoDate(row.contract_delivery_date),
@@ -185,7 +187,13 @@ function readModelSelect(includeIdentity:boolean,attributed:boolean,colors=false
  const contract=`CASE WHEN (${trusted}) AND (so.creation_source='ainuoke'${attributed?" OR (attribution.attribution_change_id IS NOT NULL AND attribution.effective_order_id=so.id)":''}) THEN 'ainuoke_contract' ELSE 'unclassified' END`;
  const businessType=includeIdentity?`CASE WHEN profile.business_type='processing' AND processing_batch.id IS NOT NULL THEN 'processing' WHEN (${contract})='ainuoke_contract' THEN 'ainuoke_contract' ELSE 'unclassified' END`:contract;
  const owner=sourceOwnerSql(attributed);
- return `SELECT so.*,${businessType} AS business_type,
+ return `SELECT so.*,
+ CASE WHEN so.lifecycle_state='cancelled' THEN (
+   SELECT jsonb_build_object('cause',log.metadata->>'cause','at',log.created_at)
+   FROM operation_logs log WHERE log.entity_type='SalesOrder' AND log.entity_id=so.id::text
+    AND log.metadata->>'code'='next_sales_contract_cancelled' AND log.metadata->>'cause' IN ('missing','cancelled')
+   ORDER BY log.created_at DESC,log.id DESC LIMIT 1
+ ) END AS cancellation,${businessType} AS business_type,
  NULL::text AS owner_name,
  ${businessSource?"(SELECT s.kind FROM sales_order_commercial_heads h JOIN sales_order_business_source_snapshots s ON s.commercial_version_id=h.current_version_id WHERE h.sales_order_id=so.id)":'NULL::text'} AS business_source,
  ${attributed?'attribution.effective_order_id':'so.id'}::text AS effective_order_id,

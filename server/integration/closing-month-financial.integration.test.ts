@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {cancelBoundOrder} from '../ainuoke-source/next-cancellation.js';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
@@ -223,4 +224,41 @@ test('sales-only month adoption excludes processing attribution drift before val
  const detail=await readClosingPeriodDetail(f.pool,f.editor.actor,periodId);assert.equal(detail.summary.registeredQuantity,'50');assert(detail.items.every(row=>row.snapshot.order.id===o.id));
  await assert.rejects(previewClosingCommand(f.pool,f.editor.actor,{action:'sync_month_outputs',periodId,expectedPeriodVersion:synced.result.periodVersion,channels:{sales:false,work:true},reason:'Work'}),closingCode('closing_month_executor_review_required'));
  await f.apply({action:'confirm_period',periodId,expectedPeriodVersion:synced.result.periodVersion,reason:''});assert.deepEqual(f.errors,[]);
+});
+
+test('Next withdrawal removes only live portions, preserves completed facts and the original confirmation on lock', async t=>{
+ const f=await closingFixture(t), actor=f.editor.actor, first=await f.order(), second=await f.order();
+ const done=await f.assignment(first.id, first.basis.priceLines[0].colorId);
+ await f.completion(first.id, done, '30');
+ const pending=await f.assignment(first.id, first.basis.priceLines[1].colorId);
+ const execution=async()=> (await f.pool.query('SELECT * FROM production_schedule_executions WHERE assignment_id=$1',[done])).rows;
+ const before=await execution();
+ const {periodId}= (await f.apply({action:'create_period',month:'2027-02',taxRatePercent:'13',taxRateConfirmed:true,remark:''})).result;
+ const detail=()=> readClosingPeriodDetail(f.pool,actor,periodId);
+ const transition=async(action:string)=>f.apply({action,periodId,expectedPeriodVersion:(await detail()).period.version,reason:'Synthetic transition'});
+ await f.apply({action:'sync_month_outputs',periodId,expectedPeriodVersion:1,channels:{sales:true,work:false},reason:'Synthetic adoption'});
+ const cancel=async(orderId:string)=>{
+  const c=await f.pool.connect();
+  try {
+   await c.query('BEGIN');
+   await c.query("SELECT pg_advisory_xact_lock(hashtextextended('production-planning-write-v1',0))");
+   const link=(await c.query('SELECT * FROM sales_order_source_links WHERE sales_order_id=$1',[orderId])).rows[0];
+   assert(await cancelBoundOrder(c,actor,{contract:link.sales_contract_no,sourceId:link.external_id,sourceKey:'synthetic',
+    previousRunId:randomUUID(),runId:randomUUID(),requestId:randomUUID(),capturedAt:new Date().toISOString(),cause:'missing'}));
+   await c.query('COMMIT');
+  } catch(e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+ };
+ assert.equal((await detail()).total,4);
+ await cancel(first.id);
+ assert.deepEqual(await execution(),before);
+ assert.equal((await f.pool.query('SELECT status FROM production_schedule_assignments WHERE id=$1',[pending])).rows[0].status,'cancelled');
+ assert.equal((await detail()).total,2);
+ await transition('confirm_period');
+ const confirmed=await detail();
+ assert.equal(confirmed.total,2);
+ await cancel(second.id);
+ assert.deepEqual((await detail()).summary,confirmed.summary);
+ await transition('lock_period');
+ assert.deepEqual((await detail()).summary,confirmed.summary);
+ assert.equal((await detail()).total,2);
 });

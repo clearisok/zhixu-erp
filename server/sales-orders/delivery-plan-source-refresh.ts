@@ -1,3 +1,4 @@
+import { hasWithdrawal } from "../ainuoke-source/cancellation-policy.js";
 import {ledgerEnabled} from '../quotes/fx-ledger/common.js';
 import {lockEffectiveAttribution} from './effective-attribution.js';
 import {requireOrderCommandActor} from './identity-service.js';
@@ -48,6 +49,8 @@ export async function refreshAinuokeSalesOrderSourceInTransaction(
 ) {
     requirePermission(currentActor.permissions,'order.view');requirePermission(currentActor.permissions,'ainuoke.sync');validate(input);
     const root = await client.query("SELECT id FROM sales_orders WHERE id=$1::uuid AND creation_source='ainuoke' FOR UPDATE", [salesOrderId]);
+    if (await hasWithdrawal(client, salesOrderId))
+      throw new HttpError(409, 'sales_order_cancelled', '订单已取消');
     if (!root.rowCount) throw new HttpError(404, 'sales_order_not_found', 'Ainuoke SalesOrder was not found');
     const current = await client.query<{ source_id: string; sales_contract_no: string; source_hash: string; fetched_at: Date }>(
       'SELECT source_id, sales_contract_no, source_hash, fetched_at FROM ainuoke_sales_order_contract_mirrors WHERE sales_order_id=$1::uuid FOR UPDATE', [salesOrderId]);

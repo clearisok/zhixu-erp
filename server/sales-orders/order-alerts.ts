@@ -6,7 +6,7 @@ import type { OrderAlert } from "../../features/order-center/server/order-alerts
 export async function attachOrderAlerts(items: SalesOrderReadModel[], identity: TrustedIdentity, ports?: MaterialReadPorts): Promise<SalesOrderReadModel[]> {
   const result = items.map(item => ({...item, alerts:[...(item.alerts ?? [])]}));
   if (!identity.permissions.includes("style_progress.read") || !identity.permissions.includes("ainuoke.view")) return result;
-  const candidates = result.filter(item => item.businessType === "ainuoke_contract" && !item.attribution?.historicalDuplicate);
+  const candidates = result.filter(item => !item.cancellation && item.businessType === "ainuoke_contract" && !item.attribution?.historicalDuplicate);
   if (!candidates.length) return result;
   let reader: ReturnType<typeof createOrderMaterialReader> | null = null;
   try { if (ports) reader=createOrderMaterialReader(ports.prepareBatch ? await ports.prepareBatch(identity,candidates.map(item=>item.id)) : ports); } catch { /* scoped source failure remains an explicit reminder */ }

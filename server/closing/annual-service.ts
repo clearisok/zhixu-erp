@@ -1,3 +1,4 @@
+import { withdrawnByNext } from "../ainuoke-source/cancellation-policy.js";
 import {currentFactoryStyleSql} from "../sales-orders/effective-order-sql.js";
 import type {Pool,PoolClient} from 'pg';
 import type {TrustedIdentity} from '../auth/session.js';
@@ -45,7 +46,8 @@ async function candidateIds(client:PoolClient,query:ClosingYearQuery){
  const args:unknown[]=[query.year, query.priceReview?.month ?? null],tokens=query.search.toLowerCase().split(' ').filter(Boolean),filters=tokens.map(token=>{args.push(token);
   return `strpos(lower(concat_ws(' ',o.order_no,m.style_no,${currentFactoryStyleSql("mirror")},m.customer_name_snapshot,m.brand_name_snapshot,m.sales_contract_no,b.business_style_no,b.customer_name,b.customer_reference)),$${args.length})>0`;});
  const rows=(await client.query<{id:string}>(`WITH candidates AS (
-  SELECT p.sales_order_id FROM server_closing_month_plans p JOIN server_closing_month_plan_heads h ON h.sales_order_id=p.sales_order_id
+  SELECT p.sales_order_id FROM server_closing_month_plans p
+  JOIN sales_orders running_order ON running_order.id=p.sales_order_id AND NOT ${withdrawnByNext("running_order")} JOIN server_closing_month_plan_heads h ON h.sales_order_id=p.sales_order_id
    JOIN server_closing_month_plan_versions v ON v.id=h.current_version_id
    WHERE EXISTS(SELECT 1 FROM jsonb_array_elements(v.lines) line WHERE (left(line->>'month',4)=$1 OR line->>'month' IS NULL)
     AND ($2::text IS NULL OR line->>'month'=$2))
@@ -113,6 +115,7 @@ export async function readClosingYear(pool:Pool,identity:TrustedIdentity,params:
    }
   }
   const liveIds=new Set((await client.query<{id:string}>(`SELECT p.sales_order_id::text AS id FROM server_closing_month_plans p
+  JOIN sales_orders running_order ON running_order.id=p.sales_order_id AND NOT ${withdrawnByNext("running_order")}
    JOIN server_closing_month_plan_heads h ON h.sales_order_id=p.sales_order_id JOIN server_closing_month_plan_versions v ON v.id=h.current_version_id
    WHERE p.sales_order_id=ANY($1::uuid[]) AND (EXISTS(SELECT 1 FROM jsonb_array_elements(v.lines) line
      WHERE line->>'month' IS NULL OR left(line->>'month',4)=$2 AND NOT(line->>'month'=ANY($3::text[])))

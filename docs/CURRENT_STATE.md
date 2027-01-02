@@ -1,13 +1,9 @@
-2027-01-02 · main **949da6ee67368e2b51edbc1329ba3114cf0bcced** · [#371 恢复演练治理 v1](features/NEXT_DRILL.md) · [范围与限制](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609)
+# Next · 销售合同取消联动
 
-演练管理覆盖受管任务收尾、临时个人服务信号传递、15 分钟巡检和七天试报。历史副本只核查，正式备份只读。自动删除未启用，须另行确认。部署结果以 [#371](https://github.com/clearisok/zhixu-erp/issues/371) 的记录为准。
+2027-01-03 · main **d957991a4d8c2199ec66bde798d61ec537def6cf** · [#357 方案 v1](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8306925195) · [开发批准](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8306940948) · [范围与验证](tasks/active/issue357-cancellation.md)
 
-# 织序 Next · 付款资料核对
+本分支在 Next 发布完整销售合同目录时复核当前及此前暂缺的合同。符合条件的订单保留编号、取消原因和时间，退出日常跟进并释放未执行排单。原始单据、生产实绩和冻结核算保留。单项物料缺失仍按 [#354](tasks/active/issue354-material-reconciliation.md) 隔离。
 
-2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#359 v1](tasks/active/issue359-payment-materials.md) · [验收与发布授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8309666728) · [PR #365](https://github.com/clearisok/zhixu-erp/pull/365)
+仅供工程评审。没有启用新规则、变更真实订单或扩大采集范围。合并、部署与业务验收待独立决定。启用前核对上游状态字典、缩减保护阈值、候选范围和隔离恢复结果。
 
-工具箱第三项按单个 PP 只读核对原申请、实票与采购合同。沿用原对账权限和本人固定内网连接，收票对账另有辅助入口，无新增写权限。保留 [#360 上传回执](tasks/active/issue353-upload-progress.md)、[#361 物料连续浏览](tasks/active/issue358-material-scroll.md)和 [#364 物料平铺与规格换算](tasks/active/issue362-material-layout-spec.md)的主线改动。
-
-本次正式发布范围为 #365。现网核实为 `7ec5e885`。物料需求有暂缓部署的独立决定，发布时核对候选与现网的实际差异。保留原权限、配置、数据库与附件，不代用户操作业务。实单、员工可见范围和扫描件兼容性尚未验证。[验收、合并与实际发布结果](https://github.com/clearisok/zhixu-erp/issues/359)分别记录。
-
-[同步前的付款记录](tasks/completed/2027-01-02-359-after-364/before-CURRENT_STATE.md) · [主线物料记录](tasks/completed/2027-01-02-359-after-364/main-CURRENT_STATE.md)
+[#361 物料追踪连续浏览](tasks/completed/2027-01-02-357/main-361-CURRENT_STATE.md) · [#364 物料规格换算](tasks/completed/2027-01-02-357/main-364-CURRENT_STATE.md) · [#365 付款资料](tasks/completed/2027-01-02-357/main-365-CURRENT_STATE.md) · [#372 恢复演练](tasks/completed/2027-01-02-357/main-372-CURRENT_STATE.md) · [#360 文件接收进度及发布边界](tasks/completed/2027-01-02-357/main-360-CURRENT_STATE.md) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8308538857) · [开工时主线状态与发布记录](tasks/completed/2027-01-02-357/CURRENT_STATE.md)

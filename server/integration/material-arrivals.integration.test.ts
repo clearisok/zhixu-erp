@@ -72,10 +72,18 @@ test("Server manual material arrivals: source evidence, stable demand, atomic co
   async function save(value: ArrivalIntent, cookie = editor.cookie) {
     const c = await command(value, cookie), r = await request("/commands", c, cookie); assert.equal(r.status, 200, r.text); return { command: c, result: r.body };
   }
-  async function waitForLock(fragment: string) {
+  async function waitForLock(fragment: string, blockedBy?: number): Promise<number> {
     const until = Date.now() + 5000;
-    while (Date.now() < until) { if ((await x.pool.query("SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND state='active' AND wait_event_type='Lock' AND query LIKE $1 AND pid<>pg_backend_pid()", ["%" + fragment + "%"])).rows[0].n) return; await new Promise(done => setTimeout(done, 15)); }
-    assert.fail("synthetic transaction did not reach the expected lock");
+    while (Date.now() < until) {
+      const waiting = await x.pool.query<{ pid: number }>(`
+        SELECT pid FROM pg_stat_activity
+        WHERE datname=current_database() AND state='active' AND wait_event_type='Lock'
+          AND query LIKE $1 AND pid<>pg_backend_pid()
+          AND ($2::int IS NULL OR $2=ANY(pg_blocking_pids(pid)))`, ["%" + fragment + "%", blockedBy ?? null]);
+      if (waiting.rows[0]) return waiting.rows[0].pid;
+      await new Promise(done => setTimeout(done, 15));
+    }
+    assert.fail("synthetic transaction did not reach the expected lock: " + fragment);
   }
   await t.test("GET and preview never register demands, seed batches, or use a default hub", async () => {
     const s = await state(); assert.equal(s.source.status, "ready"); assert.equal(s.tracking, null); assert.deepEqual(s.plans, []);
@@ -247,9 +255,14 @@ test("Server manual material arrivals: source evidence, stable demand, atomic co
   await t.test("source publisher and arrival writer share profile-before-order lock order and never mix generations", async () => {
     const value = await command(await intent()), blocker = await x.pool.connect(); let publishing: ReturnType<typeof capture> | undefined, saving: ReturnType<typeof request> | undefined;
     try {
-      await blocker.query("BEGIN"); await blocker.query("SELECT id FROM sales_orders WHERE id=$1 FOR UPDATE", [x.orderId]);
+      await blocker.query("BEGIN");
+      const orderLock = await blocker.query<{ pid: number }>("SELECT pg_backend_pid() AS pid FROM sales_orders WHERE id=$1 FOR UPDATE", [x.orderId]);
       publishing = capture(b => { for (const row of targetRows(b)) row.values.cgdh = "SYNTHETIC-LOCK-ORDER"; });
-      await waitForLock("FOR SHARE OF o,m,l"); saving = request("/commands", value); await waitForLock("SELECT source_key FROM ainuoke_source_profiles");
+      // pg_stat_activity can truncate the trailing FOR SHARE. Verify both
+      // edges of the actual wait chain using the order lock holder's PID.
+      const publisherPid = await waitForLock("JOIN ainuoke_sales_order_contract_mirrors m", orderLock.rows[0].pid);
+      saving = request("/commands", value);
+      await waitForLock("SELECT source_key FROM ainuoke_source_profiles", publisherPid);
       await blocker.query("COMMIT"); await publishing; const result = await saving; assert.equal(result.status, 409, result.text); assert.equal(result.body.error.code, "material_arrival_preview_changed");
     } finally { await blocker.query("ROLLBACK"); blocker.release(); await Promise.allSettled([publishing, saving].filter(Boolean)); }
   });

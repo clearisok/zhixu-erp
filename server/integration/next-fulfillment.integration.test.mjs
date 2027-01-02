@@ -1,3 +1,6 @@
+import { loadExistingBootstrapActor } from "../sales-orders/bootstrap-runner.ts";
+import { cancelBoundOrder } from "../ainuoke-source/next-cancellation.ts";
+import { syntheticEdition } from "./gps-fixture.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
@@ -177,3 +180,38 @@ test(
     assert.equal(closed.rowCount, 0);
   },
 );
+
+test("withdrawal isolates one share of a shipment and preserves physical receipts and shared purchase data", async t => {
+  const f = await startFulfillment(t);
+  const {finish} = await dispatch(f);
+  const base = await f.serve("enabled", await syntheticEdition(f.pool));
+  const read = path => f.request("buyer",path,undefined,200,base);
+  const before = await read("cargo/gps");
+  const shared = before.shipments.find(g=>g.lines===2);
+  const expected = await read("cargo/gps/shipment?group="+shared.id+"&orderId="+f.secondary);
+  const receipts = async () => (await f.pool.query(
+    "SELECT shipment,line,amount,arrived FROM wo_cargo_allocations ORDER BY shipment,line")).rows;
+  const snapshot = await receipts();
+  const actor = await loadExistingBootstrapActor(f.pool,"demo");
+  const c = await f.pool.connect();
+  try {
+    const link=(await c.query("SELECT * FROM sales_order_source_links WHERE sales_order_id=$1",[f.primary])).rows[0];
+    await c.query("BEGIN");
+    assert(await cancelBoundOrder(c,actor,{sourceId:link.external_id,contract:link.sales_contract_no,
+      sourceKey:"synthetic",cause:"missing",runId:randomUUID(),previousRunId:randomUUID(),
+      requestId:randomUUID(),capturedAt:new Date().toISOString()}));
+    await c.query("COMMIT");
+  } catch (e) {await c.query("ROLLBACK");throw e;} finally {c.release();}
+  const data=await read("cargo/gps");
+  assert.deepEqual(data.orders.map(o=>o.id),[f.secondary]);
+  assert.equal(data.shipments.length,1);
+  assert.deepEqual(data.shipments[0],expected.shipment);
+  const active=await read("cargo");
+  assert(!active.lines.some(l=>l.order_id===f.primary));
+  const peer=active.lines.find(l=>l.order_id===f.secondary && l.name==="缝线");
+  assert(active.documents.some(d=>d.line===peer.id && d.reference==="PO-5"));
+  assert(!JSON.stringify(active).includes(f.primary));
+  assert(!(await f.request("finance","cargo")).links.some(l=>l.orderId===f.primary));
+  await assert.rejects(finish(),/409|已经结束/);
+  assert.deepEqual(await receipts(),snapshot);
+});
