@@ -1,9 +1,11 @@
-# 织序 Next · 艾诺科个人会话恢复
+# 织序 Next · 本人会话恢复与登录保护
 
-2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#348](https://github.com/clearisok/zhixu-erp/issues/348) · [个人会话恢复 v1](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298339824) · [范围和隔离验收](tasks/active/issue348-recovery.md)
+2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [PR #349](https://github.com/clearisok/zhixu-erp/pull/349) · [#348 会话恢复](tasks/active/issue348-recovery.md) · [主线同步](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8299069054) · [合并与发布授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298866738)
 
-本轮仅开发和隔离测试。本人启用自动登录且织序会话有效时，服务重启后恢复连接。此前已连接的账号在工具实际需要时按需重连。状态刷新不登录，账号暂停、阻断或解绑时不恢复。上传和付款单草稿仍须本人核对并手动确认。没有更改正式权限、数据或生产环境。
+[登录首屏和手册](tasks/active/issue342-login.md)继续在站内会话核验后开放工作台和手册。保留 [#344 国内领料补采故障隔离](tasks/active/issue309-domestic.md)和 [#340 合同附件防重](tasks/active/issue326-batch-review.md)。
 
-保留 [#344 国内领料补采故障隔离](tasks/active/issue309-domestic.md)和 [#340 合同附件防重](tasks/active/issue326-batch-review.md)。[上版状态](tasks/completed/2027-01-02-348-main/CURRENT_STATE.md)与[原接力](tasks/completed/2027-01-02-348-main/AI_HANDOFF.md)保留各自发布范围。
+本人已启用自动登录且织序会话有效时，服务重启后通过 192 内网恢复个人会话。本人核对时可按需重连。保留登录限频，暂停、解绑或停用的账号不恢复。只刷新状态不登录。上传和付款单草稿仍需本人核对并独立确认，旧确认不会随重连生效。
 
-下一步按 [#348](https://github.com/clearisok/zhixu-erp/issues/348) 核对工程证据。真实重启恢复、正式合并部署与用户验收均未执行。
+合并部署须等本轮集成与 CI 全部通过，之后只读核查个人会话。实际发布回执与用户验收以 [#348](https://github.com/clearisok/zhixu-erp/issues/348) 为准。
+
+同步前的[主线状态](tasks/completed/2027-01-02-349-sync-343/main-CURRENT_STATE.md)和[主线接力](tasks/completed/2027-01-02-349-sync-343/main-AI_HANDOFF.md) · 同步前的[分支状态](tasks/completed/2027-01-02-349-sync-343/349-CURRENT_STATE.md)和[分支接力](tasks/completed/2027-01-02-349-sync-343/349-AI_HANDOFF.md)

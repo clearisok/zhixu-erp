@@ -77,6 +77,7 @@ import { routeQuoteMasters } from "./quote-masters/routes.js";
 import { routeQuoteAttachments } from "./attachments/routes.js";
 import type { AttachmentStorage } from "./attachments/storage.js";
 import { serveStatic } from "./static-files.js";
+import { loginHref } from "../features/server-auth/login-route.js";
 import { routeMaterialProgressSettings } from "./material-progress-settings/routes.js";
 import { routeTeamAccess } from "./auth/team-access-routes.js";
 import { routeManagedRoles } from "./auth/managed-role-routes.js";
@@ -1141,7 +1142,20 @@ async function route(
   }
 
   if (!path.startsWith("/api/") && dependencies.staticDirectory) {
-    if (await serveStatic(request, response, dependencies.staticDirectory)) return;
+    const junto = dependencies.security.cookieScope === "junto-next";
+    if (junto && path === "/" && (request.method === "GET" || request.method === "HEAD")) {
+      response.setHeader("Cache-Control", "private, no-store");
+      const actor = await dependencies.identityAuthority.resolve(request).catch(() => {
+        // The login page can retry session restoration without exposing the workspace.
+        dependencies.logger.error({ event: "next_entry_identity_unavailable", requestId: correlationId });
+        return null;
+      });
+      response.writeHead(302, { Location: actor ? "/workbench" : loginHref("/workbench") });
+      response.end();
+      return;
+    }
+    const nextIdentity = junto || dependencies.localCargo ? dependencies.identityAuthority : undefined;
+    if (await serveStatic(request, response, dependencies.staticDirectory, nextIdentity)) return;
   }
 
   sendError(response, 404, "not_found", "Route not found", correlationId);

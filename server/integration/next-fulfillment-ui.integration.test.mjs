@@ -78,7 +78,7 @@ test(
             const page = await content();
             assert.doesNotMatch(page, /登录本地工作台|试用账号|demo|启动窗口/);
             assert.match(page, /登录 Next 工作台/);
-            assert.match(page, /Junto 版 WeaveOps 账号/);
+            assert.doesNotMatch(page, /Junto 版 WeaveOps 账号|网页版使用帮助/);
             await screen("junto-login-" + width);
           }
         }
