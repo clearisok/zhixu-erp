@@ -1,5 +1,13 @@
 # 决策日志
 
+### D348 · 本人会话恢复和按需重连
+
+2027-01-02 · Active · [v1 用户决定](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298339824) · [范围对照](tasks/active/issue348-recovery.md)。仅开发和隔离测试。D221-P 和 D332 中关于连接触发时机的限制由本条替代，保留内存会话、空闲复用、本人隔离、拒绝暂停、限频和不覆盖登录。
+
+[恢复队列](../server/personal-ainuoke/recovery.ts)在已授权的 192 个人通道就绪且服务重启后，仅为仍有有效站内会话、已启用自动登录的本人恢复连接。[工具箱](../public/toolbox-kit/desk.js)在本人发起实际查询或核对时按需连接。状态不明时拦截，刷新不发起登录。上传和付款单草稿仍由本人复核并独立确认。连接版本变化后旧确认不可用，不重发写入。
+
+[后续发布授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298866738)以 CI 全过为前提。同步 #347 时保留[上海时区只读挂载和离线验证](features/NEXT_EDGE.md)。恢复个人连接不会触发附件上传或生成付款单。
+
 ### D342 · Next 登录前不显示工作台和操作指导
 
 2027-01-02 · Active · [用户要求 v1](https://github.com/clearisok/zhixu-erp/issues/342) · [首屏对照与验收](tasks/active/issue342-login.md)
@@ -51,6 +59,8 @@
 启用此模式的 Next 站点由系统管理员在用户管理中独立授权合同及发票上传、发票对账生成付款单草稿。沿用 D315 的先核对再确认，禁用导入即上传。保留原两人的有效权限。角色、开票需求权限及普通工具访问均不授予新写入。[用户事务](../server/auth/team-access.ts)记录增减和版本，[工作进程](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)在交付前校验当前版本。仅限本人连接及指定内网。D289 的开票规则保持独立。仅开发和隔离验证，无正式切换。
 
 ### D332 · 个人连接取消空闲清理
+
+自动重连的触发时机由 D348 部分替代。
 
 2027-01-01 · Active · [用户决定及范围](https://github.com/clearisok/zhixu-erp/issues/332)。移除[内网个人连接](../tools/ainuoke-bridge/ainuoke_bridge/edge_personal.py)原有的 3,600 秒空闲清理条件。有效会话继续保存在内存，不额外请求上游或自动续登。上游声明的有效期、业务请求返回失效、撤销授权、断连和主动解绑仍生效。公共采集与织序自身登录不变。[空闲复用、过期及撤权测试](../tools/ainuoke-bridge/tests/test_edge_personal.py)。
 
@@ -451,6 +461,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 - [厂供核对](../server/ainuoke-source/factory-review.ts)保留同 ID 内容变更和同规格的多条原记录。核料变更仅提示可比差额。厂供用途、范围、包含与替代关系均待物控确认。滚条预留不默认追加到原需求，厂供不抵扣自购，未启用对外提醒或自动调整。
 
 ### D221-P Next 每用户个人艾诺科连接
+
+自动连接的触发时机由 D348 部分替代。
 
 2026-12-23 · Active · [用户决定](https://github.com/clearisok/zhixu-erp/issues/221#issuecomment-7987441403)。仅 Junto Next 使用真实登录主体管理个人账号，保留 D070 个人隔离，独立于 Windows 原型和 D215 物料来源。以[账号管理](../server/personal-ainuoke/accounts.ts)和[本人接口](../server/personal-ainuoke/route.ts)为准。验证通过后加密持久化个人凭据，令牌只留内存。无固定八小时硬上限，保留上游有效性、拒绝暂停及 D109 风险提示。未授权向工具共享令牌或增加真实业务读取。
 

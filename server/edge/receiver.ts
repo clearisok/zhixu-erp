@@ -1,5 +1,6 @@
 import { diagnostics } from "./diagnostics.js";
-import { createPublicKey } from "node:crypto";
+import { sourceUuidValid } from "../ainuoke-source/contract.js";
+import { createPublicKey, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { hash } from "../ainuoke-source/contract.js";
 import {
@@ -34,6 +35,8 @@ async function main() {
   };
   const lease = leases(grant, cfg.owners, active);
   const last = { public: 0, personal: 0 };
+  let personalBoot: string | undefined;
+  let recovery = randomUUID();
   const fence = async (role: Role) => {
     if (!last[role]) throw new Temporary("edge_lease_wait");
     await lease.fence(role);
@@ -90,6 +93,13 @@ async function main() {
       ensure(live);
       await fence(role);
       if (path === "/poll") {
+        if (role === "personal") {
+          const { boot } = body as { boot?: unknown };
+          if (sourceUuidValid(boot) && boot !== personalBoot) {
+            personalBoot = boot;
+            recovery = randomUUID();
+          }
+        }
         const job = await hosts[role].poll((body as { wait: number }).wait);
         return role === "personal" ? { job, keep: hosts.personal.keep() } : job;
       }
@@ -155,6 +165,10 @@ async function main() {
               now,
               binding: grant.binding,
               personal: now - last.personal < 35000,
+              // Only a fenced, waiting personal reader may trigger recovery.
+              // Never expose the reader's own boot ID through the site.
+              ...(ready && now - last.personal < 35000 && hosts.personal.available()
+                ? { recovery } : {}),
             }),
           ),
           0o640,

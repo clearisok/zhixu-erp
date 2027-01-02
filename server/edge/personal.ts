@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { diagnostics } from "./diagnostics.js";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { resolve } from "node:path";
@@ -10,6 +11,8 @@ import { receive, writeGrant, type Job } from "./relay.js";
 import { retry } from "./network.js";
 
 const abort = new AbortController();
+// Opaque restart marker only. Never send an actor or a session handle in a poll.
+let boot = randomUUID();
 let child: ChildProcessWithoutNullStreams | undefined;
 let pending: {
   ok: (reply: unknown) => void;
@@ -21,6 +24,7 @@ let chunks: Buffer[] = [];
 let bytes = 0;
 function stop() {
   const current = child;
+  if (current) boot = randomUUID();
   child = undefined;
   current?.kill("SIGKILL");
   pending?.fail();
@@ -152,6 +156,7 @@ async function main() {
           async (keep) => {
             if (child) await request({ keep }, 1500);
           },
+          boot,
         );
       },
       abort.signal,

@@ -82,6 +82,27 @@ class PersonalTests(unittest.TestCase):
         self.assertEqual(self.remote.dispatch(dict(actor=self.a, action="view")), "idle")
         self.assertEqual(self.transport.logins, 1)
 
+    def test_only_a_confirmed_local_busy_response_can_defer_login(self):
+        for response, expected in (({"error": "login_busy"}, "busy"),
+                                   ({"status": "busy"}, "unavailable"),
+                                   ({"error": "unavailable"}, "unavailable")):
+            with patch("ainuoke_bridge.edge_sessions.call", return_value=response) as rpc:
+                self.assertEqual(self.login(self.a, "Alpha")[0], expected)
+                self.assertEqual(rpc.call_count, 1)
+                self.assertNotIn(self.a, self.remote.active)
+
+    def test_unconfirmed_view_never_drops_or_replaces_the_owner(self):
+        status, key = self.login(self.a, "Alpha")
+        self.assertEqual(status, "connected")
+        view = dict(actor=self.a, action="view")
+        for reply in ({"error": "unavailable"}, {}, {"status": "idle"}, {"error": "expired"}):
+            with patch("ainuoke_bridge.edge_sessions.call", return_value=reply) as rpc:
+                self.assertEqual(self.remote.dispatch(view), "unavailable")
+                self.assertEqual(self.remote.active[self.a], key)
+                self.assertEqual(rpc.call_count, 1)
+        self.assertEqual(self.remote.dispatch(view), "connected")
+        self.assertEqual(self.transport.logins, 1)
+
     def test_response_cannot_reach_replacement_login(self):
         class Stopped(Exception):
             pass

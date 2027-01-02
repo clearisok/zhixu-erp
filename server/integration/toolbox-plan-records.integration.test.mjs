@@ -41,12 +41,12 @@ async function readback(f, user, record, changes = {}) {
   assert.deepEqual(await evidence(), before);
 }
 
-async function setup(t) {
+async function setup(t, mode = "simulation") {
   const f = await startFulfillment(t);
   const tools = await isolatedTools(t, { planDrafts: true });
   writeExamples(tools.base);
   const policy = {
-    site: createToolSite(source, "public", tools.socket, "simulation"),
+    site: createToolSite(source, "public", tools.socket, mode),
     audience: { upload: new Set(), reconcile: new Set() },
     enabled: new Set(["plan", "review"]),
     planDraftUsers: new Set(),
@@ -807,4 +807,30 @@ test("existing PP · keep balanced, non-proportional manual allocation without a
   assert.equal(updated.state, "draft", updated.message);
   await readback(f, a, record, { header: "30.00", total: "30.00", adjustment: "0.00" });
   assert.deepEqual(await a.events(), []);
+});
+
+test("intranet plan · expired login recovers for an explicit check, never on browsing history", options, async t => {
+  const { f, origin, employee, tools } = await setup(t, "intranet-simulation");
+  const a = await employee("finance", "sample-one");
+  const saved = await a.api("", { preview: (await a.calculate()).preview });
+  const status = () => tools.port(a.id, { action: "view" });
+  await withDeskBrowser(t, { ...f, origin }, async ({ login, visit, until, evaluate, errors }) => {
+    await login("finance");
+    await visit("/toolbox/plan");
+    await until("!!document.querySelector('#planRecords a')", "saved plan");
+    const old = (await status()).revision;
+    tools.advance();
+    await tools.owner.drop(a.id);
+    await evaluate("document.querySelector('#planRecords a').click()");
+    await until("!!document.querySelector('#planPrecheck').offsetHeight", "check available");
+    assert.equal((await status()).connected, false);
+    await evaluate("document.querySelector('#planPrecheck').click()");
+    await until("document.querySelector('#planCheckResult').innerText.includes('3/3')", "reconnected for precheck");
+    const current = await status();
+    assert.ok(current.connected);
+    assert.notEqual(current.revision, old);
+    assert.deepEqual(await a.events(), []);
+    assert.equal((await f.pool.query("SELECT count(*)::int n FROM toolbox_plan_events WHERE record_id=$1", [saved.id])).rows[0].n, 0);
+    assert.deepEqual(errors, []);
+  });
 });
