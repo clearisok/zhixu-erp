@@ -1,0 +1,29 @@
+{
+  "baselineSha": "bb19c70fa2babb5e1825d23cd9161a2f97fc2965",
+  "level": "V2",
+  "pages": ["material"],
+  "paths": [
+    "features/next-desk/gps-client.tsx",
+    "features/next-desk/gps-table-section.tsx",
+    "features/next-desk/material-desk.css",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-scroll.tsx"
+  ],
+  "visibleDifference": "物料详情取消三个横向定位按钮。物料详情与出运建议取消范围计数和上下页，沿表格或手机卡片向下连续浏览，保留横向滚动、全部筛选结果和导出。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue358-material-scroll.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue358-material-scroll.md",
+    "docs/tasks/active/issue358-images/before.png",
+    "docs/tasks/active/issue358-images/first.png",
+    "docs/tasks/active/issue358-images/grouped.png",
+    "docs/tasks/active/issue358-images/advice.png",
+    "docs/tasks/active/issue358-images/mobile.png",
+    "server/integration/next-ledger-viewport-ui.integration.test.mjs",
+    "server/integration/next-personal-groups.integration.test.mjs",
+    "server/integration/next-quantities.test.mjs",
+    "server/integration/next-tracking.integration.test.mjs"
+  ]
+}
