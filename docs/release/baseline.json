@@ -8618,6 +8618,15 @@
         "next-login-342-344-decisions-20270102"
       ],
       "changeReason": "保留主线 #343 和 #349 双方决策、原始证据和权限边界。"
+    },
+    {
+      "id": "next-348-sync-347-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d13046a0e0bb4ade881e2ecb2e8128c186568ac3",
+      "sha256": "dd9a212499dd72392015dc7fa7f362c0b159495fe2cee28e2f1981e7f0628395",
+      "supersedes": "next-348-sync-343-decisions-20270102",
+      "changeReason": "保留主线 #347 和 #349 双方决策、原始证据和权限边界。"
     }
   ],
   "pages": [
