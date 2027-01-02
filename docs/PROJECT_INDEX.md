@@ -1,4 +1,12 @@
-2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [#353 合同金额与统一确认](tasks/active/issue353-contract-queue.md) · [v1 用户授权](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091) · [现状](CURRENT_STATE.md) · [交接](AI_HANDOFF.md)
+2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [#353 合同金额与统一确认](tasks/active/issue353-contract-queue.md) · [v1 用户授权](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091) · [现状](CURRENT_STATE.md) · [交接](AI_HANDOFF.md)
+
+2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [PR #352](https://github.com/clearisok/zhixu-erp/pull/352) · [#351 物料视图 v1.1](tasks/active/issue351-material-views.md) · [用户文案与合并决定](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8300220098) · [#356 逐单申购](tasks/active/issue354-material-reconciliation.md) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **1728959f396ab442df32af9f2e438147b75785d0** · [PR #352](https://github.com/clearisok/zhixu-erp/pull/352) · [#351 物料视图 v1.1](tasks/active/issue351-material-views.md) · [用户文案与合并决定](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8300220098) · [#349 个人会话恢复](tasks/active/issue348-recovery.md) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · [PR #352](https://github.com/clearisok/zhixu-erp/pull/352) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8299897079) · [#351 物料详情视图](tasks/active/issue351-material-views.md) · [#347 上传时区](features/NEXT_EDGE.md#346--上传服务的上海时区) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [#351 物料详情视图顺序](tasks/active/issue351-material-views.md) · [物料追踪](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **1728959f396ab442df32af9f2e438147b75785d0** · [#354 逐单物料拆分合并](tasks/active/issue354-material-reconciliation.md) · [#349 主线整合](CURRENT_STATE.md) · [交接](AI_HANDOFF.md)
 

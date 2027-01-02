@@ -1,6 +1,6 @@
 # 织序 Next · 合同金额核对与待上传清单
 
-2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [#353 合同金额与统一确认](tasks/active/issue353-contract-queue.md) · [v1 用户授权](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091)
+2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [#353 合同金额与统一确认](tasks/active/issue353-contract-queue.md) · [v1 用户授权](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091)
 
 [合同批次](features/NEXT_DESK.md)显示扫描件、艾诺科主单和差额。缺失时不计算。复核只加入当前批次，直接通过和人工复核的单据由本人核实清单后统一确认，按 D326-F 逐份复查附件和回执。重连、重启、重新核对和版本变更后旧复核失效。
 
@@ -10,4 +10,6 @@
 
 保留 [#356 逐单物料核对](https://github.com/clearisok/zhixu-erp/pull/356) 的完整报表拆合判定和缺失隔离，沿用已验证的旧行和时间，发布与真实核对见 [#354](https://github.com/clearisok/zhixu-erp/issues/354)。本次合同流程不改同步和采集。
 
-[合并与发布记录](https://github.com/clearisok/zhixu-erp/issues/353) · [同步前主线原文](https://github.com/clearisok/zhixu-erp/blob/c8a6168f460c973108d1c5bacf983ab70b4f3233/docs/CURRENT_STATE.md) · [同步前分支原文](https://github.com/clearisok/zhixu-erp/blob/fc73f1c2d0c5ae087fe2d888a50119d3382f5933/docs/CURRENT_STATE.md)
+保留 [#352 物料详情视图](https://github.com/clearisok/zhixu-erp/pull/352) 的自建视图优先与全部列置尾。#352 本次暂不发布。正式站只从核实的已发布版本加上 #353 的合同增量构建，核验源码与已合并差异一致，单独记录运行版本。
+
+[合并与发布记录](https://github.com/clearisok/zhixu-erp/issues/353) · [同步前主线原文](https://github.com/clearisok/zhixu-erp/blob/cf92acd162f50259092ac0ae0d02a579f26c8fda/docs/CURRENT_STATE.md) · [同步前分支原文](https://github.com/clearisok/zhixu-erp/blob/816842ed490b47702c281db1bfe86ab2c58598d0/docs/CURRENT_STATE.md)

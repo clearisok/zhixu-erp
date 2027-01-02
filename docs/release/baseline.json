@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "c8a6168f460c973108d1c5bacf983ab70b4f3233",
+  "baselineSha": "cf92acd162f50259092ac0ae0d02a579f26c8fda",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8666,6 +8666,48 @@
       "sha256": "5f47a383b02f0c948c86507a9ed9d062cbfe3420ace6433e0d54a93a54ddf758",
       "supersedes": "next-354-material-rules-20270102",
       "changeReason": "整合 #349 后核对逐单物料规则内容和摘要一致，保留原始证据并追溯到双亲提交。"
+    },
+    {
+      "id": "next-material-views-351-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d6e55fc2a565470fdbd856d181d7f6c86eba60d7",
+      "sha256": "1ce154f0c63cecae8cd9281c8abbef02b499846052de444cf94aa064c0a66bf2",
+      "supersedes": "next-login-342-344-decisions-20270102",
+      "changeReason": "D351 替代 D239-P 的四个内置视图规则。个人视图靠前，全部列置尾，保留个人配置和历史凭证。"
+    },
+    {
+      "id": "next-material-views-351-sync-347-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "08ea8ce9e5eb5f9c2adf35f275513eff3c351bd7",
+      "sha256": "1ce154f0c63cecae8cd9281c8abbef02b499846052de444cf94aa064c0a66bf2",
+      "supersedes": "next-material-views-351-decisions-20270102",
+      "changeReason": "按授权将 #347 所在主线同步至 #352。仅物料分支新增 D351，保留原文及全部历史，以双亲同步提交核对。"
+    },
+    {
+      "id": "next-material-views-351-sync-349-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "d6794bf02fda8a1c09a7ae15ae60951b3b2d324b",
+      "sha256": "df8c94654ce4b1292d9a0e44c844628fef35d2f7eb11a1c31586148e75fac5e8",
+      "mergeOf": [
+        "next-material-views-351-sync-347-decisions-20270102",
+        "next-348-sync-347-decisions-20270102"
+      ],
+      "changeReason": "按用户 v1.1 决定将按钮简写为「全部列」。同步 #349，保留 D348 本人会话恢复、D351 个人视图顺序与两侧完整证据。"
+    },
+    {
+      "id": "next-material-views-351-sync-356-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "207fc7ea8acfa982cc5d25c938a6ab966e8b3f9a",
+      "sha256": "7079c49f4b7684c8c40ac548e06dce0bf37b763996237bbfec0b2c7ab0e64ced",
+      "mergeOf": [
+        "next-material-views-351-sync-349-decisions-20270102",
+        "next-354-sync-349-decisions-20270102"
+      ],
+      "changeReason": "保留 #356 的逐单申购拆合及待核和 #352 的个人视图与全部列，合并 D354 和 D351 两侧的历史证据。"
     },
     {
       "id": "next-353-contract-queue-decisions-20270102",

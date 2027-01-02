@@ -54,6 +54,10 @@ test(
           evaluate(
             "document.querySelector('.mt-columns button[aria-pressed=true]')?.textContent",
           );
+        const views = () =>
+          evaluate(
+            "Array.from(document.querySelector('.mt-columns').children, e => e.ariaLabel || e.textContent.trim())",
+          );
         const edit = async () => {
           await click("物料设置");
           await click("字段配置");
@@ -94,6 +98,11 @@ test(
         await resize(1440);
         await visit("/materials");
         await has("斜纹布");
+        assert.deepEqual(await views(), ["全部列"]);
+        assert.equal(await active(), "全部列");
+        assert.equal((await header()).length, 26);
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /回到常用列/);
+        await screen("field-all-only");
         await input(".mt-search input[type=search]", "DEMO-670");
         await has("DEMO-670");
         await click("物料设置");
@@ -140,6 +149,7 @@ test(
           "预计到柬日期",
           "已到厂数量",
         ];
+        assert.deepEqual(await views(), ["到厂核对", "全部列"]);
         assert.equal(await active(), "到厂核对");
         assert.deepEqual(await header(), columns);
         assert.deepEqual(await evaluate("[...document.querySelectorAll('.mt-custom tbody tr:first-child .mt-garment')].map(e=>e.textContent)"),
@@ -158,8 +168,13 @@ test(
         await has("到厂核对");
         await has("斜纹布");
         assert.deepEqual(await header(), columns);
-        await click("全部 26 列");
+        await click("全部列");
+        assert.equal(await active(), "全部列");
         assert.equal((await header()).length, 26);
+        await visit("/materials");
+        await has("到厂核对");
+        await has("斜纹布");
+        assert.equal(await active(), "全部列");
         await click("到厂核对");
         await edit();
         await drag("品名", "对应色订单数", true);
@@ -215,8 +230,11 @@ test(
         await edit();
         await click("删除字段组");
         await click("确认删除");
-        await saved("常用列");
-        assert.equal(await active(), "常用列");
+        await saved("全部列");
+        await has("斜纹布");
+        assert.deepEqual(await views(), ["全部列"]);
+        assert.equal(await active(), "全部列");
+        assert.equal((await header()).length, 26);
         await visit("/materials");
         await has("斜纹布");
         assert.doesNotMatch(
@@ -251,16 +269,16 @@ test(
             "outbound",
           ],
         }));
-        assert.equal(
-          (
-            await fetch(endpoint, {
-              method: "PUT",
-              headers,
-              body: JSON.stringify({ ...snapshot, groups }),
-            })
-          ).status,
-          200,
-        );
+        const update = async (version, groups) => {
+          const res = await fetch(endpoint, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({ ownerId: snapshot.ownerId, version, groups }),
+          });
+          assert.equal(res.status, 200);
+          return res.json();
+        };
+        const updated = await update(snapshot.version, groups);
         await click("保存");
         await has("字段配置已在其他窗口或设备更新");
         assert.equal(await evaluate(find(name) + ".value"), "过期草稿");
@@ -270,6 +288,9 @@ test(
         await click(groups[0].name);
         for (const width of [390, 900, 1200, 1440]) {
           await resize(width);
+          assert.deepEqual(await views(), [
+            groups[0].name, groups[1].name, "更多字段组", "全部列",
+          ]);
           await screen("field-long-" + width);
           assert.ok(
             await evaluate(
@@ -288,6 +309,15 @@ test(
           await evaluate(find(".mt-columns select") + ".value"),
           groups[2].id,
         );
+        assert.equal(await active(), undefined);
+        // A different device removed the locally selected group.
+        await update(updated.version, groups.slice(0, 2));
+        await visit("/materials");
+        await has(groups[0].name);
+        await has("斜纹布");
+        assert.deepEqual(await views(), [groups[0].name, groups[1].name, "全部列"]);
+        assert.equal(await active(), "全部列");
+        assert.equal((await header()).length, 26);
         assert.deepEqual(errors, []);
       },
     );
