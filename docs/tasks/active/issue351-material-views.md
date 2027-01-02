@@ -6,7 +6,7 @@
 
 原图依次为「常用列、入库、出运、全部 26 列、自建视图」。改为「自建视图、全部 26 列」。多个自建视图保留原顺序和「更多字段组」。移除表格底部的「回到常用列」，保留宽表定位和单据事件。
 
-![一个个人视图时的显示字段栏](issue351-images/views.png)
+![自建视图与全部列的顺序](issue351-images/views.png)
 
 ## 范围与复核
 
@@ -29,3 +29,11 @@ Node 24.24.0 下通过 `npm run typecheck`、`npm run lint`、`npm run build`、
 ```sh
 node --import tsx --test --test-concurrency=1 server/integration/{next-field-groups,next-ledger-viewport-ui,material-field-groups,next-group-scope,next-tracking,next-personal-groups,next-follow-up}.integration.test.mjs
 ```
+
+## 发布检查
+
+[实现提交](https://github.com/clearisok/zhixu-erp/commit/d6e55fc2a565470fdbd856d181d7f6c86eba60d7)已核实远端一致。D351 以该提交的决策日志追加一条版本记录，原 928 条证据保持不变。
+
+追加后，原[自测夹具](../../../tests/release-baseline-guard.test.mjs)的历史文档单批达到 67,351,925 字节，触发 64 MiB 限制。沿用 [#232 的两次有界读取](issue232-personal-groups.md)，改按清单的奇偶位置分配，去重后各为 51,500,951 和 54,159,410 字节。所有原始摘要、完整键集合和边界断言继续执行。未调整读取器、每批限制、正式检查或历史截图。
+
+`npm run check:release-baseline -- --base-sha 4ecbfdbb3f5131225794f95832bf8d9ac76d48d9` 通过，覆盖 1 个界面文件。重新执行 `npm run test:release-baseline` 192 项和 `npm test` 1,169 项均通过，无跳过，两套有重叠。另通过 PR 基线解析 19 项和相关脚本的语法及 ESLint 检查。
