@@ -78,6 +78,7 @@ type InvoiceEvidence = {
   outQuantity?: number | null;
   issueProof?: string;
   ledgerIssue?: string;
+  ledgerQty?: number;
   shipmentUnit?: string;
   unitWarning?: string;
   check?: {
@@ -94,6 +95,8 @@ type InvoiceEvidence = {
   issueMode?: string;
   unresolved?: "undeclared-express" | "pending" | "ambiguous";
   expressByDay?: boolean;
+  independentWaybill?: string;
+  expressConflict?: boolean;
   mergedFrom?: string;
   mergeConflict?: boolean;
 };

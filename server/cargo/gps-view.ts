@@ -64,7 +64,7 @@ function min(values: string[]) {
 // A subset of a shared shipment has its own totals, invoices and phase.
 export function batchPhase(lines: GpsBatch[], start: string, date: string) {
   if (!lines.length) throw Error("empty_shipment");
-  if (lines.some(b => b.mergeConflict)) return "待复核";
+  if (lines.some(b => b.mergeConflict || b.expressConflict)) return "待复核";
   if (lines[0].check?.phase) return lines[0].check.phase;
   if (lines[0].unresolved === "undeclared-express") return "未报关快递";
   if (lines[0].unresolved === "pending") return "暂未报关";
@@ -130,10 +130,12 @@ function summary(entries: Entry[], s: GpsSnapshot) {
           arrivalSource: b[0].arrivalSource,
           unresolved: b[0].unresolved,
           expressByDay: b[0].expressByDay,
+          independentWaybill: b[0].independentWaybill,
+          expressConflict: b.some(x => x.expressConflict),
           unassignedIssue: b[0].unresolved || (b[0].mergeConflict && !b[0].invoice) ? b[0].issue : undefined,
         }
       : {}),
-    unmatched: b.filter((x) => !x.invoice).length,
+    unmatched: b.filter((x) => !x.invoice && !x.independentWaybill).length,
     ...allocationTotals(b),
     phase: batchPhase(b, s.start, s.day),
     eta: dates,
@@ -266,10 +268,11 @@ function metadata(s: GpsSnapshot) {
       : {}),
   };
 }
-export function gpsOverview(s: GpsSnapshot, orders: Linked[], arrivals?: import("./batch-arrivals.js").ArrivalOptions, calendar?: TransitCalendar) {
+export function gpsOverview(s: GpsSnapshot, orders: Linked[], arrivals?: import("./batch-arrivals.js").ArrivalOptions, calendar?: TransitCalendar, decisions?: import("./shipment-decisions.js").DecisionIndex) {
   return {
     ...metadata(s),
     ...(arrivals ? { arrivals } : {}),
+    ...(decisions ? { decisions } : {}),
     ...(calendar ? { calendar } : {}),
     orders: orders.map((o) => orderSummary(o, s, grouped([o], s).shipments)),
     shipments: grouped(orders, s).shipments,

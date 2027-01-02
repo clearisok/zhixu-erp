@@ -395,7 +395,8 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   }
   function openReview(batch: GpsOverview["shipments"][number]) {
     setReviewed(undefined);
-    setReview({ batch, capturedAt: overview.capturedAt, transitRevision: active?.revision });
+    setReview({ batch, capturedAt: overview.capturedAt, transitRevision: active?.revision,
+      decisionVersion: overview.decisions?.[batch.id]?.version });
   }
   function changeDate(key: string) {
     selectDate(key);
@@ -410,9 +411,15 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
     const batch = orderId ? overview.shipments.find(b => b.id === s.id) : s;
     if (!batch || (orderId && req.data?.capturedAt !== overview.capturedAt))
       return <small key="arrival">批次已变更，请刷新</small>;
-    const label = reviewLabel(batch);
-    const primary = batch.phase === "待出库" || (batch.checkCount && !batch.confirmed)
-      ? null : arrivalAction(s);
+    const decision = overview.decisions?.[batch.id];
+    if (overview.decisions && !decision && (batch.unresolved || batch.mergeConflict || batch.expressConflict))
+      return <small key="arrival">合同范围待核，请核实归属后刷新</small>;
+    const option = overview.arrivals?.[batch.id];
+    const label = decision && !batch.checkCount && !batch.removedCount ? decision.label : reviewLabel(batch);
+    const primary = decision
+      ? (batch.confirmed || decision.allowMerge || (option && "signature" in option) ? arrivalAction(s) : null)
+      : batch.phase === "待出库" || (batch.checkCount && !batch.confirmed)
+        ? null : arrivalAction(s);
     if (!label) return primary ?? "—";
     return (
       <div key="arrival" className="wg-review-actions">
@@ -420,6 +427,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
         <button className="wn-link" aria-haspopup="dialog" onClick={() => openReview(batch)}>
           {label}
         </button>
+        {decision?.result && <small>{decision.result}</small>}
       </div>
     );
   }
@@ -427,6 +435,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
     if (s.arrivalSource) return <div key="arrival">{s.arrivals[0]}<small>{arrivalLabel(s.arrivalSource)}</small></div>;
     if (!overview.direct || !ctx?.ledger || s.confirmed)
       return range(s.arrivals) || (s.undated ? "未录日期" : "—");
+    if (s.expressConflict) return <small key="arrival">快递归属待复核</small>;
     if (s.mergeConflict) return <small key="arrival">归并待复核</small>;
     if (s.unresolved === "pending") {
       if (!overview.arrivals) return <small key="arrival">无归并权限</small>;
@@ -484,6 +493,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   if (overview.direct) list.sort(compareShipments);
   const start = Math.min(active ? dateOffset : offset, Math.max(0, Math.ceil(list.length / size) - 1) * size);
   const current = ticket && rows.find(r => r.id === ticket.id);
+  const mergedTarget = merged && rows.find(r => r.invoices.includes(merged));
   const conflicts = list.filter(s => s.unresolved === "ambiguous").length;
   const unreported = list.filter(s => s.unresolved && s.unresolved !== "ambiguous").length;
   async function download() {
@@ -563,9 +573,13 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
         {shipmentTitle(receipt)} 已登记到厂 · {receipt.lines} 行
         <button className="wn-link" onClick={() => pick({type:"shipment", orderId, id:receipt.id})}>查看记录</button>
       </div>}
-      {merged && <p role="status">已归入 {merged}</p>}
+      {merged && <div role="status" className="wg-arrival-result">
+        已归入 {merged}
+        {mergedTarget && <button className="wn-link" onClick={() => inspect({type:"shipment",id:mergedTarget.id,orderId})}>查看目标票</button>}
+      </div>}
       {reviewed && <div role="status" className="wg-arrival-result">
         {reviewed.message}
+        {reviewedBatch?.independentWaybill && !reviewedBatch.confirmed && arrivalAction(reviewedBatch)}
         {reviewedBatch?.hasActions && !list.some(s => s.id === reviewed.group) && (
           <button className="wn-link" aria-haspopup="dialog" onClick={() => openReview(reviewedBatch)}>
             查看本票记录

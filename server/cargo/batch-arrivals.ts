@@ -24,6 +24,7 @@ import {
   type Receipt,
 } from "./shipment-scope.js";
 import { readMerges, lockShipments } from "./shipment-merges.js";
+import { readDecisions } from "./express-batches.js";
 import { readShipmentActions } from "./shipment-actions.js";
 import { shipmentView } from "./shipment-review.js";
 
@@ -32,10 +33,12 @@ export type ArrivalOptions = Record<
   { reason: string } | { signature: string; today: string }
 >;
 
-export async function readArrivals(c: PoolClient) {
+export async function readArrivals(c: PoolClient, withScope = false) {
   return (
     await c.query<Receipt>(
-      "SELECT group_key, fingerprint, arrived::text FROM cargo_batch_arrivals",
+      withScope
+        ? "SELECT group_key, fingerprint, arrived::text, line_ids FROM cargo_batch_arrivals JOIN cargo_arrival_scope USING (group_key)"
+        : "SELECT group_key, fingerprint, arrived::text FROM cargo_batch_arrivals",
     )
   ).rows;
 }
@@ -43,9 +46,10 @@ export function blocked(s: GpsSnapshot, lines: Line[], day: string, existing = f
   if (s.incompleteBatches?.has(lines[0].batch.group)) return "合同范围待核";
   if (lines.some((l) => !l.owner || l.track.failed || !l.track.active))
     return "合同范围待核";
+  if (lines.some(l => l.batch.expressConflict)) return "快递归属待复核";
   if (!existing && lines.some((l) => l.batch.mergeConflict))
     return "归并待复核";
-  if (lines.some(({ batch: b }) => b.unresolved || !b.invoice)) return "待归批";
+  if (lines.some(({ batch: b }) => b.unresolved || (!b.invoice && !b.independentWaybill))) return "待归批";
   if (lines.some(({ batch: b }) => b.arrived || b.undated)) return "已记到厂";
   if (
     lines.some(
@@ -76,7 +80,7 @@ export function applyArrivals(
   for (const [key, lines] of batches(s, linked, () => true)) {
     if (!lines.some((l) => l.owner)) continue;
     const first = lines[0].batch;
-    if (first.arrived || first.undated || first.unresolved) continue;
+    if (first.arrived || first.undated || (first.unresolved && !first.expressConflict)) continue;
     const receipt = saved.get(key);
     const reason = blocked(s, lines, day, !!receipt);
     if (reason) {
@@ -194,6 +198,7 @@ export async function routeArrival(
       await readArrivals(c),
       await readMerges(c),
       await readShipmentActions(c),
+      await readDecisions(c, true),
     );
     const lines = batches(s, matchContracts(s, owners), (k) => k === group).get(
       group,

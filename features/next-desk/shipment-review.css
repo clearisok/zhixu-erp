@@ -4,6 +4,26 @@
   flex-wrap: wrap;
   gap: 6px 12px;
 }
+.wg-decision-scope, .wg-decision-waybill {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wg-decision-scope p { margin: 0; }
+.wg-decision-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.wg-decision-options details { flex-basis: 100%; }
+.wg-review-modal .wg-decision-options .wn-btn {
+  margin-inline-start: 0;
+  height: auto;
+  white-space: normal;
+}
+.wg-decision-waybill .qc-control { width: min(100%, 360px); }
 .qc-modal.wg-review-modal {
   width: min(880px, 100%);
 }

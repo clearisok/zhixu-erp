@@ -1,3 +1,5 @@
+2027-01-02 · main **13c91cd360b1acc59208325679cd3ab189c7ad3c** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md) · [出运核对](tasks/active/issue341-arrival.md)
+
 2027-01-02 · main **54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md) · [排单 R16](tasks/active/issue334-production-board.md)
 
 2027-01-02 · main **ae6a0f6d4de2e338ad9b414a281687bae7191e86** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [同步与冲突处理授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984) · [复测材料](tasks/active/issue335-cost.md) · [合同确认](tasks/active/issue353-contract-queue.md)
@@ -17,6 +19,20 @@
 2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984) · [#335 核算回执](tasks/active/issue335-cost.md) · [#340 合同附件防重](tasks/active/issue326-batch-review.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [#335 托管核算保存与查回](tasks/active/issue335-cost.md) · [成本核算](features/COST_TOOL.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31** · [#341 范围与验证](tasks/active/issue341-arrival.md) · [用户验收与合并授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8303605330) · [PR #350](https://github.com/clearisok/zhixu-erp/pull/350)
+
+2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [#341 核对与复测](tasks/active/issue341-arrival.md) · [批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567) · [当前状态](CURRENT_STATE.md) · [功能](features/NEXT_DESK.md)。
+
+2027-01-02 · main **1728959f396ab442df32af9f2e438147b75785d0** · [#341 核对与复测](tasks/active/issue341-arrival.md) · [批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567) · [当前状态](CURRENT_STATE.md) · [功能](features/NEXT_DESK.md)。
+
+2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · [#341 核对与复测](tasks/active/issue341-arrival.md) · [批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567) · [当前状态](CURRENT_STATE.md) · [功能](features/NEXT_DESK.md)。
+
+2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [#341 核对与复测](tasks/active/issue341-arrival.md) · [批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567) · [当前状态](CURRENT_STATE.md) · [功能](features/NEXT_DESK.md)。
+
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#341 核对与复测](tasks/active/issue341-arrival.md) · [批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567) · [当前状态](CURRENT_STATE.md) · [功能](features/NEXT_DESK.md)。
+
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [#341 实际到厂](tasks/active/issue341-arrival.md) · [用户批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567) · [功能说明](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md)。
 
 2027-01-02 · main **ae6a0f6d4de2e338ad9b414a281687bae7191e86** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [合同复核](tasks/active/issue353-contract-queue.md)
 

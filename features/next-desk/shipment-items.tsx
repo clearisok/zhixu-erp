@@ -64,7 +64,7 @@ export function ShipmentItemsDialog({
     <Modal open title="关联物料" className="wg-shipment-modal" onClose={close}>
       <Facts
         rows={[
-          [batch.expressByDay ? "快递批次" : "发票号", shipmentTitle(batch)],
+          [batch.expressByDay || batch.independentWaybill ? "快递批次" : "发票号", shipmentTitle(batch)],
           [
             "查看范围",
             orderId
