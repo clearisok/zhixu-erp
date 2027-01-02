@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -291,6 +292,7 @@ def finish(job, orphan=False):
     tag = job["tag"]
     d, _, _ = identity(tag)
     with lock(ROOT/"checks/release213.lock"):
+        require(not runner_session_active(job), "worker-active")
         rows = containers()
         prod, _ = live(rows)
         db, group = pin_job(job, rows)
@@ -315,6 +317,7 @@ def finish(job, orphan=False):
             db, current = pin_job(job, rows)
             x = next(x for x in current if x["id"] == item["id"])
             if x["state"] != "exited":
+                require(not runner_session_active(job), "worker-active")
                 if x["id"] == db["id"]:
                     require(all(v["id"] == db["id"] or v["state"] == "exited" for v in current),
                             "client-running")
@@ -355,10 +358,24 @@ def supervise(tag, cmd, mode):
         env = dict(os.environ, NEXT_DRILL_TAG=tag, PATH=str(HERE/"bin")+":"+os.environ["PATH"])
         rc = 1
         try:
-            p = subprocess.Popen(cmd, env=env)
-            job.update(child=p.pid, child_birth=birth(p.pid))
+            # The session outlives its leader. A nested worker does not have
+            # to inherit our release lock or be a direct child to be seen.
+            p = subprocess.Popen(cmd, env=env, start_new_session=True)
+            job.update(child=p.pid, child_birth=birth(p.pid), session=p.pid,
+                       boot=job["birth"].split(":", 1)[0])
             write_job(job)
-            rc = p.wait()
+            def forward(sig, frame):
+                try:
+                    os.killpg(p.pid, sig)
+                except ProcessLookupError:
+                    pass
+            saved = {sig: signal.signal(sig, forward)
+                     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
+            try:
+                rc = p.wait()
+            finally:
+                for sig, old in saved.items():
+                    signal.signal(sig, old)
             job["passed"] = rc == 0
         finally:
             job.update(status="pending", ended=time.time())
@@ -369,11 +386,33 @@ def supervise(tag, cmd, mode):
                     write_job(job)
                 else:
                     finish(job)
+            elif not rc:
+                raise Blocked("worker-active")
         return rc
 
 
+def runner_session_active(job):
+    sid = job.get("session")
+    if not sid:
+        return False
+    require(isinstance(sid, int) and sid > 1 and sid == job["child"], "session-identity")
+    if job["boot"] != read(Path("/proc/sys/kernel/random/boot_id"), 128).strip().decode():
+        return False
+    for path in Path("/proc").iterdir():
+        if not path.name.isdigit():
+            continue
+        try:
+            # Field 6 is the session ID. A comm may itself contain spaces or ')'.
+            fields = (path/"stat").read_text(errors="replace").rsplit(")", 1)[1].split()
+            if fields[0] not in ("Z", "X") and int(fields[3]) == sid:
+                return True
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    return False
+
+
 def owner_running(job, child_only=False):
-    return any(job.get(p) and job.get(b) and birth(job[p]) == job[b] for p, b in
+    return runner_session_active(job) or any(job.get(p) and job.get(b) and birth(job[p]) == job[b] for p, b in
                ([("child", "child_birth")] if child_only else
                 [("child", "child_birth"), ("owner", "birth")]))
 
@@ -391,7 +430,14 @@ def sweep():
         try:
             with lock(STATE/(tag+".lock")):
                 job = load_job(tag)
-                if job["status"] not in ("pending", "running") or owner_running(job):
+                if job["status"] not in ("pending", "running"):
+                    continue
+                # Losing the supervisor between fork and persistence cannot
+                # establish worker absence. Never adopt such a resource.
+                require(job.get("session") and job.get("boot"), "unregistered-session")
+                if owner_running(job):
+                    if job.pop("idle", None) is not None:
+                        write_job(job)
                     continue
                 try:
                     status = finish(job, orphan=True)

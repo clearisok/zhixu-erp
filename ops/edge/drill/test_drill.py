@@ -5,8 +5,10 @@ from pathlib import Path
 import json
 import os
 import runpy
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch, Mock
 
@@ -190,6 +192,42 @@ class Checks(unittest.TestCase):
         self.assertFalse(dr.owner_running(dict(owner=11,birth="boot-B:100")))
         self.assertFalse(dr.owner_running(dict(owner=11,birth="boot-A:42")))
         self.assertTrue(dr.owner_running(dict(child=20,child_birth="boot-A:100")))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires procfs")
+    def test_surviving_nested_worker_prevents_both_shutdown_paths(self):
+        ready = self.root/"ready"
+        release = self.root/"release"
+        worker = ("import pathlib,time\n"
+                  f"pathlib.Path({str(ready)!r}).touch()\n"
+                  "for _ in range(200):\n"
+                  f" if pathlib.Path({str(release)!r}).exists(): break\n"
+                  " time.sleep(.05)\n")
+        parent = "import subprocess,sys; subprocess.Popen([sys.executable,'-I','-c',"+repr(worker)+"])"
+        leader = subprocess.Popen([sys.executable,"-I","-c",parent],start_new_session=True)
+        job = dict(self.job,child=leader.pid,session=leader.pid,
+                   boot=dr.birth(os.getpid()).split(":")[0],status="pending",idle=100)
+        self.mock(dr,"lock",lambda *a,**kw:nullcontext())
+        try:
+            self.assertEqual(leader.wait(timeout=5),0)
+            for _ in range(60):
+                if ready.exists():
+                    break
+                time.sleep(.05)
+            self.assertTrue(ready.exists())
+            self.assertTrue(dr.owner_running(job,child_only=True))
+            with self.assertRaisesRegex(dr.Blocked,"worker-active"):
+                dr.finish(job)
+            dr.write_job(job)
+            self.assertEqual(dr.sweep(),0)
+            self.assertNotIn("idle",dr.load_job(self.tag))
+            self.assertFalse(dr.docker.called)
+        finally:
+            release.touch()
+        for _ in range(60):
+            if not dr.runner_session_active(job):
+                break
+            time.sleep(.05)
+        self.assertFalse(dr.runner_session_active(job))
 
     def test_cancel_failure_abnormal(self):
         self.mock_finish()
