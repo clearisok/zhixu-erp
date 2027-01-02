@@ -3,7 +3,8 @@ import type { Dataset, Freight } from "../local-edition/direct-sync.js";
 import type { GpsItem, GpsTrack } from "./gps-source.js";
 import { isVoidedReceipt } from "./demand-exceptions.js";
 import { splitGarmentColors } from "../../features/style-progress/parser/material-normalization-pipeline.js";
-import { allocationId, garmentBasis, missing, round, sum, type Material } from "./tracking-values.js";
+import { usesSpoolSpec } from "./demand-contract.js";
+import { allocationId, garmentBasis, spoolBasis, missing, round, sum, type Material } from "./tracking-values.js";
 
 type Raw = Record<string, unknown>;
 type Origin = { track: GpsTrack; item: GpsItem; entries: Raw[] };
@@ -103,6 +104,30 @@ function eventList(r: Material, entries: Raw[], id: string, keys: string[]) {
   }
   return [...seen.values()];
 }
+// 6087051 repeats a request across purchase, receipt and shipment joins.
+// Read only the two original specification fields, never the display fallback
+// (GoodsNo), style sizes, order quantity or the count of matching events.
+function spoolYards(entries: Raw[]): number | null {
+  let yards: number | undefined;
+  for (const entry of entries) {
+    let found = false;
+    for (const value of [entry.CnComposition, entry.ProductSpec]) {
+      const text = str(value).normalize("NFKC");
+      if (!text.includes("码")) continue;
+      // Require a per-piece denominator. Reject ranges, packs, decimal
+      // fragments, bare yard counts and multiple figures in one description.
+      const match = /^(?:[^码]*[\s(,;:·])?(?:([1-9]\d*)\s*码\s*\/\s*[筒个]|(?:每[筒个]|1\s*[筒个]\s*=)\s*([1-9]\d*)\s*码)\)?$/u.exec(text);
+      if (!match || /\d\s*[-~至/、,×*]\s*\d+\s*码/u.test(text)) return null;
+      const n = Number(match[1] ?? match[2]);
+      if (!Number.isSafeInteger(n) || (yards !== undefined && n !== yards)) return null;
+      found = true;
+      yards = n;
+    }
+    if (!found) return null;
+  }
+  return yards ?? null;
+}
+
 // Resolve each demand before grouping. A verified receipt can supersede a
 // differing purchase report unit without changing the source quantities.
 function resolveUnits(r: Material, purchaseConflict: boolean) {
@@ -439,6 +464,8 @@ export function bindTracking(f: Freight, origins: Origin[], observe?: (track: Gp
     }
     if (m.inbound === null && !r.receiptVoids) r.incomplete = true;
     resolveUnits(r, m.unitConflict);
+    if (usesSpoolSpec(r.name, requestUnit || m.unit, r.unit))
+      demand[spoolBasis] = spoolYards(entries);
     if (r.incomplete) r.review.push("需求或单据数量不完整");
     for (const a of eventList(r, entries, "ckmxid", [
       "OutStoreNum",

@@ -1,9 +1,9 @@
 # 织序 Next · 付款资料核对
 
-2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#359 v1](tasks/active/issue359-payment-materials.md) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308693654) · [PR #365](https://github.com/clearisok/zhixu-erp/pull/365)
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#359 v1](tasks/active/issue359-payment-materials.md) · [验收与发布授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8309666728) · [PR #365](https://github.com/clearisok/zhixu-erp/pull/365)
 
-工具箱第三项按本人账号、固定内网与既有授权核对一个 PP，齐全时请求两份独立 PDF。保留收票对账辅助入口、原有分项权限、[#360 文件接收进度与回执](tasks/active/issue353-upload-progress.md)和 [#361 物料与出运建议连续浏览](tasks/active/issue358-material-scroll.md)。无数据库迁移或新增业务写入。
+工具箱第三项按单个 PP 只读核对原申请、实票与采购合同。沿用原对账权限和本人固定内网连接，收票对账另有辅助入口，无新增写权限。保留 [#360 上传回执](tasks/active/issue353-upload-progress.md)、[#361 物料连续浏览](tasks/active/issue358-material-scroll.md)和 [#364 物料平铺与规格换算](tasks/active/issue362-material-layout-spec.md)的主线改动。
 
-本机使用合成资料。真实报表等值条件、本人单据范围、原模板与扫描件兼容性待授权验证。无法证明归属、版本、数量或金额时停止下载。多文件下载由浏览器控制。仅更新独立 PR，不合入主线、不部署、不操作正式库。
+本次正式发布范围为 #365。现网核实为 `7ec5e885`。物料需求有暂缓部署的独立决定，发布时核对候选与现网的实际差异。保留原权限、配置、数据库与附件，不代用户操作业务。实单、员工可见范围和扫描件兼容性尚未验证。[验收、合并与实际发布结果](https://github.com/clearisok/zhixu-erp/issues/359)分别记录。
 
-[同步前的付款记录](tasks/completed/2027-01-02-359-after-361/before-CURRENT_STATE.md) · [主线物料记录](tasks/completed/2027-01-02-359-after-361/main-CURRENT_STATE.md)
+[同步前的付款记录](tasks/completed/2027-01-02-359-after-364/before-CURRENT_STATE.md) · [主线物料记录](tasks/completed/2027-01-02-359-after-364/main-CURRENT_STATE.md)

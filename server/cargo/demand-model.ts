@@ -7,12 +7,14 @@ import type {
   SavedDemand,
   UnitRule,
 } from "./demand-contract.js";
+import { usesSpoolSpec } from "./demand-contract.js";
 import type { GpsTrack } from "./gps-source.js";
 import { approvedPurchase, digest } from "./demand-exceptions.js";
 import { colorKey, materialsByTrack } from "./tracking-index.js";
 import { garmentDetails, type readMaterialColors } from "./material-colors.js";
 import {
   round,
+  spoolBasis,
   spec,
   sum,
   type Material,
@@ -119,14 +121,23 @@ function join(sources: Material[]): Material {
   return r;
 }
 
-function conversion(r: Material, from: string, rates: Rates) {
-  return from === r.unit
-    ? 1
-    : rates.get(unitKey(r.kind, r.name, from, r.unit))?.factor;
+function yardsPerSpool(r: Material) {
+  if (r.name !== "涤纶线") return;
+  const needs = r.d.some(d => usesSpoolSpec(r.name, d.requestUnit || d.purchaseUnit || "", r.unit));
+  if (!needs) return;
+  const yards = r.d[0][spoolBasis];
+  return yards && r.d.every(d => d[spoolBasis] === yards) ? yards : null;
 }
-function choice(r: Material, d: Demand, rates: Rates): DemandChoice {
+
+function conversion(r: Material, from: string, rates: Rates, yards: number | null | undefined) {
+  if (from === r.unit) return 1;
+  if (usesSpoolSpec(r.name, from, r.unit))
+    return yards && (from === "码" ? 1 / yards : yards);
+  return rates.get(unitKey(r.kind, r.name, from, r.unit))?.factor;
+}
+function choice(r: Material, d: Demand, rates: Rates, yards: number | null | undefined): DemandChoice {
   const from = d.requestUnit || d.purchaseUnit || r.unit;
-  const factor = conversion(r, from, rates);
+  const factor = conversion(r, from, rates, yards);
   const amount =
     from && r.unit && factor && !r.unitMixed ? round(d.n * factor) : null;
   const date = d.createdAt || d.date;
@@ -296,8 +307,10 @@ function amount(
   return sum(selected, (t) => t.amount!);
 }
 type Basis = { material: Material; row: DemandRow; sourceFingerprint: string };
+type Projection = Basis & { variants?: Basis[] };
 function basis(orderId: string, key: string, r: Material, rates: Rates): Basis {
-  const choices = r.d.map((d) => choice(r, d, rates)).sort(byVersion);
+  const yards = yardsPerSpool(r);
+  const choices = r.d.map((d) => choice(r, d, rates, yards)).sort(byVersion);
   const proposal = suggest(r, choices);
   const purchase =
     r.incomplete ||
@@ -312,17 +325,19 @@ function basis(orderId: string, key: string, r: Material, rates: Rates): Basis {
     r.unitStatus === "shipment" ||
     r.review.includes("出库与出运单位不统一") ||
     choices.some((d) => d.amount === null);
+  const unitIssue = yards === null && !r.unitMixed ? "每筒码数待核" : "单位不统一";
   const issue =
     !r.unit && !r.unitMixed
       ? "缺少单位"
       : invalidUnit
-        ? "单位不统一"
+        ? unitIssue
         : r.incomplete || ids.size !== choices.length || ids.has("")
           ? "单据待核"
           : undefined;
   const sourceFingerprint = digest([
     key,
     r.unit,
+    ...(yards === undefined ? [] : [yards]),
     choices.map((d) => [
       d.id,
       d.date,
@@ -355,6 +370,7 @@ function basis(orderId: string, key: string, r: Material, rates: Rates): Basis {
     version: 0,
     fingerprint,
     choices,
+    ...(yards ? { yardsPerSpool: yards } : {}),
     received: r.incomplete ? null : sum(r.i),
     purchase,
     purchaseNos: [...new Set(r.ps.map((p) => p.no).filter(Boolean))],
@@ -458,9 +474,34 @@ function apply(b: Basis, record: DecisionRecord | undefined) {
   return { ...b, row: revised };
 }
 
+// The legacy display spec prefers composition, which can hide different
+// ProductSpec values on independent requests. Never split a single request
+// with inconsistent joins, or apply a historical group decision to each part.
+function projectBasis(orderId: string, key: string, lines: Material[], rates: Rates): Projection {
+  const merged = join(lines);
+  if (merged.name !== "涤纶线" || merged.unitMixed ||
+      !lines.every(line => line.d[0][spoolBasis] !== undefined))
+    return basis(orderId, key, merged, rates);
+  const sizes = new Map<number | null, Material[]>();
+  for (const line of lines) {
+    const size = yardsPerSpool(line) ?? null;
+    const bucket = sizes.get(size) ?? [];
+    bucket.push(line);
+    sizes.set(size, bucket);
+  }
+  const showSize = (raw: Material, size: number | null | undefined) =>
+    size && !raw.spec.includes("码")
+      ? { ...raw, spec: [raw.spec, size + "码/个"].filter(Boolean).join(" · ") }
+      : raw;
+  const base = basis(orderId, key, showSize(merged, yardsPerSpool(merged)), rates);
+  const variants = [...sizes].map(([size, rows]) =>
+    basis(orderId, digest([key, "spool", size]), showSize(join(rows), size), rates));
+  return { ...base, variants };
+}
+
 // Cache only the immutable, unconfirmed projection for one feed and rule set.
 // Never cache an actor, order ownership or a team's saved decisions.
-const cache = new WeakMap<GpsTrack, { signature: string; data: Basis[] }>();
+const cache = new WeakMap<GpsTrack, { signature: string; data: Projection[] }>();
 export function demandView(
   records: DecisionRecord[],
   units: UnitRule[],
@@ -483,15 +524,21 @@ export function demandView(
       groups.set(k, list);
     }
     const data = [...groups].map(([key, list]) =>
-      basis(orderId, key, join(list), rates),
+      projectBasis(orderId, key, list, rates),
     );
     cache.set(track, { signature, data });
     return data;
   }
   function items(track: GpsTrack, orderId: string) {
-    return entries(track, orderId)?.map((b) =>
-      apply(b, latest.get(orderId + ":" + b.row.key)),
-    );
+    return entries(track, orderId)?.flatMap((b) => {
+      const record = latest.get(orderId + ":" + b.row.key);
+      // Preserve existing confirmations. Only use per-size identities when
+      // the old key collides, or a formerly separate size has its own history.
+      if (!b.variants || record?.value ||
+          (b.variants.length === 1 && !latest.has(orderId + ":" + b.variants[0].row.key)))
+        return apply(b, record);
+      return b.variants.map(part => apply(part, latest.get(orderId + ":" + part.row.key)));
+    });
   }
   function project(track: GpsTrack, orderId: string) {
     return items(track, orderId)?.map(({ material, row }) => {
@@ -499,7 +546,7 @@ export function demandView(
       const result = { ...material, demand: { key, status, quantity, reason, issue } };
       if (colors) {
         result.garment = garmentDetails(material, row, colors.get(orderId) ?? [],
-          (from) => conversion(material, from, rates));
+          (from) => conversion(material, from, rates, row.yardsPerSpool));
       }
       return result;
     });

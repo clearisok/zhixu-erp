@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "3f1560333baf1f02ce0082479e5cb1f2c28ef813",
+  "baselineSha": "86c6cabd96f541181f629bca32f3e89117808948",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9221,6 +9221,27 @@
       "sha256": "2c1119e06b5c0cb895b706950ce8d3ff1aaf6e97434b42d5c8290aba6d81a8df",
       "supersedes": "next-358-material-scroll-decisions-20270102",
       "changeReason": "以同步 #360 主线的真实合并提交记录 D358 的单侧决策，保留原版本与上传进度记录。"
+    },
+    {
+      "id": "next-362-material-layout-spec-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "201d768fda8b8614e06f6abf95152dca214b8bfe",
+      "sha256": "200d253beff1e927780bcf5a77a1f423da3e8b54300c9e7ee864ff50d17a87f4",
+      "supersedes": "next-335-cost-receipts-350-decisions-20270102",
+      "changeReason": "追加 D362 的物料平铺、入口和按规格换算范围，保留原有交付及业务决定。"
+    },
+    {
+      "id": "next-362-scroll-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "aebc0b37c2bcbc3012e07ad76c07c1708206b3fb",
+      "sha256": "b18fbad76613701b6504090b0cde8b706af8e782cce8ee61bc8864c4f04f34f8",
+      "mergeOf": [
+        "next-358-upload-sync-decisions-20270102",
+        "next-362-material-layout-spec-decisions-20270102"
+      ],
+      "changeReason": "保留 D358 连续滚动与 D362 紧凑平铺、规格换算及主线完整历史。"
     },
     {
       "id": "next-359-payments-decisions-20270102",

@@ -94,6 +94,7 @@ test(
         await resize(1440);
         await visit("/materials");
         await chosen("全部订单");
+        await rows(app.contracts);
         await has("筛选合计 · 4 行");
         assert.equal(await evaluate("document.querySelectorAll('.wg-ledger .wg-pages').length"), 0);
         await press("编辑订单组");
@@ -112,7 +113,6 @@ test(
         await chosen("补单");
         await press("首批");
         await has("筛选合计 · 3 行");
-        await press("平铺列表");
         await rows([a, b, c]);
         await screen("groups-union-1440");
         await press("出运建议");
@@ -184,14 +184,11 @@ test(
         await chosen("补单");
         assert.equal(await evaluate(`!!${button("合计")}`), false);
         await press("未分组");
-        await press("平铺列表");
         await rows([d]);
         await visit("/materials?order=" + app.primary);
-        await press("平铺列表");
         await rows([a]);
         await press("查看全部");
         await chosen("未分组");
-        await press("平铺列表");
         await rows([d]);
 
         await resize(390);
@@ -241,7 +238,6 @@ test(
         await login("buyer");
         await visit("/materials");
         await chosen("全部订单");
-        await press("平铺列表");
         await rows(app.contracts);
         assert.equal(await evaluate(`!!${button("首批")}`), false);
         await press("编辑订单组");
@@ -249,7 +245,6 @@ test(
         await login("follow");
         await visit("/materials");
         await chosen("首批");
-        await press("平铺列表");
         await rows([a, b]);
         assert.deepEqual(errors, []);
       },
@@ -269,14 +264,14 @@ test(
         );
         await until(`!!${button("首批")} && !!${button("补单")}`, "same account groups");
         await evaluate(`${button("补单")}.click()`);
-        const captions =
-          "Array.from(document.querySelectorAll('.mt-grid caption .wg-track-group > button'), e=>e.textContent)";
+        const members =
+          "Array.from(document.querySelectorAll('.mt-grid .mt-style-link'), e=>e.ariaLabel.split(' ').at(-1))";
         await until(
-          `${captions}.sort().join(',')===${JSON.stringify([b, c].sort().join(","))}`,
+          `${members}.sort().join(',')===${JSON.stringify([b, c].sort().join(","))}`,
           "same members on new device",
         );
         assert.match(await evaluate("document.querySelector('.mt-total').innerText"), /筛选合计 · 2 行/);
-        assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 2);
+        assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 0);
         // Another session deletes the active group. Its stored ID must never
         // silently expand the next visit to all orders or expose stale rows.
         const endpoint = app.origin + "/api/v1/cargo/order-groups";
