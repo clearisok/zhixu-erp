@@ -6,6 +6,6 @@
 
 主线的 [#340 合同附件防重](tasks/active/issue326-batch-review.md) 已同步到本分支。面辅料合同须核实实际附件，已有附件或清单不明时禁止重传。保留 #339 导航保护、[#313 国内领料](tasks/active/issue309-domestic.md)和 [#257 报价及月度核对](tasks/active/issue257-main.md)。
 
-本次仅同步分支并隔离复测。#343 未合入主线、未部署，待用户验收。旧缓存和已下载的手册无法从网站收回。[既有发布及补采记录](tasks/completed/2027-01-02-343-sync/main-CURRENT_STATE.md)单独保留。
+新基线的[隔离复测](tasks/active/issue342-login.md)通过。#343 未合入主线、未部署，待用户验收。旧缓存和已下载的手册无法从网站收回。既有发布及补采记录见下方主线快照。
 
 [同步前的主线](tasks/completed/2027-01-02-343-sync/main-CURRENT_STATE.md) · [同步前的修复分支](tasks/completed/2027-01-02-343-sync/343-CURRENT_STATE.md)

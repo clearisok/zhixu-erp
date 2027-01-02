@@ -8552,6 +8552,18 @@
       "sha256": "a9616225e4bce292062184e9b386a8e4c4dae4e82114f0905670d957f74207f4",
       "supersedes": "next-review-257-integrate-decisions-20270102",
       "changeReason": "记录 #342 在 Next 登录前隐藏工作台和操作指导，保留已登录导航与原站行为。"
+    },
+    {
+      "id": "next-login-342-main-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9aa50180bc2e154cc0913e58cdfd8206909771b0",
+      "sha256": "784f877b561ff795514b41431855a3b5e0d19724894acf0bb562e26b096742f9",
+      "mergeOf": [
+        "next-326-contract-files-main-decisions-20270102",
+        "next-login-342-decisions-20270102"
+      ],
+      "changeReason": "同步 #340 所在主线到 #343，保留 D326-F 合同附件防重和 D342 登录前可见范围，两项决定各自的历史证据不变。"
     }
   ],
   "pages": [

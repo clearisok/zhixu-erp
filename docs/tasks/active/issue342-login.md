@@ -30,6 +30,17 @@ Codex 转录用户决定，来源为本次 WeaveOps 修复会话，2027-01-02 10
 - 首轮网络失败用例暴露重试按钮缺少权限上下文，已修正并重测。首次全量源码检查中禁用模块的条件表达式与既有断言不符，保留原判定方式后单项和全量复测均通过。
 - [实现提交](https://github.com/clearisok/zhixu-erp/commit/6d2567298940465566eff9c4192723f51e347358)与本次基线记录在 Node 24.24.0 下通过 `npm run typecheck`、`npm run server:build`、`npm run lint`、`npm run build`、`npm test`（1169 项）、`npm run test:release-baseline`（192 项，与全量测试有重叠）及 `npm run check:release-baseline -- --base-sha 418778a833fa632f94588b9d93747387ab1285ba`。核对 5 个界面文件，保留既有截图和历史证据。远端检查与人工验收分开记录。
 
+## 2027-01-02 · 同步主线到 [PR #343](https://github.com/clearisok/zhixu-erp/pull/343)
+
+按[本轮授权](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298009966)，在干净的 `fix/342-next-login-privacy` 上从 `debf6b3f57787d7891ab055d73a9b4996334d3b0` 同步 main `73311721246cfbeae0c3658262a166b67f30b0f2`。不合入 main，不部署。[旧基线检查](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8297742882)仅作历史记录。
+
+[同步提交](https://github.com/clearisok/zhixu-erp/commit/9aa50180bc2e154cc0913e58cdfd8206909771b0)保留两个父提交。冲突仅涉及接力、当前状态、决策日志、索引与发布清单。[同步前的快照](../completed/2027-01-02-343-sync/)保留两边的状态和接力。对两个父提交分别核对源码和测试，差异与各自在原基线上的改动逐字节一致。发布清单保留原有 924 条证据，追加一条关联 D326-F 和 D342 的合并记录。五个界面文件和截图未改变。
+
+- 新主线下的类型检查、服务端构建、lint、全量测试 1169 项、发布基线测试 192 项和 `npm run check:release-baseline -- --base-sha 73311721246cfbeae0c3658262a166b67f30b0f2` 均通过。两组测试有重叠。
+- Junto Next 构建和桌面、手机 6 项回归通过，涵盖首次跳转、慢响应、身份失效、回跳、手册及其配图。认证与报价前端 178 项、会话与站点 18 项通过。
+- 用同步提交导出的独立源码副本构建默认 Browser、普通 Server 和本机 Next，三个构建均通过。普通 Server 登录与导航 36 项、本机 Next 的手册、品牌和交接 3 项通过。
+- 对 [#340 的附件检查](issue326-batch-review.md)补跑隔离回归。系统 Python 3.9 缺少测试所需方法，改用已安装的 Python 3.12 和仓库校验匹配的工具后，[离线附件](../../../server/integration/edge-upload-check.py) 37 项、[传输](../../../server/integration/edge-upload.test.ts) 5 项和[标记已上传但清单为空](../../../server/integration/toolbox-writes-ui.integration.test.mjs)的浏览器用例全部通过。未连接真实业务系统或发送真实文件。
+
 ## 验收与回退
 
 在获准发布的候选环境，用新浏览器窗口打开根网址，确认登录前看不到工作台和手册。再从业务链接登录，核对回到原页面，手册可打开。退出后重新请求手册及配图应无内容。回退需一起还原本次前后端改动并重建，会重新开放原指导入口。无数据库或运行参数迁移。

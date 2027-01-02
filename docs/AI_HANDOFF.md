@@ -4,6 +4,6 @@
 
 从干净的 `fix/342-next-login-privacy` · `debf6b3f57787d7891ab055d73a9b4996334d3b0` 同步上述主线。保留 [D342 和 D326-F](DECISION_LOG.md)、双方原始证据及登录修复的五个界面文件。仅在本分支解决冲突和复测。未授权合入 main、部署或代用户验收。
 
-用实际双亲提交绑定合并后的决策日志。按当前 main 核对发布基线、[首次访问与手册](../server/integration/next-login-entry.integration.test.mjs)和自动化检查。[原基线结果](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8297742882)仅供追溯。最新提交和远端结果见 [#342](https://github.com/clearisok/zhixu-erp/issues/342)。
+[同步提交](https://github.com/clearisok/zhixu-erp/commit/9aa50180bc2e154cc0913e58cdfd8206909771b0)已绑定合并后的决策日志。新主线的发布基线、[首次访问与手册](../server/integration/next-login-entry.integration.test.mjs)和全量源码测试通过。[原基线结果](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8297742882)仅供追溯。最终提交和远端检查见 [#342](https://github.com/clearisok/zhixu-erp/issues/342)。
 
 [同步前的主线](tasks/completed/2027-01-02-343-sync/main-AI_HANDOFF.md) · [同步前的修复分支](tasks/completed/2027-01-02-343-sync/343-AI_HANDOFF.md)
