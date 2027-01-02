@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "7ec5e8858841a3d128e50e897fc6f62e6275d374",
+  "baselineSha": "3f1560333baf1f02ce0082479e5cb1f2c28ef813",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9221,6 +9221,15 @@
       "sha256": "2c1119e06b5c0cb895b706950ce8d3ff1aaf6e97434b42d5c8290aba6d81a8df",
       "supersedes": "next-358-material-scroll-decisions-20270102",
       "changeReason": "以同步 #360 主线的真实合并提交记录 D358 的单侧决策，保留原版本与上传进度记录。"
+    },
+    {
+      "id": "next-366-login-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b602f8a7cc9eb1ee5d74b70cad78cbc22208a5f9",
+      "sha256": "12a259baee3a1bfb850de7595b719c757c353930d6ac52eff6eaa8bd7284b40f",
+      "supersedes": "next-358-upload-sync-decisions-20270102",
+      "changeReason": "新增 D366，记录 Next 登录前的资源范围、内置模板属性和站内链接恢复。保留原登录与权限决定。"
     }
   ],
   "pages": [
