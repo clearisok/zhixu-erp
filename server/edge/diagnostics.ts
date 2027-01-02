@@ -35,6 +35,11 @@ const counts = new Set([
   "pageSize",
   "group",
 ]);
+const issueLimits = new Map([
+  ["requests", 420],
+  ["bytes", 256 * MiB],
+  ["activeMs", 300000],
+]);
 export function redacted(input: unknown) {
   let data: unknown = input;
   if (typeof input === "string") {
@@ -55,6 +60,10 @@ export function redacted(input: unknown) {
     if (names.has(key) && typeof v === "string" && safeCode.test(v))
       result[key] = v;
     if (counts.has(key) && Number.isSafeInteger(v)) result[key] = v;
+    if ("stage" in data && data.stage === "domestic_issues") {
+      const limit = issueLimits.get(key);
+      if (limit !== undefined && Number.isSafeInteger(v) && v >= 0 && v <= limit) result[key] = v;
+    }
     if (key === "report" && typeof v === "string" && /^608[0-9]{4}$/.test(v))
       result[key] = v;
     if (key === "problems" && Array.isArray(v)) result[key] = v.length;

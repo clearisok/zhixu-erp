@@ -20,7 +20,8 @@ const compress = promisify(gzip),
   decompress = promisify(gunzip);
 const digest = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
-const budget = 64 * 1024 * 1024;
+export const materialFeedLimit = 64 * 1024 * 1024;
+const budget = materialFeedLimit;
 type Manifest = {
   binding: string;
   file: string;

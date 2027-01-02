@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "73311721246cfbeae0c3658262a166b67f30b0f2",
+  "baselineSha": "afecb4a7e952dbd6e615905f055862c541fbae02",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8543,6 +8543,27 @@
         "next-326-contract-files-decisions-20270101"
       ],
       "changeReason": "同步第三批主线，保留国内领料和报价月度核对决策，并按 D326-F 核实面辅料合同的实际附件。"
+    },
+    {
+      "id": "next-309-optional-batch-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "06dd45db79deb761dc78f0a5ea7d57d571de0c2e",
+      "sha256": "4a64bdf1b5900d5e79dd153df5d0972fbbc4ffa604818b9badd24c7fe04b6564",
+      "supersedes": "next-review-257-integrate-decisions-20270102",
+      "changeReason": "保留原主线决策。记录 #309 补采合批与原出运隔离，原有权限、预算与消费确认继续生效。"
+    },
+    {
+      "id": "next-309-344-contract-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "b785793168ec8d653ec67e0972c4e85edf5fb5d4",
+      "sha256": "a74a0f58b0c9663790fd8541b449065c2db10e71b1e14aa00d52208e5a417050",
+      "mergeOf": [
+        "next-326-contract-files-main-decisions-20270102",
+        "next-309-optional-batch-decisions-20270102"
+      ],
+      "changeReason": "保留 #340 实际附件防重及 #344 按候选款号补采的两侧决策和各自的授权边界。"
     }
   ],
   "pages": [

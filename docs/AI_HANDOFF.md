@@ -1,13 +1,13 @@
-# 织序 Next · 合同附件防重、报价与国内领料
+# 织序 Next · 合同上传时区、附件防重与国内领料补采
 
-2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [#346 授权](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298116508) · `fix/346-edge-upload-timezone` 从干净主线开始。[内网个人服务时区检查](features/NEXT_EDGE.md#346--上传服务的上海时区)使用合成资料。[部署与回退记录](https://github.com/clearisok/zhixu-erp/issues/346)与 #326 分开核实。保留本人重新确认，不补发原批次。
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [PR #347](https://github.com/clearisok/zhixu-erp/pull/347) · [整合与合并授权](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298892758) · [#346 上传时区](features/NEXT_EDGE.md#346--上传服务的上海时区) · [#344 国内领料补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md)
 
-2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495) · [合同附件防重](tasks/active/issue326-batch-review.md) · [主线报价与月度核对](tasks/active/issue257-main.md) · [国内领料](tasks/active/issue309-domestic.md)
+`fix/346-edge-upload-timezone` 从干净的 [`d22e56e1`](https://github.com/clearisok/zhixu-erp/commit/d22e56e15c9efbd7343a64ad6da526d4a5043eba) 同步 [#344](https://github.com/clearisok/zhixu-erp/pull/344) 合入后的主线。四份文档保留双方记录，发布清单沿用主线冻结证据。按[授权](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298892758)在整合版本上复测，全部 CI 通过后合并。结果回链 [#346](https://github.com/clearisok/zhixu-erp/issues/346)。
 
-从干净的 `feat/module-326` · `a678c818f25aff49e35ba975aa5b099120c737db` 同步上述主线。五份文档和发布清单保留双方记录。决策合并依据绑定真实双亲提交。旧基线的[三项检查](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8285190525)只作历史记录。
+[#346 独立配置发布](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298828060)为个人服务只读挂载上海时区文件。更新内网配置时需保留挂载。离线检查使用合成附件，禁止自动补发。实际上传由本人复核并确认。
 
-在隔离环境复测 [v1.3](features/NEXT_EDGE.md) 合同实际附件、本人确认与回执，覆盖单份和混合批次。重新验证报价、领料及原有工具箱功能，全部 CI 通过后合并。核对当前部署、在途任务、备份恢复和回退版本，配套升级网站、个人服务和内网个人端，保持公共采集和已有开关不变。
+主线保留 [#309 修订](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544)的原出运保护、三端开关、接收与消费校验，沿用 [#326](https://github.com/clearisok/zhixu-erp/issues/326) 的实际附件防重、分项授权、本人确认及回执校验。
 
-通过本人现有连接只读核实实际附件，由用户核对扫描件并手动确认上传。部署结果与业务验收分别回链 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。
+[#344 整合提交 `b7857931`](https://github.com/clearisok/zhixu-erp/commit/b785793168ec8d653ec67e0972c4e85edf5fb5d4) 已通过发布基线、构建和专项测试。此前跳过的 12 项草稿检查已补跑通过，交付脚本仅跳过 Windows 入口。详见[验证记录](tasks/active/issue309-domestic.md#同步合同附件防重主线)。
 
-[原主线](tasks/completed/2027-01-02-340-main/main-AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-02-340-main/340-AI_HANDOFF.md)
+整合前原文 · [#347 分支](tasks/completed/2027-01-02-347-sync/347-AI_HANDOFF.md) · [main](tasks/completed/2027-01-02-347-sync/main-AI_HANDOFF.md) · [内网规则](features/NEXT_EDGE.md)
