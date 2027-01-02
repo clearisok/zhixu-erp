@@ -1,11 +1,9 @@
-# 织序 Next · 国内领料补采与合同附件防重
+# 织序 Next · #342 登录首屏与手册
 
-2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #344](https://github.com/clearisok/zhixu-erp/pull/344) · [#309 修订授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md)
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [PR #343](https://github.com/clearisok/zhixu-erp/pull/343) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298009966) · [#342 登录首屏与手册](tasks/active/issue342-login.md)
 
-本轮从干净的 `feat/module-309` · `f6e86e1079a898512e8c88023413dc3e9de217c9` 合入上列主线。保留 #309 原出运保护和 #340 现行附件防重、分项授权、本人确认及回执校验。按两侧实际父提交保留历史证据，决策日志冻结在本轮整合提交。
+从干净的 `fix/342-next-login-privacy` · `14afa04a6157df31fabead303a548030887917d6` [继续同步](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298378264)含 #344 的主线。保留 [D342、D309 修订和 D326-F](DECISION_LOG.md)、双方发布证据和五个登录相关界面文件。仅在 #343 分支解决冲突和复测。未授权合入 main、部署或代用户验收。
 
-[整合提交 `b7857931`](https://github.com/clearisok/zhixu-erp/commit/b785793168ec8d653ec67e0972c4e85edf5fb5d4) 已通过发布基线、构建和专项测试。此前跳过的 12 项草稿检查已补跑通过，交付脚本仅跳过 Windows 入口。详见[验证记录](tasks/active/issue309-domestic.md#同步合同附件防重主线)。保留三端开关及原接收和消费校验。
+[同步提交](https://github.com/clearisok/zhixu-erp/commit/01f7b08a85032257a93860843770110ab73078db)已绑定决策日志。新主线的发布基线、全量源码、[首次访问和手册](../server/integration/next-login-entry.integration.test.mjs)、[补采故障隔离](../server/integration/next-issue-tail.test.ts)复测通过。[前一次同步](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298122548)的检查只作历史记录。最终提交和远端检查见 [#342](https://github.com/clearisok/zhixu-erp/issues/342)。
 
-本次只做分支整合和隔离复测。#309 由整合方核实 CI 后负责合并、发布和只读样本核对，业务验收由用户完成。#340 的发布和实际附件核对见 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。
-
-[原主线](tasks/completed/2027-01-02-344-sync/main-AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-02-344-sync/344-AI_HANDOFF.md) · [内网规则](features/NEXT_EDGE.md)
+[同步前的主线](tasks/completed/2027-01-02-343-sync-344/main-AI_HANDOFF.md) · [同步前的修复分支](tasks/completed/2027-01-02-343-sync-344/343-AI_HANDOFF.md)
