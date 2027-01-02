@@ -6,6 +6,6 @@
 
 保留主线 [#343 登录和手册](tasks/active/issue342-login.md)、[#344 国内领料批量补采与原出运隔离](tasks/active/issue309-domestic.md)和 [#340 合同附件防重](https://github.com/clearisok/zhixu-erp/pull/340)，各项授权与运行开关不变。
 
-前次远端检查发现 0085 新增表未列入存储回归清单。同步登录主线后补测。正式环境未执行 0085 和角色授权，未将 #341 合入 main、部署或进行用户验收。
+[登录主线同步与复测](tasks/active/issue341-arrival.md#再同步登录入口与存储回归)已覆盖 80 项出运、权限与浏览器场景。0085 新增表已补入存储测试清单，临时库回归通过。正式环境未执行 0085 和角色授权，未将 #341 合入 main、部署或进行用户验收。
 
 [主线现状](tasks/completed/2027-01-02-341-login/main-CURRENT_STATE.md) · [主线接力](tasks/completed/2027-01-02-341-login/main-AI_HANDOFF.md) · [分支现状](tasks/completed/2027-01-02-341-login/341-CURRENT_STATE.md) · [分支接力](tasks/completed/2027-01-02-341-login/341-AI_HANDOFF.md)
