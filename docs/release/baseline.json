@@ -8696,6 +8696,18 @@
         "next-348-sync-347-decisions-20270102"
       ],
       "changeReason": "按用户 v1.1 决定将按钮简写为「全部列」。同步 #349，保留 D348 本人会话恢复、D351 个人视图顺序与两侧完整证据。"
+    },
+    {
+      "id": "next-material-views-351-sync-356-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "207fc7ea8acfa982cc5d25c938a6ab966e8b3f9a",
+      "sha256": "7079c49f4b7684c8c40ac548e06dce0bf37b763996237bbfec0b2c7ab0e64ced",
+      "mergeOf": [
+        "next-material-views-351-sync-349-decisions-20270102",
+        "next-354-sync-349-decisions-20270102"
+      ],
+      "changeReason": "保留 #356 的逐单申购拆合及待核和 #352 的个人视图与全部列，合并 D354 和 D351 两侧的历史证据。"
     }
   ],
   "pages": [

@@ -20,6 +20,12 @@
 
 v1.1 已通过类型检查、lint、默认和 Next 前端构建、服务端构建、全量测试 1,169 项、发布自测 192 项、PR 基线解析 19 项及下列物料相关专项 35 项。各套件有重叠，无跳过。另用 Chrome 选中「常规跟料」，核实按钮文字与位置，切到「全部列」可见 26 个表头。Excel 回读也保留 26 列。最终 CI 和合并回执见 [#351](https://github.com/clearisok/zhixu-erp/issues/351)。
 
+### 同步逐单物料变更
+
+等待 CI 时主线合入 [#356](https://github.com/clearisok/zhixu-erp/pull/356)。按[同步与复测决定](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8299897079)，从干净的 `feat/351-material-views` · `560e8f1e486254b49ae718d9148d57cb62ce29cd` 同步 main `c8a6168f460c973108d1c5bacf983ab70b4f3233`，形成 `207fc7ea8acfa982cc5d25c938a6ab966e8b3f9a`。合并索引和决策，保留两侧的发布证据并[归档状态和接力](../completed/2027-01-02-352-sync-356/)。核对两个父提交，物料界面、导出逻辑和逐单物料处理各自保持原样。
+
+复跑[申购拆合](../../../server/integration/material-reconciliation.test.ts)与[逐单模拟同步](../../../server/integration/next-window.test.ts) 16 项通过。重新通过类型、lint、默认与 Next 前端构建、服务端构建、全量测试 1,169 项、发布自测 192 项、物料相关专项 35 项和 PR 基线解析 19 项。核实 #356 所在 main 的发布基线检查通过，涉及 1 个界面文件。合并条件仍以最新提交重新触发的全部 CI 为准，暂不部署。
+
 ## v1 原始要求与历史对照
 
 [现有功能改进 v1](https://github.com/clearisok/zhixu-erp/issues/351) · 2027-01-02 12:55（Asia/Shanghai）。Codex 转录用户决定，来源为本次对话中的文字指令及视图栏截图。版本号用于追溯本次改动，原截图未上传。
