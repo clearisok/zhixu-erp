@@ -1,0 +1,46 @@
+{
+  "baselineSha": "3f1560333baf1f02ce0082479e5cb1f2c28ef813",
+  "level": "V2",
+  "pages": [
+    "material"
+  ],
+  "paths": [
+    "features/next-desk/desk.tsx",
+    "features/next-desk/material-demand.tsx",
+    "features/next-desk/material-desk.css",
+    "features/next-desk/material-desk.tsx",
+    "features/next-desk/material-settings.tsx",
+    "features/next-desk/order-group-bar.tsx"
+  ],
+  "visibleDifference": "物料详情与出运建议沿用连续滚动。物料详情固定平铺，去掉原核对、仅看待确认和分组切换。订单组编辑、字段配置、设置、导出与刷新并列，紧凑保留筛选和个人视图。涤纶线显示按每筒规格换算的依据或待核，单位换算中该单位对只读。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue362-material-layout-spec.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue362-material-layout-spec.md",
+    "docs/tasks/active/issue362-images/combined-desktop.png",
+    "docs/tasks/active/issue362-images/combined-mobile.png",
+    "docs/tasks/active/issue362-images/combined-personal.png",
+    "docs/tasks/active/issue362-images/combined-export.png",
+    "docs/tasks/active/issue362-images/combined-advice.png",
+    "docs/tasks/active/issue362-images/combined-advice-mobile.png",
+    "docs/tasks/active/issue362-images/before.png",
+    "docs/tasks/active/issue362-images/after.png",
+    "docs/tasks/active/issue362-images/before-mobile.png",
+    "docs/tasks/active/issue362-images/mobile.png",
+    "docs/tasks/active/issue362-images/fields.png",
+    "docs/tasks/active/issue362-images/groups.png",
+    "docs/tasks/active/issue362-images/export.png",
+    "docs/tasks/active/issue362-images/advice.png",
+    "docs/tasks/active/issue362-images/history.png",
+    "docs/tasks/active/issue362-images/units.png",
+    "docs/tasks/active/issue362-images/to-count.png",
+    "docs/tasks/active/issue362-images/to-yards.png",
+    "docs/tasks/active/issue362-images/settings.png",
+    "server/integration/next-field-groups.integration.test.mjs",
+    "server/integration/next-ledger-viewport-ui.integration.test.mjs",
+    "server/integration/next-personal-groups.integration.test.mjs",
+    "server/integration/next-tracking.integration.test.mjs"
+  ]
+}
