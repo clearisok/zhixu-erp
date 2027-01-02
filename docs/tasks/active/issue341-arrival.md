@@ -64,4 +64,12 @@ node --import tsx --test server/integration/edge-runtime.test.ts server/integrat
 
 仅 3 份共享状态文档存在文本冲突。保留[主线](../completed/2027-01-02-341-timezone/main-CURRENT_STATE.md)和[原分支](../completed/2027-01-02-341-timezone/341-CURRENT_STATE.md)的状态、接力及 934 条原证据。两份受保护的文档原文未变，追加本次同步证据。主线 3 个非文档文件、分支 28 个非文档文件与各自来源一致。复核个人服务独占的只读时区挂载、禁止创建缺失路径、Python 语法及离线上海跨年换日。未操作内网服务或真实附件。
 
-复测 `Decisions:`、`Arrival decisions UI`、`storage v2` 共 8 项通过。应用和迁移文件无差异，浏览器复测使用前述同源 Next 构建。发布检查以 `c92caff17308eacd328d8a5668bdfb2b5a6ab998` 为基线，通过 7 个界面文件检查，发布基线回归 192 项通过，无跳过。
+复测 `Decisions:`、`Arrival decisions UI`、`storage v2` 共 8 项通过。应用和迁移文件无差异，浏览器复测使用前述同源 Next 构建。发布检查以 `c92caff17308eacd328d8a5668bdfb2b5a6ab998` 为基线，通过 7 个界面文件检查，发布基线回归 192 项通过，无跳过。该版 `a7ae73c7` 三项远端检查均通过，含[服务端检查](https://github.com/clearisok/zhixu-erp/actions/runs/53254597437/job/164919449923)。
+
+## 复用主线证据读取与个人会话复测
+
+2027-01-02 · [同步范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567) · [#349 主线](https://github.com/clearisok/zhixu-erp/commit/1728959f396ab442df32af9f2e438147b75785d0) · [开发分支同步提交](https://github.com/clearisok/zhixu-erp/commit/d83f1ef4de66567bdb9663407f9c4955c5920c89)。双亲为 `a7ae73c7dc2b142f48224f4111eb47c7f75e6847` 与 `1728959f396ab442df32af9f2e438147b75785d0`。保留[主线](../completed/2027-01-02-341-recovery/main-CURRENT_STATE.md)、[分支](../completed/2027-01-02-341-recovery/341-CURRENT_STATE.md)的状态与接力。原有 939 条证据完整保留，两份文档各追加一条同步证据。
+
+个人会话恢复沿用 [#348](issue348-recovery.md) 的权限及来源范围。两侧都已处理历史文档体积增长，最终采用主线 `tests/release-baseline-guard.test.mjs` 每批 64 条的原始实现，取代本分支此前按摘要分组的测试方案。所有历史条目继续逐项核验，读取上限、证据与哈希不变。22 个主线非文档文件与 27 个分支独有非文档文件分别与对应父提交相同，保留存储表清单修正。
+
+`d83f1ef4` 类型、lint、Next 与服务端构建、项目测试 1169 项、发布回归 192 项、主线基线检查和模拟个人连接 7 项通过。出运、个人账号、登录及迁移组合测试在普通 Next 构建下通过 93 项。另 1 项 `next-personal-account-ui` 等待「验证并保存」超时。该路由仅由 Junto 构建启用，按 `ops/junto-next/build.sh` 在干净提交下使用隔离夹具重测，结果回链 [#341](https://github.com/clearisok/zhixu-erp/issues/341) 和 [PR #350](https://github.com/clearisok/zhixu-erp/pull/350)。未修改构建限制或测试断言，未连接真实账号。
