@@ -1,6 +1,6 @@
 # 织序 Next · R16 生产排单整合
 
-2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md)
+2027-01-02 · main **ae6a0f6d4de2e338ad9b414a281687bae7191e86** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md)
 
 Next 保留主线的工具箱授权、合同复核、报价、国内领料与月度加工记录。R16 三栏工作台继续使用原排单、订单、物料和实绩服务。生产排单工作区使用 0085，主线 0084 工具箱权限保持原样。未导入体验数据。确认下线单列结束差额，只有暂停退回余量。零排量占位保留于订单详情。提交结果未知时先核对原请求。
 
@@ -14,4 +14,6 @@ Next 保留主线的工具箱授权、合同复核、报价、国内领料与月
 
 已同步 [#352 物料视图](tasks/active/issue351-material-views.md)。自建视图优先，全部列置尾。
 
-[同步前排单](tasks/completed/2027-01-02-336-sync-352/336-CURRENT_STATE.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-352/main-CURRENT_STATE.md)
+已同步 [#355 合同复核](tasks/active/issue353-contract-queue.md)。保留金额对照、本人按批次确认和原回执校验。
+
+[同步前排单](tasks/completed/2027-01-02-336-sync-355/336-CURRENT_STATE.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-355/main-CURRENT_STATE.md)

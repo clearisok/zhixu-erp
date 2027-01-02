@@ -8,6 +8,10 @@
 
 2027-01-02 · Active · [下线与返排修订](https://github.com/clearisok/zhixu-erp/pull/336#issuecomment-8282595943)。[确认下线](../features/production-scheduling/line-feedback.ts) 以本段最终实产结束，按原排量记结束差额。取消单独短装确认步骤，保留旧记录。只有暂停把余量退回待排。差额不计实产，不触发出运或关账。日报盘点差异保留原核对规则。[排单命令](../features/production-scheduling/server/production-plan-client.ts) 复用原待核对机制，按用户和标签页保存请求，只有原回执查无结果时允许手动重试。
 
+### D353 · 合同复核与上传授权分开
+
+2027-01-02 · Active · [用户决定 v1](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091)。Next 内网面料、辅料合同的复核只加入当前批次待上传清单，取代此前复核后直接确认上传本份的交互。本人在批次清单确认后才可对列明的单据逐份授权。保留 D326-F 全部附件、主单与回执检查。扫描件金额减艾诺科总额为差额，缺值不作比较。见[复核记录](../tools/ainuoke-bridge/ainuoke_bridge/contract_queue.py)、[本人服务](../tools/ainuoke-bridge/ainuoke_bridge/personal_tools.py)和[隔离验收](tasks/active/issue353-contract-queue.md)。
+
 ### D351 · Next 物料详情的个人视图与全部列
 
 2027-01-02 · Active · [用户指令与对照 v1.1](tasks/active/issue351-material-views.md)。替代 D239-P 中保留四个内置视图的规定。[物料详情](../features/next-desk/material-desk.tsx)先列个人视图和「更多字段组」，末尾只保留「全部列」。[v1.1 文案修订](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8300220098)取消按钮上的列数，保持导出接口原有标识。恢复本机有效选择，无有效选择时显示全部列。沿用个人组顺序、账号隔离、字段键及导出计算。单据事件中的入库与出运仍可查看。

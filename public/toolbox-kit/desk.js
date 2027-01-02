@@ -347,13 +347,57 @@ window.deskClient = (() => {
       before + "<mark>" + escape(master[gap.index]) + "</mark>" + after + "</div></div>";
   }
 
+  function amounts(job, escape) {
+    const values = job.amounts;
+    if (job.kind !== "contract" || !values) return "";
+    const unit = values.currency && !["RMB", "CNY"].includes(values.currency) ? " " + escape(values.currency) : "";
+    const value = (number, missing) => number == null ? missing : escape(number) + unit;
+    const different = values.delta != null && values.delta !== "0.00";
+    return '<div class="wo-amounts">' +
+      '<span>扫描件</span><b>' + value(values.scan, "未识别") + '</b>' +
+      '<span>艾诺科</span><b>' + value(values.master, "未取得") + '</b>' +
+      '<span title="扫描件减艾诺科">差额</span><b' + (different ? ' class="wo-difference"' : '') + '>' +
+      value(values.delta, "无法比较") + '</b></div>';
+  }
+
+  function reviewBox(job, action, escape) {
+    if (!uploadWrites) return "";
+    if (job.batch_ready) return '<div id="reviewBox" class="note">核对通过，已在本批待上传清单中。</div>';
+    if (job.reviewId) {
+      return '<div id="reviewBox" class="note"><strong>已复核，等待本批统一确认</strong><p>' +
+        escape(job.batch_reason) + '</p>' + action("contract-review", "撤销复核", "sub") + "</div>";
+    }
+    return '<div id="reviewBox" class="warning"><strong>' + escape(job.batch_reason) +
+      '</strong><p>请核对合同编号、供方、金额、页码和签章。加入后需在本批确认上传。</p>' +
+      action("contract-review", "复核通过，加入待上传", "primary") + "</div>";
+  }
+
+  async function stageContract(job, button) {
+    if (identityLost || button.disabled || !uploadWrites) return;
+    button.disabled = true;
+    try {
+      const result = await api("batches/" + job.batch_id + "/contract-review", {
+        action: job.reviewId ? "remove" : "add",
+        id: job.id, revision: job.revision, number: job.number, reviewId: job.reviewId,
+      });
+      if (identityLost || !button.isConnected) return;
+      byId("modal").close();
+      toast(result.pending ? "已加入待上传，尚未发送" : "已撤销复核");
+    } catch (error) {
+      if (button.isConnected) {
+        byId("modal").querySelector(".err").textContent = error.message;
+        button.disabled = false;
+      }
+    }
+  }
+
   function ready() {
     status.batch_enabled = true;
     if (planRule) showRule();
     if (!autoUploads || !reviewWrites) {
       if (!autoUploads) byId("autoSwitch").disabled = true;
       const limit = () => {
-        if (uploadWrites && !autoUploads) byId("modeNote").textContent = "核对后手动确认单份或批量上传。";
+        if (uploadWrites && !autoUploads) byId("modeNote").textContent = "合同复核后加入待上传，由本人统一确认。";
         if (!uploadWrites) byId("modeNote").textContent = intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。";
         if (!reviewWrites) byId("reviewMode").textContent = reviewLimit;
       };
@@ -393,6 +437,10 @@ window.deskClient = (() => {
     bindRecheck,
     reportStatus,
     supplierComparison,
+    amounts,
+    contractQueue: (job) => intranet && job.kind === "contract" && job.batch_review,
+    reviewBox,
+    stageContract,
     autoUploads,
     reviewWrites,
     reviewLimit,

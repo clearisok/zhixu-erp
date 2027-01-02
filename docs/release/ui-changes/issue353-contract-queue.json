@@ -1,0 +1,21 @@
+{
+  "baselineSha": "cf92acd162f50259092ac0ae0d02a579f26c8fda",
+  "level": "V2",
+  "pages": ["navigation"],
+  "paths": [
+    "public/toolbox-kit/desk.css",
+    "public/toolbox-kit/desk.js"
+  ],
+  "visibleDifference": "批次报告和单份合同显示扫描件、艾诺科和差额。复核仅加入待上传，可撤销，在本批清单统一确认。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue353-contract-queue.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue353-contract-queue.md",
+    "docs/tasks/active/evidence/issue353-contract-queue/contract-amounts.png",
+    "docs/tasks/active/evidence/issue353-contract-queue/contract-queue-390.png",
+    "server/integration/toolbox-writes-ui.integration.test.mjs",
+    "server/integration/toolbox-edge-permissions.integration.test.mjs"
+  ]
+}

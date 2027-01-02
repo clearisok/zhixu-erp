@@ -490,6 +490,51 @@ class UploadCheck(TestCase):
         self.file.write_text("e"*64)
         self.recheck_then_approve()
 
+    def test_contract_comparison_does_not_guess_missing_money_or_round(self):
+        from ainuoke_bridge.contract_queue import compare_amounts, amount_note
+
+        def evaluate(scan, master, matched=True):
+            return compare_amounts(dict(scan=dict(amount=scan), api=dict(
+                matched=matched, records=[{"合同总额": master, "币种": "RMB"}])))
+
+        for scan, master, expected in [
+            ("1,234.55", "1234.56", "-0.01"), ("7.01", "7.00", "+0.01"),
+            ("7.2300", "7.23", "0.00"), ("7.2301", "7.23", "+0.0001"),
+            ("9,999,999,999,999,999.11", "9999999999999999.12", "-0.01"),
+            ("", "12", None), ("1e3", "12", None), ("12", None, None),
+        ]:
+            self.assertEqual(evaluate(scan, master)["delta"], expected)
+        missing = evaluate("", "12345.6000")
+        self.assertEqual(missing["master"], "12,345.60")
+        self.assertIn("未识别", amount_note(missing))
+        self.assertIn("不符", amount_note(evaluate("10", "12")))
+        self.assertIsNone(evaluate("6", "6", False)["master"])
+        self.assertIsNone(compare_amounts({"api": {"matched": True, "records": [{}, {}]}})["delta"])
+
+    def test_pending_contract_cannot_authorize_a_changed_or_expired_snapshot(self):
+        import queue_db as q
+        from ainuoke_bridge.contract_queue import ContractQueue, Decision, snapshot
+        choices = ContractQueue()
+        job = dict(id="job", revision=4, source="source", number="M2600102",
+                   sha="original", start=1, end=2, info='{"amount":"24.90"}')
+        choices.pending["job"] = Decision("key", "batch", 4, "session", "permission",
+                                          snapshot(job), time.monotonic() + 10)
+        def mode(row=job, bid="batch", generation="session", grant="permission", key="key"):
+            return choices.submission_mode(row, bid, generation, grant, "batch", {"job": key})
+
+        self.assertEqual(mode(), "review")
+        for change in [dict(start=2), dict(sha="changed"), dict(revision=5),
+                       dict(number="F2600011"), dict(info='{"amount":"24.91"}')]:
+            with self.assertRaises(q.Problem):
+                mode(row=dict(job, **change))
+        for change in [dict(bid="other"), dict(generation="another"), dict(grant="reissued"),
+                       dict(key="canceled"), dict(key=None)]:
+            with self.assertRaises(q.Problem):
+                mode(**change)
+        with patch("ainuoke_bridge.contract_queue.monotonic", return_value=time.monotonic()+11):
+            with self.assertRaises(q.Problem):
+                mode()
+
     def test_missing_shanghai_zone_needs_new_consent_after_recovery(self):
         import fabric
         self.queued_contract()
