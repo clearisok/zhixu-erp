@@ -28,3 +28,30 @@ PostgreSQL 使用一次性库和合成单据。覆盖一次多票回滚、选择
 仅已出库、仍有剩余数量的分配可选择。本次日期最早为所选明细的最晚出库日，有到港记录时也不得早于到港日。尚未出库的兄弟行不能勾选，也不推迟已发物料的收货。出库依据逐行核对，身份、归属或成员变化不能扩大收货范围。未报关快递在到厂弹窗可先转入原独立快递核验，未匹配记录会在保存前提示影响。
 
 原预计补录截止日前的未归批票，即使尚无结论也按历史待确认查询。新登记有到港或部分到厂时按实际进度显示。完整、无差异且没有先前分批或到港的整票明确全选后复用旧签收，其余登记使用 0087。
+
+## 验收入口与结果
+
+2027-01-02 · [业务代码 326ce8c3](https://github.com/clearisok/zhixu-erp/commit/326ce8c3029194d766dd755b89a796e09e6a4e3b) · [相对主线](https://github.com/clearisok/zhixu-erp/compare/3f1560333baf1f02ce0082479e5cb1f2c28ef813...326ce8c3029194d766dd755b89a796e09e6a4e3b)。使用真实 Chromium、隔离 PostgreSQL 16 和合成单据。以下是 Next 页面操作记录，未接入正式库。
+
+| 从哪里操作 | 应看到的结果 | 浏览器记录 |
+|---|---|---|
+| 在出运批次 `/transit` 勾选两票 | 同船按钮显示勾选数，未选发票不受影响 | [桌面总表](issue341-freight-images/select.png) |
+| 同船登记到港 | 看清两票、合同、分配行和日期。两票同步到港，物料实收为零 | [手机确认](issue341-freight-images/port.png) |
+| 进入其中一票的单合同，选明细并填写本次数量 | 打开时未默认全选，超过可收数量不能确认。一次收到 25 米，仅累计 25 米 | [桌面分批](issue341-freight-images/quantity.png) |
+| 返回总表继续登记到厂 | 显示 25 / 60 米。再收 35 米后第一票共 60 米，第二票仍为已到港 | [手机进度](issue341-freight-images/partial.png) |
+
+出运专项额外覆盖大票跨合同明细、取消、核对、归并、独立快递、历史、旧签收互锁、单据补齐、并发与范围变化。用户业务验收、合并、真实迁移和上线均未执行。
+
+### 可复核的检查
+
+- `npm run typecheck`、`npm run lint -- --ignore-pattern '.tmp-341/**'`、`sh ops/junto-next/build.sh` 均通过。构建使用干净的业务代码提交。
+- `npm test` 通过 1,175 项。独立执行 `npm run test:release-baseline` 通过 192 项。各套件按自身结果列示，不累加。
+- 在该 Next 构建上运行以下 PostgreSQL、浏览器和业务回归，共 150 项通过、0 跳过。桌面 1440 × 960 和触屏 390 × 844 均验证了同船两票到港、一票两次到厂与另一票状态保持。
+- 发布基线使用 `npm run check:release-baseline -- --base-sha 3f1560333baf1f02ce0082479e5cb1f2c28ef813`。本次 8 个 UI 文件的影响范围见[变更记录](../../release/ui-changes/issue341-freight.json)。
+
+```sh
+WEAVEOPS_TEST_JUNTO=1 WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-concurrency=2 \
+  server/integration/{next-follow-up,direct-freight-ui,next-start-follow,next-tracking,gps-ui,next-ledger-viewport-ui,next-personal-groups,gps,material-field-groups}.integration.test.mjs \
+  server/integration/{direct-freight,follow-page,follow-up,gps-model,next-tracking-index,start-follow,next-quantities}.test.mjs \
+  server/integration/{migration-activation,ainuoke-storage-v2,fresh-start,production-board}.integration.test.ts
+```
