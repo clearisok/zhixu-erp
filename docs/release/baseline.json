@@ -9212,6 +9212,15 @@
       "sha256": "cd483c22c1a4185b8e300ae3dae73bcf3cd2b9504c3f67135f05ed242589383c",
       "supersedes": "next-335-cost-receipts-350-decisions-20270102",
       "changeReason": "保留既有决策和证据，追加 D359。按本人 PP 只读核对付款资料并成对下载，原收票入口与分项授权保留。"
+    },
+    {
+      "id": "next-359-payments-360-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ad60dcc9cca6647cb807076b04fbd42b4c278432",
+      "sha256": "cd483c22c1a4185b8e300ae3dae73bcf3cd2b9504c3f67135f05ed242589383c",
+      "supersedes": "next-359-payments-decisions-20270102",
+      "changeReason": "同步 #360 上传进度和回执修复。主线未改动决策日志，用实际双亲提交复核 D359 及此前全部决策。"
     }
   ],
   "pages": [

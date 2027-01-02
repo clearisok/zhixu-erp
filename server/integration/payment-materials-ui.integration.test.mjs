@@ -137,6 +137,14 @@ test("payment materials · one click, two verified files, invalidation and uploa
           await screen("payments-ready-"+width);
         }
         await size(1440);
+        // Observe real link clicks separately from the files Chrome permits on disk.
+        await evaluate(`(()=>{
+          window.ppDownloadAttempts=[];
+          document.addEventListener("click",e=>{
+            if(e.target.matches?.("a[download]")) window.ppDownloadAttempts.push(e.target.download);
+          },true)
+        })()`);
+        const attempts = () => evaluate("[...window.ppDownloadAttempts].sort()");
         await action();
         await has("请在下载列表中核实");
         await has("请允许本站自动下载多个文件");
@@ -144,24 +152,12 @@ test("payment materials · one click, two verified files, invalidation and uploa
         const files = ["PP00000001_付款申请单与采购合同_A4.pdf","PP00000001_增值税发票_A5双份.pdf"];
         for (let i=0;i<120 && (await readdir(downloads)).filter(n=>n.endsWith(".pdf")).length<2;i++) await delay(50);
         assert.deepEqual((await readdir(downloads)).sort(),files);
+        assert.deepEqual(await attempts(),files);
         execFileSync(runtime, ["-B", "server/integration/payment_pdf_check.py", ...files.map(n=>join(downloads,n))]);
         if (evidence) {
           for (const file of files) await copyFile(join(downloads,file),join(evidence,file));
           t.diagnostic("Payment files " + evidence);
         }
-        await action();
-        await ready();
-        // Chrome may silently reject automatic downloads. The UI must never assert that
-        // either file reached disk and must offer a fresh check before retrying.
-        await command("Browser.setDownloadBehavior", {behavior:"deny"});
-        await enter("PP000000001");
-        await action();
-        await ready();
-        await action();
-        await has("请允许本站自动下载多个文件");
-        assert.doesNotMatch(await evaluate("document.body.innerText"), /下载成功|已保存|已下载两份/);
-        assert.deepEqual((await readdir(downloads)).sort(),files);
-        await command("Browser.setDownloadBehavior",{behavior:"allow", downloadPath:downloads});
         await action();
         await ready();
         // Simulate an interrupted second part *after* the server verified the pair. The
@@ -174,6 +170,7 @@ test("payment materials · one click, two verified files, invalidation and uploa
         await action();
         await has("双份校验失败");
         await noDownload();
+        assert.deepEqual(await attempts(),files);
         assert.deepEqual((await readdir(downloads)).sort(),files);
         await action();
         await ready();
@@ -181,7 +178,22 @@ test("payment materials · one click, two verified files, invalidation and uploa
         await action();
         await has("付款单或附件已变化");
         await noDownload();
+        assert.deepEqual(await attempts(),files);
         await fault("");
+        // Chrome may silently reject automatic downloads. The UI must never assert that
+        // either file reached disk and must offer a fresh check before retrying.
+        // Keep the policy until this isolated browser exits. Chrome queues saves
+        // asynchronously and can otherwise release a late download into the next case.
+        await command("Browser.setDownloadBehavior", {behavior:"deny"});
+        await enter("PP000000001");
+        await action();
+        await ready();
+        await action();
+        await has("请允许本站自动下载多个文件");
+        assert.doesNotMatch(await evaluate("document.body.innerText"), /下载成功|已保存|已下载两份/);
+        assert.deepEqual(await evaluate("window.ppDownloadAttempts.slice(2).sort()"),
+          files.map(file => file.replace("PP00000001_", "PP000000001_")));
+        assert.deepEqual((await readdir(downloads)).sort(),files);
         await action();
         await ready();
         await bind();
