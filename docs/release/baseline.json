@@ -9230,6 +9230,18 @@
       "sha256": "200d253beff1e927780bcf5a77a1f423da3e8b54300c9e7ee864ff50d17a87f4",
       "supersedes": "next-335-cost-receipts-350-decisions-20270102",
       "changeReason": "追加 D362 的物料平铺、入口和按规格换算范围，保留原有交付及业务决定。"
+    },
+    {
+      "id": "next-362-scroll-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "aebc0b37c2bcbc3012e07ad76c07c1708206b3fb",
+      "sha256": "b18fbad76613701b6504090b0cde8b706af8e782cce8ee61bc8864c4f04f34f8",
+      "mergeOf": [
+        "next-358-upload-sync-decisions-20270102",
+        "next-362-material-layout-spec-decisions-20270102"
+      ],
+      "changeReason": "保留 D358 连续滚动与 D362 紧凑平铺、规格换算及主线完整历史。"
     }
   ],
   "pages": [

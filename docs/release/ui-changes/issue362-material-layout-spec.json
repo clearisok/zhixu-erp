@@ -19,6 +19,12 @@
   },
   "evidence": [
     "docs/tasks/active/issue362-material-layout-spec.md",
+    "docs/tasks/active/issue362-images/combined-desktop.png",
+    "docs/tasks/active/issue362-images/combined-mobile.png",
+    "docs/tasks/active/issue362-images/combined-personal.png",
+    "docs/tasks/active/issue362-images/combined-export.png",
+    "docs/tasks/active/issue362-images/combined-advice.png",
+    "docs/tasks/active/issue362-images/combined-advice-mobile.png",
     "docs/tasks/active/issue362-images/before.png",
     "docs/tasks/active/issue362-images/after.png",
     "docs/tasks/active/issue362-images/before-mobile.png",
