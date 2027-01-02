@@ -302,7 +302,7 @@ test("hosted costing • isolated receipts, session recheck, retry and factory q
         "content-type": "application/json",
         origin: "http://localhost",
       },
-      ...(path === "sync" ? { method: "POST", body: JSON.stringify({ style: " d-a ", factory, exchangeRate: "6.5" }) } : {}),
+      ...(path === "sync" ? { method: "POST", body: JSON.stringify({ requestId: crypto.randomUUID(), style: " d-a ", factory, exchangeRate: "6.5" }) } : {}),
     });
   async function start(cookie, factory) {
     source = Promise.withResolvers();
@@ -311,7 +311,9 @@ test("hosted costing • isolated receipts, session recheck, retry and factory q
     const { progress } = await response.json();
     assert.equal(progress.query, "D-A");
     assert.equal(progress.factory, factory);
-    assert.deepEqual((await (await call("history")).json()).progress, progress);
+    // The 202 acknowledges admission. Progress may advance before the next GET.
+    assert.deepEqual((await (await call("history")).json()).progress,
+      { ...progress, done: 1, total: 4 });
     return "progress/" + progress.jobId;
   }
   const inactive = await start("original");

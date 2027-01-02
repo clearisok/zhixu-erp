@@ -1,4 +1,7 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
+import type { Pool } from "pg";
+import { HostedCosting } from "./hosted.js";
+import { digest, HostedLedger, inspect, requestKey, traceCost } from "./receipts.js";
 import { lstatSync, mkdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isAbsolute, join } from "node:path";
@@ -40,7 +43,8 @@ export function createCosting(
   read: Reader = localReader(home),
   background = false,
   directory?: CostDirectory,
-): CostingRoute {
+  pool?: Pool,
+): CostingRoute & { drain(): Promise<void> } {
   if (!isAbsolute(home)) throw new Error("invalid_costing_home");
   const folder = join(home, "zhixu");
   mkdirSync(folder, { mode: 0o700, recursive: true });
@@ -57,10 +61,8 @@ export function createCosting(
   // The source account handles one read at a time. Its progress is private.
   type Job = { user: string; progress: Progress & { jobId?: string; query?: string; factory?: string } };
   let job: Job | undefined;
-  // Keep only short-lived completion receipts. The evidence remains private
-  // to the user's ledger, and a later sync cannot replace an earlier result.
-  const receipts = new Map<string, { user: string; reportId?: string; error?: string }>();
-  return async (request, response, { identityAuthority, allowedOrigins }) => {
+  const hosted = background ? new HostedCosting(folder, read, directory, pool) : undefined;
+  const route: CostingRoute = async (request, response, { identityAuthority, allowedOrigins }) => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     const authorize = async () => {
@@ -90,26 +92,31 @@ export function createCosting(
         "请勿在地址中指定查询条件",
       );
     const write =
-      request.method === "POST" && (path === "/sync" || path === "/rate");
+      request.method === "POST" && (path === "/sync" || path === "/rate" || (!!hosted && path === "/resolve"));
     if (write) assertMutationBoundary(request, allowedOrigins);
     const input = write ? await readJsonBody(request, 4096) : {};
     const user = await authorize();
-    const progress = () => (job?.user === user ? job.progress : null);
+    const name = createHash("sha256").update(user).digest("hex");
+    const file = join(folder, name + ".sqlite");
+    const progress = () => hosted
+      ? inspect(file, ledger => hosted.progress(file, ledger?.running()))
+      : job?.user === user ? job.progress : null;
     if (request.method === "GET" && path === "/progress")
       return sendJson(response, 200, { progress: progress() });
     const poll = request.method === "GET" && /^\/progress\/([a-f0-9-]{36})$/.exec(path);
     if (poll) {
-      const id = poll[1];
-      if (progress()?.jobId === id)
-        return sendJson(response, 200, { progress: progress() });
-      const receipt = receipts.get(id);
-      if (!receipt || receipt.user !== user)
-        throw new HttpError(404, "costing_expired", "同步状态已失效，请查看核算历史");
-      if (receipt.error) throw new HttpError(422, "costing_failed", receipt.error);
-      return sendJson(response, 200, { progress: null, reportId: receipt.reportId });
+      if (hosted && requestKey.test(poll[1]) && hosted.receipt(file, poll[1], response)) return;
+      throw new HttpError(404, "costing_unknown", "尚未查到本次回执，请核对是否受理");
     }
-    const name = createHash("sha256").update(user).digest("hex");
-    const file = join(folder, name + ".sqlite");
+    if (hosted && write) {
+      try {
+        return await hosted.submit(file, path === "/sync" ? "sync" : path === "/rate" ? "rate" : "resolve",
+          input, authorize, response);
+      } catch (error) {
+        if (error instanceof CostError) throw new HttpError(422, "invalid_costing", error.message);
+        throw error;
+      }
+    }
     if (search) {
       const q = costSearchQuery(url.searchParams);
       if (q === undefined)
@@ -120,7 +127,12 @@ export function createCosting(
       await authorize();
       return sendJson(response, 200, { matches });
     }
-    const ledger = new Ledger(file);
+    if (hosted && request.method === "GET" && path === "/history")
+      return inspect(file, ledger => sendJson(response, 200, {
+        history: ledger?.list() ?? [], progress: hosted.progress(file, ledger?.running()),
+        receipts: ledger?.recent() ?? [], scope: name,
+      }));
+    const ledger = hosted ? new HostedLedger(file, true) : new Ledger(file);
     const state = (report?: Report) =>
       sendJson(response, 200, {
         report,
@@ -132,6 +144,19 @@ export function createCosting(
         if (path === "/history") return state();
         const match = /^\/(report|export)\/([a-f0-9-]{36})$/.exec(path);
         if (match) {
+          const id = request.headers["x-costing-request"];
+          if (hosted && id !== undefined && ledger instanceof HostedLedger) {
+            const receipt = typeof id === "string" && requestKey.test(id) ? ledger.find(id) : undefined;
+            if (!receipt || receipt.reportId !== match[2] || match[1] !== "report")
+              throw new HttpError(404, "costing_unknown", "未找到本次核算结果");
+            const report = ledger.verified(receipt);
+            const factory = receipt.focus ?
+              report.contracts.find(c => digest(costStyle(c.factory)) === receipt.focus)?.factory : undefined;
+            traceCost(receipt.id, "retrieve", receipt.started, "verified");
+            return sendJson(response, 200, {
+              jobId: receipt.id, report, factory, history: ledger.list(), progress: progress(),
+            });
+          }
           const report = ledger.get(match[2]);
           if (match[1] === "report") return state(report);
           const { exportReport } = await import("../../tools/cost/export.js");
@@ -185,41 +210,6 @@ export function createCosting(
             throw new CostError("登录已变更，未保存新记录");
           return evidence;
         };
-        if (background) {
-          const id = randomUUID();
-          current.progress.jobId = id;
-          current.progress.query = factory ?? style;
-          // A full read can exceed the public proxy's request lifetime.
-          // Race only collection, so a late source reply cannot write.
-          const run = async () => {
-            let timer: NodeJS.Timeout | undefined;
-            try {
-              const timeout = new Promise<never>((_, reject) => {
-                timer = setTimeout(() => reject(new CostError("同步超时，请重试")), 300_000);
-              });
-              const evidence = await Promise.race([collect(), timeout]);
-              const store = new Ledger(file);
-              try {
-                const report = store.sync(evidence, style, input.exchangeRate);
-                receipts.set(id, { user, reportId: report.id });
-              } finally {
-                store.close();
-              }
-            } catch (error) {
-              const reason = error instanceof CostError ? error.message :
-                error instanceof HttpError && [401, 403].includes(error.status)
-                  ? "登录或权限已变更，未保存新记录"
-                  : "同步失败，请检查只读连接或稍后重试";
-              receipts.set(id, { user, error: reason });
-            } finally {
-              clearTimeout(timer);
-              setTimeout(() => receipts.delete(id), 600_000).unref();
-              job = undefined;
-            }
-          };
-          void run();
-          return sendJson(response, 202, { progress: current.progress });
-        }
         try {
           const evidence = await collect();
           if (response.destroyed) return;
@@ -238,4 +228,5 @@ export function createCosting(
       ledger.close();
     }
   };
+  return Object.assign(route, { drain: async () => hosted?.drain() });
 }

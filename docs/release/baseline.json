@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31",
+  "baselineSha": "13c91cd360b1acc59208325679cd3ab189c7ad3c",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9077,6 +9077,132 @@
       "sha256": "a9e4d8212403a5384c4d6ce491c78190e66c16198031dc4aa55b63864c681d2e",
       "supersedes": "next-341-356-sync-rules-20270102",
       "changeReason": "在 #336 主线与出运整合提交核实原出运和逐单物料业务规则未变，保留历史证据和原有授权范围。"
+    },
+    {
+      "id": "next-335-cost-receipts-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e8c8710f0cf5eb53d3a1f9e04e3a0bb9c04bcbe0",
+      "sha256": "48fc381dc751d893fbc16f9211d6c0c663e457c764a87432faf91d5cb40a7ae7",
+      "supersedes": "next-review-257-integrate-decisions-20270102",
+      "changeReason": "在原有决定后记录 #335 同事务回执与换版保护，保留原口径、历史和权限。"
+    },
+    {
+      "id": "next-335-cost-receipts-main-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "95b5c15fb1f8bdcf1ddf94c1816369deffa27c60",
+      "sha256": "bd9ff9a4488e09e7d478a3ebb8fd4eee8ea928a5269ce96de5997da2e7fe6461",
+      "mergeOf": [
+        "next-326-contract-files-main-decisions-20270102",
+        "next-335-cost-receipts-20270102"
+      ],
+      "changeReason": "同步 #340 后的主线，在同一决策文件保留 D326-F、被替代的 D326-E 和 #335 核算回执决定。两条记录均沿用原始提交与证据。"
+    },
+    {
+      "id": "next-335-cost-receipts-344-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "908c5f439f195ec640b977c97f0ad278c412e62f",
+      "sha256": "40a22b8a4f8bae6df9233e0603dd9328c01f81bc721bcc79abd38b65bcfe3df6",
+      "mergeOf": [
+        "next-309-344-contract-sync-decisions-20270102",
+        "next-335-cost-receipts-main-20270102"
+      ],
+      "changeReason": "保留 #344 国内领料补采和出运故障隔离修订、先前 #340 附件防重决定及 #335 核算保存与查回决定。"
+    },
+    {
+      "id": "next-335-cost-receipts-343-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8adc39d64b9547df7c7c43ae88dfb51d544eda57",
+      "sha256": "38b934eb7734843f153ded68a6183b92a3bb5cb83a1f8f5746e5e3a228dce001",
+      "mergeOf": [
+        "next-login-342-344-decisions-20270102",
+        "next-335-cost-receipts-344-decisions-20270102"
+      ],
+      "changeReason": "保留 #343 登录前访问限制及两处旧决定的替代说明，同时保留 #335 的核算回执、#344 领料补采和 #340 附件防重证据。"
+    },
+    {
+      "id": "next-335-cost-receipts-347-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "be568d52651b6ab50f4fb2b37310ec23df85d2d9",
+      "sha256": "38b934eb7734843f153ded68a6183b92a3bb5cb83a1f8f5746e5e3a228dce001",
+      "supersedes": "next-335-cost-receipts-343-decisions-20270102",
+      "changeReason": "同步 #347 个人服务时区修复。主线没有改动决策日志，以本轮真实双亲提交复核并保留登录和核算决定全文。"
+    },
+    {
+      "id": "next-335-cost-receipts-349-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "9ac57a74e37d4feadca4ff8d74b17dbb89544ecf",
+      "sha256": "1f1e155bdc8a55290b82d4f4124eb1741f86beb323cb0cfd278834be9795afaa",
+      "mergeOf": [
+        "next-348-sync-347-decisions-20270102",
+        "next-335-cost-receipts-347-decisions-20270102"
+      ],
+      "changeReason": "同步 #349 后保留 D348 个人会话恢复、D335 成本核算保存与关停保护，以及 D221-P 和 D332 的替代说明。"
+    },
+    {
+      "id": "next-335-cost-receipts-356-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "90f91b66ada6d12c86ddf0453f0060737abc08e6",
+      "sha256": "f088a449ab4b27edbff0ccb02f4fb4c413a1d30f46150e3bc9aa6f8da6e0637e",
+      "mergeOf": [
+        "next-354-sync-349-decisions-20270102",
+        "next-335-cost-receipts-349-decisions-20270102"
+      ],
+      "changeReason": "同步 #356 后保留 D354 逐单物料拆合与缺失隔离、D348 个人会话恢复和 D335 成本核算保存与关停保护。"
+    },
+    {
+      "id": "next-335-cost-receipts-352-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "23a96e68cec0e5fc467871f14f4328c2fa759df2",
+      "sha256": "0027970a2510de9e7d6205e934d0ea50185003241ad663a629a90ccb658ca6f9",
+      "mergeOf": [
+        "next-material-views-351-sync-356-decisions-20270102",
+        "next-335-cost-receipts-356-decisions-20270102"
+      ],
+      "changeReason": "同步 #352 后保留 D351 物料详情视图和 D239-P 替代说明、D354 逐单物料规则、D348 个人会话恢复及 D335 核算保存与关停保护。"
+    },
+    {
+      "id": "next-335-cost-receipts-355-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "24699ac6b7e8cbf10103720da4bc9e575a917c98",
+      "sha256": "293d85f5ed541e4f2817cba36e14413876797accd2eac12e81132d7509078ab1",
+      "mergeOf": [
+        "next-353-sync-352-decisions-20270102",
+        "next-335-cost-receipts-352-decisions-20270102"
+      ],
+      "changeReason": "同步 #355 后保留 D353 合同复核与上传授权分离、D351 物料详情视图、D354 逐单物料规则、D348 个人会话恢复及 D335 核算保存与关停保护。"
+    },
+    {
+      "id": "next-335-cost-receipts-336-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7a603c24c862c1f80b8c8e66bb18bee9969c4522",
+      "sha256": "896d9b03736f660bde8f3a8721bdfd7895b5bd4b7386107bc00fdd2ba7c8b469",
+      "mergeOf": [
+        "next-334-contracts-sync-decisions-20270102",
+        "next-335-cost-receipts-355-decisions-20270102"
+      ],
+      "changeReason": "保留 D334 排单 R16 和 D335 核算保存与关停保护的完整决策历史，区分主线与获准发布的核算范围。"
+    },
+    {
+      "id": "next-335-cost-receipts-350-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5f9c3f14351baed13e2094b4ed45282518af2366",
+      "sha256": "d6f34807a236bd38dfba5520381940e6de915e59199f7ce95c2d1b506abfa054",
+      "mergeOf": [
+        "next-341-336-sync-decisions-20270102",
+        "next-335-cost-receipts-336-decisions-20270102"
+      ],
+      "changeReason": "保留 D341 出运核对与独立快递、D335 核算保存与关停保护及两侧的完整决策记录。"
     }
   ],
   "pages": [

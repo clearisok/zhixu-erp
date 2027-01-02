@@ -1,5 +1,9 @@
 # 决策日志
 
+### D335 · Next 成本核算保存与查回
+
+2027-01-02 · Active · [#335 v1](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276178757) · [开发与 PR 边界](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8297238261)。延续 D217 的整款口径。仅托管核算按本人请求号[先登记后执行](../server/cost/hosted.ts)，沿用发起会话复核，在本人 SQLite 同一个[短事务](../server/cost/receipts.ts)追加报告与完成回执。历史不覆盖，按原号校验取回。网络异常仅重查。未确认受理需本人核对并封住迟到请求，已受理但未决时阻止新读取。换版与执行共用[数据库会话锁](../server/cost/lock.ts)，先等核算退出再关认证池。异常中断须独立确认原进程和读取均结束并超过安全期，禁止用超时替用户重采或推断未保存。
+
 ### D341 · 未报关快递独立成批及到厂栏核对
 
 2027-01-02 · Active · [方案 v3](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298272004) · [用户批准，包含独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892)。对 D224、D238 追加仅限已核实未报关快递的路径。保持 D252 禁止将其人工归并到其他发票，沿用 D283 整组实际出库校验。用户在原组明确核实运单和全部明细后独立成批，另行按最晚出库日至上海当天登记。保留原组标识，运单不是发票。原单、运单及成员防重，出现后补发票、范围变更或归属冲突需复核，不自动继承或重复签收。

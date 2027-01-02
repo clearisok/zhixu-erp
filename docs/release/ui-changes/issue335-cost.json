@@ -1,0 +1,29 @@
+{
+  "baselineSha": "13c91cd360b1acc59208325679cd3ab189c7ad3c",
+  "level": "V2",
+  "paths": [
+    "features/cost-tool/main.tsx",
+    "features/cost-tool/receipt.ts",
+    "features/cost-tool/style-search.tsx",
+    "features/server-auth/components/server-session-provider.tsx"
+  ],
+  "pages": [
+    "material",
+    "login"
+  ],
+  "visibleDifference": "Next 成本核算的原状态行显示本次受理、查询、取回和失败状态。结果未确认时保护同步、汇率和导出，旧版可查。历史增加最近任务，汇率修改单列版本时间。退出会话仅清除本标签页的待查编号，登录页外观和认证规则不变。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue335-cost.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue335-cost.md",
+    "docs/tasks/active/evidence/issue335-cost/before.png",
+    "docs/tasks/active/evidence/issue335-cost/after.png",
+    "docs/tasks/active/evidence/issue335-cost/mobile.png",
+    "docs/tasks/active/evidence/issue335-cost/recovered.png",
+    "server/integration/costing-ui.integration.test.mjs",
+    "server/integration/costing-recovery-ui.integration.test.mjs",
+    "server/integration/costing-receipts.integration.test.mjs"
+  ]
+}
