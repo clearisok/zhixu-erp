@@ -1,6 +1,6 @@
 # R16 生产排单 · feat/module-334
 
-2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md)
+2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md)
 
 保留排单交付 c3174ee1 与主线全部改动。原任务工作树干净后执行同步。0084 已被主线工具箱使用，未发布的排单迁移顺延至 0085。整合提交 894f36f5。确认下线按本段实产结束，仅暂停返排。看板复用原请求核对机制，保留原零排量记录。严禁将本次授权用作正式库、合并或部署许可。
 
@@ -10,6 +10,6 @@
 
 已同步 [#356 逐单物料](tasks/active/issue354-material-reconciliation.md)。保留可核实的申购拆分、合并与缺行局部待核规则。
 
-[同步前排单](tasks/completed/2027-01-02-336-sync-356/336-AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-356/main-AI_HANDOFF.md)
+已同步 [#352 物料视图](tasks/active/issue351-material-views.md)。自建视图优先，全部列置尾。
 
-整合点 `7ea4aaf4` 的[本机复测](tasks/active/issue334-production-board.md#356-整合后复测)已通过。远端以 [PR #336](https://github.com/clearisok/zhixu-erp/pull/336/checks) 当前提交的检查为准。
+[同步前排单](tasks/completed/2027-01-02-336-sync-352/336-AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-352/main-AI_HANDOFF.md)
