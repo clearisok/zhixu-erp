@@ -56,3 +56,13 @@ Next 运行数据库角色由现有 [access.sql](../../../scripts/local-edition/
 - [数量回归](../../../server/production-scheduling/board-feedback.test.ts) 对比排 1,000 实产 980 后下线与暂停。[隔离库](../../../server/integration/production-board.integration.test.ts) 中同一订单 100 件，两组各排 50、30 件，分别以 48、30 件下线。累计实产 78，结束差额 2，原未排 20 不变。原生零件数占位仍在订单详情，其他组可开草稿、插单、保存和报工。
 - [Chrome 回归](../../../server/integration/next-production-board-ui.integration.test.mjs) 模拟服务器已提交但响应丢失、请求未送达及下线后丢失响应。[刷新页面后](issue334/board-pending.png) 暂停新写入，原回执已知时只回读，未知时手动原样重试。核实请求体相同，执行次数无重复。截图均为隔离环境合成数据，页脚为构建时的整合提交。
 - 旧库升级回归发现 0037 尚无排单历史表，现按历史表是否存在选择统计查询，原有升级测试未改动。0085 之前保留原计算，之后仅看板确认下线的差额计入已安排量。
+
+### 整合后本机回归
+
+主线 afecb4a7，双亲整合 894f36f5，修订 abbd1234396c49670735b1f6dfc1ecbf5f6d46b0。仅使用隔离 PostgreSQL 和临时 Chrome 用户目录。各套用例存在交集，不相加。
+
+- typecheck、lint、server:build、Next 生产构建通过。构建仍有部分分块超过 500 kB 的提示。
+- npm test 1,169 项，发布基线回归 192 项，基线检查覆盖 52 个 UI 路径。
+- 排单 144 项、生产执行 44 项、生产资源 41 项、订单追踪 30 项、交付覆盖 15 项、物料到货 44 项、物流资源 43 项、关账后端 227 项通过。
+- 迁移、存储、工具箱、月度记录、国内领料、追踪和数量联合回归 59 项通过。另跑 Chrome 回执恢复与月度加工记录桌面和触屏用例 2 项通过。
+- 远端完整工作流以 [PR #336 检查](https://github.com/clearisok/zhixu-erp/pull/336/checks) 为准。本轮未操作正式库、合并至主线或部署。

@@ -8603,6 +8603,24 @@
       "sha256": "5ac36e410ed762a275814a800eb53b2772a94597952a11992c9ee4e78efc6866",
       "supersedes": "next-334-production-planning-20270101",
       "changeReason": "Keep the monthly execution review, exclude domestic issues and preserve the original toolbox migration."
+    },
+    {
+      "id": "next-334-finish-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "abbd1234396c49670735b1f6dfc1ecbf5f6d46b0",
+      "sha256": "a854deb6a62bfccfd3b47e8ca972fd20c9b499a29f9a9fc14c096b6dd5d8ba4f",
+      "supersedes": "next-334-sync-decisions-20270102",
+      "changeReason": "Record the approved final production count, retained difference and command recovery rules."
+    },
+    {
+      "id": "next-334-finish-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "abbd1234396c49670735b1f6dfc1ecbf5f6d46b0",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-sync-planning-20270102",
+      "changeReason": "Clarify per-segment completion, partial returns, existing zero lines and lost receipt recovery."
     }
   ],
   "pages": [
