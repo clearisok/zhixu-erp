@@ -1,0 +1,28 @@
+{
+  "baselineSha": "afecb4a7e952dbd6e615905f055862c541fbae02",
+  "level": "V3",
+  "paths": [
+    "app/layout.tsx",
+    "app/next-desk.css",
+    "components/foundation/build-info-indicator.tsx",
+    "features/quote-center/components/quote-server-boundary.tsx",
+    "features/server-auth/components/animated-login-page.tsx"
+  ],
+  "pages": [
+    "login",
+    "navigation"
+  ],
+  "visibleDifference": "Next 登录前不显示工作台导航和版本角标。登录页去除账号操作说明和手册链接，保留登录表单、状态、错误及重试。登录后的导航和手册入口保持原样。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue342-login.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue342-login.md",
+    "docs/tasks/active/evidence/issue342-login/entry-1440.png",
+    "docs/tasks/active/evidence/issue342-login/entry-390.png",
+    "docs/tasks/active/evidence/issue342-login/checking.png",
+    "server/integration/next-login-entry.integration.test.mjs",
+    "server/integration/next-help-ui.integration.test.mjs"
+  ]
+}

@@ -1,6 +1,14 @@
+2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [登录与手册](tasks/active/issue342-login.md)
+
 2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md)
 
 2027-01-01 · main **07dfbdc9aedeb372cf85b5f698d41f80a7dac073** · [#334 生产排单 R16](tasks/active/issue334-production-board.md) · [排单](features/SERVER_PRODUCTION_PLANNING.md) · [D334](DECISION_LOG.md#d334--next-生产排单-r16)
+
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [PR #343](https://github.com/clearisok/zhixu-erp/pull/343) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298009966) · [#342 登录首屏与手册](tasks/active/issue342-login.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #343](https://github.com/clearisok/zhixu-erp/pull/343) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/342#issuecomment-8298009966) · [#342 登录首屏与手册](tasks/active/issue342-login.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [#342 登录首屏与手册](tasks/active/issue342-login.md) · [登录](features/SERVER_LOGIN.md) · [Next](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #344](https://github.com/clearisok/zhixu-erp/pull/344) · [#309 修订授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

@@ -66,3 +66,7 @@ Next 运行数据库角色由现有 [access.sql](../../../scripts/local-edition/
 - 排单 144 项、生产执行 44 项、生产资源 41 项、订单追踪 30 项、交付覆盖 15 项、物料到货 44 项、物流资源 43 项、关账后端 227 项通过。
 - 迁移、存储、工具箱、月度记录、国内领料、追踪和数量联合回归 59 项通过。另跑 Chrome 回执恢复与月度加工记录桌面和触屏用例 2 项通过。
 - 远端完整工作流以 [PR #336 检查](https://github.com/clearisok/zhixu-erp/pull/336/checks) 为准。本轮未操作正式库、合并至主线或部署。
+
+## 2027-01-02 同步 #343
+
+前一轮验证期间主线合入 [#343](https://github.com/clearisok/zhixu-erp/pull/343)。从干净的排单分支 `f0db486fdc0f0e06615974c71fd5f7809e34d794` 继续同步 main `4ecbfdbb3f5131225794f95832bf8d9ac76d48d9`。五处冲突仅涉及状态、接力、项目索引、决策及证据清单。保留两侧历史和主线登录、手册访问保护。排单源代码和 0085 未变。前一轮的[服务端](https://github.com/clearisok/zhixu-erp/actions/runs/53247994636)、[团队权限](https://github.com/clearisok/zhixu-erp/actions/runs/53247994698)和[发布基线](https://github.com/clearisok/zhixu-erp/actions/runs/53247994624)结果仅覆盖 f0db486f。

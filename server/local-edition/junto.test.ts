@@ -7,7 +7,9 @@ const h = { host: "next.weaveops.top", "x-forwarded-proto": "https" };
 const origin = "https://next.weaveops.top";
 
 test("Junto Next only serves the explicit HTTPS tunnel domain", () => {
-  assert.equal(juntoRequest(h, "GET", "/"), "workbench");
+  // Pass the root through to the session-aware application after HTTPS validation.
+  assert.equal(juntoRequest(h, "GET", "/"), "allow");
+  assert.equal(juntoRequest(h, "HEAD", "/?source=home"), "allow");
   assert.equal(juntoRequest(h, "GET", "/workbench"), "allow");
   assert.equal(
     juntoRequest({ ...h, origin }, "POST", "/api/v1/auth/login"),
