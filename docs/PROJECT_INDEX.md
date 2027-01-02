@@ -1,3 +1,5 @@
+2027-01-02 · main **1728959f396ab442df32af9f2e438147b75785d0** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [会话恢复](tasks/active/issue348-recovery.md)
+
 2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [上传时区](features/NEXT_EDGE.md)
 
 2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md) · [登录与手册](tasks/active/issue342-login.md)
@@ -5,6 +7,12 @@
 2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#334 v16 整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594) · [PR #336](https://github.com/clearisok/zhixu-erp/pull/336) · [验证](tasks/active/issue334-production-board.md) · [生产排单](features/SERVER_PRODUCTION_PLANNING.md)
 
 2027-01-01 · main **07dfbdc9aedeb372cf85b5f698d41f80a7dac073** · [#334 生产排单 R16](tasks/active/issue334-production-board.md) · [排单](features/SERVER_PRODUCTION_PLANNING.md) · [D334](DECISION_LOG.md#d334--next-生产排单-r16)
+
+2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · [#349](https://github.com/clearisok/zhixu-erp/pull/349) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8299069054) · [会话恢复](tasks/active/issue348-recovery.md) · [登录首屏](tasks/active/issue342-login.md)
+
+2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [#349](https://github.com/clearisok/zhixu-erp/pull/349) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8299069054) · [会话恢复](tasks/active/issue348-recovery.md) · [登录首屏](tasks/active/issue342-login.md)
+
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#348](https://github.com/clearisok/zhixu-erp/issues/348) · [个人会话恢复 v1](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298339824) · [范围和隔离验收](tasks/active/issue348-recovery.md)
 
 2027-01-02 · main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** · [PR #347](https://github.com/clearisok/zhixu-erp/pull/347) · [整合与合并授权](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298892758) · [#346 上传时区](features/NEXT_EDGE.md#346--上传服务的上海时区) · [#343 登录与手册](tasks/active/issue342-login.md) · [#344 国内领料补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
