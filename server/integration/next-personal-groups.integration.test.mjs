@@ -95,6 +95,8 @@ test(
         await visit("/materials");
         await chosen("全部订单");
         await rows(app.contracts);
+        await has("筛选合计 · 4 行");
+        assert.equal(await evaluate("document.querySelectorAll('.wg-ledger .wg-pages').length"), 0);
         await press("编辑订单组");
         await create("首批");
         await press("加入 " + a);
@@ -110,6 +112,7 @@ test(
         await press("保存");
         await chosen("补单");
         await press("首批");
+        await has("筛选合计 · 3 行");
         await rows([a, b, c]);
         await screen("groups-union-1440");
         await press("出运建议");

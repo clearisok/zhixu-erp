@@ -147,12 +147,14 @@
   outline: 2px solid var(--forest);
   outline-offset: 1px;
 }
-.wn .mt-wide-switch {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin-top: 10px;
+.mt-next-batch {
+  position: sticky;
+  left: 0;
+  height: 1px;
+}
+.mt-workspace .wg-scroll > .wg-pending {
+  position: sticky;
+  left: 0;
 }
 .mt-choices {
   display: grid;
@@ -311,9 +313,6 @@
   }
   .wn .mt-grid .wg-track-table tr {
     gap: 8px;
-  }
-  .wn .mt-wide-switch {
-    display: none;
   }
 }
 @container logistics (max-width:475px) {
@@ -1497,7 +1496,7 @@
 }
 
 /* The two direct ledgers share the shell's height. Give only the table the
-   remaining space after wrapped controls, notices, column links and paging. */
+   remaining space after wrapped controls, notices and totals or paging. */
 @media screen and (min-width: 960px) {
   .ops-workspace:has(> .wn > .wg-ledger),
   .ops-workspace > .wn:has(> .wg-ledger),
@@ -1515,8 +1514,7 @@
   .ops-workspace:has(> .wn > .wg-ledger) > .ops-topbar,
   .wn:has(> .wg-ledger) > :not(.wg-ledger),
   .wg-ledger > :not(.mt-workspace, .wg-scroll),
-  .wg-ledger > .mt-workspace > :not(.mt-grid, .mt-advice),
-  .wg-ledger .mt-wide-switch {
+  .wg-ledger > .mt-workspace > :not(.mt-grid, .mt-advice) {
     flex: none;
   }
   .wn:has(> .wg-ledger) > .wg-source {

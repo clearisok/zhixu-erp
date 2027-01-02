@@ -1,5 +1,5 @@
-# Next 物料追踪 · 紧凑平铺与规格换算
+# Next 物料追踪 · 连续浏览与顶部精简
 
-2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#362 v1](tasks/active/issue362-material-layout-spec.md) · [授权](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8307430487) · [原接力](tasks/completed/2027-01-02-before-362/AI_HANDOFF.md)
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#362 紧凑平铺与规格换算](tasks/active/issue362-material-layout-spec.md) · [#361 连续浏览](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308877377) · [同步、复测与合入授权](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8308881091) · [主线原接力](tasks/completed/2027-01-02-362-after-361/main-AI_HANDOFF.md) · [#364 原接力](tasks/completed/2027-01-02-362-after-361/pr364-AI_HANDOFF.md)
 
-分支 `feat/362-material-layout-spec` 从干净的上述主线独立开工。[#361](https://github.com/clearisok/zhixu-erp/pull/361) 的连续浏览未进入此基线，本分支保留主线分页。界面检查点 `0e5cbb58c5b75fec63e4a2dd1f153c835ae28749`，规格换算及窄屏复测 `201d768fda8b8614e06f6abf95152dca214b8bfe`。涤纶线的原始申购分别按明确规格换算，缺失或冲突待核。已核对旧链接、历史、导出和窄屏。D362 已绑定。全量单测、基线检查及隔离浏览器回归通过，[截图与验证记录](tasks/active/issue362-material-layout-spec.md#本机验证)均使用模拟数据。下一步单独评审，后续整合时需核对两份 PR 重叠的列表、测试和文档。不改线上设置、不合并、不部署。
+分支 `feat/362-material-layout-spec` 从干净的 `3635f641f21074610307093fb0da156f311cbc65` 同步已合入 #361 的上述主线。D362 保留 D358 的两处连续浏览，物料详情固定平铺。冲突集中在物料列表、订单组与视口回归、共享状态和决策记录。保留按规格换算、旧链接、单位保护及已合入的 #360。工程验证与合入结果回链 [#362](https://github.com/clearisok/zhixu-erp/issues/362)。仅在最新 CI 全通过后合入 #364，不部署。

@@ -1,5 +1,5 @@
 {
-  "baselineSha": "bb19c70fa2babb5e1825d23cd9161a2f97fc2965",
+  "baselineSha": "3f1560333baf1f02ce0082479e5cb1f2c28ef813",
   "level": "V2",
   "pages": [
     "material"
@@ -12,7 +12,7 @@
     "features/next-desk/material-settings.tsx",
     "features/next-desk/order-group-bar.tsx"
   ],
-  "visibleDifference": "物料详情固定平铺，去掉原核对、仅看待确认和分组切换。订单组编辑、字段配置、设置、导出与刷新并列，紧凑保留筛选和个人视图。涤纶线显示按每筒规格换算的依据或待核，单位换算中该单位对只读。",
+  "visibleDifference": "物料详情与出运建议沿用连续滚动。物料详情固定平铺，去掉原核对、仅看待确认和分组切换。订单组编辑、字段配置、设置、导出与刷新并列，紧凑保留筛选和个人视图。涤纶线显示按每筒规格换算的依据或待核，单位换算中该单位对只读。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue362-material-layout-spec.md"
