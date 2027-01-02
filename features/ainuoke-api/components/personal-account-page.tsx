@@ -281,8 +281,7 @@ function Account({ actor, name }: { actor: string; name: string }) {
             <label className="wo-personal-consent">
               <Checkbox required disabled={busy} />
               <span>
-                同意在 Junto
-                加密保存本人的账号和密码，登录织序时自动连接艾诺科。
+                同意在 Junto 加密保存本人账号和密码。登录织序或服务重启后自动连接艾诺科，会话失效后按需重连。
               </span>
             </label>
             <div className="wo-personal-actions">

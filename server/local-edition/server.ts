@@ -25,6 +25,7 @@ import {
   juntoOrigin,
   juntoRequest,
 } from "./junto.js";
+import { guardRecovery, readerGeneration, signedInUsers, watchRecovery } from "../personal-ainuoke/recovery.js";
 import { accountPort } from "../personal-ainuoke/route.js";
 import {directService} from "./direct-service.js";
 import { materialFeed } from "./material-feed.js";
@@ -161,6 +162,17 @@ async function start(folder: string, port: number, hosted: boolean) {
     const source=direct&&feed?await directService(pool,feed,sourceKey,profiles[0].account_fingerprint,archive):undefined;
     const costDirectory = publishedCostDirectory(pool, sourceKey, profiles[0].account_fingerprint);
     const toolbox = hosted ? nextToolbox(process.env) : undefined;
+    const socket = "/personal-channel/accounts.sock";
+    const edgeOnly = process.env.WEAVEOPS_EDGE_ONLY === "1";
+    const portAccount = hosted && process.env.WEAVEOPS_PERSONAL_ACCOUNTS === "1"
+      ? accountPort(socket, edgeOnly) : undefined;
+    const recoveryBinding = edgeOnly && feed &&
+      process.env.WEAVEOPS_EDGE_OBSERVE === "1" && process.env.WEAVEOPS_TOOLBOX_WRITES === "0"
+      ? feed.binding : undefined;
+    const personalAccount = portAccount && recoveryBinding
+      ? guardRecovery(portAccount, () => readerGeneration(recoveryBinding, socket),
+          async actor => (await signedInUsers(pool, actor)).includes(actor))
+      : portAccount;
     const app = createApp({
       pool,
       toolbox,
@@ -183,9 +195,7 @@ async function start(folder: string, port: number, hosted: boolean) {
         ...(source && process.env.WEAVEOPS_DISABLE_MATERIAL_CHANGES !== "1" ? {changes:source.changes}:{}),
         get gps(){ return source?.read()??archive; },
         weaveopsAt: marker.when,
-        ...(hosted && process.env.WEAVEOPS_PERSONAL_ACCOUNTS === "1"
-          ? {personalAccount: accountPort("/personal-channel/accounts.sock")}
-          : {}),
+        ...(personalAccount ? { personalAccount } : {}),
         ...(feed
           ? { materialSync: process.env.WEAVEOPS_EDGE_OBSERVE==="1"
               ? async()=>withStatus(await feed.index(),feed.binding) : feed.index }
@@ -290,10 +300,13 @@ async function start(folder: string, port: number, hosted: boolean) {
       server.listen(port, hosted ? "0.0.0.0" : "127.0.0.1", resolve);
     });
     console.log(hosted ? "Junto Next ready" : "Local edition ready");
+    const stopRecovery = portAccount && recoveryBinding
+      ? watchRecovery(pool, recoveryBinding, socket, portAccount) : undefined;
     let closing = false;
     const shutdown = () => {
       if (closing) return;
       closing = true;
+      stopRecovery?.();
       source?.stop();
       checks?.close();
       server.close(() => {

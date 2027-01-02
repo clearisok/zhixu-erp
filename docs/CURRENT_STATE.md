@@ -1,13 +1,9 @@
-# 织序 Next · 国内领料补采与合同附件防重
+# 织序 Next · 艾诺科个人会话恢复
 
-2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #344](https://github.com/clearisok/zhixu-erp/pull/344) · [#309 修订授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md)
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [#348](https://github.com/clearisok/zhixu-erp/issues/348) · [个人会话恢复 v1](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298339824) · [范围和隔离验收](tasks/active/issue348-recovery.md)
 
-国内领料补采只在原出运全部读取和核验后进行。补采不可用时，可信原出运和本轮空证据一起发布，未证实明细继续待核。保留原始出库、成本、报价和月度核对。沿用原预算，补采默认关闭。[上次补采回退](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8288015563)与本次开发复测分开记录。
+本轮仅开发和隔离测试。本人启用自动登录且织序会话有效时，服务重启后恢复连接。此前已连接的账号在工具实际需要时按需重连。状态刷新不登录，账号暂停、阻断或解绑时不恢复。上传和付款单草稿仍须本人核对并手动确认。没有更改正式权限、数据或生产环境。
 
-主线已含 #340。面辅料合同按实际附件防重，仅唯一有效主单、附件明确为空且通过本人权限与确认检查时允许上传。发送前再查，保留原有回执核验，附件不明或已存在时拦截。
+保留 [#344 国内领料补采故障隔离](tasks/active/issue309-domestic.md)和 [#340 合同附件防重](tasks/active/issue326-batch-review.md)。[上版状态](tasks/completed/2027-01-02-348-main/CURRENT_STATE.md)与[原接力](tasks/completed/2027-01-02-348-main/AI_HANDOFF.md)保留各自发布范围。
 
-[整合提交 `b7857931`](https://github.com/clearisok/zhixu-erp/commit/b785793168ec8d653ec67e0972c4e85edf5fb5d4) 已通过发布基线、构建和专项测试。此前跳过的 12 项草稿检查已补跑通过，交付脚本仅跳过 Windows 入口。
-
-本次只做分支整合和隔离复测。#309 由整合方核实 CI 后负责合并、发布和只读样本核对，业务验收由用户完成。#340 的发布和实际附件核对见 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。
-
-[原主线](tasks/completed/2027-01-02-344-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-02-344-sync/344-CURRENT_STATE.md) · [内网规则](features/NEXT_EDGE.md)
+下一步按 [#348](https://github.com/clearisok/zhixu-erp/issues/348) 核对工程证据。真实重启恢复、正式合并部署与用户验收均未执行。

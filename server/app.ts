@@ -358,7 +358,7 @@ async function route(
       user: publicIdentity(result.identity),
       permissions: result.identity.permissions,
     });
-    // Only a successful, explicit sign-in can request an opt-in personal connection.
+    // Explicit sign-in is independent of restart recovery and toolbox demand.
     // Never couple the response or WeaveOps session to upstream availability.
     const personal = dependencies.localEdition?.personalAccount;
     if (personal) void Promise.resolve().then(() => personal(result.identity.userId, {action:"auto"})).catch(() => {});
