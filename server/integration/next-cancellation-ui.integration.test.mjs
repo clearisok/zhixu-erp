@@ -90,6 +90,11 @@ test("Next drops events, unread counts and workbook rows even when freight is st
   assert.equal(all.unread,4);
   const mine = await read(changes+"?orderId="+f.primary);
   assert(mine.unread > 0);
+  const scroll = "cargo/gps/materials?view=tracking-v4&scroll=1";
+  const first = await read(scroll);
+  assert.match(first.revision, /^[a-f0-9]{64}$/);
+  assert.equal(first.total, 4);
+  assert(first.items.some(row => row.order === f.primary));
   const prior = await read(workbook);
   const own = await read(workbook+"&orderId="+f.primary);
   assert.equal(own.rows.length,1);
@@ -105,6 +110,15 @@ test("Next drops events, unread counts and workbook rows even when freight is st
     await c.query("COMMIT");
   } catch(e) {await c.query("ROLLBACK");throw e;} finally {c.release();}
   assert.equal(await count(),before);
+  // A continuation from the old snapshot must not be appended to the new
+  // one. Cancellation changes the revision even with the same freight feed.
+  const refreshed = await read(scroll);
+  assert.equal(refreshed.capturedAt, first.capturedAt);
+  assert.notEqual(refreshed.revision, first.revision);
+  assert.equal(refreshed.total, 3);
+  assert(!Object.hasOwn(refreshed.contracts, f.primary));
+  assert.deepEqual(refreshed.items.map(row => row.order),
+    first.items.filter(row => row.order !== f.primary).map(row => row.order));
   const active = await read(changes);
   assert.equal(active.unread, all.unread - mine.unread);
   assert.equal(active.total, all.total - mine.total);
