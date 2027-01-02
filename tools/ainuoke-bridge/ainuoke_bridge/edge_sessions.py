@@ -103,6 +103,16 @@ class RemoteSessions:
             return unavailable
         return reply
 
+    def payment(self, actor, generation, op, args):
+        import erp
+        require(os.getenv("WEAVEOPS_EDGE_ONLY") == "1" and op in ("payment-open", "payment-next")
+                and generation and self.active.get(actor) == generation)
+        reply = request(dict(actor=actor, generation=generation, action="read", op=op, args=args), 92)
+        if self.active.get(actor) != generation or reply.get("error") == "expired":
+            raise erp.Expired("本人连接已变化，请重新核对。")
+        require("error" not in reply)
+        return reply
+
     def exchange(self, actor, generation, method, path, headers, *, decode=None, **kwargs):
         import erp
         try:

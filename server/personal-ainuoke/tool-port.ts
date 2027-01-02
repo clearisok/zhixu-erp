@@ -35,6 +35,7 @@ export const taskPrefix = "/api/v1/toolbox/tasks/";
 export type Operation = {
   id: Tool["id"];
   fromUploads?: boolean;
+  payment?: boolean;
   file?: boolean;
   needsAccount?: boolean;
   edgeWrite?: "upload" | "review";
@@ -68,6 +69,8 @@ export function toolOperation(method: string | undefined, resource: string): Ope
   )
     return read;
   if (query !== undefined) return;
+  if (path === "payment/check" || path === "payment/download")
+    return { id: "review", needsAccount: true, payment: true, file: path === "payment/download" };
   if (path === "review/uploaded") return { id: "review", fromUploads: true, needsAccount: true };
   if (path === "instructions") return { id: "plan" };
   if (path === "review/draft") return { id: "review", needsAccount: true, edgeWrite: "review" };
@@ -113,6 +116,7 @@ export async function sendTool(
   headers: Record<string, string>,
   download: boolean,
   transform?: (result: Record<string, unknown>) => Record<string, unknown>,
+  stillAllowed?: () => Promise<boolean>,
 ) {
   checkToolBody(req);
   const body = req.method === "POST";
@@ -158,6 +162,10 @@ export async function sendTool(
     ) {
       upstream.destroy();
       throw Error("invalid_tool_response");
+    }
+    if (status === 200 && stillAllowed && !(await stillAllowed())) {
+      upstream.destroy();
+      return sendJson(res, 409, { error: "账号或权限已变化，请重新核对。" });
     }
     res.statusCode = status;
     res.setHeader("Content-Type", type);

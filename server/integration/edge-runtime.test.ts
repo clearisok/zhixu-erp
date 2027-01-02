@@ -322,3 +322,19 @@ test("edge diagnostics persist only counters and codes, rotation never touches p
     "pending.bin",
   ]);
 });
+
+test("personal PP reader accepts an exact identifier or an ordered continuation only", () => {
+  const input = { action: "read", actor: randomUUID(), generation: randomUUID(), op: "payment-open" };
+  const ticket = "0".repeat(48);
+  for (const pp of ["PP0", "PP0000001", "PP00000001", "PP000000001", "PP" + "0".repeat(77)])
+    assert.equal(validate("personal", { ...input, args: { pp } }), 90000);
+  for (const args of [{ pp: "PP0", fileId: 7 }, { pp: "PP0", url: "/other" },
+    { pp: "PP001*" }, { pp: "PP０" }, { pp: "PP001 PP002" }, {}, null])
+    assert.throws(() => validate("personal", { ...input, args }));
+  assert.throws(() => validate("public", { ...input, args: { pp: "PP1" } }));
+  const next = { ...input, op: "payment-next" };
+  assert.equal(validate("personal", { ...next, args: { ticket, seq: 0 } }), 90000);
+  for (const args of [{ ticket, seq: -1 }, { ticket, seq: 0.1 }, { ticket, seq: 1025 },
+    { ticket, seq: 1, url: "/other" }, { ticket: "", seq: 1 }])
+    assert.throws(() => validate("personal", { ...next, args }));
+});
