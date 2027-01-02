@@ -218,8 +218,14 @@ function Shipment({ orderId, id, pick, go, transitRevision, sample, action }: Pi
             "统计范围",
             orderId ? lines[0].contract : s.orderIds.length + " 份合同",
           ],
+          ...(s.independentWaybill ? [
+            ["独立快递运单", s.independentWaybill],
+            ["预计到厂", s.eta[0] || "待核"],
+            ["到厂日期", s.arrivals[0] || "—"],
+            ["到厂依据", arrivalLabel(s.arrivalSource) || "—"],
+          ] as [string, ReactNode][] : []),
           ...(s.expressByDay ? [["归批依据", "快递按出库日归批"]] as [string, ReactNode][] : []),
-          ...(s.originals ? [["原发票号",s.originals.join(" / ")||"未匹配"],[s.expressByDay || s.unresolved ? "预计到厂" : "整票预计到厂",s.eta[0]||"待核"],[s.expressByDay || s.unresolved ? "到厂日" : "整票到厂日",s.arrivals[0]||"—"],["到厂依据",arrivalLabel(s.arrivalSource)||"—"]] as [string, ReactNode][] : []),
+          ...(s.originals && !s.independentWaybill ? [["原发票号",s.originals.join(" / ")||"未匹配"],[s.expressByDay || s.unresolved ? "预计到厂" : "整票预计到厂",s.eta[0]||"待核"],[s.expressByDay || s.unresolved ? "到厂日" : "整票到厂日",s.arrivals[0]||"—"],["到厂依据",arrivalLabel(s.arrivalSource)||"—"]] as [string, ReactNode][] : []),
           [s.originals?"最晚出库日":"出库日", s.day],
           ["运输方式", mode(s.mode)],
           ["来源状态", s.phase],
@@ -228,7 +234,7 @@ function Shipment({ orderId, id, pick, go, transitRevision, sample, action }: Pi
           s.phase === "待出库" ? ["待出库", s.lines + " 行"] :
             s.checkCount ? ["整票待核对", s.checkCount + " 行"] : ["待复核", s.reviewLines + " 行"],
           ...(s.removedCount ? [["整票已移出", s.removedCount + " 行"]] as [string, ReactNode][] : []),
-          ["未匹配发票", s.unmatched + " 行"],
+          ...(!s.independentWaybill ? [["未匹配发票", s.unmatched + " 行"]] as [string, ReactNode][] : []),
         ]}
       />
       <div className="wg-row">

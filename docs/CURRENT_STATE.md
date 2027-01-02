@@ -1,3 +1,7 @@
+# 织序 Next · 实际到厂核对
+
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [#341 实际到厂](tasks/active/issue341-arrival.md) · [用户批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)。仅在 #341 分支接入原有出运列和弹窗。独立快递先成批，再人工登记日期。核对意见不能解除出库、归属和历史登记限制。待同步最新主线和复测，未合入 main、未部署，正式环境不变。
+
 # 织序 Next · 合同附件防重、报价与国内领料
 
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495) · [合同附件防重](tasks/active/issue326-batch-review.md) · [主线报价与月度核对](tasks/active/issue257-main.md) · [国内领料](tasks/active/issue309-domestic.md)

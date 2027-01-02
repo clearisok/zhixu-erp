@@ -64,7 +64,7 @@ function min(values: string[]) {
 // A subset of a shared shipment has its own totals, invoices and phase.
 export function batchPhase(lines: GpsBatch[], start: string, date: string) {
   if (!lines.length) throw Error("empty_shipment");
-  if (lines.some(b => b.mergeConflict)) return "待复核";
+  if (lines.some(b => b.mergeConflict || b.expressConflict)) return "待复核";
   if (lines[0].check?.phase) return lines[0].check.phase;
   if (lines[0].unresolved === "undeclared-express") return "未报关快递";
   if (lines[0].unresolved === "pending") return "暂未报关";

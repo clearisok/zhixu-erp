@@ -31,6 +31,7 @@ export type ReviewLine = {
   reason: string;
   explanation?: string;
   ledgerQty?: number;
+  unitWarning?: string;
   removed: boolean;
   action?: ShipmentAction["action"];
   history: { action: ShipmentAction["action"]; at: string }[];
@@ -217,6 +218,8 @@ export function shipmentView(
   return {
     ...projectMerges(scoped, owners, receipts, merges),
     decisions,
+    merges,
+    signedLines: new Map(receipts.flatMap((r) => (r.line_ids ?? []).map((id) => [id, r] as const))),
     reviews,
     bases,
     history,
@@ -228,7 +231,7 @@ export function reviewLine({ batch: b, item, track, receiptIssue, explanation }:
     id: b.id, contract: track.contract, style: track.style,
     name: item.name, color: item.color, spec: item.spec,
     qty: b.qty, unit: b.shipmentUnit || item.unit, out: b.outQuantity ?? null,
-    outUnit: item.unit, issue: b.issue, dispatch: b.dispatch, ledgerQty: b.ledgerQty,
+    outUnit: item.unit, issue: b.issue, dispatch: b.dispatch, ledgerQty: b.ledgerQty, unitWarning: b.unitWarning,
     explanation, reason: receiptIssue || "已出库", removed: false, history: [],
   };
 }

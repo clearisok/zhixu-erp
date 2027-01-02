@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "418778a833fa632f94588b9d93747387ab1285ba",
+  "baselineSha": "73311721246cfbeae0c3658262a166b67f30b0f2",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8543,6 +8543,24 @@
         "next-326-contract-files-decisions-20270101"
       ],
       "changeReason": "同步第三批主线，保留国内领料和报价月度核对决策，并按 D326-F 核实面辅料合同的实际附件。"
+    },
+    {
+      "id": "next-341-arrival-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "1d61f3c59e36a99f7af5f7949634493a8ca40ec1",
+      "sha256": "5e72c084aee69740b3908ef7ad97007ecd938b5aacca345219d5c10cfe8aacf6",
+      "supersedes": "next-326-contract-files-main-decisions-20270102",
+      "changeReason": "记录 #341 用户批准的出运核对与独立快递成批边界，保留原有发票、归并和到厂规则。"
+    },
+    {
+      "id": "next-341-arrival-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "1d61f3c59e36a99f7af5f7949634493a8ca40ec1",
+      "sha256": "f2a71ab1aa85fdd9aed15c1d77a22cf7e2939126f62c4ae9d6ba4118b671e161",
+      "supersedes": "next-309-313-navigation-rules-20270101",
+      "changeReason": "按 #341 区分核对意见、独立快递、原归并和另行登记到厂。"
     }
   ],
   "pages": [

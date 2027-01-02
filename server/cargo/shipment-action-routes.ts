@@ -123,7 +123,7 @@ export async function routeShipmentAction(
     const view = shipmentView(
       snapshot,
       owners,
-      await readArrivals(c),
+      await readArrivals(c, decide),
       await readMerges(c),
       await readShipmentActions(c),
       await readDecisions(c, !decide),

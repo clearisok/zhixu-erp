@@ -190,6 +190,8 @@ test("Personal material fields are versioned per user across devices with guarde
     );
     assert.equal((await appendAction()).rowCount, 1);
     assert.equal((await appendAction()).rowCount, 0);
+    const {readArrivals}=await import("../cargo/batch-arrivals.ts");
+    assert.deepEqual((await readArrivals(c,true))[0].line_ids,[]);
     const {readDecisions}=await import("../cargo/express-batches.ts");
     await c.query(`INSERT INTO cargo_shipment_decisions
         (group_key, basis, choice, facts, signature, captured_at, actor_id)

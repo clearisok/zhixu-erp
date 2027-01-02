@@ -233,7 +233,7 @@ export async function routeGps(
     }
     rows = await ownedContracts(c);
     if (!material && edition.gps.direct) {
-      receipts = await readArrivals(c);
+      receipts = await readArrivals(c, pathname === prefix || reviewShipment);
       merges = await readMerges(c);
       actions = await readShipmentActions(c);
       decisions = await readDecisions(c, pathname !== prefix && !reviewShipment);

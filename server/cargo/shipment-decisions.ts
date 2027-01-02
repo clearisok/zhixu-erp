@@ -4,7 +4,7 @@ import {
   eligibleExpress,
   type StoredDecision,
 } from "./express-batches.js";
-import { matchContracts, type ContractLink } from "./gps-view.js";
+import { batchPhase, matchContracts, type ContractLink } from "./gps-view.js";
 import {
   batches,
   evidence,
@@ -45,13 +45,14 @@ type Target = {
 };
 export type DecisionIndex = Record<
   string,
-  { label: string; result?: string; version: string }
+  { label: string; result?: string; version: string; allowMerge: boolean }
 >;
 export type DecisionReview = ShipmentReview & {
   decision?: {
     version: string;
     reason: string;
     previousDate?: string;
+    originals: string[];
     targets: Target[];
     token?: string;
     restriction?: string;
@@ -100,8 +101,10 @@ function classify(view: View, group: string, lines: Line[], receipt?: Receipt) {
     );
   if (first.check?.phase === "待出库")
     return found(
-      "待出库",
-      "整票尚未实际出库或仅为预约，不能移出整票。",
+      lines.every((l) => l.batch.issueDay && l.batch.issueDay > s.day)
+        ? "预约出运"
+        : "待出库",
+      "整票尚未实际出库，不能移出整票。",
       "waitIssue",
       "correct",
     );
@@ -121,7 +124,14 @@ function classify(view: View, group: string, lines: Line[], receipt?: Receipt) {
     return found("待核对", why);
   }
   if (first.unresolved === "undeclared-express") {
-    if (!receipt && eligibleExpress(s, group, lines))
+    if (receipt || lines.some((l) => view.signedLines.has(l.batch.id)))
+      return found(
+        "快递归属待复核",
+        "原明细已有到厂登记，不能重复成批或签收。",
+        "keep",
+        "wrongOwner",
+      );
+    if (eligibleExpress(s, group, lines))
       return found(
         "待归批",
         "未报关快递。核实原单与整组物料后，可按运单独立成批。",
@@ -178,15 +188,17 @@ function classify(view: View, group: string, lines: Line[], receipt?: Receipt) {
         "correct",
       );
   }
-  if (lines.some((l) => l.batch.review))
+  if (lines.some((l) => l.batch.review)) {
+    const missing = lines.some((l) => l.batch.missingEtaOnly);
     return found(
-      "批次待复核",
-      first.missingEtaOnly
+      missing ? "待补时效" : "批次待复核",
+      missing
         ? "运输方式或出库日期不足，无法计算时效。"
         : "原日期或批次依据待复核。",
       "waitProof",
       "correct",
     );
+  }
   if (
     !first.arrived &&
     !receipt &&
@@ -198,6 +210,22 @@ function classify(view: View, group: string, lines: Line[], receipt?: Receipt) {
       "waitIssue",
       "correct",
     );
+  if (!receipt && !first.arrived) {
+    const phase = batchPhase(
+      lines.map((l) => l.batch),
+      s.start,
+      s.day,
+    );
+    if (phase === "历史未核实" || phase === "待补时效")
+      return found(
+        phase,
+        phase === "历史未核实"
+          ? "历史资料尚不足以核实实际到厂日期。"
+          : "运输时效资料不足。",
+        "waitProof",
+        "correct",
+      );
+  }
 }
 
 function prepare(
@@ -221,11 +249,42 @@ function prepare(
   if (!rule) return;
   const key = evidence(lines);
   const first = lines[0].batch;
+  const originals = new Set<string>();
+  if (lines.some((l) => l.batch.mergeConflict || l.batch.expressConflict)) {
+    const ids = new Set(lines.map((l) => l.batch.id));
+    for (const r of view.merges) {
+      if (r.target_key === group || r.source_ids.every((id) => ids.has(id)))
+        originals.add(
+          "原归并发票 " +
+            r.invoice +
+            (r.arrived ? " · 原日期 " + r.arrived : ""),
+        );
+    }
+    for (const r of view.decisions) {
+      if (r.choice === "express" && r.member_ids?.every((id) => ids.has(id))) {
+        const day = view.receipts.find(
+          (x) => x.group_key === r.group_key,
+        )?.arrived;
+        originals.add(
+          "原快递运单 " +
+            r.waybill +
+            (day && r.group_key !== group ? " · 原登记 " + day : ""),
+        );
+      }
+    }
+  }
+  if (first.unresolved === "undeclared-express" && !receipt) {
+    for (const l of lines) {
+      const prior = view.signedLines.get(l.batch.id);
+      if (prior) originals.add("原明细已登记 " + prior.arrived);
+    }
+  }
   const facts = {
     group,
+    originals: [...originals].sort(),
     fingerprint: key.fingerprint,
     reason: rule.reason,
-    receipt,
+    receipt: receipt && [receipt.fingerprint, receipt.arrived],
     source: first.arrivalSource,
     arrived: first.arrived,
     revision: first.check?.revision,
@@ -236,6 +295,7 @@ function prepare(
         l.explanation,
         l.batch.outQuantity,
         l.batch.ledgerQty,
+        l.batch.unitWarning,
         l.item.need,
         l.item.purchase,
         l.item.inbound,
@@ -246,7 +306,7 @@ function prepare(
   const basis = digest(facts);
   const version = digest([basis, records.at(-1)?.id]);
   const restriction = !editor
-    ? "仅可查看，无进度编辑权限"
+    ? "仅可查看，无处理权限"
     : !freshCapture(s)
       ? "快照已过期，等待同步后再处理"
       : undefined;
@@ -274,17 +334,26 @@ function prepare(
       if (l.receiptIssue) targets.push(target(l.batch.id, lineChoices(l)));
   const latest = records.at(-1);
   const answered = targets.filter((t) => t.line && t.selected).length;
+  const remaining = targets.filter((t) => t.line && !t.selected).length;
   const result =
     latest?.basis === basis
       ? labels[latest.choice as Choice] +
-        (answered
-          ? " · 已处理 " + answered + "/" + first.check?.checkCount + " 行"
-          : "")
+        (remaining
+          ? " · 另有 " + remaining + " 行待核"
+          : answered
+            ? " · 已记录 " + answered + " 行意见"
+            : "")
       : undefined;
-  const summary = { label: rule.label, result, version };
+  const allowMerge =
+    first.unresolved === "pending" &&
+    !first.check?.phase &&
+    !first.check?.removedCount &&
+    !lines.some((l) => l.batch.mergeConflict || l.batch.expressConflict);
+  const summary = { label: rule.label, result, version, allowMerge };
   const decision = {
     reason: rule.reason,
     previousDate: receipt?.arrived,
+    originals: facts.originals,
     version,
     targets,
     token,

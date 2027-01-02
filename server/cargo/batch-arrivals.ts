@@ -33,10 +33,12 @@ export type ArrivalOptions = Record<
   { reason: string } | { signature: string; today: string }
 >;
 
-export async function readArrivals(c: PoolClient) {
+export async function readArrivals(c: PoolClient, withScope = false) {
   return (
     await c.query<Receipt>(
-      "SELECT group_key, fingerprint, arrived::text FROM cargo_batch_arrivals",
+      withScope
+        ? "SELECT group_key, fingerprint, arrived::text, line_ids FROM cargo_batch_arrivals JOIN cargo_arrival_scope USING (group_key)"
+        : "SELECT group_key, fingerprint, arrived::text FROM cargo_batch_arrivals",
     )
   ).rows;
 }

@@ -12,6 +12,7 @@ export type Linked = ReturnType<typeof matchContracts>;
 export type Receipt = {
   group_key: string;
   fingerprint: string;
+  line_ids?: string[];
   arrived: string;
   capture?: Date;
 };
@@ -91,7 +92,9 @@ function receiptIssue(item: GpsItem, b: GpsBatch, proof?: Allocation) {
 // Keep the receipt gate and its historic messages stable. Give the operator
 // the specific evidence behind the aggregate quantity warning.
 function explanation(item: GpsItem, b: GpsBatch, proof: Allocation | undefined, reason: string) {
-  if (!proof || !reason) return;
+  if (!reason) return;
+  if (!b.dispatch) return "缺出运单号";
+  if (!proof) return;
   if (reason === "出运单位待核") return !b.shipmentUnit ? "出运单缺少单位" :
     item.unitConflict || proof.material.unitMixed ? "同一物料存在多个单位" : "物料或出运单位依据不完整";
   if (reason !== "出库与出运数量待核") return;

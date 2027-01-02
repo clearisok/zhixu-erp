@@ -1,0 +1,30 @@
+{
+  "baselineSha": "73311721246cfbeae0c3658262a166b67f30b0f2",
+  "level": "V3",
+  "paths": [
+    "features/next-desk/batch-arrival.tsx",
+    "features/next-desk/gps-details.tsx",
+    "features/next-desk/gps-model.ts",
+    "features/next-desk/gps.tsx",
+    "features/next-desk/shipment-items.tsx",
+    "features/next-desk/shipment-review.css",
+    "features/next-desk/shipment-review.tsx"
+  ],
+  "pages": [
+    "material",
+    "order-list",
+    "order-detail"
+  ],
+  "visibleDifference": "出运批次总表及单合同的实际到厂列可点开核对、逐行处理和查看结论。未报关快递按原单核实运单后独立成批，再单独登记实际日期。原票面、物料和登记弹窗显示快递身份。无新看板和列。",
+  "approval": {
+    "status": "user-approved",
+    "reference": "docs/tasks/active/issue341-arrival.md"
+  },
+  "evidence": [
+    "docs/tasks/active/issue341-arrival.md",
+    "server/integration/next-follow-up.integration.test.mjs",
+    "server/integration/material-field-groups.integration.test.mjs",
+    "server/integration/direct-freight.test.mjs",
+    "tests/next-gps.test.mjs"
+  ]
+}

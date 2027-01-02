@@ -1100,141 +1100,400 @@ const reviewApi = group => "cargo/gps/shipment-review?group=" + group;
 const shipmentApi = group => "cargo/gps/shipment?group=" + group;
 
 const decisionApi = "cargo/shipment-decisions";
-const chooseApi = group => reviewApi(group) + "&decide=1";
+const chooseApi = (group) => reviewApi(group) + "&decide=1";
 function expressSource(f) {
   f.materials.rows[1][f.materials.fields.indexOf("TransType")] = "Express";
 }
 
-test("Decisions: independent express is explicit, idempotent and cannot be signed again after a declaration", async t => {
-  const {request,refresh,pool,edition,secondary} = await fixture(t,false);
-  const get = () => request("buyer","cargo/gps");
-  const edit = (extra = () => {}, when) => refresh(0,when,f=>{expressSource(f);extra(f);});
+test("Decisions: independent express is explicit, idempotent and cannot be signed again after a declaration", async (t) => {
+  const { request, refresh, pool, edition, secondary } = await fixture(t, false);
+  const get = () => request("buyer", "cargo/gps");
+  const edit = (extra = () => {}, when) =>
+    refresh(0, when, (f) => {
+      expressSource(f);
+      extra(f);
+    });
   edit();
-  const start=await get();
-  const group=start.shipments.find(s=>s.unresolved==="undeclared-express").id;
-  assert.equal(start.arrivals[group],undefined);
-  assert.equal(start.decisions[group].label,"待归批");
-  const detail = role=>request(role,chooseApi(group));
-  const viewer=await detail("follow");
+  const start = await get();
+  const group = start.shipments.find((s) => s.unresolved === "undeclared-express").id;
+  assert.equal(start.arrivals[group], undefined);
+  assert.equal(start.decisions[group].label, "待归批");
+  const detail = (role) => request(role, chooseApi(group));
+  const viewer = await detail("follow");
   assert.ok(!viewer.decision.token && viewer.decision.restriction);
-  const d=await detail("buyer");
-  assert.equal(d.lines[0].dispatch,"SEND2");
-  assert.equal(d.decision.version,start.decisions[group].version);
-  assert.ok(d.decision.targets[0].choices.some(c=>c.value==="express"));
-  const cmd={group,line:null,choice:"express",waybill:" sf-test01 ",signature:d.decision.token};
-  await request("follow",decisionApi,cmd,403);
-  await request("buyer",decisionApi,{...cmd,waybill:" "},400);
-  await request("buyer",decisionApi,{...cmd,arrived:day()},400);
-  await request("buyer",decisionApi,{...cmd,line:d.lines[0].id},409);
-  const at=edition.gps.capturedAt;
-  edit(()=>{},new Date(Date.now()-3700000).toISOString());
-  assert.ok(!(await detail("buyer")).decision.token);
-  await request("buyer",decisionApi,cmd,409);
-  edit(()=>{},at);
-  await request("buyer",decisionApi,cmd);
-  await request("buyer",decisionApi,cmd,409);
-  const grouped=await get(), ticket=grouped.shipments.find(s=>s.id===group);
-  assert.equal(ticket.independentWaybill,"SF-TEST01");
-  assert.equal(ticket.unresolved,undefined);
-  assert.deepEqual(ticket.invoices,[]);
-  assert.equal(ticket.confirmed,0);
-  assert.equal(grouped.decisions[group],undefined);
-  assert.equal((await request("buyer","cargo/gps/order?orderId="+secondary)).shipments[0].independentWaybill,"SF-TEST01");
-  assert.ok(grouped.arrivals[group].signature);
-  const receipt={group,signature:grouped.arrivals[group].signature,arrived:day()};
-  await request("buyer","cargo/arrivals",{...receipt,arrived:day(-3)},400);
-  await request("buyer","cargo/arrivals",receipt);
-  await request("buyer","cargo/arrivals",receipt,409);
-  edit();
-  const signed=(await get()).shipments.find(s=>s.id===group);
-  assert.equal(signed.arrivalSource,"manual");
-  assert.deepEqual(signed.arrivals,[day()]);
-  assert.equal(edition.gps.orders.flatMap(t=>t.items.flatMap(i=>i.batches)).find(b=>b.group===group).unresolved,"undeclared-express");
-  edit(f=>{f.invoices.rows.push(["OUT2","SEND2","面料","DEMO-CX-A"]);});
-  const moved=await get();
-  assert.equal(moved.shipments.length,1);
-  const changed=moved.shipments[0];
-  assert.ok(changed.expressConflict);
-  assert.equal(changed.confirmed,0);
-  assert.equal(moved.arrivals[changed.id].signature,undefined);
-  assert.equal(moved.decisions[changed.id].label,"快递归属待复核");
-  await request("buyer","cargo/arrivals",receipt,409);
-  edit(f=>{f.materials.rows[1][f.materials.fields.indexOf("ckmxid")]=78;});
-  const conflict=await get();
-  assert.equal(conflict.arrivals[group].reason,"快递归属待复核");
-  assert.equal((await pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount,1);
-  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount,1);
-  await assert.rejects(pool.query("DELETE FROM cargo_shipment_decisions"),{code:"23514"});
-});
-
-test("Decisions: evidence-bound opinions survive refresh, not a changed scope, and do not unlock merging", async t=>{
-  const {request,refresh,pool,edition}=await fixture(t,false);
-  const get=()=>request("buyer","cargo/gps");
-  refresh(0,undefined,true);
-  const a=await get(), group=a.shipments.find(s=>s.unresolved==="pending").id;
-  const detail=()=>request("buyer",chooseApi(group));
-  const d=await detail();
-  const opinion={group,line:null,choice:"waitDocs",signature:d.decision.token};
-  await request("buyer",decisionApi,{...opinion,choice:"express",waybill:"TEST"},409);
-  await request("buyer",decisionApi,opinion);
-  await request("buyer",decisionApi,{...opinion,choice:"wrongOwner"},409);
-  refresh(0,undefined,true);
-  assert.equal((await get()).decisions[group].result,"等补单");
-  const next=await detail();
-  assert.equal(next.decision.targets[0].selected,"waitDocs");
-  await request("buyer",decisionApi,{...opinion,choice:"wrongOwner",signature:next.decision.token});
-  assert.equal((await detail()).decision.targets[0].history.length,2);
-  const at=edition.gps.capturedAt;
-  refresh(0,at,f=>{f.materials.rows[1][f.materials.fields.indexOf("OutStoreNum")]=8;});
-  const partial=await detail();
-  assert.equal((await get()).decisions[group].result,undefined);
-  assert.equal(partial.lines[0].action,undefined);
-  assert.match(partial.lines[0].explanation,/尚未足量出库/);
-  const wait={...opinion,line:partial.lines[0].id,choice:"waitBalance",signature:partial.decision.token};
-  await request("buyer",decisionApi,{...wait,choice:"match"},409);
-  await request("buyer",decisionApi,wait);
-  const unresolved=await get();
-  assert.equal(unresolved.shipments.find(s=>s.id===group).checkCount,1);
-  assert.equal(unresolved.arrivals[group],undefined);
-  assert.match(unresolved.decisions[group].result,/等余量出库/);
-  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount,3);
-  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_actions")).rowCount,0);
-  assert.equal((await pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount,0);
-});
-
-test("Decisions: two competing claims, reused waybill, and incomplete express proof", async t=>{
-  const {request,refresh,pool,login,origin}=await fixture(t,false);
-  const ticket=async()=>{
-    const view=await request("buyer","cargo/gps");
-    const group=view.shipments.find(s=>s.unresolved==="undeclared-express").id;
-    const {decision}=await request("buyer",chooseApi(group));
-    return {group,line:null,choice:"express",waybill:"TEST-TRACK",signature:decision.token};
+  const d = await detail("buyer");
+  assert.equal(d.lines[0].dispatch, "SEND2");
+  assert.equal(d.decision.version, start.decisions[group].version);
+  assert.ok(d.decision.targets[0].choices.some((c) => c.value === "express"));
+  const cmd = {
+    group,
+    line: null,
+    choice: "express",
+    waybill: " sf-test01 ",
+    signature: d.decision.token,
   };
-  refresh(0,undefined,f=>{
-    expressSource(f);
-    f.materials.rows[1][f.materials.fields.indexOf("OutStoreNum")]=8;
+  await request("follow", decisionApi, cmd, 403);
+  await request("buyer", decisionApi, { ...cmd, waybill: " " }, 400);
+  await request("buyer", decisionApi, { ...cmd, arrived: day() }, 400);
+  await request("buyer", decisionApi, { ...cmd, line: d.lines[0].id }, 409);
+  const at = edition.gps.capturedAt;
+  edit(() => {}, new Date(Date.now() - 3700000).toISOString());
+  assert.ok(!(await detail("buyer")).decision.token);
+  await request("buyer", decisionApi, cmd, 409);
+  edit(() => {}, at);
+  await request("buyer", decisionApi, cmd);
+  await request("buyer", decisionApi, cmd, 409);
+  const grouped = await get(),
+    ticket = grouped.shipments.find((s) => s.id === group);
+  assert.equal(ticket.independentWaybill, "SF-TEST01");
+  assert.equal(ticket.unresolved, undefined);
+  assert.deepEqual(ticket.invoices, []);
+  assert.equal(ticket.confirmed, 0);
+  assert.equal(grouped.decisions[group], undefined);
+  assert.equal(
+    (await request("buyer", "cargo/gps/order?orderId=" + secondary)).shipments[0]
+      .independentWaybill,
+    "SF-TEST01",
+  );
+  assert.ok(grouped.arrivals[group].signature);
+  const receipt = { group, signature: grouped.arrivals[group].signature, arrived: day() };
+  await request("buyer", "cargo/arrivals", { ...receipt, arrived: day(-3) }, 400);
+  await request("buyer", "cargo/arrivals", receipt);
+  await request("buyer", "cargo/arrivals", receipt, 409);
+  edit();
+  const signed = (await get()).shipments.find((s) => s.id === group);
+  assert.equal(signed.arrivalSource, "manual");
+  assert.deepEqual(signed.arrivals, [day()]);
+  assert.equal(
+    edition.gps.orders
+      .flatMap((t) => t.items.flatMap((i) => i.batches))
+      .find((b) => b.group === group).unresolved,
+    "undeclared-express",
+  );
+  edit((f) => {
+    f.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]);
   });
-  await request("buyer",decisionApi,await ticket(),409);
-  refresh(0,undefined,expressSource);
-  const claim=await ticket();
-  const session=await login("buyer",origin);
-  const post=()=>fetch(origin+"/api/v1/"+decisionApi,{
-    method:"POST",headers:{Cookie:session,Origin:origin,"Content-Type":"application/json","X-Zhixu-Request":"1"},
-    body:JSON.stringify(claim)
-  }).then(r=>r.status);
-  assert.deepEqual((await Promise.all([post(),post()])).sort(),[200,409]);
-  refresh(0,undefined,f=>{
-    expressSource(f);
-    for (const row of [f.materials.rows[0],f.materials.rows.at(-1)])
-      row[f.materials.fields.indexOf("TransType")]="Express";
-    f.declarations.rows[0][1]="UNRELATED";
+  const moved = await get();
+  assert.equal(moved.shipments.length, 1);
+  const changed = moved.shipments[0];
+  assert.ok(changed.expressConflict);
+  assert.equal(changed.confirmed, 0);
+  assert.equal(moved.arrivals[changed.id].signature, undefined);
+  assert.equal(moved.decisions[changed.id].label, "快递归属待复核");
+  const conflictDetail = await request("buyer", chooseApi(changed.id));
+  assert.deepEqual(conflictDetail.decision.originals, ["原快递运单 SF-TEST01 · 原登记 " + day()]);
+  await request("buyer", "cargo/arrivals", receipt, 409);
+  edit((f) => {
+    f.materials.rows[1][f.materials.fields.indexOf("ckmxid")] = 78;
   });
-  const next=await ticket();
-  assert.notEqual(next.group,claim.group);
-  await request("buyer",decisionApi,{...next,waybill:"test-track"},409);
-  await request("buyer",decisionApi,{...next,waybill:"ANOTHER"},200);
-  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount,2);
+  const conflict = await get();
+  assert.equal(conflict.arrivals[group].reason, "快递归属待复核");
+  assert.equal((await pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount, 1);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount, 1);
+  await assert.rejects(pool.query("DELETE FROM cargo_shipment_decisions"), { code: "23514" });
 });
+
+test("Decisions: a disappeared declaration cannot create an express receipt over an already signed allocation", async (t) => {
+  const { request, refresh, pool } = await fixture(t, false);
+  refresh(0, undefined, (f) => {
+    expressSource(f);
+    sameInvoice(f);
+  });
+  const first = await request("buyer", "cargo/gps");
+  const group = first.shipments[0].id;
+  await request("buyer", "cargo/arrivals", {
+    group,
+    signature: first.arrivals[group].signature,
+    arrived: day(),
+  });
+  refresh(0, undefined, expressSource);
+  const next = await request("buyer", "cargo/gps");
+  const missing = next.shipments.find((b) => b.unresolved === "undeclared-express").id;
+  assert.equal(next.decisions[missing].label, "快递归属待复核");
+  const { decision } = await request("buyer", chooseApi(missing));
+  assert.deepEqual(decision.originals, ["原明细已登记 " + day()]);
+  assert.ok(!decision.targets[0].choices.some((x) => x.value === "express"));
+  await request(
+    "buyer",
+    decisionApi,
+    {
+      group: missing,
+      line: null,
+      signature: decision.token,
+      choice: "express",
+      waybill: "TEST-OVERLAP",
+    },
+    409,
+  );
+  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount, 0);
+});
+
+test("Decisions: keep historical ETA, review missing and conflicting evidence, and never sign from an opinion", async (t) => {
+  const { request, refresh, pool } = await fixture(t, false);
+  const inspect = async (change) => {
+    refresh(0, undefined, (f) => {
+      sameInvoice(f);
+      change(f);
+    });
+    const view = await request("buyer", "cargo/gps");
+    const group = view.shipments[0].id;
+    assert.equal(view.arrivals[group]?.signature, undefined);
+    return request("buyer", chooseApi(group));
+  };
+  const eta = await inspect((f) => {
+    const { fields, rows } = f.materials;
+    for (const row of rows)
+      if (row[fields.indexOf("cymxid")])
+        row[fields.indexOf("ckrq")] = row[fields.indexOf("cyrq")] = "2026-11-01";
+    f.ledgers[6086930].rows[1][4] = 12;
+  });
+  assert.match(eta.decision.reason, /按预计日补录/);
+  assert.equal(eta.lines[0].ledgerQty, 12);
+  const vote = { group: eta.group, line: null, signature: eta.decision.token, choice: "keepDate" };
+  await request("buyer", decisionApi, vote);
+  const saved = await request("buyer", "cargo/gps");
+  assert.equal(saved.shipments[0].arrivalSource, "eta");
+  assert.equal(saved.shipments[0].checkCount, 1);
+  assert.equal(saved.decisions[eta.group].result, "保留补录 · 另有 1 行待核");
+  const options = (detail) =>
+    detail.decision.targets.flatMap((target) => target.choices.map((c) => c.value));
+  const missing = await inspect((f) => f.ledgers[6086930].rows.pop());
+  assert.deepEqual(options(missing), ["waitProof", "wrongOwner"]);
+  assert.equal(missing.lines[0].out, missing.lines[0].qty);
+  const unit = await inspect((f) => {
+    f.ledgers[6086930].rows[1][5] = "";
+  });
+  assert.deepEqual(options(unit), ["waitUnit", "wrongUnit"]);
+  assert.equal(unit.lines[0].explanation, "出运单缺少单位");
+  const over = await inspect((f) => {
+    f.materials.rows[1][f.materials.fields.indexOf("OutStoreNum")] = 16;
+  });
+  assert.deepEqual(options(over), ["wrongQty", "waitProof"]);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount, 0);
+});
+
+test("Decisions: evidence-bound opinions survive refresh, not a changed scope, and do not unlock merging", async (t) => {
+  const { request, refresh, pool, edition } = await fixture(t, false);
+  const get = () => request("buyer", "cargo/gps");
+  refresh(0, undefined, true);
+  const a = await get(),
+    group = a.shipments.find((s) => s.unresolved === "pending").id;
+  const detail = () => request("buyer", chooseApi(group));
+  const d = await detail();
+  const opinion = { group, line: null, choice: "waitDocs", signature: d.decision.token };
+  await request("buyer", decisionApi, { ...opinion, choice: "express", waybill: "TEST" }, 409);
+  await request("buyer", decisionApi, opinion);
+  await request("buyer", decisionApi, { ...opinion, choice: "wrongOwner" }, 409);
+  refresh(0, undefined, true);
+  assert.equal((await get()).decisions[group].result, "等补单");
+  const next = await detail();
+  assert.equal(next.decision.targets[0].selected, "waitDocs");
+  await request("buyer", decisionApi, {
+    ...opinion,
+    choice: "wrongOwner",
+    signature: next.decision.token,
+  });
+  assert.equal((await detail()).decision.targets[0].history.length, 2);
+  const at = edition.gps.capturedAt;
+  refresh(0, at, (f) => {
+    f.materials.rows[1][f.materials.fields.indexOf("OutStoreNum")] = 8;
+  });
+  const partial = await detail();
+  assert.equal((await get()).decisions[group].result, undefined);
+  assert.equal(partial.lines[0].action, undefined);
+  assert.match(partial.lines[0].explanation, /尚未足量出库/);
+  const wait = {
+    ...opinion,
+    line: partial.lines[0].id,
+    choice: "waitBalance",
+    signature: partial.decision.token,
+  };
+  await request("buyer", decisionApi, { ...wait, choice: "match" }, 409);
+  await request("buyer", decisionApi, wait);
+  const unresolved = await get();
+  assert.equal(unresolved.shipments.find((s) => s.id === group).checkCount, 1);
+  assert.equal(unresolved.arrivals[group], undefined);
+  assert.match(unresolved.decisions[group].result, /等余量出库/);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount, 3);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_actions")).rowCount, 0);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount, 0);
+});
+
+test("Decisions: two competing claims, reused waybill, and incomplete express proof", async (t) => {
+  const { request, refresh, pool, login, origin } = await fixture(t, false);
+  const ticket = async () => {
+    const view = await request("buyer", "cargo/gps");
+    const group = view.shipments.find((s) => s.unresolved === "undeclared-express").id;
+    const { decision } = await request("buyer", chooseApi(group));
+    return {
+      group,
+      line: null,
+      choice: "express",
+      waybill: "TEST-TRACK",
+      signature: decision.token,
+    };
+  };
+  refresh(0, undefined, (f) => {
+    expressSource(f);
+    f.materials.rows[1][f.materials.fields.indexOf("OutStoreNum")] = 8;
+  });
+  await request("buyer", decisionApi, await ticket(), 409);
+  refresh(0, undefined, expressSource);
+  const claim = await ticket();
+  const session = await login("buyer", origin);
+  const post = () =>
+    fetch(origin + "/api/v1/" + decisionApi, {
+      method: "POST",
+      headers: {
+        Cookie: session,
+        Origin: origin,
+        "Content-Type": "application/json",
+        "X-Zhixu-Request": "1",
+      },
+      body: JSON.stringify(claim),
+    }).then((r) => r.status);
+  assert.deepEqual((await Promise.all([post(), post()])).sort(), [200, 409]);
+  refresh(0, undefined, (f) => {
+    expressSource(f);
+    for (const row of [f.materials.rows[0], f.materials.rows.at(-1)])
+      row[f.materials.fields.indexOf("TransType")] = "Express";
+    f.declarations.rows[0][1] = "UNRELATED";
+  });
+  const next = await ticket();
+  assert.notEqual(next.group, claim.group);
+  await request("buyer", decisionApi, { ...next, waybill: "test-track" }, 409);
+  await request("buyer", decisionApi, { ...next, waybill: "ANOTHER" }, 200);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount, 2);
+});
+
+for (const width of [1440, 390])
+  test(
+    "Arrival decisions UI: review, defer, change, independent express and receipt at " + width,
+    { timeout: 90000 },
+    async (t) => {
+      const f = await fixture(t, true);
+      f.refresh(0, undefined, expressSource);
+      const waybill = "TEST-EXP-" + width;
+      const count = async () =>
+        (await f.pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount;
+      await withDeskBrowser(
+        t,
+        f,
+        async ({ command, evaluate, until, login, visit, has, screen, errors }) => {
+          const dialog = "document.querySelector('[role=dialog]')";
+          const button = (label, where = "document") =>
+            "Array.from(" +
+            where +
+            ".querySelectorAll('button')).find(b=>b.textContent.trim()===" +
+            JSON.stringify(label) +
+            " && !b.disabled)";
+          const click = async (label, where) => {
+            const selector = button(label, where);
+            await until("!!(" + selector + ")", label);
+            const pos = await evaluate(`(async()=>{
+        const b=${selector};
+        b.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const r=b.getBoundingClientRect(), x=r.x+r.width/2,y=r.y+r.height/2;
+        return b.contains(document.elementFromPoint(x,y)) && {x,y};
+      })()`);
+            assert.ok(pos, label + " is reachable");
+            if (width === 390) {
+              await command("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pos] });
+              await command("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+              if (process.env.WEAVEOPS_DRILL_EVIDENCE === "1")
+                await evaluate("new Promise(done=>setTimeout(done,400))");
+            } else {
+              await evaluate(selector + ".focus()");
+              for (const type of ["keyDown", "keyUp"])
+                await command("Input.dispatchKeyEvent", {
+                  type,
+                  key: "Enter",
+                  code: "Enter",
+                  windowsVirtualKeyCode: 13,
+                  ...(type === "keyDown" ? { text: "\r", unmodifiedText: "\r" } : {}),
+                });
+            }
+          };
+          await command("Emulation.setDeviceMetricsOverride", {
+            width,
+            height: width === 390 ? 844 : 960,
+            deviceScaleFactor: 1,
+            mobile: width === 390,
+          });
+          await command("Emulation.setTouchEmulationEnabled", { enabled: width === 390 });
+          await login("buyer");
+          await visit("/transit");
+          await click("待归批");
+          await has("确认为独立快递批次");
+          await screen("decision-choices-" + width);
+          await click("等补单", dialog);
+          await has("保存结论");
+          await click("返回", dialog);
+          assert.equal(await count(), 0);
+          await click("等补单", dialog);
+          await click("保存结论", dialog);
+          await until("!" + dialog, "opinion saved");
+          await visit("/transit?order=" + f.secondary);
+          await has("等补单");
+          await click("待归批");
+          await has("已选 · 等补单");
+          await click("确认为独立快递批次", dialog);
+          await has("快递运单号");
+          assert.equal(await evaluate("!!(" + button("确认独立成批", dialog) + ")"), false);
+          await evaluate("document.querySelector('.wg-decision-waybill input').focus()");
+          await command("Input.insertText", { text: waybill });
+          await screen("decision-waybill-" + width);
+          await click("确认独立成批", dialog);
+          await until("!" + dialog, "new express");
+          await has("独立快递 · " + waybill);
+          await click("确认到厂");
+          await has("确认整批到厂");
+          assert.equal((await f.pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount, 0);
+          await screen("decision-receipt-" + width);
+          await click("确认整批到厂", dialog);
+          await has("人工登记");
+          await visit("/transit");
+          await has("人工登记");
+          await screen("decision-signed-" + width);
+          assert.equal(await count(), 2);
+          // A second ticket with partial outbound must stay blocked after an opinion.
+          const shortage = (n) =>
+            f.refresh(0, undefined, (feed) => {
+              expressSource(feed);
+              const { fields, rows } = feed.materials;
+              for (const row of rows)
+                if (row[fields.indexOf("cymxid")] === 21) row[fields.indexOf("OutStoreNum")] = n;
+            });
+          shortage(50);
+          await visit("/transit");
+          await click("处理待核对（1）");
+          await has("尚未足量出库");
+          await screen("decision-partial-" + width);
+          await click("等余量出库", dialog);
+          shortage(51);
+          await click("保存结论", dialog);
+          await until(
+            dialog + ".querySelector('[role=alert]')?.textContent.includes('变更')",
+            "changed details",
+          );
+          assert.equal(await count(), 2);
+          await click("关闭", dialog);
+          await visit("/transit");
+          await click("处理待核对（1）");
+          await has("出库 51");
+          await click("等余量出库", dialog);
+          await click("保存结论", dialog);
+          await until("!" + dialog, "saved row");
+          await has("已记录 1 行意见");
+          assert.equal(await count(), 3);
+          assert.equal(await evaluate("!!(" + button("确认到厂") + ")"), false);
+          assert.equal((await f.pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount, 1);
+          assert.deepEqual(errors, []);
+        },
+      );
+    },
+  );
 
 function scheduledInvoice(f) {
   sameInvoice(f);

@@ -25,3 +25,12 @@ CREATE UNIQUE INDEX cargo_express_original ON cargo_shipment_decisions(group_key
   WHERE choice = 'express';
 CREATE TRIGGER cargo_shipment_decisions_immutable BEFORE UPDATE OR DELETE OR TRUNCATE
   ON cargo_shipment_decisions FOR EACH STATEMENT EXECUTE FUNCTION protect_shipment_actions();
+
+-- An invoice may disappear after receipt. Compare its allocation IDs without
+-- granting the application access to historic member details or actor IDs.
+CREATE VIEW cargo_arrival_scope WITH (security_barrier = true) AS
+  SELECT group_key, ARRAY(
+    SELECT member->>'line' FROM jsonb_array_elements(members) member
+    WHERE member->>'line' ~ '^[0-9a-f]{32}$'
+  ) AS line_ids
+  FROM cargo_batch_arrivals;
