@@ -408,6 +408,7 @@ export function projectFreight(f: Freight, archive: GpsSnapshot, observe?: Param
         b.review = true;
         continue;
       }
+      if (manual.length && (auto || !actual)) b.priorReceiptConflict = true;
       if (auto) {
         b.arrived = eta;
         b.arrivalSource = "eta";

@@ -1,5 +1,9 @@
 # PostgreSQL migrations
 
+## 0087 · Freight events
+
+Append-only manual port calls and factory quantities for Next direct freight. No backfill or change to prior whole receipts. Apply the grants in `scripts/local-edition/access.sql` before enabling the new readers. Retain events and compatible readers on rollback. This migration does not grant release approval.
+
 ## 0086 · Shipment decisions
 
 Adds an append-only decision log and a read-only projection of receipt line IDs. No seed or backfill. Apply the corresponding grants from `scripts/local-edition/access.sql` after migration. Released 0085 belongs to the production board. A preview database with 0085_shipment_decisions.sql must stop on ledger mismatch. Keep its history intact.

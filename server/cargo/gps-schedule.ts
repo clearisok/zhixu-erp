@@ -1,4 +1,4 @@
-import { sentShipment } from "./tracking-values.js";
+import { freightQuantities, sentShipment } from "./tracking-values.js";
 import type { GpsItem, GpsSnapshot, GpsTrack } from "./gps-source.js";
 
 type Plan = GpsTrack["plans"][number];
@@ -60,12 +60,20 @@ export function exposure(
     return result(1, "数量待确认，暂不判断覆盖");
   const dated: { date: string; qty: number }[] = [];
   for (const b of d.batches) {
-    if (b.review || b.unitWarning || b.check?.checkCount || !sentShipment(b, s.day)) {
+    if (b.review || b.unitWarning || (!b.freightParts && b.check?.checkCount) || !sentShipment(b, s.day)) {
       unknown = true;
       continue;
     }
     shipped += b.qty;
-    if (b.arrived) {
+    if (b.freightParts?.length && !b.freightHeld) {
+      for (const part of freightQuantities(b.qty,b.freightParts)) {
+        if (part.day) {
+          logged += part.n;
+          dated.push({date:part.day,qty:part.n});
+        } else if (b.eta && b.eta>=s.day) dated.push({date:b.eta,qty:part.n});
+        else unknown=true;
+      }
+    } else if (b.arrived && b.arrivalSource!=="eta") {
       logged += b.qty;
       dated.push({ date: b.arrived, qty: b.qty });
     } else if (b.undated) {

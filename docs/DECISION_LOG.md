@@ -1,5 +1,9 @@
 # 决策日志
 
+### D341-V4 · 同船到港与到厂实收分开登记
+
+2027-01-02 · Active · [方案](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8308430356) · [开发批准](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8308561228)。Next 直采有分配依据的出运页采用[追加事件](../database/migrations/0087_freight_events.sql)和[逐行验证](../server/cargo/freight-events.ts)。发票归属不变。同船操作号只关联所选海运发票。到厂按票和本次数量登记。覆盖存在差异就阻止整票物流登记的旧限制，保留旧签收防重、归并和独立快递依据。单据意见不增加实收。[实施与回退](tasks/active/issue341-freight.md)。
+
 ### D335 · Next 成本核算保存与查回
 
 2027-01-02 · Active · [#335 v1](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276178757) · [开发与 PR 边界](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8297238261)。延续 D217 的整款口径。仅托管核算按本人请求号[先登记后执行](../server/cost/hosted.ts)，沿用发起会话复核，在本人 SQLite 同一个[短事务](../server/cost/receipts.ts)追加报告与完成回执。历史不覆盖，按原号校验取回。网络异常仅重查。未确认受理需本人核对并封住迟到请求，已受理但未决时阻止新读取。换版与执行共用[数据库会话锁](../server/cost/lock.ts)，先等核算退出再关认证池。异常中断须独立确认原进程和读取均结束并超过安全期，禁止用超时替用户重采或推断未保存。

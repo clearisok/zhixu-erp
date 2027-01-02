@@ -29,6 +29,7 @@ function reliable({ owner, track, item, batch: b, receiptIssue }: Line, day: str
     !b.unresolved &&
     !b.mergeConflict &&
     !b.undated &&
+    !b.freightParts && !b.freightHeld &&
     Number.isFinite(b.qty) &&
     b.qty > 0 &&
     validDateOnly(b.issueDay) &&

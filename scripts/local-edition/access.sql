@@ -30,6 +30,9 @@ GRANT SELECT (id, group_key, line_id, basis, action, created_at),
 GRANT SELECT (id, group_key, line_id, basis, choice, waybill, document_key, member_ids, created_at),
   INSERT (group_key, line_id, basis, choice, waybill, document_key, member_ids, facts, signature, captured_at, actor_id)
   ON cargo_shipment_decisions TO quote_trial;
+GRANT SELECT (id, operation_id, group_key, kind, happened, fingerprint, members),
+  INSERT (operation_id, group_key, kind, departed, happened, fingerprint, signature, members, captured_at, actor_id)
+  ON cargo_freight_events TO quote_trial;
 GRANT SELECT (group_key, line_ids) ON cargo_arrival_scope TO quote_trial;
 GRANT SELECT, INSERT ON material_demand_decisions, material_demand_unit_rules TO quote_trial;
 GRANT SELECT, INSERT, UPDATE (name, ordinal), DELETE ON personal_order_groups TO quote_trial;

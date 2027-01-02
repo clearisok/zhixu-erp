@@ -9,6 +9,7 @@ import { sendJson } from "../http/responses.js";
 import { readArrivals } from "./batch-arrivals.js";
 import { ownedContracts } from "./contract-scope.js";
 import type { LocalEdition } from "./gps-routes.js";
+import { readFreight } from "./freight-events.js";
 import { prepareDecision } from "./shipment-decisions.js";
 import { readDecisions } from "./express-batches.js";
 import { readShipmentActions } from "./shipment-actions.js";
@@ -127,6 +128,7 @@ export async function routeShipmentAction(
       await readMerges(c),
       await readShipmentActions(c),
       await readDecisions(c, !decide),
+      await readFreight(c),
     );
     if (decide) {
       const prepared = prepareDecision(view, owners, group, current.userId);

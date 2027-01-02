@@ -1,4 +1,7 @@
 import { readDecisions, type StoredDecision } from "./express-batches.js";
+import { freightScopes, projectFreightEvents, readFreight } from "./freight-events.js";
+import { digest } from "./demand-exceptions.js";
+import { routeFreight } from "./freight-routes.js";
 import { decisionIndex, prepareDecision } from "./shipment-decisions.js";
 import { planningView, readPlanningScope } from "./planning-view.js";
 import { routeMerge } from "./merge-routes.js";
@@ -104,6 +107,7 @@ export async function routeGps(
   const decide = pathname === "/api/v1/cargo/shipment-decisions";
   const action = decide || pathname === "/api/v1/cargo/shipment-actions";
   const reviewShipment = pathname === prefix + "/shipment-review";
+  const freightPost = pathname === "/api/v1/cargo/freight-events";
   const arrival = pathname === "/api/v1/cargo/arrivals";
   const fields = pathname === "/api/v1/cargo/field-groups";
   const groups = pathname === "/api/v1/cargo/order-groups";
@@ -113,6 +117,7 @@ export async function routeGps(
     !demand &&
     !merge &&
     !action &&
+    !freightPost &&
     !arrival &&
     !fields &&
     !groups &&
@@ -129,6 +134,7 @@ export async function routeGps(
   if (changes) return routeChanges(request, response, deps, edition, actor, p, changes);
   if (merge) return routeMerge(request,response,deps,edition,actor,p,pathname.endsWith("/preview"));
   if (action) return routeShipmentAction(request, response, deps, edition, actor, p, decide);
+  if (freightPost) return routeFreight(request,response,deps,edition,actor,p);
   if (arrival) return routeArrival(request, response, deps, edition, actor, p);
   if (fields) return routeFieldGroups(request, response, deps, edition, actor, p);
   if (groups) return routeOrderGroups(request, response, deps, edition, actor, p);
@@ -208,6 +214,7 @@ export async function routeGps(
   let decisions: StoredDecision[] = [];
   let actions: Awaited<ReturnType<typeof readShipmentActions>> = [];
   let merges: Awaited<ReturnType<typeof readMerges>> = [];
+  let freightEvents: Awaited<ReturnType<typeof readFreight>> = [];
   let receipts: Awaited<ReturnType<typeof readArrivals>> = [];
   let history = false;
   let transitHistory = false;
@@ -233,7 +240,8 @@ export async function routeGps(
     }
     rows = await ownedContracts(c);
     if (!material && edition.gps.direct) {
-      receipts = await readArrivals(c, pathname === prefix || reviewShipment);
+      receipts = await readArrivals(c, true);
+      freightEvents = await readFreight(c);
       merges = await readMerges(c);
       actions = await readShipmentActions(c);
       decisions = await readDecisions(c, pathname !== prefix && !reviewShipment);
@@ -274,7 +282,7 @@ export async function routeGps(
     );
     return true;
   }
-  const viewWithMerges = shipmentView(edition.gps, rows, receipts, merges, actions, decisions);
+  const viewWithMerges = shipmentView(edition.gps, rows, receipts, merges, actions, decisions, freightEvents);
   if (reviewShipment) {
     checkQuery(p, ["group", "decide"]);
     if (p.has("decide") && p.get("decide") !== "1") bad();
@@ -291,7 +299,10 @@ export async function routeGps(
     linked = matchContracts(s, rows);
   const projected = s.direct && (pathname === prefix || revision !== null)
     ? new Map<GpsTrack, GpsTrack>() : undefined;
+  const freight = freightScopes(viewWithMerges,linked,editor,pathname === prefix ? undefined : new Set(shipment ? [p.get("group") ?? ""] : []));
   const arrivals = applyArrivals(s, linked, viewWithMerges.receipts, editor, projected);
+  projectFreightEvents(linked,freight.changes,projected);
+  for (const key of viewWithMerges.freightGroups) if (arrivals[key]) arrivals[key] = {reason:"请按到货明细登记"};
   if (editor && !freshCapture(s)) {
     for (const [key, entry] of Object.entries(arrivals))
       if ("signature" in entry) arrivals[key] = { reason: "快照已过期，等待同步" };
@@ -303,6 +314,7 @@ export async function routeGps(
     linked, actor.userId, transitHistory, new Set(viewWithMerges.receipts.map(r => r.group_key)),
     Date.now(), times || sample,
   );
+  if (transit && freightEvents.length) transit.calendar.revision=digest([transit.calendar.revision,freightEvents.map(e=>e.id)]);
   if (revision !== null) {
     if (!transit || revision !== transit.calendar.revision ||
         ((times || sample) && !transit.calendar.freshFor))
@@ -376,7 +388,7 @@ export async function routeGps(
   } else if (resource === "") {
     checkQuery(p, []);
     sendJson(response, 200, {
-      ...gpsOverview(s, linked, editor ? arrivals : undefined, transit?.calendar, decisionIndex(viewWithMerges, rows)),
+      ...gpsOverview(s, linked, editor ? arrivals : undefined, transit?.calendar, decisionIndex(viewWithMerges, rows), s.direct && s.tracking ? freight.index : undefined),
       weaveopsAt: edition.weaveopsAt,
     });
   } else if (resource === "/schedule") {
@@ -391,7 +403,7 @@ export async function routeGps(
     if (revision === null) checkQuery(p, ["orderId", "group"]);
     const group = p.get("group") ?? "";
     if (!/^[a-f0-9]{32}$/u.test(group)) bad();
-    const shipment = gpsShipment(s, selected, group);
+    const shipment = gpsShipment(s, selected, group, freight.scopes.get(group));
     if (!shipment) missing();
     sendJson(response, 200, shipment);
   } else if (resource === "/materials") {

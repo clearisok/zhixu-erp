@@ -1,3 +1,5 @@
+import { freightQuantities } from "./tracking-values.js";
+import type { GpsBatch } from "./gps-source.js";
 import type { PoolClient } from "pg";
 import {
   catalogRecord,
@@ -112,7 +114,11 @@ function projectedTrack(t: GpsTrack, materials: Material[]): GpsTrack {
       review,
       accepted: null,
       mergeMember: false,
-      batches,
+      batches: batches.flatMap((b):GpsBatch[]=>{
+        if (b.freightParts?.length && !b.freightHeld)
+          return freightQuantities(b.qty,b.freightParts).map(p=>({...b,qty:p.n,arrived:p.day||null,arrivalSource:p.day?"manual":undefined}));
+        return [b.arrivalSource==="eta"?{...b,arrived:null}:b];
+      }),
     };
   });
   return { ...t, items, failed: t.failed || used.size !== lots.size };

@@ -112,6 +112,7 @@ export function shipmentView(
   merges: Awaited<ReturnType<typeof readMerges>>,
   actions: ShipmentAction[],
   decisions: StoredDecision[] = [],
+  freight: import("./freight-events.js").FreightEvent[] = [],
 ) {
   const snapshot = projectExpress(source, owners, decisions);
   const reviews = new Map<string, ReviewGroup>();
@@ -125,6 +126,8 @@ export function shipmentView(
     history.set(row.line_id, list);
     revisions.set(row.group_key, row.id);
   }
+  const freightGroups = new Set(freight.map(e=>e.group_key));
+  const freightLines = new Set(freight.flatMap(e=>e.members.map(m=>m.line)));
   const signed = new Set(receipts.map((r) => r.group_key));
   const merged = new Set(merges.flatMap((r) => [r.source_key, r.target_key]));
   if (snapshot.direct && snapshot.tracking) {
@@ -138,11 +141,13 @@ export function shipmentView(
         )
       )
         continue;
+      if (lines.some(l=>freightLines.has(l.batch.id))) freightGroups.add(group);
       const records = (l: Line) =>
         history.get(l.batch.id)?.filter((r) => r.group_key === group);
       const hasActions = lines.some((l) => records(l)?.length);
       if (!hasActions && !lines.some((l) => l.receiptIssue)) continue;
       const locked =
+        freightGroups.has(group) ||
         signed.has(group) ||
         merged.has(group) ||
         lines.some(
@@ -215,8 +220,13 @@ export function shipmentView(
         orders: snapshot.orders.map((t) => projectTrack(t, changes)),
       }
     : snapshot;
+  const projected = projectMerges(scoped, owners, receipts, merges);
+  if (freight.length) for (const t of projected.snapshot.orders) for (const item of t.items)
+    for (const b of item.batches) if (freightLines.has(b.id)) freightGroups.add(b.group);
   return {
-    ...projectMerges(scoped, owners, receipts, merges),
+    ...projected,
+    freight,
+    freightGroups,
     decisions,
     merges,
     signedLines: new Map(receipts.flatMap((r) => (r.line_ids ?? []).map((id) => [id, r] as const))),

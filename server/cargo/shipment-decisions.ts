@@ -124,7 +124,7 @@ function classify(view: View, group: string, lines: Line[], receipt?: Receipt) {
     return found("待核对", why);
   }
   if (first.unresolved === "undeclared-express") {
-    if (receipt || lines.some((l) => view.signedLines.has(l.batch.id)))
+    if (receipt || view.freightGroups.has(group) || lines.some((l) => view.signedLines.has(l.batch.id)))
       return found(
         "快递归属待复核",
         "原明细已有到厂登记，不能重复成批或签收。",
@@ -345,6 +345,7 @@ function prepare(
             : "")
       : undefined;
   const allowMerge =
+    !view.freightGroups.has(group) &&
     first.unresolved === "pending" &&
     !first.check?.phase &&
     !first.check?.removedCount &&

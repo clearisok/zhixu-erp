@@ -11,7 +11,9 @@ import { readDemandView } from "../cargo/demand-routes.js";
 import { readMerges } from "../cargo/shipment-merges.js";
 import { readShipmentActions } from "../cargo/shipment-actions.js";
 import { shipmentView } from "../cargo/shipment-review.js";
-import { allocationId, domesticIssue, garmentBasis, shipped, type Material } from "../cargo/tracking-values.js";
+import { readDecisions } from "../cargo/express-batches.js";
+import { freightScopes, readFreight, projectFreightEvents } from "../cargo/freight-events.js";
+import { arrivalSlices, allocationId, domesticIssue, garmentBasis, shipped, type Material } from "../cargo/tracking-values.js";
 
 // Use the same reviewed demand, colour attribution, shipment allocations and arrival
 // evidence as tracking-v4. Never count a historical ETA fill as a warehouse receipt.
@@ -77,13 +79,13 @@ export function projectKit(row: Seed, tracks: GpsTrack[], project: (t: GpsTrack)
       }
       used.add(id);
       const waiting = b.outbound === "waiting";
-      material.lots.push({
-        qty: b.n,
-        extra: b.e,
+      for (const part of arrivalSlices(b)) material.lots.push({
+        qty: part.n,
+        extra: part.e,
         date: l.day || "",
         eta: l.eta || "",
-        origin: l.arrivalSource || "",
-        arrived: l.arrived && (l.arrivalSource === "manual" || l.arrivalSource === "recorded") ? l.arrived : "",
+        origin: b.freightParts ? part.src : l.arrivalSource || "",
+        arrived: b.freightParts ? part.arr : l.arrived && (l.arrivalSource === "manual" || l.arrivalSource === "recorded") ? l.arrived : "",
         undated: false,
         waiting,
         mode: l.mode,
@@ -115,9 +117,11 @@ export async function boardKits(c: PoolClient, rows: Seed[], edition?: LocalEdit
   const asOf = enabled ? gps.day : "";
   if (enabled && rows.length) {
     const owners = await ownedContracts(c);
-    const view = shipmentView(gps, owners, await readArrivals(c), await readMerges(c), await readShipmentActions(c));
+    const view = shipmentView(gps, owners, await readArrivals(c,true), await readMerges(c), await readShipmentActions(c), await readDecisions(c,true), await readFreight(c));
     const linked = matchContracts(view.snapshot, owners);
+    const {changes} = freightScopes(view, linked, undefined, new Set());
     applyArrivals(view.snapshot, linked, view.receipts);
+    projectFreightEvents(linked, changes);
     const tracks = new Map(linked.map((o) => [o.id, o.tracks]));
     const orders = new Map(owners.map((o) => [o.id, o]));
     const demand = await readDemandView(

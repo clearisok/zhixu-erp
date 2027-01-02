@@ -92,6 +92,9 @@ export function batchPhase(lines: GpsBatch[], start: string, date: string) {
 function allocationTotals(lines: GpsBatch[]) {
   return {
     lines: lines.length,
+    ...(lines.some(b=>b.freightParts) ? {
+      factoryLines: lines.filter(b=>b.freightParts?.length && b.freightParts.reduce((sum,p)=>sum+p.amount,0).toFixed(8)===b.qty.toFixed(8)).length,
+    }:{}),
     confirmed: lines.filter(confirmed).length,
     undated: lines.filter((l) => l.undated && !l.review).length,
     reviewLines: lines.filter((l) => l.review).length,
@@ -268,9 +271,10 @@ function metadata(s: GpsSnapshot) {
       : {}),
   };
 }
-export function gpsOverview(s: GpsSnapshot, orders: Linked[], arrivals?: import("./batch-arrivals.js").ArrivalOptions, calendar?: TransitCalendar, decisions?: import("./shipment-decisions.js").DecisionIndex) {
+export function gpsOverview(s: GpsSnapshot, orders: Linked[], arrivals?: import("./batch-arrivals.js").ArrivalOptions, calendar?: TransitCalendar, decisions?: import("./shipment-decisions.js").DecisionIndex, freight?: import("./freight-events.js").FreightIndex) {
   return {
     ...metadata(s),
+    ...(freight ? { freight } : {}),
     ...(arrivals ? { arrivals } : {}),
     ...(decisions ? { decisions } : {}),
     ...(calendar ? { calendar } : {}),
@@ -315,13 +319,14 @@ function line({ order, track, item, batch }: Entry) {
     batch,
   };
 }
-export function gpsShipment(s: GpsSnapshot, orders: Linked[], id: string) {
+export function gpsShipment(s: GpsSnapshot, orders: Linked[], id: string, scope?: import("./freight-events.js").FreightScope) {
   const entries = groupedEntries(orders, id);
   return entries.length
     ? {
         ...metadata(s),
         shipment: summary(entries, s),
-        lines: entries.map(line),
+        freightVersion: scope?.option.version,
+        lines: entries.map(e => ({...line(e),receiving:scope?.lines.get(e.batch.id)})),
       }
     : null;
 }
