@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "3f1560333baf1f02ce0082479e5cb1f2c28ef813",
+  "baselineSha": "86c6cabd96f541181f629bca32f3e89117808948",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9242,6 +9242,15 @@
         "next-362-material-layout-spec-decisions-20270102"
       ],
       "changeReason": "保留 D358 连续滚动与 D362 紧凑平铺、规格换算及主线完整历史。"
+    },
+    {
+      "id": "next-371-drill-policy-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6d50cf4981e3c1f259f13a44a66007c480873a28",
+      "sha256": "3a602a95497781437154df93b8d2ead47bd81fed0163f8cd9b929267aa54df56",
+      "supersedes": "next-362-scroll-sync-decisions-20270102",
+      "changeReason": "追加 D371 演练停库、试报和正式备份保护边界，保留既有决定和历史证据。"
     }
   ],
   "pages": [
