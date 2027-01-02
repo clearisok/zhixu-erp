@@ -56,7 +56,7 @@ test("edge upload and review require independent grants and never enable plan or
   assert.equal(edgeToolUsers({ ...config, WEAVEOPS_EDGE_REVIEW_USERS: undefined }).edgeReviewUsers.size, 0);
   assert.equal(nextToolbox(config, { ...site, intranet: false }).edgeUploadUsers, undefined);
   assert.equal(nextToolbox(config, { ...site, writes: true }).edgeReviewUsers, undefined);
-  for (const path of ["batches", submit, batch + "/invoice-review/submit"])
+  for (const path of ["batches", submit, batch + "/contract-review", batch + "/invoice-review/submit"])
     assert.equal(toolOperation("POST", path).edgeWrite, "upload");
   assert.equal(toolOperation("POST", draft).edgeWrite, "review");
   for (const path of [
@@ -64,7 +64,7 @@ test("edge upload and review require independent grants and never enable plan or
     "plan-draft", "plan-check", "plan-existing", "plan-readback", batch + "/recheck", batch + "/invoice-review/check",
     batch + "/files/" + "f".repeat(32) + "?offset=0", submit + "?extra=1",
   ]) assert.equal(toolOperation("POST", path)?.edgeWrite, undefined);
-  for (const path of ["batches", submit, draft]) assert.equal(toolOperation("GET", path)?.edgeWrite, undefined);
+  for (const path of ["batches", submit, batch + "/contract-review", draft]) assert.equal(toolOperation("GET", path)?.edgeWrite, undefined);
 });
 
 test("private account service rejects mixed, stale and out-of-scope grants before dispatch", async (t) => {
@@ -96,6 +96,7 @@ test("private account service rejects mixed, stale and out-of-scope grants befor
   assert.equal(await probe(a, submit, uploadHeader), 409);
   assert.equal(await probe(b, draft, reviewHeader), 409);
   assert.equal(await probe(b, submit, uploadHeader), 403);
+  assert.equal(await probe(b, batch + "/contract-review", uploadHeader), 403);
   assert.equal(await probe(a, draft, reviewHeader), 403);
   assert.equal(await probe(b, "review", reviewHeader), 403);
   assert.equal(await probe(a, draft, uploadHeader), 403);
@@ -307,7 +308,37 @@ test("reconnecting the same user expires single and batch contract confirmation 
   await call(path + "/submit", confirm(doc), 409, uploadHeader);
   assert.deepEqual(await writes(), []);
 
-  assert.equal((await call(path + "/submit", confirm(fresh), 200, uploadHeader)).queued, 1);
+  const stage = path + "/contract-review";
+  const add = { ...fresh, action: "add" };
+  const send = jobs => ({ confirmed: true, exclusive: true, reviewed: false, jobs });
+  await call(path + "/submit", confirm(fresh), 409, uploadHeader);
+  await call(stage, add, 403);
+  await call(other + "/contract-review", add, 409, uploadHeader);
+  await call(stage, { ...doc, action: "add" }, 409, uploadHeader);
+  assert.deepEqual(await call(stage, add, 200, uploadHeader), { pending: true });
+  await call(stage, add, 409, uploadHeader);
+  const [old] = (await call(path + "/selection")).jobs;
+  assert.ok(old.reviewId);
+  assert.equal((await call(job)).reviewId, old.reviewId);
+  assert.equal((await call(path + "?view=ready")).counts.ready, 1);
+  await call(path + "/submit", send([fresh]), 409, uploadHeader);
+  await call(path + "/submit", send([old, old]), 409, uploadHeader);
+  await call(stage, { ...fresh, action: "remove", reviewId: old.reviewId }, 200, uploadHeader);
+  assert.deepEqual((await call(path + "/selection")).jobs, []);
+  await call(stage, add, 200, uploadHeader);
+  await call(path + "/submit", send([old]), 409, uploadHeader);
+  revision = await bind();
+  assert.deepEqual((await call(path + "/selection")).jobs, []);
+  assert.equal((await call(path + "/recheck", {})).queued, 1);
+  const final = await checked(path);
+  await call(stage, { ...final, action: "add" }, 200, uploadHeader);
+  const selected = (await call(path + "/selection")).jobs;
+  assert.equal(selected.length, 1);
+  assert.notEqual(selected[0].reviewId, old.reviewId);
+  await call(path + "/submit", { ...send(selected), confirmed: false }, 409, uploadHeader);
+  assert.deepEqual(await writes(), []);
+  assert.equal((await call(path + "/submit", send(selected), 200, uploadHeader)).queued, 1);
+  await call(path + "/submit", send(selected), 409, uploadHeader);
   await checked(path, ["done"]);
   revision = await bind();
   assert.equal((await call(path + "?files=1")).documents[0].state, "done");

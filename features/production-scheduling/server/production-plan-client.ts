@@ -11,7 +11,8 @@ import type { PlanOrderSummary } from "../../../server/production-scheduling/rea
 import { parseExecutionData, parseExecutionIntent, type ExecutionCommand, type ExecutionIntent } from "../../../server/production-scheduling/execution-contract";
 import type { ExecutionFacts } from "../../../server/production-scheduling/execution-preview";
 import type { StoredExecution } from "../../../server/production-scheduling/execution-store";
-import { parseProductionCommand, type ProductionCommand } from "./production-command";
+import type { Workspace } from "../line-plan";
+import { parseProductionCommand, isBoardCommand, type BoardCommand, type ProductionCommand } from "./production-command";
 import { parseOrderTrackingIntent, type OrderTrackingCommand, type OrderTrackingIntent } from "../../../server/production-scheduling/tracking-contract";
 import { createOrderTrackingProjections, type OrderTrackingHistoryRead, type OrderTrackingPreview, type OrderTrackingRead, type VerifiedTrackingOutcome } from "./production-tracking-projection";
 import { createDeliveryCoverageProjection } from "./delivery-coverage-projection";
@@ -30,7 +31,10 @@ export type VerifiedExecutionOutcome = Extract<VerifiedPlanOutcome, { status: "r
   assignments: Assignment[]; execution: StoredExecution; assignmentId: string;
   orderVersions: { orderId: string; version: number }[]; queueVersions: { groupId: string; version: number }[];
 };
-export type VerifiedProductionOutcome<C extends ProductionCommand = ProductionCommand> = C extends OrderTrackingCommand ? VerifiedTrackingOutcome
+type BoardOutcome = Extract<VerifiedPlanOutcome, { status: "rejected" }> |
+  { status: "applied"; changed: true; requestId: string; payloadHash: string };
+export type VerifiedProductionOutcome<C extends ProductionCommand = ProductionCommand> = C extends BoardCommand ? BoardOutcome
+  : C extends OrderTrackingCommand ? VerifiedTrackingOutcome
   : C extends ExecutionCommand ? VerifiedExecutionOutcome : VerifiedPlanOutcome;
 export type ProductionReceipt<C extends ProductionCommand = ProductionCommand> = { state: "known"; requestId: string; result: VerifiedProductionOutcome<C> }
   | { state: "pending" | "unknown"; requestId: string; result: null };
@@ -157,8 +161,14 @@ export function canonicalProductionCommand(value: unknown): ProductionCommand {
 export async function productionPlanFingerprint(value: ProductionCommand): Promise<string> {
   const command = canonicalProductionCommand(value);
   if (!globalThis.crypto?.subtle) throw new ProductionPlanError(0, "plan_client_unavailable");
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonicalPlanJson(command)));
-  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+  async function digest(data: unknown) {
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonicalPlanJson(data)));
+    return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+  }
+  // Match the envelope used by runProductionCommand in line-session.ts.
+  return isBoardCommand(command)
+    ? digest({ requestId: command.requestId, intent: { action: "board" }, previewHash: await digest(command.intent.body) })
+    : digest(command);
 }
 function draft(value: unknown, newIdentity = false): PlanDraft {
   const raw = object(value), executionType = raw.executionType, dateMode = raw.dateMode, durationMode = raw.durationMode;
@@ -451,9 +461,45 @@ export function createProductionPlanClient(fetchImpl: typeof fetch = fetch) {
       : typeof raw.code === "string" && Object.hasOwn(messages, raw.code) ? raw.code : "plan_outcome_unknown";
     throw new ProductionPlanError(response.status, code, command && response.status === 400 && code === "invalid_production_plan_intent");
   }
+  function boardOutcome(value: unknown, command: BoardCommand, fingerprint: string): BoardOutcome {
+    const raw = object(value);
+    if (raw.requestId !== command.requestId || raw.payloadHash !== fingerprint) return mismatch();
+    const proof = { requestId: command.requestId, payloadHash: fingerprint };
+    if (raw.status === "applied") return { ...proof, status: "applied", changed: true };
+    if (raw.status !== "rejected") return invalid();
+    const error = object(raw.error);
+    if (![404, 409, 422].includes(error.status as number) || typeof error.code !== "string") return invalid();
+    return { ...proof, status: "rejected", error: { status: error.status as number, code: error.code } };
+  }
+  async function executeBoard(command: BoardCommand, current: Lease = () => true) {
+    assertLease(current);
+    const body = JSON.stringify(command.intent.body);
+    const fingerprint = await productionPlanFingerprint(command);
+    assertLease(current);
+    const response = await fetchImpl(prefix + "/lines", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Zhixu-Request": "1" }, body,
+    });
+    const data = object(await response.json());
+    assertLease(current);
+    if (!response.ok && !data.receipt) return httpError(response, data, true);
+    const receipt = object(data.receipt);
+    const result = boardOutcome(receipt, command, fingerprint);
+    if (typeof receipt.replayed !== "boolean" || (result.status === "applied" ? !response.ok : response.status !== result.error.status))
+      return invalid();
+    const outcome = { ...result, replayed: receipt.replayed };
+    if (result.status === "rejected") return { outcome, workspace: null };
+    if (!Number.isSafeInteger(data.revision) || typeof data.source !== "string" || !Array.isArray(data.rows)
+      || !data.live || !data.plan || !data.base) return invalid();
+    return { outcome, workspace: data as unknown as Workspace };
+  }
   async function execute<C extends ProductionCommand>(value: C, current?: Lease): Promise<VerifiedProductionOutcome<C> & { replayed: boolean }>;
   async function execute(value: ProductionCommand, current: Lease = () => true): Promise<VerifiedProductionOutcome & { replayed: boolean }> {
-    assertLease(current); const command = canonicalProductionCommand(value), fingerprint = await productionPlanFingerprint(command); assertLease(current);
+    assertLease(current);
+    const command = canonicalProductionCommand(value);
+    if (isBoardCommand(command)) return (await executeBoard(command, current)).outcome;
+    const fingerprint = await productionPlanFingerprint(command);
+    assertLease(current);
     const { response, data } = await request(command.intent.action === "record_execution" ? "/execution/commands" : command.intent.action === "set_order_tracking" ? "/order-tracking/commands" : "/commands", current, command);
     if (!response.ok && data.status !== "rejected") return httpError(response, data, true);
     const outcome = command.intent.action === "record_execution" ? projectExecutionOutcome(data, command as ExecutionCommand, fingerprint)
@@ -466,6 +512,7 @@ export function createProductionPlanClient(fetchImpl: typeof fetch = fetch) {
     assertLease(current); const command = canonicalProductionCommand(value), fingerprint = await productionPlanFingerprint(command); assertLease(current);
     const { response, data } = await request(`/commands/${command.requestId}`, current); if (!response.ok) return httpError(response, data);
     if (data.requestId !== command.requestId) return mismatch();
+    if (data.state === "known" && isBoardCommand(command)) return { state: "known", requestId: command.requestId, result: boardOutcome(data.result, command, fingerprint) };
     if (data.state === "known") return { state: "known", requestId: command.requestId, result: command.intent.action === "record_execution"
       ? projectExecutionOutcome(data.result, command as ExecutionCommand, fingerprint) : command.intent.action === "set_order_tracking"
         ? trackingProjection.outcome(data.result, command as OrderTrackingCommand, fingerprint) : projectOutcome(data.result, command as PlanCommand, fingerprint) };
@@ -473,7 +520,7 @@ export function createProductionPlanClient(fetchImpl: typeof fetch = fetch) {
     return { state: data.state as "pending" | "unknown", requestId: command.requestId, result: null };
   }
   return {
-    execute, receipt,
+    execute, executeBoard, receipt,
     async orderTracking(inputId: string, current: Lease = () => true): Promise<OrderTrackingRead> {
       const id = uuid(inputId), { response, data } = await request(`/order-tracking/orders/${id}`, current); if (!response.ok) return httpError(response, data);
       return trackingProjection.read(data, id);

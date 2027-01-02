@@ -4,7 +4,25 @@
 
 2027-01-02 · Active · [方案 v3](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298272004) · [用户批准，包含独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892)。对 D224、D238 追加仅限已核实未报关快递的路径。保持 D252 禁止将其人工归并到其他发票，沿用 D283 整组实际出库校验。用户在原组明确核实运单和全部明细后独立成批，另行按最晚出库日至上海当天登记。保留原组标识，运单不是发票。原单、运单及成员防重，出现后补发票、范围变更或归属冲突需复核，不自动继承或重复签收。
 
-[独立快递投影](../server/cargo/express-batches.ts)不改原始快照。[核对结论](../server/cargo/shipment-decisions.ts)绑定依据，只有[成批](../database/migrations/0085_shipment_decisions.sql)能改变快递的登记资格。其他意见与既有移出、恢复、归并和签收分开，不能抵消业务阻断或把预计补录当实收。仅批准开发与隔离验证。
+[独立快递投影](../server/cargo/express-batches.ts)不改原始快照。[核对结论](../server/cargo/shipment-decisions.ts)绑定依据，只有[成批](../database/migrations/0086_shipment_decisions.sql)能改变快递的登记资格。其他意见与既有移出、恢复、归并和签收分开，不能抵消业务阻断或把预计补录当实收。仅批准开发与隔离验证。
+
+2027-01-02 · [用户验收与合并授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8303605330)。保留主线 0085 排单迁移。出运迁移从未上线的候选编号顺延到 0086，SQL 内容不变。原候选编号的预览库应在检测到账本冲突时停止，禁止改写既有记录。
+
+### D334 · Next 生产排单 R16
+
+2027-01-01 · Active · [#334 用户决定](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8275841949)。Next 沿用原排单入口和订单、排段、实绩账本。R16 共享草稿与不可改写的操作记录由 [0085](../database/migrations/0085_production_board.sql) 持久化。审批范围仅覆盖迁移和提交 PR。取消练习数据和恢复初始数据功能，保留草稿撤销。订单和物料以服务端当前可见事实为准，缺少可靠日产时由计划员填写。[来源](../server/production-scheduling/line-source.ts) · [事务](../server/production-scheduling/line-session.ts) · [回读用例](../server/integration/production-board.integration.test.ts)
+
+2027-01-02 · [整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594)。原候选的 0084 尚未在正式库执行，现顺延至 0085。保留主线 0084 工具箱授权、月度加工记录与国内领料识别。
+
+2027-01-02 · Active · [下线与返排修订](https://github.com/clearisok/zhixu-erp/pull/336#issuecomment-8282595943)。[确认下线](../features/production-scheduling/line-feedback.ts) 以本段最终实产结束，按原排量记结束差额。取消单独短装确认步骤，保留旧记录。只有暂停把余量退回待排。差额不计实产，不触发出运或关账。日报盘点差异保留原核对规则。[排单命令](../features/production-scheduling/server/production-plan-client.ts) 复用原待核对机制，按用户和标签页保存请求，只有原回执查无结果时允许手动重试。
+
+### D353 · 合同复核与上传授权分开
+
+2027-01-02 · Active · [用户决定 v1](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091)。Next 内网面料、辅料合同的复核只加入当前批次待上传清单，取代此前复核后直接确认上传本份的交互。本人在批次清单确认后才可对列明的单据逐份授权。保留 D326-F 全部附件、主单与回执检查。扫描件金额减艾诺科总额为差额，缺值不作比较。见[复核记录](../tools/ainuoke-bridge/ainuoke_bridge/contract_queue.py)、[本人服务](../tools/ainuoke-bridge/ainuoke_bridge/personal_tools.py)和[隔离验收](tasks/active/issue353-contract-queue.md)。
+
+### D351 · Next 物料详情的个人视图与全部列
+
+2027-01-02 · Active · [用户指令与对照 v1.1](tasks/active/issue351-material-views.md)。替代 D239-P 中保留四个内置视图的规定。[物料详情](../features/next-desk/material-desk.tsx)先列个人视图和「更多字段组」，末尾只保留「全部列」。[v1.1 文案修订](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8300220098)取消按钮上的列数，保持导出接口原有标识。恢复本机有效选择，无有效选择时显示全部列。沿用个人组顺序、账号隔离、字段键及导出计算。单据事件中的入库与出运仍可查看。
 
 ### D354 · 逐单申购变更按物料核验
 
@@ -403,6 +421,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 2026-12-26 · Active · [批准 v4](https://github.com/clearisok/zhixu-erp/issues/236#issuecomment-8059382160)。仅对 Next 直采进程，替代 D236 中逐单重读目录和整轮调度方式。[双读校验](../server/ainuoke-source/next-directory.ts)只接受同会话、同来源、同账号、未过期的完整凭据。可独立证实的一次分页首尾重叠只能拒发并重读。[串行调度](../server/local-edition/next-schedule.ts)保留共同的目录前提、各自的发布时间和故障等待。单合同失败保留上次可信记录，货运九表同批提交。身份或范围冲突、来源安全、证书及人工暂停仍阻断。沿用原有权限、字段、明细双读、历史和成功时间。
 
 ### D239-P Next 物料追踪的个人字段组
+
+2027-01-02 · Partially Superseded by D351 · 四个内置视图的保留规则已由 D351 替代。可选字段数量见 D327。
 
 2026-12-25 · Active · [用户批准 v1-P](tasks/active/issue239-material-fields.md)。延续 D232-P 的个人使用范围，字段配置只影响物料详情的显示列及顺序，四个内置视图保留。复用[分组编辑器](../features/next-desk/order-group-editor.tsx)，[字段键](../server/cargo/material-fields.ts)限定已有 21 列。品名保留明细入口，平铺时保留工厂款号。[0074](../database/migrations/0074_material_field_groups.sql)和[读写路由](../server/cargo/field-groups.ts)按当前账号追加版本，拒绝过期覆盖。[本机偏好](../features/next-desk/material-field-groups.ts)仅保留已选组 ID，切窗不触发重读。保持订单组与 D226、D230-A 的计算口径。
 

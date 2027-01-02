@@ -1,9 +1,9 @@
 # #341 · 实际到厂
 
-2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [#341 核对与复测](tasks/active/issue341-arrival.md) · [批准 v3 与独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)
+2027-01-02 · main **54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31** · [#341 范围与验证](tasks/active/issue341-arrival.md) · [用户验收与合并授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8303605330) · [PR #350](https://github.com/clearisok/zhixu-erp/pull/350)
 
-`feat/module-341` 在干净的 [`03c163d6`](https://github.com/clearisok/zhixu-erp/commit/03c163d6abd20321f28e0842ac3cfaef485554fa) 上同步上述主线。仅合并进开发分支。主线和分支文档见下方归档，保留原始出运、补采和附件防重边界。
+`feat/module-341` 从用户验收的 [44ecc4c6](https://github.com/clearisok/zhixu-erp/commit/44ecc4c65d51f81258a318149cd0b684eb0f9e19) 同步主线。保留排单 0085，出运顺延为 0086。出运界面和业务规则不变。
 
-[整合复测](tasks/active/issue341-arrival.md#逐单物料主线与到厂复测)通过，保留双方历史和新增文档证据。[PR #350](https://github.com/clearisok/zhixu-erp/pull/350) 待审查。0085 及应用授权仅在临时库验证。核对意见不能代签，运单由用户核实。真实写入、上线及验收各自需要明确决定。
+整合复测及合并结果回链 [#341](https://github.com/clearisok/zhixu-erp/issues/341)。上线需单独授权、备份恢复验证及最小权限核验。旧出运 0085 仅用于隔离测试，不能替换主线同号账本。
 
-[主线现状](tasks/completed/2027-01-02-341-materials/main-CURRENT_STATE.md) · [主线接力](tasks/completed/2027-01-02-341-materials/main-AI_HANDOFF.md) · [分支现状](tasks/completed/2027-01-02-341-materials/341-CURRENT_STATE.md) · [分支接力](tasks/completed/2027-01-02-341-materials/341-AI_HANDOFF.md)
+[主线现状](tasks/completed/2027-01-02-341-planning/main-CURRENT_STATE.md) · [主线接力](tasks/completed/2027-01-02-341-planning/main-AI_HANDOFF.md) · [分支现状](tasks/completed/2027-01-02-341-planning/341-CURRENT_STATE.md) · [分支接力](tasks/completed/2027-01-02-341-planning/341-AI_HANDOFF.md)

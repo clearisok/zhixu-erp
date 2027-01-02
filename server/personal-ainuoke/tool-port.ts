@@ -73,9 +73,8 @@ export function toolOperation(method: string | undefined, resource: string): Ope
   if (path === "review/draft") return { id: "review", needsAccount: true, edgeWrite: "review" };
   if (path === "review" || path === "review/recalculate") return { id: "review", needsAccount: true };
   if (path === "pause" || /^batches\/[a-f0-9]{32}\/(abandon|stop)$/.test(path)) return read;
-  // Creation may request auto mode. Single and bulk confirmations share
-  // the batch submit route. Never authorize legacy repairs or replacements.
-  if (path === "batches" || /^batches\/[a-f0-9]{32}\/(invoice-review\/)?submit$/.test(path))
+  // Review requires the same employee capability as submission, but grants no write.
+  if (path === "batches" || /^batches\/[a-f0-9]{32}\/(contract-review|(?:invoice-review\/)?submit)$/.test(path))
     return { ...online, edgeWrite: "upload" };
   if (
     path === "lookup" ||

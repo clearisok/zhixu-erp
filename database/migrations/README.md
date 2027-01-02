@@ -1,5 +1,13 @@
 # PostgreSQL migrations
 
+## 0086 · Shipment decisions
+
+Adds an append-only decision log and a read-only projection of receipt line IDs. No seed or backfill. Apply the corresponding grants from `scripts/local-edition/access.sql` after migration. Released 0085 belongs to the production board. A preview database with 0085_shipment_decisions.sql must stop on ledger mismatch. Keep its history intact.
+
+## 0085 · Next production board
+
+Adds a shared scheduling workspace, an append-only action journal and the board command. No seed or backfill. Apply the two new runtime grants from `scripts/local-edition/access.sql` after the migration during authorized provisioning. The existing 0084 toolbox grants are unchanged.
+
 ## 0084 · Next toolbox user grants
 
 New per-user upload and reconciliation-draft choices. Migration marks the previously active accounts eligible for legacy lookup without granting either action. New accounts start with no grants. Explicit choices replace legacy lookup atomically with team administration. The two operations still require their own service gates. Apply runtime privileges from `scripts/local-edition/access.sql` during authorized provisioning. Startup remains verify-only.

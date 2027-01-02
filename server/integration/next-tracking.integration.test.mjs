@@ -261,6 +261,16 @@ test(
       throw Error("original index absent");
     };
     const origin = await f.serve("enabled", edition);
+    const board = "production-scheduling/lines";
+    const { rows } = await f.request("planner", board, undefined, 200, origin);
+    const linked = rows.find(r => edition.gps.orders.some(o => o.contract === r.contract));
+    assert.ok(linked);
+    assert.equal(linked.kit.asOf, edition.gps.day);
+    const detail = board + "/kits?order=" + linked.j;
+    const kit = await f.request("planner", detail, undefined, 200, origin);
+    assert.equal(kit.contracts[0].contract, linked.contract);
+    assert.equal(kit.contracts[0].qty, linked.q);
+    await f.request("finance", detail, undefined, 403, origin);
     const path = "cargo/gps/materials?view=tracking-v4";
     const request = (role, suffix, status = 200) =>
       f.request(role, path + suffix, undefined, status, origin);
@@ -355,7 +365,7 @@ test(
             "!!document.querySelector('.mt-flat table')",
             "preserved view",
           );
-          await click("全部 26 列");
+          await click("全部列");
           await until(
             "document.querySelectorAll('.mt-wide th').length===26",
             "26 columns",

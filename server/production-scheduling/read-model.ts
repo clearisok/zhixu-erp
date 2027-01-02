@@ -14,21 +14,37 @@ export type PlanOrderSummary = {
   contractNo: string | null; customerReference: string | null; deliveryDate: string | null; eligible: boolean;
 };
 
+// A board finish consumes the segment balance. Pauses and other execution
+// corrections use the original rules. Never project this balance as output.
+export const boardFinishJoin = `LEFT JOIN production_schedule_execution_versions done_version
+    ON e.status='completed' AND done_version.assignment_id=e.assignment_id AND done_version.version=e.version
+  LEFT JOIN production_board_journal finish
+    ON finish.actor_id=done_version.actor_id AND finish.request_id=done_version.request_id
+    AND finish.action->>'mode'='feedback' AND finish.action->'input'->>'action'='finish'`;
+
 // Aggregate only the exact SO owner. Historical alias plans are never silently
 // moved to, or counted in, the effective order's executable quantity.
-const orderProjection = (restricted = false) => `WITH planned AS (
+async function orderProjection(client: PoolClient, restricted = false) {
+  // The original order summary must remain readable while upgrading a
+  // pre-board database. No board finish can exist before migration 0085.
+  const board = (await client.query<{ ready: boolean }>(
+    "SELECT to_regclass('public.production_board_journal') IS NOT NULL AS ready",
+  )).rows[0].ready;
+  return `WITH planned AS (
   SELECT a.sales_order_id,COALESCE(sum(a.planned_quantity) FILTER(WHERE a.status='planned'),0) AS quantity,
     sum(COALESCE(e.completed_quantity,0)) AS completed,
+    ${board ? "sum(CASE WHEN finish.revision IS NOT NULL THEN greatest(a.planned_quantity-e.completed_quantity,0) ELSE 0 END)" : "0"} AS ended,
     sum(CASE WHEN a.status='planned' AND COALESCE(e.status,'in_progress')<>'completed' THEN greatest(a.planned_quantity-COALESCE(e.completed_quantity,0),0) ELSE 0 END) AS outstanding,
     count(*) FILTER(WHERE a.status='planned')::int AS assignment_count
   FROM production_schedule_assignments a LEFT JOIN production_schedule_executions e ON e.assignment_id=a.id
+  ${board ? boardFinishJoin : ""}
   ${restricted ? "WHERE a.sales_order_id=ANY($1::uuid[])" : ""} GROUP BY a.sales_order_id
 ), facts AS (
   SELECT so.id::text,so.order_no AS "orderNo",so.lifecycle_state AS "lifecycleState",
     ${verifiedOrderBusinessSql(true)} AS "businessType",attribution.effective_order_id::text AS "effectiveOrderId",
     COALESCE(m.quantity,b.quantity) AS quantity,COALESCE(p.quantity,0) AS planned_quantity,
     COALESCE(p.completed,0) AS completed_quantity,COALESCE(p.outstanding,0) AS outstanding_quantity,
-    COALESCE(p.completed,0)+COALESCE(p.outstanding,0) AS accounted_quantity,
+    COALESCE(p.completed,0)+COALESCE(p.outstanding,0)+COALESCE(p.ended,0) AS accounted_quantity,
     COALESCE(p.assignment_count,0) AS "assignmentCount",COALESCE(h.version,0) AS "planVersion",
     COALESCE(m.style_no,b.business_style_no) AS "styleNo",${currentFactoryStyleSql("mirror")} AS "factoryStyleNo",
     COALESCE(m.customer_name_snapshot,b.customer_name) AS "customerName",m.brand_name_snapshot AS "brandName",
@@ -50,6 +66,7 @@ const orderProjection = (restricted = false) => `WITH planned AS (
     "assignmentCount","planVersion","styleNo","factoryStyleNo","customerName","brandName","contractNo","customerReference","deliveryDate",
     ("effectiveOrderId"=id AND "lifecycleState" NOT IN ('completed','cancelled') AND "businessType"<>'unclassified') AS eligible FROM facts
 )`;
+}
 const normalize = (row: PlanOrderSummary): PlanOrderSummary => ({ ...row,
   quantity: row.quantity === null ? null : canonicalDecimal(row.quantity), plannedQuantity: canonicalDecimal(row.plannedQuantity),
   completedQuantity: canonicalDecimal(row.completedQuantity), outstandingPlannedQuantity: canonicalDecimal(row.outstandingPlannedQuantity), accountedQuantity: canonicalDecimal(row.accountedQuantity),
@@ -59,7 +76,7 @@ const normalize = (row: PlanOrderSummary): PlanOrderSummary => ({ ...row,
 export async function readPlanOrderSummaries(client: PoolClient, ids: readonly string[]) {
   if (!ids.length) return {} as Record<string, PlanOrderSummary>;
   if (ids.length > 500) planFail(422, "production_order_projection_limit");
-  const rows = (await client.query<PlanOrderSummary>(`${orderProjection(true)} SELECT * FROM summaries`, [ids])).rows;
+  const rows = (await client.query<PlanOrderSummary>(`${await orderProjection(client, true)} SELECT * FROM summaries`, [ids])).rows;
   return Object.fromEntries(rows.map(row => [row.id, normalize(row)]));
 }
 
@@ -70,7 +87,7 @@ export async function listPlanOrders(client: PoolClient, query: Extract<PlanList
   for (const token of query.search.split(/\s+/u).filter(Boolean)) {
     values.push(token.toLowerCase()); clauses.push(`strpos(lower(concat_ws(' ',"orderNo","styleNo","factoryStyleNo","customerName","brandName","contractNo","customerReference")),$${values.length})>0`);
   }
-  const sql = `${orderProjection()}, filtered AS (SELECT * FROM summaries WHERE ${clauses.join(" AND ")})`;
+  const sql = `${await orderProjection(client)}, filtered AS (SELECT * FROM summaries WHERE ${clauses.join(" AND ")})`;
   const count = (await client.query<{ total: string }>(`${sql} SELECT count(*)::text total FROM filtered`, values)).rows[0].total;
   const total = Number(count); if (!Number.isSafeInteger(total)) planFail(422, "production_order_projection_limit");
   const items = (await client.query<PlanOrderSummary>(`${sql} SELECT * FROM filtered ORDER BY "deliveryDate" NULLS LAST,"orderNo",id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, query.limit, query.offset])).rows.map(normalize);
