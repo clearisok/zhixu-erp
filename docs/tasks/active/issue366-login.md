@@ -52,3 +52,9 @@ Codex 转录用户决定，2027-01-02 22:26（Asia/Shanghai，转录时间），
 
 - 6 处冲突均在接力、当前状态、索引、决策、Next 功能文档和发布清单。[原文归档](../completed/2027-01-02-366-after-365/)保留两侧记录。D366 与 D359 同时适用。
 - 工具路由和登录组件自动合并，保留付款资料、收票对账的权限和站内返回路径。将新增工具页面、脚本和样式纳入 [Next 登录回归](../../../server/integration/next-login-entry.integration.test.mjs)。只使用本地隔离样例，不接触真实单据。
+
+同步提交 `f03fb492c6e2a73c655173e17ebaaaded13fc068` 的父提交为 `91d7aec18973629e43565efa9264b56c9cbc6375` 和 `949da6ee67368e2b51edbc1329ba3114cf0bcced`。按 Git 对象比对，两侧分别涉及 29 和 35 个非文档文件。两处重叠为表单组件和工具路由，逐项核实付款、收票、权限和独立登录改动。另补充登录入口测试，其余文件与各自原提交一致。发布清单关联两个父版本的决策证据，原版本与截图保持不变。
+
+- 类型检查、Lint、默认构建、普通 Server、本机 Next 及 Junto Next 客户端和服务端构建通过。全量 1,174 项和发布基线 192 项通过，清单按本次主线完整 SHA 核对。
+- Junto Next 的 6 项检查通过，逐项验证 347 个客户端文件，包含 52 份入口 HTML。认证和报价前端 179 项、导出与权限等 23 项、物料等 12 项、普通 Server 36 项及本机 Next 3 项通过。各套件有重叠。
+- 付款单元测试 3 项、[付款接口](../../../server/integration/payment-materials.integration.test.mjs)与[浏览器](../../../server/integration/payment-materials-ui.integration.test.mjs)共 5 项通过，覆盖双 PDF 下载、换账号与撤权。另用独立 Chrome、临时 PostgreSQL 和离线工具样例，分别从付款资料及收票对账入口进入，确认地址收为登录页、刷新后提交表单并返回各自目标。未使用真实业务数据，未部署。

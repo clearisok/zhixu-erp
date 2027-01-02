@@ -9305,6 +9305,18 @@
         "next-362-scroll-sync-decisions-20270102"
       ],
       "changeReason": "同一合并提交保留 D366 的登录前保护和 D362 的物料紧凑平铺、规格换算，保留两侧完整决策证据。"
+    },
+    {
+      "id": "next-366-payment-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "f03fb492c6e2a73c655173e17ebaaaded13fc068",
+      "sha256": "81a54c95c820f603e709077fb6609a2b734cc316176e411d5692ec0898dc3cbb",
+      "mergeOf": [
+        "next-366-material-sync-decisions-20270102",
+        "next-359-payments-364-decisions-20270102"
+      ],
+      "changeReason": "保留 D366 登录前保护和 D359 付款资料核对，以及两侧主线历史。"
     }
   ],
   "pages": [
