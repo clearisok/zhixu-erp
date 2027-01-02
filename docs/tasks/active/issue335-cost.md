@@ -1,5 +1,9 @@
 # #335 · Next 成本核算保存与查回
 
+## 2027-01-02 · 同步 #343 后的主线
+
+[按本轮授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)从干净的 `e58a25c224382ccabe37da7cbbcddfd9ecf7a0aa` 同步 main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。最新主线含登录入口与操作指导的会话保护，保留 D342 对旧决策的两处替代说明。原 UI 影响路径、证据及业务边界不变。
+
 ## 2027-01-02 · 同步 #344 后的主线
 
 [本轮授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)要求把最新 main 同步到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。等待上一版 CI 时 #344 合入主线，五份共享文档再次冲突。本次自干净的 `45ec75e88f6342a3eb2685c218af27534d351355` 同步 main **afecb4a7e952dbd6e615905f055862c541fbae02**。保留原出运与可选领料补采的故障隔离、实际附件防重和核算回执决定。此前 CI 仅对应原提交。
