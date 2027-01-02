@@ -4,6 +4,15 @@
 
 [本轮授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)要求把最新 main 同步到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。等待上一版 CI 时 #344 合入主线，五份共享文档再次冲突。本次自干净的 `45ec75e88f6342a3eb2685c218af27534d351355` 同步 main **afecb4a7e952dbd6e615905f055862c541fbae02**。保留原出运与可选领料补采的故障隔离、实际附件防重和核算回执决定。此前 CI 仅对应原提交。
 
+[本次整合提交](https://github.com/clearisok/zhixu-erp/commit/908c5f439f195ec640b977c97f0ad278c412e62f) 以原 PR 头提交和 #344 合入后的主线为双亲。已逐项验证双方非文档增量与对应父提交一致，保留 927 条原证据，添加一条决策合并记录。原 UI 影响范围和四张对照图均未更改。
+
+### 最新基线复测
+
+- 类型检查、lint、Next 和服务端构建、Junto 构建标识、基线检查均通过。全量测试 1,171 项、发布回归 192 项、PR 基线解析 19 项通过，测试集有重叠。
+- 原成本核算 20 项集成与 17 项读取器测试通过，包含 Chrome 故障演练、权限、私有 PostgreSQL 互斥、SQLite 提交异常和隔离恢复。合同防重 37 项离线测试与 11 项授权及浏览器回归通过。
+- 桥接器 `test_next*.py` 49 项断网测试通过。`next-issue-tail.test.ts` 和 `edge-runtime.test.ts` 共 11 项通过。补采超时、截断和证据缺失场景仍保留完整原出运与消费确认。真实业务和开关未改动。
+- 后续远端检查及补充回归以 [#335](https://github.com/clearisok/zhixu-erp/issues/335) 和 PR 当前头提交为准。无合入主线、部署或用户验收操作。
+
 ## 2027-01-02 · 同步 #340 后的主线
 
 [授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)仅将 main **73311721246cfbeae0c3658262a166b67f30b0f2** 同步到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) 的 `fix/335-cost-receipts` 分支。同步前 HEAD 为 `bd1d05f9770556dd63b55a2f9ae17811a5659e27`，工作区干净。五处冲突均为共享文档和发布证据。保留双方历史与授权边界，按原记录保存截图和旧基线。此次不合入 main、不部署、不采集真实数据。

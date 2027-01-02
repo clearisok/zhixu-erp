@@ -8585,6 +8585,18 @@
         "next-335-cost-receipts-20270102"
       ],
       "changeReason": "同步 #340 后的主线，在同一决策文件保留 D326-F、被替代的 D326-E 和 #335 核算回执决定。两条记录均沿用原始提交与证据。"
+    },
+    {
+      "id": "next-335-cost-receipts-344-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "908c5f439f195ec640b977c97f0ad278c412e62f",
+      "sha256": "40a22b8a4f8bae6df9233e0603dd9328c01f81bc721bcc79abd38b65bcfe3df6",
+      "mergeOf": [
+        "next-309-344-contract-sync-decisions-20270102",
+        "next-335-cost-receipts-main-20270102"
+      ],
+      "changeReason": "保留 #344 国内领料补采和出运故障隔离修订、先前 #340 附件防重决定及 #335 核算保存与查回决定。"
     }
   ],
   "pages": [
