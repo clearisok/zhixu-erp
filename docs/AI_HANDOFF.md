@@ -25,3 +25,5 @@
 同步提交 `e32fd22e05515eaa819804abd06aaaf8b4abd319` 保留 D357、D358、D362 的完整决策历史和规则文本。取消过滤保留于物料需求和导出读取，规格限制保留于物料提交路径。以 [#357](https://github.com/clearisok/zhixu-erp/issues/357) 回链的最终提交复测结果为准。
 
 分支 `ac164c93462afd313fa0d8211dbb35cbade4e910` 随后与 [#365 主线](https://github.com/clearisok/zhixu-erp/pull/365) 同步。保留[付款资料接力](tasks/completed/2027-01-02-357/main-365-AI_HANDOFF.md)及历史记录。两侧业务代码改动路径不重叠。
+
+同步提交 `6f419b33a980af3e58917894ba6cd8cbf0d62cdf` 保留付款资料 D359 及上述决策的完整历史。#357 的非文档内容与此前三项 CI 通过的 `ac164c93462afd313fa0d8211dbb35cbade4e910` 一致。以 [#357](https://github.com/clearisok/zhixu-erp/issues/357) 最新记录核实交付。
