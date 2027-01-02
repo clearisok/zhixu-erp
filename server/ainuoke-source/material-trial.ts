@@ -5,6 +5,7 @@ import {
 import type { AinuokeReportSnapshot } from "../../features/ainuoke-api/model/ainuoke-api.js";
 import { trackingEvidence, type TrackingEvidence } from "./material-units.js";
 import { linkDemands } from "./material-demands.js";
+import { reconcile, type Reconciliation } from "./material-reconciliation.js";
 import { selectMaterials } from "./material-selection.js";
 import { normalizeAinuokeSalesContractNo } from "../../features/ainuoke-sync/source/ainuoke-garment-color-size-adapter.js";
 import { hash, nextMaterialViewPages, SourceError, sourceIdText } from "./contract.js";
@@ -196,9 +197,10 @@ export function projectTrialMaterials(
   return view;
 }
 
-type LastGood = {
+export type LastGood = {
   view: MaterialProgressView;
   at: string;
+  reconciliation?: Reconciliation;
   tracking?: TrackingEvidence[];
   factoryHistory?: import("./factory-review.js").FactoryHistory;
 };
@@ -227,7 +229,12 @@ export function trialUpdate(
 export function verifyOwnership(results: Map<string, TrialResult>) {
   const owners = new Map<string, string>();
   for (const [id, r] of results) {
-    for (const row of r.lastGood?.view.rows ?? []) {
+    const good = r.lastGood;
+    if (!good) continue;
+    // A held identity must not be reused by another contract. Check the raw
+    // capture too, including any candidates withheld from the user index.
+    const held = good.reconciliation?.held.map((l) => l.row) ?? [];
+    for (const row of [...good.view.rows, ...held]) {
       const entries = [
         ["purchase", row.purchases],
         ["inbound", row.inbounds],
@@ -496,12 +503,10 @@ async function runCycle(
         current.pages,
         !!next,
       );
-      const updated = trialUpdate(
-        results.get(t.sourceId),
-        view,
-        attemptedAt,
-        result.materials.capturedAt,
-      );
+      const at = result.materials.capturedAt;
+      const updated: TrialResult = next && live
+        ? { attemptedAt, lastGood: { view, at } }
+        : trialUpdate(results.get(t.sourceId), view, attemptedAt, at);
       if (live && !updated.problem && updated.lastGood) {
         updated.lastGood.tracking = trackingEvidence(
           view,
@@ -516,6 +521,11 @@ async function runCycle(
             prior?.factoryHistory,
             updated.lastGood.at,
           );
+        if (next) {
+          const change = reconcile(prior, updated.lastGood);
+          if (change) updated.lastGood.reconciliation = change;
+          if (change?.held.length) next.onProblem("trial_partial_demand", index + 1);
+        }
       }
       if (updated.problem) next?.onProblem(updated.problem, index + 1);
       results.set(t.sourceId, updated);
