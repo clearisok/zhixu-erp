@@ -110,12 +110,22 @@ function materialPreview(entries: Entry[]) {
 function summary(entries: Entry[], s: GpsSnapshot) {
   const b = entries.map((e) => e.batch);
   const check = b.find(l => l.check)?.check;
+  const partial=b.filter(l=>l.freightParts?.length && l.freightParts.reduce((n,p)=>n+p.amount,0).toFixed(8)!==l.qty.toFixed(8));
+  const unit=b[0].shipmentUnit;
+  const factoryProgress=partial.length ? {
+    partial:partial.length,
+    ...(unit && b.every(l=>l.shipmentUnit===unit && !l.unitWarning && !l.freightHeld) ? {
+      unit,received:b.reduce((n,l)=>n+(l.freightParts?.reduce((total,p)=>total+p.amount,0)??0),0),
+      total:b.reduce((n,l)=>n+l.qty,0),
+    }:{}),
+  } : undefined;
   const dates = distinct(b.flatMap((x) => (x.eta ? [x.eta] : [])));
   const arrivals = distinct(
     b.flatMap((x) => (x.arrived && !x.review ? [x.arrived] : [])),
   );
   return {
     id: b[0].group,
+    factoryProgress,
     day: b[0].day,
     mode: b[0].mode,
     orderIds: distinct(entries.map((e) => e.order.id)),

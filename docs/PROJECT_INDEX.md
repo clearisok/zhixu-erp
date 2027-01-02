@@ -1,3 +1,5 @@
+2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#341 v4 同船到港与分批到厂](tasks/active/issue341-freight.md) · [批准范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8308561228)。开发分支，尚未上线。
+
 2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#353 上传进度独立修复](tasks/active/issue353-upload-progress.md) · [用户追加要求](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8306634837) · [工具箱](features/NEXT_DESK.md)
 
 2027-01-02 · main **13c91cd360b1acc59208325679cd3ab189c7ad3c** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md) · [出运核对](tasks/active/issue341-arrival.md)

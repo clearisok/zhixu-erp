@@ -1424,6 +1424,7 @@ for (const width of [1440, 390])
           await command("Emulation.setTouchEmulationEnabled", { enabled: width === 390 });
           await login("buyer");
           await visit("/transit");
+          await openDocuments({until,evaluate},"待归批");
           await click("待归批");
           await has("确认为独立快递批次");
           await screen("decision-choices-" + width);
@@ -1435,6 +1436,7 @@ for (const width of [1440, 390])
           await click("保存结论", dialog);
           await until("!" + dialog, "opinion saved");
           await visit("/transit?order=" + f.secondary);
+          await openDocuments({until,evaluate},"待归批");
           await has("等补单");
           await click("待归批");
           await has("已选 · 等补单");
@@ -1448,12 +1450,15 @@ for (const width of [1440, 390])
           await until("!" + dialog, "new express");
           await has("独立快递 · " + waybill);
           await click("确认到厂");
+          await has("全选可收明细");
+          await evaluate(dialog+".querySelector('.wg-freight-lead input').click()");
           await has("确认整批到厂");
           assert.equal((await f.pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount, 0);
           await screen("decision-receipt-" + width);
           await click("确认整批到厂", dialog);
-          await has("人工登记");
+          await has("已登记到厂");
           await visit("/transit");
+          await filterShipments({until,evaluate},"已到厂");
           await has("人工登记");
           await screen("decision-signed-" + width);
           assert.equal(await count(), 2);
@@ -1467,6 +1472,7 @@ for (const width of [1440, 390])
             });
           shortage(50);
           await visit("/transit");
+          await openDocuments({until,evaluate},"处理待核对（1）");
           await click("处理待核对（1）");
           await has("尚未足量出库");
           await screen("decision-partial-" + width);
@@ -1480,11 +1486,13 @@ for (const width of [1440, 390])
           assert.equal(await count(), 2);
           await click("关闭", dialog);
           await visit("/transit");
+          await openDocuments({until,evaluate},"处理待核对（1）");
           await click("处理待核对（1）");
           await has("出库 51");
           await click("等余量出库", dialog);
           await click("保存结论", dialog);
           await until("!" + dialog, "saved row");
+          await openDocuments({until,evaluate},"处理待核对（1）");
           await has("已记录 1 行意见");
           assert.equal(await count(), 3);
           assert.equal(await evaluate("!!(" + button("确认到厂") + ")"), false);
@@ -1892,11 +1900,12 @@ test("Archived receipt: restore the original day on desktop and mobile without u
         width, height: mobile ? 844 : 960, deviceScaleFactor: 1, mobile,
       });
       await visit("/transit");
+      await filterShipments({until,evaluate},"已到厂");
       const ticket = "[...document.querySelectorAll('tr')].find(row=>row.innerText.includes('DEMO-CX'))";
       await until(ticket + "?.innerText.includes('人工登记')", "restored arrival");
       const text = await evaluate(ticket + ".innerText");
       assert.ok(text.includes(arrived));
-      assert.match(text, /全部到厂/);
+      assert.match(text, /已到厂/);
       assert.doesNotMatch(text, /待复核|确认到厂|处理待核对/);
       await screen("restored-arrival-" + width);
     }
@@ -1950,6 +1959,7 @@ test("Outbound UI: desktop and narrow ticket review, cancel, remove, receipt sco
     };
     const ticket = name => `[...document.querySelectorAll('tr')].find(row=>row.innerText.includes('${name}'))`;
     const open = async (label, scope) => {
+      await openDocuments({until,evaluate},label,scope);
       await click(label, scope);
       await until(`${review}?.innerText.includes('DEMO-222')`, "whole ticket details");
       assert.equal(await evaluate(`${review}.querySelectorAll('tbody tr').length`), 1);
@@ -1967,12 +1977,20 @@ test("Outbound UI: desktop and narrow ticket review, cancel, remove, receipt sco
       });
       await command("Emulation.setTouchEmulationEnabled", { enabled: mobile });
       await visit("/transit");
+      await filterShipments({until,evaluate},"全部批次");
+      await openDocuments({until,evaluate},pending);
       await has(pending);
       await has("待出库");
       const waiting = await evaluate(`${ticket("WAIT-CX")}.innerText`);
       assert.match(waiting, /待出库/);
       assert.doesNotMatch(waiting, /处理待核对|确认到厂|移出本票/);
-      assert.doesNotMatch(await evaluate("document.body.innerText"), /出运单状态待核|确认到厂/);
+      assert.doesNotMatch(await evaluate("document.body.innerText"), /出运单状态待核/);
+      await click("确认到厂",ticket("DEMO-CX"));
+      await has("全选可收明细");
+      assert.equal(await evaluate(dialog+".querySelectorAll('.wg-freight-line input:disabled').length"),1);
+      assert.equal(await evaluate(dialog+".querySelectorAll('.wg-freight-line input:enabled').length"),1);
+      await click("取消",dialog);
+      await until("!"+dialog,"no shipment selected");
       await screen("outbound-list-" + width);
       await click("DEMO-CX");
       const drawer = "document.querySelector('.wg-drawer')";
@@ -1995,15 +2013,20 @@ test("Outbound UI: desktop and narrow ticket review, cancel, remove, receipt sco
       assert.equal(await eventCount(), start);
       await click("移出本票", dialog);
       await click("确认移出本票", dialog);
+      await openDocuments({until,evaluate},removed);
       await has(removed);
       await until("!" + dialog, "removal saved");
       assert.equal(await eventCount(), start + 1);
       await visit("/transit");
+      await openDocuments({until,evaluate},removed);
       await has(removed);
       await screen("outbound-removed-" + width);
-      await click("确认到厂");
+      await click("登记到货");
+      await click("已到厂",dialog);
       await has("登记后不可恢复");
-      await has("整批 1 行");
+      await has("1 行分配");
+      await has("全选可收明细");
+      assert.equal(await evaluate(dialog+".querySelectorAll('.wg-freight-line').length"),1);
       await screen("outbound-arrival-" + width);
       await click("取消", dialog);
       await until("!" + dialog, "receipt cancelled");
@@ -2012,10 +2035,11 @@ test("Outbound UI: desktop and narrow ticket review, cancel, remove, receipt sco
       await screen("outbound-history-" + width);
       await click("恢复到本票", dialog);
       await click("确认恢复到本票", dialog);
+      await openDocuments({until,evaluate},pending);
       await has(pending);
       await until("!" + dialog, "restoration saved");
       assert.equal(await eventCount(), start + 2);
-      assert.doesNotMatch(await evaluate("document.body.innerText"), /确认到厂/);
+      assert.match(await evaluate(ticket("DEMO-CX")+".innerText"), /确认到厂/);
     }
     // The warehouse releases this row while the editor has the confirmation
     // open. The request must fail and the refreshed page must show the change.
@@ -2026,7 +2050,7 @@ test("Outbound UI: desktop and narrow ticket review, cancel, remove, receipt sco
     await until("document.querySelector('.wg-review-modal [role=alert]')?.innerText.includes('变更')", "stale review");
     await screen("outbound-stale-390");
     await click("关闭", dialog);
-    await has("确认到厂");
+    await has("登记到货");
     assert.equal(await eventCount(), 4);
     f.refresh(0, undefined, feed => {
       sameInvoice(feed);
@@ -2450,4 +2474,99 @@ test("Freight: factory and legacy whole receipt share one lock in either order",
   await request("buyer", freightApi, portFor(o, group), 409);
   assert.equal((await request("buyer", "cargo/gps")).freight[group], undefined);
   assert.equal((await receiptFacts(f)).facts.arrived, 60);
+});
+
+async function filterShipments({until,evaluate},name){
+  const s="document.querySelector('select[aria-label=筛选来源批次]')";
+  await until("!!"+s+"?.querySelector('option[value="+name+"]')","filter "+name);
+  await evaluate("(()=>{const el="+s+";el.value='"+name+"';el.dispatchEvent(new Event('change',{bubbles:true}))})()");
+  await until(s+".value==='"+name+"'","filter selected");
+}
+async function openDocuments({until,evaluate},text,scope="document"){
+  const details="Array.from("+scope+".querySelectorAll('.wg-freight-cell details')).find(d=>d.textContent.includes("+JSON.stringify(text)+"))";
+  await until("!!("+details+")","secondary entry "+text);
+  await evaluate("(()=>{const d="+details+"; if(!d.open)d.querySelector('summary').click()})()");
+}
+
+for(const width of [1440,390])test("Freight UI: explicit voyage and split arrival at "+width,{timeout:90000},async t=>{
+  const f=await fixture(t,true);
+  f.refresh(0,undefined,twoInvoices);
+  await withDeskBrowser(t,f,async browser=>{
+    const {command,evaluate,until,login,visit,has,screen,errors}=browser;
+    const touch=width===390;
+    await command("Emulation.setDeviceMetricsOverride",{width,height:touch?844:960,deviceScaleFactor:1,mobile:touch});
+    await command("Emulation.setTouchEmulationEnabled",{enabled:touch});
+    const dialog="document.querySelector('.wg-freight-modal')";
+    const btn=(label,root="document")=>"Array.from("+root+".querySelectorAll('button')).find(b=>b.offsetWidth&&!b.disabled&&b.textContent.trim()==="+JSON.stringify(label)+")";
+    async function click(selector){
+      await until("!!("+selector+")",selector);
+      const pos=await evaluate(`(async()=>{
+        const b=${selector}; b.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+        const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+        return b.contains(document.elementFromPoint(x,y)) && {x,y};
+      })()`);
+      assert.ok(pos,"reachable "+selector);
+      if(touch){
+        await command("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[pos]});
+        await command("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      }else{
+        for(const type of ["mousePressed","mouseReleased"])await command("Input.dispatchMouseEvent",{type,...pos,button:"left",clickCount:1});
+      }
+    }
+    const first="document.querySelector('[aria-label=\"同船到港 DEMO-CX\"]')";
+    await login("buyer");
+    await visit("/transit");
+    await has("DEMO-CX");
+    assert.equal(await evaluate("document.querySelector('select[aria-label=筛选来源批次]').value"),"待到货");
+    assert.equal(await evaluate("document.body.innerText.includes('需跟进')"),false);
+    await click(first);
+    await click("document.querySelector('[aria-label=\"同船到港 SECOND\"]')");
+    await has("同船登记到港（2）");
+    await screen("freight-list-"+width);
+    await click(btn("同船登记到港（2）"));
+    await has("实收数量不变");
+    assert.equal(await evaluate(dialog+".querySelector('input[type=date]').value"), day());
+    for(const text of ["DEMO-CX","SECOND","DEMO-222"])assert.ok(await evaluate(dialog+".innerText.includes('"+text+"')"));
+    await screen("freight-port-"+width);
+    await click(btn("确认到港",dialog));
+    await has("同船 2 票");
+    assert.equal((await receiptFacts(f)).facts.arrived,0);
+    assert.equal(await evaluate("document.querySelectorAll('input[aria-label^=同船到港]').length"),0);
+    await visit("/transit?order="+f.primary);
+    await has("同船 2 票");
+    await click(btn("确认到厂"));
+    await has("全选可收明细");
+    assert.equal(await evaluate(dialog+".querySelector('.solid').disabled"),true);
+    await click(dialog+".querySelector('.wg-freight-line input')");
+    const qty=dialog+".querySelector('[inputmode=decimal]')";
+    await until("!!"+qty,"quantity");
+    const change=async val=>evaluate("(()=>{const e="+qty+";Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'"+val+"');e.dispatchEvent(new Event('input',{bubbles:true}))})()");
+    await change(61);
+    await has("不超过该行可收数量");
+    assert.equal(await evaluate(dialog+".querySelector('.solid').disabled"),true);
+    await change(25);
+    await has("确认本次到厂");
+    await screen("freight-quantity-"+width);
+    await click(btn("确认本次到厂",dialog));
+    await has("继续登记到厂");
+    assert.equal((await receiptFacts(f)).facts.arrived,25);
+    await visit("/transit");
+    await has("继续登记到厂");
+    await has("25 / 60 米");
+    await screen("freight-partial-"+width);
+    await click(btn("继续登记到厂"));
+    await has("可收 35 米");
+    await click(dialog+".querySelector('.wg-freight-line input')");
+    await click(btn("确认本次到厂",dialog));
+    await has("已登记到厂");
+    assert.equal((await receiptFacts(f)).facts.arrived,60);
+    await filterShipments(browser,"已到厂");
+    await has("DEMO-CX");
+    assert.ok(!await evaluate("!!("+btn('确认到厂')+")"));
+    await filterShipments(browser,"已到港");
+    await has("SECOND");
+    assert.ok(await evaluate("!!("+btn('确认到厂')+")"));
+    assert.deepEqual(errors,[]);
+  });
 });

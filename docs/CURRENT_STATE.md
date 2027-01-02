@@ -1,7 +1,7 @@
-# Next · 文件接收进度
+# Next · 出运批次到货登记
 
-2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#353 追加范围](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8306634837) · [复现、连续截图与验证](tasks/active/issue353-upload-progress.md)
+2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#341 v4 范围与验证](tasks/active/issue341-freight.md) · [主线原状态](tasks/completed/2027-01-02-341-v4/main-CURRENT_STATE.md)
 
-原上传流程、[本人会话](tasks/active/issue348-recovery.md)和[合同统一确认](tasks/active/issue353-contract-queue.md)保持不变。传输卡区分准备、浏览器发送、WeaveOps 确认和后台核对。响应丢失按原条目查询。
+在原表按票登记。同船多张海运发票可一并到港，到厂可按行分次。旧签收、补录、单据核对和独立快递保留。仅可核实的数量进入物料、跟单和齐套。
 
-本次只开发、隔离测试、提交独立 PR 并跟进 CI。禁止合并、部署和操作真实单据。核算、排单、出运等事项沿用[原主线记录](tasks/completed/2027-01-02-353-upload-progress/main-CURRENT_STATE.md)。[原文](https://github.com/clearisok/zhixu-erp/blob/bb19c70fa2babb5e1825d23cd9161a2f97fc2965/docs/CURRENT_STATE.md)的发布及验收状态独立保留。
+当前为开发分支。需整合主线并复测。未合入、未上线，未对真实环境执行 0087。

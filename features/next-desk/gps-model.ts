@@ -145,6 +145,9 @@ export function arrivalLabel(source?: string) {
   return "";
 }
 export function receipt(b: GpsDetail["items"][number]["batches"][number]) {
+  if (b.freightHeld) return "到厂数量待核";
+  if (b.freightParts?.length && !b.arrived)
+    return "部分到厂 · " + amount(b.freightParts.reduce((n,p)=>n+p.amount,0)) + " / " + amount(b.qty);
   if (b.expressConflict) return "快递归属待复核";
   if (b.unresolved) return unassignedLabel(b.unresolved);
   if (b.arrivalSource) return b.arrived + " · " + arrivalLabel(b.arrivalSource);

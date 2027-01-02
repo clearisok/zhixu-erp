@@ -10,6 +10,7 @@ import { DemandConfirmation, type DemandDraft } from "./material-demand";
 import { coverage, effectiveNeed } from "../../server/cargo/follow-coverage";
 import { fmt, gapTone } from "./material-settings";
 import {
+  arrivalSlices,
   customer,
   domesticIssue,
   domesticMismatch,
@@ -148,14 +149,14 @@ function timeline(r: Material, opt: Options) {
       [t.mode, t.inv].join(" "),
       t.unit,
     ]);
-    if (t.arr)
+    for (const part of arrivalSlices(t)) if (part.arr)
       rows.push([
-        t.arr,
+        part.arr,
         "到厂",
-        t.inv,
-        quantity(t, opt.extra),
-        arrivalLabel(t.src) || "到厂记录",
-        t.unit,
+        part.inv,
+        quantity(part, opt.extra),
+        arrivalLabel(part.src) || "到厂记录",
+        part.unit,
       ]);
   }
   return grid(
@@ -527,7 +528,7 @@ export function Events({
                   "到厂日",
                   "到厂依据",
                 ],
-                ships.map((t) => [
+                ships.flatMap(arrivalSlices).map((t) => [
                   note(t.inv, t.orig.join(" / ")),
                   t.no,
                   t.mode,
@@ -537,7 +538,7 @@ export function Events({
                   t.arr
                     ? arrivalLabel(t.src) || "到厂记录"
                     : t.outbound === "waiting" ? "待出库"
-                      : t.review ? "待核" : "未到厂",
+                      : t.freightHeld ? "到厂数量待核" : t.review ? "待核" : "未到厂",
                 ]),
               )}
         </>

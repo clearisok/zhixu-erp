@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "bb19c70fa2babb5e1825d23cd9161a2f97fc2965",
+  "baselineSha": "7ec5e8858841a3d128e50e897fc6f62e6275d374",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9203,6 +9203,24 @@
         "next-335-cost-receipts-336-decisions-20270102"
       ],
       "changeReason": "保留 D341 出运核对与独立快递、D335 核算保存与关停保护及两侧的完整决策记录。"
+    },
+    {
+      "id": "next-341-v4-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "e5f6f3f1a8b155b5be90b3e77e9738d5713218c2",
+      "sha256": "922c12ac4fbeb6f604f44bdb32f0fac049e6b22e5b3a1bf8dd4c7ee1ac27793e",
+      "supersedes": "next-341-336-sync-rules-20270102",
+      "changeReason": "依据 #341 v4 批准范围，明确同船多票到港与按实际分配数量分批到厂，保留原签收和待核依据。"
+    },
+    {
+      "id": "next-341-v4-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e5f6f3f1a8b155b5be90b3e77e9738d5713218c2",
+      "sha256": "078d3f512fc5620270a2275620019f386ef4b7590e9444dba5c19330c8b52a3d",
+      "supersedes": "next-335-cost-receipts-350-decisions-20270102",
+      "changeReason": "依据 #341 v4 批准范围，明确同船多票到港与按实际分配数量分批到厂，保留原签收和待核依据。"
     }
   ],
   "pages": [

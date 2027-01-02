@@ -22,6 +22,8 @@ import { Badge } from "./boards";
 import { TrackingTable, TrackingFilters } from "./material-tracking";
 import { LiveMaterials, showLiveMaterials } from "./live-materials";
 import { materialRange } from "./material-range";
+import { FreightDialog, type FreightDraft } from "./freight-dialog";
+import { factoryProgress, freightFilters, freightRows } from "./freight-model";
 import { BatchArrival, type ArrivalDraft } from "./batch-arrival";
 import { ShipmentMerge, type MergeDraft } from "./shipment-merge";
 import { ShipmentReviewDialog, type ReviewDraft } from "./shipment-review";
@@ -362,6 +364,10 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
     orderId ? "/order" + scope(orderId) : null,
   );
   const ctx = useGps();
+  const freightEnabled=!!(ctx?.ledger && overview.direct && overview.freight);
+  const [freight,setFreight]=useState<FreightDraft>();
+  const [checked,check]=useState<Record<string,string>>({});
+  const [freightNotice,report]=useState("");
   const [draft, setDraft] = useState<ArrivalDraft>();
   const [merge, setMerge] = useState<MergeDraft>();
   const [review, setReview] = useState<ReviewDraft>();
@@ -382,7 +388,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
   const [ticket, inspect] = useState<PickGps>();
   const [saved, notice] = useState("");
   const result = useRef<HTMLDivElement>(null);
-  const receipt = saved && overview.shipments.find(row => row.id === saved && row.confirmed);
+  const receipt = saved && overview.shipments.find(row => row.id === saved && (row.confirmed || overview.freight?.[saved]?.last));
   const receiptId = receipt && receipt.id;
   useEffect(() => {
     if (receiptId) result.current?.focus({ preventScroll:true });
@@ -404,6 +410,14 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
     notice("");
     setReviewed(undefined);
   }
+  function openFreight(ids:string[],portOnly=false){
+    const tickets=ids.map(id=>{
+      const batch=overview.shipments.find(s=>s.id===id)!;
+      return {batch,option:overview.freight![id],contracts:batch.orderIds.map(k=>index.get(k)!.contract).sort()};
+    });
+    report("");
+    setFreight({tickets,capturedAt:overview.capturedAt,transitRevision:active?.revision,portOnly});
+  }
   function arrival(s: GpsOverview["shipments"][number]) {
     if (!overview.direct || !ctx?.ledger) return arrivalAction(s);
     if (active && stale) return <small key="arrival">请刷新快照</small>;
@@ -416,6 +430,34 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
       return <small key="arrival">合同范围待核，请核实归属后刷新</small>;
     const option = overview.arrivals?.[batch.id];
     const label = decision && !batch.checkCount && !batch.removedCount ? decision.label : reviewLabel(batch);
+    if (freightEnabled) {
+      const o=overview.freight?.[batch.id];
+      const locked=!!(o?.port||o?.last);
+      const legacy=!o && (batch.confirmed || batch.arrivalSource);
+      const extra=decision?.allowMerge && !locked && batch.unresolved==="pending";
+      const sameShip=o?.voyage && voyages.get(o.voyage);
+      return <div key="arrival" className="wg-freight-cell">
+        {o?.port && <span>{o.port} 到港</span>}
+        {sameShip && sameShip.length>1 && <details>
+          <summary>同船 {sameShip.length} 票</summary>
+          {sameShip.map(b=><small key={b.id}>{shipmentTitle(b)}</small>)}
+        </details>}
+        {o?.last && <span>{o.last} {o.complete<batch.lines?"最近到厂":"到厂"}</span>}
+        {!!o?.held && <button className="wn-link" onClick={()=>showItems({batch,capturedAt:overview.capturedAt})}>
+          到厂数量待核（{o.held}）
+        </button>}
+        {o?.historical && !o.last && batch.arrivalSource==="eta" && <small>{batch.arrivals[0]} 按预计日补录</small>}
+        {o?.signature ? <button className="wn-link" aria-haspopup="dialog" onClick={()=>openFreight([batch.id])}>
+          {o.last?"继续登记到厂":o.canPort?"登记到货":"确认到厂"}
+        </button>:legacy?arrivalAction(batch):o?.reason?<small>{o.reason}</small>:!o?<small>合同范围待核，请刷新</small>:null}
+        {(label||extra) && <details>
+          <summary>{batch.unresolved==="undeclared-express"&&!locked?"独立快递 / 核对":"单据核对"}</summary>
+          {extra && arrivalAction(batch)}
+          {label && <button className="wn-link" aria-haspopup="dialog" onClick={()=>openReview(batch)}>{label}</button>}
+          {decision?.result && <small>{decision.result}</small>}
+        </details>}
+      </div>;
+    }
     const primary = decision
       ? (batch.confirmed || decision.allowMerge || (option && "signature" in option) ? arrivalAction(s) : null)
       : batch.phase === "待出库" || (batch.checkCount && !batch.confirmed)
@@ -470,8 +512,8 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
       orderId && risk === "late"
         ? "逾期待核实"
         : orderId && risk === "review"
-          ? overview.direct ? "需跟进" : "待复核"
-          : "全部批次",
+          ? freightEnabled ? "单据核对" : overview.direct ? "需跟进" : "待复核"
+          : freightEnabled ? "待到货" : "全部批次",
     );
   const [offset, page] = useState(0);
   const [busy, lock] = useState(false),
@@ -481,16 +523,25 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
     return <GpsPending retry={req.retry} error="返回批次与当前合同不一致" />;
   if (!rows) return <GpsPending {...req} />;
   const actions = ["逾期待核实", "待核对", "待复核", "待补时效", "今日预计", "部分到厂"];
+  const flow=freightEnabled?freightRows(rows,overview):undefined;
+  const voyages=new Map<string,typeof overview.shipments>();
+  if(flow)for(const b of overview.shipments){
+    const id=overview.freight?.[b.id]?.voyage;
+    if(id){const group=voyages.get(id)??[];group.push(b);voyages.set(id,group)}
+  }
+  const ids=Object.keys(checked);
+  const mismatch=!!(orderId&&overview.capturedAt!==req.data?.capturedAt);
+  const invalidSelection=mismatch||ids.some(id=>overview.freight?.[id]?.signature!==checked[id]||!rows.some(b=>b.id===id));
   const searched = rows.filter(s => shipmentMatches(s, index, q));
   const dates = active && arrivalWindow(searched, active, overview.day, selected);
-  const list = dates?.list ?? searched.filter(
+  const list = dates?.list ?? (flow ? searched.filter(b=>flow.matches(b,filter)) : searched.filter(
     (s) =>
       (filter === "全部批次" ||
         (filter === "需跟进"
           ? actions.includes(s.phase)
           : filter === s.phase || (!overview.direct && filter === "待复核" && s.reviewLines > 0))),
-  );
-  if (overview.direct) list.sort(compareShipments);
+  ));
+  if (overview.direct) list.sort(flow?.compare??compareShipments);
   const start = Math.min(active ? dateOffset : offset, Math.max(0, Math.ceil(list.length / size) - 1) * size);
   const current = ticket && rows.find(r => r.id === ticket.id);
   const mergedTarget = merged && rows.find(r => r.invoices.includes(merged));
@@ -501,8 +552,15 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
     fail("");
     try {
       await exportRows((overview.direct?"艾诺科出运 ":"Cargo-GPS 出运 ") + overview.day, [
-        overview.direct?["发票号 / 快递批次",...columns.slice(1),"原发票号","到厂依据"]:columns,
-        ...list.map(s=>overview.direct?[...shipmentFields(s),s.originals?.join(" / ")||"",arrivalLabel(s.arrivalSource)]:shipmentFields(s)),
+        overview.direct?["发票号 / 快递批次",...columns.slice(1),"原发票号","到厂依据",...(flow?["到港日","最近到厂日","到货状态","到厂进度","到厂数量待核行数"]:[])]:columns,
+        ...list.map(s=>{
+          const fields=shipmentFields(s);
+          if(!overview.direct)return fields;
+          const f=flow?.get(s);
+          if(f && s.arrivalSource==="eta"){fields[5]=0;fields[7]=""}
+          return [...fields,s.originals?.join(" / ")||"",arrivalLabel(s.arrivalSource),
+            ...(f?[f.o?.port||"",f.o?.last||(s.arrivalSource==="eta"?"":s.arrivals.at(-1)||""),f.status,factoryProgress(s),f.o?.held??0]:[])];
+        }),
       ]);
     } catch {
       fail("出运导出失败，请重试");
@@ -522,7 +580,9 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
             setReviewed(undefined);
           }}
         >
-          {[
+          {flow?[...new Set([...freightFilters,"逾期待核实","今日预计",filter])].map(k=>
+            <option key={k} value={k}>{k} · {rows.filter(b=>flow.matches(b,k)).length}</option>
+          ):[
             ...new Set([
               "全部批次",
               "需跟进",
@@ -554,9 +614,9 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           placeholder="发票、合同、款号、运输方式"
         />
         <small aria-live="polite">
-          共 {list.length - conflicts - unreported} 批
+          {flow?"共 "+list.length+" 批":<>共 {list.length - conflicts - unreported} 批
           {unreported ? " · " + unreported + " 组未报关" : ""}
-          {conflicts ? " · " + conflicts + " 组跨票待核" : ""}
+          {conflicts ? " · " + conflicts + " 组跨票待核" : ""}</>}
         </small>
         <button
           className="wn-btn"
@@ -566,6 +626,13 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           <FileDown /> {busy ? "正在导出" : "导出筛选结果"}
         </button>
       </div>
+      {flow && ids.length>0 && <div className="wg-arrival-result wg-voyage-actions">
+        <button className="wn-btn solid" disabled={invalidSelection || !!(active&&stale)}
+          onClick={()=>openFreight(ids,true)}>同船登记到港（{ids.length}）</button>
+        <button className="wn-link" onClick={()=>check({})}>清除勾选</button>
+        {invalidSelection && <span role="alert">批次已变更，请重新勾选</span>}
+      </div>}
+      {freightNotice && <div className="wg-arrival-result" role="status">{freightNotice}</div>}
       {active && dates && <TransitFilters
         day={overview.day} calendar={active} rows={rows} count={dates.count}
         choose={changeDate} {...{selected,stale,go}} />}
@@ -579,7 +646,7 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
       </div>}
       {reviewed && <div role="status" className="wg-arrival-result">
         {reviewed.message}
-        {reviewedBatch?.independentWaybill && !reviewedBatch.confirmed && arrivalAction(reviewedBatch)}
+        {reviewedBatch?.independentWaybill && !reviewedBatch.confirmed && !flow && arrivalAction(reviewedBatch)}
         {reviewedBatch?.hasActions && !list.some(s => s.id === reviewed.group) && (
           <button className="wn-link" aria-haspopup="dialog" onClick={() => openReview(reviewedBatch)}>
             查看本票记录
@@ -600,21 +667,32 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
           "运输方式",
           ...(order ? [] : ["关联合同"]),
           ...(overview.direct ? ["关联物料"] : []),
-          "已记到厂 / 分配",
+          flow?"到厂 / 分配":"已记到厂 / 分配",
           "预计到厂",
-          "实际到厂",
-          "快照状态",
+          flow?"到港 / 到厂":"实际到厂",
+          flow?"到货状态":"快照状态",
         ]}
         rows={list.slice(start, start + size).map((s) => ({
           id: s.id,
           cells: [
             <div key="invoice">
+              <div className={flow?"wg-freight-invoice":undefined}>
+              {flow?.get(s).o?.batchPort && !mismatch && !(active&&stale) && <input type="checkbox"
+                aria-label={"同船到港 "+shipmentTitle(s)}
+                disabled={!checked[s.id]&&ids.length>=100}
+                checked={!!checked[s.id]} onChange={e=>{
+                  const next={...checked};
+                  if(e.target.checked)next[s.id]=flow.get(s).o!.signature!;
+                  else delete next[s.id];
+                  check(next);
+                }}/>}
               <button
                 className="wn-link"
                 onClick={() => openTicket(s.id)}
               >
                 {shipmentTitle(s)}
               </button>
+              </div>
               {s.expressByDay && <small>按出库日归批</small>}
               {!!s.mergedIssues?.length && <small>含人工归并</small>}
               {s.unassignedIssue ? <small>{s.unassignedIssue}</small> :
@@ -659,23 +737,25 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
                 ]
               : []),
             <div key="qty">
-              {s.confirmed} / {s.lines} 行
+              {flow?factoryProgress(s):s.confirmed+" / "+s.lines+" 行"}
               {!!s.undated && <small>其中 {s.undated} 行无日期</small>}
               {!!s.unitWarnings && <small>{s.unitWarnings} 行单位不同，未换算</small>}
             </div>,
-            range(s.eta) || (active?.dates[s.id] === null ? "运输方式待核" : "—"),
+            <div key="eta">{range(s.eta) || (active?.dates[s.id] === null ? "运输方式待核" : "—")}
+              {flow?.get(s).late?<small>已过预计日</small>:flow?.get(s).due?<small>今日预计</small>:null}
+            </div>,
             arrival(s),
             <Badge
               key="status"
               tone={
-                s.phase === "全部到厂"
+                flow ? (flow.get(s).status==="已到厂"?"green":flow.get(s).late||flow.get(s).due?"yellow":"indigo") : s.phase === "全部到厂"
                   ? "green"
                   : actions.includes(s.phase)
                     ? "yellow"
                     : "indigo"
               }
             >
-              {s.phase === "今日预计" ? "当日预计" : s.phase}
+              {flow?flow.get(s).status:s.phase === "今日预计" ? "当日预计" : s.phase}
             </Badge>,
           ],
         }))}
@@ -712,6 +792,10 @@ function Shipments({ go, orderId, order, index, overview, pick }: ViewProps) {
             if (orderId) req.refresh();
           }} />
       )}
+      {freight && <FreightDialog draft={freight} expired={!!active&&stale || mismatch}
+        close={()=>setFreight(undefined)}
+        refresh={()=>{ctx?.refresh();if(orderId)req.refresh()}}
+        saved={message=>{setReviewed(undefined);setMerged("");inspect(undefined);check({});if(active&&message.includes("已登记到厂"))notice(freight.tickets[0].batch.id);else report(message)}}/>}
       {draft && (
         <BatchArrival draft={draft} close={() => setDraft(undefined)}
           expired={!!active && stale}
