@@ -1,3 +1,5 @@
+2027-01-02 · main **949da6ee67368e2b51edbc1329ba3114cf0bcced** · [#371 恢复演练治理 v1](features/NEXT_DRILL.md) · [范围与限制](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609)
+
 2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#359 付款资料核对](tasks/active/issue359-payment-materials.md) · [验收与发布授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8309666728) · [#362 物料追踪](tasks/active/issue362-material-layout-spec.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#359 付款资料核对](tasks/active/issue359-payment-materials.md) · [同步范围](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308693654) · [#358 连续浏览](tasks/active/issue358-material-scroll.md) · [接力](AI_HANDOFF.md)
