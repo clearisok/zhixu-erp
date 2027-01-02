@@ -2,6 +2,8 @@
 
 分支 `feat/module-371`，从干净基线独立开工。受管演练使用 [宿主机入口](features/NEXT_DRILL.md)，旧记录不接管。合成容器已复现退出超时并验证正常关库和异常保留。只部署自动停库与七天报告，任何删除须用户另行决定。
 
+隔离验证包括 Linux 18 项、实际 PostgreSQL 连接保护、临时服务正常退出、失败保留、时段和授权撤回。仅在合成目录运行移除测试。首个检查点 `6d50cf4981e3c1f259f13a44a66007c480873a28`，决策证据 `ff0abd46923f3d2a4ba14e1c30333a62cdb6c8ba`。
+
 # Next 物料追踪 · 连续浏览与顶部精简
 
 2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#362 紧凑平铺与规格换算](tasks/active/issue362-material-layout-spec.md) · [#361 连续浏览](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308877377) · [同步、复测与合入授权](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8308881091) · [主线原接力](tasks/completed/2027-01-02-362-after-361/main-AI_HANDOFF.md) · [#364 原接力](tasks/completed/2027-01-02-362-after-361/pr364-AI_HANDOFF.md)

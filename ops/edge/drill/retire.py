@@ -12,6 +12,36 @@ import time
 import drill as dr
 
 
+def scheduled(now, *, prior, approval, broker, log, check_service):
+    """One scheduled invocation. 'prior' is the last durable result for this day.
+
+    No catch-up after a partial batch, a revoked authorization or a crash.
+    A busy retry always rebuilds the plan from current inventory.
+    """
+    require_time = now.astimezone(dr.ZONE)
+    hour = require_time.hour
+    if require_time.minute != 45 or hour not in (3, 4, 5):
+        return "outside-window"
+    if (hour == 3 and prior is not None) or (hour > 3 and prior != "busy"):
+        return "no-replay"
+    if approval is None or approval.valid() is not True:
+        return "disabled"
+    try:
+        with dr.lock(dr.ROOT/"checks/release213.lock", shared=True):
+            entries, _ = dr.inventory()
+            rows = dr.containers()
+            keep = dr.protections(rows)
+            planned = [dr.candidate(entry["tag"], rows, keep, time.time()) for entry in entries
+                       if entry["reason"] == "candidate"]
+    except dr.Blocked as exc:
+        if str(exc) in ("busy-lock", "publish-active", "load", "channel"):
+            return "busy"
+        raise
+    log("executing", require_time.date().isoformat())
+    retire(planned, approval=approval, broker=broker, log=log, check_service=check_service)
+    return "done"
+
+
 def batches(items):
     count = size = 0
     batch = []

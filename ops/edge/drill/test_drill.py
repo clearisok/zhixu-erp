@@ -229,6 +229,53 @@ class Checks(unittest.TestCase):
             retire.retire([],approval=None,broker=None,log=None,check_service=None)
         self.assertTrue(self.d.exists())
 
+    def test_schedule_requires_explicit_approval_and_only_retries_busy(self):
+        def run(hour, prior=None, approval=None):
+            now = dt.datetime(2027,1,10,hour,45,tzinfo=dr.ZONE)
+            return retire.scheduled(now, prior=prior, approval=approval, broker=None,
+                                    log=Mock(),check_service=Mock())
+        self.assertEqual(run(3),"disabled")
+        self.assertEqual(run(4,"busy"),"disabled")
+        self.assertEqual(run(5,"busy"),"disabled")
+        self.assertEqual(run(6,"busy"),"outside-window")
+        self.assertEqual(run(4,"executing"),"no-replay")
+        self.assertEqual(run(5,"done"),"no-replay")
+        self.assertEqual(run(3,"busy"),"no-replay")
+        self.assertFalse(dr.docker.called)
+
+    @unittest.skipUnless(sys.version_info >= (3,11) and __import__('shutil').rmtree.avoids_symlink_attacks,
+                         "requires fd-relative deletion on Linux")
+    def test_full_synthetic_batch_and_revocation(self):
+        self.mock(dr,"lock",lambda *a,**kw: nullcontext())
+        self.mock(dr,"idle_window",lambda:None)
+        self.mock(dr,"live",lambda rows:({"app":"same"},set()))
+        self.mock(dr,"protections",lambda rows:(set(),set()))
+        self.mock(dr,"no_users",lambda d:None)
+        self.mock(dr,"shutdown_tree",lambda d:None)
+        self.mock(dr.time,"time",lambda:2000000000)
+        self.job.update(pin=dict(inode=self.d.stat().st_ino,db=self.dbid,ids=[self.dbid]),manifest=self.digest)
+        dr.write_job(self.job)
+        items=[self.db]
+        self.mock(dr,"containers",lambda:items[:])
+        chosen=dr.candidate(self.tag,items,(set(),set()),dr.time.time())
+        broker=Mock()
+        broker.detach.side_effect=lambda tag,ids:items.clear()
+        auth=Mock()
+        auth.valid.side_effect=[True,True,False]
+        log=Mock()
+        def run():
+            retire.retire([chosen],approval=auth,broker=broker,log=log,check_service=lambda:True)
+        with self.assertRaises(dr.Blocked):
+            run()
+        broker.detach.assert_not_called()
+        auth.valid.side_effect=None
+        auth.valid.return_value=True
+        run()
+        broker.detach.assert_called_once_with(self.tag,[self.dbid])
+        self.assertFalse(self.d.exists())
+        self.assertEqual(dr.backup(self.tag,self.dbid,True),self.digest)
+        self.assertEqual(log.call_args.args[0],"verified")
+
     @unittest.skipUnless(sys.version_info >= (3,11) and __import__('shutil').rmtree.avoids_symlink_attacks,
                          "requires fd-relative deletion on Linux")
     def test_fd_scoped_synthetic_removal(self):
