@@ -1,5 +1,11 @@
 # 决策日志
 
+### D354 · 逐单申购变更按物料核验
+
+2027-01-02 · Active · [修复 v1](https://github.com/clearisok/zhixu-erp/issues/354#issuecomment-8299816167) · [交接和验收](tasks/active/issue354-material-reconciliation.md)
+
+仅调整 Next 逐单完整报表的历史缺行处理。先按同合同、物料和规格限制范围，以单位、数量及颜色核实唯一一拆多或多合一。无法核实时保留对应物料的可信旧行和时间，同组未确认的新行暂不计入。其余物料继续采用本轮已验证数据。报表为空、范围错误和来源不可信的原有处理不变。采集和接收[共用判定](../server/ainuoke-source/material-reconciliation.ts)，接收方用独立历史重算并核实公开索引。
+
 ### D342 · Next 登录前不显示工作台和操作指导
 
 2027-01-02 · Active · [用户要求 v1](https://github.com/clearisok/zhixu-erp/issues/342) · [首屏对照与验收](tasks/active/issue342-login.md)
