@@ -1,3 +1,9 @@
+# 报价中心 · 模板与内部打印待评审
+
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#367 方案 v4](tasks/active/issue367/README.md) · [模板要求](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309986739) · [打印精简](https://github.com/clearisok/zhixu-erp/issues/367#issuecomment-8309957948) · [Excel](tasks/active/issue367/internal-template-v4.xlsx) · [PDF](tasks/active/issue367/internal-print-v4.pdf)
+
+方案支持按用途维护多份模板、绑定字段和导出选版。内部打印把报价与成本集中在第一页，上传原图带图名另页展示。Excel 样例仅供本地试用。未改业务、权限或数据。待确认模板范围、排料文件格式和款式图规则。
+
 # Next · 物料追踪紧凑平铺与连续浏览
 
 2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#362 紧凑平铺与规格换算](tasks/active/issue362-material-layout-spec.md) · [#361 连续浏览](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308877377) · [同步、复测与合入授权](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8308881091) · [接力](AI_HANDOFF.md)
