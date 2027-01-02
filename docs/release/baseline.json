@@ -9338,6 +9338,18 @@
         "next-359-payments-364-decisions-20270102"
       ],
       "changeReason": "保留 D366 登录前保护和 D359 付款资料核对，以及两侧主线历史。"
+    },
+    {
+      "id": "next-366-drill-sync-decisions-20270103",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e77c4334ad5c984acc0fc613c33f4a44f2aa2897",
+      "sha256": "3d23f019a01ee5a1b22c736f2aea6d1fd70301fc32e451c95bd1f8e47c0d36cd",
+      "mergeOf": [
+        "next-366-payment-sync-decisions-20270102",
+        "next-371-drill-365-decisions-20270102"
+      ],
+      "changeReason": "保留 D366 登录前保护和 D371 演练管理，以及两侧主线历史。"
     }
   ],
   "pages": [

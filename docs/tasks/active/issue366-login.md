@@ -62,3 +62,7 @@ Codex 转录用户决定，2027-01-02 22:26（Asia/Shanghai，转录时间），
 ## 2027-01-03 · 同步 #372 后的主线
 
 按[同一授权](https://github.com/clearisok/zhixu-erp/issues/366#issuecomment-8309961956)将 [main](https://github.com/clearisok/zhixu-erp/commit/d957991a4d8c2199ec66bde798d61ec537def6cf) 同步至干净的原修复分支 `d19e510c16ebfae209cc3164f22033e7a952508e`。5 处冲突仅涉及接力、当前状态、索引、决策日志与发布清单。[归档](../completed/2027-01-03-366-after-372/)保留两侧原文。D366 和 D371 均保留。演练脚本与对应 CI 沿用主线，不执行正式演练、清理、部署或主线合并。
+
+同步提交 `e77c4334ad5c984acc0fc613c33f4a44f2aa2897` 保留两个父提交。逐项比较 Git 对象，主线 11 个非文档文件和本分支 29 个非文档文件分别与原提交相同。前一轮 [#369 提交](https://github.com/clearisok/zhixu-erp/commit/d19e510c16ebfae209cc3164f22033e7a952508e) 的三项 CI 全部通过。
+
+本轮重跑类型、Lint、默认及服务端构建、全量 1,174 项、发布基线检查及 192 项配套测试，全部通过。复测上轮各端浏览器、认证、报价导出、物料及付款用例，含两个工具入口登录回跳和双 PDF 检查，均通过。新增主线演练测试本机 18 项通过，依赖 Linux procfs 的 1 项由 CI 验证。全部为隔离样例。
