@@ -9239,6 +9239,18 @@
       "sha256": "cd483c22c1a4185b8e300ae3dae73bcf3cd2b9504c3f67135f05ed242589383c",
       "supersedes": "next-359-payments-decisions-20270102",
       "changeReason": "同步 #360 上传进度和回执修复。主线未改动决策日志，用实际双亲提交复核 D359 及此前全部决策。"
+    },
+    {
+      "id": "next-359-payments-361-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "3243c8fb3374ea9c5ff0a2fcdf46f8c4499a44a8",
+      "sha256": "ecfffda0b4e95ff67e0f7a35ab8c372edc5df5e53fbffc046fa9c5f003247da2",
+      "mergeOf": [
+        "next-359-payments-360-decisions-20270102",
+        "next-358-upload-sync-decisions-20270102"
+      ],
+      "changeReason": "同步 #361 后的主线，保留 D358 物料追踪连续浏览、D359 只读付款资料核对和两侧原有的全部决策及证据。"
     }
   ],
   "pages": [
