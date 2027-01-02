@@ -94,8 +94,8 @@ test(
         await resize(1440);
         await visit("/materials");
         await chosen("全部订单");
-        await press("下一页");
-        await has("3–4 / 4");
+        await has("筛选合计 · 4 行");
+        assert.equal(await evaluate("document.querySelectorAll('.wg-ledger .wg-pages').length"), 0);
         await press("编辑订单组");
         await create("首批");
         await press("加入 " + a);
@@ -111,7 +111,7 @@ test(
         await press("保存");
         await chosen("补单");
         await press("首批");
-        await has("1–2 / 3");
+        await has("筛选合计 · 3 行");
         await press("平铺列表");
         await rows([a, b, c]);
         await screen("groups-union-1440");
@@ -309,7 +309,7 @@ test(
         assert.equal(await evaluate("document.querySelectorAll('.mt-grid tr').length"), 0);
         await screen("groups-expired");
         await evaluate(`${button("全部订单")}.click()`);
-        await has("1–2 / 4");
+        await has("筛选合计 · 4 行");
         // The session cookie can change in a second tab while a private
         // group is being edited. Regaining focus must dismiss the old editor.
         await evaluate(`${button("编辑订单组")}.click()`);

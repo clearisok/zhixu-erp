@@ -1,6 +1,12 @@
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#359 付款资料核对](tasks/active/issue359-payment-materials.md) · [同步范围](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308693654) · [#358 连续浏览](tasks/active/issue358-material-scroll.md) · [接力](AI_HANDOFF.md)
+
 2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#359 付款资料核对](tasks/active/issue359-payment-materials.md) · [同步范围](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308693654) · [#353 上传进度](tasks/active/issue353-upload-progress.md) · [当前状态](CURRENT_STATE.md)
 
 2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#359 付款资料核对 v1](tasks/active/issue359-payment-materials.md) · [工具箱入口](features/NEXT_DESK.md) · [内网读取和打印边界](features/NEXT_EDGE.md) · [原主线状态](tasks/completed/2027-01-02-before-359/CURRENT_STATE.md)
+
+2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#358](tasks/active/issue358-material-scroll.md) · [同步与合入授权](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308373010) · [#360 文件接收进度](tasks/active/issue353-upload-progress.md)
+
+2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#358 物料追踪连续浏览](tasks/active/issue358-material-scroll.md) · [Next](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#353 上传进度独立修复](tasks/active/issue353-upload-progress.md) · [用户追加要求](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8306634837) · [工具箱](features/NEXT_DESK.md)
 

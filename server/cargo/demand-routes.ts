@@ -130,13 +130,15 @@ function command(input: unknown) {
 export async function readDemandView(c: PoolClient, ids: string[], includeColors = false) {
   const decisions = await readDecisions(c, ids);
   const units = await readUnits(c);
+  const colors = includeColors ? await readMaterialColors(c, ids) : undefined;
   return {
-    ...demandView(decisions, units, includeColors ? await readMaterialColors(c, ids) : undefined),
+    ...demandView(decisions, units, colors),
     // Include undo/reconfirmation and same-value changes to unit conversions.
     revision: () =>
       digest([
         decisions.map((d) => [d.orderId, d.key, d.version]),
         units.map((u) => [ruleKey(u), u.version]),
+        ...(colors ? [[...colors]] : []),
       ]),
   };
 }

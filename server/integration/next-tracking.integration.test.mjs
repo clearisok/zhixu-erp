@@ -275,6 +275,15 @@ test(
     const request = (role, suffix, status = 200) =>
       f.request(role, path + suffix, undefined, status, origin);
     await request("finance", "", 403);
+    await request("finance", "&scroll=1", 403);
+    await request("buyer", "&scroll=2", 400);
+    await request("buyer", "&scroll=1&advice=1&exportFields=advice", 400);
+    const batch = await request("buyer", "&scroll=1&page=0");
+    assert.match(batch.revision, /^[a-f0-9]{64}$/);
+    assert.equal(batch.size, 25);
+    assert.equal((await request("buyer", "&scroll=1")).revision, batch.revision);
+    assert.notEqual((await request("follow", "&scroll=1")).revision, batch.revision);
+    assert.equal((await request("buyer", "&scroll=1&advice=1")).canPlan, false);
     await request("buyer", "&page=-1", 400);
     await request("buyer", "&q=one&q=two", 400);
     await request("buyer", "&report=1", 400);

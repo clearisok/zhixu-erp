@@ -6,6 +6,10 @@
 
 只用本人连接和单据主键、报关项、开票行、完整实票号及实际附件核实归属。缺失、版本或分配未明、过期时拒绝下载。核对和取件重复校验，单次操作请求两份独立 PDF。证据见 [内网契约](features/NEXT_EDGE.md)、`server/toolbox.ts` 与 `server/integration/payment-materials.integration.test.mjs`。本决定不授权合并、部署或正式数据访问。
 
+### D358 · Next 物料追踪连续浏览
+
+2027-01-02 · Active · [v1 用户决定与对照](tasks/active/issue358-material-scroll.md)。仅替代物料详情和出运建议的手动翻页与物料详情底部三处横向定位。保留 D351 的字段视图顺序。两处主列表在[原表格内滚动](../features/next-desk/material-desk.tsx)，[分批读取](../server/cargo/tracking-page.ts)限制每批物料数，跨批保持完整款小计和筛选合计。版本变化不拼接。导出沿用全筛选结果，跟进与出运批次分页不变。
+
 ### D335 · Next 成本核算保存与查回
 
 2027-01-02 · Active · [#335 v1](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276178757) · [开发与 PR 边界](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8297238261)。延续 D217 的整款口径。仅托管核算按本人请求号[先登记后执行](../server/cost/hosted.ts)，沿用发起会话复核，在本人 SQLite 同一个[短事务](../server/cost/receipts.ts)追加报告与完成回执。历史不覆盖，按原号校验取回。网络异常仅重查。未确认受理需本人核对并封住迟到请求，已受理但未决时阻止新读取。换版与执行共用[数据库会话锁](../server/cost/lock.ts)，先等核算退出再关认证池。异常中断须独立确认原进程和读取均结束并超过安全期，禁止用超时替用户重采或推断未保存。

@@ -1,4 +1,5 @@
 "use client";
+import { GpsTableSection } from "./gps-table-section";
 import { createPortal } from "react-dom";
 import { NextHeader } from "@/components/foundation/app-shell";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -23,7 +24,7 @@ import { json } from "./data";
 import { stamp } from "./gps-model";
 
 const Denied = createContext<() => void>(() => undefined);
-type Result<T> = { key: string; data?: T; error?: string; transitChanged?: boolean };
+type Result<T> = { key: string; data?: T; error?: string; transitChanged?: boolean; invalidated?: boolean };
 
 export function useGpsQuery<T>(
   path: string | null,
@@ -82,6 +83,7 @@ export function useGpsQuery<T>(
           }
           set({
             key,
+            invalidated: e.status === 409,
             error:
               source === "material-changes" || source === "material-notes"
                 ? (e.status === 403 || e.status === 401 ? "登录或权限已变更" : e.message || "物料历史暂不可用")
@@ -107,6 +109,7 @@ export function useGpsQuery<T>(
   return {
     data: current?.data,
     error: current?.error,
+    invalidated: current?.invalidated,
     refresh: () => tick((n) => n + 1),
     retry: () => {
       if (current?.transitChanged) parent?.refresh();
@@ -323,66 +326,84 @@ export function GpsSource({
 export function GpsMissing() {
   return <p className="wg-pending">该合同未匹配到来源记录</p>;
 }
+export type TableWindow = { heights: Map<string, number>; tail: ReactNode };
+const blockSize = 25;
 export function GpsTable({
   flat=false,header,
+  windowed,
   label,
   columns,
   rows,
 }: {
   flat?:boolean;
+  windowed?: TableWindow;
   header?:(c:string)=>{content:ReactNode;sort?:"ascending"|"descending"};
   label: string;
   columns: string[];
   rows: {
     id: string;
-    cells: ReactNode[];
-    group?: { id: string; heading: ReactNode };
+    cells: ReactNode[] | (() => ReactNode[]);
+    group?: { id: string; heading: ReactNode | (() => ReactNode) };
   }[];
 }) {
-  if (!rows.length) return <p className="wg-pending">没有符合条件的记录</p>;
+  // A batch of materials can yield no visible advice lines and still have a continuation.
+  if (!rows.length && !windowed?.tail) return <p className="wg-pending">没有符合条件的记录</p>;
   const groups = new Map<string, typeof rows>();
   for (const row of rows) {
     const id = row.group?.id ?? "";
     if (!groups.has(id)) groups.set(id, []);
     groups.get(id)!.push(row);
   }
+  const virtual = rows.length > 2 * blockSize ? windowed : undefined;
+  const body = (items: typeof rows) => items.map(({ id, cells }) => (
+    <tr key={id}>
+      {(typeof cells === "function" ? cells() : cells).map((c, j) => (
+        <td key={columns[j]} data-label={columns[j]}>{c}</td>
+      ))}
+    </tr>
+  ));
+  const table = (key: string, items: typeof rows) => {
+    const heading = items[0].group?.heading;
+    return (
+      <table key={key} aria-label={label}>
+        {items[0].group && (
+          <caption>
+            <div className="wg-track-group">{typeof heading === "function" ? heading() : heading}</div>
+          </caption>
+        )}
+        <thead>
+          <tr>
+            {columns.map((c) => {
+              const h = header?.(c);
+              return <th key={c} scope="col" aria-sort={h?.sort}>{h?.content ?? c}</th>;
+            })}
+          </tr>
+        </thead>
+        {virtual && items.length > blockSize ? (
+          Array.from({ length: Math.ceil(items.length / blockSize) }, (_, i) => (
+            <GpsTableSection key={i} body id={JSON.stringify([key, i])} heights={virtual.heights}>
+              {() => body(items.slice(i * blockSize, (i + 1) * blockSize))}
+            </GpsTableSection>
+          ))
+        ) : <tbody>{body(items)}</tbody>}
+      </table>
+    );
+  };
   return (
     <div
       className={
-        "wn-scroll wg-scroll" + (rows[0].group || flat ? " wg-track-table" : "")
+        "wn-scroll wg-scroll" + (rows[0]?.group || flat ? " wg-track-table" : "")
       }
       tabIndex={0}
       aria-label={label}
       role="region"
     >
-      {[...groups].map(([key, items]) => (
-        <table key={key} aria-label={label}>
-          {items[0].group && (
-            <caption>
-              <div className="wg-track-group">{items[0].group.heading}</div>
-            </caption>
-          )}
-          <thead>
-            <tr>
-              {columns.map((c) => {
-                const h=header?.(c);
-                return <th key={c} scope="col" aria-sort={h?.sort}>{h?.content??c}</th>
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map(({ id, cells }) => (
-              <tr key={id}>
-                {cells.map((c, j) => (
-                  <td key={columns[j]} data-label={columns[j]}>
-                    {c}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ))}
+      {[...groups].map(([key, items]) => virtual && items[0].group ? (
+        <GpsTableSection key={key} id={JSON.stringify([key])} heights={virtual.heights}>
+          {() => table(key, items)}
+        </GpsTableSection>
+      ) : table(key, items))}
+      {windowed?.tail}
     </div>
   );
 }

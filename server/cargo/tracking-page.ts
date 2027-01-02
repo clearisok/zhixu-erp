@@ -104,6 +104,7 @@ export type TrackingParams = Options & {
   desc: boolean;
   advice: boolean;
   page: number;
+  scroll?: boolean;
 };
 export type TrackingResult = ReturnType<typeof trackingPage>;
 export function trackingCandidates(
@@ -219,23 +220,47 @@ export function trackingPage(
   const flat = p.flat || p.advice;
   // Aggregate the complete filtered set, in source order so sorting a page
   // cannot change the result. Never present a partial projection as complete.
-  const totals = !pending && !p.advice ? trackingTotals(all, p, s.day) : null;
+  // Continuations keep the first response's totals, tied to the same revision.
+  const totals = !pending && !p.advice && (!p.scroll || !p.page)
+    ? trackingTotals(all, p, s.day) : null;
   sortTracking(all, p);
-  const styles = flat ? [] : [...new Set(all.map((t) => t.r.style))];
-  const size = flat ? 25 : 2,
-    total = flat ? all.length : styles.length;
+  // A single style may contain hundreds of materials. Bound the payload by
+  // rows even when grouped, keeping the legacy two-style API for other callers.
+  const styles = flat || p.scroll ? null : [...new Set(all.map((t) => t.r.style))];
+  const size = styles ? 2 : 25,
+    total = styles ? styles.length : all.length;
   const page = Math.min(p.page, Math.max(0, Math.ceil(total / size) - 1)),
     first = page * size;
-  const keys = new Set(styles.slice(first, first + size));
-  const selected = flat
-    ? all.slice(first, first + size)
-    : all.filter((t) => keys.has(t.r.style));
+  const keys = new Set(styles?.slice(first, first + size));
+  const selected = styles
+    ? all.filter((t) => keys.has(t.r.style))
+    : all.slice(first, first + size);
+  // A group title belongs to its first row. Its contracts and subtotal must
+  // include the entire style, including rows that have not been fetched yet.
+  const groups = new Map<string, typeof all>();
+  if (!flat) {
+    const source = p.scroll ? all : selected;
+    const start = p.scroll ? first : 0;
+    for (let i = start; i < start + selected.length; i++) {
+      const style = source[i].r.style;
+      if (i > 0 && source[i - 1].r.style === style) continue;
+      let end = i + 1;
+      while (end < source.length && source[end].r.style === style) end++;
+      groups.set(style, source.slice(i, end));
+      i = end - 1;
+    }
+  }
+  const headings = Object.fromEntries([...groups].map(([style, group]) => [
+    style, [...new Map(group.map(({ r, order }) =>
+      [order, { order, style, brand: r.brand, contract: r.contract }] as const)).values()],
+  ] as const));
   return {
     totals,
     adviceCount: p.advice && !pending ? adviceCount : undefined,
-    subtotals: totals && !flat
-      ? Object.fromEntries([...keys].map((style) => [
-          style, trackingTotals(selected.filter((t) => t.r.style === style), p, s.day),
+    ...(p.scroll ? { headings } : {}),
+    subtotals: !pending && !flat
+      ? Object.fromEntries([...groups].map(([style, group]) => [
+          style, trackingTotals(group, p, s.day),
         ]))
       : {},
     capturedAt: s.capturedAt,
@@ -247,7 +272,7 @@ export function trackingPage(
     size,
     total,
     contracts: Object.fromEntries(
-      selected.map((t) => [t.order, orderStats[t.order]]),
+      [...selected, ...Object.values(headings).flat()].map((t) => [t.order, orderStats[t.order]]),
     ),
     items: selected.map((t) => ({ ...t.r, order: t.order, start: t.start })),
   };
