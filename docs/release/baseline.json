@@ -8723,6 +8723,27 @@
       "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
       "supersedes": "next-334-login-sync-planning-20270102",
       "changeReason": "Retain the unchanged R16 and login history at the merge of the main branch upload time zone fix."
+    },
+    {
+      "id": "next-334-recovery-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "e6f734eda9748e1f490727036d8844d7c7588e7a",
+      "sha256": "8bab438782821bd4bf71e525eb1f1d9d2255a617ecdcc091fbb2e4fb726d03c6",
+      "mergeOf": [
+        "next-348-sync-347-decisions-20270102",
+        "next-334-upload-sync-decisions-20270102"
+      ],
+      "changeReason": "Retain the R16 and personal session recovery decisions at the exact integration commit."
+    },
+    {
+      "id": "next-334-recovery-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "e6f734eda9748e1f490727036d8844d7c7588e7a",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-upload-sync-planning-20270102",
+      "changeReason": "Preserve R16 scheduling history when merging the recovery changes on main."
     }
   ],
   "pages": [

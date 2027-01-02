@@ -9,3 +9,5 @@
 保留 [#349 个人会话恢复](tasks/active/issue348-recovery.md) 的账号开关和有效登录校验。重连不恢复上传或付款确认，仍需由本人重新核对。
 
 [同步前排单](tasks/completed/2027-01-02-336-sync-349/336-AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-349/main-AI_HANDOFF.md)
+
+e6f734ed 已同步 1728959f。全量本机复测、个人会话恢复和工具箱隔离回归通过。最终交付应核对 #336 当前头提交的三项检查。
