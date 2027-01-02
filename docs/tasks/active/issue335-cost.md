@@ -1,5 +1,13 @@
 # #335 · Next 成本核算保存与查回
 
+## 2027-01-02 · 同步 #349 后的主线
+
+[按追加授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8300203670)，从干净的 `fix/335-cost-receipts` · `9ea5a8be89bfe0c8c95064ac83f4d6ce1b6531eb` 同步 main **1728959f396ab442df32af9f2e438147b75785d0** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。原分支在 #347 基线上[三项检查通过](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8300193973)后，#349 合入主线。
+
+- [服务入口](../../../server/local-edition/server.ts)保留主线对个人通道、自动恢复、站内会话和关停的处理。托管核算继续接收认证池，关停时停止恢复队列、等待核算和 HTTP 请求结束，再关闭连接池。
+- [发布回归测试](../../../tests/release-baseline-guard.test.mjs)完整沿用 #349 合入主线的版本，每批 64 条。替代本分支此前按摘要分组的做法。单批和单文件上限、逐条哈希核查及生产检查器不变。
+- 保留双方索引和状态归档、D335 与 D348 决策、对 D221-P 和 D332 的两处替代说明，核算 UI 路径、原始截图和权限范围保持不变。
+
 ## 2027-01-02 · 同步 #347 后的主线
 
 [按授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)，从干净的 `46f981bed8f4d28e19c9179d34e61b03a5eadc9f` 同步 main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。索引、当前状态、接力文档保留双方记录，发布清单及本次 UI 路径记录更新基线。未改变核算逻辑、原始截图或测试分组。已核对主线的时区配置和离线附件测试，未变更环境、部署或实际上传。

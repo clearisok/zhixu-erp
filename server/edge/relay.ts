@@ -98,6 +98,9 @@ export function validate(role: Role, input: Record<string, unknown>) {
   }
 }
 
+// Only this local refusal proves that no login was handed to the reader.
+class LoginBusy extends Temporary {}
+
 // One volatile offer, handed out once. Lost replies fail the original caller.
 // No login, private request or response is ever journaled or replayed.
 export function relay(
@@ -180,6 +183,7 @@ export function relay(
         return { status: "connected" };
       if (draft || review) return { state: "rejected", pp: "", message: "内网通道正忙，尚未建单，请稍后重新确认。" };
       if (input.action === "upload") return refusedUpload();
+      if (role === "personal" && input.action === "login") throw new LoginBusy("edge_busy");
       throw new Temporary("edge_busy");
     }
     if (role === "personal") {
@@ -274,6 +278,7 @@ export function relay(
     permit,
     poll,
     reply,
+    available: () => !pending && !!wake,
     keep: () => [...live.values()],
     cancel: () => {
       live.clear();
@@ -304,9 +309,11 @@ async function incoming(socket: Socket, host: Relay) {
     const input = JSON.parse(Buffer.concat(chunks).toString());
     ensure(bytes <= requestLimit(input.action));
     const result = await host.offer(input, abort.signal);
-    socket.end(JSON.stringify(result) + "\n");
-  } catch {
-    socket.end('{"error":"unavailable"}\n');
+    // Never accept a pre-dispatch marker from a remote reply.
+    const safe = (result as { error?: string })?.error === "login_busy" ? { error: "unavailable" } : result;
+    socket.end(JSON.stringify(safe) + "\n");
+  } catch (error) {
+    socket.end(error instanceof LoginBusy ? '{"error":"login_busy"}\n' : '{"error":"unavailable"}\n');
   }
 }
 export function roleServer(host: Relay) {
@@ -351,9 +358,11 @@ export async function receive(
   check: () => Promise<void>,
   run: (job: Job) => Promise<unknown>,
   prune?: (keys: string[]) => Promise<void>,
+  boot?: string,
 ) {
   await check();
-  const response = await post("/poll", { wait }, wait + 4500);
+  const poll = role === "personal" && boot ? { wait, boot } : { wait };
+  const response = await post("/poll", poll, wait + 4500);
   let job = response as Job | null;
   if (role === "personal") {
     const scoped = response as { keep: string[]; job: Job | null };

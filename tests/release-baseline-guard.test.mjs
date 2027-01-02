@@ -11,17 +11,16 @@ import { validateBaseline, manifestPath, cssImports, isUiPath, readEvidenceBlob,
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const original = JSON.parse(readFileSync(path.join(repository, manifestPath), 'utf8'));
 const commits = new Set([original.baselineSha, ...original.evidence.flatMap(item => [item.recordedAtSha, item.renderedSourceSha]), ...original.runtimeSnapshots.map(item => item.sourceSha), ...original.capabilities.flatMap(item => Object.values(item.statusEvidence).map(claim => claim.sourceSha))].filter(Boolean));
-// Document history alone exceeds 64 MiB. Partition by digest prefix so
-// repeated content stays together. Both reads keep the original size limits.
-// The digest is used only for grouping. Verify every Git blob below.
-const firstBatch = item => /^[0-7]/.test(item.sha256);
-const frozenBlobs = new Map([
-  ...readEvidenceBlobs(repository, original.evidence.filter(firstBatch)),
-  ...readEvidenceBlobs(repository, original.evidence.filter(item => !firstBatch(item))),
-]);
+// Document history alone has grown past 64 MiB. Keep the reader's byte,
+// object and identity limits on every batch and check every original digest.
+const frozenBlobs = new Map();
+for (let i = 0; i < original.evidence.length; i += 64) {
+  const batch = readEvidenceBlobs(repository, original.evidence.slice(i, i + 64));
+  for (const [key, bytes] of batch) frozenBlobs.set(key, bytes);
+}
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
-test('the two frozen input batches preserve every historical blob and digest', () => {
+test('the frozen input batches preserve every historical blob and digest', () => {
   const keys = new Set();
   for (const item of original.evidence) {
     const key = `${item.recordedAtSha}:${item.path}`;

@@ -66,7 +66,7 @@ export function createOwner(
         if (worker !== child) return;
         if (
           !pending ||
-          !["idle", "connected", "unavailable", "rejected", "seats", "ready"].includes(
+          !["idle", "connected", "unavailable", "rejected", "seats", "busy", "ready"].includes(
             line,
           )
         )
@@ -118,15 +118,16 @@ export function createOwner(
       });
       if (status === "connected") generation = next;
       return status === "connected" ||
+        status === "busy" ||
         status === "seats" ||
         status === "rejected"
         ? status
         : "unavailable";
     },
     async status(actor) {
-      return (await exchange({ actor, action: "view" })) === "connected"
-        ? "connected"
-        : "idle";
+      const status = await exchange({ actor, action: "view" });
+      if (status === "connected" || status === "idle") return status;
+      throw Error("account_status_unavailable");
     },
     async drop(actor) {
       generation = undefined;

@@ -143,11 +143,20 @@ for (const [mode, linked, removed] of [
           assert.equal(await auto(), "false");
         }
         if (removed) {
+          // Lose only the upstream connection. Reading the page must not
+          // log in. The first requested check recovers without an upload.
+          const old = (await view()).revision;
+          tools.advance();
+          await tools.owner.drop(actor);
+          assert.equal((await view()).connected, false);
           const dir = join(tools.storage, actor);
           await writeFile(join(dir, "offline-scenario"), "removed contract");
           await select("#files", "contract.pdf");
           await until("document.querySelector('#resultRows [data-task] button')?.innerText.includes('复核')", "review the scan");
           assert.deepEqual(await ledger(), []);
+          const restored = await view();
+          assert.ok(restored.connected);
+          assert.notEqual(restored.revision, old);
           assert.ok(await evaluate("document.querySelector('#uploadSelection').disabled"));
           await click("#resultRows [data-task] button");
           await has("已核对，附件为 0 份。");
@@ -366,6 +375,21 @@ for (const [mode, linked, removed] of [
         }
         await size(1440);
         await click("#reviewDraft");
+        if (managed) {
+          const old = (await view()).revision;
+          tools.advance();
+          await tools.owner.drop(actor);
+          await click("#reviewAccept");
+          await has("本人艾诺科连接已变化");
+          const restored = await view();
+          assert.ok(restored.connected);
+          assert.notEqual(restored.revision, old);
+          assert.equal((await ledger()).length, 5);
+          await visit("/toolbox/reconcile");
+          await has("艾诺科已连接");
+          await preview();
+          await click("#reviewDraft");
+        }
         await bind("sample-two");
         await click("#reviewAccept");
         await has("本人艾诺科连接已变化");
