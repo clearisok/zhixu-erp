@@ -7,6 +7,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from ainuoke_bridge.next_ledger import read_ledger
+from ainuoke_bridge.next_issue_stage import finish
 from ainuoke_bridge.next_issues import DOMESTIC, EXPORT, permitted
 
 FLAG = "WEAVEOPS_NEXT_DOMESTIC_ISSUES"
@@ -64,9 +65,14 @@ class TestIssueReads(unittest.TestCase):
         spec = dict(report="6087051", contracts=["TEST"])
         if not legacy:
             spec["issueRequest"] = self.request_id
-        return read_ledger(spec, {"TEST": set()}, dict(baseUrl="https://example.invalid", password="fake-password"),
-                           self.owner, monotonic(), self, numbers=self.window.numbers,
-                           lookup=self.window.lookup, window=self.window)
+        data = dict(baseUrl="https://example.invalid", password="fake-password")
+        table = read_ledger(spec, {"TEST": set()}, data, self.owner, monotonic(), self,
+                            numbers=self.window.numbers, lookup=self.window.lookup, window=self.window)
+        self.assertNotIn("issues", table)
+        if not legacy and "problem" not in table:
+            self.tail = finish(self.window, self.owner, self.request_id, data, self)
+            table["issues"] = self.tail["issues"]
+        return table
 
     def found(self):
         return [r[2] for r in self.run_pair()["issues"]["rows"]]
@@ -90,7 +96,8 @@ class TestIssueReads(unittest.TestCase):
         self.window.lookup["TEST"]["inside"] = "OTHER"
         self.assertEqual(self.found(), [])
         self.window.expires = 0
-        self.assertIn("problem", self.run_pair())
+        self.assertEqual(self.found(), [])
+        self.assertEqual(self.tail["reason"], "timeout")
         self.assertEqual({r for r, _ in self.requests}, {6087051})
 
     def test_conflicting_duplicate_unknown_and_reversal(self):
@@ -122,7 +129,8 @@ class TestIssueReads(unittest.TestCase):
             if report == 6086356 and len(self.requests) % 2 == 0:
                 rows[0]["id"] += 1
         self.change = change
-        self.assertEqual(self.run_pair(), {"problem": "logistics_ledger_changed"})
+        self.assertEqual(self.found(), [])
+        self.assertEqual(self.tail["reason"], "changed")
 
     def test_bad_partition(self):
         def change(report, query, rows):
@@ -173,7 +181,8 @@ class TestIssueReads(unittest.TestCase):
             if report == 6086356 and not query.get("FDate") and len(self.requests) % 2 == 0:
                 rows.append(dict(self.detail, id=888))
         self.change = changed_total
-        self.assertEqual(self.run_pair(), {"problem": "logistics_ledger_changed"})
+        self.assertEqual(self.found(), [])
+        self.assertEqual(self.tail["reason"], "changed")
 
         def substituted(report, query, rows):
             if report == 6086356 and query.get("FDate"):

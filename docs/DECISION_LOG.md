@@ -6,6 +6,10 @@
 
 [Junto Next 入口](../server/app.ts)按可信会话决定根网址的首次跳转。[Next 页面](../features/quote-center/components/quote-server-boundary.tsx)在确认登录前不挂载工作台，失败可以重试。[登录页](../features/server-auth/components/animated-login-page.tsx)去掉账号使用说明和帮助链接。[手册和配图](../server/static-files.ts)由 Next 服务按当前会话读取，不允许共享缓存。已登录的导航、业务权限、普通 Server 和 Browser 保持原行为。
 
+### D309 修订 · 批量补采与故障隔离
+
+2027-01-02 · Active · [用户授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544)。[原出运](../server/local-edition/direct-sync.ts)完整后，按候选完整键执行[终末补采](../tools/ainuoke-bridge/ainuoke_bridge/next_issue_stage.py)。主表与补采共用请求、净执行时间和流量预算，独立账表仍计入目录窗口。仅可选读取超时、超额或证据不足时，保留可信原出运，未证实明细继续待核，禁止跨批沿用。原表可信性、会话、授权、租约、接收与回执约束不变。保留默认关闭与 D309 的出库、成本口径。
+
 ### D326-F · 面辅料合同以实际附件清单防重
 
 2027-01-01 · Active · [v1.3 用户决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284523259)替代 D326-E。所有面料、辅料合同都以指定 192 内网的完整附件清单为准。「已上传」标记仅供查阅和原有附件确认流程使用。唯一生效主单的附件明确为零才允许本人确认上传。任何已有文件、结果不完整、主单变化、已有提交或回执未明，均禁止再传。保留原有附件确认步骤，上传成功仍须核实附件与回执。发票、权限、付款规则不变。见[清单判定](../tools/ainuoke-bridge/ainuoke_bridge/contract_files.py)、[发送与回查](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)及[隔离测试](../server/integration/edge-upload-check.py)。
