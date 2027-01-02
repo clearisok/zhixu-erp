@@ -83,6 +83,7 @@ async function preview() {
     () => "http://127.0.0.1:" + server.address().port + "/") : null;
   const origin = demo?.origin ?? await f.serve("enabled", {...await syntheticEdition(f.pool),personalAccount:tools.port},policy);
   const entry = payments ? "/toolbox/reconcile" : "/toolbox/upload";
+  const heading = payments ? "付款资料核对 · 本机验收" : linked ? "已上传发票对账测试" : "合同和发票手动上传测试";
   const docs = new Set(payments ? [] : linked ? ["linked.pdf","linked-1.pdf","linked-2.pdf"] : ["contract.pdf", "invoice.pdf", "split.pdf"]);
   const server = createServer(async (req,res) => {
     try {
@@ -107,9 +108,9 @@ async function preview() {
       if (req.method !== "GET" || url !== "/") return res.writeHead(404).end();
       res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});
       res.end(`<!doctype html><html lang="zh-CN"><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>合同和发票手动上传测试 · WeaveOps</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading} · WeaveOps</title>
 <style>body{margin:8vh auto;max-width:640px;padding:0 24px;font:16px/1.7 system-ui;color:#172a49}h1{font-size:26px}h2{margin:0;font-size:19px}section{margin:28px 0;border-top:1px solid #dce4ef;padding-top:24px}a{color:#274bc4;margin-right:16px;display:inline-block}button{background:#344bce;color:white;padding:10px 18px;font:inherit;border:0;border-radius:8px;cursor:pointer}form{margin-top:18px}</style>
-<main><h1>${payments ? "付款资料核对 · 本机验收" : linked ? "已上传发票对账测试" : "合同和发票手动上传测试"}</h1><p>本机模拟艾诺科，不连接真实内网。请仅使用下方合成样例，别导入真实资料或填写真实账号。</p>
+<main><h1>${heading}</h1><p>本机模拟艾诺科，不连接真实内网。请仅使用下方合成样例，别导入真实资料或填写真实账号。</p>
 ${payments ? `<section><h2>合成付款申请</h2>
 <p>资料齐全可试 PP0000001、PP00000001 或 PP000000001。</p>
 <p>缺件可试 PP0000002，损坏实票可试 PP0000003，无权查看可试 PP0000004。</p>
