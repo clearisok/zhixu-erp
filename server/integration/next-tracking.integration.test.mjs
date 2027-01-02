@@ -317,8 +317,8 @@ test(
           await visit("/materials");
           await has("演练面料");
           await until(
-            "document.querySelectorAll('.mt-grid table').length===2",
-            "two styles",
+            "document.querySelectorAll('.mt-flat table').length===1",
+            "one flat list",
           );
           assert.deepEqual(
             await evaluate(
@@ -331,11 +331,7 @@ test(
             ],
           );
           await screen("tracking-" + width);
-          await click("平铺列表");
-          await until(
-            "document.querySelectorAll('.mt-flat table').length===1",
-            "one table",
-          );
+          assert.doesNotMatch(await evaluate("document.body.innerText"), /按款分组|平铺列表|仅看待确认|原核对/);
           await click("-50.9");
           await has("累计入库");
           await screen("events-" + width);
@@ -374,7 +370,8 @@ test(
           await click("出运建议");
           await has("已提 · 快递");
           await screen("advice-" + width);
-          await click("原核对");
+          assert.doesNotMatch(await evaluate("document.querySelector('.ops-page-actions').innerText"), /原核对/);
+          await visit("/materials?source=gps");
           await has("返回物料详情");
         }
         await visit("/materials");
@@ -396,6 +393,11 @@ test(
         );
         await has("口径设置");
         await screen("demand-settings");
+        await has("隐藏海外采购");
+        await has("出运口径");
+        await click("需求确认记录");
+        await has("撤销");
+        await click("返回物料");
         const pairs = [
           ...new Map(
             edition.gps.orders.map((o) => [

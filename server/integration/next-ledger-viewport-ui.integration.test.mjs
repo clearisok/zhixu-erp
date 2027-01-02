@@ -150,7 +150,7 @@ async function exercise(t, nativeZoom) {
               last.bottom <= box.bottom + 1 && last.bottom > box.top && next.bottom <= innerHeight + 1;
           })()`, name + " sticky header, last row, right edge and pager");
           await click("下一页");
-          await has(path === "materials" ? "3–4 / 4" : "26–48 / 48");
+          await has("26–48 / 48");
           await check(name + " page two", path === "materials");
           // At 1440px / 125% the expanded sidebar leaves the material
           // container in card mode. Collapsing it restores the wide table.
@@ -176,17 +176,18 @@ async function exercise(t, nativeZoom) {
     await has("斜纹布");
     assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.mt-columns button'), b => b.textContent)"),
       ["常规跟料", "全部列"]);
-    await check("grouped", true);
+    await check("initial flat list", true);
+    assert.equal(await evaluate("document.querySelectorAll('.mt-flat tbody tr').length"), 25);
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.wg-track-actions button'), b => b.innerText.trim() || b.ariaLabel)"),
+      ["编辑订单组", "字段配置", "设置", "导出数据", "刷新记录"]);
+    assert.doesNotMatch(await evaluate("document.body.innerText"), /按款分组|平铺列表|仅看待确认|原核对/);
+    assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 0);
+    await screen("materials-compact");
     const strip = 'document.querySelector(".mt-total")';
     const total = await evaluate(strip + ".innerText");
     assert.match(total, /筛选合计 · 48 行/);
     assert.match(total.replaceAll(",", ""), /4780/);
-    assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 2);
-    await evaluate("document.querySelector('.mt-subtotal button').click()");
-    await has("米 · 12 行");
     const netTotal = `[...document.querySelectorAll('.mt-total-detail dt')].find(dt => dt.textContent === '采购入库差').nextElementSibling.textContent`;
-    assert.equal(await evaluate(netTotal), "-91");
-    await click("返回物料");
     await check("w23-stock", true);
     assert.match(await evaluate(strip + ".textContent"), /采购入库差 -456/);
     await evaluate(strip + ".querySelector('button').click()");
@@ -208,31 +209,24 @@ async function exercise(t, nativeZoom) {
     await screen("w24-po");
     await click("返回物料详情");
     await until("!!" + gapCell, "return to receipt list");
-    await click("平铺列表");
     await has("1–25 / 48");
     await check("w24-wide");
     await evaluate("document.querySelector('[aria-label=按采购入库差排序]').click()");
     await until("document.querySelector('[data-field=采购入库差]')?.textContent === '4'", "sort by per-PO balance");
     await screen("w25-stock");
-    await click("按款分组");
-    await has("1–2 / 4");
     await click("全部列");
-    await until("document.querySelectorAll('.mt-wide table').length === 2", "two styles");
+    await until("document.querySelectorAll('.mt-wide table').length === 1", "one flat table");
     await check("wide", true);
-    await screen("w28-materials-grouped");
     await evaluate(grid + ".scrollTo(320, 190)");
     await evaluate(grid + ".querySelectorAll('.mt-item button')[5].click()");
     await has("全部事件");
     await click("返回物料详情");
     await until(`${grid}?.scrollLeft === 320 && ${grid}.scrollTop === 190`, "both scroll positions");
-    await click("下一页");
-    await has("3–4 / 4");
-    await check("grouped page two", true);
     await resize(1200, 720);
-    await click("平铺列表");
     await has("1–25 / 48");
+    await evaluate(grid + ".scrollTo(0, 0)");
     await check("flat", true);
-    assert.ok(await evaluate("document.querySelector('.mt-columns').getBoundingClientRect().top > document.querySelector('.mt-layout').getBoundingClientRect().top + 20"));
+    assert.ok(await evaluate("Array.from(document.querySelectorAll('.mt-controls > *, .wg-track-actions button')).every(e=>e.getBoundingClientRect().right<=innerWidth+1)"));
     await screen("w28-materials-flat");
     await evaluate(grid + ".scrollTop = 200");
     await click("下一页");
@@ -275,8 +269,6 @@ async function exercise(t, nativeZoom) {
     })()`);
     const pageRows = () => evaluate(`[...document.querySelectorAll('.mt-custom tbody tr')].map(tr => {
       const cells = Array.from(tr.cells, td => td.textContent.trim());
-      const caption = tr.closest('table').caption;
-      if (caption) cells.unshift(caption.querySelector('.wg-track-group > span').textContent.slice(3));
       return [...cells.slice(0, 3), parseFloat(cells[3]), Number(cells[4])];
     })`);
     const checkExport = async (firstPage) => {
@@ -318,18 +310,11 @@ async function exercise(t, nativeZoom) {
     await has("26–33 / 33");
     await screen("material-export-sorted-page-2");
     assert.ok(await evaluate(`(() => {
-      const a = ${button}.getBoundingClientRect(), b = ${action("原核对")}.getBoundingClientRect();
+      const a = ${button}.getBoundingClientRect(), b = document.querySelector('[aria-label=刷新记录]').getBoundingClientRect();
       return a.width > 0 && Math.abs(a.top - b.top) < 2 && a.right <= b.left && b.left - a.right < 24;
-    })()`), "export is immediately left of the original ledger action");
+    })()`), "export is immediately left of refresh");
     assert.deepEqual(await checkExport(flatFirst), firstDownload.getSheetValues(),
       "both pages export the same 33 matching rows in the same order");
-    await click("按款分组");
-    await has("1–2 / 3");
-    const groupedFirst = await pageRows();
-    await click("下一页");
-    await has("3–3 / 3");
-    await checkExport(groupedFirst);
-    await click("平铺列表");
     await click("全部列");
     await search("藏青");
     await has("筛选合计 · 4 行");

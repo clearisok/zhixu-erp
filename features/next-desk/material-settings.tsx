@@ -255,13 +255,11 @@ function SavedSettings({
 }
 
 export function MaterialSettings({
-  fields,
   overseas,
   setOverseas,
   refresh,
   children,
 }: {
-  fields: ReactNode;
   overseas: boolean;
   setOverseas: (v: boolean) => void;
   refresh: () => void;
@@ -280,7 +278,6 @@ export function MaterialSettings({
             {label}
           </button>
         ))}
-        {fields}
       </div>
       {tab === 0 ? (
         <>

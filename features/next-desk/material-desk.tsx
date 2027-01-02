@@ -1,7 +1,8 @@
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowUpRight,
+  Columns3,
+  FolderPen,
   ArrowUpDown,
   ArrowDown,
   ArrowUp,
@@ -49,10 +50,8 @@ import "./material-desk.css";
 
 const allFieldsMode = "全部 26 列";
 type State = Options & {
-  flat: boolean;
   advice: boolean;
   overseas: boolean;
-  review: boolean;
   sort: number;
   desc: boolean;
   q: string;
@@ -248,10 +247,8 @@ export function MaterialDesk({
   exportTarget?: HTMLElement | null;
 }) {
   const [s, set] = useState<State>({
-    flat: false,
     advice: false,
     overseas: false,
-    review: false,
     sort: -1,
     desc: true,
     q: "",
@@ -265,8 +262,7 @@ export function MaterialDesk({
   const [exporting, setExporting] = useState(false);
   const groups = usePersonalGroups(orderId);
   const fields = useMaterialFields(draw === "fields");
-  const { flat, advice, q, page, sort, desc, overseas, review, extra } =
-    s;
+  const { advice, q, page, sort, desc, overseas, extra } = s;
   const change = (delta: Partial<State>) => {
     notify("");
     set((o) => ({ ...o, page: 0, ...delta }));
@@ -279,15 +275,14 @@ export function MaterialDesk({
   scopeParams(params, groups.scope);
   if (sort >= 0) params.set("sort", String(sort));
   for (const [k, v] of Object.entries({
-    flat,
+    flat: true,
     advice,
     desc,
     extra,
     overseas,
-    review: review && !advice,
   }))
     if (v) params.set(k, "1");
-  const req = useGpsQuery<TrackingResult>(groups.ready ? "/materials?" + params : null, 160);
+  const req = useGpsQuery<TrackingResult>(groups.ready ? "/materials?" + params : null, q ? 160 : 0);
   const { data } = req,
     items = data?.items ?? [];
   const selected = items.find((r) => r.order === draw),
@@ -341,7 +336,7 @@ export function MaterialDesk({
     }
   }, [inDetail, ready, origin]);
   const area = advice ? "出运建议" : "物料详情";
-  const custom = fields.current && fieldColumns(fields.current.ids, flat);
+  const custom = fields.current && fieldColumns(fields.current.ids, true);
   const cols = custom ?? fieldModes[allFieldsMode];
   const selection = advice ? "advice" : fields.current?.ids.join(",") ?? allFieldsMode;
   const exportParams = new URLSearchParams(params);
@@ -387,28 +382,9 @@ export function MaterialDesk({
     fields.select(id);
     set((o) => ({ ...o, sort: -1, desc: true }));
   };
-  const title = (m: Material) => (
-    <>
-      {[
-        ...new Map(
-          items.filter((t) => t.style === m.style).map((t) => [t.order, t]),
-        ).values(),
-      ].map((t) => (
-        <button key={t.order} className="wn-link" onClick={() => show(t.order)}>
-          {t.contract}
-          <ArrowUpRight />
-        </button>
-      ))}
-      <span>款号 {m.style}</span>
-      <span>{m.brand}</span>
-      {data?.subtotals?.[m.style] && (
-        <MaterialTotals totals={data.subtotals[m.style]} style={m.style} fields={cols} />
-      )}
-    </>
-  );
   const header = (c: string) => {
     const n = columns.findIndex((x) => x === c);
-    if ((n < 7 || n === 21 || isGarmentField(n)) && !(flat && n === 1)) return { content: c };
+    if ((n < 7 || n === 21 || isGarmentField(n)) && n !== 1) return { content: c };
     const Mark = sort === n ? (desc ? ArrowDown : ArrowUp) : ArrowUpDown;
     return {
       sort:
@@ -438,18 +414,6 @@ export function MaterialDesk({
     opt: s,
     change: (a: Partial<Options>) => set((o) => ({ ...o, ...a })),
   };
-  const option = (
-    <button
-      className={
-        "wn-btn mt-options" + (overseas || extra ? " mt-adjusted" : "")
-      }
-      title="物料设置"
-      aria-label="物料设置"
-      onClick={() => show("rule")}
-    >
-      <SlidersHorizontal size={15} />
-    </button>
-  );
   const search = (
     <SearchBox
       value={q}
@@ -458,12 +422,45 @@ export function MaterialDesk({
     />
   );
   return (
-    <div className={detail ? "wg-panel" : "wg-panel wg-ledger"}>
+    <div className={detail ? "wg-panel" : "wg-panel wg-ledger mt-list"}>
       {exportTarget && !detail && createPortal(
-        <button className="wn-btn" type="button" disabled={!canExport} onClick={download}>
-          <FileDown aria-hidden="true" />
-          {exporting ? "导出中…" : "导出数据"}
-        </button>,
+        <>
+          {!orderId && groups.catalog && !groups.outside && (
+            <button className="wn-btn" aria-haspopup="dialog" onClick={groups.start}>
+              <FolderPen aria-hidden="true" />
+              编辑订单组
+            </button>
+          )}
+          <button
+            className="wn-btn"
+            disabled={!groups.ready || (!fields.ready && !fields.error)}
+            aria-haspopup="dialog"
+            onClick={() => {
+              if (fields.error) fields.refresh();
+              else {
+                fields.resetError();
+                show("fields");
+              }
+            }}
+          >
+            <Columns3 aria-hidden="true" />
+            {fields.error ? fields.error + "，重试" : "字段配置"}
+          </button>
+          <button
+            className={"wn-btn mt-options" + (overseas || extra ? " mt-adjusted" : "")}
+            aria-label="物料设置"
+            aria-haspopup="dialog"
+            disabled={!groups.ready}
+            onClick={() => show("rule")}
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            设置
+          </button>
+          <button className="wn-btn" type="button" disabled={!canExport} onClick={download}>
+            <FileDown aria-hidden="true" />
+            {exporting ? "导出中…" : "导出数据"}
+          </button>
+        </>,
         exportTarget,
       )}
       <NextHeader slot="views">
@@ -488,16 +485,75 @@ export function MaterialDesk({
         </div>
       </NextHeader>
       <div className="mt-workspace">
-        {!orderId && (!detail || groups.invalid) && (
-          <OrderGroupBar
-            state={groups}
-            q={q}
-            reset={(q) => {
-              if (detail) back();
-              show("");
-              change({ q });
-            }}
-          />
+        {(!detail || groups.invalid) && (
+          <div className="wg-row wg-track-tools mt-controls">
+            {!orderId && (
+              <OrderGroupBar
+                externalEditor
+                state={groups}
+                q={q}
+                reset={(q) => {
+                  if (detail) back();
+                  show("");
+                  change({ q });
+                }}
+              />
+            )}
+            {groups.ready && !detail && (
+              <>
+                <div className="mt-search">
+                  {search}
+                  {!advice && (
+                    <button
+                      className="wn-btn mt-follow-open"
+                      aria-haspopup="dialog"
+                      onClick={() => show("follow")}
+                    >
+                      跟进
+                    </button>
+                  )}
+                </div>
+                {!advice && (
+                  <div className="wn-tabs mt-columns" role="group" aria-label="显示字段">
+                    {fields.groups.slice(0, 2).map((g) => (
+                      <button
+                        key={g.id}
+                        title={g.name}
+                        className="mt-field-tab"
+                        aria-pressed={fields.current?.id === g.id}
+                        onClick={() => switchFields(g.id)}
+                      >
+                        {g.name}
+                      </button>
+                    ))}
+                    {fields.groups.length > 2 && (
+                      <select
+                        aria-label="更多字段组"
+                        value={
+                          fields.groups.slice(2).some((g) => g.id === fields.current?.id)
+                            ? fields.current?.id
+                            : ""
+                        }
+                        onChange={(e) => switchFields(e.target.value)}
+                      >
+                        <option value="" disabled>
+                          更多字段组
+                        </option>
+                        {fields.groups.slice(2).map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button aria-pressed={!custom} onClick={() => switchFields("")}>
+                      全部列
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         )}
         {notice && (
           <div className="wn-notice" role="status">
@@ -513,7 +569,8 @@ export function MaterialDesk({
             scope={groups.scope}
             reloadGroups={groups.refresh}
             {...settings}
-            {...{ q, review, overseas, detail, select, open, back }}
+            review={false}
+            {...{ q, overseas, detail, select, open, back }}
             close={() => show("")}
             saved={(message) => {
               notify(message);
@@ -546,7 +603,6 @@ export function MaterialDesk({
                     ? { ...current, draft: undefined, merge: false }
                     : current,
                 );
-                if (review && !advice && history.state?.materialDetails) back();
                 req.retry();
               }}
             />
@@ -557,90 +613,6 @@ export function MaterialDesk({
           )
         ) : (
           <>
-            {advice ? (
-              <div className="wg-row wg-track-tools">
-                {search}
-                {option}
-              </div>
-            ) : (
-              <div className="wg-row wg-track-tools mt-tools">
-                <div className="mt-search">
-                  {search}
-                  <label className="mt-check">
-                    <input
-                      type="checkbox"
-                      checked={review}
-                      onChange={(e) => change({ review: e.target.checked })}
-                    />
-                    仅看待确认
-                  </label>
-                  <button
-                    className="wn-btn mt-follow-open"
-                    aria-haspopup="dialog"
-                    onClick={() => show("follow")}
-                  >
-                    跟进
-                  </button>
-                </div>
-                <div className="wn-tabs mt-layout" role="group" aria-label="列表视图">
-                  {["按款分组", "平铺列表"].map((k, i) => (
-                    <button
-                      key={k}
-                      aria-pressed={flat === !!i}
-                      onClick={() => {
-                        if (flat !== !!i)
-                          change({ flat: !!i, sort: sort === 1 ? -1 : sort });
-                      }}
-                    >
-                      {k}
-                    </button>
-                  ))}
-                </div>
-                <div
-                  className={
-                    "wn-tabs mt-columns" + (fields.groups.length ? " mt-has-fields" : "")
-                  }
-                  role="group"
-                  aria-label="显示字段"
-                >
-                  {fields.groups.slice(0, 2).map((g) => (
-                    <button
-                      key={g.id}
-                      title={g.name}
-                      className="mt-field-tab"
-                      aria-pressed={fields.current?.id === g.id}
-                      onClick={() => switchFields(g.id)}
-                    >
-                      {g.name}
-                    </button>
-                  ))}
-                  {fields.groups.length > 2 && (
-                    <select
-                      aria-label="更多字段组"
-                      value={
-                        fields.groups.slice(2).some((g) => g.id === fields.current?.id)
-                          ? fields.current?.id
-                          : ""
-                      }
-                      onChange={(e) => switchFields(e.target.value)}
-                    >
-                      <option value="" disabled>
-                        更多字段组
-                      </option>
-                      {fields.groups.slice(2).map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <button aria-pressed={!custom} onClick={() => switchFields("")}>
-                    全部列
-                  </button>
-                </div>
-                {option}
-              </div>
-            )}
             {!data || (!advice && fields.restoring) ? (
               <GpsPending
                 {...req}
@@ -652,20 +624,18 @@ export function MaterialDesk({
             ) : (
               <>
                 {data.pending && (
-                  <p className="wg-warning">部分合同的物料明细还未就绪，可到原核对查看。</p>
+                  <p className="wg-warning">部分合同的物料明细还未就绪，当前列表不完整。</p>
                 )}
                 {advice ? (
                   <Advice data={data} opt={s} open={open} />
                 ) : (
                   <div
                     className={
-                      "mt-grid mt-wide " +
-                      (flat ? "mt-flat" : "mt-grouped") +
-                      (custom ? " mt-custom" : "")
+                      "mt-grid mt-wide mt-flat" + (custom ? " mt-custom" : "")
                     }
                   >
                     <GpsTable
-                      flat={flat}
+                      flat
                       header={header}
                       label="艾诺科物料"
                       columns={cols.map(columnLabel)}
@@ -673,7 +643,6 @@ export function MaterialDesk({
                         const v = values(r, s, data.day);
                         return {
                           id: materialId(r),
-                          group: flat ? undefined : { id: r.style, heading: title(r) },
                           cells: cols.map((j) => cell(r, v, j, open, show, data.day)),
                         };
                       })}
@@ -702,7 +671,7 @@ export function MaterialDesk({
                   </div>
                 )}
                 <GpsPager
-                  label={data.flat ? "物料翻页" : "款号翻页"}
+                  label="物料翻页"
                   total={data.total}
                   start={data.page * data.size}
                   size={data.size}
@@ -721,7 +690,7 @@ export function MaterialDesk({
                 initial={fields.current?.id || ""}
                 saving={fields.saving}
                 error={fields.saveError}
-                onClose={() => show("rule")}
+                onClose={() => show("")}
                 onSave={async (draft, focus) => {
                   if (await fields.save(draft, focus)) {
                     set((o) => ({ ...o, sort: -1, desc: true }));
@@ -743,21 +712,6 @@ export function MaterialDesk({
             >
               {draw === "rule" ? (
                 <MaterialSettings
-                  fields={
-                    <button
-                      disabled={!fields.ready && !fields.error}
-                      aria-haspopup="dialog"
-                      onClick={() => {
-                        if (fields.error) fields.refresh();
-                        else {
-                          fields.resetError();
-                          show("fields");
-                        }
-                      }}
-                    >
-                      {fields.error ? fields.error + "，重试" : "字段配置"}
-                    </button>
-                  }
                   overseas={overseas}
                   setOverseas={(overseas) => change({ overseas })}
                   refresh={req.retry}
