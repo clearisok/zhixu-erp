@@ -4,6 +4,12 @@
 
 [按主线同步授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)从干净的 `fix/335-cost-receipts` · `6219c90011d1a686c9274dab40fa7abbbd058688` 同步 main **c8a6168f460c973108d1c5bacf983ab70b4f3233** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。仅项目索引、当前状态、接力、决策日志和发布清单有冲突。保留双方状态归档、D335 及 D354 等决策和全部历史记录。主线的逐单物料规则及实现、原分支已整合的个人会话恢复和核算实现均按各自原始 Git 对象核对。发布测试沿用主线每批 64 条的版本，UI 影响路径和原始截图未改变。
 
+[整合提交](https://github.com/clearisok/zhixu-erp/commit/90f91b66ada6d12c86ddf0453f0060737abc08e6)保留 941 条原证据，并在后续清单中将两个父提交的决策记录关联到整合后的日志。上轮 `6219c900` 的 [source](https://github.com/clearisok/zhixu-erp/actions/runs/53257714743/job/164929321726)、[team-access](https://github.com/clearisok/zhixu-erp/actions/runs/53257714744/job/164929321762)、[baseline](https://github.com/clearisok/zhixu-erp/actions/runs/53257714857/job/164929322198) 均已通过。以下记录在新基线重新执行的本地检查。
+
+- 类型检查、lint、Next 生产配置与服务端构建、Junto 构建标识、发布基线检查通过。全量 1,171 项、发布回归 192 项、PR 基线解析 19 项均通过。
+- 目录同步 171 项首轮通过，包含拆合、数量及单位限制、部分缺失、重启恢复和接收端复核等 6 个新增用例。此前遇到临时连接中断的订单绑定用例也通过。
+- 核算集成 20 项、读取器 17 项、模拟关停 5 组、个人会话及设置 14 项、内网个人会话 7 项、站点与登录 9 项、付款计划 15 项、工具授权与浏览器 11 项通过。Next 桥接器 49 项、补采和运行时 11 项、离线附件 38 项及本机上海时区检查也通过。以上有重叠，仅使用隔离测试，未部署或进行真实业务验收。
+
 ## 2027-01-02 · 同步 #349 后的主线
 
 [按追加授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8300203670)，从干净的 `fix/335-cost-receipts` · `9ea5a8be89bfe0c8c95064ac83f4d6ce1b6531eb` 同步 main **1728959f396ab442df32af9f2e438147b75785d0** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。原分支在 #347 基线上[三项检查通过](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8300193973)后，#349 合入主线。

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "1728959f396ab442df32af9f2e438147b75785d0",
+  "baselineSha": "c8a6168f460c973108d1c5bacf983ab70b4f3233",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8732,6 +8732,18 @@
         "next-335-cost-receipts-347-decisions-20270102"
       ],
       "changeReason": "同步 #349 后保留 D348 个人会话恢复、D335 成本核算保存与关停保护，以及 D221-P 和 D332 的替代说明。"
+    },
+    {
+      "id": "next-335-cost-receipts-356-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "90f91b66ada6d12c86ddf0453f0060737abc08e6",
+      "sha256": "f088a449ab4b27edbff0ccb02f4fb4c413a1d30f46150e3bc9aa6f8da6e0637e",
+      "mergeOf": [
+        "next-354-sync-349-decisions-20270102",
+        "next-335-cost-receipts-349-decisions-20270102"
+      ],
+      "changeReason": "同步 #356 后保留 D354 逐单物料拆合与缺失隔离、D348 个人会话恢复和 D335 成本核算保存与关停保护。"
     }
   ],
   "pages": [
