@@ -77,10 +77,12 @@ function GroupPicker({
 
 export function OrderGroupBar({
   state,
+  externalEditor,
   q,
   reset,
 }: {
   state: PersonalGroups;
+  externalEditor?: boolean;
   q: string;
   reset: (q: string) => void;
 }) {
@@ -192,10 +194,12 @@ export function OrderGroupBar({
             组外命中 {results.length} 单
           </button>
         )}
-        <button className="og-quick og-edit" aria-haspopup="dialog" onClick={state.start}>
-          <FolderPen size={15} />
-          编辑订单组
-        </button>
+        {!externalEditor && (
+          <button className="og-quick og-edit" aria-haspopup="dialog" onClick={state.start}>
+            <FolderPen size={15} />
+            编辑订单组
+          </button>
+        )}
       </div>
       {state.warning && (
         <div className="wg-warning" role="status">

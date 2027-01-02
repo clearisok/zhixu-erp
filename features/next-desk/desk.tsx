@@ -372,14 +372,13 @@ function SessionDesk({ page }: { page: Page }) {
           · {stamp(book.edition.weaveopsAt)}
         </small>
       )}
-      {page === "materials" && read && book?.edition?.tracking && (
+      {page === "materials" && read && book?.edition?.tracking && !materialPage && (
         <button className="wn-btn" onClick={() => {
           const params = new URLSearchParams();
           if (scope) params.set("order", scope);
-          if (materialPage) params.set("source","gps");
           go("/materials" + (params.size ? "?" + params : ""));
         }}>
-          {materialPage ? "原核对" : "返回物料详情"}
+          返回物料详情
         </button>
       )}
       <button className="wn-btn" aria-label="刷新记录" onClick={() => reload()}>
