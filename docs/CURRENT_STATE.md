@@ -6,6 +6,8 @@
 
 主线已含 #340。面辅料合同按实际附件防重，仅唯一有效主单、附件明确为空且通过本人权限与确认检查时允许上传。发送前再查，保留原有回执核验，附件不明或已存在时拦截。
 
+[整合提交 `b7857931`](https://github.com/clearisok/zhixu-erp/commit/b785793168ec8d653ec67e0972c4e85edf5fb5d4) 已通过发布基线、构建和专项测试。此前跳过的 12 项草稿检查已补跑通过，交付脚本仅跳过 Windows 入口。
+
 本次只做分支整合和隔离复测。#309 由整合方核实 CI 后负责合并、发布和只读样本核对，业务验收由用户完成。#340 的发布和实际附件核对见 [#326](https://github.com/clearisok/zhixu-erp/issues/326)。
 
 [原主线](tasks/completed/2027-01-02-344-sync/main-CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-02-344-sync/344-CURRENT_STATE.md) · [内网规则](features/NEXT_EDGE.md)

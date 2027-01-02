@@ -96,3 +96,13 @@ Python 全套通过 309 项，按原条件跳过依赖独立工具的 12 项草�
 ### 同步合同附件防重主线
 
 2027-01-02 · [#344](https://github.com/clearisok/zhixu-erp/pull/344) 从干净的 `f6e86e1079a898512e8c88023413dc3e9de217c9` 同步 [#340](https://github.com/clearisok/zhixu-erp/pull/340) 合入后的主线 `73311721246cfbeae0c3658262a166b67f30b0f2`。保留原补采和出运保护，保留 [合同附件防重 v1.3](issue326-batch-review.md)、分项权限、发送前核实及回执保护。仅共享文档和发布清单发生冲突。原测试结果属于同步前版本。
+
+整合提交 [`b7857931`](https://github.com/clearisok/zhixu-erp/commit/b785793168ec8d653ec67e0972c4e85edf5fb5d4) 的非文档文件逐项与对应父提交核对一致。两侧历史证据全部保留，新增合并决策记录。类型检查、静态检查、默认与 Next 构建、服务端构建、Next 构建标识和发布范围检查均通过，无 UI 路径变化。
+
+断网运行桥接器全套 321 项通过，包含上轮跳过的 12 项草稿检查。另复跑 Next 与内网 59 项。合同附件独立断网测试 37 项、工具中继与权限及页面 24 项（含 6 项浏览器场景）全部通过。工具测试沿用核验过的独立工具解释器，在仓库根目录执行 `"$WO_ASSIST_PYTHON" -B server/integration/edge-upload-check.py`，再执行下列命令。
+
+```sh
+WEAVEOPS_TEST_JUNTO=1 node --import tsx --test --test-concurrency=1 server/integration/{edge-upload.test.ts,edge-review-drafts.test.ts,edge-plan-drafts.test.ts,toolbox-edge-permissions.integration.test.mjs,toolbox-writes-ui.integration.test.mjs}
+```
+
+单测 1,169 项、基线 192 项、目录与同步 164 项、Next 专项 130 项及扩展网页 8 项全部通过。各组有重叠。故障注入确认补采超时、截断和证据缺失时，完整原出运正常发布并收到消费回执，身份、租约、跨批证据和原出运异常仍会阻断发布。交付脚本 94 项通过，仅跳过 Windows 入口 1 项。上述结果来自隔离环境，未启用真实补采，未执行部署或用户验收。
