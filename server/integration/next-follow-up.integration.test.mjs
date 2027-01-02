@@ -1709,6 +1709,8 @@ test("Next dynamic planning opens through the authenticated production page", {t
       await until("!!"+btn,text);await evaluate(btn+".click()");
     };
     await click("动态齐套");
+    await until("document.querySelector('.fl-native-tabs button[aria-pressed=true]')?.innerText.trim()==='动态齐套'", "动态齐套视图");
+    await click("出运试算");
     await has("调整排单");
     await screen("next-planning-overview");
     await click("物料齐套");

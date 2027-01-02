@@ -13,3 +13,5 @@
 已同步 [#352 物料视图](tasks/active/issue351-material-views.md)。自建视图优先，全部列置尾。
 
 [同步前排单](tasks/completed/2027-01-02-336-sync-352/336-AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-352/main-AI_HANDOFF.md)
+
+整合点 `f716a534` 的[本机复测](tasks/active/issue334-production-board.md#352-整合后复测)已完成。远端以 [PR #336](https://github.com/clearisok/zhixu-erp/pull/336/checks) 当前提交的检查为准。

@@ -8846,6 +8846,27 @@
       "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
       "supersedes": "next-334-recovery-sync-planning-20270102",
       "changeReason": "Keep the R16 scheduling history on the current material reconciliation baseline."
+    },
+    {
+      "id": "next-334-views-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "f716a5348e9f4a16a6e4346a5a704eddf8675c24",
+      "sha256": "b518a2d3c85ada712005f73397e26340253e02d4a9a603e41a5bf1983c952804",
+      "mergeOf": [
+        "next-material-views-351-sync-356-decisions-20270102",
+        "next-334-material-sync-decisions-20270102"
+      ],
+      "changeReason": "Retain the decisions for material views and the R16 scheduling board together."
+    },
+    {
+      "id": "next-334-views-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "f716a5348e9f4a16a6e4346a5a704eddf8675c24",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-material-sync-planning-20270102",
+      "changeReason": "Preserve R16 planning on the material views integration commit."
     }
   ],
   "pages": [
