@@ -1,5 +1,9 @@
 # 决策日志
 
+### D309 修订 · 批量补采与故障隔离
+
+2027-01-02 · Active · [用户授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544)。[原出运](../server/local-edition/direct-sync.ts)完整后，按候选完整键执行[终末补采](../tools/ainuoke-bridge/ainuoke_bridge/next_issue_stage.py)。主表与补采共用请求、净执行时间和流量预算，独立账表仍计入目录窗口。仅可选读取超时、超额或证据不足时，保留可信原出运，未证实明细继续待核，禁止跨批沿用。原表可信性、会话、授权、租约、接收与回执约束不变。保留默认关闭与 D309 的出库、成本口径。
+
 ### D309 · Next 面辅料国内领料
 
 2026-12-30 · Active · [批准 v1](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8209351997) · [范围与回退](tasks/active/issue309-domestic.md)。细化 D226 未关联出库口径，保留 D230 的开工需求和 D283 的批次判断。[同批依据](../server/local-edition/issue-evidence.ts)先核合同、款号、单号、物料和明细唯一性，[逐行核实](../server/cargo/tracking-index.ts)后再合并。仅[余额、待核和建议](../server/cargo/tracking-values.ts)排除已核实的国内数量，实发、采购、库存、原始出库、成本及到厂保持原口径。无跨周期分类缓存。

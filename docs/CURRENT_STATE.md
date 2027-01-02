@@ -1,11 +1,11 @@
-# 织序 Next · 报价、月度核对与国内领料
+# 织序 Next · 国内领料批量补采
 
-2027-01-02 · main **d334ec21b696549e4a06029c2f35fe69276913aa** · [PR #257](https://github.com/clearisok/zhixu-erp/pull/257) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8285048773) · [七项核对](tasks/active/issue257-main.md) · [#313 同批交付](tasks/active/issue309-domestic.md)
+2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [#309 修订](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采与故障隔离](tasks/active/issue309-domestic.md#修订批量补采与故障隔离)
 
-报价在现行价格工作台区分加成前成本、含加成估算来源与方案目标价，沿用默认修订和逐方案内估。保留原图与保存状态、模板提交保护、逐项确认价及材料规格对比。关账中心与生产排单只读查询月度价格和车间登记，不调价、不关账、不计算工资。#249 已发布的导航与台账功能不重复交付。
+[上次发布](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8286956783)含 #313、#257。国内领料补采曾耗尽请求预算，[回退后原出运已恢复](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8288015563)。本次只修复原出运与补采的先后顺序、覆盖核对及失败隔离，保留报价与月度核对、原始出库、成本、分项权限及手工台账。
 
-主线已含 #339 侧栏切换、#313 国内领料与跨日冲销校验。补采默认关闭，未证实的出库继续待核。保留分项权限、成衣需求、原出库与成本。上次 Next 应用版本为 d53734b2cf7525d6cdc9068258cfd668f0af7c38。
+九张原报表按原有范围读取和校验。可选证据仅在此后按完整候选款号合批读取。补采不可用时，可信的原出运和同批空证据一起发布，未证实领料继续待核。权限、原报表及发布校验失败仍阻止发布。补采默认关闭。
 
-两项各自 CI 通过并合入后统一发布 Next。[#309 v1 另行授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284041494) 在读取端、接收端和公共采集端升级后协调启用只读补采、完整同步和样本核对。不得新建采集账号、改变预算或写权限。业务验收待用户确认。
+开发复测只使用合成数据和隔离服务。整合方负责远端检查、合并、统一发布、启用及只读样本核对，用户验收。未关闭需求。
 
-[上次主线](tasks/completed/2027-01-02-257-main/CURRENT_STATE.md) · [原分支](tasks/completed/2027-01-02-257-pr/CURRENT_STATE.md)
+[上次交接](tasks/completed/2027-01-02-309-repair/CURRENT_STATE.md) · [内网操作](features/NEXT_EDGE.md) · [需求记录](https://github.com/clearisok/zhixu-erp/issues/309)

@@ -1,11 +1,11 @@
-# 织序 Next · 报价、月度核对与国内领料
+# 织序 Next · 国内领料批量补采
 
-2027-01-02 · main **d334ec21b696549e4a06029c2f35fe69276913aa** · [PR #257](https://github.com/clearisok/zhixu-erp/pull/257) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8285048773) · [七项核对](tasks/active/issue257-main.md) · [#313 同批交付](tasks/active/issue309-domestic.md)
+2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [#309 修订](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采与故障隔离](tasks/active/issue309-domestic.md#修订批量补采与故障隔离)
 
-本轮从干净的 `feat/next-ideas-v1-review` · `8712ca2e9e5b92742db700ae4c7729d1aa35e226` 继续，合入 #313 后的主线。保留 #316 成本版本与单件差额、分项权限、#339 侧栏离开保护、上传队列和草稿续存。复测月度核对与报价工作台，核实原始发布证据和新整合提交。结果回链 [#254](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8285048773) 与 [#249](https://github.com/clearisok/zhixu-erp/issues/249#issuecomment-8285047992)。
+原绑定 `feat/module-309` 从干净的 `3d7e8667bd0a0e4709505ef582340fb6383b0ea9` 快进至上述主线，继续同一需求。先核对 [补采故障与恢复记录](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8288015563)，再按[修订说明](tasks/active/issue309-domestic.md#修订批量补采与故障隔离)复测。
 
-两项各自 CI 通过并合入后统一发布 Next。[#309 v1 另行授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8284041494) 在读取端、接收端和公共采集端升级后协调启用只读补采、完整同步和样本核对。不得新建采集账号、改变预算或写权限。业务验收待用户确认。
+Python 在同一目录、会话和主表请求内一次性暂存本轮候选。Node 完成原出运后才调用补采，异常时不复制旧分类。仍用 v1 证据及原接收、消费校验。实际启用前核对三端版本和开关，观察脱敏的请求数、字节、净执行时间、有效证据行数及降级原因。
 
-[上次主线](tasks/completed/2027-01-02-257-main/AI_HANDOFF.md) · [原分支](tasks/completed/2027-01-02-257-pr/AI_HANDOFF.md)
+开发复测只使用合成数据和隔离服务。整合方负责远端检查、合并、统一发布、启用及只读样本核对，用户验收。未关闭需求。
 
-[隔离复测](tasks/active/issue257-main.md#2027-01-02-第三批整合)已完成。最终提交核对发布基线、送达及 CI 后再合入，部署和验收分别回链。
+[上次交接](tasks/completed/2027-01-02-309-repair/AI_HANDOFF.md) · [内网操作](features/NEXT_EDGE.md) · [需求记录](https://github.com/clearisok/zhixu-erp/issues/309)
