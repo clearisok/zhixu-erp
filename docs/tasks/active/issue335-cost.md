@@ -4,6 +4,20 @@
 
 [授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)仅将 main **73311721246cfbeae0c3658262a166b67f30b0f2** 同步到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) 的 `fix/335-cost-receipts` 分支。同步前 HEAD 为 `bd1d05f9770556dd63b55a2f9ae17811a5659e27`，工作区干净。五处冲突均为共享文档和发布证据。保留双方历史与授权边界，按原记录保存截图和旧基线。此次不合入 main、不部署、不采集真实数据。
 
+### 本次复测
+
+[整合提交](https://github.com/clearisok/zhixu-erp/commit/95b5c15fb1f8bdcf1ddf94c1816369deffa27c60) 的第一父提交为原 PR，第二父提交为上述 main。逐文件核实两边的非文档增量与各自原始 Git 对象一致。两边原有的 924 条不同证据均保留，新增一条 `mergeOf` 记录，将合并后的决策日志绑定到该双亲提交。成本 UI 的 4 个路径、V2 范围及原始截图未变，清单改用本次核实的主线。
+
+| 核对范围 | 隔离结果 |
+| --- | --- |
+| `npm run typecheck`、`npm run lint`、Next 和服务端构建、`assertJuntoBuild` | 均通过。初次类型检查与构建重叠，生成中的声明文件暂时缺失。构建完成后单独重跑通过，未更改源代码 |
+| `npm test`、`npm run test:release-baseline`、PR 基线解析 | 分别通过 1,171 项、192 项和 19 项，测试集有重叠 |
+| `npm run check:release-baseline` | 按上述完整 main SHA 通过，核对 13 个页面、68 项能力及此次 4 个 UI 路径 |
+| 成本核算 | 20 项集成及 17 项读取器测试通过。使用临时 PostgreSQL、SQLite 副本和独立 Chrome 环境，覆盖原号查回、写入故障、换版锁、权限和历史兼容 |
+| 主线合同防重 | `edge-upload-check.py` 37 项、`edge-upload.test.ts` 及 `toolbox-writes-ui.integration.test.mjs` 合计 11 项通过。已核验本地引擎版本，使用模拟通道与合成单据，覆盖已有附件拦截、空清单复核和批次确认 |
+
+未更改主线、部署或操作真实业务记录。合并、发布和用户验收仍分别等待决定。
+
 ## 原始修复与对照
 
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · `fix/335-cost-receipts` · [故障调查](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276120136) · [v1 方案和 V2 局部交互](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276178757) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8297238261)

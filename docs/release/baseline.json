@@ -8552,6 +8552,18 @@
       "sha256": "48fc381dc751d893fbc16f9211d6c0c663e457c764a87432faf91d5cb40a7ae7",
       "supersedes": "next-review-257-integrate-decisions-20270102",
       "changeReason": "在原有决定后记录 #335 同事务回执与换版保护，保留原口径、历史和权限。"
+    },
+    {
+      "id": "next-335-cost-receipts-main-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "95b5c15fb1f8bdcf1ddf94c1816369deffa27c60",
+      "sha256": "bd9ff9a4488e09e7d478a3ebb8fd4eee8ea928a5269ce96de5997da2e7fe6461",
+      "mergeOf": [
+        "next-326-contract-files-main-decisions-20270102",
+        "next-335-cost-receipts-20270102"
+      ],
+      "changeReason": "同步 #340 后的主线，在同一决策文件保留 D326-F、被替代的 D326-E 和 #335 核算回执决定。两条记录均沿用原始提交与证据。"
     }
   ],
   "pages": [
