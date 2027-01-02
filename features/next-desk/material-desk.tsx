@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { useState, useMemo, useRef, useLayoutEffect, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
@@ -12,7 +12,8 @@ import {
 import { Drawer } from "@/components/foundation";
 import { NextHeader } from "@/components/foundation/app-shell";
 import { exportRows, json } from "./data";
-import { GpsTable, GpsPager, GpsPending, useGpsQuery } from "./gps-client";
+import { GpsTable, GpsPending, type TableWindow } from "./gps-client";
+import { useMaterialScroll } from "./material-scroll";
 import { SearchBox } from "./gps";
 import { Badge } from "./boards";
 import { Facts } from "./gps-details";
@@ -56,7 +57,6 @@ type State = Options & {
   sort: number;
   desc: boolean;
   q: string;
-  page: number;
 };
 type Open = (r: Material, col?: number) => void;
 
@@ -184,45 +184,50 @@ function cell(
 }
 
 function Advice({
+  windowed,
   data,
   opt,
   open,
 }: {
+  windowed: TableWindow;
   data: TrackingResult;
   opt: Options;
   open: Open;
 }) {
-  const { day } = data;
+  const { day, canPlan } = data;
+  const { trim, extra } = opt;
+  const lines = useMemo(() => data.items.flatMap(r =>
+    adviceRows(r, r.start, { trim, extra }, day, canPlan).map(line => ({ r, line })),
+  ), [data.items, day, canPlan, trim, extra]);
   return (
     <div className="mt-advice">
       <GpsTable
         flat
         label="出运建议"
+        windowed={windowed}
         columns={adviceColumns}
-        rows={data.items.flatMap(r =>
-          adviceRows(r, r.start, opt, day, data.canPlan).map(line => ({
-            id: materialId(r) + ":" + line.id,
-            cells: [
-              <div key="m">
-                {r.style}
-                <small>{r.contract}</small>
-              </div>,
-              <button key="r" className="wn-link" onClick={() => open(r, line.col)}>
-                {line.name}
-              </button>,
-              fmt(line.received),
-              fmt(line.sent),
-              <button key="n" className="wn-link" onClick={() => open(r, line.col)}>
-                {fmt(line.qty)} {line.unit}
-              </button>,
-              line.start,
-              line.due,
-              <Badge key="flag" tone={line.tone}>{line.flag}</Badge>,
-              line.date,
-              line.eta,
-            ],
-          })),
-        )}
+        rows={lines.map(({ r, line }) => ({
+          id: materialId(r) + ":" + line.id,
+          cells: () => [
+            <div key="m">
+              {r.style}
+              <small>{r.contract}</small>
+            </div>,
+            <button key="r" className="wn-link" onClick={() => open(r, line.col)}>
+              {line.name}
+            </button>,
+            fmt(line.received),
+            fmt(line.sent),
+            <button key="n" className="wn-link" onClick={() => open(r, line.col)}>
+              {fmt(line.qty)} {line.unit}
+            </button>,
+            line.start,
+            line.due,
+            <Badge key="flag" tone={line.tone}>{line.flag}</Badge>,
+            line.date,
+            line.eta,
+          ],
+        }))}
       />
     </div>
   );
@@ -255,7 +260,6 @@ export function MaterialDesk({
     sort: -1,
     desc: true,
     q: "",
-    page: 0,
     trim: false,
     extra: false,
   });
@@ -265,16 +269,15 @@ export function MaterialDesk({
   const [exporting, setExporting] = useState(false);
   const groups = usePersonalGroups(orderId);
   const fields = useMaterialFields(draw === "fields");
-  const { flat, advice, q, page, sort, desc, overseas, review, extra } =
+  const { flat, advice, q, sort, desc, overseas, review, extra } =
     s;
   const change = (delta: Partial<State>) => {
     notify("");
-    set((o) => ({ ...o, page: 0, ...delta }));
+    set((o) => ({ ...o, ...delta }));
   };
   const params = new URLSearchParams({
     view: "tracking-v4",
     q,
-    page: String(page),
   });
   scopeParams(params, groups.scope);
   if (sort >= 0) params.set("sort", String(sort));
@@ -287,10 +290,12 @@ export function MaterialDesk({
     review: review && !advice,
   }))
     if (v) params.set(k, "1");
-  const req = useGpsQuery<TrackingResult>(groups.ready ? "/materials?" + params : null, 160);
+  const path = groups.ready ? "/materials?" + params : null;
+  const req = useMaterialScroll(path, !!q);
   const { data } = req,
     items = data?.items ?? [];
-  const selected = items.find((r) => r.order === draw),
+  const selected = draw && (items.find((r) => r.order === draw) ??
+    Object.values(data?.headings ?? {}).flat().find(t => t.order === draw)),
     order = orders.find((o) => o.id === draw),
     stats = data?.contracts[draw];
   const r = detail && items.find((t) => materialId(t) === detail.id);
@@ -343,9 +348,11 @@ export function MaterialDesk({
   const area = advice ? "出运建议" : "物料详情";
   const custom = fields.current && fieldColumns(fields.current.ids, flat);
   const cols = custom ?? fieldModes[allFieldsMode];
+  const layout = JSON.stringify([path, data?.revision, cols]);
+  const measurements = useMemo(() => ({ layout, heights: new Map<string, number>() }), [layout]);
+  const windowed = { heights: measurements.heights, tail: req.tail };
   const selection = advice ? "advice" : fields.current?.ids.join(",") ?? allFieldsMode;
   const exportParams = new URLSearchParams(params);
-  exportParams.delete("page");
   exportParams.set("exportFields", selection);
   const exportPath = "cargo/gps/materials?" + exportParams;
   const count = (advice ? data?.adviceCount : data?.totals?.count) ?? 0;
@@ -389,11 +396,7 @@ export function MaterialDesk({
   };
   const title = (m: Material) => (
     <>
-      {[
-        ...new Map(
-          items.filter((t) => t.style === m.style).map((t) => [t.order, t]),
-        ).values(),
-      ].map((t) => (
+      {(data?.headings?.[m.style] ?? []).map((t) => (
         <button key={t.order} className="wn-link" onClick={() => show(t.order)}>
           {t.contract}
           <ArrowUpRight />
@@ -655,7 +658,7 @@ export function MaterialDesk({
                   <p className="wg-warning">部分合同的物料明细还未就绪，可到原核对查看。</p>
                 )}
                 {advice ? (
-                  <Advice data={data} opt={s} open={open} />
+                  <Advice key={measurements.layout} windowed={windowed} data={data} opt={s} open={open} />
                 ) : (
                   <div
                     className={
@@ -665,53 +668,26 @@ export function MaterialDesk({
                     }
                   >
                     <GpsTable
+                      key={measurements.layout}
                       flat={flat}
+                      windowed={windowed}
                       header={header}
                       label="艾诺科物料"
                       columns={cols.map(columnLabel)}
-                      rows={items.map((r) => {
-                        const v = values(r, s, data.day);
-                        return {
-                          id: materialId(r),
-                          group: flat ? undefined : { id: r.style, heading: title(r) },
-                          cells: cols.map((j) => cell(r, v, j, open, show, data.day)),
-                        };
-                      })}
+                      rows={items.map((r) => ({
+                        id: materialId(r),
+                        group: flat ? undefined : { id: r.style, heading: () => title(r) },
+                        cells: () => {
+                          const v = values(r, s, data.day);
+                          return cols.map((j) => cell(r, v, j, open, show, data.day));
+                        },
+                      }))}
                     />
                     {data.totals && (
                       <MaterialTotals totals={data.totals} fields={cols} />
                     )}
-                    {!custom && (
-                      <div className="mt-wide-switch">
-                        {["物料资料", "需求与入库", "出运与到厂"].map((v, i) => (
-                          <button
-                            key={v}
-                            className="wn-link"
-                            onClick={() =>
-                              document.querySelector(".mt-grid .wg-scroll")?.scrollTo({
-                                left: [0, 620, 5000][i],
-                                behavior: "smooth",
-                              })
-                            }
-                          >
-                            {v}
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 )}
-                <GpsPager
-                  label={data.flat ? "物料翻页" : "款号翻页"}
-                  total={data.total}
-                  start={data.page * data.size}
-                  size={data.size}
-                  set={(v) => {
-                    change({ page: Math.floor(v / data.size) });
-                    window.scrollTo(0, 0);
-                    document.querySelector(".ops-workspace")?.scrollTo(0, 0);
-                  }}
-                />
               </>
             )}
             {draw === "fields" && (

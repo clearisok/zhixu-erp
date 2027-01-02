@@ -1,6 +1,5 @@
 import { readDecisions, type StoredDecision } from "./express-batches.js";
 import { freightScopes, projectFreightEvents, readFreight } from "./freight-events.js";
-import { digest } from "./demand-exceptions.js";
 import { routeFreight } from "./freight-routes.js";
 import { decisionIndex, prepareDecision } from "./shipment-decisions.js";
 import { planningView, readPlanningScope } from "./planning-view.js";
@@ -18,6 +17,7 @@ import { startPage } from "./start-page.js";
 import { followPage, followQuery } from "./follow-page.js";
 import { routeOrderGroups, selectedMembers } from "./order-groups.js";
 import { routeDemand, readDemandView } from "./demand-routes.js";
+import { digest } from "./demand-exceptions.js";
 import { adviceExport, exportFields, trackingExport } from "./tracking-export.js";
 import {
   sortTracking,
@@ -198,11 +198,12 @@ export async function routeGps(
       ...(follow
         ? ["follow", "batch", "filter", "group", "part", "revision", "preview",
            "window", "riskOnly", "shipmentGroup", "focusOrder", "demandKey"]
-        : ["sort", "desc", "flat", "trim", "extra", "advice", "exportFields"]),
+        : ["sort", "desc", "flat", "trim", "extra", "advice", "exportFields", "scroll"]),
       "review",
       "overseas",
     ]);
     if (
+      (p.has("scroll") && (p.get("scroll") !== "1" || selection !== null)) ||
       (p.get("q") ?? "").length > 160 ||
       ["desc", "flat", "trim", "extra", "advice", "review", "overseas"].some(
         (k) => p.has(k) && !["0", "1"].includes(p.get(k)!),
@@ -361,6 +362,7 @@ export async function routeGps(
       q: p.get("q") ?? "",
       sort,
       page: count(p.get("page"), 0, 999999),
+      scroll: p.has("scroll"),
       flat: on("flat"),
       desc: on("desc"),
       trim: on("trim"),
@@ -383,7 +385,15 @@ export async function routeGps(
           : adviceExport(all, filters, s.day, plans !== null)),
       });
     } else {
-      sendJson(response, 200, trackingPage(s, selected, filters, plans, view?.project));
+      const result = trackingPage(s, selected, filters, plans, view?.project);
+      // Validate each batch in its own authorized snapshot. A feed timestamp
+      // alone cannot detect local edits, assignment changes or another login.
+      const revision = filters.scroll ? digest([
+        actor.userId, s.capturedAt, s.day, rows, selected.map(o => o.id),
+        view?.revision(), plans, actions, decisions, merges, freightEvents.map(e=>e.id),
+        [...receipts].sort((a, b) => a.group_key.localeCompare(b.group_key)),
+      ]) : undefined;
+      sendJson(response, 200, { ...result, revision });
     }
   } else if (resource === "") {
     checkQuery(p, []);
