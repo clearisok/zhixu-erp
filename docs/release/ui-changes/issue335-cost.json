@@ -1,5 +1,5 @@
 {
-  "baselineSha": "1728959f396ab442df32af9f2e438147b75785d0",
+  "baselineSha": "c8a6168f460c973108d1c5bacf983ab70b4f3233",
   "level": "V2",
   "paths": [
     "features/cost-tool/main.tsx",

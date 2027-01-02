@@ -1,4 +1,5 @@
 import { reviewFactory } from "../ainuoke-source/factory-review.js";
+import { hasCurrentLines, visibleLines } from "../ainuoke-source/material-reconciliation.js";
 import { materialProgress } from "./material-progress.js";
 import { beijingDate } from "../ainuoke-source/sync-schedule.js";
 import type { TrackingEvidence } from "../ainuoke-source/material-units.js";
@@ -51,8 +52,8 @@ export function materialIndex(state: LiveState) {
         ...t,
         style: good?.view.order.styleNo ?? "",
         at: good?.at ?? null,
-        pending: !!result?.problem || !good,
-        lines: good?.view.rows.map(line) ?? [],
+        pending: !!result?.problem || !good || !hasCurrentLines(good),
+        lines: good ? visibleLines(good).map((v) => line(v.row)) : [],
       };
     }),
   };
@@ -71,7 +72,21 @@ export function trackingIndex(state: LiveState) {
           : r.problem || !r.lastGood
             ? "本次采集未通过核对"
             : null;
-    return { pending, lines: r?.lastGood?.tracking ?? null };
+    const good = r?.lastGood;
+    const held = good?.reconciliation?.held;
+    if (good && held?.length) {
+      const rows = visibleLines(good);
+      const split = rows.length - held.length;
+      return {
+        pending,
+        lines: rows.map((l): TrackingEvidence => l.proof ?? {
+          unit: null, reasons: ["等待下一轮核实单位"], issued: null,
+          sent: null, reserved: null, shipments: 0,
+        }),
+        heldAt: rows.map((l, i) => i < split ? null : l.at),
+      };
+    }
+    return { pending, lines: good?.tracking ?? null };
   });
 }
 export type MaterialIndex = ReturnType<typeof materialIndex> & {
@@ -236,10 +251,12 @@ export function materialPage(
         ) ?? [];
       const rows = lines.flatMap((item, j) => {
         const proof = aligned?.[j];
+        const heldAt = check?.heldAt?.[j];
+        const blockers = heldAt ? ["本物料缺少历史需求，待核对", ...hold] : hold;
         const fabric = item.type === "fabric" && item.supply === "厂供";
         const record = fabric ? proof?.demand?.factory : undefined;
         const factory = record
-          ? reviewFactory(record, peers, hold.length > 0)
+          ? reviewFactory(record, peers, blockers.length > 0)
           : undefined;
         if (
           !all &&
@@ -258,7 +275,7 @@ export function materialPage(
         )
           return [];
         if (fabric) factoryCount++;
-        const progress = followLine(item, proof, hold);
+        const progress = followLine(item, proof, blockers);
         counts.all++;
         counts[progress.status]++;
         return [
@@ -267,8 +284,8 @@ export function materialPage(
             due,
             style,
             days,
-            at,
-            pending,
+            at: heldAt ?? at,
+            pending: pending || !!heldAt,
             item,
             demand: proof?.demand,
             factory,
@@ -279,6 +296,8 @@ export function materialPage(
       });
       if (!all && !rows.length) return [];
       if (reason) pendingDetails.push({ contract, reason });
+      else if (rows.some((r) => r.pending))
+        pendingDetails.push({ contract, reason: "部分物料缺少历史需求，已保留上次有效记录" });
       const visible = rows
         .filter((r) =>
           filter === "factory"

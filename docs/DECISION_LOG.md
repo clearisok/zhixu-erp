@@ -4,6 +4,12 @@
 
 2027-01-02 · Active · [#335 v1](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276178757) · [开发与 PR 边界](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8297238261)。延续 D217 的整款口径。仅托管核算按本人请求号[先登记后执行](../server/cost/hosted.ts)，沿用发起会话复核，在本人 SQLite 同一个[短事务](../server/cost/receipts.ts)追加报告与完成回执。历史不覆盖，按原号校验取回。网络异常仅重查。未确认受理需本人核对并封住迟到请求，已受理但未决时阻止新读取。换版与执行共用[数据库会话锁](../server/cost/lock.ts)，先等核算退出再关认证池。异常中断须独立确认原进程和读取均结束并超过安全期，禁止用超时替用户重采或推断未保存。
 
+### D354 · 逐单申购变更按物料核验
+
+2027-01-02 · Active · [修复 v1](https://github.com/clearisok/zhixu-erp/issues/354#issuecomment-8299816167) · [交接和验收](tasks/active/issue354-material-reconciliation.md)
+
+仅调整 Next 逐单完整报表的历史缺行处理。先按同合同、物料和规格限制范围，以单位、数量及颜色核实唯一一拆多或多合一。无法核实时保留对应物料的可信旧行和时间，同组未确认的新行暂不计入。其余物料继续采用本轮已验证数据。报表为空、范围错误和来源不可信的原有处理不变。采集和接收[共用判定](../server/ainuoke-source/material-reconciliation.ts)，接收方用独立历史重算并核实公开索引。
+
 ### D348 · 本人会话恢复和按需重连
 
 2027-01-02 · Active · [v1 用户决定](https://github.com/clearisok/zhixu-erp/issues/348#issuecomment-8298339824) · [范围对照](tasks/active/issue348-recovery.md)。仅开发和隔离测试。D221-P 和 D332 中关于连接触发时机的限制由本条替代，保留内存会话、空闲复用、本人隔离、拒绝暂停、限频和不覆盖登录。
