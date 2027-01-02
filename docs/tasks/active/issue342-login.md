@@ -27,7 +27,8 @@ Codex 转录用户决定，来源为本次 WeaveOps 修复会话，2027-01-02 10
 
 - 网页版 6 项通过。[首次访问](../../../server/integration/next-login-entry.integration.test.mjs)核对根地址、静态首屏、慢响应、身份服务异常、重试、登录回跳和退出后的手册读取。[手册](../../../server/integration/next-help-ui.integration.test.mjs)、[品牌和退出](../../../server/integration/next-identity-ui.integration.test.mjs)、[导航](../../../server/integration/next-module-navigation-ui.integration.test.mjs)、[业务交接](../../../server/integration/next-fulfillment-ui.integration.test.mjs)覆盖桌面和手机。切换视口时等手机菜单可见再点击。
 - 本机 Next 的手册、品牌和交接 3 项通过。普通 Server 的 [登录](../../../server/integration/animated-login-ui.integration.test.mjs)和[导航连续性](../../../server/integration/server-navigation-continuity.integration.test.mjs)合计 36 项通过。会话、站点与静态维护 18 项、前端认证和报价 178 项通过。
-- 首轮网络失败用例暴露重试按钮缺少权限上下文，已修正并重测。首次全量源码检查中禁用模块的条件表达式与既有断言不符，保留原判定方式后单项通过。最终全量检查与交付记录回链 #342。
+- 首轮网络失败用例暴露重试按钮缺少权限上下文，已修正并重测。首次全量源码检查中禁用模块的条件表达式与既有断言不符，保留原判定方式后单项和全量复测均通过。
+- [实现提交](https://github.com/clearisok/zhixu-erp/commit/6d2567298940465566eff9c4192723f51e347358)与本次基线记录在 Node 24.24.0 下通过 `npm run typecheck`、`npm run server:build`、`npm run lint`、`npm run build`、`npm test`（1169 项）、`npm run test:release-baseline`（192 项，与全量测试有重叠）及 `npm run check:release-baseline -- --base-sha 418778a833fa632f94588b9d93747387ab1285ba`。核对 5 个界面文件，保留既有截图和历史证据。远端检查与人工验收分开记录。
 
 ## 验收与回退
 
