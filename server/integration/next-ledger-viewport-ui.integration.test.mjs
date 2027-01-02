@@ -198,19 +198,18 @@ async function exercise(t, nativeZoom) {
     await has("斜纹布");
     assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.mt-columns button'), b => b.textContent)"),
       ["常规跟料", "全部列"]);
-    await check("grouped", true);
+    await check("initial flat list", true);
+    await initial(".mt-flat");
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.wg-track-actions button'), b => b.innerText.trim() || b.ariaLabel)"),
+      ["编辑订单组", "字段配置", "设置", "导出数据", "刷新记录"]);
+    assert.doesNotMatch(await evaluate("document.body.innerText"), /按款分组|平铺列表|仅看待确认|原核对/);
+    assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 0);
+    await screen("materials-compact");
     const strip = 'document.querySelector(".mt-total")';
     const total = await evaluate(strip + ".innerText");
     assert.match(total, /筛选合计 · 48 行/);
     assert.match(total.replaceAll(",", ""), /4780/);
-    await initial(".mt-wide");
-    assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 3);
-    await has("本款小计 · 12 行");
-    await evaluate("document.querySelector('.mt-subtotal button').click()");
-    await has("米 · 12 行");
     const netTotal = `[...document.querySelectorAll('.mt-total-detail dt')].find(dt => dt.textContent === '采购入库差').nextElementSibling.textContent`;
-    assert.equal(await evaluate(netTotal), "-91");
-    await click("返回物料");
     await check("w23-stock", true);
     assert.match(await evaluate(strip + ".textContent"), /采购入库差 -456/);
     await evaluate(strip + ".querySelector('button').click()");
@@ -232,44 +231,39 @@ async function exercise(t, nativeZoom) {
     await screen("w24-po");
     await click("返回物料详情");
     await until("!!" + gapCell, "return to receipt list");
-    await click("平铺列表");
     await initial(".mt-flat");
     await check("w24-wide");
     await evaluate("document.querySelector('[aria-label=按采购入库差排序]').click()");
     await until("document.querySelector('[data-field=采购入库差]')?.textContent === '4'", "sort by per-PO balance");
     await screen("w25-stock");
-    await click("按款分组");
-    await initial(".mt-grouped");
     await click("全部列");
-    await until("document.querySelectorAll('.mt-wide table').length === 3", "third style starts in first batch");
+    await until("document.querySelectorAll('.mt-wide table').length === 1", "one flat table");
     await check("wide", true);
-    await screen("w28-materials-grouped");
     await evaluate(grid + ".scrollTo(320, 190)");
     await evaluate(grid + ".querySelectorAll('.mt-item button')[5].click()");
     await has("全部事件");
     await click("返回物料详情");
     await until(`${grid}?.scrollLeft === 320 && ${grid}.scrollTop === 190`, "both scroll positions");
     await finish(48);
-    assert.equal(await evaluate("document.querySelectorAll('.mt-wide table').length"), 4);
-    assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 4);
+    assert.equal(await evaluate("document.querySelectorAll('.mt-wide table').length"), 1);
+    assert.equal(await evaluate("document.querySelectorAll('.mt-subtotal').length"), 0);
     assert.equal(await evaluate(grid + ".scrollLeft"), 320);
     const deepTop = await evaluate(grid + ".scrollTop");
     await evaluate(grid + ".querySelectorAll('.mt-item button')[47].click()");
     await has("全部事件");
     await click("返回物料详情");
     await until(`${grid}?.scrollLeft === 320 && ${grid}.scrollTop === ${deepTop}`, "return to later batch");
-    await screen("materials-grouped-end");
     await resize(1200, 720);
-    await click("平铺列表");
-    await initial(".mt-flat");
+    await evaluate(grid + ".scrollTo(0, 0)");
     await check("flat", true);
-    assert.ok(await evaluate("document.querySelector('.mt-columns').getBoundingClientRect().top > document.querySelector('.mt-layout').getBoundingClientRect().top + 20"));
+    assert.ok(await evaluate("Array.from(document.querySelectorAll('.mt-controls > *, .wg-track-actions button')).every(e=>e.getBoundingClientRect().right<=innerWidth+1)"));
     await screen("w28-materials-flat");
     await finish(48);
     await screen("materials-flat-end");
     assert.match(await evaluate(strip + ".innerText"), /筛选合计 · 48 行/);
     assert.ok(await evaluate(strip + ".getBoundingClientRect().bottom < innerHeight"));
     await resize(390, 844);
+    assert.ok(await evaluate("Array.from(document.querySelectorAll('.mt-controls > *, .wg-track-actions button')).every(e=>e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth+1)"));
     await screen("w28-materials-mobile");
     await evaluate(strip + ".querySelector('button').click()");
     await has("米 · 48 行");
@@ -302,21 +296,19 @@ async function exercise(t, nativeZoom) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
       input.dispatchEvent(new Event("input", { bubbles: true }));
     })()`);
-    const pageRows = () => evaluate(`[...document.querySelectorAll('.mt-custom tbody tr')].map(tr => {
+    const loadedRows = () => evaluate(`[...document.querySelectorAll('.mt-custom tbody tr')].map(tr => {
       const cells = Array.from(tr.cells, td => td.textContent.trim());
-      const caption = tr.closest('table').caption;
-      if (caption) cells.unshift(caption.querySelector('.wg-track-group > span').textContent.slice(3));
       return [...cells.slice(0, 3), parseFloat(cells[3]), Number(cells[4])];
     })`);
-    const checkExport = async (firstPage) => {
-      const allRows = await pageRows();
+    const checkExport = async (firstBatch) => {
+      const allRows = await loadedRows();
       assert.equal(allRows.length, 33);
-      assert.deepEqual(allRows.slice(0, 25), firstPage);
+      assert.deepEqual(allRows.slice(0, 25), firstBatch);
       const sheet = await download();
       assert.deepEqual(sheet.getSheetValues().slice(1).map(row => row.slice(1)), [
         ["工厂款号", "品名", "颜色", "需求", "入库数"], ...allRows,
       ]);
-      assert.deepEqual(await pageRows(), allRows, "export keeps every loaded row");
+      assert.deepEqual(await loadedRows(), allRows, "export keeps every loaded row");
       return sheet.getSheetValues();
     };
     await click("全部列");
@@ -341,23 +333,17 @@ async function exercise(t, nativeZoom) {
     await search("PO-BATCH");
     await initial(".mt-custom");
     await has("筛选合计 · 33 行");
-    const flatFirst = await pageRows();
+    const flatFirst = await loadedRows();
     assert.equal(flatFirst.length, 25);
     const firstDownload = await download();
     await finish(33);
     await screen("material-export-sorted-end");
     assert.ok(await evaluate(`(() => {
-      const a = ${button}.getBoundingClientRect(), b = ${action("原核对")}.getBoundingClientRect();
+      const a = ${button}.getBoundingClientRect(), b = document.querySelector('[aria-label=刷新记录]').getBoundingClientRect();
       return a.width > 0 && Math.abs(a.top - b.top) < 2 && a.right <= b.left && b.left - a.right < 24;
-    })()`), "export is immediately left of the original ledger action");
+    })()`), "export is immediately left of refresh");
     assert.deepEqual(await checkExport(flatFirst), firstDownload.getSheetValues(),
       "export order is independent of scroll depth");
-    await click("按款分组");
-    await initial(".mt-grouped");
-    const groupedFirst = await pageRows();
-    await finish(33);
-    await checkExport(groupedFirst);
-    await click("平铺列表");
     await click("全部列");
     await search("藏青");
     await has("筛选合计 · 4 行");
@@ -440,7 +426,7 @@ test("Long material ledgers load on demand, recover a failed continuation and re
       await resize(1366, 768);
       await visit("/materials");
       await has("筛选合计 · 800 行");
-      await has("本款小计 · 200 行");
+      await until("!!document.querySelector('.mt-flat .mt-next-batch')", "flat list continuation");
       await frames();
       assert.equal(await evaluate(grid + ".querySelectorAll('.mt-item').length"), 25);
       assert.equal(await evaluate("performance.getEntriesByType('resource').filter(r => r.name.includes('/gps/materials?')).length"), 1);
@@ -469,7 +455,7 @@ test("Long material ledgers load on demand, recover a failed continuation and re
         await down();
         await until(`window.batches.at(-1) === ${page} && !${grid}.querySelector('.wg-pending')`, "batch " + page);
         await frames();
-        assert.ok(await evaluate(grid + ".scrollLeft > 1000"), "stay at the right edge of a wide grouped table");
+        assert.ok(await evaluate(grid + ".scrollLeft > 1000"), "stay at the right edge of the wide flat table");
       }
       await down();
       await until(`!${grid}.querySelector('.mt-next-batch') && ${grid}.innerText.includes('颜色199')`, "final material");
@@ -484,7 +470,9 @@ test("Long material ledgers load on demand, recover a failed continuation and re
       await until(`${grid}?.scrollTop === ${top} && ${grid}.scrollLeft === 160 && ${grid}.innerText.includes('颜色199')`, "restore last window");
       await evaluate(grid + ".scrollTo(0,0)");
       await until(`${grid}.innerText.includes("711 颜色0")`, "restore first window");
-      await click("平铺列表");
+      await click("出运建议");
+      await until("document.querySelectorAll('.mt-advice tbody tr').length === 25", "advice first rows");
+      await click("物料详情");
       await until("document.querySelectorAll('.mt-flat .mt-item').length === 25", "flat first rows");
       // An intervening publication must not splice rows from different snapshots.
       app.edition.gps = { ...app.edition.gps, capturedAt: new Date().toISOString() };
@@ -500,6 +488,7 @@ test("Long material ledgers load on demand, recover a failed continuation and re
         await until(`window.batches.at(-1) === ${i} && !!${grid}.querySelector('.mt-next-batch')`, "mobile batch " + i);
         await frames();
       }
+      assert.equal(await evaluate("!!document.querySelector('.wg-ledger .wg-pages, .mt-wide-switch, .mt-layout')"), false);
       await screen("advice-mobile-continuous");
       assert.ok(await evaluate(grid + ".querySelectorAll('tbody tr:not([aria-hidden])').length < 100"));
       assert.deepEqual(errors, []);

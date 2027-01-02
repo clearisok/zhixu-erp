@@ -59,7 +59,6 @@ test(
             "Array.from(document.querySelector('.mt-columns').children, e => e.ariaLabel || e.textContent.trim())",
           );
         const edit = async () => {
-          await click("物料设置");
           await click("字段配置");
           await has("新建字段组");
         };
@@ -104,8 +103,11 @@ test(
         assert.doesNotMatch(await evaluate("document.body.innerText"), /回到常用列/);
         await screen("field-all-only");
         await input(".mt-search input[type=search]", "DEMO-670");
-        await has("DEMO-670");
+        await until("document.querySelectorAll('.mt-grid .mt-style-link').length===1 && document.querySelector('.mt-grid .mt-style-link').ariaLabel.endsWith('DEMO-670')", "filtered contract");
         await click("物料设置");
+        await has("口径设置");
+        assert.equal(await evaluate("document.querySelector('[aria-label=设置分类]').innerText.includes('字段配置')"), false);
+        await click("返回物料");
         await has("字段配置");
         await screen("field-settings");
         await click("字段配置");
@@ -140,6 +142,7 @@ test(
         await saved("到厂核对");
         await has("斜纹布");
         const columns = [
+          "工厂款号",
           "品名",
           "颜色",
           "大身颜色",
@@ -159,9 +162,6 @@ test(
           "DEMO-670",
         );
         await screen("field-view");
-        await click("平铺列表");
-        await has("斜纹布");
-        assert.deepEqual(await header(), ["工厂款号", ...columns]);
         await click("斜纹布");
         await has("全部事件");
         await visit("/materials");
@@ -180,7 +180,7 @@ test(
         await drag("品名", "对应色订单数", true);
         await input(name, "放弃修改");
         await click("取消");
-        await click("返回物料");
+        await until("!document.querySelector('.oge-top') && !document.querySelector('.mt-choices')", "direct return to list");
         assert.equal(await active(), "到厂核对");
         assert.deepEqual(await header(), columns);
         await resize(390);
@@ -209,7 +209,7 @@ test(
         await touch("touchEnd");
         await until(find(selected + " .oge-record:last-child input") + ".ariaLabel==='勾选 颜色'", "last field moved by touch");
         await click("取消");
-        await click("返回物料");
+        await until("!document.querySelector('.oge-top') && !document.querySelector('.mt-choices')", "direct return to list");
         await edit();
         await input(name, "到厂进度");
         await saved("到厂进度");
@@ -283,7 +283,7 @@ test(
         await has("字段配置已在其他窗口或设备更新");
         assert.equal(await evaluate(find(name) + ".value"), "过期草稿");
         await click("取消");
-        await click("返回物料");
+        await until("!document.querySelector('.oge-top') && !document.querySelector('.mt-choices')", "direct return to list");
         await has(groups[0].name);
         await click(groups[0].name);
         for (const width of [390, 900, 1200, 1440]) {
@@ -294,7 +294,7 @@ test(
           await screen("field-long-" + width);
           assert.ok(
             await evaluate(
-              "Array.from(document.querySelectorAll('.mt-tools > *')).every(e=>e.getBoundingClientRect().right<=innerWidth+1)",
+              "Array.from(document.querySelectorAll('.mt-controls > *, .wg-track-actions button')).every(e=>e.getBoundingClientRect().right<=innerWidth+1)",
             ),
           );
         }

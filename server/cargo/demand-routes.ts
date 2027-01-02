@@ -13,6 +13,7 @@ import { digest } from "./demand-exceptions.js";
 import { ownedContracts } from "./contract-scope.js";
 import { matchContracts } from "./gps-view.js";
 import type { LocalEdition } from "./gps-routes.js";
+import { usesSpoolSpec } from "./demand-contract.js";
 import type {
   DemandBody,
   DemandPanel,
@@ -210,6 +211,7 @@ export async function routeDemand(
       );
       if (body && "unit" in body) {
         const u = body.unit;
+        if (usesSpoolSpec(u.name, u.from, u.to)) invalid();
         const old = suggestions.find((v) => ruleKey(v) === ruleKey(u));
         if (!old || old.version !== u.version) stale();
         if (old.factor === u.factor) invalid();

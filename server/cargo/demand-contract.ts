@@ -33,6 +33,11 @@ export type UnitRule = {
   by: string;
   at: string;
 };
+// A single rate keyed only by name and units cannot describe different spools.
+export function usesSpoolSpec(name: string, from: string, to: string) {
+  return name.trim() === "涤纶线" &&
+    ((from === "码" && to === "个") || (from === "个" && to === "码"));
+}
 export type DemandState = {
   key: string;
   quantity: number | null;
@@ -61,6 +66,7 @@ export type DemandRow = DemandState & {
   unit: string;
   version: number;
   fingerprint: string;
+  yardsPerSpool?: number;
   choices: DemandChoice[];
   recommended: DemandSelection | null;
   saved: SavedDemand | null;
