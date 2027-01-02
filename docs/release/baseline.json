@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "4ecbfdbb3f5131225794f95832bf8d9ac76d48d9",
+  "baselineSha": "c92caff17308eacd328d8a5668bdfb2b5a6ab998",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8642,6 +8642,15 @@
         "next-335-cost-receipts-344-decisions-20270102"
       ],
       "changeReason": "保留 #343 登录前访问限制及两处旧决定的替代说明，同时保留 #335 的核算回执、#344 领料补采和 #340 附件防重证据。"
+    },
+    {
+      "id": "next-335-cost-receipts-347-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "be568d52651b6ab50f4fb2b37310ec23df85d2d9",
+      "sha256": "38b934eb7734843f153ded68a6183b92a3bb5cb83a1f8f5746e5e3a228dce001",
+      "supersedes": "next-335-cost-receipts-343-decisions-20270102",
+      "changeReason": "同步 #347 个人服务时区修复。主线没有改动决策日志，以本轮真实双亲提交复核并保留登录和核算决定全文。"
     }
   ],
   "pages": [

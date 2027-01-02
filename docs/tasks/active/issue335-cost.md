@@ -4,6 +4,12 @@
 
 [按授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)，从干净的 `46f981bed8f4d28e19c9179d34e61b03a5eadc9f` 同步 main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。索引、当前状态、接力文档保留双方记录，发布清单及本次 UI 路径记录更新基线。未改变核算逻辑、原始截图或测试分组。已核对主线的时区配置和离线附件测试，未变更环境、部署或实际上传。
 
+[整合提交](https://github.com/clearisok/zhixu-erp/commit/be568d52651b6ab50f4fb2b37310ec23df85d2d9) 完整保留两个父提交中的核算及附件实现和 932 条历史证据。主线未改决策日志，追加一条指向该提交同一文件的复核记录。核对了 933 条证据、双边状态归档及原 UI 路径。
+
+类型检查、lint、Next 生产配置构建、服务端构建和发布基线检查通过。全量 1,171 项、发布回归 192 项、基线解析 19 项、核算集成 20 项、读取器 17 项、站点与登录 9 项通过。目录同步 164 项、Next 桥接器 49 项、补采和运行时 11 项、离线附件 38 项、工具授权和浏览器 11 项均通过。各组存在重叠。
+
+时区检查仅在本机将脚本使用的绝对路径指向隔离目录，验证上海时区跨年以及两个种类的合成附件。未验证实际部署环境或进行真实业务验收。
+
 ## 2027-01-02 · 同步 #343 后的主线
 
 [按本轮授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984)从干净的 `e58a25c224382ccabe37da7cbbcddfd9ecf7a0aa` 同步 main **4ecbfdbb3f5131225794f95832bf8d9ac76d48d9** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。最新主线含登录入口与操作指导的会话保护，保留 D342 对旧决策的两处替代说明。原 UI 影响路径、证据及业务边界不变。
