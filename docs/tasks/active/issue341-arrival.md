@@ -55,3 +55,13 @@ node --import tsx --test server/integration/edge-runtime.test.ts server/integrat
 - [上一版 CI](https://github.com/clearisok/zhixu-erp/actions/runs/53248909879/job/164901370602) 的存储检查已在临时库复现。新表 `cargo_shipment_decisions` 漏列在新增表清单中，实际 182 张，清单预期 181 张。补上表名，保留严格总数、表名集合及内容校验。共享存储、空库启动和迁移检查 11 项通过。本机没有 Docker 命令，另一个 0060 选择性恢复用例由远端 CI 验证，不计入本机通过项。
 - 同步后单独的文档历史占 65.08 MiB，超出测试读取器 64 MiB 单批上限。仅在测试输入按校验值首位的奇偶分为两批，合并相同内容的重复读取。按 Git 原始对象核算约 49.60 和 47.77 MiB。仍校验所有提交、路径和内容，未提高读取限制、修改历史哈希或更改发布检查脚本。
 - 构建 `22da0e7c` 沿用上方出运和数据库专项，加入 `next-login-entry`、`next-help-ui`、`next-module-navigation-ui` 三个集成文件。80 项通过，包括原列上的桌面按键、手机触屏、签收与过期保护。保留新一轮 10 张合成数据截图。类型、服务端和 Next 构建、静态检查通过。项目测试 1169 项、发布基线回归 192 项均通过且无跳过。按上述主线完整 SHA 执行发布检查通过，精确覆盖 7 个 UI 文件。
+
+## 同步上传服务时区主线
+
+2027-01-02 · [用户授权](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567) · [开发分支同步提交](https://github.com/clearisok/zhixu-erp/commit/c6601888f7f0a5c7ef29aac22efd05e2ee04bada) · [#347 主线](https://github.com/clearisok/zhixu-erp/commit/c92caff17308eacd328d8a5668bdfb2b5a6ab998)。仍只同步至 `feat/module-341`。父提交为 `b3837c975aeab159b10b1d52a087e4a6c5c3bd71` 和 `c92caff17308eacd328d8a5668bdfb2b5a6ab998`。
+
+上一版 [服务端存储与浏览器检查](https://github.com/clearisok/zhixu-erp/actions/runs/53251885561/job/164910823973) 通过，含前次失败的表名清单和本机缺少 Docker 的选择性恢复。该版本的发布基线和团队权限两项 CI 也通过。这些结果对应 `b3837c97`。
+
+仅 3 份共享状态文档存在文本冲突。保留[主线](../completed/2027-01-02-341-timezone/main-CURRENT_STATE.md)和[原分支](../completed/2027-01-02-341-timezone/341-CURRENT_STATE.md)的状态、接力及 934 条原证据。两份受保护的文档原文未变，追加本次同步证据。主线 3 个非文档文件、分支 28 个非文档文件与各自来源一致。复核个人服务独占的只读时区挂载、禁止创建缺失路径、Python 语法及离线上海跨年换日。未操作内网服务或真实附件。
+
+复测 `Decisions:`、`Arrival decisions UI`、`storage v2` 共 8 项通过。应用和迁移文件无差异，浏览器复测使用前述同源 Next 构建。发布检查以 `c92caff17308eacd328d8a5668bdfb2b5a6ab998` 为基线，通过 7 个界面文件检查，发布基线回归 192 项通过，无跳过。
