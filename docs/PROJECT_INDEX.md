@@ -1,3 +1,5 @@
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [#346 内网上传时区](features/NEXT_EDGE.md#346--上传服务的上海时区) · [测试与发布范围](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298116508) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495) · [合同附件防重](tasks/active/issue326-batch-review.md) · [主线报价与月度核对](tasks/active/issue257-main.md) · [国内领料](tasks/active/issue309-domestic.md)
 
 2027-01-02 · main **d334ec21b696549e4a06029c2f35fe69276913aa** · [PR #257](https://github.com/clearisok/zhixu-erp/pull/257) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/254#issuecomment-8285048773) · [七项核对](tasks/active/issue257-main.md) · [#313 同批交付](tasks/active/issue309-domestic.md)

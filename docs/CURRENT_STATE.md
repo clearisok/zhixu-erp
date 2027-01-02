@@ -1,5 +1,7 @@
 # 织序 Next · 合同附件防重、报价与国内领料
 
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [#346 上传时区](features/NEXT_EDGE.md#346--上传服务的上海时区)。内网个人服务需要只读的上海时区文件。保留原镜像、引擎、权限与上传记录。[正式配置切换与测试记录](https://github.com/clearisok/zhixu-erp/issues/346)独立于 #340 应用发布。原批次由本人复核并确认。
+
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495) · [合同附件防重](tasks/active/issue326-batch-review.md) · [主线报价与月度核对](tasks/active/issue257-main.md) · [国内领料](tasks/active/issue309-domestic.md)
 
 本人通过 192 内网重新核对面料、辅料合同。主单唯一有效且附件清单完整、明确为空，才可继续原手动确认。报表标记仅展示，发送前再查，上传后保留附件确认与回执核实。任何附件、已有提交或清单不明都拦截重传。

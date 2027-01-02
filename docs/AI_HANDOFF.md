@@ -1,5 +1,7 @@
 # 织序 Next · 合同附件防重、报价与国内领料
 
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [#346 授权](https://github.com/clearisok/zhixu-erp/issues/346#issuecomment-8298116508) · `fix/346-edge-upload-timezone` 从干净主线开始。[内网个人服务时区检查](features/NEXT_EDGE.md#346--上传服务的上海时区)使用合成资料。[部署与回退记录](https://github.com/clearisok/zhixu-erp/issues/346)与 #326 分开核实。保留本人重新确认，不补发原批次。
+
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495) · [合同附件防重](tasks/active/issue326-batch-review.md) · [主线报价与月度核对](tasks/active/issue257-main.md) · [国内领料](tasks/active/issue309-domestic.md)
 
 从干净的 `feat/module-326` · `a678c818f25aff49e35ba975aa5b099120c737db` 同步上述主线。五份文档和发布清单保留双方记录。决策合并依据绑定真实双亲提交。旧基线的[三项检查](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8285190525)只作历史记录。
