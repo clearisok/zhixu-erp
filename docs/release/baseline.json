@@ -8606,6 +8606,18 @@
       "sha256": "39638e62dcbffc88992725d527efaa07e2b8cc513080bc2eecc2e3d63cb1c7b0",
       "supersedes": "next-309-344-contract-sync-decisions-20270102",
       "changeReason": "新增 D348 本人内网会话恢复与按需重连，标明 D221-P 与 D332 触发时机的替代范围。保留 #344 及此前完整决策。"
+    },
+    {
+      "id": "next-348-sync-343-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "1c22d97252c8e2afac7b8567df228fb8b99d1308",
+      "sha256": "f7a8f0a2d89bac184d9e2c21be349d93f78fcd6845a514ba5e79a733a47724be",
+      "mergeOf": [
+        "next-348-recovery-decisions-20270102",
+        "next-login-342-344-decisions-20270102"
+      ],
+      "changeReason": "保留主线 #343 和 #349 双方决策、原始证据和权限边界。"
     }
   ],
   "pages": [
