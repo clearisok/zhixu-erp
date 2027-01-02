@@ -6,6 +6,12 @@
 
 [独立快递投影](../server/cargo/express-batches.ts)不改原始快照。[核对结论](../server/cargo/shipment-decisions.ts)绑定依据，只有[成批](../database/migrations/0085_shipment_decisions.sql)能改变快递的登记资格。其他意见与既有移出、恢复、归并和签收分开，不能抵消业务阻断或把预计补录当实收。仅批准开发与隔离验证。
 
+### D342 · Next 登录前不显示工作台和操作指导
+
+2027-01-02 · Active · [用户要求 v1](https://github.com/clearisok/zhixu-erp/issues/342) · [首屏对照与验收](tasks/active/issue342-login.md)
+
+[Junto Next 入口](../server/app.ts)按可信会话决定根网址的首次跳转。[Next 页面](../features/quote-center/components/quote-server-boundary.tsx)在确认登录前不挂载工作台，失败可以重试。[登录页](../features/server-auth/components/animated-login-page.tsx)去掉账号使用说明和帮助链接。[手册和配图](../server/static-files.ts)由 Next 服务按当前会话读取，不允许共享缓存。已登录的导航、业务权限、普通 Server 和 Browser 保持原行为。
+
 ### D309 修订 · 批量补采与故障隔离
 
 2027-01-02 · Active · [用户授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544)。[原出运](../server/local-edition/direct-sync.ts)完整后，按候选完整键执行[终末补采](../tools/ainuoke-bridge/ainuoke_bridge/next_issue_stage.py)。主表与补采共用请求、净执行时间和流量预算，独立账表仍计入目录窗口。仅可选读取超时、超额或证据不足时，保留可信原出运，未证实明细继续待核，禁止跨批沿用。原表可信性、会话、授权、租约、接收与回执约束不变。保留默认关闭与 D309 的出库、成本口径。
@@ -492,6 +498,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 **2026-12-22 运行范围更新。** [第十三阶段发布](tasks/active/phase13-junto-next-release-20261222.md)后 D209 至 D211 已在 Junto Next 的 bcf9ae2b 生效。以下各条的候选范围保留为作出决定时的事实。沿用 D208 的独立副本、只读 GPS 和停用采集边界。此次没有新增业务规则。
 
 ### D211 Next 单据定位与同步状态证据
+
+2027-01-02 · Superseded in part by D342。仅替代原帮助入口在登录前可见和手册匿名可读的部分。两版手册及登录后导航仍保留。
 
 - 2026-12-22 · Active，限 [#203 方案 v1 C 批](tasks/active/phase11-search-help-sync-20261222.md)。物流只在本次授权页附加命中单据，使用分配 ID 在同合同、同物料下定位。页签只使用模块名，Junto 和本机手册独立。审计批次数、控制配置、副本时间、GPS 快照时间和最近成功提交分别取证。空列表或旧副本不能证明当前调度状态，查询不得触发采集。
 - [物流只读投影](../server/cargo/gps-view.ts)、[导航](../components/foundation/app-shell.tsx)、[审计读取](../server/ainuoke-source/audit-routes.ts)、[状态与空页](../features/ainuoke-sync-audit/page.tsx)。原会话和数据权限不变，不修改调度、任务或历史台账。
@@ -1022,6 +1030,8 @@ Partially Superseded（2026-12-28）。直采审批状态与单位文字门槛�
 - 代码：creation-order-context.ts、creation-workflows.ts、0033及相关API/真实构建驱动。当前候选与实际结果以[本轮G5](tasks/active/order-context-quote-current-2026-10-24.md)为准；不借旧54/aaf结果宣称新验收、部署或人工接受。
 
 ### D-148 Server 导航连续性与退出保护
+
+2027-01-02 · Superseded in part by D342。仅 Next 在身份等待和失败时移除工作台框架。登录后导航连续性和退出保护不变。
 
 - 2026-10-20，Active；执行用户已批准的 Server 收敛 Gate3，恢复既有导航/布局，不新增菜单或开放路由。可信根边界持有唯一 AppShell，页面只注册精确路由/身份作用域的标题、返回目标和现有回调；身份等待/失败局部展示，匿名态移除受保护内容。Browser 原路径和长期存储保持。
 - `.rsc` 使用 component MIME 与 no-store，避免误作普通二进制导致整页重载。早期脚本只包装公开 History API 并保留调用方 state 语义；不修改框架内部、不依赖 Navigation API、不存业务数据。可证明历史索引先恢复再确认，取消不丢 Forward。

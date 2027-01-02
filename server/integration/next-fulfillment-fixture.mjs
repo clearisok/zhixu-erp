@@ -104,7 +104,7 @@ export async function startFulfillment(t, { withUi = false, cookieScope } = {}) 
         attachmentStorage: storage,
         orderCommandMode: mode,
         allowedOrigins,
-        security: { secureCookies: false, sessionTtlSeconds: 3600, cookieScope },
+        security: { secureCookies: cookieScope === "junto-next", sessionTtlSeconds: 3600, cookieScope },
         ...(withUi ? { staticDirectory: resolve("dist/client") } : {}),
       }),
     );

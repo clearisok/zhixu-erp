@@ -116,6 +116,7 @@ test("menu selection paints the destination before its route arrives", { timeout
       width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
     });
     const mobile = async label => {
+      await until("!!document.querySelector('.ops-mobile-menu-trigger')?.offsetWidth", "mobile navigation ready");
       await click("打开主导航", ".ops-mobile-menu-trigger");
       await until("!!document.querySelector('.ops-touch-navigation')", "drawer");
       await click(label, drawer);

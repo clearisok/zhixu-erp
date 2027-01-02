@@ -228,11 +228,7 @@ async function start(folder: string, port: number, hosted: boolean) {
         const action = juntoRequest(req.headers, req.method, req.url);
         if (action !== "allow") {
           if (action === "reject") res.writeHead(403);
-          else
-            res.writeHead(action === "https" ? 308 : 302, {
-              Location:
-                action === "https" ? juntoOrigin + req.url : "/workbench",
-            });
+          else res.writeHead(308, { Location: juntoOrigin + req.url });
           res.end();
           return;
         }

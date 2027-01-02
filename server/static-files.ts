@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extname, resolve, sep } from "node:path";
+import { extname, relative, resolve, sep } from "node:path";
+import type { IdentityAuthority } from "./auth/identity-authority.js";
 
 const contentTypes: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -27,6 +28,7 @@ export async function serveStatic(
   request: IncomingMessage,
   response: ServerResponse,
   staticDirectory: string,
+  nextIdentity?: IdentityAuthority,
 ): Promise<boolean> {
   if (request.method !== "GET" && request.method !== "HEAD") return false;
   let pathname: string;
@@ -37,9 +39,9 @@ export async function serveStatic(
   }
   if (pathname.includes("\0")) return false;
 
-  const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const requested = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const root = resolve(staticDirectory);
-  const direct = resolve(root, relative);
+  const direct = resolve(root, requested);
   if (direct !== root && !direct.startsWith(`${root}${sep}`)) return false;
   const candidates = extname(direct)
     ? [direct]
@@ -47,11 +49,22 @@ export async function serveStatic(
   const file = (await Promise.all(candidates.map(existingFile))).find(Boolean) ?? null;
   if (!file) return false;
 
+  // Check the resolved file so directory indexes, encoded paths and images share the same rule.
+  const manual = nextIdentity && relative(root, file).toLowerCase().startsWith(`manual${sep}`);
+  if (manual) {
+    response.setHeader("Cache-Control", "private, no-store");
+    if (!await nextIdentity.resolve(request)) {
+      response.writeHead(401);
+      response.end();
+      return true;
+    }
+  }
+
   const body = await readFile(file);
   const extension = extname(file).toLowerCase();
   response.statusCode = 200;
   response.setHeader("Content-Type", contentTypes[extension] ?? "application/octet-stream");
-  response.setHeader(
+  if (!manual) response.setHeader(
     "Cache-Control",
     extension === ".html" || extension === ".rsc" || file.endsWith("build-info.json")
       ? "no-store, max-age=0, must-revalidate"
