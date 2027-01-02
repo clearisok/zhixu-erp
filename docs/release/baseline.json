@@ -8783,6 +8783,27 @@
       "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
       "supersedes": "next-334-upload-sync-planning-20270102",
       "changeReason": "Preserve R16 scheduling history when merging the recovery changes on main."
+    },
+    {
+      "id": "next-334-material-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7ea4aaf42e5468b0e565db3f70cae1d87e0e48b6",
+      "sha256": "cde0f1ac4bbe57b5a2ccb3c5c6d2be626e5e8f8f6e0b8cefb45c528f23242e9d",
+      "mergeOf": [
+        "next-354-sync-349-decisions-20270102",
+        "next-334-recovery-sync-decisions-20270102"
+      ],
+      "changeReason": "Preserve both R16 and material reconciliation decisions at the integration commit."
+    },
+    {
+      "id": "next-334-material-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "7ea4aaf42e5468b0e565db3f70cae1d87e0e48b6",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-recovery-sync-planning-20270102",
+      "changeReason": "Keep the R16 scheduling history on the current material reconciliation baseline."
     }
   ],
   "pages": [

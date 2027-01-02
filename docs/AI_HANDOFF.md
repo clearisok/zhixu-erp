@@ -11,3 +11,5 @@
 已同步 [#356 逐单物料](tasks/active/issue354-material-reconciliation.md)。保留可核实的申购拆分、合并与缺行局部待核规则。
 
 [同步前排单](tasks/completed/2027-01-02-336-sync-356/336-AI_HANDOFF.md) · [同步前主线](tasks/completed/2027-01-02-336-sync-356/main-AI_HANDOFF.md)
+
+整合点 `7ea4aaf4` 的[本机复测](tasks/active/issue334-production-board.md#356-整合后复测)已通过。远端以 [PR #336](https://github.com/clearisok/zhixu-erp/pull/336/checks) 当前提交的检查为准。
