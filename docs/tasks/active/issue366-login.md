@@ -58,3 +58,7 @@ Codex 转录用户决定，2027-01-02 22:26（Asia/Shanghai，转录时间），
 - 类型检查、Lint、默认构建、普通 Server、本机 Next 及 Junto Next 客户端和服务端构建通过。全量 1,174 项和发布基线 192 项通过，清单按本次主线完整 SHA 核对。
 - Junto Next 的 6 项检查通过，逐项验证 347 个客户端文件，包含 52 份入口 HTML。认证和报价前端 179 项、导出与权限等 23 项、物料等 12 项、普通 Server 36 项及本机 Next 3 项通过。各套件有重叠。
 - 付款单元测试 3 项、[付款接口](../../../server/integration/payment-materials.integration.test.mjs)与[浏览器](../../../server/integration/payment-materials-ui.integration.test.mjs)共 5 项通过，覆盖双 PDF 下载、换账号与撤权。另用独立 Chrome、临时 PostgreSQL 和离线工具样例，分别从付款资料及收票对账入口进入，确认地址收为登录页、刷新后提交表单并返回各自目标。未使用真实业务数据，未部署。
+
+## 2027-01-03 · 同步 #372 后的主线
+
+按[同一授权](https://github.com/clearisok/zhixu-erp/issues/366#issuecomment-8309961956)将 [main](https://github.com/clearisok/zhixu-erp/commit/d957991a4d8c2199ec66bde798d61ec537def6cf) 同步至干净的原修复分支 `d19e510c16ebfae209cc3164f22033e7a952508e`。5 处冲突仅涉及接力、当前状态、索引、决策日志与发布清单。[归档](../completed/2027-01-03-366-after-372/)保留两侧原文。D366 和 D371 均保留。演练脚本与对应 CI 沿用主线，不执行正式演练、清理、部署或主线合并。

@@ -1,0 +1,11 @@
+[Unit]
+Description=Next drill report
+
+[Timer]
+@SEVEN_DAYS@
+Persistent=true
+AccuracySec=1s
+Unit=next-drill-v1-report.service
+
+[Install]
+WantedBy=timers.target

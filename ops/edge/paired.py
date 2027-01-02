@@ -393,6 +393,16 @@ if __name__ == '__main__':
         DRDB = TAG+'-db'
         private(CK)
         TARGET = read(CK/'target.json')
+        # A standalone restore owns its whole drill. For multi-step validation
+        # wrap the outer runner, so later checks can still use the temporary DB.
+        if sys.argv[1] == 'restore':
+            manager = '/usr/local/libexec/next-drill-v1/drill.py'
+            if not os.environ.get('NEXT_DRILL_TAG'):
+                os.execv(sys.executable, [sys.executable, '-IB', manager, 'run', 'restore',
+                                          TAG, '--', sys.executable, '-IB', *sys.argv])
+            require(os.environ['NEXT_DRILL_TAG'] == TAG and
+                    Path(shutil.which('docker') or '') == Path(manager).parent/'bin/docker',
+                    'drill_supervision_required')
         main(sys.argv[1])
     except Exception as exc:
         import traceback

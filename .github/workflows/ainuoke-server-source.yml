@@ -137,6 +137,8 @@ jobs:
           npx --no-install tsx --test server/integration/delivery-plan-maintenance-ui.integration.test.mjs
           npm run test:ainuoke-payment-panel-ui
           npx --no-install tsx --test server/integration/closing-adjustment-ui.integration.test.mjs
+      - name: Isolated Next drill lifecycle and retention boundaries
+        run: python3 -IB ops/edge/drill/test_drill.py
       - name: Python fixed catalog and transport boundaries
         working-directory: tools/ainuoke-bridge
         env:
