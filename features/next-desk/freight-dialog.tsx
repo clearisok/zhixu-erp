@@ -41,12 +41,14 @@ export function FreightDialog({
   close,
   refresh,
   saved,
+  reviewExpress,
 }: {
   draft: FreightDraft;
   expired: boolean;
   close: () => void;
   refresh: () => void;
-  saved: (notice: string) => void;
+  saved: (notice: string, atFactory: boolean) => void;
+  reviewExpress?: () => void;
 }) {
   const { tickets, capturedAt, transitRevision, portOnly } = draft;
   const { batch, option, contracts } = tickets[0];
@@ -79,8 +81,11 @@ export function FreightDialog({
   const selected = available.filter((l) => picked[l.batch.id] !== undefined);
   const held = selected.filter((l) => l.receiving?.issue).length;
   const invalidAmount = selected.some((l) => !valid(picked[l.batch.id], l));
-  const earliest = tickets
-    .map((t) => t.option.port || t.option.earliest)
+  const earliest = (
+    !port && selected.length
+      ? [option.port || "", ...selected.map((l) => l.receiving!.departed)]
+      : tickets.map((t) => t.option.port || t.option.earliest)
+  )
     .sort()
     .at(-1)!;
   const invalidDate = !day || day < earliest || day > option.today;
@@ -169,6 +174,7 @@ export function FreightDialog({
           " · " +
           day +
           (result.held ? " · " + result.held + " 行到厂数量待核" : ""),
+        !port,
       );
       close();
       refresh();
@@ -418,7 +424,20 @@ export function FreightDialog({
       {!!removed && (
         <p>已移出的 {removed} 行不计入本次登记，登记后不可恢复到本票。</p>
       )}
-      {batch.unresolved && <p>原单待匹配。登记后不能再归并或独立成批。</p>}
+      {batch.unresolved && (
+        <p>
+          原单待匹配。登记后不能再归并或独立成批。
+          {reviewExpress && (
+            <button
+              className="wn-link"
+              disabled={saving || changed || !!error}
+              onClick={reviewExpress}
+            >
+              先核实独立快递
+            </button>
+          )}
+        </p>
+      )}
       <p>
         {port ? "到港日期" : "本次到厂日期和数量"}
         保存后不可修改，登记范围不能再调整。

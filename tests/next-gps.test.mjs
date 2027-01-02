@@ -173,29 +173,47 @@ test("journal and GPS risk links retain separate dates, priorities and line owne
   }
 });
 
-test("waiting work highlights due, overdue and recent unmatched freight without promoting estimated history",async()=>{
-  const {freightRows,factoryProgress}=await import("../features/next-desk/freight-model.ts");
-  const day="2027-01-02";
-  const row={lines:1,confirmed:0,eta:[],arrivals:[],invoices:["SEA"],phase:"待核对",checkCount:1};
-  const shipments=[
-    {...row,id:"estimate",arrivalSource:"eta",confirmed:1,eta:["2026-12-12"]},
-    {...row,id:"unnamed",unresolved:"pending",invoices:[]},
-    {...row,id:"done",phase:"全部到厂",confirmed:1,checkCount:0},
-    {...row,id:"late",eta:["2027-01-01"]},
-    {...row,id:"now",eta:[day]},
-    {...row,id:"prior"},
-    {...row,id:"port",phase:"在途",checkCount:0},
-    {...row,id:"part",factoryProgress:{unit:"米",received:25,total:60}},
+test("waiting work highlights due, overdue and recent unmatched freight without promoting estimated history", async () => {
+  const { freightRows, factoryProgress } = await import("../features/next-desk/freight-model.ts");
+  const day = "2027-01-02";
+  const row = {
+    lines: 1,
+    confirmed: 0,
+    eta: [],
+    arrivals: [],
+    invoices: ["SEA"],
+    phase: "待核对",
+    checkCount: 1,
+  };
+  const shipments = [
+    { ...row, id: "estimate", arrivalSource: "eta", confirmed: 1, eta: ["2026-12-12"] },
+    { ...row, id: "unnamed", unresolved: "pending", invoices: [] },
+    { ...row, id: "done", phase: "全部到厂", confirmed: 1, checkCount: 0 },
+    { ...row, id: "late", eta: ["2027-01-01"] },
+    { ...row, id: "now", eta: [day] },
+    { ...row, id: "prior" },
+    { ...row, id: "port", phase: "在途", checkCount: 0 },
+    { ...row, id: "part", factoryProgress: { unit: "米", received: 25, total: 60 } },
   ];
-  const flow=freightRows(shipments,{shipments,day,freight:{
-    prior:{historical:true},port:{port:day},part:{port:day,last:day,complete:0},
-  }});
-  const ids=k=>shipments.filter(s=>flow.matches(s,k)).sort(flow.compare).map(s=>s.id);
-  assert.deepEqual(ids("待到货"),["late","now","part","port","unnamed"]);
-  assert.deepEqual(ids("已到厂"),["done"]);
-  assert.deepEqual(ids("历史待确认").sort(),["estimate","prior"]);
-  assert.equal(ids("单据核对").length,6);
-  assert.equal(ids("全部批次").length,8);
-  assert.equal(factoryProgress(shipments[0]),"0 / 1 行");
-  assert.equal(factoryProgress(shipments.at(-1)),"25 / 60 米");
+  const flow = freightRows(shipments, {
+    shipments,
+    day,
+    freight: {
+      prior: { historical: true },
+      port: { port: day },
+      part: { port: day, last: day, complete: 0 },
+    },
+  });
+  const ids = (k) =>
+    shipments
+      .filter((s) => flow.matches(s, k))
+      .sort(flow.compare)
+      .map((s) => s.id);
+  assert.deepEqual(ids("待到货"), ["late", "now", "part", "port", "unnamed"]);
+  assert.deepEqual(ids("已到厂"), ["done"]);
+  assert.deepEqual(ids("历史待确认").sort(), ["estimate", "prior"]);
+  assert.equal(ids("单据核对").length, 6);
+  assert.equal(ids("全部批次").length, 8);
+  assert.equal(factoryProgress(shipments[0]), "0 / 1 行");
+  assert.equal(factoryProgress(shipments.at(-1)), "25 / 60 米");
 });

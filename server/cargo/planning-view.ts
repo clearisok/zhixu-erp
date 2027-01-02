@@ -116,7 +116,7 @@ function projectedTrack(t: GpsTrack, materials: Material[]): GpsTrack {
       mergeMember: false,
       batches: batches.flatMap((b):GpsBatch[]=>{
         if (b.freightParts?.length && !b.freightHeld)
-          return freightQuantities(b.qty,b.freightParts).map(p=>({...b,qty:p.n,arrived:p.day||null,arrivalSource:p.day?"manual":undefined}));
+          return freightQuantities(b.qty,b.freightParts).map(p=>({...b,day:b.issueDay||b.day,qty:p.n,arrived:p.day||null,arrivalSource:p.day?"manual":undefined}));
         return [b.arrivalSource==="eta"?{...b,arrived:null}:b];
       }),
     };

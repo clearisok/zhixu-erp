@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { historicalEtaCutoff } from "./direct-freight.js";
 import { digest } from "./demand-exceptions.js";
 import type { GpsBatch, GpsTrack } from "./gps-source.js";
 import type { shipmentView } from "./shipment-review.js";
@@ -58,7 +59,10 @@ export type FreightIndex = Record<string, FreightOption>;
 export type FreightPart = { day: string; amount: number; verified: boolean };
 export type FreightScope = {
   option: FreightOption;
-  lines: Map<string, { remaining: number; issue: string; available: boolean }>;
+  lines: Map<
+    string,
+    { remaining: number; issue: string; available: boolean; departed: string }
+  >;
   fingerprint: string;
   proofs: Map<string, string>;
 };
@@ -136,11 +140,19 @@ export function freightScopes(
       continue;
     const earliest =
       lines
+        .filter(
+          (l) =>
+            l.batch.outbound !== "waiting" &&
+            l.batch.issueDay &&
+            l.batch.issueDay <= day &&
+            l.batch.issueDay <= s.day,
+        )
         .map((l) => l.batch.issueDay || "")
         .sort()
         .at(-1) || "";
     const historical =
       first.arrivalSource === "eta" ||
+      (!!first.eta && first.eta < historicalEtaCutoff && first.eta <= s.day) ||
       (!!earliest &&
         earliest < s.start &&
         lines.every(
@@ -166,6 +178,10 @@ export function freightScopes(
       first.independentWaybill,
       members.map((m) => ({
         ...m,
+        // The allocation and owner are fixed. A pending sibling may acquire
+        // a warehouse number and day later. Revalidate evidence per receipt.
+        issue: undefined,
+        day: undefined,
         identity: {
           ...m.identity,
           warehouse: undefined,
@@ -182,6 +198,7 @@ export function freightScopes(
     const conflict =
       moved ||
       sourceSigned ||
+      (!!port && earliest > port.happened) ||
       lines.some((l) => l.batch.priorReceiptConflict) ||
       signed ||
       lines.some((l) => l.batch.expressConflict || l.batch.mergeConflict);
@@ -223,7 +240,12 @@ export function freightScopes(
       if (received > 0 && remaining === 0) complete++;
       if (valid) available++;
       if (issue && valid) pending++;
-      state.set(b.id, { remaining, issue, available: valid });
+      state.set(b.id, {
+        remaining,
+        issue,
+        available: valid,
+        departed: b.issueDay ?? "",
+      });
       if (parts.length) {
         const dates = parts.map((p) => p.day).sort();
         const at = dates[dates.length - 1];
@@ -277,7 +299,9 @@ export function freightScopes(
         (l) =>
           l.batch.issueMode === "Sea" &&
           l.batch.outbound !== "waiting" &&
-          l.batch.issueDay,
+          l.batch.issueDay &&
+          l.batch.issueDay <= s.day &&
+          l.batch.issueDay <= day,
       );
     const option: FreightOption = {
       version,

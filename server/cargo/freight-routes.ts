@@ -134,7 +134,8 @@ export async function routeFreight(
       const scope = scopes.get(group);
       if (!scope || scope.option.signature !== signature) changed();
       const o = scope.option;
-      if (day < o.earliest || day > o.today || (o.port && day < o.port))
+      let departed = kind === "port" ? o.earliest : "";
+      if (day < departed || day > o.today || (o.port && day < o.port))
         invalid("日期不能早于出库或到港，也不能晚于今天");
       const members: FreightMember[] = [];
       if (kind === "port") {
@@ -147,6 +148,8 @@ export async function routeFreight(
           const row = scope.lines.get(line);
           if (!row?.available || amount > row.remaining)
             changed("本次范围无效或超过剩余数量，请重新核对");
+          if (day < row.departed) invalid("到厂日期不能早于所选明细的出库日");
+          if (row.departed > departed) departed = row.departed;
           if (row.issue) held++;
           members.push({
             line,
@@ -163,7 +166,7 @@ export async function routeFreight(
           operation,
           group,
           kind,
-          o.earliest,
+          departed,
           day,
           scope.fingerprint,
           signature,

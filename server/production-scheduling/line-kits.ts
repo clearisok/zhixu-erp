@@ -82,7 +82,7 @@ export function projectKit(row: Seed, tracks: GpsTrack[], project: (t: GpsTrack)
       for (const part of arrivalSlices(b)) material.lots.push({
         qty: part.n,
         extra: part.e,
-        date: l.day || "",
+        date: b.freightParts ? b.day : l.day || "",
         eta: l.eta || "",
         origin: b.freightParts ? part.src : l.arrivalSource || "",
         arrived: b.freightParts ? part.arr : l.arrived && (l.arrivalSource === "manual" || l.arrivalSource === "recorded") ? l.arrived : "",

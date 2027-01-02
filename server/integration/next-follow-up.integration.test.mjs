@@ -1438,7 +1438,9 @@ for (const width of [1440, 390])
           await visit("/transit?order=" + f.secondary);
           await openDocuments({until,evaluate},"待归批");
           await has("等补单");
-          await click("待归批");
+          await click("确认到厂");
+          await has("原单待匹配");
+          await click("先核实独立快递",dialog);
           await has("已选 · 等补单");
           await click("确认为独立快递批次", dialog);
           await has("快递运单号");
@@ -2157,20 +2159,24 @@ test("Next dynamic planning opens through the authenticated production page", {t
   });
 });
 
-const freightApi="cargo/freight-events";
+const freightApi = "cargo/freight-events";
 function twoInvoices(feed) {
-  feed.invoices.rows.push(["OUT2","SEND2","面料","SECOND"]);
-  feed.declarations.rows.push(["E","SECOND"]);
+  feed.invoices.rows.push(["OUT2", "SEND2", "面料", "SECOND"]);
+  feed.declarations.rows.push(["E", "SECOND"]);
 }
-const ticket=(overview,group)=>({group,signature:overview.freight[group].signature});
-const portFor=(overview,...ids)=>({kind:"port",day:day(-1),tickets:ids.map(id=>ticket(overview,id))});
-const factoryFor=(o,id,lines)=>({kind:"factory",day:day(),tickets:[ticket(o,id)],lines});
-async function receiptFacts(f){
-  const p={follow:"supplier",filter:"all"};
-  const m=await f.read("buyer",p);
-  const group=m.groups.find(g=>g.name===supplier).id;
-  const list=await f.read("buyer",{...p,group,revision:m.revision,part:0});
-  return list.detail.rows.find(r=>r.material.ps[0].no==="PO-101");
+const ticket = (overview, group) => ({ group, signature: overview.freight[group].signature });
+const portFor = (overview, ...ids) => ({
+  kind: "port",
+  day: day(-1),
+  tickets: ids.map((id) => ticket(overview, id)),
+});
+const factoryFor = (o, id, lines) => ({ kind: "factory", day: day(), tickets: [ticket(o, id)], lines });
+async function receiptFacts(f) {
+  const p = { follow: "supplier", filter: "all" };
+  const m = await f.read("buyer", p);
+  const group = m.groups.find((g) => g.name === supplier).id;
+  const list = await f.read("buyer", { ...p, group, revision: m.revision, part: 0 });
+  return list.detail.rows.find((r) => r.material.ps[0].no === "PO-101");
 }
 
 test("Freight: explicit multi-invoice call is atomic, actor-bound and cannot sign materials", async (t) => {
@@ -2186,12 +2192,7 @@ test("Freight: explicit multi-invoice call is atomic, actor-bound and cannot sig
   const input = portFor(initial, ...ids);
   await request("finance", freightApi, input, 403);
   await request("buyer", freightApi, { ...input, day: day(-2) }, 400);
-  await request(
-    "buyer",
-    freightApi,
-    { ...input, tickets: [input.tickets[0], input.tickets[0]] },
-    400,
-  );
+  await request("buyer", freightApi, { ...input, tickets: [input.tickets[0], input.tickets[0]] }, 400);
   await request(
     "buyer",
     freightApi,
@@ -2201,10 +2202,7 @@ test("Freight: explicit multi-invoice call is atomic, actor-bound and cannot sig
     },
     409,
   );
-  assert.equal(
-    (await pool.query("SELECT * FROM cargo_freight_events")).rowCount,
-    0,
-  );
+  assert.equal((await pool.query("SELECT * FROM cargo_freight_events")).rowCount, 0);
   const result = await request("buyer", freightApi, input);
   assert.deepEqual(result.groups, ids);
   await request("buyer", freightApi, input, 409);
@@ -2240,11 +2238,7 @@ test("Freight: explicit multi-invoice call is atomic, actor-bound and cannot sig
   assert.equal(now.freight[two].complete, 0);
   assert.equal(now.freight[two].port, day(-1));
   assert.equal(
-    (
-      await pool.query(
-        "SELECT count(distinct operation_id)::int n FROM cargo_freight_events",
-      )
-    ).rows[0].n,
+    (await pool.query("SELECT count(distinct operation_id)::int n FROM cargo_freight_events")).rows[0].n,
     2,
   );
 });
@@ -2273,12 +2267,7 @@ test("Freight: partial quantities across days increment exactly once including s
     ]),
     400,
   );
-  await request(
-    "buyer",
-    freightApi,
-    factoryFor(initial, id, [{ line: "0".repeat(32), amount: 1 }]),
-    409,
-  );
+  await request("buyer", freightApi, factoryFor(initial, id, [{ line: "0".repeat(32), amount: 1 }]), 409);
   const revision = async () => (await f.read("buyer", { scroll: 1, page: 0 })).revision;
   const beforeReceipt = await revision();
   assert.match(beforeReceipt, /^[a-f0-9]{64}$/);
@@ -2293,14 +2282,7 @@ test("Freight: partial quantities across days increment exactly once including s
   assert.equal(facts.arrived, 25);
   assert.equal(facts.arrivalGap, 75);
   const { values } = await import("../cargo/tracking-values.ts");
-  assert.equal(
-    values(
-      (await receiptFacts(f)).material,
-      { trim: false, extra: false },
-      day(),
-    )[19],
-    25,
-  );
+  assert.equal(values((await receiptFacts(f)).material, { trim: false, extra: false }, day())[19], 25);
   const { boardKits } = await import("../production-scheduling/line-kits.ts");
   const { ownedContracts } = await import("../cargo/contract-scope.ts");
   const c = await pool.connect();
@@ -2331,20 +2313,12 @@ test("Freight: partial quantities across days increment exactly once including s
   const send = () => request("buyer", freightApi, amount(partial, 35));
   const both = await Promise.allSettled([send(), send()]);
   assert.equal(both.filter((r) => r.status === "fulfilled").length, 1);
-  assert.match(
-    String(both.find((r) => r.status === "rejected").reason),
-    /409|freight_changed/,
-  );
+  assert.match(String(both.find((r) => r.status === "rejected").reason), /409|freight_changed/);
   assert.equal((await get()).freight[id].signature, undefined);
   assert.equal((await receiptFacts(f)).facts.arrived, 60);
   assert.equal((await detail()).lines[0].receiving.remaining, 0);
-  assert.equal(
-    (await pool.query("SELECT * FROM cargo_freight_events")).rowCount,
-    2,
-  );
-  refresh(0, undefined, (feed) =>
-    feed.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]),
-  );
+  assert.equal((await pool.query("SELECT * FROM cargo_freight_events")).rowCount, 2);
+  refresh(0, undefined, (feed) => feed.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]));
   assert.match((await get()).freight[id].reason, /变更/);
   assert.equal((await receiptFacts(f)).facts.arrived, 0);
 });
@@ -2352,8 +2326,7 @@ test("Freight: partial quantities across days increment exactly once including s
 test("Freight: a held shipment can arrive without certifying it or blocking another contract", async (t) => {
   const f = await fixture(t, false);
   const { refresh, request } = f;
-  const merge = (feed) =>
-    feed.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]);
+  const merge = (feed) => feed.invoices.rows.push(["OUT2", "SEND2", "面料", "DEMO-CX-A"]);
   refresh(0, undefined, (feed) => {
     merge(feed);
     feed.ledgers[6086930].rows[1][4] = 12;
@@ -2377,14 +2350,8 @@ test("Freight: a held shipment can arrive without certifying it or blocking anot
   refresh(0, undefined, merge);
   assert.equal((await get()).freight[id].held, 1);
   const updated = await request("buyer", shipmentApi(id));
-  assert.equal(
-    updated.lines.find((l) => l.batch.qty === 15).batch.freightHeld,
-    true,
-  );
-  assert.equal(
-    updated.lines.find((l) => l.batch.qty === 15).batch.arrived,
-    null,
-  );
+  assert.equal(updated.lines.find((l) => l.batch.qty === 15).batch.freightHeld, true);
+  assert.equal(updated.lines.find((l) => l.batch.qty === 15).batch.arrived, null);
 });
 
 test("Freight: explicit selection only, expired or missing rights and non-sea groups cannot join a port call", async (t) => {
@@ -2426,8 +2393,7 @@ test("Freight: unassigned express can record arrival without certifying it, hist
     const { fields, rows } = feed.materials;
     for (const row of rows)
       if (row[fields.indexOf("cymxid")] === 21)
-        row[fields.indexOf("ckrq")] = row[fields.indexOf("cyrq")] =
-          "2026-11-01";
+        row[fields.indexOf("ckrq")] = row[fields.indexOf("cyrq")] = "2026-11-01";
   });
   const get = () => request("buyer", "cargo/gps");
   const initial = await get();
@@ -2440,9 +2406,7 @@ test("Freight: unassigned express can record arrival without certifying it, hist
   assert.equal(values(material, { trim: false, extra: false }, day())[19], 0);
   const other = (await request("buyer", shipmentApi(unknown))).lines[0];
   assert.match(other.receiving.issue, /待匹配/);
-  const entry = factoryFor(initial, unknown, [
-    { line: other.batch.id, amount: 15 },
-  ]);
+  const entry = factoryFor(initial, unknown, [{ line: other.batch.id, amount: 15 }]);
   assert.equal((await request("buyer", freightApi, entry)).held, 1);
   const later = await get();
   assert.equal(later.freight[unknown].held, 1);
@@ -2450,11 +2414,7 @@ test("Freight: unassigned express can record arrival without certifying it, hist
   assert.equal(later.freight[unknown].signature, undefined);
   assert.equal((await receiptFacts(f)).facts.arrived, 0);
   const line = (await request("buyer", shipmentApi(old))).lines[0];
-  await request(
-    "buyer",
-    freightApi,
-    factoryFor(later, old, [{ line: line.batch.id, amount: 10 }]),
-  );
+  await request("buyer", freightApi, factoryFor(later, old, [{ line: line.batch.id, amount: 10 }]));
   assert.equal((await receiptFacts(f)).facts.arrived, 10);
 });
 
@@ -2469,108 +2429,182 @@ test("Freight: factory and legacy whole receipt share one lock in either order",
     signature: o.arrivals[group].signature,
     arrived: day(),
   });
-  await request(
-    "buyer",
-    freightApi,
-    factoryFor(o, group, [{ line, amount: 1 }]),
-    409,
-  );
+  await request("buyer", freightApi, factoryFor(o, group, [{ line, amount: 1 }]), 409);
   await request("buyer", freightApi, portFor(o, group), 409);
   assert.equal((await request("buyer", "cargo/gps")).freight[group], undefined);
   assert.equal((await receiptFacts(f)).facts.arrived, 60);
 });
 
-async function filterShipments({until,evaluate},name){
-  const s="document.querySelector('select[aria-label=筛选来源批次]')";
-  await until("!!"+s+"?.querySelector('option[value="+name+"]')","filter "+name);
-  await evaluate("(()=>{const el="+s+";el.value='"+name+"';el.dispatchEvent(new Event('change',{bubbles:true}))})()");
-  await until(s+".value==='"+name+"'","filter selected");
+async function filterShipments({ until, evaluate }, name) {
+  const s = "document.querySelector('select[aria-label=筛选来源批次]')";
+  await until("!!" + s + "?.querySelector('option[value=" + name + "]')", "filter " + name);
+  await evaluate(
+    "(()=>{const el=" +
+      s +
+      ";el.value='" +
+      name +
+      "';el.dispatchEvent(new Event('change',{bubbles:true}))})()",
+  );
+  await until(s + ".value==='" + name + "'", "filter selected");
 }
-async function openDocuments({until,evaluate},text,scope="document"){
-  const details="Array.from("+scope+".querySelectorAll('.wg-freight-cell details')).find(d=>d.textContent.includes("+JSON.stringify(text)+"))";
-  await until("!!("+details+")","secondary entry "+text);
-  await evaluate("(()=>{const d="+details+"; if(!d.open)d.querySelector('summary').click()})()");
+async function openDocuments({ until, evaluate }, text, scope = "document") {
+  const details =
+    "Array.from(" +
+    scope +
+    ".querySelectorAll('.wg-freight-cell details')).find(d=>d.textContent.includes(" +
+    JSON.stringify(text) +
+    "))";
+  await until("!!(" + details + ")", "secondary entry " + text);
+  await evaluate("(()=>{const d=" + details + "; if(!d.open)d.querySelector('summary').click()})()");
 }
 
-for(const width of [1440,390])test("Freight UI: explicit voyage and split arrival at "+width,{timeout:90000},async t=>{
-  const f=await fixture(t,true);
-  f.refresh(0,undefined,twoInvoices);
-  await withDeskBrowser(t,f,async browser=>{
-    const {command,evaluate,until,login,visit,has,screen,errors}=browser;
-    const touch=width===390;
-    await command("Emulation.setDeviceMetricsOverride",{width,height:touch?844:960,deviceScaleFactor:1,mobile:touch});
-    await command("Emulation.setTouchEmulationEnabled",{enabled:touch});
-    const dialog="document.querySelector('.wg-freight-modal')";
-    const btn=(label,root="document")=>"Array.from("+root+".querySelectorAll('button')).find(b=>b.offsetWidth&&!b.disabled&&b.textContent.trim()==="+JSON.stringify(label)+")";
-    async function click(selector){
-      await until("!!("+selector+")",selector);
-      const pos=await evaluate(`(async()=>{
+for (const width of [1440, 390])
+  test("Freight UI: explicit voyage and split arrival at " + width, { timeout: 90000 }, async (t) => {
+    const f = await fixture(t, true);
+    f.refresh(0, undefined, twoInvoices);
+    await withDeskBrowser(t, f, async (browser) => {
+      const { command, evaluate, until, login, visit, has, screen, errors } = browser;
+      const touch = width === 390;
+      await command("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: touch ? 844 : 960,
+        deviceScaleFactor: 1,
+        mobile: touch,
+      });
+      await command("Emulation.setTouchEmulationEnabled", { enabled: touch });
+      const dialog = "document.querySelector('.wg-freight-modal')";
+      const btn = (label, root = "document") =>
+        "Array.from(" +
+        root +
+        ".querySelectorAll('button')).find(b=>b.offsetWidth&&!b.disabled&&b.textContent.trim()===" +
+        JSON.stringify(label) +
+        ")";
+      async function click(selector) {
+        await until("!!(" + selector + ")", selector);
+        const pos = await evaluate(`(async()=>{
         const b=${selector}; b.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
         const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
         return b.contains(document.elementFromPoint(x,y)) && {x,y};
       })()`);
-      assert.ok(pos,"reachable "+selector);
-      if(touch){
-        await command("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[pos]});
-        await command("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
-      }else{
-        for(const type of ["mousePressed","mouseReleased"])await command("Input.dispatchMouseEvent",{type,...pos,button:"left",clickCount:1});
+        assert.ok(pos, "reachable " + selector);
+        if (touch) {
+          await command("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pos] });
+          await command("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        } else {
+          for (const type of ["mousePressed", "mouseReleased"])
+            await command("Input.dispatchMouseEvent", { type, ...pos, button: "left", clickCount: 1 });
+        }
       }
-    }
-    const first="document.querySelector('[aria-label=\"同船到港 DEMO-CX\"]')";
-    await login("buyer");
-    await visit("/transit");
-    await has("DEMO-CX");
-    assert.equal(await evaluate("document.querySelector('select[aria-label=筛选来源批次]').value"),"待到货");
-    assert.equal(await evaluate("document.body.innerText.includes('需跟进')"),false);
-    await click(first);
-    await click("document.querySelector('[aria-label=\"同船到港 SECOND\"]')");
-    await has("同船登记到港（2）");
-    await screen("freight-list-"+width);
-    await click(btn("同船登记到港（2）"));
-    await has("实收数量不变");
-    assert.equal(await evaluate(dialog+".querySelector('input[type=date]').value"), day());
-    for(const text of ["DEMO-CX","SECOND","DEMO-222"])assert.ok(await evaluate(dialog+".innerText.includes('"+text+"')"));
-    await screen("freight-port-"+width);
-    await click(btn("确认到港",dialog));
-    await has("同船 2 票");
-    assert.equal((await receiptFacts(f)).facts.arrived,0);
-    assert.equal(await evaluate("document.querySelectorAll('input[aria-label^=同船到港]').length"),0);
-    await visit("/transit?order="+f.primary);
-    await has("同船 2 票");
-    await click(btn("确认到厂"));
-    await has("全选可收明细");
-    assert.equal(await evaluate(dialog+".querySelector('.solid').disabled"),true);
-    await click(dialog+".querySelector('.wg-freight-line input')");
-    const qty=dialog+".querySelector('[inputmode=decimal]')";
-    await until("!!"+qty,"quantity");
-    const change=async val=>evaluate("(()=>{const e="+qty+";Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'"+val+"');e.dispatchEvent(new Event('input',{bubbles:true}))})()");
-    await change(61);
-    await has("不超过该行可收数量");
-    assert.equal(await evaluate(dialog+".querySelector('.solid').disabled"),true);
-    await change(25);
-    await has("确认本次到厂");
-    await screen("freight-quantity-"+width);
-    await click(btn("确认本次到厂",dialog));
-    await has("继续登记到厂");
-    assert.equal((await receiptFacts(f)).facts.arrived,25);
-    await visit("/transit");
-    await has("继续登记到厂");
-    await has("25 / 60 米");
-    await screen("freight-partial-"+width);
-    await click(btn("继续登记到厂"));
-    await has("可收 35 米");
-    await click(dialog+".querySelector('.wg-freight-line input')");
-    await click(btn("确认本次到厂",dialog));
-    await has("已登记到厂");
-    assert.equal((await receiptFacts(f)).facts.arrived,60);
-    await filterShipments(browser,"已到厂");
-    await has("DEMO-CX");
-    assert.ok(!await evaluate("!!("+btn('确认到厂')+")"));
-    await filterShipments(browser,"已到港");
-    await has("SECOND");
-    assert.ok(await evaluate("!!("+btn('确认到厂')+")"));
-    assert.deepEqual(errors,[]);
+      const first = "document.querySelector('[aria-label=\"同船到港 DEMO-CX\"]')";
+      await login("buyer");
+      await visit("/transit");
+      await has("DEMO-CX");
+      assert.equal(
+        await evaluate("document.querySelector('select[aria-label=筛选来源批次]').value"),
+        "待到货",
+      );
+      assert.equal(await evaluate("document.body.innerText.includes('需跟进')"), false);
+      await click(first);
+      await click("document.querySelector('[aria-label=\"同船到港 SECOND\"]')");
+      await has("同船登记到港（2）");
+      await screen("freight-list-" + width);
+      await click(btn("同船登记到港（2）"));
+      await has("实收数量不变");
+      assert.equal(await evaluate(dialog + ".querySelector('input[type=date]').value"), day());
+      for (const text of ["DEMO-CX", "SECOND", "DEMO-222"])
+        assert.ok(await evaluate(dialog + ".innerText.includes('" + text + "')"));
+      await screen("freight-port-" + width);
+      await click(btn("确认到港", dialog));
+      await has("同船 2 票");
+      assert.equal((await receiptFacts(f)).facts.arrived, 0);
+      assert.equal(await evaluate("document.querySelectorAll('input[aria-label^=同船到港]').length"), 0);
+      await visit("/transit?order=" + f.primary);
+      await has("同船 2 票");
+      await click(btn("确认到厂"));
+      await has("全选可收明细");
+      assert.equal(await evaluate(dialog + ".querySelector('.solid').disabled"), true);
+      await click(dialog + ".querySelector('.wg-freight-line input')");
+      const qty = dialog + ".querySelector('[inputmode=decimal]')";
+      await until("!!" + qty, "quantity");
+      const change = async (val) =>
+        evaluate(
+          "(()=>{const e=" +
+            qty +
+            ";Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'" +
+            val +
+            "');e.dispatchEvent(new Event('input',{bubbles:true}))})()",
+        );
+      await change(61);
+      await has("不超过该行可收数量");
+      assert.equal(await evaluate(dialog + ".querySelector('.solid').disabled"), true);
+      await change(25);
+      await has("确认本次到厂");
+      await screen("freight-quantity-" + width);
+      await click(btn("确认本次到厂", dialog));
+      await has("继续登记到厂");
+      assert.equal((await receiptFacts(f)).facts.arrived, 25);
+      await visit("/transit");
+      await has("继续登记到厂");
+      await has("25 / 60 米");
+      await screen("freight-partial-" + width);
+      await click(btn("继续登记到厂"));
+      await has("可收 35 米");
+      await click(dialog + ".querySelector('.wg-freight-line input')");
+      await click(btn("确认本次到厂", dialog));
+      await has("已登记到厂");
+      assert.equal((await receiptFacts(f)).facts.arrived, 60);
+      await filterShipments(browser, "已到厂");
+      await has("DEMO-CX");
+      assert.ok(!(await evaluate("!!(" + btn("确认到厂") + ")")));
+      await filterShipments(browser, "已到港");
+      await has("SECOND");
+      assert.ok(await evaluate("!!(" + btn("确认到厂") + ")"));
+      assert.deepEqual(errors, []);
+    });
   });
+
+test("Freight: a scheduled sibling does not stall today's delivery or inherit it on release", async (t) => {
+  const f = await fixture(t, false);
+  const { refresh, request } = f;
+  const get = () => request("buyer", "cargo/gps");
+  const nextTruck = (when) =>
+    refresh(0, undefined, (feed) => {
+      sameInvoice(feed);
+      feed.materials.rows[1][feed.materials.fields.indexOf("ckrq")] = when;
+    });
+  nextTruck(day(1));
+  const o = await get(),
+    id = o.shipments[0].id;
+  assert.equal(o.freight[id].available, 1);
+  assert.equal(o.freight[id].canPort, false);
+  const lines = (await request("buyer", shipmentApi(id))).lines;
+  const make = (o, n) =>
+    factoryFor(o, id, [{ line: lines.find((l) => l.batch.qty === n).batch.id, amount: n }]);
+  await request("buyer", freightApi, make(o, 15), 409);
+  await request("buyer", freightApi, { ...make(o, 60), day: day(-1) });
+  assert.equal((await receiptFacts(f)).facts.arrived, 60);
+  nextTruck(day());
+  const updated = await get();
+  assert.equal(updated.freight[id].complete, 1);
+  assert.equal(updated.freight[id].available, 1);
+  assert.equal((await receiptFacts(f)).facts.arrived, 60);
+  await request("buyer", freightApi, { ...make(updated, 15), day: day(-1) }, 400);
+  await request("buyer", freightApi, make(updated, 15));
+  assert.equal((await get()).freight[id].complete, 2);
+});
+
+test("Freight: old unassigned freight remains searchable and unconfirmed, even after its ETA", async (t) => {
+  const f = await fixture(t, false);
+  f.refresh(0, undefined, (feed) => {
+    expressSource(feed);
+    for (const k of ["ckrq", "cyrq"]) feed.materials.rows[1][feed.materials.fields.indexOf(k)] = "2026-11-05";
+  });
+  const o = await f.request("buyer", "cargo/gps");
+  const row = o.shipments.find((b) => b.unresolved);
+  assert.equal(o.freight[row.id].historical, true);
+  assert.equal(o.freight[row.id].complete, 0);
+  assert.equal(o.freight[row.id].last, undefined);
+  assert.equal(row.confirmed, 0);
+  assert.ok(o.freight[row.id].signature);
 });
