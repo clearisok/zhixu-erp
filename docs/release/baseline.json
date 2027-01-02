@@ -8675,6 +8675,24 @@
       "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
       "supersedes": "next-334-finish-planning-20270102",
       "changeReason": "Retain the unchanged scheduling rules at the exact merge of the new main with the R16 branch."
+    },
+    {
+      "id": "next-334-upload-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "904809e8676cc6c53c587b766b6a3c80975f6394",
+      "sha256": "a0dde518046bb660f0fe7dce59b8379f65f3455618f0e7c3d179b24a80d22ddc",
+      "supersedes": "next-334-login-sync-decisions-20270102",
+      "changeReason": "Retain the unchanged R16 and login history at the merge of the main branch upload time zone fix."
+    },
+    {
+      "id": "next-334-upload-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "904809e8676cc6c53c587b766b6a3c80975f6394",
+      "sha256": "5bc56c90da8566945934e29642716f97f9b9f80ba35bbb635636a3f2ea608022",
+      "supersedes": "next-334-login-sync-planning-20270102",
+      "changeReason": "Retain the unchanged R16 and login history at the merge of the main branch upload time zone fix."
     }
   ],
   "pages": [
