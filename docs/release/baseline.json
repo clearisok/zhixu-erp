@@ -9386,6 +9386,27 @@
         "next-359-payments-364-decisions-20270102"
       ],
       "changeReason": "以 #365 同步提交保留 D341-V4 的出运登记及 D359 的付款核对决定及双方全部历史。"
+    },
+    {
+      "id": "next-341-v4-sync372-rules-20270103",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "cc2ccd7a68130dcc2ed9ecbc1ebb321116f4e17f",
+      "sha256": "922c12ac4fbeb6f604f44bdb32f0fac049e6b22e5b3a1bf8dd4c7ee1ac27793e",
+      "supersedes": "next-341-v4-sync365-rules-20270102",
+      "changeReason": "在 #372 主线同步提交中核实 #341 分批实收规则，保留本分支原有单侧修订与所有历史。"
+    },
+    {
+      "id": "next-341-v4-sync372-decisions-20270103",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "cc2ccd7a68130dcc2ed9ecbc1ebb321116f4e17f",
+      "sha256": "7c50c6bf4e8568132c75600039447386b841609287e518f8a88e2a38be56b0b0",
+      "mergeOf": [
+        "next-341-v4-sync365-decisions-20270102",
+        "next-371-drill-365-decisions-20270102"
+      ],
+      "changeReason": "以 #372 同步提交保留 D341-V4 的出运登记及 D371 的演练管理决定及双方全部历史。"
     }
   ],
   "pages": [

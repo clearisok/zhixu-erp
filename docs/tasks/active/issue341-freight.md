@@ -71,3 +71,9 @@ WEAVEOPS_TEST_JUNTO=1 WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-
 2027-01-02 · 其后主线合入 [#365 付款资料核对](https://github.com/clearisok/zhixu-erp/pull/365)。按[原同步范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)，原开发分支从 `80f0de0882aa3a17a8205bbf1f26741ee69784a3` 同步至包含 `949da6ee67368e2b51edbc1329ba3114cf0bcced` 的整合提交 `4343ab6ad7b76ba48b0942008a8977fe39e74827`。合并仅发生在开发分支。共享索引、状态、D359 与 D341-V4 以及双方历史证据均保留。对照同步前后的 Git 内容，#341 所有非文档文件完全一致。原截图仍对应各自提交。
 
 同步前 `80f0de08` 的[访问边界](https://github.com/clearisok/zhixu-erp/actions/runs/53316201721)、[发布基线](https://github.com/clearisok/zhixu-erp/actions/runs/53316201710)和[服务端](https://github.com/clearisok/zhixu-erp/actions/runs/53316201707)均通过。同步后基于干净的 `4343ab6a` 重新构建 Junto Next。按上节相同范围复测，类型、lint、项目测试 1,175 项、基线回归 192 项、专项 153 项均通过。桌面与触屏均覆盖同船两票和第一票两次到厂。基线检查 `npm run check:release-baseline -- --base-sha 949da6ee67368e2b51edbc1329ba3114cf0bcced` 通过。正式库 0087 和上线仍待独立授权。
+
+## 同步 #372 后复测
+
+2027-01-03 · 按[原同步范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)同步 [#372 演练管理](https://github.com/clearisok/zhixu-erp/pull/372) 主线 `d957991a4d8c2199ec66bde798d61ec537def6cf` 到开发分支。整合提交 `cc2ccd7a68130dcc2ed9ecbc1ebb321116f4e17f` 的另一父提交 `ee8c78387d275222d5a0df2561c1af087c9ff936` 已通过[发布基线](https://github.com/clearisok/zhixu-erp/actions/runs/53320151257)、[访问边界](https://github.com/clearisok/zhixu-erp/actions/runs/53320151287)和[服务端](https://github.com/clearisok/zhixu-erp/actions/runs/53320151271)。保留 D371 和 D341-V4 及此前全部证据。两分支仅五份共享文档重叠，出运界面、服务端、数据库和测试文件均与同步前完全相同。
+
+重新构建 Junto Next，按 #364 同步后相同范围复测。类型、lint、项目测试 1,175 项、基线回归 192 项、专项 153 项均通过，桌面及移动端验证两票同船到港与按数量分次收货。发布基线检查 `npm run check:release-baseline -- --base-sha d957991a4d8c2199ec66bde798d61ec537def6cf` 通过。未运行正式演练、迁移或部署。
