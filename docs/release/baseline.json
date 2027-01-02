@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31",
+  "baselineSha": "13c91cd360b1acc59208325679cd3ab189c7ad3c",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9191,6 +9191,18 @@
         "next-335-cost-receipts-355-decisions-20270102"
       ],
       "changeReason": "保留 D334 排单 R16 和 D335 核算保存与关停保护的完整决策历史，区分主线与获准发布的核算范围。"
+    },
+    {
+      "id": "next-335-cost-receipts-350-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "5f9c3f14351baed13e2094b4ed45282518af2366",
+      "sha256": "d6f34807a236bd38dfba5520381940e6de915e59199f7ce95c2d1b506abfa054",
+      "mergeOf": [
+        "next-341-336-sync-decisions-20270102",
+        "next-335-cost-receipts-336-decisions-20270102"
+      ],
+      "changeReason": "保留 D341 出运核对与独立快递、D335 核算保存与关停保护及两侧的完整决策记录。"
     }
   ],
   "pages": [

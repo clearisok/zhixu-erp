@@ -4,6 +4,12 @@
 
 [按合并与部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591)从干净的 `fix/335-cost-receipts` · `56e4661b5625fc6b6b042fb971e72d09064e9b45` 同步 main **13c91cd360b1acc59208325679cd3ab189c7ad3c** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。仅项目索引、当前状态、接力、决策日志和发布清单有冲突。保留双方状态归档、D335、D341 和 D334 等决策和全部历史记录。主线出运和排单实现、迁移及全部截图、原分支已整合的个人会话恢复和核算实现均按各自原始 Git 对象核对。发布测试沿用主线每批 64 条的版本，UI 影响路径和原始截图未改变。
 
+[同步提交](https://github.com/clearisok/zhixu-erp/commit/5f9c3f14351baed13e2094b4ed45282518af2366)保留 985 条已有历史证据，清单追加合并后的决策记录。物料详情视图已在其他任务中[独立发布](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8303945681)。按实际站点 `ae6a0f6d4de2e338ad9b414a281687bae7191e86` 比较 [候选 8c164df0](https://github.com/clearisok/zhixu-erp/commit/8c164df03cf40464295de0159e3ce5d2d0fc0c83)，与本 PR 相对 main 的 16 个非文档文件补丁逐字相同。未带入排单、出运及 0085、0086，保留已发布的物料视图、合同确认及个人会话。实际合并、部署、备份与用户验收以 [#335](https://github.com/clearisok/zhixu-erp/issues/335) 的回执为准。
+
+- Next 生产配置构建、服务端构建、版本检查、类型检查、lint、全量 1,171 项、发布回归 192 项、PR 基线解析 19 项与针对 `13c91cd360b1acc59208325679cd3ab189c7ad3c` 的发布检查通过。合并决策记录尚未登记时提前启动的额外清单测试曾报告 21 项证据链失败。补齐两侧记录后，保留全部原断言和历史证据，按最终清单复测通过。
+- 隔离验证通过核算 20 项、排单 144 项、存储与迁移 10 项、排单页面 1 项、视图与出运跟进 42 项、目录同步 171 项、个人会话 14 项和站点与登录 9 项。各组有重叠。
+- Next 候选单独通过原基线检查、生产构建、类型检查、lint、全量 1,171 项、发布回归 192 项、核算 20 项、物料与跟单 8 项、个人会话 14 项及登录导航 9 项。未代用户发起实际核算。
+
 ## 2027-01-02 · 同步 #336 后的主线
 
 [按合并与部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591)从干净的 `fix/335-cost-receipts` · `8c164df03cf40464295de0159e3ce5d2d0fc0c83` 同步 main **54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31** 到 [PR #345](https://github.com/clearisok/zhixu-erp/pull/345)。仅项目索引、当前状态、接力、决策日志和发布清单有冲突。保留双方状态归档、D335 和 D334 等决策和全部历史记录。主线排单实现、迁移及全部截图、原分支已整合的个人会话恢复和核算实现均按各自原始 Git 对象核对。发布测试沿用主线每批 64 条的版本，UI 影响路径和原始截图未改变。
