@@ -2,8 +2,10 @@
 export type AmountLine = { id: string; no: string; date: string; n: number };
 // Source evidence stays server-side. Only the selected, converted rates are
 // published on the material detail view, never on the shared event ledger.
+export const spoolBasis = Symbol("yards-per-spool");
 export const garmentBasis = Symbol("garment-basis");
 export type Demand = Omit<AmountLine, "no"> & {
+  [spoolBasis]?: number | null;
   [garmentBasis]?: { colors: string[]; gross: number | null; loss?: number | null; pieces?: number | null };
   way: string;
   part: string;

@@ -5,6 +5,7 @@ import type {
   DemandSettings,
   UnitRule,
 } from "../../server/cargo/demand-contract";
+import { usesSpoolSpec } from "../../server/cargo/demand-contract";
 import { json } from "./data";
 import { GpsPending } from "./gps-client";
 import { amount, stamp } from "./gps-model";
@@ -202,6 +203,7 @@ function SavedSettings({
     );
   const { rules, canEdit } = req.data;
   const rule = rules.find((r) => ruleKey(r) === key) ?? rules[0];
+  const bySpec = rule && usesSpoolSpec(rule.name, rule.from, rule.to);
   return (
     <>
       {notice && <p role="status">{notice}</p>}
@@ -221,20 +223,23 @@ function SavedSettings({
               {rules.map((r) => (
                 <option key={ruleKey(r)} value={ruleKey(r)}>
                   {r.kind} · {r.name} · {r.from} → {r.to}
-                  {r.factor === null ? "（未设置）" : ""}
+                  {usesSpoolSpec(r.name, r.from, r.to) ? "（按规格）" : r.factor === null ? "（未设置）" : ""}
                 </option>
               ))}
             </select>
           </label>
           {rule.factor !== null && (
             <div>
+              {bySpec && "历史系数（不参与换算） "}
               1 {rule.from} = {fmt(rule.factor)} {rule.to}
               <small>
                 {rule.by} · {stamp(rule.at)}
               </small>
             </div>
           )}
-          {canEdit ? (
+          {bySpec ? (
+            <p>按规格中的每筒码数换算。码数缺失或冲突时，需求保留待核。</p>
+          ) : canEdit ? (
             <Conversion
               key={ruleKey(rule)}
               rule={rule}
@@ -255,13 +260,11 @@ function SavedSettings({
 }
 
 export function MaterialSettings({
-  fields,
   overseas,
   setOverseas,
   refresh,
   children,
 }: {
-  fields: ReactNode;
   overseas: boolean;
   setOverseas: (v: boolean) => void;
   refresh: () => void;
@@ -280,7 +283,6 @@ export function MaterialSettings({
             {label}
           </button>
         ))}
-        {fields}
       </div>
       {tab === 0 ? (
         <>

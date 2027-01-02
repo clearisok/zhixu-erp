@@ -352,6 +352,7 @@ function Confirm({
             {row.version ? "已确认 · 版本 " + row.version : "历史确认"}
           </Badge>
         )}
+        {row.yardsPerSpool && <span>按规格换算 · 1 个 = {fmt(row.yardsPerSpool)} 码</span>}
         {prior?.label}
         {row.reason !== prior?.label && <span>{row.reason}</span>}
         {row.issue && !row.reason.includes(row.issue) && (
