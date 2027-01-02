@@ -8531,6 +8531,18 @@
       "sha256": "c09d5409e4f952ec14a72d039a27968455feca86c8335f76f6ec6a1cbd4e5faf",
       "supersedes": "next-326-removed-contract-navigation-sync-20270101",
       "changeReason": "用户确认所有面辅料合同按实际附件清单防重，并保留原附件确认操作。保留已被替代的单份范围与整合证据。"
+    },
+    {
+      "id": "next-326-contract-files-main-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "24073412646e83135028a3d5b5464473e34d1bd2",
+      "sha256": "f9703148256320d67abf924fe3b6c389c3889106e0c6455df3aed4e68aec097c",
+      "mergeOf": [
+        "next-review-257-integrate-decisions-20270102",
+        "next-326-contract-files-decisions-20270101"
+      ],
+      "changeReason": "同步第三批主线，保留国内领料和报价月度核对决策，并按 D326-F 核实面辅料合同的实际附件。"
     }
   ],
   "pages": [
