@@ -204,6 +204,68 @@ test("cost receipts • process loss leaves a guarded task, late publication can
   ledger.close();
 });
 
+test("cost receipts • interrupted schema upgrade, read-only ledger and real SQLITE_FULL", async t => {
+  const f = await fixture(t);
+  const initial = new Ledger(f.file);
+  const original = initial.sync(dualFixture(), "D", "7");
+  initial.close();
+  // Exit with an uncommitted schema extension on a private file.
+  execFileSync(process.execPath, ["--input-type=module", "-e", `
+    import { DatabaseSync } from "node:sqlite";
+    const db = new DatabaseSync(process.argv[1]);
+    db.exec("BEGIN IMMEDIATE; CREATE TABLE cost_tasks (partial TEXT)");
+    process.exit(0);
+  `, f.file]);
+  const db = new HostedLedger(f.file);
+  t.after(() => db.close());
+  const task = db.register(randomUUID(), "sync", "digest").task;
+  const readonly = new HostedLedger(f.file, true);
+  try {
+    assert.throws(() => readonly.fail(task, "no write"), /readonly/i);
+    assert.equal(readonly.find(task.id).status, "running");
+  } finally { readonly.close(); }
+  const count = db.db.prepare("PRAGMA page_count").get().page_count;
+  db.db.exec("PRAGMA max_page_count=" + count);
+  assert.throws(() => db.publish(task, () => true, () => {
+    db.db.exec("INSERT INTO history(id,style,body) VALUES('full','D',hex(zeroblob(1048576)))");
+  }), error => error.errcode === 13); // SQLITE_FULL
+  assert.equal(db.find(task.id).status, "running");
+  assert.equal(db.list().length, 1);
+  assert.deepEqual(db.get(original.id), JSON.parse(JSON.stringify(original)));
+  assert.equal(db.fail(task, "未保存"), true);
+});
+
+test("cost receipts • paired backup SQLite integrity and isolated restore", {
+  skip: process.env.COST_TEST_PAIRED !== "1",
+}, async t => {
+  const f = await fixture(t);
+  const ledger = new HostedLedger(f.file);
+  const task = ledger.register(randomUUID(), "sync", "test").task;
+  const report = ledger.publish(task, () => true, () => ledger.sync(dualFixture(), "D", "7"));
+  ledger.close();
+  const root = join(f.home, "isolated");
+  mkdirSync(join(root, "cost", "history"), { recursive: true });
+  const data = join(root, "cost", "history", "ledger.sqlite");
+  const source = new DatabaseSync(f.file, { readOnly: true });
+  try { await backup(source, data); } finally { source.close(); }
+  execFileSync("python3", ["-B", "-c", `
+from pathlib import Path
+import sys
+sys.path.insert(0, 'ops/edge')
+import paired
+base=Path(sys.argv[1])
+dest=base.parent / "restore"
+paired.sqlite_check(base)
+paired.copy(base, dest, ['cost/history'])
+assert paired.files(base, ['cost/history']) == paired.files(dest, ['cost/history'])
+paired.sqlite_check(dest)
+`, root]);
+  const copy = new HostedLedger(join(f.home, "restore", "cost", "history", "ledger.sqlite"), true);
+  try {
+    assert.deepEqual(copy.verified(copy.find(task.id)), JSON.parse(JSON.stringify(report)));
+  } finally { copy.close(); }
+});
+
 test("cost locks • independent web processes and rollout share PostgreSQL admission", {
   skip: process.env.COST_TEST_PRIVATE_PG !== "1", timeout: 35000,
 }, async t => {

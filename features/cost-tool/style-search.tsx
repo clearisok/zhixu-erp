@@ -16,6 +16,7 @@ export function StyleSearch({
   sync,
   disabled,
   syncing,
+  retry,
   badRate,
   desk,
   picked,
@@ -26,6 +27,7 @@ export function StyleSearch({
   sync: () => void;
   disabled: boolean;
   syncing: boolean;
+  retry?: boolean;
   badRate: boolean;
   desk: boolean;
   picked: boolean;
@@ -205,7 +207,7 @@ export function StyleSearch({
         disabled={disabled || !query || badRate}
       >
         <RefreshCw />
-        {syncing ? "同步中" : "同步核算"}
+        {syncing ? "同步中" : retry ? "重新同步" : "同步核算"}
       </button>
     </form>
   );

@@ -77,7 +77,12 @@ export class HostedCosting {
   receipt(file: string, id: string, response: ServerResponse, fingerprint?: string) {
     const task = inspect(file, ledger => ledger?.find(id));
     if (!task) return false;
-    if (fingerprint && task.action !== "cancel" && task.fingerprint !== fingerprint) throw mismatch();
+    if (fingerprint && task.action !== "cancel" && task.fingerprint !== fingerprint) {
+      traceCost(id, "replay", task.started, "mismatch");
+      throw mismatch();
+    }
+    if (fingerprint || task.status !== "running")
+      traceCost(id, fingerprint ? "replay" : "poll", task.started, task.status);
     if (task.status === "failed")
       throw new HttpError(422, "costing_failed", task.reason || "未保存新记录");
     const progress = task.status === "running" ? this.progress(file, task) : null;
@@ -95,8 +100,8 @@ export class HostedCosting {
     const owns = () => this.job === job && lease.active() && Date.now() < task.started + jobLifetime;
     let phase = "read";
     const checked = async () => {
-      await authorize();
       await lease.verify();
+      await authorize();
       if (!owns()) throw new CostError("核算已中断，未保存新记录");
     };
     const collect = async () => {
@@ -106,6 +111,10 @@ export class HostedCosting {
         const published = this.directory ? resolveCostLookup(style, await this.directory()) : undefined;
         const target = published?.business ? published : resolveCostLookup(style, Ledger.directory(job.file));
         await checked();
+        // Never start a reader so late that the job would stop protecting
+        // it before the connector's absolute 235 second deadline.
+        if (Date.now() + 235_000 >= task.started + jobLifetime)
+          throw new CostError("核对目录超时，未发起读取");
         evidence = await this.read(target.lookup, p => {
           if (owns()) Object.assign(job.progress, { done: p.done, total: p.total });
         });

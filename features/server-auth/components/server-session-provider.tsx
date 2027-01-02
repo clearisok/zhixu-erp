@@ -27,6 +27,7 @@ import {
   restoreServerSession,
 } from "../server-session-service";
 
+import { clearPendingCostRequest } from "../../cost-tool/receipt";
 import { clearSessionReads, setSessionReadScope } from "../session-read-cache";
 
 type ServerSessionContextValue = ServerSessionState & {
@@ -56,9 +57,10 @@ export function ServerSessionProvider({
   const operation = useRef(0);
   const readScope = state.status === "authenticated" ? JSON.stringify([state.user.id, state.permissions]) : null;
   useLayoutEffect(() => {
+    if (state.status === "anonymous") clearPendingCostRequest();
     setSessionReadScope(readScope);
     return () => setSessionReadScope(null);
-  }, [readScope]);
+  }, [readScope, state.status]);
 
   const refresh = useCallback(async () => {
     clearSessionReads();

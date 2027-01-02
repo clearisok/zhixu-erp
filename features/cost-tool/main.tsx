@@ -5,6 +5,7 @@ import { validRate } from "../../server/cost/summary";
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentType,
   type ReactNode,
@@ -36,13 +37,8 @@ import {
   type MakeDecision,
 } from "./details";
 
-type Progress = { done: number; total: number; jobId?: string; query?: string; factory?: string };
-type ResponseData = {
-  history: HistoryItem[];
-  report?: Report;
-  reportId?: string;
-  progress: Progress | null;
-};
+import { CostHttp, follow, recalled, remember, type Progress, type ResponseData, type Task } from "./receipt";
+
 export type CostFrameProps = {
   actions: ReactNode;
   children: ReactNode;
@@ -51,35 +47,44 @@ export type CostFrameProps = {
 };
 
 function createClient(userId?: string, denied?: (reason: string) => void) {
-  async function send(path: string, input?: unknown, signal?: AbortSignal) {
+  async function send(path: string, input?: unknown, signal?: AbortSignal, receipt?: string) {
     const response = await fetch((userId ? "/api/v1/costing" : "") + path, {
       signal,
       headers: {
         "content-type": "application/json",
+        ...(receipt ? { "x-costing-request": receipt } : {}),
         ...(userId
           ? { "x-zhixu-request": "1", "x-costing-user": userId }
           : { "x-weaveops-cost": "1" }),
       },
       ...(input ? { method: "POST", body: JSON.stringify(input) } : {}),
-      ...(userId && path.startsWith("/progress/")
-        ? { signal: AbortSignal.timeout(20_000) }
-        : {}),
     });
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403)
+      if (response.status === 401 || response.status === 403) {
+        if (userId) remember();
         denied?.("登录或核算权限已变更，请刷新页面");
+      }
       const data = await response.json().catch(() => null);
       if (data?.error?.code === "costing_unavailable")
         denied?.(data.error.message);
-      throw new Error(
+      throw new CostHttp(response, data?.error?.code,
         data?.error?.message ||
           (typeof data?.error === "string" ? data.error : "核算服务暂不可用"),
       );
     }
     return response;
   }
-  async function request(path: string, input?: unknown): Promise<ResponseData> {
-    return (await send(path, input)).json();
+  async function request(path: string, input?: unknown, signal?: AbortSignal, receipt?: string): Promise<ResponseData> {
+    const timed = userId && (!input || (typeof input === "object" && "requestId" in input));
+    const timeout = timed ? AbortSignal.timeout(20_000) : undefined;
+    const combined = timeout && signal ? AbortSignal.any([timeout, signal]) : timeout ?? signal;
+    const response = await send(path, input, combined, receipt);
+    try {
+      return await response.json();
+    } catch (error) {
+      if (error instanceof SyntaxError) throw new Error("核算服务响应异常，请稍后重试");
+      throw error;
+    }
   }
   async function lookup(text: string, signal: AbortSignal): Promise<CostMatch[]> {
     const response = await send("/search?q=" + encodeURIComponent(text), undefined, signal);
@@ -274,6 +279,14 @@ export function CostWorkspace({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [scope, setScope] = useState<string>();
+  const [reload, setReload] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
+  const [receipts, setReceipts] = useState<ResponseData["receipts"]>();
+  const [task, setTask] = useState<Task>();
+  const [notice, setNotice] = useState("");
+  const [retry, setRetry] = useState(false);
+  const readingHistory = useRef(false);
   const latest =
     history.find(
       (h) => report && normalize(h.style) === normalize(report.style),
@@ -320,18 +333,35 @@ export function CostWorkspace({
     async function init() {
       try {
         const state = await request("/history");
+        if (!active) return;
+        setScope(state.scope);
+        setReceipts(state.receipts);
+        setHistory(state.history);
+        if (state.scope) {
+          const pending = state.progress;
+          const id = recalled(state.scope) || pending?.jobId;
+          if (id) {
+            const live = id === pending?.jobId ? pending : null;
+            if (live?.query) setStyle(live.query);
+            setProgress(live);
+            setTask({ id, action: live?.action, query: live?.query, factory: live?.factory });
+            return;
+          }
+        }
         const result = state.history.length
           ? await request("/report/" + state.history[0].id)
           : state;
         if (active) {
           display(result);
-          // A hosted sync may finish between the history and report reads.
-          const pending = state.progress?.jobId ? state.progress : result.progress;
-          setProgress(pending);
-          if (pending?.query) setStyle(pending.query);
+          setProgress(result.progress);
+          if (result.progress?.jobId)
+            setTask({ id: result.progress.jobId, action: result.progress.action, query: result.progress.query });
         }
       } catch (e) {
-        if (active) setError(message(e));
+        if (active) {
+          if (userId) setUnavailable(true);
+          setError(userId ? "暂时无法读取核算历史和任务进度" : message(e));
+        }
       } finally {
         if (active) setBusy(false);
       }
@@ -340,29 +370,56 @@ export function CostWorkspace({
     return () => {
       active = false;
     };
-  }, [request]);
-  const syncing = progress !== null;
-  const jobId = progress?.jobId;
-  const query = progress?.query;
-  const selectedFactory = progress?.factory;
+  }, [request, userId, reload]);
+  const syncing = !!task || progress !== null;
   useEffect(() => {
-    if (!syncing) return;
+    if (!task || task.paused) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void follow(task, signal, (path, abort, id) => request(path, undefined, abort, id),
+      (p, text) => { setProgress(p); setNotice(text); },
+    ).then(({ result, ...next }) => {
+      if (signal.aborted) return;
+      setProgress(null);
+      setNotice("");
+      if (!result) {
+        setTask(next);
+        return;
+      }
+      setHistory(result.history);
+      if (readingHistory.current) {
+        setTask({ ...next, paused: "ready" });
+        return;
+      }
+      remember();
+      setTask(undefined);
+      display(result, next.query, undefined, next.factory);
+    }).catch(e => {
+      if (signal.aborted) return;
+      setProgress(null);
+      setNotice("");
+      if (e instanceof CostHttp && e.code === "costing_failed") {
+        remember();
+        setTask(undefined);
+        setError(e.message);
+        setRetry(task.action === "sync");
+      } else setTask({ ...task, paused: "offline" });
+    });
+    return () => controller.abort();
+  }, [task, request]);
+
+  // Standalone and synchronous editions don't have hosted receipts.
+  useEffect(() => {
+    if (task || !syncing) return;
     let active = true;
     let polling = false;
     const id = setInterval(async () => {
       if (polling) return;
       polling = true;
       try {
-        const result = await request(jobId ? "/progress/" + jobId : "/progress");
+        const result = await request("/progress");
         if (!active) return;
         if (result.progress) setProgress(result.progress);
-        else if (jobId) {
-          if (!result.reportId) throw new Error("同步未完成，请查看核算历史");
-          const next = await request("/report/" + result.reportId);
-          if (!active) return;
-          setProgress(null);
-          display(next, query, undefined, selectedFactory);
-        }
         else if (!busy) {
           const state = await request("/history");
           if (active) {
@@ -375,21 +432,16 @@ export function CostWorkspace({
       } catch (e) {
         if (!busy && active) {
           setProgress(null);
-          setError(jobId && (e instanceof TypeError || (e instanceof Error && e.name === "TimeoutError"))
-            ? "无法读取同步进度，请刷新页面查看核算历史"
-            : message(e));
+          setError(message(e));
         }
-      } finally {
-        polling = false;
-      }
+      } finally { polling = false; }
     }, 1200);
-    return () => {
-      active = false;
-      clearInterval(id);
-    };
-  }, [syncing, busy, report?.id, request, jobId, query, selectedFactory]);
-  async function run(work: () => Promise<void>) {
-    if (busy || syncing) return;
+    return () => { active = false; clearInterval(id); };
+  }, [syncing, busy, report?.id, request, task]);
+
+  async function run(work: () => Promise<void>, browse = false) {
+    if (busy || unavailable || (syncing && !browse)) return;
+    if (task && browse) readingHistory.current = true;
     setBusy(true);
     setError("");
     try {
@@ -400,6 +452,62 @@ export function CostWorkspace({
     } finally {
       setBusy(false);
     }
+  }
+  async function submit(action: "sync" | "rate", input: Record<string, unknown>) {
+    setRetry(false);
+    if (!scope) {
+      if (action === "sync") setProgress({ done: 0, total: 0 });
+      const result = await request("/" + action, input);
+      setProgress(null);
+      display(result, action === "sync" ? normalize(style) : "", undefined, action === "sync" ? selection?.factory : undefined);
+      return;
+    }
+    const id = crypto.randomUUID();
+    const next = { id, action, query: action === "sync" ? normalize(style) : "", factory: selection?.factory };
+    readingHistory.current = false;
+    remember(scope, id);
+    setNotice(action === "rate" ? "正在保存汇率" : "正在提交核算");
+    try {
+      const result = await request("/" + action, { ...input, requestId: id });
+      setProgress(result.jobId === id ? result.progress : null);
+      setNotice("");
+    } catch (e) {
+      if (e instanceof CostHttp && ["costing_busy", "costing_maintenance", "costing_request_required",
+        "invalid_costing", "costing_failed"].includes(e.code)) {
+        remember();
+        setNotice("");
+        setRetry(action === "sync");
+        throw e;
+      }
+      setNotice("正在核对本次结果，请勿重复同步");
+    }
+    setTask(next);
+  }
+
+  async function resume(current: Task) {
+    if (busy) return;
+    readingHistory.current = false;
+    setError("");
+    setList(false);
+    if (current.paused === "unknown") {
+      setBusy(true);
+      try {
+        await request("/resolve", { requestId: current.id });
+      } catch (e) {
+        if (e instanceof CostHttp && e.code === "costing_failed") {
+          remember();
+          setTask(undefined);
+          setRetry(current.action === "sync");
+          setError(e.message);
+          return;
+        }
+        setTask({ ...current, paused: "offline" });
+        return;
+      } finally { setBusy(false); }
+    }
+    remember(scope, current.id);
+    setNotice(current.reportId ? "正在打开本次结果" : "正在核对本次结果");
+    setTask({ ...current, paused: undefined });
   }
   const decide: MakeDecision = (contractId, confirmed, reason) =>
     void run(async () => {
@@ -428,15 +536,14 @@ export function CostWorkspace({
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     });
-  const blocked = busy || syncing;
+  const blocked = busy || unavailable || syncing;
   const dual = report?.version === 2;
   const dirty = dual && rate !== (report.exchangeRate || "");
   const badRate = rate !== "" && !validRate(rate);
   const saveRate = () =>
-    void run(async () =>
-      display(await request("/rate", { id: report?.id, exchangeRate: rate })),
-    );
+    void run(() => submit("rate", { id: report?.id, exchangeRate: rate }));
   const open = (cs: Contract[], panel: Panel) => {
+    if (task) readingHistory.current = true;
     setError("");
     setView({ cs, panel });
   };
@@ -445,12 +552,14 @@ export function CostWorkspace({
       <button
         className={desk ? "wn-btn" : "qc-button qc-button-text"}
         aria-label="历史记录"
-        disabled={blocked}
+        disabled={busy || unavailable || (syncing && !task)}
         onClick={() =>
           void run(async () => {
-            setHistory((await request("/history")).history);
+            const state = await request("/history");
+            setHistory(state.history);
+            setReceipts(state.receipts);
             setList(true);
-          })
+          }, true)
         }
       >
         <History />
@@ -476,28 +585,22 @@ export function CostWorkspace({
           value={style}
           lookup={lookup}
           disabled={blocked}
-          syncing={syncing}
+          syncing={syncing && !task?.paused && task?.action !== "rate"}
+          retry={retry}
           badRate={badRate}
           change={(text, match) => {
+            setRetry(false);
             setStyle(text);
             select(match);
             if (match && report && normalize(match.style) === normalize(report.style)) {
               focus(report.contracts.find(c => match.factory && normalize(c.factory) === normalize(match.factory))?.id);
             }
           }}
-          sync={() => void run(async () => {
-            setProgress({ done: 0, total: 0 });
-            const result = await request("/sync", {
-              style: selection?.style ?? style,
-              ...(selection?.factory ? {factory: selection.factory} : {}),
-              exchangeRate: rate,
-            });
-            if (result.progress?.jobId) setProgress(result.progress);
-            else {
-              setProgress(null);
-              display(result, normalize(style), undefined, selection?.factory);
-            }
-          })}
+          sync={() => void run(() => submit("sync", {
+            style: selection?.style ?? style,
+            ...(selection?.factory ? { factory: selection.factory } : {}),
+            exchangeRate: rate,
+          }))}
         />
         <form
           className="cost-fx"
@@ -532,6 +635,7 @@ export function CostWorkspace({
           <span>
             {!latest && <b>历史版本 · </b>}
             {desk ? "艾诺科" : "艾诺科只读"} · {date(report.syncedAt)} 同步
+            {scope && report.at !== report.syncedAt && " · " + date(report.at) + " 调整汇率"}
           </span>
         )}
       </div>
@@ -550,9 +654,23 @@ export function CostWorkspace({
           旧版采购记录 · 同步核算后生成双口径记录，保留原版本。
         </p>
       ) : null}
-      {progress && (
+      {task?.paused || notice ? (
         <p role="status" className="cost-note">
-          {!progress.total
+          {task?.paused === "unavailable" ? "已保存，暂时无法打开"
+            : task?.paused === "ready" ? "本次结果已保存"
+            : task?.paused === "unknown" ? "尚未查到回执，请核对是否受理"
+            : task?.paused === "offline" ? "暂时无法核对本次结果，请勿重复同步"
+            : notice}
+          {report && "，下方为原核算结果"}{" "}
+          {task?.paused && (
+            <button className="wn-btn" disabled={busy} onClick={() => void resume(task)}>
+              {task.paused === "unknown" ? "核对是否受理" : task.reportId ? "查看本次结果" : "继续查询"}
+            </button>
+          )}
+        </p>
+      ) : progress && (
+        <p role="status" className="cost-note">
+          {progress.action === "rate" ? "正在保存汇率" : !progress.total
             ? "正在读取订单目录"
             : progress.done === progress.total
               ? "正在核对采购、出库、工价、运费和合同目录"
@@ -564,6 +682,14 @@ export function CostWorkspace({
         <p className="cost-error" role="alert">
           {error}
           {report && "。下方保留原核算结果"}
+          {unavailable && (
+            <button className="wn-btn" onClick={() => {
+              setBusy(true);
+              setUnavailable(false);
+              setError("");
+              setReload(n => n + 1);
+            }}>重新查询</button>
+          )}
         </p>
       )}
       {report ? (
@@ -632,15 +758,31 @@ export function CostWorkspace({
             {error}
           </p>
         )}
+        {!!receipts?.length && (
+          <details>
+            <summary>最近核算任务</summary>
+            {receipts.map(r => (
+              <button key={r.id} className="cost-record" disabled={busy || !!task}
+                onClick={() => void resume({ id: r.id, action: r.action })}>
+                <div>
+                  <b>{r.action === "sync" ? "同步核算" : "保存汇率"}</b>
+                  <small>{r.status === "saved" ? "已保存" : r.status === "failed" ? "未保存" : "核对中"}</small>
+                </div>
+                <span>{date(new Date(r.started).toISOString())}</span>
+                <ChevronRight />
+              </button>
+            ))}
+          </details>
+        )}
         {!history.length && <p className="cost-empty">暂无核算记录</p>}
         {history.map((h) => (
           <button
             className="cost-record"
             aria-current={h.id === report?.id}
             key={h.id}
-            disabled={blocked}
+            disabled={busy || unavailable || (syncing && !task)}
             onClick={() =>
-              void run(async () => display(await request("/report/" + h.id)))
+              void run(async () => display(await request("/report/" + h.id)), true)
             }
           >
             <div>

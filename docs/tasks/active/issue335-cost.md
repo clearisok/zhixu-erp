@@ -1,0 +1,33 @@
+# #335 · Next 成本核算保存与查回
+
+2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · `fix/335-cost-receipts` · [故障调查](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276120136) · [v1 方案和 V2 局部交互](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8276178757) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8297238261)
+
+用户要求查明 #335 原因、修复并创建 PR，暂不合并和部署。对应本项唯一的 v1 方案，包含同步状态行、历史中的任务入口和操作保护。验收结果由用户另行确认。没有真实读取、线上写入、接管其他任务或改动来源、计算、汇率和权限规则。
+
+## 现象与证据边界
+
+12 月 29 日线上读取与网页换版重叠，进度请求被重置，事后历史中没找到对应新报告。旧版缺少持久回执，无法确定当时最后成功的步骤。用主线代码、空白个人目录、合成合同和模拟的原会话做对照。
+
+| 隔离故障 | 原行为 | 修复后 |
+| --- | --- | --- |
+| 返回 202 后，在读取结束前先关认证池 | 保存前复核失败，历史仍为 1 条，重启后原号 404 | 先停止接单，等在途保存和 HTTP 结束再关池。撤权仍拒绝写入 |
+| 提交成功后重启 | 历史已有结果，原任务号 404 | 本人按原号查到同一报告，校验内容后显示 |
+| 页面进度收到非 JSON 502 | 两条历史已落库，仍停在上一份报告并报错 | 保留原报告并提示重查，自动查询或手动取回均只读。丢失 202 不重提 |
+| 回执更新失败或提交后抛错 | 旧版只有进程内回执 | 前者连同新报告回滚，后者只读重开确认，保留唯一新版本 |
+
+## 浏览器对照
+
+使用 Chrome 独立临时配置和合成数据。修复前取自原基线。修复后为服务端检查点 `e8c8710f0cf5eb53d3a1f9e04e3a0bb9c04bcbe0` 上的本次前端增量，图中构建标识取构建时 HEAD。自动化对照见[浏览器测试](../../../server/integration/costing-recovery-ui.integration.test.mjs)。
+
+- [原页面](evidence/issue335-cost/before.png) 一次进度异常后停止追踪。
+- [自动核对](evidence/issue335-cost/after.png) 丢失接单响应且首次进度查询返回 502，原结果仍可辨认。
+- [窄屏](evidence/issue335-cost/mobile.png) 390 像素，已保存但无法读取时只重开本次报告。
+- [原号查回](evidence/issue335-cost/recovered.png) 校验报告后恢复操作。测试按请求号和报告编号断言，并核实上游读取次数。
+
+## 可重复验证
+
+- `npm run typecheck`、`npm run lint`、Next 生产配置的 `npm run build`、`npm run server:build`、`assertJuntoBuild` 与维护程序语法检查通过。仅本机产物，未执行发布。
+- `npm test` 1,171 项、`npm run test:release-baseline` 192 项通过，两组有重叠。已按实际基线执行发布检查，文档证据前向绑定服务端检查点，UI 4 个路径单列。初跑时决策记录已提交，清单和接力尚未同步，门禁检出漂移。补齐前向证据、当前状态和截图后复测。
+- Next 会话构建后，使用私有 PostgreSQL 16 服务端和客户端目录、Chrome、Python 3.12、rsync，开启 `COST_TEST_PRIVATE_PG=1 COST_TEST_PAIRED=1`，用 `node --import tsx --test --test-concurrency=1` 运行 `server/integration` 下 cost 开头的七个集成测试文件，20 项通过。覆盖双标签重复、重启、撤权、目录归属、丢包、同号拒重、汇率、手动封闭迟到请求、禁用会话存储、历史选择、旧版工具及窄屏。另用 `python3 -B -m unittest discover -s tools/cost -p 'test_*.py'` 跑通 17 项读取器测试。
+- [存储与锁测试](../../../server/integration/costing-receipts.integration.test.mjs)仅操作临时目录和无 TCP 监听的空白 PostgreSQL 实例。非超级用户竞争执行和维护锁、终止持锁会话、在途排空、超期未决保护、同一代次终态保护均通过。由 SQLite 页数限制触发真实 SQLITE_FULL，另测只读、写锁、升级中途退出、同事务失败、提交后响应异常。用仓库配对备份的复制、文件摘要和 SQLite 完整性函数验证隔离副本，用原历史读取逻辑比对内容。
+- 没有访问线上环境、真实 ERP 或真实个人历史。受控换版入口做了语法及底层锁验证，没有在真实 Compose 环境切换实例，也未做整站配对恢复或用户业务验收。首发仍需单独授权，按[换版保护](../../features/COST_TOOL.md#托管版回执与换版保护)确认独占、备份、待处理任务和回退条件。
