@@ -1,3 +1,7 @@
+# #341 · 实际到厂核对
+
+2027-01-02 · 基线 `73311721246cfbeae0c3658262a166b67f30b0f2` · [方案 v3](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298272004) · [用户批准，包含独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892) · [接力与验证](tasks/active/issue341-arrival.md)。后端在隔离 PG16 通过首轮成批、后补票号、重复签收拦截、意见更新、权限与并发检查。下一步接入现有列及弹窗。未合并、未上线。
+
 # 织序 Next · 合同附件防重、报价与国内领料
 
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495) · [合同附件防重](tasks/active/issue326-batch-review.md) · [主线报价与月度核对](tasks/active/issue257-main.md) · [国内领料](tasks/active/issue309-domestic.md)

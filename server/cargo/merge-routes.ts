@@ -7,6 +7,7 @@ import { HttpError } from "../http/errors.js";
 import { assertMutationBoundary, readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
 import { readArrivals } from "./batch-arrivals.js";
+import { readDecisions } from "./express-batches.js";
 import { readShipmentActions } from "./shipment-actions.js";
 import { shipmentView } from "./shipment-review.js";
 import { ownedContracts } from "./contract-scope.js";
@@ -189,6 +190,7 @@ export async function routeMerge(
       await readArrivals(c),
       await readMerges(c),
       await readShipmentActions(c),
+      await readDecisions(c, true),
     );
     const {
       record: r,

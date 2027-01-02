@@ -1,3 +1,4 @@
+import { projectExpress, type StoredDecision } from "./express-batches.js";
 import { digest } from "./demand-exceptions.js";
 import { estimate } from "./direct-freight.js";
 import type { GpsBatch, GpsSnapshot, GpsTrack } from "./gps-source.js";
@@ -14,7 +15,7 @@ import {
 import { materialsByTrack } from "./tracking-index.js";
 import { allocationId } from "./tracking-values.js";
 
-type ReviewLine = {
+export type ReviewLine = {
   id: string;
   contract: string;
   style: string;
@@ -28,6 +29,8 @@ type ReviewLine = {
   issue: string;
   dispatch: string;
   reason: string;
+  explanation?: string;
+  ledgerQty?: number;
   removed: boolean;
   action?: ShipmentAction["action"];
   history: { action: ShipmentAction["action"]; at: string }[];
@@ -102,12 +105,14 @@ function projectTrack(track: GpsTrack, changes: Map<string, GpsBatch | null>) {
 }
 
 export function shipmentView(
-  snapshot: GpsSnapshot,
+  source: GpsSnapshot,
   owners: ContractLink[],
   receipts: Receipt[],
   merges: Awaited<ReturnType<typeof readMerges>>,
   actions: ShipmentAction[],
+  decisions: StoredDecision[] = [],
 ) {
+  const snapshot = projectExpress(source, owners, decisions);
   const reviews = new Map<string, ReviewGroup>();
   const history = new Map<string, ShipmentAction[]>();
   const revisions = new Map<string, string>();
@@ -143,7 +148,7 @@ export function shipmentView(
           (l) =>
             l.batch.arrived ||
             l.batch.undated ||
-            l.batch.mergeConflict ||
+            l.batch.mergeConflict || l.batch.expressConflict ||
             (l.batch.unresolved && l.batch.unresolved !== "pending"),
         );
       // An entirely pending ticket has no discrepancy and must never be
@@ -211,9 +216,20 @@ export function shipmentView(
     : snapshot;
   return {
     ...projectMerges(scoped, owners, receipts, merges),
+    decisions,
     reviews,
     bases,
     history,
+  };
+}
+
+export function reviewLine({ batch: b, item, track, receiptIssue, explanation }: Line): ReviewLine {
+  return {
+    id: b.id, contract: track.contract, style: track.style,
+    name: item.name, color: item.color, spec: item.spec,
+    qty: b.qty, unit: b.shipmentUnit || item.unit, out: b.outQuantity ?? null,
+    outUnit: item.unit, issue: b.issue, dispatch: b.dispatch, ledgerQty: b.ledgerQty,
+    explanation, reason: receiptIssue || "已出库", removed: false, history: [],
   };
 }
 
@@ -238,25 +254,14 @@ export function shipmentReview(
   const lines: ReviewLine[] = [];
   const revisions: string[] = [];
   for (const l of state.lines) {
-    const { batch: b, item, track } = l;
+    const { batch: b } = l;
     const events =
       view.history.get(b.id)?.filter((r) => r.group_key === group) ?? [];
     if (!l.receiptIssue && !events.length) continue;
     const removed = state.removed.has(b.id);
     revisions.push(...events.map((e) => e.id));
     lines.push({
-      id: b.id,
-      contract: track.contract,
-      style: track.style,
-      name: item.name,
-      color: item.color,
-      spec: item.spec,
-      qty: b.qty,
-      unit: b.shipmentUnit || item.unit,
-      out: b.outQuantity ?? null,
-      outUnit: item.unit,
-      issue: b.issue,
-      dispatch: b.dispatch,
+      ...reviewLine(l),
       reason: removed ? "已移出本票" : l.receiptIssue || "已出库",
       removed,
       action:

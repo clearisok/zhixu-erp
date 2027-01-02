@@ -21,6 +21,7 @@ export type Line = {
   item: GpsItem;
   batch: GpsBatch;
   receiptIssue: string;
+  explanation?: string;
   compatibleUnit: boolean;
 };
 export function freshCapture(snapshot: GpsSnapshot, now = Date.now()) {
@@ -87,6 +88,31 @@ function receiptIssue(item: GpsItem, b: GpsBatch, proof?: Allocation) {
   return "";
 }
 
+// Keep the receipt gate and its historic messages stable. Give the operator
+// the specific evidence behind the aggregate quantity warning.
+function explanation(item: GpsItem, b: GpsBatch, proof: Allocation | undefined, reason: string) {
+  if (!proof || !reason) return;
+  if (reason === "出运单位待核") return !b.shipmentUnit ? "出运单缺少单位" :
+    item.unitConflict || proof.material.unitMixed ? "同一物料存在多个单位" : "物料或出运单位依据不完整";
+  if (reason !== "出库与出运数量待核") return;
+  const issues: string[] = [];
+  if (!b.issue) issues.push("缺出库单号");
+  if (!b.issueDay) issues.push("缺出库日期");
+  if (b.qty <= 0) issues.push("分配数量非正数");
+  if (b.outQuantity == null || !proof.shipment.count) issues.push("缺可核实的出库数量");
+  else if (b.outQuantity < b.qty) issues.push("尚未足量出库");
+  else if (b.outQuantity > b.qty) issues.push("出库超过分配数量");
+  if (item.need === null) issues.push("需求数量缺失");
+  if (item.purchase === null) issues.push("采购数量不完整");
+  if (item.inbound === null) issues.push("入库数量不完整");
+  if (item.outbound === null) issues.push("物料出库合计不完整");
+  if (item.batches.some(other => other.id !== b.id && other.outbound === "conflict"))
+    issues.push("同物料其他出运分配存在冲突");
+  if (!issues.length && proof.material.incomplete)
+    issues.push(...proof.material.review.filter(s => /缺少|待核|冲突|不一致|不完整/.test(s)));
+  return [...new Set(issues)].join("、") || "尚缺完整依据，需核实物料与关联单据";
+}
+
 // Index the entire source before applying any contract filter. A missing or
 // ambiguous owner blocks the whole invoice, even if other rows are visible.
 export function batches(
@@ -106,12 +132,14 @@ export function batches(
         const lines = groups.get(batch.group) ?? [];
         proofs ??= proofIndex(track);
         const proof = proofs.get(batch.id);
+        const reason = receiptIssue(item, batch, proof);
         lines.push({
           owner: owners.get(track),
           track,
           item,
           batch,
-          receiptIssue: receiptIssue(item, batch, proof),
+          receiptIssue: reason,
+          explanation: explanation(item, batch, proof, reason),
           compatibleUnit:
             !!proof &&
             !proof.material.unitStatus &&

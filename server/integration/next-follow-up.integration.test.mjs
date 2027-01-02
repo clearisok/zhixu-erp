@@ -1099,6 +1099,143 @@ const actionApi = "cargo/shipment-actions";
 const reviewApi = group => "cargo/gps/shipment-review?group=" + group;
 const shipmentApi = group => "cargo/gps/shipment?group=" + group;
 
+const decisionApi = "cargo/shipment-decisions";
+const chooseApi = group => reviewApi(group) + "&decide=1";
+function expressSource(f) {
+  f.materials.rows[1][f.materials.fields.indexOf("TransType")] = "Express";
+}
+
+test("Decisions: independent express is explicit, idempotent and cannot be signed again after a declaration", async t => {
+  const {request,refresh,pool,edition,secondary} = await fixture(t,false);
+  const get = () => request("buyer","cargo/gps");
+  const edit = (extra = () => {}, when) => refresh(0,when,f=>{expressSource(f);extra(f);});
+  edit();
+  const start=await get();
+  const group=start.shipments.find(s=>s.unresolved==="undeclared-express").id;
+  assert.equal(start.arrivals[group],undefined);
+  assert.equal(start.decisions[group].label,"待归批");
+  const detail = role=>request(role,chooseApi(group));
+  const viewer=await detail("follow");
+  assert.ok(!viewer.decision.token && viewer.decision.restriction);
+  const d=await detail("buyer");
+  assert.equal(d.lines[0].dispatch,"SEND2");
+  assert.equal(d.decision.version,start.decisions[group].version);
+  assert.ok(d.decision.targets[0].choices.some(c=>c.value==="express"));
+  const cmd={group,line:null,choice:"express",waybill:" sf-test01 ",signature:d.decision.token};
+  await request("follow",decisionApi,cmd,403);
+  await request("buyer",decisionApi,{...cmd,waybill:" "},400);
+  await request("buyer",decisionApi,{...cmd,arrived:day()},400);
+  await request("buyer",decisionApi,{...cmd,line:d.lines[0].id},409);
+  const at=edition.gps.capturedAt;
+  edit(()=>{},new Date(Date.now()-3700000).toISOString());
+  assert.ok(!(await detail("buyer")).decision.token);
+  await request("buyer",decisionApi,cmd,409);
+  edit(()=>{},at);
+  await request("buyer",decisionApi,cmd);
+  await request("buyer",decisionApi,cmd,409);
+  const grouped=await get(), ticket=grouped.shipments.find(s=>s.id===group);
+  assert.equal(ticket.independentWaybill,"SF-TEST01");
+  assert.equal(ticket.unresolved,undefined);
+  assert.deepEqual(ticket.invoices,[]);
+  assert.equal(ticket.confirmed,0);
+  assert.equal(grouped.decisions[group],undefined);
+  assert.equal((await request("buyer","cargo/gps/order?orderId="+secondary)).shipments[0].independentWaybill,"SF-TEST01");
+  assert.ok(grouped.arrivals[group].signature);
+  const receipt={group,signature:grouped.arrivals[group].signature,arrived:day()};
+  await request("buyer","cargo/arrivals",{...receipt,arrived:day(-3)},400);
+  await request("buyer","cargo/arrivals",receipt);
+  await request("buyer","cargo/arrivals",receipt,409);
+  edit();
+  const signed=(await get()).shipments.find(s=>s.id===group);
+  assert.equal(signed.arrivalSource,"manual");
+  assert.deepEqual(signed.arrivals,[day()]);
+  assert.equal(edition.gps.orders.flatMap(t=>t.items.flatMap(i=>i.batches)).find(b=>b.group===group).unresolved,"undeclared-express");
+  edit(f=>{f.invoices.rows.push(["OUT2","SEND2","面料","DEMO-CX-A"]);});
+  const moved=await get();
+  assert.equal(moved.shipments.length,1);
+  const changed=moved.shipments[0];
+  assert.ok(changed.expressConflict);
+  assert.equal(changed.confirmed,0);
+  assert.equal(moved.arrivals[changed.id].signature,undefined);
+  assert.equal(moved.decisions[changed.id].label,"快递归属待复核");
+  await request("buyer","cargo/arrivals",receipt,409);
+  edit(f=>{f.materials.rows[1][f.materials.fields.indexOf("ckmxid")]=78;});
+  const conflict=await get();
+  assert.equal(conflict.arrivals[group].reason,"快递归属待复核");
+  assert.equal((await pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount,1);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount,1);
+  await assert.rejects(pool.query("DELETE FROM cargo_shipment_decisions"),{code:"23514"});
+});
+
+test("Decisions: evidence-bound opinions survive refresh, not a changed scope, and do not unlock merging", async t=>{
+  const {request,refresh,pool,edition}=await fixture(t,false);
+  const get=()=>request("buyer","cargo/gps");
+  refresh(0,undefined,true);
+  const a=await get(), group=a.shipments.find(s=>s.unresolved==="pending").id;
+  const detail=()=>request("buyer",chooseApi(group));
+  const d=await detail();
+  const opinion={group,line:null,choice:"waitDocs",signature:d.decision.token};
+  await request("buyer",decisionApi,{...opinion,choice:"express",waybill:"TEST"},409);
+  await request("buyer",decisionApi,opinion);
+  await request("buyer",decisionApi,{...opinion,choice:"wrongOwner"},409);
+  refresh(0,undefined,true);
+  assert.equal((await get()).decisions[group].result,"等补单");
+  const next=await detail();
+  assert.equal(next.decision.targets[0].selected,"waitDocs");
+  await request("buyer",decisionApi,{...opinion,choice:"wrongOwner",signature:next.decision.token});
+  assert.equal((await detail()).decision.targets[0].history.length,2);
+  const at=edition.gps.capturedAt;
+  refresh(0,at,f=>{f.materials.rows[1][f.materials.fields.indexOf("OutStoreNum")]=8;});
+  const partial=await detail();
+  assert.equal((await get()).decisions[group].result,undefined);
+  assert.equal(partial.lines[0].action,undefined);
+  assert.match(partial.lines[0].explanation,/尚未足量出库/);
+  const wait={...opinion,line:partial.lines[0].id,choice:"waitBalance",signature:partial.decision.token};
+  await request("buyer",decisionApi,{...wait,choice:"match"},409);
+  await request("buyer",decisionApi,wait);
+  const unresolved=await get();
+  assert.equal(unresolved.shipments.find(s=>s.id===group).checkCount,1);
+  assert.equal(unresolved.arrivals[group],undefined);
+  assert.match(unresolved.decisions[group].result,/等余量出库/);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount,3);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_actions")).rowCount,0);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_batch_arrivals")).rowCount,0);
+});
+
+test("Decisions: two competing claims, reused waybill, and incomplete express proof", async t=>{
+  const {request,refresh,pool,login,origin}=await fixture(t,false);
+  const ticket=async()=>{
+    const view=await request("buyer","cargo/gps");
+    const group=view.shipments.find(s=>s.unresolved==="undeclared-express").id;
+    const {decision}=await request("buyer",chooseApi(group));
+    return {group,line:null,choice:"express",waybill:"TEST-TRACK",signature:decision.token};
+  };
+  refresh(0,undefined,f=>{
+    expressSource(f);
+    f.materials.rows[1][f.materials.fields.indexOf("OutStoreNum")]=8;
+  });
+  await request("buyer",decisionApi,await ticket(),409);
+  refresh(0,undefined,expressSource);
+  const claim=await ticket();
+  const session=await login("buyer",origin);
+  const post=()=>fetch(origin+"/api/v1/"+decisionApi,{
+    method:"POST",headers:{Cookie:session,Origin:origin,"Content-Type":"application/json","X-Zhixu-Request":"1"},
+    body:JSON.stringify(claim)
+  }).then(r=>r.status);
+  assert.deepEqual((await Promise.all([post(),post()])).sort(),[200,409]);
+  refresh(0,undefined,f=>{
+    expressSource(f);
+    for (const row of [f.materials.rows[0],f.materials.rows.at(-1)])
+      row[f.materials.fields.indexOf("TransType")]="Express";
+    f.declarations.rows[0][1]="UNRELATED";
+  });
+  const next=await ticket();
+  assert.notEqual(next.group,claim.group);
+  await request("buyer",decisionApi,{...next,waybill:"test-track"},409);
+  await request("buyer",decisionApi,{...next,waybill:"ANOTHER"},200);
+  assert.equal((await pool.query("SELECT 1 FROM cargo_shipment_decisions")).rowCount,2);
+});
+
 function scheduledInvoice(f) {
   sameInvoice(f);
   const { fields, rows } = f.materials;

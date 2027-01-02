@@ -1,5 +1,11 @@
 # 决策日志
 
+### D341 · 未报关快递独立成批及到厂栏核对
+
+2027-01-02 · Active · [方案 v3](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298272004) · [用户批准，包含独立快递](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298319892)。对 D224、D238 追加仅限已核实未报关快递的路径。保持 D252 禁止将其人工归并到其他发票，沿用 D283 整组实际出库校验。用户在原组明确核实运单和全部明细后独立成批，另行按最晚出库日至上海当天登记。保留原组标识，运单不是发票。原单、运单及成员防重，出现后补发票、范围变更或归属冲突需复核，不自动继承或重复签收。
+
+[独立快递投影](../server/cargo/express-batches.ts)不改原始快照。[核对结论](../server/cargo/shipment-decisions.ts)绑定依据，只有[成批](../database/migrations/0085_shipment_decisions.sql)能改变快递的登记资格。其他意见与既有移出、恢复、归并和签收分开，不能抵消业务阻断或把预计补录当实收。仅批准开发与隔离验证。
+
 ### D326-F · 面辅料合同以实际附件清单防重
 
 2027-01-01 · Active · [v1.3 用户决定](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8284523259)替代 D326-E。所有面料、辅料合同都以指定 192 内网的完整附件清单为准。「已上传」标记仅供查阅和原有附件确认流程使用。唯一生效主单的附件明确为零才允许本人确认上传。任何已有文件、结果不完整、主单变化、已有提交或回执未明，均禁止再传。保留原有附件确认步骤，上传成功仍须核实附件与回执。发票、权限、付款规则不变。见[清单判定](../tools/ainuoke-bridge/ainuoke_bridge/contract_files.py)、[发送与回查](../tools/ainuoke-bridge/ainuoke_bridge/edge_upload.py)及[隔离测试](../server/integration/edge-upload-check.py)。

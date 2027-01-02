@@ -56,6 +56,7 @@ export function complete(s: GpsSnapshot, key: string, lines: Line[]) {
         !track.failed &&
         !item.stale &&
         !b.mergeConflict &&
+        !b.expressConflict &&
         b.issue &&
         b.dispatch &&
         b.issueDay &&
@@ -125,7 +126,7 @@ export function joinInvoice(
   }));
 }
 
-function copyTrack(track: GpsTrack, changes: Map<string, GpsBatch>) {
+export function copyTrack(track: GpsTrack, changes: Map<string, GpsBatch>) {
   if (!track.items.some((i) => i.batches.some((b) => changes.has(b.id))))
     return track;
   const copy = {

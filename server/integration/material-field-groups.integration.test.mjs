@@ -190,12 +190,25 @@ test("Personal material fields are versioned per user across devices with guarde
     );
     assert.equal((await appendAction()).rowCount, 1);
     assert.equal((await appendAction()).rowCount, 0);
+    const {readDecisions}=await import("../cargo/express-batches.ts");
+    await c.query(`INSERT INTO cargo_shipment_decisions
+        (group_key, basis, choice, facts, signature, captured_at, actor_id)
+        VALUES (repeat('a',32),repeat('c',64),'keep','{}',repeat('d',64),now(),$1)
+        ON CONFLICT DO NOTHING`, [owner]);
+    assert.equal((await readDecisions(c))[0].choice,"keep");
+    assert.equal((await readDecisions(c,true)).length,0);
     const actions = await readShipmentActions(c);
     assert.equal(actions.length, 1);
     assert.equal(actions[0].action, "remove");
     assert.equal(actions[0].created_at, new Date(actions[0].created_at).toISOString());
     assert.deepEqual(Object.keys(actions[0]).sort(), ["action","basis","created_at","group_key","id","line_id"]);
     for (const sql of [
+      "SELECT facts FROM cargo_shipment_decisions",
+      "SELECT signature FROM cargo_shipment_decisions",
+      "SELECT actor_id FROM cargo_shipment_decisions",
+      "UPDATE cargo_shipment_decisions SET choice='keep'",
+      "DELETE FROM cargo_shipment_decisions",
+      "TRUNCATE cargo_shipment_decisions",
       "SELECT member FROM cargo_shipment_actions",
       "SELECT actor_id FROM cargo_shipment_actions",
       "SELECT signature FROM cargo_shipment_actions",
