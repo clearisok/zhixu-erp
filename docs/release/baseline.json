@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "13c91cd360b1acc59208325679cd3ab189c7ad3c",
+  "baselineSha": "bb19c70fa2babb5e1825d23cd9161a2f97fc2965",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9203,6 +9203,24 @@
         "next-335-cost-receipts-336-decisions-20270102"
       ],
       "changeReason": "保留 D341 出运核对与独立快递、D335 核算保存与关停保护及两侧的完整决策记录。"
+    },
+    {
+      "id": "next-357-cancellation-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "cb201f8bf575d07e7b269a8423ec46cb90a8b3e4",
+      "sha256": "12640fd06e85432377a04a2d59bddd13f1adbb81a3384022b27af6e6c9e2e8a5",
+      "supersedes": "next-335-cost-receipts-350-decisions-20270102",
+      "changeReason": "保留原有决定。新增 D357，限 Next 可信缺席和明确取消，标记 D236-C 和 D198 部分替代。"
+    },
+    {
+      "id": "next-357-cancellation-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "cb201f8bf575d07e7b269a8423ec46cb90a8b3e4",
+      "sha256": "3eedd7e5051b7df467b91a0b5a90b5fceb83e8ec52028c8b5a69a7c09362b081",
+      "supersedes": "next-341-336-sync-rules-20270102",
+      "changeReason": "补充 D357 订单取消、活动份额及已冻结事实边界，保留物料隔离和来源历史规则。"
     }
   ],
   "pages": [
