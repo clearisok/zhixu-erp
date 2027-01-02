@@ -178,7 +178,6 @@ export async function routeToolbox(
     // A dedicated grant does not imply access to the tool or the other action.
     // This is evaluated again for every task, including already-open pages.
     const edge = {
-      invoices,
       autoUpload: !grants && !!policy.edgeAutoUploadUsers?.has(actor.userId),
       upload: site.intranet && !site.writes && allowed.includes("upload") && (grants?.upload ?? !!policy.edgeUploadUsers?.has(actor.userId)),
       review: site.intranet && !site.writes && allowed.includes("review") && (grants?.review ?? !!policy.edgeReviewUsers?.has(actor.userId)),

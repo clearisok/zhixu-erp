@@ -33,7 +33,7 @@ export type ToolSite = {
     item: Tool,
     allowed: Tool["id"][],
     plan?: { rule: PlanRule; administrator: boolean; settings: boolean },
-    edge?: { upload: boolean; review: boolean; autoUpload?: boolean; invoices?: boolean },
+    edge?: { upload: boolean; review: boolean; autoUpload?: boolean },
   ) => void;
 };
 
@@ -472,8 +472,10 @@ export function createToolSite(
     intranet,
     assets,
     render(req, res, actor, item, allowed, plan, edge) {
-      const payment = item.id === "review" && !edge?.invoices;
-      const title = edge?.invoices ? "收票对账" : item.title;
+      // The selected page is a route, never a capability on the employee's grant.
+      const invoices = item.id === "review" && req.url === invoiceReviewPath;
+      const payment = item.id === "review" && !invoices;
+      const title = invoices ? "收票对账" : item.title;
       const uploadWrites = !payment && (!readOnly || (intranet && !!edge?.upload));
       const reviewWrites = !payment && (!readOnly || (intranet && !!edge?.review));
       const autoUploads = uploadWrites && (!intranet || !!edge?.autoUpload);
