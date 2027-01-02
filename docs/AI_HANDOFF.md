@@ -1,6 +1,6 @@
 # Next · #357 订单取消
 
-2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · `feat/module-357` 从干净基线 `bb19c70fa2babb5e1825d23cd9161a2f97fc2965` 开工。[开发回执](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8306940948) · [验证及交付边界](tasks/active/issue357-cancellation.md) · [原主线接力](tasks/completed/2027-01-02-357/AI_HANDOFF.md)
+2027-01-02 · main **949da6ee67368e2b51edbc1329ba3114cf0bcced** · `feat/module-357` 从干净基线 `bb19c70fa2babb5e1825d23cd9161a2f97fc2965` 开工。[开发回执](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8306940948) · [验证及交付边界](tasks/active/issue357-cancellation.md) · [原主线接力](tasks/completed/2027-01-02-357/AI_HANDOFF.md)
 
 恢复时核对独立工作树和绑定。按 D357 检查目录、采集和接收一致性、不可变凭据、共用批次及关账版本。仅开发、隔离测试及 PR，禁止据此执行合并或部署。
 
@@ -23,3 +23,5 @@
 分支 `3864046c30e81ff558155ce6cd85dc8c7b124aaf` 随后与 [#364 主线](https://github.com/clearisok/zhixu-erp/pull/364) 同步。保留[物料规格换算接力](tasks/completed/2027-01-02-357/main-364-AI_HANDOFF.md)及历史记录。核对物料规格、取消过滤、平铺浏览与导出。
 
 同步提交 `e32fd22e05515eaa819804abd06aaaf8b4abd319` 保留 D357、D358、D362 的完整决策历史和规则文本。取消过滤保留于物料需求和导出读取，规格限制保留于物料提交路径。以 [#357](https://github.com/clearisok/zhixu-erp/issues/357) 回链的最终提交复测结果为准。
+
+分支 `ac164c93462afd313fa0d8211dbb35cbade4e910` 随后与 [#365 主线](https://github.com/clearisok/zhixu-erp/pull/365) 同步。保留[付款资料接力](tasks/completed/2027-01-02-357/main-365-AI_HANDOFF.md)及历史记录。两侧业务代码改动路径不重叠。

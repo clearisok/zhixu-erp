@@ -35,7 +35,7 @@ test(
           evaluate("[...document.querySelectorAll('.toolbox-row strong')].map(n=>n.textContent)");
         const checkRows = async () => {
           await until("document.querySelectorAll('.toolbox-row').length===3", "toolbox rows");
-          assert.deepEqual(await titles(), ["发票与合同上传", "开票需求", "发票对账"]);
+          assert.deepEqual(await titles(), ["发票与合同上传", "开票需求", "付款资料核对"]);
           assert.ok(
             await evaluate(
               "[...document.querySelectorAll('.toolbox-row')].every(a=>a.target==='_blank'&&a.relList.contains('noreferrer')&&a.relList.contains('noopener')&&a.pathname==='/api/v1/toolbox/open/'+a.id.slice(5)&&!a.search)",
@@ -113,7 +113,7 @@ test(
         }
         await search("对账");
         await until(
-          "document.querySelector('#wf-hit-1 b')?.textContent==='发票对账'",
+          "document.querySelector('#wf-hit-1 b')?.textContent==='付款资料核对'",
           "both billing options",
         );
         await screen("toolbox-search");
@@ -155,7 +155,7 @@ test(
         assert.deepEqual(await titles(), ["发票与合同上传"]);
         await search("发票对账");
         assert.equal(
-          await evaluate("document.querySelector('#wf-results').innerText.includes('发票对账')"),
+          await evaluate("document.querySelector('#wf-results').innerText.includes('付款资料核对')"),
           false,
         );
         await login("planner");

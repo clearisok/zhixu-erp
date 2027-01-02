@@ -96,12 +96,18 @@ test("toolbox · independent per-user grants, live revocation and legacy pair", 
   const catalog = async () => (await x.request("/api/v1/toolbox",cookie)).body.entries.map((t:{id:string})=>t.id);
   assert.deepEqual(await catalog(),["upload","plan"]);
   assert.deepEqual((await page("upload")).body.edge,{upload:true,review:false,autoUpload:false});
+  for (const route of ["reconcile", "reconcile/invoices"]) {
+    const denied = await fetch(x.base + "/toolbox/" + route, {headers:{Cookie:cookie},redirect:"manual"});
+    assert.equal(denied.status,403);
+    assert.doesNotMatch(await denied.text(), /id="(?:review|payment)Form"/);
+  }
   const revision = (await currentGrants(x.pool,managed,person.id)).revision!;
   assert.equal(await verifyGrant(path,person.id,"upload",revision),true);
   assert.equal(await verifyGrant(path,person.id,"review",revision),false);
   assert.equal((await command(save(person,{upload:false,review:true}))).response.status,200);
   assert.deepEqual(await catalog(),["plan","review"]);
   assert.deepEqual((await page("reconcile")).body.edge,{upload:false,review:true,autoUpload:false});
+  assert.deepEqual((await page("reconcile/invoices")).body.edge,{upload:false,review:true,autoUpload:false});
   const denied = await fetch(x.base+"/api/v1/toolbox/tasks/batches/"+"d".repeat(32)+"/submit",{
     method:"POST",headers:{Cookie:cookie,Origin:x.origins[0],"Content-Type":"application/json","X-Zhixu-Request":"1",
       "X-Zhixu-Current-User":person.id,"X-Tool-Upload":"1","X-Tool-Grant":revision},body:"{}"});

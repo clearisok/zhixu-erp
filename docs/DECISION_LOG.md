@@ -6,6 +6,12 @@
 
 [目录发布](../server/ainuoke-source/catalog-lifecycle.ts)按合同号和来源 ID 唯一复核。完整双遍明确取消或可信缺席时，[同事务](../server/ainuoke-source/next-cancellation.ts)记录订单取消、开放排单修订、冻结关账确认版本及来源凭据。历史事实保留。重现只恢复来源可见性。日常业务按有效订单筛选，共用批次保留其他订单的份额。[范围和验证](tasks/active/issue357-cancellation.md)。
 
+### D359 · 付款资料核对 v1
+
+2027-01-02 · Active，限 [#359 v1 获批范围](tasks/active/issue359-payment-materials.md)。工具箱第三项默认从一个完整 PP 只读核对。D279、D315 的收票、写入确认与历史继续由独立辅助入口承载。沿用 D326 的可见性和分项授权。付款核对不带写入许可，不创建或更新 PP，不自动补传，不送审、不付款。
+
+只用本人连接和单据主键、报关项、开票行、完整实票号及实际附件核实归属。缺失、版本或分配未明、过期时拒绝下载。核对和取件重复校验，单次操作请求两份独立 PDF。证据见 [内网契约](features/NEXT_EDGE.md)、`server/toolbox.ts` 与 `server/integration/payment-materials.integration.test.mjs`。本决定不授权合并、部署或正式数据访问。
+
 ### D362 · 物料追踪固定平铺与按规格换算涤纶线
 
 2027-01-02 · Active · [用户批准 v1](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8307430487) · [范围、证据与回退](tasks/active/issue362-material-layout-spec.md)。部分替代 D226、D226-V5、D232-P、D239-P、D254-A 的物料追踪入口与按款交互。[列表](../features/next-desk/material-desk.tsx)固定平铺，保留订单权限、合计、全范围导出和 D351 视图顺序。去掉原核对顶部按钮、仅看待确认及分组切换。旧链接、行内确认及历史保留。出运口径保留选择，沿用原有默认值与实物核对。
