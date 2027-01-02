@@ -1,9 +1,7 @@
-# Next 成本核算 · PR #345
+# Next · 文件接收进度
 
-2027-01-02 · main **13c91cd360b1acc59208325679cd3ab189c7ad3c** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [合并与 Next 部署授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8303644591) · [复测材料](tasks/active/issue335-cost.md)
+2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#353 追加范围](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8306634837) · [复现、连续截图与验证](tasks/active/issue353-upload-progress.md)
 
-从干净的 `fix/335-cost-receipts` · `56e4661b5625fc6b6b042fb971e72d09064e9b45` 同步 #350 后的主线。冲突限于五份文档。保留主线出运、排单、合同确认与物料视图规则和 [#349 同步时处理的两处代码](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8300203670)。核对双方记录与发布证据。
+分支 `fix/353-upload-progress` 从上述干净主线开始。原助手只读，改动集中在 Next 上传页面和固定脚本适配。浏览器进度不能推进服务端偏移。断线先核对回执，再由同一批次续传。
 
-[主线接力](tasks/completed/2027-01-02-345-after-350/main-AI_HANDOFF.md) · [原分支接力](tasks/completed/2027-01-02-345-after-350/345-AI_HANDOFF.md) · [核算 Issue](https://github.com/clearisok/zhixu-erp/issues/335)。已获准合并 #345 和单独发布核算修复。基于已上线的 [ae6a0f6d](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8303945681) 核对 [8c164df0](https://github.com/clearisok/zhixu-erp/commit/8c164df03cf40464295de0159e3ce5d2d0fc0c83) 的核算增量，排除 R16、出运及 0085、0086。首发须核实独占、配对备份与隔离恢复。合并和发布结果见 Issue，验收由用户完成。
-
-[整合提交](https://github.com/clearisok/zhixu-erp/commit/5f9c3f14351baed13e2094b4ed45282518af2366) · [复测结果](tasks/active/issue335-cost.md) · [线上物料视图基线](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8303945681)。
+本次只开发、隔离测试、提交独立 PR 并跟进 CI。禁止合并、部署和操作真实单据。核算、排单、出运等事项沿用[原主线记录](tasks/completed/2027-01-02-353-upload-progress/main-AI_HANDOFF.md)。[原文](https://github.com/clearisok/zhixu-erp/blob/bb19c70fa2babb5e1825d23cd9161a2f97fc2965/docs/AI_HANDOFF.md)的发布及验收状态独立保留。

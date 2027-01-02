@@ -140,10 +140,28 @@ function adapt(get: (key: string) => string, planView: string) {
     )
     .replaceAll("!currentPane()", "!deskClient.pane()")
     .replace("function mode(value){", "function mode(value){if(!deskClient.autoUploads)return;")
+    // Keep the pinned file limits, request ID, three workers, retry and
+    // abandon controls. Only a server receipt can advance the file offset.
+    .replace("function renderTransfer(tx){", "function renderTransfer(tx,slow){")
     .replace(
-      "function renderTransfer(tx){",
-      "function renderTransfer(tx){if(!deskClient.active())return;",
+      /   const pct=tx\.total[\s\S]*?(?=   if\(tx\.error\)\{)/,
+      "   if(!deskClient.active())return;\n   hide('transferStatus',false);\n   sync('transferStatus',deskTransfer.view(tx,esc,renderTransfer,slow));\n",
     )
+    .replace(
+      / async function uploadChunk\(tx,item,file\)\{[\s\S]*?(?= async function pump\(tx\)\{)/,
+      " const uploadChunk=(tx,item,file)=>deskTransfer.send(tx,item,file,api,renderTransfer);\n",
+    )
+    .replace("tx.error='';renderTransfer(tx);",
+      "if(el('toast').textContent.startsWith('WeaveOps 已接收'))el('toast').hidden=true;\n   tx.error='';tx.parts=null;renderTransfer(tx);")
+    .replace(
+      /     tx\.chunk=data\.chunk;tx\.id=data\.id;[\s\S]*?(?=     if\(el\('desk'\)\.hidden\))/,
+      "     deskTransfer.begin(tx,data);\n",
+    )
+    .replace("if(failure)throw Error(failure);", "if(failure)throw Error(failure);deskTransfer.finish(tx);")
+    .replace("'接收完成，可关闭页面。Junto 将继续处理。'",
+      "(last?.id===tx.id&&!last.busy?'WeaveOps 已接收，请查看批次结果。':'WeaveOps 已接收，后台识别、核对中。')")
+    .replace("receiving?'等待文件传输':!b.planned?'正在展开和识别'",
+      "receiving?(transfer?.id===b.id?'接收中':'等待文件传输'):!b.planned?'后台识别、核对中'")
     .replace("if(!document.hidden)reload()", "if(!document.hidden&&deskClient.active())reload()")
     .replace(
       "!modal.open&&!el('desk').hidden",
@@ -226,6 +244,8 @@ function adapt(get: (key: string) => string, planView: string) {
     adapted.includes("10443") ||
     adapted.includes("11443") ||
     adapted.includes("fetch(") ||
+    adapted.includes("tx.done+=result.received-pos") ||
+    !["view", "send", "begin", "finish"].every((fn) => adapted.includes("deskTransfer." + fn + "(")) ||
     !adapted.includes("deskClient.limitActions(r)") ||
     !adapted.includes("deskClient.amounts(d,esc)") ||
     !adapted.includes("deskClient.amounts(r,esc)") ||
@@ -368,6 +388,8 @@ export function createToolSite(
   const local = (name: string) => readFileSync(join(client, "toolbox-kit", name), "utf8");
   const engine = adapt(get, local("plan-view.js") + "\n;\n" + local("plan-records.js"));
   const script =
+    local("transfer.js") +
+    "\n;\n" +
     local("desk.js") +
     "\n;\n" +
     local("uploaded-invoices.js") +

@@ -92,6 +92,7 @@ window.deskClient = (() => {
   function clearIdentity(reason = "账号或权限已变更，请返回工具箱重新打开。") {
     if (identityLost) return;
     identityLost = true;
+    deskTransfer.abort();
     dirty = false;
     if (byId("planPayment")?.open) byId("planPayment").close();
     const home = document.createElement("a");
@@ -236,7 +237,7 @@ window.deskClient = (() => {
     }
     return value;
   }
-  async function request(path, init = {}) {
+  async function request(path, init = {}, onBytes) {
     if (identityLost) throw Error("账号已切换");
     const h = new Headers(init.headers);
     for (const [key, value] of Object.entries(headers)) h.set(key, value);
@@ -253,7 +254,9 @@ window.deskClient = (() => {
         throw e;
       }
     }
-    const res = await fetch(endpoints + path, { ...options, ...init, headers: h });
+    const res = onBytes && post && /^batches\/[a-f0-9]{32}\/files\/[a-f0-9]{32}\?offset=\d{1,10}$/.test(path)
+      ? await deskTransfer.post(endpoints + path, h, init.body, onBytes)
+      : await fetch(endpoints + path, { ...options, ...init, headers: h });
     if (res.status === 401) clearIdentity();
     if (!res.ok) {
       const info = await res.json().catch(() => ({}));
