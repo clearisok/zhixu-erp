@@ -11,13 +11,12 @@ import { validateBaseline, manifestPath, cssImports, isUiPath, readEvidenceBlob,
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const original = JSON.parse(readFileSync(path.join(repository, manifestPath), 'utf8'));
 const commits = new Set([original.baselineSha, ...original.evidence.flatMap(item => [item.recordedAtSha, item.renderedSourceSha]), ...original.runtimeSnapshots.map(item => item.sourceSha), ...original.capabilities.flatMap(item => Object.values(item.statusEvidence).map(claim => claim.sourceSha))].filter(Boolean));
-// Document history alone now exceeds 64 MiB. Keep each fixture batch small
-// and let the reader enforce all byte, identity and protocol limits per call.
+// Document history alone has grown past 64 MiB. Keep the reader's byte,
+// object and identity limits on every batch and check every original digest.
 const frozenBlobs = new Map();
-const fixtureBatchSize = 128;
-for (let offset = 0; offset < original.evidence.length; offset += fixtureBatchSize) {
-  const records = original.evidence.slice(offset, offset + fixtureBatchSize);
-  for (const [key, bytes] of readEvidenceBlobs(repository, records)) frozenBlobs.set(key, bytes);
+for (let i = 0; i < original.evidence.length; i += 64) {
+  const batch = readEvidenceBlobs(repository, original.evidence.slice(i, i + 64));
+  for (const [key, bytes] of batch) frozenBlobs.set(key, bytes);
 }
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
