@@ -1,6 +1,12 @@
+2027-01-02 · main **afecb4a7e952dbd6e615905f055862c541fbae02** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984) · [#335 核算回执](tasks/active/issue335-cost.md) · [#344 国内领料补采](tasks/active/issue309-domestic.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984) · [#335 核算回执](tasks/active/issue335-cost.md) · [#340 合同附件防重](tasks/active/issue326-batch-review.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [#335 托管核算保存与查回](tasks/active/issue335-cost.md) · [成本核算](features/COST_TOOL.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #344](https://github.com/clearisok/zhixu-erp/pull/344) · [#309 修订授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采](tasks/active/issue309-domestic.md#同步合同附件防重主线) · [#340 合同附件防重](tasks/active/issue326-batch-review.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [#309 修订](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544) · [批量补采与故障隔离](tasks/active/issue309-domestic.md#修订批量补采与故障隔离) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [PR #340](https://github.com/clearisok/zhixu-erp/pull/340) · [整合授权](https://github.com/clearisok/zhixu-erp/issues/326#issuecomment-8296934495) · [合同附件防重](tasks/active/issue326-batch-review.md) · [主线报价与月度核对](tasks/active/issue257-main.md) · [国内领料](tasks/active/issue309-domestic.md)
 

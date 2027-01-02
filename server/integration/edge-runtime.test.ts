@@ -281,6 +281,15 @@ test("live enrollment needs the bound, timely, signed verification result and a 
   );
 });
 
+test("only bounded material counters pass the issue diagnostic filter", () => {
+  const counters = { requests: 420, bytes: 256 * 1024 * 1024, activeMs: 300000 };
+  const stage = "domestic_issues";
+  assert.deepEqual(redacted({ stage, ...counters, requestId: "private", secret: "x" }), { stage, ...counters });
+  assert.deepEqual(redacted({ stage: "freight", ...counters }), { stage: "freight" });
+  assert.deepEqual(redacted({ stage, requests: 421, bytes: -1, activeMs: 1.5 }), { stage });
+  assert.deepEqual(redacted({ stage, requests: "1", bytes: counters.bytes + 1, activeMs: 300001 }), { stage });
+});
+
 test("edge diagnostics persist only counters and codes, rotation never touches pending files", async (t) => {
   const f = await edgeFixture(t);
   assert.deepEqual(
