@@ -65,3 +65,9 @@ WEAVEOPS_TEST_JUNTO=1 WEAVEOPS_DRILL_EVIDENCE=1 node --import tsx --test --test-
 同步后在干净的整合提交上重新构建 Junto Next。类型、lint（仅跳过本地临时目录）、项目测试 1,175 项、发布基线回归 192 项分别通过。上面的专项命令追加 `server/integration/next-field-groups.integration.test.mjs`，共通过 153 项、0 跳过。桌面与手机均再次完成同船两票和分批到厂，[同步后手机进度](issue341-freight-images/partial-364.png)显示 25 / 60 米。独立快递、原核对、连续浏览、字段权限与规格冲突均有覆盖。
 
 发布基线以 `npm run check:release-baseline -- --base-sha 86c6cabd96f541181f629bca32f3e89117808948` 复核，8 个 UI 文件通过。未改动线上业务数据、未执行正式迁移或上线。
+
+## 同步 #365 后复测
+
+2027-01-02 · 其后主线合入 [#365 付款资料核对](https://github.com/clearisok/zhixu-erp/pull/365)。按[原同步范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)，原开发分支从 `80f0de0882aa3a17a8205bbf1f26741ee69784a3` 同步至包含 `949da6ee67368e2b51edbc1329ba3114cf0bcced` 的整合提交 `4343ab6ad7b76ba48b0942008a8977fe39e74827`。合并仅发生在开发分支。共享索引、状态、D359 与 D341-V4 以及双方历史证据均保留。对照同步前后的 Git 内容，#341 所有非文档文件完全一致。原截图仍对应各自提交。
+
+同步前 `80f0de08` 的[访问边界](https://github.com/clearisok/zhixu-erp/actions/runs/53316201721)、[发布基线](https://github.com/clearisok/zhixu-erp/actions/runs/53316201710)和[服务端](https://github.com/clearisok/zhixu-erp/actions/runs/53316201707)均通过。同步后基于干净的 `4343ab6a` 重新构建 Junto Next。按上节相同范围复测，类型、lint、项目测试 1,175 项、基线回归 192 项、专项 153 项均通过。桌面与触屏均覆盖同船两票和第一票两次到厂。基线检查 `npm run check:release-baseline -- --base-sha 949da6ee67368e2b51edbc1329ba3114cf0bcced` 通过。正式库 0087 和上线仍待独立授权。
