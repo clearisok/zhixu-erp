@@ -1,6 +1,6 @@
 # Next · #357 订单取消
 
-2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · `feat/module-357` 从干净基线开工。[开发回执](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8306940948) · [验证及交付边界](tasks/active/issue357-cancellation.md) · [原主线接力](tasks/completed/2027-01-02-357/AI_HANDOFF.md)
+2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · `feat/module-357` 从干净基线 `bb19c70fa2babb5e1825d23cd9161a2f97fc2965` 开工。[开发回执](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8306940948) · [验证及交付边界](tasks/active/issue357-cancellation.md) · [原主线接力](tasks/completed/2027-01-02-357/AI_HANDOFF.md)
 
 恢复时核对独立工作树和绑定。按 D357 检查目录、采集和接收一致性、不可变凭据、共用批次及关账版本。仅开发、隔离测试及 PR，禁止据此执行合并或部署。
 
@@ -9,3 +9,5 @@
 [PR #363](https://github.com/clearisok/zhixu-erp/pull/363) 首轮来源 CI 在旧订单交期维护上失败。后续提交恢复原订单锁语句，按 D357 取消记录区分旧生命周期。交期及并发测试 42 项通过，完整交付结论与 CI 回链 #357。
 
 第二轮来源 CI 在 `c12b6cba8bb386bff7d47cba198a48668bc4f1d3` 复现到料并发测试观察不到锁的问题。按数据库实际阻塞关系核对两段等待后，手工到料 44 项通过。详见上方验证记录。
+
+[同步授权](https://github.com/clearisok/zhixu-erp/issues/357#issuecomment-8308538857)仅适用于把 [#360](https://github.com/clearisok/zhixu-erp/pull/360) 所在主线同步至 #357。同步前分支 `0c574d69c89288bf8b2fbfbd4ba813a0f715dedf`。保留[文件接收进度接力](tasks/completed/2027-01-02-357/main-360-AI_HANDOFF.md)及原验证材料，未授权本 PR 合入主线或部署。
