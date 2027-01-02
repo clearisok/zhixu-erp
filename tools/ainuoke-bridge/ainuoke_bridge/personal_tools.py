@@ -19,6 +19,7 @@ import threading
 from .personal_session import PersonalSessions, local_sessions
 from .edge_sessions import RemoteSessions
 from .tool_grants import permitted
+from .contract_queue import AMOUNT_PROBLEM, ContractQueue, amount_note, compare_amounts
 from .plan_limits import mount_plan, parse_rule
 from .plan_draft import check_plan, process_plan_draft, rejected, valid_request_id, validate_plan
 from .plan_readback import readback
@@ -80,11 +81,13 @@ class PersonalDesk:
         self.lock = threading.RLock()
         self.upload_grants = {}  # only live, manually confirmed jobs in this employee's session
         self.checked = {}  # local job -> (connection generation, checked revision)
+        self.contracts = ContractQueue()
 
     def invalidate(self):
         self.generation = None
         self.checked.clear()
         self.upload_grants.clear()
+        self.contracts.pending.clear()
         if self.service:
             with self.service.lock:
                 self.service.disconnect()
@@ -135,7 +138,7 @@ class PersonalDesk:
             return result
 
     def prepare(self, *, exchange=None):
-        from flask import Flask, request
+        from flask import Flask, g, request
         from werkzeug.exceptions import HTTPException
         from waitress import create_server
         root, directory = Path(os.environ["TOOL_SOURCE"]), Path(os.environ["DATA_DIR"])
@@ -245,7 +248,7 @@ class PersonalDesk:
                 return False
             if request.path == "/api/batches":
                 return auto_uploads and request.get_json().get("mode") == "auto"
-            return bool(re.fullmatch(r"/api/batches/[0-9a-f]{32}/(?:invoice-review/)?submit", request.path))
+            return bool(re.fullmatch(r"/api/batches/[0-9a-f]{32}/(?:contract-review|(?:invoice-review/)?submit)", request.path))
 
         def check_login():
             if not self.generation or request.headers.get("X-Tool-Generation") != self.generation:
@@ -283,6 +286,10 @@ class PersonalDesk:
                 return
             if mode != "auto":
                 require_check(job)
+                if uploads and job["kind"] == "contract":
+                    mode = self.contracts.submission_mode(
+                        job, b["id"], self.generation, request.headers.get("X-Tool-Grant"),
+                        mode, getattr(g, "batch_choices", {}))
             result = original_grant(c, b, job, info, epoch, mode)
             if managed and mode != "auto":
                 row = c.execute("SELECT epoch, revision, granted FROM delivery WHERE job=?", (job["id"],)).fetchone()
@@ -330,6 +337,7 @@ class PersonalDesk:
                     current = queue.get(c, task["id"])
                 with self.lock:
                     if self.generation == generation and current["state"] in ("checked", "uncertain"):
+                        self.contracts.pending.pop(task["id"], None)
                         self.checked[task["id"]] = (generation, current["revision"])
             return result
 
@@ -418,16 +426,24 @@ class PersonalDesk:
 
             def live_row(c, job, detail=False):
                 row = original_row(c, job, detail)
-                if (has_request_context() and request.endpoint == "batch_detail"
-                        and (row["state"] == "ready" or row["can_review"])
-                        and stale_contract(row)):
+                if not (has_request_context() and request.endpoint == "batch_detail" and row["kind"] == "contract"):
+                    return row
+                info = json.loads(job["info"])
+                if (row["state"] == "ready" or row["can_review"]) and stale_contract(row):
+                    info.pop("api", None)
                     row.update(state="review", status="待复核", can_review=False,
                                note="核对已过期，请复核本份或点「重新核对本批」。")
-                elif (has_request_context() and request.endpoint == "batch_detail"
-                      and row["kind"] == "contract" and row["can_review"]):
-                    gap = supplier_gap(json.loads(job["info"]), row["note"])
+                row["amounts"] = compare_amounts(info)
+                if row["can_review"]:
+                    gap = supplier_gap(info, row["note"])
                     if gap:
                         row["note"] = gap["note"]
+                    elif row["note"] == AMOUNT_PROBLEM:
+                        row["note"] = amount_note(row["amounts"])
+                    decision = self.contracts.current(job, self.generation)
+                    if decision:
+                        row.update(state="ready", status="待上传", can_review=False,
+                                   note="已人工复核，等待统一确认")
                 return row
 
             def live_item(job):
@@ -443,16 +459,48 @@ class PersonalDesk:
                     gap = supplier_gap(data["info"], data["batch_reason"])
                     if gap:
                         data.update(supplier_gap=gap, note=gap["note"], batch_reason=gap["note"])
+                    elif data["batch_reason"] == AMOUNT_PROBLEM:
+                        reason = amount_note(compare_amounts(data["info"]))
+                        data.update(note=reason, batch_reason=reason)
+                    entry = self.contracts.current(data, self.generation)
+                    if entry:
+                        data["reviewId"] = entry.key
+                if data["kind"] == "contract":
+                    data["amounts"] = compare_amounts(data["info"])
                 return data
 
             def live_selection(bid):
-                result = source.batch_selection(bid)
-                result["jobs"] = [job for job in result["jobs"] if not stale_contract(job)]
+                with service.lock:
+                    return self.contracts.selection(bid, self.generation, current_check)
+
+            @api.post("/api/batches/<bid>/contract-review")
+            def contract_review(bid):
+                # No delivery record, write grant, worker wake-up or ERP call.
+                with service.lock, queue.db() as c:
+                    if not scope():
+                        raise queue.Problem("本人连接已过期，请重新核对。", 409)
+                    c.execute("BEGIN")
+                    return self.contracts.change(c, bid, source.payload(), self.generation,
+                                                 request.headers.get("X-Tool-Grant"), require_check)
+
+            def submit_batch(bid):
+                data = source.payload()
+                items = data.get("jobs")
+                if (not isinstance(items, list) or not 1 <= len(items) <= 3000
+                        or any(not isinstance(i, dict) or not isinstance(i.get("id"), str) for i in items)):
+                    raise queue.Problem("请核实待上传清单。", 409)
+                g.batch_choices = {i["id"]: i.get("reviewId") for i in items}
+                if len(g.batch_choices) != len(items):
+                    raise queue.Problem("清单存在重复单据，请刷新。", 409)
+                result = source.submit_batch(bid)
+                for key in g.batch_choices:
+                    self.contracts.pending.pop(key, None)
                 return result
 
             reports.row = live_row
             api.view_functions["item"] = live_item
             api.view_functions["batch_selection"] = live_selection
+            api.view_functions["submit_batch"] = submit_batch
 
         review.mount(api)
         if restricted:
@@ -581,7 +629,7 @@ class PersonalDesk:
                 return
             path = request.path
             if not (can_write() or edge_authorized()):
-                if (path.endswith(("/draft", "/submit")) or
+                if (path.endswith(("/draft", "/submit", "/contract-review")) or
                         (path == "/api/batches" and request.get_json().get("mode") != "check") or
                         (path.startswith("/api/jobs/") and request.get_json().get("op") not in
                          {"use_copy", "reclassify", "invoice_match", "check", "save",

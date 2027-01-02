@@ -1,5 +1,9 @@
 # 决策日志
 
+### D353 · 合同复核与上传授权分开
+
+2027-01-02 · Active · [用户决定 v1](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091)。Next 内网面料、辅料合同的复核只加入当前批次待上传清单，取代此前复核后直接确认上传本份的交互。本人在批次清单确认后才可对列明的单据逐份授权。保留 D326-F 全部附件、主单与回执检查。扫描件金额减艾诺科总额为差额，缺值不作比较。见[复核记录](../tools/ainuoke-bridge/ainuoke_bridge/contract_queue.py)、[本人服务](../tools/ainuoke-bridge/ainuoke_bridge/personal_tools.py)和[隔离验收](tasks/active/issue353-contract-queue.md)。
+
 ### D342 · Next 登录前不显示工作台和操作指导
 
 2027-01-02 · Active · [用户要求 v1](https://github.com/clearisok/zhixu-erp/issues/342) · [首屏对照与验收](tasks/active/issue342-login.md)
