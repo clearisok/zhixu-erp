@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SourceError } from "../ainuoke-source/contract.js";
+import { hasCurrentLines, visibleLines } from "../ainuoke-source/material-reconciliation.js";
 import type { OrderCycle } from "../edge/order-cycle.js";
 import {
   DirectoryIssue,
@@ -276,7 +277,7 @@ export async function runNextTick(
         check,
         onResult(r) {
           attempted++;
-          if (!r.problem && r.lastGood) {
+          if (!r.problem && r.lastGood && hasCurrentLines(r.lastGood)) {
             succeeded++;
             if (!lastSuccess || r.lastGood.at > lastSuccess)
               lastSuccess = r.lastGood.at;
@@ -317,7 +318,7 @@ export async function runNextTick(
             );
       if (!result.lastSuccessAt && previous)
         for (const v of previous.results.values()) {
-          const at = v.lastGood?.at;
+          const at = v.lastGood && hasCurrentLines(v.lastGood) ? v.lastGood.at : undefined;
           if (at && (!result.lastSuccessAt || at > result.lastSuccessAt))
             result.lastSuccessAt = at;
         }
@@ -338,9 +339,9 @@ export async function runNextTick(
           lastSuccessAt: result.lastSuccessAt,
           matched: entries.length,
           review: state.review,
-          good: entries.filter((x) => x?.lastGood && !x.problem).length,
+          good: entries.filter((x) => x?.lastGood && !x.problem && hasCurrentLines(x.lastGood)).length,
           items: entries.reduce(
-            (n, x) => n + (x?.lastGood?.view.rows.length ?? 0),
+            (n, x) => n + (x?.lastGood ? visibleLines(x.lastGood).length : 0),
             0,
           ),
           problems: entries
