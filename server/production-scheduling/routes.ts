@@ -41,7 +41,8 @@ export async function routeProductionScheduling(request: IncomingMessage, respon
     if(request.method==="GET")sendJson(response,200,url.pathname.endsWith("/history")?await lineHistory(dependencies.pool,actor):await readLines(dependencies.pool,actor,edition));
     else if(request.method==="POST"&&url.pathname===prefix+"/lines"){
       assertMutationBoundary(request,dependencies.allowedOrigins);
-      sendJson(response,200,await writeLines(dependencies.pool,actor,await readJsonBody(request,65536),edition));
+      const saved = await writeLines(dependencies.pool,actor,await readJsonBody(request,65536),edition);
+      sendJson(response, saved.receipt.status === "rejected" ? saved.receipt.error.status : 200, saved);
     }else throw new HttpError(405,"method_not_allowed","Method not allowed");
     return true;
   }

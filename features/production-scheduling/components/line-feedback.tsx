@@ -191,8 +191,6 @@ function Dialog({
   const weekday = new Date(today).getUTCDay() === 0 ? new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10) : today;
   const [date, setDate] = useState(picked || later(minimum, weekday <= FEEDBACK_LIMIT ? weekday : ""));
   const [amount, setAmount] = useState(count === undefined ? "" : String(count));
-  const [acceptShort, setAcceptShort] = useState(false);
-  const [confirmedBy, setConfirmedBy] = useState("");
   const [cumulative, setCumulative] = useState(false);
   const [daily, setDaily] = useState(String(dailyRate(slot, date)));
   const [end, setEnd] = useState("");
@@ -232,8 +230,6 @@ function Dialog({
   const output = holiday ? 0 : integer(amount) - (cumulative ? previous : 0);
   const completed = progress ? dailyTotal(slot, date, output) : closing ? integer(amount) : slot.completed;
   const remaining = total - completed;
-  const partial = finish && Number.isSafeInteger(completed) && remaining > 0 && completed >= 0;
-  const short = partial && completed > 0 && acceptShort;
   const difference = completed - counts.registered;
   const mismatch = closing && Number.isSafeInteger(difference) && completed >= 0 && completed <= total && difference !== 0;
   const variance = (delta: number) => (delta > 0 ? "多 " : "少 ") + pieces(Math.abs(delta));
@@ -258,7 +254,6 @@ function Dialog({
           ...(forecast ? { daily: integer(daily), ...(end ? { end } : {}) } : {}),
           ...(pause ? { reason: pauseReason, pauseRule, details } : {}),
           ...(adopt && (progress || (forecast && !end)) ? { adopt: true } : {}),
-          ...(short ? { shortClose: { reason: differenceReason, confirmedBy } } : {}),
         };
   let projected: Line | undefined;
   let issue = "";
@@ -267,7 +262,6 @@ function Dialog({
   const incomplete =
     unchanged ||
     !date ||
-    (partial && (!short || !confirmedBy.trim() || !differenceReason.trim())) ||
     ((closing || (progress && !holiday)) && amount === "") ||
     (off && !overtime) ||
     (mismatch && !differenceReason.trim()) ||
@@ -361,7 +355,7 @@ function Dialog({
           </Button>
           {tab !== "log" && (
             <Button type="submit" disabled={busy || !projected || noChoice}>
-              {busy ? "正在保存…" : holiday ? "保存假期" : short ? "确认短装结单" : submit[tab]}
+              {busy ? "正在保存…" : holiday ? "保存假期" : submit[tab]}
             </Button>
           )}
         </>
@@ -421,6 +415,7 @@ function Dialog({
           <b>
             {slot.shortClose
               ? "短装结单 · " + pieces(slot.shortClose.quantity)
+              : slot.endDifference ? "已下线 · 结束差额 " + pieces(slot.endDifference)
               : slot.state === "done"
                 ? "已下线"
                 : "已暂停，退回 " + pieces(total - slot.completed)}
@@ -474,8 +469,6 @@ function Dialog({
                   setDate(d);
                   setAdopt(false);
                   if (finish) {
-                    setAcceptShort(false);
-                    setConfirmedBy("");
                     setDifferenceReason("");
                   }
                   if (progress) {
@@ -567,8 +560,6 @@ function Dialog({
                         type="button"
                         onClick={() => {
                           clearError();
-                          setAcceptShort(false);
-                          setConfirmedBy("");
                           setDifferenceReason("");
                           setAmount(String(total));
                         }}
@@ -587,66 +578,18 @@ function Dialog({
                     value={amount}
                     onChange={(e) => {
                       setAmount(e.currentTarget.value);
-                      if (finish && acceptShort) {
-                        setAcceptShort(false);
-                        setConfirmedBy("");
-                        setDifferenceReason("");
-                      }
                     }}
                   />
                 </div>
               </>
             )}
-            {partial && (
-              <div className="lf-full lf-disposition">
-                <b>{short ? "短装 " + pieces(remaining) + "，不再返排" : "剩余 " + pieces(remaining)}</b>
-                <button type="button" onClick={() => open("pause", date, completed)}>
-                  转到暂停返排
-                </button>
-                {completed > 0 && (
-                  <button
-                    type="button"
-                    aria-pressed={short}
-                    onClick={() => {
-                      clearError();
-                      setAcceptShort(!short);
-                    }}
-                  >
-                    {short ? "取消短装" : "短装结单"}
-                  </button>
-                )}
+            {finish && amount !== "" && Number.isSafeInteger(completed) && completed >= 0 && remaining >= 0 && (
+              <div className="lf-full lf-disposition" role="status">
+                <b>原排量 {pieces(total)} · 实产 {pieces(completed)} · 结束差额 {pieces(remaining)}</b>
+                {remaining > 0 && <span>差额不返排</span>}
               </div>
             )}
-            {short && (
-              <>
-                <label>
-                  <span>跟单确认人</span>
-                  <input
-                    aria-label="跟单确认人"
-                    required
-                    maxLength={60}
-                    placeholder="填写姓名"
-                    value={confirmedBy}
-                    onChange={(e) => setConfirmedBy(e.currentTarget.value)}
-                  />
-                </label>
-                <label className="lf-short-reason">
-                  <span>
-                    {mismatch ? "短装及差异原因" : "短装原因"}
-                    {mismatch && <small>实盘比登记{variance(difference)}</small>}
-                  </span>
-                  <input
-                    aria-label="短装原因"
-                    required
-                    maxLength={300}
-                    placeholder="填写客户接受短装的依据"
-                    value={differenceReason}
-                    onChange={(e) => setDifferenceReason(e.currentTarget.value)}
-                  />
-                </label>
-              </>
-            )}
-            {mismatch && !partial && (
+            {mismatch && (
               <label className="lf-full">
                 <span>
                   差异原因 <small>实盘比登记{variance(difference)}</small>
@@ -791,39 +734,32 @@ function Dialog({
               {risk && <span className={risk.includes("晚") ? "lf-late" : ""}>{risk}</span>}
             </section>
           ) : (
-            projected &&
-            !short && (
+            projected && !finish && (
               <section className="lf-result" role="status">
-                {finish ? (
-                  <b>本段完成 {pieces(completed)}，下线后归档</b>
-                ) : (
-                  <>
-                    {progress && (
-                      <div>
-                        <b>{holiday ? "假期 · 0 件" : "当日 " + pieces(output)}</b>
-                        <span>累计实报 {pieces(completed)}</span>
-                      </div>
-                    )}
-                    <div>
-                      <b>推算下线 {format(projected.forecastEnd || projected.end)}</b>
-                      {projected.end !== slot.end && <span>计划改至 {format(projected.end)}</span>}
-                      {!starting && !end && completed !== total && projected.forecastEnd !== slot.end && (
-                        <label className="lf-use">
-                          <input
-                            type="checkbox"
-                            checked={adopt}
-                            onChange={(e) => {
-                              setAdopt(e.currentTarget.checked);
-                              choose("keep");
-                            }}
-                          />
-                          采用推算日期
-                        </label>
-                      )}
-                    </div>
-                    {completed === total && <p>已达到排入数量，仍需确认下线。</p>}
-                  </>
+                {progress && (
+                  <div>
+                    <b>{holiday ? "假期 · 0 件" : "当日 " + pieces(output)}</b>
+                    <span>累计实报 {pieces(completed)}</span>
+                  </div>
                 )}
+                <div>
+                  <b>推算下线 {format(projected.forecastEnd || projected.end)}</b>
+                  {projected.end !== slot.end && <span>计划改至 {format(projected.end)}</span>}
+                  {!starting && !end && completed !== total && projected.forecastEnd !== slot.end && (
+                    <label className="lf-use">
+                      <input
+                        type="checkbox"
+                        checked={adopt}
+                        onChange={(e) => {
+                          setAdopt(e.currentTarget.checked);
+                          choose("keep");
+                        }}
+                      />
+                      采用推算日期
+                    </label>
+                  )}
+                </div>
+                {completed === total && <p>已达到排入数量，仍需确认下线。</p>}
               </section>
             )
           )}

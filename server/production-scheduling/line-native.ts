@@ -1,3 +1,4 @@
+import { accountedQuantity } from "../../features/production-scheduling/line-types.js";
 import { nativeRows, type Bindings } from "./line-source.js";
 import type { PoolClient } from "pg";
 import type { Line, Plan, Seed } from "../../features/production-scheduling/line-types.js";
@@ -43,7 +44,7 @@ function project(rows: Map<number, Seed>, groups: Map<number, string>, plan: Pla
       !["planned", "online", "paused", "done"].includes(line.state) ||
       !Number.isSafeInteger(line.q) ||
       line.q < 0 ||
-      (line.q === 0 && line.state !== "paused") ||
+      (line.q === 0 && line.state !== "paused" && !(line.state === "done" && line.endDifference)) ||
       !Number.isSafeInteger(line.completed) ||
       line.completed < 0 ||
       line.completed > line.q ||
@@ -54,7 +55,7 @@ function project(rows: Map<number, Seed>, groups: Map<number, string>, plan: Pla
     )
       return planFail(422, "board_invalid_line");
     const total = totals.get(seed.oid) ?? { planned: 0, completed: 0 };
-    total.planned += line.q;
+    total.planned += accountedQuantity(line);
     total.completed += line.completed;
     if (total.planned > seed.q - (seed.reserved ?? 0)) planFail(422, "board_overassigned");
     totals.set(seed.oid, total);
@@ -168,6 +169,7 @@ export async function syncLines(
     const note = [
       reason,
       line?.state === "paused" ? "暂停" : "",
+      line.endDifference && "结束差额 " + line.endDifference + " 件",
       line?.shortClose &&
         "短装结单 " +
           line.shortClose.quantity +

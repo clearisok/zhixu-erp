@@ -54,9 +54,11 @@
     "features/production-scheduling/planning-engine.ts",
     "features/production-scheduling/planning-options.ts",
     "features/production-scheduling/planning-ranking.ts",
-    "features/production-scheduling/planning-stock.ts"
+    "features/production-scheduling/planning-stock.ts",
+    "features/production-scheduling/server/production-command.ts",
+    "features/production-scheduling/server/production-plan-client.ts"
   ],
-  "visibleDifference": "Next 原生产排单页采用用户指定的 R16 三栏布局。沿用选组、插单、齐套、日报、返排、批量试排及变更 PDF。移除练习数据与恢复初始数据入口，真实组名与数量取自生产资源。保留月度加工记录入口。",
+  "visibleDifference": "Next 原生产排单页采用用户指定的 R16 三栏布局。沿用选组、插单、齐套、日报、返排、批量试排及变更 PDF。移除练习数据与恢复初始数据入口，真实组名与数量取自生产资源。保留月度加工记录入口。确认下线一次核对原排量、实产和结束差额，仅暂停返排。结果未知时显示核对入口，零排量占位只在详情保留。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue334-production-board.md"
@@ -64,6 +66,7 @@
   "evidence": [
     "docs/tasks/active/issue334-production-board.md",
     "server/integration/production-board.integration.test.ts",
-    "server/integration/next-tracking.integration.test.mjs"
+    "server/integration/next-tracking.integration.test.mjs",
+    "server/integration/next-production-board-ui.integration.test.mjs"
   ]
 }

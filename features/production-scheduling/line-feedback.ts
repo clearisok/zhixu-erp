@@ -168,7 +168,7 @@ export function applyFeedback(plan: Plan, rows: Seed[], input: Feedback, today =
     check(input.registered !== undefined, "请先核对登记累计完成。");
     check(note(short.confirmedBy, "跟单确认人", 60), "请填写跟单确认人。");
     check(note(short.reason, "短装原因", 300), "请填写短装原因。");
-  } else if (action === "finish") check(completed === slot.q, "尚有余量，请选择暂停返排或短装结单。");
+  }
   if (action === "pause") check(completed < slot.q, "排量已全部完成，请直接下线。");
   const daily = input.daily === undefined ? slot.daily : input.daily;
   check(whole(daily) && daily <= 100000, "日产须为 1 至 100,000 之间的整数。");
@@ -214,6 +214,7 @@ export function applyFeedback(plan: Plan, rows: Seed[], input: Feedback, today =
     if (aggregate) next.reportedThrough = aggregate;
     if (short)
       next.shortClose = { confirmedBy: short.confirmedBy.trim(), reason: short.reason.trim(), quantity: slot.q - completed };
+    if (action === "finish" && !short && completed < slot.q) next.endDifference = slot.q - completed;
     next.original = slot.q;
     next.q = completed;
     next.end = date;
@@ -281,7 +282,7 @@ export function applyFeedback(plan: Plan, rows: Seed[], input: Feedback, today =
       else delete next.manualEnd;
     }
   }
-  // A pause returns q - completed. A short close accounts for the difference separately.
+  // A pause returns q - completed. A finish accounts for the difference separately.
   // Follow-up scheduling is intentionally a separate, reviewable operation.
   const stocks = afterClosing(plan, [next]);
   return { ...plan, stocks, slots: plan.slots.map((x) => (x.id === slot.id ? next : x)) };

@@ -58,6 +58,7 @@ export const lineReason = (line?: Line) =>
   [
     line?.reason,
     line?.details,
+    line?.endDifference && "结束差额 " + pieces(line.endDifference),
     line?.shortClose &&
       "短装 " +
         pieces(line.shortClose.quantity) +

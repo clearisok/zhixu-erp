@@ -6,6 +6,8 @@
 
 2027-01-02 · [整合授权](https://github.com/clearisok/zhixu-erp/issues/334#issuecomment-8298443594)。原候选的 0084 尚未在正式库执行，现顺延至 0085。保留主线 0084 工具箱授权、月度加工记录与国内领料识别。
 
+2027-01-02 · Active · [下线与返排修订](https://github.com/clearisok/zhixu-erp/pull/336#issuecomment-8282595943)。[确认下线](../features/production-scheduling/line-feedback.ts) 以本段最终实产结束，按原排量记结束差额。取消单独短装确认步骤，保留旧记录。只有暂停把余量退回待排。差额不计实产，不触发出运或关账。日报盘点差异保留原核对规则。[排单命令](../features/production-scheduling/server/production-plan-client.ts) 复用原待核对机制，按用户和标签页保存请求，只有原回执查无结果时允许手动重试。
+
 ### D309 修订 · 批量补采与故障隔离
 
 2027-01-02 · Active · [用户授权](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8297239544)。[原出运](../server/local-edition/direct-sync.ts)完整后，按候选完整键执行[终末补采](../tools/ainuoke-bridge/ainuoke_bridge/next_issue_stage.py)。主表与补采共用请求、净执行时间和流量预算，独立账表仍计入目录窗口。仅可选读取超时、超额或证据不足时，保留可信原出运，未证实明细继续待核，禁止跨批沿用。原表可信性、会话、授权、租约、接收与回执约束不变。保留默认关闭与 D309 的出库、成本口径。

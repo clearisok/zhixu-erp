@@ -37,6 +37,8 @@ export type Line = {
   reason?: string;
   details?: string;
   // The waived balance is consumed for scheduling, never counted as output.
+  endDifference?: number;
+  // Historical short closures retain their original confirmation details.
   shortClose?: ShortClose & { quantity: number };
   forecastEnd?: string;
   manualEnd?: boolean;
@@ -58,7 +60,7 @@ export type Line = {
   plannedStart?: string;
   plannedDaily?: number;
 };
-export const accountedQuantity = (s: Line) => s.q + (s.shortClose?.quantity ?? 0);
+export const accountedQuantity = (s: Line) => s.q + (s.endDifference ?? s.shortClose?.quantity ?? 0);
 export type Group = { home: string; groupNo: number; name: string; disabled?: boolean };
 export type Plan = {
   groups: Group[];

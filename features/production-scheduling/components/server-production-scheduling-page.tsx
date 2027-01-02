@@ -1,4 +1,5 @@
 "use client";
+import { boardCommand, type BoardBody } from "../server/production-command";
 import { MonthlyWorkshopReview } from "./monthly-workshop-review";
 import { lazy, Suspense } from "react";
 import { browserIdentityMode } from "@/features/server-auth/identity-mode";
@@ -169,8 +170,40 @@ function Workspace() {
     if (!isCurrent() || !session.user) return;
     acknowledgeProductionPlanPending(window.sessionStorage, { userId: session.user.id }, command);
     change(value => ({ ...value, pending: null, corrupt: false, receipt: "unchecked", preview: null, executionPreview: null, trackingPreview: null, detailTracking: null, revision: value.revision + 1, groups: undefined, orders: undefined, queue: undefined,
-      ...(result.status === "applied" ? { editor: null, action: null, executionEditor: null, trackingEditor: null, error: "", notice: result.changed ? command.intent.action === "set_order_tracking" ? "物料与运输已保存。" : command.intent.action === "record_execution" ? "实际进度已保存。" : "排单已保存。" : "记录没有变化。" }
+      ...(result.status === "applied" ? { editor: null, action: null, executionEditor: null, trackingEditor: null, error: "", notice: result.changed ? command.intent.action === "board" ? "原操作已生效，已重新读取排单。" : command.intent.action === "set_order_tracking" ? "物料与运输已保存。" : command.intent.action === "record_execution" ? "实际进度已保存。" : "排单已保存。" : "记录没有变化。" }
         : { error: new ProductionPlanError(result.error.status, result.error.code).message, notice: "本次未应用，请重新读取后再预览。" }) }));
+  }
+  async function postBoard(body: BoardBody) {
+    const command = boardCommand(body);
+    if (!session.user || blocked || !start()) throw new Error("请先核对原请求");
+    const scope = { userId: session.user.id };
+    try {
+      // Share one actor/tab outbox with plan details, execution and tracking.
+      try {
+        saveProductionPlanPending(window.sessionStorage, scope, command);
+      } catch {
+        change(value => ({ ...value, corrupt: true }));
+        throw new Error("无法保留原请求，本次没有发送。");
+      }
+      let saved;
+      try {
+        saved = await productionPlanClient.executeBoard(command, isCurrent);
+        if (!isCurrent()) throw new Error("登录状态已变化");
+        acknowledgeProductionPlanPending(window.sessionStorage, scope, command);
+      } catch (error) {
+        change(value => ({ ...value, pending: command, receipt: "unchecked" }));
+        if (error instanceof ProductionPlanError && error.status === 401) session.invalidate();
+        throw new Error("提交结果待核对，已保留原请求。");
+      }
+      if (!saved.workspace || saved.outcome.status === "rejected") {
+        const code = saved.outcome.status === "rejected" ? saved.outcome.error.code : "";
+        throw new Error(code.startsWith("board_rule_") ? code.slice("board_rule_".length)
+          : code === "board_stale" ? "其他窗口已经更新。请重新读取，再继续调整。"
+          : code === "board_native_inconsistent" ? "订单和计划记录不一致，操作已回滚。"
+          : "操作未完成，请重新读取后核对。");
+      }
+      return saved.workspace;
+    } finally { finish(); }
   }
   async function send(command?: ProductionCommand) {
     if (!state || !session.user || state.corrupt || (!command && (state.pending || !state.preview && !state.executionPreview && !state.trackingPreview))) return;
@@ -273,7 +306,7 @@ function Workspace() {
   const canEditor = Boolean(state?.editor && (state.editor.form.assignmentId ? state.editor.order.canEdit && session.hasPermission("schedule.edit") : state.editor.order.canCreate && session.hasPermission("schedule.create")));
   const canTracking = Boolean(state?.trackingEditor?.scope.canEdit && session.hasPermission("schedule.edit"));
   const canRetry = Boolean(state?.pending && state.receipt === "unknown" && !state.corrupt
-    && (state.pending.intent.action === "record_execution" ? session.hasPermission("schedule.complete") && (!state.pending.intent.replan || session.hasPermission("schedule.edit")) : session.hasPermission(state.pending.intent.action === "create" ? "schedule.create" : "schedule.edit")));
+    && (state.pending.intent.action === "board" ? session.hasPermission("schedule.create") && session.hasPermission("schedule.edit") && session.hasPermission("schedule.complete") : state.pending.intent.action === "record_execution" ? session.hasPermission("schedule.complete") && (!state.pending.intent.replan || session.hasPermission("schedule.edit")) : session.hasPermission(state.pending.intent.action === "create" ? "schedule.create" : "schedule.edit")));
   const directory = state?.view === "groups" ? state.groups : state?.orders;
   const chooseView = (value: State["view"]) => change(current => ({ ...current, view: value, offset: 0, search: "", groups: undefined, orders: undefined, listError: "" }));
   const page = (next: number) => change(value => ({ ...value, offset: next, groups: undefined, orders: undefined, listError: "" }));
@@ -300,7 +333,7 @@ function Workspace() {
         {state.pending && <Button variant="secondary" disabled={state.busy} onClick={() => void check()}>核对原请求</Button>}
         {canRetry && <Button disabled={state.busy} onClick={() => void send(state.pending!)}>重试原请求</Button>}
       </Card>}
-      {board ? state && <Suspense fallback={<p role="status">正在读取排单…</p>}><PlanningWorkspace key={session.user?.id} onDetail={openOrderPlans} nativeBlocked={blocked} revision={state.revision}/></Suspense> : <>
+      {board ? state && <Suspense fallback={<p role="status">正在读取排单…</p>}><PlanningWorkspace key={session.user?.id + (state.pending ? "-checking" : "")} post={postBoard} onDetail={openOrderPlans} nativeBlocked={blocked} revision={state.revision}/></Suspense> : <>
       {nextDeskEnabled() && <NextHeader slot="views">{views}</NextHeader>}
       <Toolbar className="ps-workspace-toolbar" search={<SearchField label="搜索排单" value={state?.search ?? ""} onChange={search => change(value => ({ ...value, search, offset: 0, groups: undefined, orders: undefined, listError: "" }))}
         placeholder={state?.view === "groups" ? "搜索生产组、地点或日历，空格为且" : "搜索订单、款号或客户，空格为且"} />}

@@ -97,10 +97,6 @@
 .line-feedback .lf-closing label.lf-full span small { color:#985310; }
 .line-feedback .lf-disposition { display:flex; gap:14px; flex-wrap:wrap; align-items:center; padding:10px 12px; color:#985310; background:#fff5e8; border-radius:8px }
 .line-feedback .lf-disposition b { margin-right:auto }
-.line-feedback .lf-fields .lf-disposition button { min-height:26px; font-weight:550; font-size:13px }
-.line-feedback .lf-disposition button:hover { text-decoration:underline }
-.line-feedback .lf-closing .lf-short-reason { grid-column:span 2 }
-@media(max-width:635px){.line-feedback .lf-closing .lf-short-reason {grid-column:1/-1}}
 .line-feedback .lf-fields select {width:100%;min-width:0;height:40px;border:1px solid #dce2ee;border-radius:8px;color:#283654;background:white;font:inherit;padding:6px 8px}
 .line-feedback .lf-wide {grid-column:span 2}
 .line-feedback .lf-hold {align-self:center;color:#596686}

@@ -19,7 +19,7 @@ import {
   type Workspace,
 } from "../../features/production-scheduling/line-plan.js";
 import { buildTrial, type BatchPreview } from "../../features/production-scheduling/line-batch.js";
-import type { BatchSpec, Plan, Release, Seed } from "../../features/production-scheduling/line-types.js";
+import { accountedQuantity, type BatchSpec, type Plan, type Release, type Seed } from "../../features/production-scheduling/line-types.js";
 
 const view = ["order.view", "schedule.view"] as const;
 type Data = Omit<Workspace, "undo" | "redo" | "rows" | "source"> & { bindings: Bindings; back: number[]; forward: number[] };
@@ -46,7 +46,7 @@ async function load(c: PoolClient, actor: TrustedIdentity, edition?: LocalEditio
   const drift = !!prior && (!same(prior.bindings, bindings) || !same(prior.live.groups, live.groups));
   const quantities = new Map(raw.map((r) => [r.j, r.q - (r.reserved ?? 0)]));
   for (const l of data.plan.slots)
-    quantities.set(l.order, (quantities.get(l.order) ?? 0) - l.q - (l.shortClose?.quantity ?? 0));
+    quantities.set(l.order, (quantities.get(l.order) ?? 0) - accountedQuantity(l));
   const conflict = !!prior?.editing && (drift || [...quantities.values()].some((n) => n < 0));
   if (drift) {
     data.live = live;
@@ -110,7 +110,7 @@ export function lineHistory(pool: Pool, actor: TrustedIdentity) {
     ).rows.map((r) => r.release),
   );
 }
-async function record(
+async function recordJournal(
   c: PoolClient,
   user: TrustedIdentity,
   s: Data,
@@ -129,6 +129,8 @@ async function record(
     "INSERT INTO production_board_journal(revision,actor_id,request_id,action,plan,release) VALUES($1,$2,$3,$4,$5,$6)",
     [s.revision, user.internalUserId, action.requestId, action, s.plan, publish ? s.base : null],
   );
+}
+async function recordWorkspace(c: PoolClient, s: Data) {
   await c.query(
     "INSERT INTO production_board_workspace(data) VALUES($1) ON CONFLICT(singleton) DO UPDATE SET data=excluded.data",
     [s],
@@ -281,11 +283,14 @@ export async function writeLines(pool: Pool, actor: TrustedIdentity, body: Recor
     } catch (e) {
       return invalid(e);
     }
-    const orderIds = publish || a.mode === "feedback" ? await syncLines(c, user, id, rows, prev, s.live, s.bindings) : [];
+    // The receipt, execution, journal and workspace commit or roll back together.
+    // The native balance check needs to see this revision's finish disposition.
     s.revision++;
-    await record(c, user, s, body, publish, initial);
+    await recordJournal(c, user, s, body, publish, initial);
+    const orderIds = publish || a.mode === "feedback" ? await syncLines(c, user, id, rows, prev, s.live, s.bindings) : [];
+    await recordWorkspace(c, s);
     return { result: { status: "applied" as const, requestId: id }, orderIds };
   });
-  if (result.status === "rejected") planFail(result.error.status, result.error.code);
-  return readLines(pool, actor, edition);
+  if (result.status === "rejected") return { error: result.error, receipt: result };
+  return { ...await readLines(pool, actor, edition), receipt: result };
 }

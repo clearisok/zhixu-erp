@@ -13,6 +13,11 @@ import { executeProductionResourceCommand, type ProductionResource } from "../pr
 import { parseProductionResourceCommand, type ProductionResourceType } from "../production-resources/contract.js";
 import { type PlanData, type PlanIntent } from "../production-scheduling/contract.js";
 import { createAinuokeSalesOrder } from "../sales-orders/service.js";
+import { boardCommand, type BoardBody } from "../../features/production-scheduling/server/production-command.js";
+import { createProductionPlanClient } from "../../features/production-scheduling/server/production-plan-client.js";
+import {
+  saveProductionPlanPending, readProductionPlanPending, acknowledgeProductionPlanPending,
+} from "../../features/production-scheduling/server/production-plan-outbox.js";
 import { factoryDate } from "../../features/production-scheduling/line-board-display.js";
 import { pendingQty, type Workspace } from "../../features/production-scheduling/line-plan.js";
 import { startDisposablePostgres } from "./postgres-container.js";
@@ -255,6 +260,10 @@ test(
         planData({ plannedQuantity: "100", dates: { mode: "manual_fixed", startDate: today, endDate: today } }),
       ),
     );
+    // A native placeholder has zero quantity and a zero daily rate. It remains
+    // available in order details without consuming capacity or blocking edits.
+    await save(await createIntent(a, planData({ plannedQuantity: "0", executorId: secondGroup.id,
+      dates: { mode:"manual_fixed", startDate:today, endDate:today } })));
     const read = async () => {
       const res = await request("/lines");
       assert.equal(res.status, 200, res.text);
@@ -281,10 +290,51 @@ test(
     assert.equal((await request("/lines", payload({ mode: "start" }), viewer.cookie)).status, 403);
     assert.equal((await request("/lines/kits?order=" + row.j)).status, 403);
     assert.equal((await request("/lines", payload({ mode: "reset" }))).status, 422);
-    const stale = payload({ mode: "start" });
-    const first = await send({ mode: "start" });
-    assert.equal((await request("/lines", first)).body.revision, w.revision);
-    assert.equal((await request("/lines", stale)).status, 409);
+    // Lost response after commit. A reload must recover this exact operation,
+    // distinguish a different payload under the same id and never start twice.
+    const cache = new Map<string, string>();
+    const tab = {
+      getItem: (key: string) => cache.get(key) ?? null,
+      setItem: (key: string, value: string) => { cache.set(key, value); },
+      removeItem: (key: string) => { cache.delete(key); },
+    };
+    const scope = { userId: editor.actor.userId };
+    const first = boardCommand(payload({ mode: "start" }) as BoardBody);
+    const stale = boardCommand(payload({ mode: "start" }) as BoardBody);
+    const different = boardCommand({ ...first.intent.body, mode: "undo" });
+    const asEditor: typeof fetch = async (path, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set("Origin", base);
+      headers.set("Cookie", editor.cookie);
+      return fetch(base + path, { ...init, headers });
+    };
+    const client = createProductionPlanClient(asEditor);
+    const disconnected = createProductionPlanClient(async (path, init) => {
+      assert.equal(init?.body, JSON.stringify(first.intent.body));
+      const response = await asEditor(path, init);
+      assert.equal(response.status, 200, await response.text());
+      throw new Error("response lost");
+    });
+    saveProductionPlanPending(tab, scope, first);
+    assert.equal((await client.receipt(first)).state, "unknown");
+    await assert.rejects(disconnected.executeBoard(first), /response lost/);
+    const recovered = readProductionPlanPending(tab, scope)!;
+    assert.deepEqual(recovered, first);
+    assert.throws(() => saveProductionPlanPending(tab, scope, stale), /locked/);
+    assert.throws(() => acknowledgeProductionPlanPending(tab, scope, different), /locked/);
+    await assert.rejects(client.receipt(different));
+    const known = await client.receipt(recovered);
+    assert.equal(known.state, "known");
+    assert.equal(known.result?.status, "applied");
+    acknowledgeProductionPlanPending(tab, scope, recovered);
+    assert.equal(readProductionPlanPending(tab, scope), null);
+    const replay = await client.executeBoard(first);
+    assert.equal(replay.outcome.replayed, true);
+    assert.equal(replay.workspace!.revision, w.revision + 1);
+    w = replay.workspace!;
+    assert.equal((await client.execute(stale)).status, "rejected");
+    assert.equal((await client.receipt(stale)).result?.status, "rejected");
+    assert.equal((await read()).revision, w.revision);
     const dest = w.live.groups.find((g) => g.home === secondGroup.id)!.groupNo;
     const edit = {
       kind: "place",
@@ -360,10 +410,15 @@ test(
         send({ mode: "feedback", input: { action, id: additional.id, date: today, completed, ...extra } });
       await confirm("start", 0);
       await confirm("progress", 90, { output: 90 });
-      await confirm("finish", 90, { registered: 90, shortClose: { confirmedBy: "跟单", reason: "授权短装" } });
+      await confirm("finish", 90, { registered: 90 });
       assert.equal((await summary(newOrder)).completedQuantity, "90");
       assert.equal(pendingQty((await read()).live, added), 0);
-      assert.equal(w.live.slots.find((l) => l.id === additional.id)?.shortClose?.quantity, 10);
+      const closed = w.live.slots.find((l) => l.id === additional.id)!;
+      assert.equal(closed.endDifference, 10);
+      assert.equal(closed.shortClose, undefined);
+      assert.equal((await summary(newOrder)).remainingQuantity, "0");
+      assert.equal((await summary(newOrder)).outstandingPlannedQuantity, "0");
+      assert.equal((await summary(a)).assignmentCount, 3);
     }
     const idleGroup = await resource("groups", {
       name: "合成待料组",
@@ -395,6 +450,33 @@ test(
     });
     assert.equal((await summary(idleOrder)).remainingQuantity, "100");
     assert.equal(pendingQty((await read()).live, idleRow), 100);
+    const split = await order();
+    const splitGroups: string[] = [];
+    for (const i of [0, 1]) {
+      const group = await resource("groups", {
+        name: "分段组" + i, shortName: "分" + i, enabled: true, remark: "", productionSiteId: site.id, sortOrder: 3 + i,
+      });
+      splitGroups.push(group.id);
+      await save(await createIntent(split, planData({
+        plannedQuantity: i ? "30" : "50", executorId: group.id, dates: { mode: "manual_fixed", startDate: today, endDate: today },
+      })));
+    }
+    w = await read();
+    const splitRow = w.rows.find(x => x.oid === split)!;
+    for (const [i, qty] of [48, 30].entries()) {
+      const groupNo = w.live.groups.find(g => g.home === splitGroups[i])!.groupNo;
+      const planned = w.live.slots.find(l => l.group === groupNo)!;
+      const input = { date: today, id: planned.id };
+      await send({ mode: "feedback", input: { ...input, action: "start", completed: 0 } });
+      await send({ mode: "feedback", input: { ...input, action: "progress", completed: qty, output: qty } });
+      await send({ mode: "feedback", input: { ...input, action: "finish", completed: qty, registered: qty } });
+      const snap = await summary(split);
+      assert.equal(snap.completedQuantity, i ? "78" : "48");
+      assert.equal(snap.outstandingPlannedQuantity, i ? "0" : "30");
+      assert.equal(snap.remainingQuantity, "20");
+      assert.equal(snap.accountedQuantity, "80");
+      assert.equal(pendingQty((await read()).live, splitRow), 20);
+    }
     assert.deepEqual(errors, []);
   },
 );

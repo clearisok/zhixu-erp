@@ -183,7 +183,7 @@ export function checkPlan(p: Plan, rows: Seed[], publishing = false) {
         Number.isSafeInteger(s.completed) &&
         s.completed >= 0 &&
         s.completed <= s.q &&
-        (positive(s.q) || (s.q === 0 && s.state === "paused")),
+        (positive(s.q) || (s.q === 0 && (s.state === "paused" || (s.state === "done" && !!s.endDifference)))),
       "请核对计划量、日产与完成数量",
     );
     requireLine(validDate(s.start) && validDate(s.end) && s.end >= s.start, "生产日期无效");
@@ -215,6 +215,9 @@ export function checkPlan(p: Plan, rows: Seed[], publishing = false) {
           "请核对暂停余量的恢复条件或调整急单后的返排日期",
         );
       }
+    if (s.endDifference !== undefined)
+      requireLine(s.state === "done" && !s.shortClose && positive(s.endDifference) && s.original === accountedQuantity(s),
+        "结束差额与原排量不符");
     if (s.shortClose)
       requireLine(
         s.state === "done" &&

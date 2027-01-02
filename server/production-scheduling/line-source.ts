@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import type { Group, Line, Plan, Seed } from "../../features/production-scheduling/line-types.js";
 import { factoryDate } from "../../features/production-scheduling/line-board-display.js";
 import { readMaterialColors } from "../cargo/material-colors.js";
-import { listPlanGroups, listPlanOrders, type PlanOrderSummary, readPlanOrderSummaries } from "./read-model.js";
+import { boardFinishJoin, listPlanGroups, listPlanOrders, type PlanOrderSummary, readPlanOrderSummaries } from "./read-model.js";
 import { planFail, planHash } from "./repository.js";
 
 export type Binding = { aid: string; version: number; execution: number };
@@ -18,6 +18,7 @@ export type Native = {
   end: string;
   status: string | null;
   completed: string | null;
+  finished: boolean;
   actualStart: string | null;
   actualEnd: string | null;
   version: number;
@@ -42,10 +43,13 @@ export async function nativeRows(c: PoolClient, groups: string[]) {
       `SELECT a.id aid,a.sales_order_id oid,a.production_group_id gid,
     a.queue_sequence::float8 seq,a.planned_quantity::text q,a.daily_output_snapshot::text daily,
     a.planned_start_date::text start,a.planned_end_date::text "end", a.version,
-    e.status,e.completed_quantity::text completed,e.actual_start_date::text "actualStart",
+    finish.revision IS NOT NULL AS finished,e.status,e.completed_quantity::text completed,e.actual_start_date::text "actualStart",
     e.actual_completed_date::text "actualEnd",coalesce(e.version,0) execution
     FROM production_schedule_assignments a LEFT JOIN production_schedule_executions e ON e.assignment_id=a.id
+    ${boardFinishJoin}
     WHERE a.production_group_id=ANY($1::uuid[]) AND a.status='planned'
+      -- A legacy zero placeholder stays in the native ledger, not the capacity queue.
+      AND (a.planned_quantity>0 OR e.completed_quantity>0)
     ORDER BY a.production_group_id,a.queue_sequence,a.created_at,a.id`,
       [groups],
     )
@@ -127,7 +131,8 @@ export async function boardSource(c: PoolClient, old?: { live: Plan; bindings: B
         list.push(daily);
         histories.set(style, list);
       }
-    assigned.set(a.oid, (assigned.get(a.oid) ?? 0) + q);
+    const gap = done && a.finished ? Math.max(0, Number(a.q) - completed) : 0;
+    assigned.set(a.oid, (assigned.get(a.oid) ?? 0) + q + gap);
     first.set(a.oid, a);
     if (prior && old?.bindings[id]?.version === a.version && old.bindings[id].execution === a.execution) {
       lines.push(prior);
@@ -144,7 +149,8 @@ export async function boardSource(c: PoolClient, old?: { live: Plan; bindings: B
       daily,
       start,
       end: end < start ? start : end,
-      state: done ? (q ? "done" : "paused") : a.status ? "online" : "planned",
+      ...(gap ? { original: Number(a.q), endDifference: gap } : {}),
+      state: done ? (q || a.finished ? "done" : "paused") : a.status ? "online" : "planned",
       ...(a.status ? { actualStart: start } : {}),
       ...(done ? { actualEnd: end } : {}),
       ...(a.status && completed ? { reportedThrough: a.actualEnd || start } : {}),

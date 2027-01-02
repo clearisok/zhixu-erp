@@ -123,8 +123,11 @@ test("调整日产与手填下线只更新本款，不影响实绩和后单", ()
   assert.throws(() => act(online, { action: "forecast", completed: 20, daily: 400 }), /不改变实绩/);
 });
 
-test("累计到计划量仍需手动下线，不能重复下线或少报下线", () => {
-  assert.throws(() => act(report, { action: "finish", completed: 5000, date: "2027-01-05" }), /尚有余量/);
+test("足量仍需手动下线，实产不足也可结束且不能重复下线", () => {
+  const ended = act(report, { action: "finish", completed: 5000, date: "2027-01-05" });
+  assert.equal(ended.slots[0].endDifference, 1000);
+  assert.equal(ended.slots[0].completed, 5000);
+  assert.equal(pendingQty(ended, seeds[0]), pendingQty(report, seeds[0]));
   const full = act(report, { action: "progress", completed: 6000, date: "2027-01-06" });
   assert.equal(full.slots[0].state, "online");
   assert.throws(() => act(full, { ...pause, completed: 6000, date: "2027-01-06" }), /已全部完成/);
@@ -485,7 +488,7 @@ test("拒绝空跟单、无原因、未对账、零件或足量短装和伪造�
     { action: "pause" as const, reason: "临时插单" },
     { registered: undefined },
     { registered: 599 },
-    { shortClose: undefined },
+
   ])
     assert.throws(() => closeWith(v));
   const done = closeWith();
@@ -524,4 +527,26 @@ test("日报保留已确定的计划下线日，显式采用才按推算重新�
   );
   assert.equal(adopted.slots[0].end, line.forecastEnd);
   assert.equal(adopted.slots[0].manualEnd, undefined);
+});
+
+test("排入 1000 实产 980：下线留痕，暂停释放 20，其他段不受影响", () => {
+  const slot = { ...dailyPlan.slots[0], q: 1000, completed: 980, actualByDate: {"2026-12-30": 980} };
+  const p = { ...dailyPlan, slots:[slot] };
+  const rows = [{...shortRows[0],q:1000}];
+  const input = {id:slot.id, date:"2026-12-30", completed:980,registered:980};
+  const finish = applyFeedback(p,rows,{...input,action:"finish"},input.date);
+  const paused = applyFeedback(p,rows,{...input,action:"pause",reason:"插单",details:"剩余20件"},input.date);
+  checkPlan(finish,rows);
+  checkPlan(paused,rows);
+  assert.equal(pendingQty(finish,rows[0]),0);
+  assert.equal(pendingQty(paused,rows[0]),20);
+  const ended=finish.slots[0];
+  assert.equal(ended.completed,980);
+  assert.equal(ended.original,1000);
+  assert.equal(ended.endDifference,20);
+  assert.equal(ended.shortClose,undefined);
+  assert.equal(ended.settlement?.difference,0);
+  assert.match(changesBetween(p,finish)[0].reason,/结束差额 20 件/);
+  ended.endDifference=1;
+  assert.throws(()=>checkPlan(finish,rows),/结束差额/);
 });

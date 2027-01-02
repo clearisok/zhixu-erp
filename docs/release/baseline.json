@@ -8582,6 +8582,27 @@
       "sha256": "1506996bcd7627e686a750d39c191f6d779c74b213e93ca11ebe6ddb3dca42b0",
       "supersedes": "next-332-personal-idle-decisions-20270101",
       "changeReason": "Record D334 for the R16 migration and its production data boundaries. Preserve previous decisions."
+    },
+    {
+      "id": "next-334-sync-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "894f36f5f59270b09fcb32d0a9d774092af6317b",
+      "sha256": "9f49aa5c19b18fbedac1c425da3a05f541d0db16ace1bf4003cde26417d66714",
+      "mergeOf": [
+        "next-309-344-contract-sync-decisions-20270102",
+        "next-334-production-decisions-20270101"
+      ],
+      "changeReason": "Keep all main decisions and R16 planning. Move the unreleased board migration after the toolbox grants."
+    },
+    {
+      "id": "next-334-sync-planning-20270102",
+      "kind": "document",
+      "path": "docs/features/SERVER_PRODUCTION_PLANNING.md",
+      "recordedAtSha": "894f36f5f59270b09fcb32d0a9d774092af6317b",
+      "sha256": "5ac36e410ed762a275814a800eb53b2772a94597952a11992c9ee4e78efc6866",
+      "supersedes": "next-334-production-planning-20270101",
+      "changeReason": "Keep the monthly execution review, exclude domestic issues and preserve the original toolbox migration."
     }
   ],
   "pages": [

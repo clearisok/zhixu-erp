@@ -69,17 +69,17 @@ import "./line-board.css";
 const API = "/api/v1/production-scheduling/lines";
 const tabs = { groups: "生产组", orders: "未排订单", warnings: "计划异常", materials: "动态齐套" };
 type View = keyof typeof tabs;
-type Props = { onDetail: (oid: string, historyOnly?: boolean) => void; revision: number; nativeBlocked: boolean };
+type Props = { post: (body: import("../server/production-command").BoardBody) => Promise<Workspace>; onDetail: (oid: string, historyOnly?: boolean) => void; revision: number; nativeBlocked: boolean };
 type Dialog = "discard" | "review" | "history" | "flow";
 const valid = (key: string | null): View => (key === "orders" || key === "warnings" || key === "materials" ? key : "groups");
 const message = (e: unknown) => (e instanceof Error ? e.message : "操作未完成");
-async function request<T>(body?: object, history = false, preview = false): Promise<T> {
+async function request<T>(preview?: object, history = false): Promise<T> {
   const r = await fetch(API + (preview ? "/preview" : history ? "/history" : ""), {
-    method: body ? "POST" : "GET",
+    method: preview ? "POST" : "GET",
     credentials: "same-origin",
     cache: "no-store",
     headers: { "Content-Type": "application/json", "X-Zhixu-Request": "1" },
-    body: body ? JSON.stringify(body) : undefined,
+    body: preview ? JSON.stringify(preview) : undefined,
   });
   const data = await r.json();
   if (!r.ok) {
@@ -120,7 +120,7 @@ function queueStats(plan: Plan, active: Seed[]) {
   });
 }
 
-export default function PlanningWorkspace({ onDetail, nativeBlocked, revision }: Props) {
+export default function PlanningWorkspace({ onDetail, nativeBlocked, revision, post: submitBoard }: Props) {
   const today = useFactoryDay();
   const params = useSearchParams(),
     session = useServerSession();
@@ -317,7 +317,7 @@ export default function PlanningWorkspace({ onDetail, nativeBlocked, revision }:
           <Button
             disabled={busy}
             onClick={() =>
-              void request<Workspace>({
+              void submitBoard({
                 mode: "discard",
                 revision: w.revision,
                 source: w.source,
@@ -382,7 +382,7 @@ export default function PlanningWorkspace({ onDetail, nativeBlocked, revision }:
     let old = w;
     try {
       const post = (action: Action) =>
-        request<Workspace>({ ...action, revision: old.revision, source: old.source, requestId: crypto.randomUUID() });
+        submitBoard({ ...action, revision: old.revision, source: old.source, requestId: crypto.randomUUID() });
       if (a.mode === "edit" && !old.editing) {
         old = await post({ mode: "start" });
         set(old);
@@ -417,7 +417,7 @@ export default function PlanningWorkspace({ onDetail, nativeBlocked, revision }:
         const line = next.live.slots.find((x) => x.id === a.input.id)!;
         choose(line.group);
         record(!a.choice && line.end !== old.live.slots.find((l) => l.id === line.id)?.end ? line.group : 0);
-        notice = line.shortClose
+        notice = line.endDifference ? "已下线 · 实产 " + amount(line.completed) + " · 结束差额 " + amount(line.endDifference) : line.shortClose
           ? "已结单 · 实产 " + amount(line.completed) + " · 短装 " + amount(line.shortClose.quantity)
           : line.state === "paused"
             ? amount((line.original || 0) - line.completed) + " 已退回待排区"
@@ -1144,7 +1144,7 @@ export default function PlanningWorkspace({ onDetail, nativeBlocked, revision }:
                                 ? "当时返排 " + amount((s.original || s.q) - s.q) + " · " + s.reason
                                 : s.shortClose
                                   ? "短装结单 " + amount(s.shortClose.quantity)
-                                  : "已完成"}
+                                  : s.endDifference ? "结束差额 " + amount(s.endDifference) : "已完成"}
                             </span>
                           </button>
                         ))}
@@ -1190,7 +1190,7 @@ export default function PlanningWorkspace({ onDetail, nativeBlocked, revision }:
           busy={held}
           error={err}
           close={close}
-          preview={(spec) => request<BatchPreview>({ spec, revision: w.revision, source: w.source }, false, true)}
+          preview={(spec) => request<BatchPreview>({ spec, revision: w.revision, source: w.source })}
           apply={(spec, digest) => send({ mode: "batch", spec, digest })}
         />
       )}
@@ -1278,6 +1278,7 @@ export default function PlanningWorkspace({ onDetail, nativeBlocked, revision }:
                               : "下线"}{" "}
                       · {amount(s.q)}
                       {s.completed ? " · 完成 " + amount(s.completed) : ""}
+                      {s.endDifference ? " · 结束差额 " + amount(s.endDifference) : ""}
                       {s.details ? " · " + s.details : ""}
                     </div>
                   ))}
