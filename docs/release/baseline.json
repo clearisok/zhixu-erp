@@ -8630,6 +8630,18 @@
         "next-335-cost-receipts-main-20270102"
       ],
       "changeReason": "保留 #344 国内领料补采和出运故障隔离修订、先前 #340 附件防重决定及 #335 核算保存与查回决定。"
+    },
+    {
+      "id": "next-335-cost-receipts-343-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "8adc39d64b9547df7c7c43ae88dfb51d544eda57",
+      "sha256": "38b934eb7734843f153ded68a6183b92a3bb5cb83a1f8f5746e5e3a228dce001",
+      "mergeOf": [
+        "next-login-342-344-decisions-20270102",
+        "next-335-cost-receipts-344-decisions-20270102"
+      ],
+      "changeReason": "保留 #343 登录前访问限制及两处旧决定的替代说明，同时保留 #335 的核算回执、#344 领料补采和 #340 附件防重证据。"
     }
   ],
   "pages": [

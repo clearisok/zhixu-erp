@@ -11,11 +11,13 @@ import { validateBaseline, manifestPath, cssImports, isUiPath, readEvidenceBlob,
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const original = JSON.parse(readFileSync(path.join(repository, manifestPath), 'utf8'));
 const commits = new Set([original.baselineSha, ...original.evidence.flatMap(item => [item.recordedAtSha, item.renderedSourceSha]), ...original.runtimeSnapshots.map(item => item.sourceSha), ...original.capabilities.flatMap(item => Object.values(item.statusEvidence).map(claim => claim.sourceSha))].filter(Boolean));
-// The repository's document history and screenshots together exceed a single
-// 64 MiB payload. Use exactly two bounded reads, without changing the reader.
+// Document history alone exceeds 64 MiB. Partition by digest prefix so
+// repeated content stays together. Both reads keep the original size limits.
+// The digest is used only for grouping. Verify every Git blob below.
+const firstBatch = item => /^[0-7]/.test(item.sha256);
 const frozenBlobs = new Map([
-  ...readEvidenceBlobs(repository, original.evidence.filter(item => item.kind === 'document')),
-  ...readEvidenceBlobs(repository, original.evidence.filter(item => item.kind !== 'document')),
+  ...readEvidenceBlobs(repository, original.evidence.filter(firstBatch)),
+  ...readEvidenceBlobs(repository, original.evidence.filter(item => !firstBatch(item))),
 ]);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
