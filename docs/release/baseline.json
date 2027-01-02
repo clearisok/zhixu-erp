@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "4ecbfdbb3f5131225794f95832bf8d9ac76d48d9",
+  "baselineSha": "c92caff17308eacd328d8a5668bdfb2b5a6ab998",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8597,6 +8597,24 @@
         "next-login-342-main-decisions-20270102"
       ],
       "changeReason": "在 #343 同步含 #344 的主线，保留 D309 补采隔离、D326-F 合同附件防重和 D342 登录前可见范围的全部历史。"
+    },
+    {
+      "id": "next-354-material-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "758dace798f9f7d7a9d59a3fb45bd00ddb41c4f7",
+      "sha256": "5f47a383b02f0c948c86507a9ed9d062cbfe3420ace6433e0d54a93a54ddf758",
+      "supersedes": "next-309-313-navigation-rules-20270101",
+      "changeReason": "记录经用户批准的逐单申购拆分合并和局部保留口径，保留历史规则。"
+    },
+    {
+      "id": "next-354-material-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "758dace798f9f7d7a9d59a3fb45bd00ddb41c4f7",
+      "sha256": "1aa275193f700f3e923ece4887d4b669882168d389e575c05947cb55a7f64305",
+      "supersedes": "next-login-342-344-decisions-20270102",
+      "changeReason": "记录 D354。仅在完整的 Next 逐单报表中逐物料核验，原报表和身份保护不变。"
     }
   ],
   "pages": [

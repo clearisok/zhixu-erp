@@ -7,3 +7,5 @@
 本轮只调整 Next 逐单申购变更。能证明的拆合采用新明细，未能确认的物料保留旧值并单独待核，不阻塞同单其他行。多对多变更仍需核对。没有界面改版或数据迁移。
 
 分支 `feat/module-354`。逐单读取和接收验证共用规则，保持 Next 各端配置。发布前核验完整 CI、三端版本及备份，下一批真实回执须单独核对。
+
+[实现与测试](https://github.com/clearisok/zhixu-erp/commit/758dace798f9f7d7a9d59a3fb45bd00ddb41c4f7)。从上述基线复验发布清单、Next 构建和回归。以 [#354](https://github.com/clearisok/zhixu-erp/issues/354) 的最终测试和部署回执为准。
