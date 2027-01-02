@@ -9,3 +9,5 @@
 分支 `feat/module-354`。逐单读取和接收验证共用规则，保持 Next 各端配置。发布前核验完整 CI、三端版本及备份，下一批真实回执须单独核对。
 
 [实现与测试](https://github.com/clearisok/zhixu-erp/commit/758dace798f9f7d7a9d59a3fb45bd00ddb41c4f7)。从上述基线复验发布清单、Next 构建和回归。以 [#354](https://github.com/clearisok/zhixu-erp/issues/354) 的最终测试和部署回执为准。
+
+基线测试读取历史文档时达到单批 64 MiB 限制。仅调整测试输入分组，保留全部 930 条证据、原读取上限和每条摘要断言。发布检查通过，192 项回归通过。构建后另跑物料追踪、跟进和变更页面集成检查 26 项通过。
