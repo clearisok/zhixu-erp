@@ -38,13 +38,20 @@ class RemoteSessions:
             reply = request(dict(actor=actor, generation=key, action=action))
             if reply.get("status") == "connected" and self.active.get(actor) == key:
                 return "connected"
-            self.drop(actor)
+            # Timeouts, lost replies and a fenced link prove neither expiry
+            # nor consent to another login. Keep the handle but fail closed.
+            if self.active.get(actor) != key or reply != {"status": "idle", "error": "expired"}:
+                return "unavailable"
+            self.active.pop(actor, None)
             return "idle"
         require(action == "login")
         self.drop(actor)
         key = message["generation"]
         require(str(UUID(key, version=4)) == key)
-        status = request(message, 14.5).get("status")
+        reply = request(message, 14.5)
+        if reply == {"error": "login_busy"}:
+            return "busy"
+        status = reply.get("status")
         if status == "connected":
             self.active[actor] = key
         return status if status in ("connected", "seats", "rejected") else "unavailable"

@@ -48,7 +48,7 @@ export function readStatus(
             : record.status;
   return { status, at: last ? new Date(last).toISOString() : null };
 }
-async function status(binding: string): Promise<Continuity> {
+async function observation(): Promise<unknown> {
   const f = await open(
     "/edge-status/continuity.json",
     constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
@@ -62,16 +62,28 @@ async function status(binding: string): Promise<Continuity> {
         !(s.mode & 0o037) &&
         s.size <= 2048,
     );
-    return readStatus(JSON.parse((await f.readFile()).toString()), binding);
+    return JSON.parse((await f.readFile()).toString());
   } finally {
     await f.close();
   }
+}
+export function recoveryMarker(value: unknown, binding: string, now = Date.now(), since = 0) {
+  const record = value as { personal?: boolean; recovery?: unknown; now: number };
+  // Public collection freshness does not govern personal accounts.
+  const state = readStatus(value, binding, now);
+  return state.status !== "paused" && record.personal === true &&
+    record.now >= since && now >= record.now && now - record.now < 15000 &&
+    typeof record.recovery === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(record.recovery)
+    ? record.recovery : null;
+}
+export async function personalRecoveryMarker(binding: string, since: number) {
+  return recoveryMarker(await observation(), binding, Date.now(), since);
 }
 export async function withStatus(
   index: MaterialIndex,
   binding: string,
 ): Promise<MaterialIndex> {
-  const continuity = await status(binding).catch((): Continuity => ({
+  const continuity = await observation().then(value => readStatus(value, binding)).catch((): Continuity => ({
     status: "offline",
     at: null,
   }));

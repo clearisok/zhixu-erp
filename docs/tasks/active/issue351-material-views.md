@@ -1,5 +1,19 @@
 # Next 物料详情 · 显示字段 · Refs #351
 
+## v1.1 文案和交付范围
+
+[Codex 转录用户决定](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8300220098)，来源为 2027-01-02 13:51（Asia/Shanghai）本次对话。
+
+> 等 CI 全部通过后，将 #352 合入主线，暂时不要部署。
+
+> 不需要全部26列，需要全部列。
+
+物料详情的最后一个按钮只显示「全部列」。此前的自建视图、更多字段组和选中状态不变。点「全部列」后仍显示并导出所有 26 个字段，继续使用原接口参数。核对零个、一个及多个自建视图的顺序，刷新、删除最后一组和导出结果。以下 v1 截图仅记录改名前的版本。
+
+从干净的 `feat/351-material-views` · `b14f3c40f85fcd678420d839fa9b048f81a034f4` 同步已合入 [#349](https://github.com/clearisok/zhixu-erp/pull/349) 的 main `1728959f396ab442df32af9f2e438147b75785d0`。保留两边的决策、索引和[状态与接力记录](../completed/2027-01-02-352-sync-349/)，发布自测沿用主线每批 64 项的读取方式。仅 [#352](https://github.com/clearisok/zhixu-erp/pull/352) 最终提交的 CI 全部通过后可合入 main，不部署。
+
+## v1 原始要求与历史对照
+
 [现有功能改进 v1](https://github.com/clearisok/zhixu-erp/issues/351) · 2027-01-02 12:55（Asia/Shanghai）。Codex 转录用户决定，来源为本次对话中的文字指令及视图栏截图。版本号用于追溯本次改动，原截图未上传。
 
 > 这里将前三个默认的去掉，然后将全部列放在用户自己创建的视图之后，就是放在尾部。

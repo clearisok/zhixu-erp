@@ -1,9 +1,9 @@
 {
-  "baselineSha": "c92caff17308eacd328d8a5668bdfb2b5a6ab998",
+  "baselineSha": "1728959f396ab442df32af9f2e438147b75785d0",
   "level": "V2",
   "pages": ["material"],
   "paths": ["features/next-desk/material-desk.tsx"],
-  "visibleDifference": "物料详情移除常用列、入库、出运三个预设和回到常用列的入口。自建视图及更多字段组在前，全部 26 列在末尾。无有效选择时显示全部列。",
+  "visibleDifference": "物料详情移除常用列、入库、出运三个预设和回到常用列的入口。自建视图及更多字段组在前，「全部列」在末尾，不显示列数。无有效选择时显示全部列。",
   "approval": {
     "status": "user-approved",
     "reference": "docs/tasks/active/issue351-material-views.md"

@@ -11,7 +11,7 @@ import {
   type PersonalPort,
 } from "./contract.js";
 
-export function accountPort(socketPath: string): PersonalPort {
+export function accountPort(socketPath: string, edgeOnly = false): PersonalPort {
   return (actor, command) =>
     new Promise((resolve) => {
       const unavailable = () => resolve({ error: "unavailable" });
@@ -83,7 +83,10 @@ export function accountPort(socketPath: string): PersonalPort {
         req.destroy();
         unavailable();
       });
-      req.end(JSON.stringify({ actor, command }));
+      // A stale or non-edge daemon must refuse a recovery instead of
+      // interpreting it as a local login. No browser accepts this envelope.
+      const restricted = edgeOnly && (command.action === "auto" || command.action === "connect");
+      req.end(JSON.stringify({ actor, command: restricted ? { ...command, edgeOnly: true } : command }));
     });
 }
 
