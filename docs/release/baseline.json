@@ -9239,6 +9239,27 @@
       "sha256": "078d3f512fc5620270a2275620019f386ef4b7590e9444dba5c19330c8b52a3d",
       "supersedes": "next-335-cost-receipts-350-decisions-20270102",
       "changeReason": "依据 #341 v4 批准范围，明确同船多票到港与按实际分配数量分批到厂，保留原签收和待核依据。"
+    },
+    {
+      "id": "next-341-v4-sync361-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "cd69d62ea7ee3773ca456f8537ee9b68505a7f38",
+      "sha256": "922c12ac4fbeb6f604f44bdb32f0fac049e6b22e5b3a1bf8dd4c7ee1ac27793e",
+      "supersedes": "next-341-v4-rules-20270102",
+      "changeReason": "#361 同步后核实 D341-V4 到港、分批到厂与实收规则沿用原分支完整内容。"
+    },
+    {
+      "id": "next-341-v4-sync361-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "cd69d62ea7ee3773ca456f8537ee9b68505a7f38",
+      "sha256": "b7e3c359df67c98b4a48ea7b0f189cbd3c1b843f9f49c7d8395511dcc6e6f7ac",
+      "mergeOf": [
+        "next-341-v4-decisions-20270102",
+        "next-358-upload-sync-decisions-20270102"
+      ],
+      "changeReason": "在 #361 主线同步提交保留双方原文，合并 D358 物料连续浏览和 D341-V4 分批实收的决策依据。"
     }
   ],
   "pages": [

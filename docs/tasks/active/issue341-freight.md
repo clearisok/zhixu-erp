@@ -16,3 +16,9 @@
 ## 隔离验证
 
 PostgreSQL 使用一次性库和合成单据。覆盖一次多票回滚、选择范围、权限、变更与过期、并发与超收、旧整票互锁、凭据补齐仍待核、独立快递、历史补录、物料缺口和排单到货份额。测试入口见 [跟单与出运](../../../server/integration/next-follow-up.integration.test.mjs) 和 [受限角色](../../../server/integration/material-field-groups.integration.test.mjs)。
+
+## 同步主线后的核验
+
+按[原 #341 开发分支同步范围](https://github.com/clearisok/zhixu-erp/issues/341#issuecomment-8298706567)，从 `36e43307e7679be8c15f890cfa7a7de19c2c67f6` 同步已核实的 #361 主线 `3f1560333baf1f02ce0082479e5cb1f2c28ef813`。整合提交 `cd69d62ea7ee3773ca456f8537ee9b68505a7f38` 完整保留 D358 和 D341-V4。物料连续浏览的读取版本包含到货事件，防止翻页中途跨已收版本拼接。
+
+首次默认构建缺少 Next 参数。使用干净提交执行 `sh ops/junto-next/build.sh` 后复测，预约出运样例改从全部批次检查页面刷新和权限收回。未引用正式库。历史文档校验在更新证据、索引、状态和真实整合提交后通过。首轮 lint 扫到了忽略目录中的旧构建输出，复测仅排除该临时目录，未改变项目检查规则。

@@ -2279,7 +2279,11 @@ test("Freight: partial quantities across days increment exactly once including s
     factoryFor(initial, id, [{ line: "0".repeat(32), amount: 1 }]),
     409,
   );
+  const revision = async () => (await f.read("buyer", { scroll: 1, page: 0 })).revision;
+  const beforeReceipt = await revision();
+  assert.match(beforeReceipt, /^[a-f0-9]{64}$/);
   await request("buyer", freightApi, { ...amount(initial, 25), day: day(-1) });
+  assert.notEqual(await revision(), beforeReceipt);
   const partial = await get();
   assert.equal(partial.freight[id].canPort, false);
   assert.equal(partial.freight[id].last, day(-1));
