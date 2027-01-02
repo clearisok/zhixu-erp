@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "ae6a0f6d4de2e338ad9b414a281687bae7191e86",
+  "baselineSha": "54a8dfe2decb003f8dc5237bf5b0a5f8dee9bc31",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -9035,6 +9035,18 @@
         "next-335-cost-receipts-352-decisions-20270102"
       ],
       "changeReason": "同步 #355 后保留 D353 合同复核与上传授权分离、D351 物料详情视图、D354 逐单物料规则、D348 个人会话恢复及 D335 核算保存与关停保护。"
+    },
+    {
+      "id": "next-335-cost-receipts-336-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "7a603c24c862c1f80b8c8e66bb18bee9969c4522",
+      "sha256": "896d9b03736f660bde8f3a8721bdfd7895b5bd4b7386107bc00fdd2ba7c8b469",
+      "mergeOf": [
+        "next-334-contracts-sync-decisions-20270102",
+        "next-335-cost-receipts-355-decisions-20270102"
+      ],
+      "changeReason": "保留 D334 排单 R16 和 D335 核算保存与关停保护的完整决策历史，区分主线与获准发布的核算范围。"
     }
   ],
   "pages": [
