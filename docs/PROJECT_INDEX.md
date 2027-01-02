@@ -1,3 +1,5 @@
+2027-01-02 · main **ae6a0f6d4de2e338ad9b414a281687bae7191e86** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [同步与冲突处理授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984) · [复测材料](tasks/active/issue335-cost.md) · [合同确认](tasks/active/issue353-contract-queue.md)
+
 2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [同步与冲突处理授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984) · [复测材料](tasks/active/issue335-cost.md) · [物料详情视图](tasks/active/issue351-material-views.md)
 
 2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [同步与冲突处理授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984) · [复测材料](tasks/active/issue335-cost.md) · [逐单物料](tasks/active/issue354-material-reconciliation.md)
@@ -13,6 +15,8 @@
 2027-01-02 · main **73311721246cfbeae0c3658262a166b67f30b0f2** · [PR #345](https://github.com/clearisok/zhixu-erp/pull/345) · [同步授权](https://github.com/clearisok/zhixu-erp/issues/335#issuecomment-8298009984) · [#335 核算回执](tasks/active/issue335-cost.md) · [#340 合同附件防重](tasks/active/issue326-batch-review.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 
 2027-01-02 · main **418778a833fa632f94588b9d93747387ab1285ba** · [#335 托管核算保存与查回](tasks/active/issue335-cost.md) · [成本核算](features/COST_TOOL.md) · [现状](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [#353 合同金额与统一确认](tasks/active/issue353-contract-queue.md) · [v1 用户授权](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091) · [现状](CURRENT_STATE.md) · [交接](AI_HANDOFF.md)
 
 2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [PR #352](https://github.com/clearisok/zhixu-erp/pull/352) · [#351 物料视图 v1.1](tasks/active/issue351-material-views.md) · [用户文案与合并决定](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8300220098) · [#356 逐单申购](tasks/active/issue354-material-reconciliation.md) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

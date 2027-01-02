@@ -12,11 +12,13 @@ import { withDeskBrowser } from "./next-desk-browser.mjs";
 import { isolatedTools, missing, source, writeExamples } from "./toolbox-personal-fixture.mjs";
 import { createToolSite } from "../toolbox-site.ts";
 
-for (const [mode, linked, removed] of [
+for (const [mode, linked, removed, mixed] of [
   ["Next", false], ["Intranet", false], ["Managed", false],
   ["Intranet", true], ["Managed", true], ["Managed", false, true],
+  ["Managed", false, false, true],
 ]) test(
-  mode + (removed ? " browser · empty list permits review despite an uploaded flag" :
+  mode + (mixed ? " browser · compare amounts and confirm staged and ready contracts together" :
+    removed ? " browser · empty list permits review despite an uploaded flag" :
     linked ? " browser · select two uploaded invoices without another file import" :
     " browser · original upload confirmation and payment draft with a personal offline connection"),
   { skip: missing, timeout: 150000 },
@@ -125,7 +127,7 @@ for (const [mode, linked, removed] of [
           evaluate("document.querySelector('#autoSwitch').getAttribute('aria-checked')");
         assert.equal(await auto(), "false");
         if (edge) {
-          await has("核对后手动确认单份或批量上传");
+          await has("合同复核后加入待上传，由本人统一确认");
           assert.equal(await evaluate("document.querySelector('#modeTitle').textContent"), "手动确认上传");
           assert.ok(await evaluate("!document.querySelector('#recheckBatch').getClientRects().length"));
           assert.ok(await evaluate("document.querySelector('#autoSwitch').disabled && !document.querySelector('#autoSwitch').getClientRects().length"));
@@ -141,6 +143,85 @@ for (const [mode, linked, removed] of [
           );
           await visit("/toolbox/upload");
           assert.equal(await auto(), "false");
+        }
+        const stage = async () => {
+          const before = await ledger();
+          assert.equal(await evaluate("!!document.querySelector('[data-op=deliver]')"), false);
+          await click("[data-op=contract-review]");
+          await until("!document.querySelector('dialog[open]')", "review without authorization");
+          await until("document.querySelector('#resultRows').innerText.includes('已人工复核') && !document.querySelector('#uploadSelection').disabled", "review now in pending list");
+          assert.deepEqual(await ledger(), before);
+        };
+        if (mixed) {
+          await select("#files", "mixed-contracts.pdf");
+          await until("document.querySelectorAll('#resultRows [data-task]').length===3 && !document.querySelector('#recheckBatch').disabled", "mixed batch checked");
+          const db = new DatabaseSync(join(tools.storage, actor, "jobs.db"));
+          try {
+            const rows = db.prepare("SELECT id,number,end,info FROM jobs WHERE state='checked' ORDER BY start").all();
+            assert.equal(rows.length, 3);
+            for (const [index, row] of rows.entries()) {
+              const facts = JSON.parse(row.info);
+              facts.scan = { number:row.number, standard:true, number_twice:true, seals:[row.end],
+                suppliers:["甲乙针织公司"], amount:["", "845.01", "845.00"][index] };
+              db.prepare("UPDATE jobs SET info=? WHERE id=?").run(JSON.stringify(facts),row.id);
+            }
+          } finally { db.close(); }
+          await click("#recheckBatch");
+          await until("document.querySelectorAll('#resultRows .wo-amounts').length===3 && document.querySelector('#resultRows').innerText.includes('+0.01') && document.querySelector('#uploadSelection').innerText.includes('(1)')", "amounts checked");
+          const values = await evaluate("[...document.querySelectorAll('#resultRows .wo-amounts')].map(el=>[...el.querySelectorAll('b')].map(b=>b.innerText))");
+          assert.deepEqual(values, [["未识别","845.00","无法比较"],["845.01","845.00","+0.01"],["845.00","845.00","0.00"]]);
+          await has("扫描件合计未识别");
+          await has("扫描件合计与艾诺科不符");
+          await until("document.querySelector('#toast').hidden", "ready to inspect");
+          await evaluate("document.querySelector('#resultRows').scrollIntoView({block:'center'})");
+          await screen("contract-amounts");
+          await size(390);
+          await evaluate("document.querySelector('#resultRows').scrollIntoView({block:'start'})");
+          await screen("contract-amounts-390");
+          await size(1440);
+          const rowButton = (n) => "#resultRows tbody tr:nth-child(" + n + ") button.sub.link";
+          await click(rowButton(1));
+          await until("document.querySelector('#sheet')?.naturalWidth > 0", "unreadable amount preview");
+          assert.ok(await evaluate("document.querySelector('#modal .wo-amounts').innerText.includes('无法比较')"));
+          await stage();
+          await until("document.querySelector('#uploadSelection').innerText.includes('(2)')", "two staged");
+          await click(rowButton(1));
+          await has("撤销复核");
+          await click("[data-op=contract-review]");
+          await until("document.querySelector('#uploadSelection').innerText.includes('(1)')", "review removed");
+          await click(rowButton(1));
+          await stage();
+          await click(rowButton(2));
+          await until("document.querySelector('#modal .wo-amounts')?.innerText.includes('+0.01')", "positive difference");
+          await until("document.querySelector('#sheet')?.naturalWidth > 0", "difference preview");
+          await evaluate("document.querySelector('#modal .wo-amounts').scrollIntoView({block:'start'})");
+          await screen("contract-difference");
+          await stage();
+          await until("document.querySelector('#uploadSelection').innerText.includes('(3)')", "all pending");
+          await evaluate("window.oldDocument=true");
+          await command("Page.reload", {ignoreCache:true});
+          await until("!window.oldDocument && document.readyState==='complete'", "reloaded pending list");
+          await until("document.querySelector('#uploadSelection')?.innerText.includes('(3)')", "pending reviews survive refresh");
+          assert.deepEqual(await ledger(), []);
+          await click("#uploadSelection");
+          await has("待提交 3 份");
+          assert.equal(await evaluate("document.querySelector('.setList').innerText.split('人工复核').length-1"),2);
+          await click("#exclusiveBatch");
+          await click("#backApproval");
+          assert.deepEqual(await ledger(), []);
+          await click("#uploadSelection");
+          await until("document.querySelector('#approve')?.disabled", "new confirmation required");
+          await screen("contract-queue");
+          await size(390);
+          await screen("contract-queue-390");
+          await click("#exclusiveBatch");
+          await click("#approve");
+          await until("document.querySelectorAll('#resultRows .tag').length===3 && [...document.querySelectorAll('#resultRows .tag')].every(t=>t.innerText.includes('本次已上传'))", "three receipts");
+          assert.deepEqual(await ledger(), Array(3).fill(["1 contract-file","1 contract-confirm"]).flat());
+          assert.ok(await evaluate("document.querySelector('#uploadSelection').disabled"));
+          await verifyRequests();
+          assert.deepEqual(errors, []);
+          return;
         }
         if (removed) {
           // Lose only the upstream connection. Reading the page must not
@@ -164,7 +245,8 @@ for (const [mode, linked, removed] of [
           assert.ok(await evaluate("document.querySelector('#sheet').closest('dialog').innerText.includes('已上传')"));
           await until("document.querySelector('#sheet')?.naturalWidth > 0", "render the reviewed PDF");
           await screen("contract-files-review");
-          await click("[data-op=deliver]");
+          await stage();
+          await click("#uploadSelection");
           await until("!!document.querySelector('#exclusiveBatch') && !!document.querySelector('#approve')", "manual approval visible");
           assert.ok(await evaluate("document.querySelector('#approve').disabled"));
           await screen("contract-files-confirm");
@@ -337,8 +419,15 @@ for (const [mode, linked, removed] of [
           await evaluate("document.querySelector('.wo-supplier').scrollIntoView({block:'center',behavior:'instant'})");
         }
         await screen("v3-contract-preview");
-        await click("[data-op=deliver]");
-        await has("核实并上传本份");
+        if (edge) {
+          await stage();
+          await click("#uploadSelection");
+          await has("确认批量上传");
+          await has("人工复核");
+        } else {
+          await click("[data-op=deliver]");
+          await has("核实并上传本份");
+        }
         await screen("v3-contract-confirm");
         await size(390);
         await click("#exclusiveBatch");
