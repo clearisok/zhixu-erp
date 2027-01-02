@@ -8657,6 +8657,15 @@
         "next-354-material-decisions-20270102"
       ],
       "changeReason": "保留 #349 个人会话恢复与 #354 逐单物料拆合决策，两条历史证据均可追溯。"
+    },
+    {
+      "id": "next-354-sync-349-rules-20270102",
+      "kind": "document",
+      "path": "docs/BUSINESS_RULES.md",
+      "recordedAtSha": "ba175cf834c483181a0e1dcd23bdd2756946ec4e",
+      "sha256": "5f47a383b02f0c948c86507a9ed9d062cbfe3420ace6433e0d54a93a54ddf758",
+      "supersedes": "next-354-material-rules-20270102",
+      "changeReason": "整合 #349 后核对逐单物料规则内容和摘要一致，保留原始证据并追溯到双亲提交。"
     }
   ],
   "pages": [
