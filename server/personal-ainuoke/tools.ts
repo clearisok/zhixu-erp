@@ -84,6 +84,13 @@ export class PersonalTools implements Owner {
     const operation: Operation | undefined = internal ? { id: "plan", needsAccount: true } : toolOperation(req.method, path);
     if (typeof actor !== "string" || !actorPattern.test(actor) || !operation)
       return sendJson(res, 403, { error: "无权使用该工具" });
+    const scope = req.headers["x-payment-scope"];
+    if (operation.payment ? (!this.options.readOnly || typeof scope !== "string" ||
+        !/^(?:audience|[a-f0-9-]{36})$/.test(scope) || req.headers["content-type"] !== "application/json" ||
+        Number(req.headers["content-length"]) > 512 ||
+        Object.keys(req.headers).some(k => k.startsWith("x-plan-") || ["x-tool-writes", "x-tool-upload", "x-tool-review", "x-tool-grant"].includes(k)))
+        : scope !== undefined)
+      return sendJson(res, 403, { error: "付款资料只允许本人通过内网核对。" });
     const upload = req.headers["x-tool-upload"];
     const review = req.headers["x-tool-review"];
     const managed = this.options.grantSocket;
@@ -107,6 +114,7 @@ export class PersonalTools implements Owner {
     // A new login, pause or unbind invalidates an already open form. Session
     // creation is always via the existing consent, revision and rate checks.
     const headers: Record<string, string> = {};
+    if (operation.payment && typeof scope === "string") headers["X-Payment-Scope"] = scope;
     if (operation.id === "plan") {
       const rule = req.headers["x-plan-rule"];
       if (typeof rule !== "string" || rule.length > 256)
@@ -143,6 +151,11 @@ export class PersonalTools implements Owner {
       });
     if (operation.needsAccount && owner.generation !== headers["X-Tool-Generation"])
       return sendJson(res, 409, { error: "本人连接已变化，请重新核对。", ...(draft ? { beforeDispatch: true } : {}) });
-    await sendTool(req, res, socket, "/api/" + path, headers, !!operation.file);
+    await sendTool(req, res, socket, "/api/" + path, headers, !!operation.file, undefined,
+      operation.payment ? async () => {
+        const latest = await run(actor, { action: "view" });
+        return owner.generation === headers["X-Tool-Generation"] && !("error" in latest) &&
+          latest.connected && latest.state === "enabled" && latest.revision === req.headers["x-tool-revision"];
+      } : undefined);
   }
 }

@@ -152,7 +152,7 @@ dest = pathlib.Path(sys.argv[1])
         const pages = [
           ["upload", "desk", "发票与合同上传"],
           ["plan", "plan", "开票需求"],
-          ["reconcile", "review", "发票对账"],
+          ["reconcile", "payment", "付款资料核对"],
         ];
         for (const [slug, section, title] of pages) {
           await visit("/toolbox/" + slug);
@@ -188,7 +188,12 @@ dest = pathlib.Path(sys.argv[1])
             ),
             false,
           );
-          if (slug !== "plan") await has("本机验收");
+          if (slug === "upload") await has("本机验收");
+          if (slug === "reconcile") {
+            await has("仅在已接入固定内网的站点可用");
+            assert.equal(await evaluate("document.querySelector('#paymentAction').disabled"), true);
+            assert.equal(await evaluate("!!document.querySelector('#reviewForm')"), false);
+          }
           await screen("desk-" + slug);
         }
         await evaluate("document.querySelector('.wo-home').click()");
@@ -247,7 +252,7 @@ dest = pathlib.Path(sys.argv[1])
         }
         await evaluate("location.hash='#history'");
         await has("我的单据");
-        await visit("/toolbox/reconcile");
+        await visit("/toolbox/reconcile/invoices");
         await select("#reviewFiles", "sample.pdf");
         await evaluate("document.querySelector('#reviewSubmit').click()");
         await until(
@@ -337,7 +342,7 @@ test("intranet cutover · retains local tools, clearly pauses both types of real
     await login("finance");
     for (const width of [1440,390]){
       await command("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:width===390});
-      for (const [tool,message] of [["upload","站内上传已暂停"],["reconcile","草稿已暂停"]]){
+      for (const [tool,message] of [["upload","站内上传已暂停"],["reconcile/invoices","草稿已暂停"]]){
         await visit("/toolbox/"+tool);
         await has(message);
         if (tool === "upload")
@@ -345,7 +350,7 @@ test("intranet cutover · retains local tools, clearly pauses both types of real
         assert.equal(await evaluate("document.body.innerText.includes('本机验收')"),false);
         assert(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"));
         assert(await evaluate("document.getElementById('autoSwitch').disabled"));
-        await screen("edge-"+tool+"-"+width);
+        await screen("edge-"+tool.replace("/", "-")+"-"+width);
       }
     }
     assert.deepEqual(errors,[]);

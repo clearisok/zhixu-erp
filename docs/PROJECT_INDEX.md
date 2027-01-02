@@ -1,4 +1,12 @@
-2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#371 恢复演练治理 v1](features/NEXT_DRILL.md) · [范围与限制](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609)
+2027-01-02 · main **949da6ee67368e2b51edbc1329ba3114cf0bcced** · [#371 恢复演练治理 v1](features/NEXT_DRILL.md) · [范围与限制](https://github.com/clearisok/zhixu-erp/issues/371#issuecomment-8309709609)
+
+2027-01-02 · main **86c6cabd96f541181f629bca32f3e89117808948** · [#359 付款资料核对](tasks/active/issue359-payment-materials.md) · [验收与发布授权](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8309666728) · [#362 物料追踪](tasks/active/issue362-material-layout-spec.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#359 付款资料核对](tasks/active/issue359-payment-materials.md) · [同步范围](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308693654) · [#358 连续浏览](tasks/active/issue358-material-scroll.md) · [接力](AI_HANDOFF.md)
+
+2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#359 付款资料核对](tasks/active/issue359-payment-materials.md) · [同步范围](https://github.com/clearisok/zhixu-erp/issues/359#issuecomment-8308693654) · [#353 上传进度](tasks/active/issue353-upload-progress.md) · [当前状态](CURRENT_STATE.md)
+
+2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#359 付款资料核对 v1](tasks/active/issue359-payment-materials.md) · [工具箱入口](features/NEXT_DESK.md) · [内网读取和打印边界](features/NEXT_EDGE.md) · [原主线状态](tasks/completed/2027-01-02-before-359/CURRENT_STATE.md)
 
 2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#362 紧凑平铺与规格换算](tasks/active/issue362-material-layout-spec.md) · [#361 连续浏览](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308877377) · [同步、复测与合入授权](https://github.com/clearisok/zhixu-erp/issues/362#issuecomment-8308881091) · [使用说明](features/NEXT_DESK.md) · [状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
 

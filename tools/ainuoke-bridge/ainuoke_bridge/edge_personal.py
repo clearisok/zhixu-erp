@@ -6,7 +6,7 @@ import re
 import sys
 import time
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import Request, ProxyHandler, build_opener
 from uuid import UUID
 
@@ -31,18 +31,20 @@ def fetch(owner, op, args, timeout):
     return {"body": base64.b64encode(raw).decode("ascii")}
 
 
-def transfer(owner, method, path, payload, timeout, *, draft=None, mime=None):
+def transfer(owner, method, path, payload, timeout, *, draft=None, mime=None, payment=None):
     base = origin()
-    timeout = check(base + path, method, payload, min(20, timeout), draft=draft)
+    timeout = check(base + path, method, payload, min(20, timeout), draft=draft, payment=payment)
+    binary = payment.raw_limit if payment else 0
     token = owner.session.jwt_token
     headers = {"Referer": base + "/kaijin/main2.html?systemId=" + SYSTEM,
                "Authorization": token, "Token": token,
                "Cookie": "kaijin_my_token=" + token + "; rungingSysId=" + SYSTEM,
                "Accept": "application/json, text/javascript, */*; q=0.01",
                "X-Requested-With": "XMLHttpRequest"}
-    url, data = base + path, None
+    url, data = base + (quote(path, safe="/") if binary else path), None
     if method == "GET":
-        url += "?" + urlencode(payload)
+        if payload:
+            url += "?" + urlencode(payload)
     elif mime is not None:
         from .edge_upload import Upload
         require(type(draft) is Upload and method == "POST" and isinstance(payload, bytes)
@@ -59,13 +61,19 @@ def transfer(owner, method, path, payload, timeout, *, draft=None, mime=None):
         opener = build_opener(NoRedirect(), ProxyHandler({}))
         with opener.open(Request(url, data, headers, method=method), timeout=timeout) as response:
             require(response.status == 200)
-            raw = response.read(LIMIT + 1)
+            raw = response.read((binary or LIMIT) + 1)
     except HTTPError as e:
         e.close()
+        if binary and e.code == 404:
+            import erp
+            raise erp.NotFound("not_found") from None
         if e.code in (401, 403):
             raise Expired() from None
         raise ValueError("edge_transport") from None
-    require(0 < len(raw) <= LIMIT)
+    require(0 < len(raw) <= (binary or LIMIT))
+    if binary:
+        require(all(not secret or secret.encode() not in raw for secret in (token, owner.session.session_id)))
+        return raw
     # Preserve the original bytes for the engine's exact Decimal decoder.
     text = raw.decode("utf-8-sig")
     for secret in (token, owner.session.session_id, owner.identity[2]):
@@ -87,12 +95,18 @@ class Intranet:
         self.sessions = sessions or PersonalSessions()
         self.reader = reader
         self.bindings = {}
+        self.payments = {}
 
     def drop(self, actor):
         self.sessions.drop(actor)
-        self.bindings.pop(actor, None)
+        binding = self.bindings.pop(actor, None)
+        if binding:
+            self.payments.pop(binding[0], None)
 
     def purge(self, allowed=None):
+        for generation, packet in list(self.payments.items()):
+            if packet.expires <= time.monotonic():
+                self.payments.pop(generation)
         for actor, (key, _) in list(self.bindings.items()):
             owner = self.sessions.owners.get(actor)
             if not owner or not owner.valid() or (allowed is not None and key not in allowed):
@@ -134,6 +148,9 @@ class Intranet:
             return Draft(self.sessions.owners[actor], msg, seconds, self.authorize).run(transfer)
         require(action == "read" and set(msg) == {"actor", "generation", "action", "op", "args"})
         try:
+            if msg["op"] in ("payment-open", "payment-next"):
+                from .edge_payment import read
+                return read(self.payments, self.sessions.owners[actor], key, msg["op"], msg["args"], seconds, transfer)
             return self.reader(self.sessions.owners[actor], msg["op"], msg["args"], seconds)
         except Expired:
             self.drop(actor)
