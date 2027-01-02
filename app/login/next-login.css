@@ -1,0 +1,43 @@
+main.zx-login.wn-login {
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+  min-height: 100svh;
+  background: #f3f6fc;
+  padding: 18px;
+}
+.wn-login .zx-login-panel {
+  display: block;
+  width: min(452px, 100%);
+  height: auto;
+  min-height: 0;
+  background: white;
+  border: 1px solid #e0e6f1;
+  border-radius: 21px;
+  box-shadow: 0 20px 70px #2939600d;
+  padding: 36px;
+}
+.wn-login .zx-login-form-wrap {
+  max-width: 100%;
+  width: 100%;
+  margin: 0;
+}
+.wn-login .wn-brand {
+  justify-content: start;
+  min-height: 36px;
+  margin-bottom: 34px;
+}
+.wn-login .zx-login-form-wrap h2 {
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: 0;
+  margin-bottom: 24px;
+}
+.wn-login .zx-login-note,
+.wn-login .zx-login-footer {
+  display: none;
+}
+.wn-login .zx-login-submit {
+  background: #4157d5;
+  color: white;
+}

@@ -76,8 +76,7 @@ import { parseEstimateCommand } from "./quotes/estimate-workflows.js";
 import { routeQuoteMasters } from "./quote-masters/routes.js";
 import { routeQuoteAttachments } from "./attachments/routes.js";
 import type { AttachmentStorage } from "./attachments/storage.js";
-import { serveStatic } from "./static-files.js";
-import { loginHref } from "../features/server-auth/login-route.js";
+import { serveNextLogin, serveStatic } from "./static-files.js";
 import { routeMaterialProgressSettings } from "./material-progress-settings/routes.js";
 import { routeTeamAccess } from "./auth/team-access-routes.js";
 import { routeManagedRoles } from "./auth/managed-role-routes.js";
@@ -334,7 +333,11 @@ async function route(
   correlationId: string,
 ): Promise<void> {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
+  const junto = dependencies.security.cookieScope === "junto-next";
   if (request.method === "GET" && path === "/api/v1/health") {
+    if (junto && !await dependencies.identityAuthority.resolve(request)) {
+      throw new HttpError(401, "authentication_required", "Authentication is required");
+    }
     try {
       await dependencies.pool.query("SELECT 1");
       sendJson(response, 200, { status: "ok", database: "ready" });
@@ -395,7 +398,8 @@ async function route(
 
   if (path === "/api/v1/toolbox" || path.startsWith("/api/v1/toolbox/") ||
       (dependencies.toolbox?.site !== undefined && path.startsWith("/toolbox/")))
-    return routeToolbox(request, response, dependencies);
+    return routeToolbox(request, response, dependencies, junto && dependencies.staticDirectory
+      ? () => serveNextLogin(request, response, dependencies.staticDirectory) : undefined);
   if (path === "/api/v1/me/ainuoke-account" && await routePersonalAccount(request,response,dependencies)) return;
   if (await routeSyncAudit(request,response,dependencies)) return;
 
@@ -691,7 +695,7 @@ async function route(
     const identity = await dependencies.identityAuthority.resolve(request);
     if (!identity) throw new HttpError(401, "authentication_required", "Authentication is required");
     const items = parseCustomerBatch(await readJsonBody(request));
-    const result = await generateCustomerBatch(dependencies.pool, dependencies.attachmentStorage, identity, items);
+    const result = await generateCustomerBatch(dependencies.pool, dependencies.attachmentStorage, identity, items, junto);
     if (!result.bytes) { sendJson(response, 200, {report:result.report});return; }
     response.writeHead(200,{"Content-Type":"application/zip","Content-Length":result.bytes.length,"Cache-Control":"no-store",
       "X-Zhixu-File-Name":encodeURIComponent(result.fileName!),"X-Zhixu-File-Sha256":result.sha256!,
@@ -707,7 +711,7 @@ async function route(
       await setTemplate(dependencies.pool,actor,(await readJsonBody(request,QUOTE_AGGREGATE_MAX_BODY_BYTES)).content);
       sendJson(response,200,{saved:true});
     }else{
-      const data=await templateBytes(dependencies.pool);
+      const data=await templateBytes(dependencies.pool, junto);
       response.writeHead(200,{"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":"attachment; filename=quote-template.xlsx","Cache-Control":"no-store"});
       response.end(data);
     }
@@ -719,7 +723,7 @@ async function route(
     const identity = await dependencies.identityAuthority.resolve(request);
     if (!identity) throw new HttpError(401, "authentication_required", "Authentication is required");
     const selection = parseCustomerExport(await readJsonBody(request));
-    const file = await createCustomerExportService(dependencies.pool, dependencies.attachmentStorage).generate(identity, requiredPathIdentity(exportMatch[1], "quoteId"), selection);
+    const file = await createCustomerExportService(dependencies.pool, dependencies.attachmentStorage, junto).generate(identity, requiredPathIdentity(exportMatch[1], "quoteId"), selection);
     response.writeHead(200, { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Length": file.bytes.length,
       "Cache-Control": "no-store", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
       "X-Zhixu-File-Name": encodeURIComponent(file.fileName), "X-Zhixu-File-Sha256": file.sha256,
@@ -1142,7 +1146,6 @@ async function route(
   }
 
   if (!path.startsWith("/api/") && dependencies.staticDirectory) {
-    const junto = dependencies.security.cookieScope === "junto-next";
     if (junto && path === "/" && (request.method === "GET" || request.method === "HEAD")) {
       response.setHeader("Cache-Control", "private, no-store");
       const actor = await dependencies.identityAuthority.resolve(request).catch(() => {
@@ -1150,12 +1153,12 @@ async function route(
         dependencies.logger.error({ event: "next_entry_identity_unavailable", requestId: correlationId });
         return null;
       });
-      response.writeHead(302, { Location: actor ? "/workbench" : loginHref("/workbench") });
+      response.writeHead(302, { Location: actor ? "/workbench" : "/login" });
       response.end();
       return;
     }
     const nextIdentity = junto || dependencies.localCargo ? dependencies.identityAuthority : undefined;
-    if (await serveStatic(request, response, dependencies.staticDirectory, nextIdentity)) return;
+    if (await serveStatic(request, response, dependencies.staticDirectory, nextIdentity, junto)) return;
   }
 
   sendError(response, 404, "not_found", "Route not found", correlationId);

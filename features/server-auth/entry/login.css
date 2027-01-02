@@ -1,0 +1,18 @@
+/* The public entry intentionally has no dependency on the workspace stylesheet. */
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+.wn-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #19203a;
+  font-size: 19px;
+  letter-spacing: -0.7px;
+}
+.wn-brand-mark {
+  width: 33px;
+  height: 33px;
+  background: url("/branding/jingwei.svg") center / contain no-repeat;
+}

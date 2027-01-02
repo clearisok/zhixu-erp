@@ -21,9 +21,9 @@ export function parseCustomerBatch(body:Record<string,unknown>):BatchSelection{
     ||typeof item.quoteId!=="string"||!item.quoteId||item.quoteId.length>200||!Number.isSafeInteger(item.expectedVersion)||item.expectedVersion<1)throw bad();}
   if(new Set(body.items.map(i=>i.quoteId)).size!==body.items.length)throw bad();return body.items;
 }
-export async function generateCustomerBatch(pool:Pool,storage:AttachmentStorage|undefined,actor:TrustedIdentity,items:BatchSelection){
+export async function generateCustomerBatch(pool:Pool,storage:AttachmentStorage|undefined,actor:TrustedIdentity,items:BatchSelection, junto = false){
   for(const permission of ["quote.view","quote.export","quote.cost.view","commercial.labor.view"] as const)requirePermission(actor.permissions,permission);
-  const repository=createQuoteRepository(pool), exporter=createCustomerExportService(pool,storage);
+  const repository=createQuoteRepository(pool), exporter=createCustomerExportService(pool,storage, junto);
   // Bind each item once at the start; these independent reads are explicitly NOT
   // a global simultaneous multi-Quote snapshot. CAS is rechecked at generation.
   const jobs=await Promise.all(items.map(async(item,index)=>({item,index,record:await repository.getById(item.quoteId)})));

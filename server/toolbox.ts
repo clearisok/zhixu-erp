@@ -91,6 +91,7 @@ export async function routeToolbox(
     allowedOrigins: readonly string[];
     toolbox?: ToolboxPolicy;
   },
+  showLogin?: () => Promise<boolean>,
 ) {
   response.setHeader("Cache-Control", "private, no-store");
   response.setHeader("Referrer-Policy", "no-referrer");
@@ -132,7 +133,11 @@ export async function routeToolbox(
   const actor = await deps.identityAuthority.resolve(request);
   if (!actor) {
     if (page || (tool && request.headers["sec-fetch-mode"] === "navigate")) {
-      response.writeHead(303, { Location: loginHref(page ? raw : "/toolbox") });
+      if (showLogin && page) {
+        await showLogin();
+        return;
+      }
+      response.writeHead(303, { Location: showLogin ? "/login" : loginHref(page ? raw : "/toolbox") });
       response.end();
       return;
     }

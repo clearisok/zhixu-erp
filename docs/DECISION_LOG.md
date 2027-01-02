@@ -1,5 +1,9 @@
 # 决策日志
 
+### D366 · Next 登录页面和业务资源分开交付
+
+2027-01-02 · Active · [用户决定及界面对照](tasks/active/issue366-login.md)。延续 D342 的首次跳转和手册保护。仅 Junto Next 在未登录时提供[独立登录文档](../features/server-auth/entry/login.tsx)和必要品牌资源。[业务资源](../server/static-files.ts)核对有效会话。[模板](../server/quotes/builtin-template.ts)只清理内置工作簿的文档属性，保留业务内容。原站内目标保存在当前历史条目，登录后恢复。正式会话、业务权限和其他版本的规则不变。
+
 ### D358 · Next 物料追踪连续浏览
 
 2027-01-02 · Active · [v1 用户决定与对照](tasks/active/issue358-material-scroll.md)。仅替代物料详情和出运建议的手动翻页与物料详情底部三处横向定位。保留 D351 的字段视图顺序。两处主列表在[原表格内滚动](../features/next-desk/material-desk.tsx)，[分批读取](../server/cargo/tracking-page.ts)限制每批物料数，跨批保持完整款小计和筛选合计。版本变化不拼接。导出沿用全筛选结果，跟进与出运批次分页不变。

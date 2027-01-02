@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { safeLoginReturnTo, loginHref } from "../login-route";
+import { safeLoginReturnTo, loginHref, safeReturnPath } from "../login-route";
 
 test("login preserves an internal deep link, query and hash", () => {
   const target = "/quote-center/detail?id=synthetic%2F1&name=%E7%BB%87#cost";
@@ -11,3 +11,11 @@ for (const target of [null, "", "https://evil.invalid", "//evil.invalid", "/\\ev
   test("login rejects unsafe/loop/non-page return target " + JSON.stringify(target)?.slice(0, 80), () => assert.equal(safeLoginReturnTo(target), "/quote-center"));
 }
 test("future internal order routes preserve targets without enabling capabilities", () => assert.equal(safeLoginReturnTo("/order-center/style-progress?id=synthetic"), "/order-center/style-progress?id=synthetic"));
+
+
+test("isolated sign-in preserves a local page and never returns to the sign-in entry or an origin", () => {
+  assert.equal(safeReturnPath("/order-center/server-detail?id=demo#row", "/"), "/order-center/server-detail?id=demo#row");
+  for (const value of [null, "/entry/", "/login", "/api/v1/health", "/login?returnTo=/", "https://example.invalid", "//example.invalid", "/a/..//example.invalid"]) {
+    assert.equal(safeReturnPath(value, "/"), "/");
+  }
+});

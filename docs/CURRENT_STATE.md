@@ -1,7 +1,7 @@
-# 织序 Next · 物料追踪连续浏览
+# Next · 登录前的信息保护
 
-2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#358](tasks/active/issue358-material-scroll.md) · [同步与合入授权](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308373010) · [#360 文件接收进度](tasks/active/issue353-upload-progress.md) · [接力](AI_HANDOFF.md)
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#366 验收对照](tasks/active/issue366-login.md) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/366#issuecomment-8309013923) · [接力](AI_HANDOFF.md)
 
-物料详情与出运建议改为向下连续浏览。物料详情去除三个底部横向定位入口。个人视图、「全部列」、横向滚动、完整合计和全筛选导出保留。滚动时每批最多 25 条物料，批次内容版本不一致时需要重读。跟进抽屉、出运批次和旧接口沿用原分页。
+Junto Next 的登录入口与业务资源分开。业务页面和未启用页面在登录前只展示品牌及登录表单。当前标签页可在登录后恢复站内目标，登录地址不携带原业务参数。内置报价模板去除多余文件属性，已登录的正式报价、工具、手册和业务权限维持原流程。
 
-保留 #360 的文件接收、传输进度和回执核对。主线[原状态](tasks/completed/2027-01-02-358-after-360/main-CURRENT_STATE.md)和[连续浏览验证](tasks/completed/2027-01-02-358-after-360/pr361-CURRENT_STATE.md)分别归档。当前授权先合入 #361，再同步到 #364 复测，待 CI 全部通过后合入 #364。未授权部署或修改线上数据。
+仅限独立分支与隔离验证，未合入 main、未部署、未签收。既往下载和旧缓存不能撤回。主线 [#358 的物料追踪、#360 的上传进度及其他限制](tasks/completed/2027-01-02-366-login/main-CURRENT_STATE.md)继续独立保留。

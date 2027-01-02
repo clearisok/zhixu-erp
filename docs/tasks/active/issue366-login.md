@@ -1,0 +1,35 @@
+# Next 登录前的信息保护 · Refs #366
+
+## 方案 v1 与授权
+
+[独立需求](https://github.com/clearisok/zhixu-erp/issues/366) · [用户决定](https://github.com/clearisok/zhixu-erp/issues/366#issuecomment-8309013923) · [既有首次访问和手册修复](issue342-login.md)
+
+Codex 转录用户决定，2027-01-02 22:26（Asia/Shanghai，转录时间），来源为本次会话中用户对四项修复建议的回复。
+
+> 可以，单独建一个 Issue，按你建议的顺序把这些问题都修复一下，不要影响登录后的正常使用，先提交 PR，不要合入 main 和部署。
+
+本次从干净的 main `3f1560333baf1f02ce0082479e5cb1f2c28ef813` 开始，分支 `fix/366-next-public-entry`。仅限 Junto Next。开发及隔离验证不代表业务签收、合并或部署。
+
+## 界面对照与边界
+
+| 场景 | 原行为 | 本次隔离验证 |
+| --- | --- | --- |
+| 首次访问与分享 | 页面本身已无手册，标题和分享信息仍描述业务 | 根网址一次跳转，登录标题与预览仅为 WeaveOps。[桌面](evidence/issue366-login/entry-1440.png)和[手机](evidence/issue366-login/entry-390.png)保留品牌、表单和五天登录选项 |
+| 业务链接、旧页面与工具入口 | 登录地址携带原参数，部分页面显示未启用说明 | 先显示独立登录页，当前历史条目保留站内目标。刷新、重新连接并登录后恢复路径、查询和片段。退出后地址仍为干净的登录路径 |
+| 登录资源 | 与业务页面共用脚本及静态资源 | 登录只加载独立脚本、样式和品牌资源。业务资源按有效会话读取。未确认身份期间只显示[核对状态](evidence/issue366-login/checking.png) |
+| 报价模板 | 工作簿携带多余文件属性 | 内置文件移除原作者、编辑者、绝对路径和自定义属性。保留工作表、业务抬头、公式及格式。服务端设置与单张、批量导出沿用原授权 |
+
+## 实现与验证
+
+- [登录构建](../../../build/next-login.ts)复用[原表单](../../../features/server-auth/components/login-form.tsx)和[会话请求](../../../features/server-auth/auth-http.ts)。[站点](../../../server/app.ts)按会话处理根网址，受保护页面返回独立登录文档。不会在未登录的 HTML 里拼接原业务链接。
+- [静态文件](../../../server/static-files.ts)按解析后的文件区分登录资源与业务资源。静态读取不更新会话、不加载权限目录。登录后 API 仍逐项核对主体和权限。运行容器的现有就绪检查保持不变。
+- [清理逻辑](../../../server/quotes/builtin-template.ts)只用于两份内置文件与 Next 服务端内置回退。原始工作簿、用户上传文件、数据库和其他版本的默认模板不改动。
+- 使用 Node 24、临时 PostgreSQL 16 和独立 Chrome 配置，数据为合成样例。[真实浏览器用例](../../../server/integration/next-login-entry.integration.test.mjs)按 Next 构建核对全部 344 个客户端文件、四个工具入口、会话撤销、失败重试、直接登录、回跳、退出和已登录后的手册、模板下载。模板下载比对清理后的工作簿，并逐项核对工作表和样式文件。
+- [单张](../../../server/integration/quote-export.integration.test.ts)和[批量报价](../../../server/integration/quote-batch-export.integration.test.ts)在 Next 配置下通过 18 项，包括权限、已存快照、工作表数据、附件与审计。认证和报价前端通过 179 项。站点、工具授权和模板工作区通过 5 项。
+- 默认 Browser、普通 Server、本机 Next 和 Junto Next 分开构建。普通 Server 按 CI 使用 snapshot 订单读取，通过登录和导航 36 项。本机 Next 通过手册、身份和交接 3 项。未连接外部业务系统。
+- 第一轮复测发现退出后重试可能停在原路由，改为先换到登录地址再重新载入。原身份回归和从未启用页退出均已通过。另将会话请求源码检查扩展到共享请求层和独立入口。全量源码测试 1,174 项通过。
+- 复测命令为 `npm run typecheck`、`npm run server:build`、`npm run lint`、`npm test`、`npm run test:server-auth-frontend`、`npm run build` 和仓库两项发布基线检查。Junto 构建按 [build.sh](../../../ops/junto-next/build.sh) 的参数执行。设置 `WEAVEOPS_TEST_JUNTO=1` 后使用 `node --import tsx --test --test-concurrency=1` 运行上述集成用例。
+
+## 限制与回退
+
+历史下载、用户已保存的链接和旧缓存无法从网站撤回。原始业务网址的首个请求仍包含访问者自行打开的参数。回跳只保留在当前历史条目，复制登录地址不会带走它。无迁移或部署配置变更。如需回退，恢复上一套匹配的客户端和服务端发布文件，重新核对会话、手册和模板，旧版登录前的可见范围也会随之恢复。

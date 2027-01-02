@@ -1,3 +1,5 @@
+2027-01-02 · main **3f1560333baf1f02ce0082479e5cb1f2c28ef813** · [#366 登录前保护](tasks/active/issue366-login.md) · [会话入口](features/SERVER_LOGIN.md) · [报价模板](features/QUOTE_EXCEL_EXPORT.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
+
 2027-01-02 · main **7ec5e8858841a3d128e50e897fc6f62e6275d374** · [#358](tasks/active/issue358-material-scroll.md) · [同步与合入授权](https://github.com/clearisok/zhixu-erp/issues/358#issuecomment-8308373010) · [#360 文件接收进度](tasks/active/issue353-upload-progress.md)
 
 2027-01-02 · main **bb19c70fa2babb5e1825d23cd9161a2f97fc2965** · [#358 物料追踪连续浏览](tasks/active/issue358-material-scroll.md) · [Next](features/NEXT_DESK.md) · [当前状态](CURRENT_STATE.md) · [接力](AI_HANDOFF.md)
