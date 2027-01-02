@@ -95,7 +95,7 @@ export async function readClosingPeriodDetail(pool: Pool, identity: TrustedIdent
   return readTransaction(pool, identity, async (client, actor) => {
     const currentPeriod = await readClosingPeriod(client, id), period = query.version === null ? currentPeriod : await readClosingPeriod(client, id, false, query.version);
     if (period.status === 'open' && period.version !== currentPeriod.version) closingFail(409, 'closing_open_period_changed');
-    const allocations = await readClosingAllocations(client, id, period.allocationManifest), references = await referenceMap(client, allocations.filter(row => row.status === 'active'));
+    const allocations = await readClosingAllocations(client, id, period.allocationManifest, period.version), references = await referenceMap(client, allocations.filter(row => row.status === 'active'));
     const linked=await monthFinancialLinksAvailable(client),links=linked?(await readMonthFinancialLinks(client,id)).filter(link=>allocations.some(row=>row.id===link.allocationId)):[];
     const channels=linked?await adoptedMonthChannels(client,id,period.version):{sales:false,work:false};
     const visible = allocations.filter(row => query.includeVoided || row.status === 'active');

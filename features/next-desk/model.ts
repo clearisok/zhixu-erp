@@ -250,7 +250,7 @@ export const materialFilter = (l: Line, k: string) =>
 // Pick work by recorded events. A partial receipt never hides an overdue remainder.
 export function followOrders(book: Workbook, now: string) {
   const byOrder = new Map(
-    book.orders.map((order) => [
+    book.orders.filter(order => order.lifecycleState !== "cancelled").map((order) => [
       order.id,
       { order, lines: [] as Line[], batches: [] as Batch[] },
     ]),

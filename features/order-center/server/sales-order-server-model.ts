@@ -17,6 +17,7 @@ export type ServerSalesOrderReadDto = {
   salesContractNo: string | null;
   insideOrderNo: string | null;
   sourceLifecycleStatus: string;
+  cancellation?: { cause: 'missing'|'cancelled'; at: string };
   sourceLifecycle?: {state:'present'|'source_deleted';deletedAt:string|null;version:number};
   businessType?: "ainuoke_contract"|"processing"|"unclassified";
   ownerName?:string|null;
@@ -83,6 +84,7 @@ export type OrderCenterServerListViewModel = {
   brandName: string;
   initialQuantity: number | null;
   sourceLifecycleStatus: string;
+  cancellation?: { cause: 'missing'|'cancelled'; at: string };
   sourceLifecycle?: {state:'present'|'source_deleted';deletedAt:string|null;version:number};
   businessType?: "ainuoke_contract"|"processing"|"unclassified";
   ownerName?:string|null;
@@ -123,6 +125,7 @@ export function adaptServerSalesOrderListItem(dto: ServerSalesOrderReadDto): Ord
     brandName: dto.brandName,
     initialQuantity: dto.quantity,
     sourceLifecycleStatus: dto.sourceLifecycleStatus,
+    ...(dto.cancellation ? { cancellation: dto.cancellation } : {}),
     ...(dto.sourceLifecycle?{sourceLifecycle:dto.sourceLifecycle}:{}),
     ...(dto.businessType ? {businessType:dto.businessType,ownerName:dto.ownerName??null} : {}),
     contractDate: dto.contractDate,
@@ -152,6 +155,7 @@ export function adaptServerSalesOrderDetail(dto: ServerSalesOrderDetailDto): Ord
     brandName: dto.brandName,
     quantity: dto.quantity,
     sourceLifecycleStatus: dto.sourceLifecycleStatus,
+    ...(dto.cancellation ? { cancellation: dto.cancellation } : {}),
     ...(dto.sourceLifecycle?{sourceLifecycle:dto.sourceLifecycle}:{}),
     ...(dto.businessType ? {businessType:dto.businessType,ownerName:dto.ownerName??null} : {}),
     contractDate: dto.contractDate,

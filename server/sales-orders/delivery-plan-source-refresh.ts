@@ -47,7 +47,7 @@ export async function refreshAinuokeSalesOrderSourceInTransaction(
   audit?:{operationId:string;operationSequence:number;automatic?:boolean},
 ) {
     requirePermission(currentActor.permissions,'order.view');requirePermission(currentActor.permissions,'ainuoke.sync');validate(input);
-    const root = await client.query("SELECT id FROM sales_orders WHERE id=$1::uuid AND creation_source='ainuoke' FOR UPDATE", [salesOrderId]);
+    const root = await client.query("SELECT id FROM sales_orders WHERE id=$1::uuid AND creation_source='ainuoke' AND lifecycle_state<>'cancelled' FOR UPDATE", [salesOrderId]);
     if (!root.rowCount) throw new HttpError(404, 'sales_order_not_found', 'Ainuoke SalesOrder was not found');
     const current = await client.query<{ source_id: string; sales_contract_no: string; source_hash: string; fetched_at: Date }>(
       'SELECT source_id, sales_contract_no, source_hash, fetched_at FROM ainuoke_sales_order_contract_mirrors WHERE sales_order_id=$1::uuid FOR UPDATE', [salesOrderId]);

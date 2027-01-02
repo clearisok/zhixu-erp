@@ -44,6 +44,7 @@ export async function adoptedMonthChannels(client:PoolClient,periodId:string,asO
 }
 async function orderIdsForMonth(client:PoolClient,month:string,channels:ClosingChannels){
  const rows=(await client.query<{id:string}>(`SELECT p.sales_order_id::text AS id FROM server_closing_month_plans p
+  JOIN sales_orders running_order ON running_order.id=p.sales_order_id AND running_order.lifecycle_state<>'cancelled'
   JOIN server_closing_month_plan_heads h ON h.sales_order_id=p.sales_order_id JOIN server_closing_month_plan_versions v ON v.id=h.current_version_id
   WHERE (v.lines @> jsonb_build_array(jsonb_build_object('month',$1::text)) OR (p.default_month=$1 AND v.quantity_state<>'ready'))
   AND ($2::boolean OR NOT EXISTS(SELECT 1 FROM sales_order_identity_profiles i
@@ -135,7 +136,11 @@ export async function validateMonthFinancialCoverage(client:PoolClient,period:Cl
  await requireSchema(client);
  const channels=await adoptedMonthChannels(client,period.id),ids=await orderIdsForMonth(client,period.month,
   channels.sales||channels.work?channels:{sales:true,work:true}),links=await readMonthFinancialLinks(client,period.id);
- const active=allocations.filter(row=>row.status==='active'),byKey=new Map<string,MonthFinancialLink>();
+ // A confirmed quantity survives a subsequent cancellation at lock time.
+ const frozen = new Set(period.status==='confirmed' ? (await client.query<{id:string}>(
+   `SELECT id::text FROM sales_orders WHERE id=ANY($1::uuid[]) AND lifecycle_state='cancelled'`,
+   [allocations.map(r=>r.orderId)])).rows.map(r=>r.id) : []);
+ const active=allocations.filter(row=>row.status==='active' && !frozen.has(row.orderId)),byKey=new Map<string,MonthFinancialLink>();
  for(const row of active)if(!links.some(link=>link.allocationId===row.id))
   closingFail(409,'closing_month_legacy_allocations_require_review');
  if(!channels.sales&&!channels.work){if(ids.length)closingFail(409,'closing_month_financial_sync_required');return;}

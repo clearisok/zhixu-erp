@@ -19,7 +19,7 @@ import {
   publicationScope,
 } from "../local-edition/material-feed.js";
 import {
-  pendingIdentities,
+  pendingIdentities, directoryReview, inactiveIds,
   declaredNumbers,
   validateDataset,
   type Directory,
@@ -43,6 +43,7 @@ export function validateMaterialState(
   previous: LiveState,
   scope: MaterialTrial,
   directory: Directory,
+  binding?: string,
 ) {
   ensure(
     state.scope === hash(["next-material.v1", scope]) &&
@@ -57,9 +58,14 @@ export function validateMaterialState(
     false,
     true,
   );
+  const inactive = new Set(directory.withdrawn);
+  if (inactive.size) {
+    ensure(binding, "edge_pending");
+    selected.active = selected.active.filter(t => !inactive.has(hash([binding, "id", t.sourceId])));
+  }
   ensure(
     hash(state.active) === hash(selected.active) &&
-      state.review === selected.review + (directory.pending?.length ?? 0),
+      state.review === selected.review + directoryReview(directory),
     "edge_material_scope",
   );
   const known = new Map(previous.known.map((t) => [t.sourceId, t]));
@@ -224,9 +230,12 @@ export async function accept(
             540000,
         "edge_stale_directory",
       );
+      const pending = pendingIdentities(checked, feed.binding, prev.value);
+      // Permit an old sender only until the first upgraded directory.
       ensure(
-        hash(next.pending) ===
-          hash(pendingIdentities(checked, feed.binding, prev.value)),
+        hash(next.pending) === hash(pending) &&
+          (next.withdrawn === undefined && prev.value.withdrawn === undefined ||
+           hash(next.withdrawn) === hash(inactiveIds(checked, feed.binding, pending, prev.value))),
         "edge_pending",
       );
       ensure(
@@ -285,7 +294,7 @@ export async function accept(
       ensure(previous && d && Array.isArray(value.results));
       const state: LiveState = { ...value, results: new Map(value.results) };
       ensure(state.results.size === value.results.length);
-      validateMaterialState(state, previous, scope, d.value);
+      validateMaterialState(state, previous, scope, d.value, feed.binding);
       ensure(
         hash(meta.index) === serialized(materialIndex(state)) &&
           hash(meta.tracking) === serialized(trackingIndex(state)),

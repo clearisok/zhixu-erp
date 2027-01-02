@@ -64,7 +64,7 @@ async function buildClosing(client: PoolClient, actor: TrustedIdentity, intent: 
   }
   const period = await readClosingPeriod(client, intent.periodId, freeze);
   if (period.version !== intent.expectedPeriodVersion) closingFail(409, 'closing_period_version_conflict');
-  const allocations = await readClosingAllocations(client, period.id);
+  const allocations = await readClosingAllocations(client, period.id, period.allocationManifest, period.version);
   if(intent.action==='sync_month_outputs'){
     const monthSync=await buildMonthFinancialSync(client,actor,period,intent,allocations,freeze);
     return {intent,period,old:null,snapshot:null,allocations,nextStatus:'open',warnings:monthSync.warnings,monthSync,
@@ -74,6 +74,7 @@ async function buildClosing(client: PoolClient, actor: TrustedIdentity, intent: 
   const old = 'allocationId' in intent ? await readClosingAllocation(client, intent.allocationId) : null;
   if (old && old.periodId !== period.id) closingFail(409, 'closing_allocation_period_conflict');
   if (old && 'expectedVersion' in intent && old.version !== intent.expectedVersion) closingFail(409, 'closing_allocation_version_conflict');
+  if (old && !allocations.some(a=>a.id===old.id)) closingFail(409,'closing_allocation_voided');
   if (old?.status === 'voided') closingFail(409, 'closing_allocation_voided');
   if (freeze) await lockPhysicalOrders(client, old ? [old.orderId] : allocations.map(row => row.orderId));
   let snapshot: ClosingSnapshot | null = null, nextStatus = period.status;

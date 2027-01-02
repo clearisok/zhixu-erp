@@ -109,7 +109,8 @@ export async function listPlanGroups(client: PoolClient, query: Extract<PlanList
   }
   const rows = (await client.query<GroupOverview>(`WITH all_plans AS (
     SELECT a.*,COALESCE(e.completed_quantity,0) AS completed_quantity,e.status AS execution_status
-    FROM production_schedule_assignments a LEFT JOIN production_schedule_executions e ON e.assignment_id=a.id WHERE a.production_group_id IS NOT NULL
+    FROM production_schedule_assignments a LEFT JOIN production_schedule_executions e ON e.assignment_id=a.id
+    JOIN sales_orders owner ON owner.id=a.sales_order_id AND owner.lifecycle_state<>'cancelled' WHERE a.production_group_id IS NOT NULL
   ), active AS (
     SELECT * FROM all_plans WHERE status='planned'
   ), planned AS (

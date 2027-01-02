@@ -194,7 +194,7 @@ export async function routeDemand(
         "SELECT pg_advisory_xact_lock(hashtextextended('next-material-demand',0))",
       );
     }
-    const owners = await ownedContracts(c);
+    const owners = await ownedContracts(c, write);
     const rules = await readUnits(c);
     const records = orderId ? await readDecisions(c, [orderId]) : [];
     const snapshot = edition.gps;

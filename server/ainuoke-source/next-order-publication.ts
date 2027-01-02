@@ -55,6 +55,26 @@ export async function publishOrderDetails(
     };
     const retain = (problem: string) =>
       results.push({ status: "retained", problem, ...flags });
+    const target = (
+      await c.query(
+        `SELECT a.effective_order_id::text AS id, l.sales_order_id AS owner,
+     EXISTS(SELECT 1 FROM sales_orders so WHERE so.id=a.effective_order_id AND so.lifecycle_state='cancelled') AS cancelled,
+     EXISTS(SELECT 1 FROM ainuoke_sales_order_color_mirrors x WHERE x.sales_order_id=l.sales_order_id
+       AND x.source_metadata->>'sizeMatrixStatus' IN ('SIZE_MATRIX_VALID','ZERO_QUANTITY_WITH_SIZE')) AS sized
+    FROM sales_order_source_links l JOIN sales_order_effective_identities a ON a.original_order_id=l.sales_order_id
+    WHERE l.source_system='ainuoke' AND l.source_entity_type='sales_contract' AND l.external_id=$1 AND l.sales_contract_no=$2`,
+        [row.sourceId, contract],
+      )
+    ).rows;
+    if (target.length > 1) throw new SourceError("source_binding_conflict");
+    if (!target.length) {
+      retain("order_intake_pending");
+      continue;
+    }
+    if (target[0].cancelled) {
+      results.push({ status: "cancelled", ...flags });
+      continue;
+    }
     if ("problem" in read) {
       retain(read.problem);
       continue;
@@ -90,21 +110,6 @@ export async function publishOrderDetails(
             ? "order_color_empty"
             : "order_color_invalid",
       );
-      continue;
-    }
-    const target = (
-      await c.query(
-        `SELECT a.effective_order_id::text AS id, l.sales_order_id AS owner,
-     EXISTS(SELECT 1 FROM ainuoke_sales_order_color_mirrors x WHERE x.sales_order_id=l.sales_order_id
-       AND x.source_metadata->>'sizeMatrixStatus' IN ('SIZE_MATRIX_VALID','ZERO_QUANTITY_WITH_SIZE')) AS sized
-    FROM sales_order_source_links l JOIN sales_order_effective_identities a ON a.original_order_id=l.sales_order_id
-    WHERE l.source_system='ainuoke' AND l.source_entity_type='sales_contract' AND l.external_id=$1 AND l.sales_contract_no=$2`,
-        [row.sourceId, contract],
-      )
-    ).rows;
-    if (target.length > 1) throw new SourceError("source_binding_conflict");
-    if (!target.length) {
-      retain("order_intake_pending");
       continue;
     }
     if (flags.missingSize && target[0].sized) {

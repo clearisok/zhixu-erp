@@ -493,7 +493,7 @@ test("persistent timeout backoff, safety stops and diagnostic limits", async (t)
     "worker_stopped",
   );
 });
-test("temporary absence survives restarts, cannot rebind, and requires a valid directory pointer", async (t) => {
+test("withdrawal survives restart and reappearance, cannot rebind, and requires a valid directory pointer", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "next-missing-"));
   t.after(() => rm(root, { recursive: true }));
   const restart = () => materialFeed(root, "test", scope);
@@ -523,7 +523,7 @@ test("temporary absence survives restarts, cannot rebind, and requires a valid d
   assert(old);
   for (let i = 0; i < 2; i++) {
     const state = await tick(23, "", true);
-    assert.equal(state?.review, 1);
+    assert.equal(state?.review, 0);
     assert.equal(state?.active.length, 23);
     assert.deepEqual(
       JSON.parse(JSON.stringify(state?.results.get("24")?.lastGood)),
@@ -531,7 +531,7 @@ test("temporary absence survives restarts, cannot rebind, and requires a valid d
     );
     assert.equal(
       (await restart().loadSchedule())?.directory.observation?.review,
-      1,
+      0,
     );
   }
   const pending = await restart().directory.load();
@@ -545,7 +545,9 @@ test("temporary absence survives restarts, cannot rebind, and requires a valid d
     assert.equal((await restart().directory.load())?.key, pending?.key);
   }
   const returned = await tick(24, "", true);
-  assert.equal(returned?.active.length, 24);
+  assert.equal(returned?.active.length, 23);
+  assert(!returned?.active.some(r => r.sourceId === "24"));
+  assert.deepEqual((await restart().directory.load())?.value.withdrawn, pending?.value.withdrawn);
   assert.equal(returned?.review, 0);
   assert.equal(returned?.results.get("24")?.lastGood?.at, old.at);
   assert.deepEqual((await restart().directory.load())?.value.pending, []);

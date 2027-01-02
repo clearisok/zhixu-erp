@@ -148,7 +148,8 @@ export async function orderCycle(
       p.last = value.requestId;
     }
     const now = clock();
-    const { due } = selectOrders(rows, plan, p, now);
+    const withdrawn = new Set(value.withdrawn);
+    const { due } = selectOrders(rows.filter(r => !withdrawn.has(hash([binding, "id", r.sourceId]))), plan, p, now);
     p.due = Math.max(due, orders ? now + 5000 : now);
     await save();
     if (orders)
@@ -167,12 +168,13 @@ export async function orderCycle(
     owner: Parameters<typeof captureOrderColors>[1],
     window: NextWindow,
     check: () => Promise<void>,
+    inactive: ReadonlySet<string> = new Set(),
   ) {
     const directory = window.directory;
     ensure(directory, "edge_order_directory");
     const start = clock(),
       first = Date.parse(directory.bundle.discoveryBefore[0].fetchedAt);
-    const { pending } = selectOrders(directory.rows, plan, p, start);
+    const { pending } = selectOrders(directory.rows.filter(r => !inactive.has(r.sourceId)), plan, p, start);
     const orders: OrderBatch = { version: 1, phase: p.phase, reads: [] };
     let bytes = 0;
     const count = p.phase === "priority" && !p.done.length ? 1 : 25;

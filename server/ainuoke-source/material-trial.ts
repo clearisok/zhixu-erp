@@ -381,7 +381,8 @@ async function runCycle(
   const selected = live
     ? selectMaterials(entries, trial.owner, priorKnown, !previous, !!next)
     : { active: trial.contracts, review: 0 };
-  const { active, review } = selected;
+  const { review } = selected;
+  let active = selected.active;
   if (
     live &&
     !trial.contracts.some((t) =>
@@ -405,7 +406,10 @@ async function runCycle(
       return reject("catalog_business_content_changed");
   }
   if (next) next.window.directory = discovery.preview;
-  if (live && direct) await direct(discovery.bundle);
+  if (live && direct) {
+    const inactive = await direct(discovery.bundle);
+    if (inactive) active = active.filter(t => !inactive.has(t.sourceId));
+  }
   const known = new Map(priorKnown.map((t) => [t.sourceId, t]));
   for (const t of active) known.set(t.sourceId, t);
   const due = active.filter((t) => {

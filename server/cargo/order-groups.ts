@@ -123,7 +123,7 @@ export async function routeOrderGroups(
 
     const state = await readPersonalGroups(c, current.internalUserId);
     if (draft && draft.version !== state.version) conflict();
-    const owners = await ownedContracts(c);
+    const owners = await ownedContracts(c, write);
     // Resolve ownership across the *full* catalogue first. No guessed order,
     // group membership or query can turn an ambiguous link into a valid one.
     const visible = new Set(matchContracts(snapshot, owners).map((o) => o.id));

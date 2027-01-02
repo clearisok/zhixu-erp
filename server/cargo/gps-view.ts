@@ -4,7 +4,7 @@ import { sentShipment } from "./tracking-values.js";
 import { scheduleFor } from "./gps-schedule.js";
 import type { TransitCalendar } from "./transit-times.js";
 
-export type ContractLink = { id: string; contract: string; sourceId: string };
+export type ContractLink = { cancelled?: boolean; id: string; contract: string; sourceId: string };
 type Linked = {
   id: string;
   contract: string;
@@ -40,6 +40,7 @@ export function matchContracts(
   }
   const linked: Linked[] = [];
   for (const r of rows) {
+    if (r.cancelled) continue;
     const tracks = owners.get(r.contract);
     if (
       !tracks?.length ||

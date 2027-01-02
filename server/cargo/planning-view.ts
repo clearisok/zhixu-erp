@@ -36,7 +36,7 @@ export async function readPlanningScope(c: PoolClient) {
     FROM sales_orders so ${effectiveOrderJoins(true)}
     JOIN ainuoke_sales_order_contract_mirrors m ON m.sales_order_id=${sourceOwnerSql(true)}
     JOIN ainuoke_sales_order_color_mirrors d ON d.sales_order_id=m.sales_order_id
-    WHERE attribution.effective_order_id=so.id AND d.quantity>0
+    WHERE so.lifecycle_state<>'cancelled' AND attribution.effective_order_id=so.id AND d.quantity>0
     AND EXISTS(SELECT 1 FROM ainuoke_catalog_entries e WHERE e.source_id=m.source_id AND e.sales_contract_no=m.sales_contract_no AND e.visible AND e.source_lifecycle_state='present')
     ORDER BY so.id,d.delivery_date,d.color_name`);
   const colors = new Map<string, Colour[]>();

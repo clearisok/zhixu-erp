@@ -119,7 +119,7 @@ export async function routeShipmentAction(
     const snapshot = edition.gps;
     if (!snapshot.direct)
       throw new HttpError(404, "shipment_actions_disabled", "未启用艾诺科出运");
-    const owners = await ownedContracts(c);
+    const owners = await ownedContracts(c, true);
     const view = shipmentView(
       snapshot,
       owners,

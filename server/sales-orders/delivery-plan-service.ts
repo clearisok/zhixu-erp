@@ -93,7 +93,8 @@ async function applyDeliveryPlans(client: PoolClient, currentActor: TrustedIdent
     const input = request.command, salesOrderId = input.salesOrderId;
     await requireEffectiveOrderForWrite(client, salesOrderId);
     // Source refresh takes the same root lock before mirror/collection locks.
-    const order = await client.query('SELECT id FROM sales_orders WHERE id=$1::uuid FOR UPDATE', [salesOrderId]);
+    const order = await client.query('SELECT id, lifecycle_state FROM sales_orders WHERE id=$1::uuid FOR UPDATE', [salesOrderId]);
+    if (order.rows[0]?.lifecycle_state === 'cancelled') throw new HttpError(409, 'sales_order_cancelled', '订单已取消');
     if (!order.rowCount) throw new HttpError(404, 'sales_order_not_found', 'SalesOrder was not found');
     await client.query('SELECT sales_order_id FROM sales_order_delivery_plan_sets WHERE sales_order_id=$1::uuid FOR UPDATE', [salesOrderId]);
     const before = await readDeliveryPlanSet(client, salesOrderId);
