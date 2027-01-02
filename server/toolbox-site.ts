@@ -78,7 +78,7 @@ export function siteUnavailable(res: ServerResponse, status: number) {
 }
 
 // Adapt the fixed version's standalone navigation and transport hooks at startup.
-// The independent release, upload logic, selection and confirmation rules remain intact.
+// Keep the independent application unchanged. Next stages contracts before batch confirmation.
 function adapt(get: (key: string) => string, planView: string) {
   const main = get("main.js")
     .replace(
@@ -86,6 +86,14 @@ function adapt(get: (key: string) => string, planView: string) {
       '${deskClient.supplierComparison(r,esc)}',
     )
     .replace("const inv=r.kind==='invoice',info=r.info", "deskClient.limitActions(r);const inv=r.kind==='invoice',info=r.info")
+    .replace("${!inv&&info.scan&&r.kind", "${deskClient.amounts(r,esc)}${!inv&&info.scan&&r.kind")
+    .replace("<div>合计　${esc(info.scan.amount)||'待核实'}</div>",
+      "${r.amounts?'':'<div>合计　'+(esc(info.scan.amount)||'待核实')+'</div>'}")
+    .replace("${r.batch_review&&!info.api?.selection?",
+      "${deskClient.contractQueue(r)?deskClient.reviewBox(r,act,esc):r.batch_review&&!info.api?.selection?")
+    .replace("if(op==='deliver')", "if(op==='contract-review')return deskClient.stageContract(r,button);if(op==='deliver')")
+    .replace("act('check','加入核对队列','primary')",
+      "deskClient.contractQueue(r)?act('check','重新核对本份','sub'):act('check','加入核对队列','primary')")
     .replace(
       /\$\('#guide'\)\.onclick=[\s\S]*?(?=async function detail\()/,
       "function connection(next){deskClient.connect(next)}\n",
@@ -105,6 +113,13 @@ function adapt(get: (key: string) => string, planView: string) {
       "setInterval(()=>{if(!document.hidden&&!modal.open&&status.counts?.busy)refresh()},4000);",
     );
   const batches = get("batches.js")
+    .replace("<small>${amount}</small>", "${deskClient.amounts(d,esc)||'<small>'+amount+'</small>'}")
+    .replace("({id,revision,number,info})=>({id,revision,number,",
+      "({id,revision,number,info,reviewId})=>({id,revision,number,...(reviewId?{reviewId}:{}),")
+    .replace("controls.map(x=>esc(x.number))",
+      "controls.map(x=>esc(x.number)+(x.reviewId?'（人工复核）':''))")
+    .replace("el('uploadSelection').textContent='上传已通过'",
+      "el('uploadSelection').textContent=(b.kinds?.面料合同||b.kinds?.辅料合同?'确认上传':'上传已通过')")
     // Keep the engine's batch ID, current view and reload function together.
     // The direct action only calls the read-only recheck route.
     .replace(/ +<button id="recheck"[^\n]*\n +<p>重新查询异常[^\n]*\n/, "")
@@ -212,6 +227,11 @@ function adapt(get: (key: string) => string, planView: string) {
     adapted.includes("11443") ||
     adapted.includes("fetch(") ||
     !adapted.includes("deskClient.limitActions(r)") ||
+    !adapted.includes("deskClient.amounts(d,esc)") ||
+    !adapted.includes("deskClient.amounts(r,esc)") ||
+    !adapted.includes("deskClient.reviewBox(") ||
+    !adapted.includes("deskClient.stageContract(") ||
+    !adapted.includes("...(reviewId?{reviewId}:{})") ||
     !adapted.includes("deskClient.supplierComparison(") ||
     !adapted.includes("deskClient.bindRecheck(") ||
     !adapted.includes("deskClient.reportStatus(") ||
@@ -417,7 +437,7 @@ export function createToolSite(
         uploadWrites ? '<b id="modeTitle">手动确认上传</b>' : '<b id="modeTitle">仅核对</b>',
       ).replace(
         "打开自动上传，或核对后批量提交。",
-        uploadWrites ? "核对后手动确认单份或批量上传。" : intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。",
+        uploadWrites ? "合同复核后加入待上传，由本人统一确认。" : intranet ? "站内上传已暂停，原有记录保留。" : "本机验收不向艾诺科写入。",
       );
       const tabs = toolbox
         .filter((t) => allowed.includes(t.id))

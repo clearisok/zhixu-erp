@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repository": "clearisok/zhixu-erp",
-  "baselineSha": "c8a6168f460c973108d1c5bacf983ab70b4f3233",
+  "baselineSha": "cf92acd162f50259092ac0ae0d02a579f26c8fda",
   "verifiedAt": "2027-01-02",
   "owner": "release integrator; UI owner supplies scoped approval evidence",
   "evidence": [
@@ -8708,6 +8708,51 @@
         "next-354-sync-349-decisions-20270102"
       ],
       "changeReason": "保留 #356 的逐单申购拆合及待核和 #352 的个人视图与全部列，合并 D354 和 D351 两侧的历史证据。"
+    },
+    {
+      "id": "next-353-contract-queue-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "ebaab42b7723ff9fdd05002ce561a0b12f07c841",
+      "sha256": "19ad4668354fddfe394334b3b4093bab25f945112d8e4ac2af8ea58c70ffe082",
+      "supersedes": "next-login-342-344-decisions-20270102",
+      "changeReason": "记录 D353 合同复核与本人统一上传授权分离，保留 D326-F 附件防重与既有决定。"
+    },
+    {
+      "id": "next-353-sync-349-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "6fa8ab2d6f9f831dc52ad72a4a383fbdbef6470b",
+      "sha256": "cd2fed8fd53294dfb0ad0c0576d3581250d650a3f537626882986f8d607b1d73",
+      "mergeOf": [
+        "next-348-sync-347-decisions-20270102",
+        "next-353-contract-queue-decisions-20270102"
+      ],
+      "changeReason": "同步 #349 主线，原样保留双方决定和证据。个人会话可以恢复，合同复核和最终上传授权仍然分开。"
+    },
+    {
+      "id": "next-353-sync-356-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "bab47759e2cb8f82183744799e05eb12c7b028e1",
+      "sha256": "73d849ca4d78ceaa4e894cae797f7c02f1a445fd8a23265c0efbc173156e998b",
+      "mergeOf": [
+        "next-354-sync-349-decisions-20270102",
+        "next-353-sync-349-decisions-20270102"
+      ],
+      "changeReason": "同步 #356 主线，原样保留双方决定和证据。个人会话可以恢复，合同复核和最终上传授权仍然分开。"
+    },
+    {
+      "id": "next-353-sync-352-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "632c93790e1fed33337c6b90233535ad3512259a",
+      "sha256": "aba850998a1e3d5cbd4a8d1224c7058a4ddbd0209f77c231005cd609c9665ac0",
+      "mergeOf": [
+        "next-material-views-351-sync-356-decisions-20270102",
+        "next-353-sync-356-decisions-20270102"
+      ],
+      "changeReason": "同步 #352 主线，原样保留双方决定和证据。个人会话可以恢复，合同复核和最终上传授权仍然分开。"
     }
   ],
   "pages": [

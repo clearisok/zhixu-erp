@@ -217,6 +217,7 @@ def examples(dest):
         doc[0].insert_text((448, 68), "2026年11月18日", fontname="china-s", fontsize=8)
         doc.save(dest / "invoice.pdf")
     (dest / "contract.pdf").write_bytes(source(["M2600102"]))
+    (dest / "mixed-contracts.pdf").write_bytes(source(["M2600103", "F26000012", "M2600104"]))
     (dest / "split.pdf").write_bytes(source(["M2600011", "F26000012"]))
     # The payment form permits exactly the engine's configured buyer. Use its
     # public template value in the synthetic PDF, keeping all validation intact.

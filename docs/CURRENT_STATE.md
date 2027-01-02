@@ -1,9 +1,15 @@
-# 织序 Next · 物料详情视图
+# 织序 Next · 合同金额核对与待上传清单
 
-2027-01-02 · main **c8a6168f460c973108d1c5bacf983ab70b4f3233** · [PR #352](https://github.com/clearisok/zhixu-erp/pull/352) · [#351 物料视图 v1.1](tasks/active/issue351-material-views.md) · [用户文案与合并决定](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8300220098) · [#356 逐单申购](tasks/active/issue354-material-reconciliation.md)
+2027-01-02 · main **cf92acd162f50259092ac0ae0d02a579f26c8fda** · [#353 合同金额与统一确认](tasks/active/issue353-contract-queue.md) · [v1 用户授权](https://github.com/clearisok/zhixu-erp/issues/353#issuecomment-8299718091)
 
-物料详情先显示用户自建视图，末尾为「全部列」。本机选择有效时恢复该视图，否则显示全部列。列数、字段配置、导出和单据事件不变。#352 仅获准在 CI 全部通过后合入主线，暂不部署。
+[合同批次](features/NEXT_DESK.md)显示扫描件、艾诺科主单和差额。缺失时不计算。复核只加入当前批次，直接通过和人工复核的单据由本人核实清单后统一确认，按 D326-F 逐份复查附件和回执。重连、重启、重新核对和版本变更后旧复核失效。
 
-主线已合入 #356，逐单申购拆合按物料核实，缺行时仅保留受影响物料的上次可信值和时间。保留[个人会话恢复规则](features/AINUOKE_API_SYNC.md)、[上传时区及个人确认](features/NEXT_EDGE.md)、登录前手册保护、合同附件防重及国内领料补采隔离。#349 的交付状态见 [#348](https://github.com/clearisok/zhixu-erp/issues/348)。
+保留 [#347 上传时区](features/NEXT_EDGE.md)、[#343 登录与手册](tasks/active/issue342-login.md)、[#344 补采隔离](tasks/active/issue309-domestic.md)和 [#340 附件防重](tasks/active/issue326-batch-review.md)。相关发布、开关和用户验收独立记录。
 
-[同步前主线](tasks/completed/2027-01-02-352-sync-356/main-CURRENT_STATE.md) · [同步前 #352](tasks/completed/2027-01-02-352-sync-356/352-CURRENT_STATE.md)
+保留 [#349 个人会话恢复](tasks/active/issue348-recovery.md) 和登录保护。本人启用且站内会话有效时可自动恢复或按需重连，暂停、解绑和停用均不恢复。恢复连接后需重新核对，旧的复核、上传和草稿确认不随连接恢复。接收端与内网个人端的发布由 [#348](https://github.com/clearisok/zhixu-erp/issues/348) 单独跟踪。
+
+保留 [#356 逐单物料核对](https://github.com/clearisok/zhixu-erp/pull/356) 的完整报表拆合判定和缺失隔离，沿用已验证的旧行和时间，发布与真实核对见 [#354](https://github.com/clearisok/zhixu-erp/issues/354)。本次合同流程不改同步和采集。
+
+保留 [#352 物料详情视图](https://github.com/clearisok/zhixu-erp/pull/352) 的自建视图优先与全部列置尾。#352 本次暂不发布。正式站只从核实的已发布版本加上 #353 的合同增量构建，核验源码与已合并差异一致，单独记录运行版本。
+
+[合并与发布记录](https://github.com/clearisok/zhixu-erp/issues/353) · [同步前主线原文](https://github.com/clearisok/zhixu-erp/blob/cf92acd162f50259092ac0ae0d02a579f26c8fda/docs/CURRENT_STATE.md) · [同步前分支原文](https://github.com/clearisok/zhixu-erp/blob/816842ed490b47702c281db1bfe86ab2c58598d0/docs/CURRENT_STATE.md)
