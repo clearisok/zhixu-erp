@@ -136,6 +136,7 @@ test(
         await login("buyer");
         await visit(route);
         await has("验证并保存");
+        await has("会话失效后按需重连");
         assert.equal(attempts.length, 0);
         await screen("account-1440");
         await evaluate(

@@ -1,9 +1,7 @@
-# 织序 Next · 逐单物料同步
+# 织序 Next · 逐单物料变更与个人会话恢复
 
-2027-01-02 · main **c92caff17308eacd328d8a5668bdfb2b5a6ab998** · #354 [逐单物料拆分合并与局部待核](tasks/active/issue354-material-reconciliation.md) · [授权](https://github.com/clearisok/zhixu-erp/issues/354#issuecomment-8299816167) · [前版记录](tasks/completed/2027-01-02-before-354/CURRENT_STATE.md)
+2027-01-02 · main **1728959f396ab442df32af9f2e438147b75785d0** · [#354 逐单申购变更](tasks/active/issue354-material-reconciliation.md) · [#349 会话恢复](tasks/active/issue348-recovery.md) · [整合前分支](tasks/completed/2027-01-02-354-sync-349/354-CURRENT_STATE.md) · [整合前主线](tasks/completed/2027-01-02-354-sync-349/main-CURRENT_STATE.md)
 
-[国内领料补采](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8299332199)及其[首轮核对](https://github.com/clearisok/zhixu-erp/issues/309#issuecomment-8299552508)已完成。保留 [#343 登录](tasks/active/issue342-login.md)、[#346 时区](features/NEXT_EDGE.md#346--上传服务的上海时区)和 [#340 附件保护](tasks/active/issue326-batch-review.md)。
+基于已交付的 [e34b96c1](https://github.com/clearisok/zhixu-erp/commit/e34b96c1c7735043b4e5737f04ff5f122330fc4e) 整合主线。保留个人会话的内网限制、限频与手动确认，保留上海时区、登录和国内领料补采。仅对完整逐单报表识别需求拆合，无法确认的物料局部待核。多对多不按合计自动归并。发布证据测试沿用主线每组 64 条的读取规则，历史记录与逐项核验均保留。
 
-本轮只调整 Next 逐单申购变更。能证明的拆合采用新明细，未能确认的物料保留旧值并单独待核，不阻塞同单其他行。多对多变更仍需核对。没有界面改版或数据迁移。
-
-工程、发布、同步和业务验收进度分别查看 [#354](https://github.com/clearisok/zhixu-erp/issues/354)。用户验收前保留需求。
+分支 `feat/module-354` · [PR #356](https://github.com/clearisok/zhixu-erp/pull/356)。本轮复测、CI、部署和真实核对以 [#354](https://github.com/clearisok/zhixu-erp/issues/354) 的新回执为准。保留用户验收。其他模块按各自授权发布。

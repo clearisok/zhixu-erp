@@ -34,7 +34,7 @@ export type Owner = {
     actor: string,
     username: string,
     password: string,
-  ): Promise<"connected" | AccountFailure>;
+  ): Promise<"connected" | "busy" | AccountFailure>;
 };
 const noRecord = (): RecordV1 => ({
   version: "empty",
@@ -151,9 +151,12 @@ export class Vault {
 }
 
 export class Accounts {
-  // Only an automatic login can share its masked result with the same
-  // employee's concurrent read. No credentials or results survive completion.
-  private busy = new Map<string, Promise<AccountResponse> | null>();
+  // Only automatic login and same-revision connect requests can coalesce.
+  // A save, pause, resume or removal never shares a result.
+  private busy = new Map<string, {
+    result: Promise<AccountResponse>;
+    revision?: string;
+  } | null>();
   private globalAttempts: number[] = [];
   private trying = false;
   constructor(
@@ -161,7 +164,7 @@ export class Accounts {
     private owner: Owner,
     private clock = Date.now,
   ) {}
-  private async view(actor: string, rec: RecordV1): Promise<AccountView> {
+  private async view(actor: string, rec: RecordV1, verified = false): Promise<AccountView> {
     const p = rec.profile;
     const letters = Array.from(p?.username ?? "");
     return {
@@ -175,18 +178,21 @@ export class Accounts {
       lastLoginAt: p?.lastLoginAt ?? null,
       connected:
         p?.state === "enabled" &&
-        (await this.owner.status(actor)) === "connected",
+        (verified || (await this.owner.status(actor)) === "connected"),
       problem: p?.problem ?? null,
     };
   }
   async run(actor: string, cmd: Command): Promise<AccountResponse> {
     const current = this.busy.get(actor);
     if (current !== undefined) {
-      if (current && cmd.action === "view") return current;
+      if (current && (cmd.action === "view" || cmd.action === "auto" ||
+          (cmd.action === "connect" && cmd.revision === current.revision)))
+        return current.result;
       return { error: "busy" };
     }
     const result = this.execute(actor, cmd);
-    this.busy.set(actor, cmd.action === "auto" ? result : null);
+    this.busy.set(actor, cmd.action === "auto" ? { result } :
+      cmd.action === "connect" ? { result, revision: cmd.revision } : null);
     try {
       return await result;
     } finally {
@@ -221,7 +227,7 @@ export class Accounts {
       if (cmd.action === "connect" || cmd.action === "auto") {
         if (p?.state !== "enabled") return { error: "conflict" };
         if ((await this.owner.status(actor)) === "connected")
-          return await this.view(actor, rec);
+          return await this.view(actor, rec, true);
       }
       const now = this.clock();
       rec.attempts = rec.attempts.filter((t) => now - t < 600000);
@@ -247,6 +253,13 @@ export class Accounts {
         const outcome = await this.owner
           .login(actor, username, password)
           .catch(() => "unavailable" as const);
+        if (outcome === "busy") {
+          // No login left the receiver. Keep the charge and the old profile,
+          // including a pause. An unknown network result never takes this path.
+          rec.profile = p;
+          await this.vault.save(actor, rec);
+          return { error: "busy" };
+        }
         if (outcome === "connected") {
           rec.profile = {
             username,

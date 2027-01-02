@@ -18,6 +18,7 @@ window.deskClient = (() => {
   let identityLost = false;
   let dirty = false;
   let checking;
+  let connecting;
   let profile;
   // A settings change must not silently rebind an open confirmation dialog.
   let operationRevision;
@@ -120,7 +121,10 @@ window.deskClient = (() => {
   }
   function reflect(value) {
     if (identityLost) return value;
-    if (operationRevision && (!value?.connected || value.revision !== operationRevision)) {
+    // Keep the old revision pinned while the same enabled account is idle.
+    // Its replacement must invalidate the form before any confirmation leaves.
+    const idle = intranet && value?.state === "enabled" && value.revision === operationRevision;
+    if (operationRevision && ((!value?.connected && !idle) || value.revision !== operationRevision)) {
       clearIdentity("本人艾诺科连接已变化。请返回工具箱重新核对，已提交的单据请先回查。");
       return value;
     }
@@ -179,9 +183,15 @@ window.deskClient = (() => {
       );
     if (before && before !== value.revision) throw Error("账号配置已变化，请确认账号后重新操作。");
     if (!value.connected) {
-      if (!allowLogin) throw Error("请先连接本人的艾诺科账号，再检查。");
+      if (!allowLogin && !intranet) throw Error("请先连接本人的艾诺科账号，再检查。");
       notice("正在连接本人的艾诺科账号…");
-      value = await readAccount(value.revision);
+      if (connecting && connecting.revision !== value.revision)
+        throw Error("账号配置已变化，请确认账号后重新操作。");
+      connecting ??= {
+        revision: value.revision,
+        result: readAccount(value.revision).finally(() => { connecting = undefined; }),
+      };
+      value = await connecting.result;
     }
     if (!value.connected || identityLost) throw Error("本人连接未就绪，请到系统设置中检查账号。");
     if (!limited || (current === "upload" && uploadWrites) || (current === "review" && reviewWrites))

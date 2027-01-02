@@ -11,7 +11,7 @@ import { readJsonBody } from "../http/request.js";
 import { sendJson } from "../http/responses.js";
 import { assertJuntoBuild } from "../local-edition/junto.js";
 
-export function accountServer(run: PersonalPort, tools?: PersonalTools) {
+export function accountServer(run: PersonalPort, tools?: PersonalTools, edgeOnly = false) {
   const server = createServer(async (req, res) => {
     try {
       if (tools && req.url?.startsWith("/tasks/")) {
@@ -28,6 +28,11 @@ export function accountServer(run: PersonalPort, tools?: PersonalTools) {
       )
         throw Error();
       const raw = command as Record<string, unknown>;
+      if ("edgeOnly" in raw) {
+        if (!edgeOnly || raw.edgeOnly !== true || !["connect", "auto"].includes(String(raw.action)))
+          throw Error();
+        delete raw.edgeOnly;
+      }
       const cmd =
         (raw.action === "view" || raw.action === "auto") &&
         Object.keys(raw).length === 1
@@ -109,7 +114,7 @@ async function serve() {
   }) : undefined;
   const owner = tools ?? createOwner();
   const accounts = new Accounts(vault, owner);
-  const server = accountServer((actor, cmd) => accounts.run(actor, cmd), tools);
+  const server = accountServer((actor, cmd) => accounts.run(actor, cmd), tools, edge);
   const socket = join(channel, "accounts.sock");
   const stale = await lstat(socket).catch((e) => {
     if (e.code !== "ENOENT") throw e;
