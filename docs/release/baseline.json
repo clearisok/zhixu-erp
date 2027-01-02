@@ -9293,6 +9293,18 @@
       "sha256": "3a602a95497781437154df93b8d2ead47bd81fed0163f8cd9b929267aa54df56",
       "supersedes": "next-362-scroll-sync-decisions-20270102",
       "changeReason": "追加 D371 演练停库、试报和正式备份保护边界，保留既有决定和历史证据。"
+    },
+    {
+      "id": "next-371-drill-365-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "2b8635864523ac926767a78073dcf62032771f3a",
+      "sha256": "fe678cf75fd5b84effec2a2457267e7d40d597399a6ee5b03f2b160e2add853c",
+      "mergeOf": [
+        "next-371-drill-policy-20270102",
+        "next-359-payments-364-decisions-20270102"
+      ],
+      "changeReason": "同步 #365 主线，完整保留双方决策与历史证据。演练管理和付款资料核对分开发布，正式备份只读。"
     }
   ],
   "pages": [
