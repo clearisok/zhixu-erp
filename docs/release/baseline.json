@@ -8606,6 +8606,15 @@
       "sha256": "1ce154f0c63cecae8cd9281c8abbef02b499846052de444cf94aa064c0a66bf2",
       "supersedes": "next-login-342-344-decisions-20270102",
       "changeReason": "D351 替代 D239-P 的四个内置视图规则。个人视图靠前，全部列置尾，保留个人配置和历史凭证。"
+    },
+    {
+      "id": "next-material-views-351-sync-347-decisions-20270102",
+      "kind": "document",
+      "path": "docs/DECISION_LOG.md",
+      "recordedAtSha": "08ea8ce9e5eb5f9c2adf35f275513eff3c351bd7",
+      "sha256": "1ce154f0c63cecae8cd9281c8abbef02b499846052de444cf94aa064c0a66bf2",
+      "supersedes": "next-material-views-351-decisions-20270102",
+      "changeReason": "按授权将 #347 所在主线同步至 #352。仅物料分支新增 D351，保留原文及全部历史，以双亲同步提交核对。"
     }
   ],
   "pages": [

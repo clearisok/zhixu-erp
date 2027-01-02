@@ -37,3 +37,15 @@ node --import tsx --test --test-concurrency=1 server/integration/{next-field-gro
 追加后，原[自测夹具](../../../tests/release-baseline-guard.test.mjs)的历史文档单批达到 67,351,925 字节，触发 64 MiB 限制。沿用 [#232 的两次有界读取](issue232-personal-groups.md)，改按清单的奇偶位置分配，去重后各为 51,500,951 和 54,159,410 字节。所有原始摘要、完整键集合和边界断言继续执行。未调整读取器、每批限制、正式检查或历史截图。
 
 `npm run check:release-baseline -- --base-sha 4ecbfdbb3f5131225794f95832bf8d9ac76d48d9` 通过，覆盖 1 个界面文件。重新执行 `npm run test:release-baseline` 192 项和 `npm test` 1,169 项均通过，无跳过，两套有重叠。另通过 PR 基线解析 19 项和相关脚本的语法及 ESLint 检查。
+
+## 同步主线后复测
+
+[Codex 转录用户决定](https://github.com/clearisok/zhixu-erp/issues/351#issuecomment-8299897079)，来源为 2027-01-02 13:33（Asia/Shanghai）本次对话。
+
+> 授权同步到 #352 分支并复测
+
+在干净的 [#352](https://github.com/clearisok/zhixu-erp/pull/352) 分支 `feat/351-material-views` 上，从 `df501526936086f389f1407103273655a277d1a2` 同步含 [#347](https://github.com/clearisok/zhixu-erp/pull/347) 的 main `c92caff17308eacd328d8a5668bdfb2b5a6ab998`，生成 `08ea8ce9e5eb5f9c2adf35f275513eff3c351bd7`。合并索引条目，归档[双方的状态与接力](../completed/2027-01-02-352-sync-347/)。分别与两个父提交比对，物料实现及测试、上传时区改动均保持原样。更新界面影响记录与发布基线，保留 D351 原记录并按同步提交追加同内容的证据。
+
+- 以新 main 完整 SHA 执行 `check:release-baseline` 通过，界面改动仍为 1 个文件。类型检查、lint、默认与 Next 前端构建、服务端构建均通过。
+- 全量测试 1,169 项、发布自测 192 项、PR 基线解析 19 项及上列 Chrome 和临时数据库专项 35 项全部通过，各组有重叠。
+- [上传离线检查](../../../server/integration/edge-upload-check.py) 38 项和[上传中继测试](../../../server/integration/edge-upload.test.ts) 5 项全部通过。仅使用合成数据，未执行真实上传、合入 main 或部署。
